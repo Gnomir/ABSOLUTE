@@ -106,25 +106,25 @@ docker builder prune -f
 docker rmi absolute-web-new:latest
 
 # Compact docker_data.vhdx (run when C: drive is low; requires Docker Desktop stopped)
-# Location: C:\Users\mama\AppData\Local\Docker\wsl\disk\docker_data.vhdx
+# Location: D:\Users\Lenovo\AppData\Local\Docker\wsl\disk\docker_data.vhdx
 # Step 1 — stop Docker completely (PowerShell as Admin):
 #   Stop-Process -Name "Docker Desktop","com.docker.backend","com.docker.build" -Force -EA SilentlyContinue
 #   Stop-Service "WslService" -Force -EA SilentlyContinue
 #   wsl --shutdown
 # Step 2 — compact via PowerShell Hyper-V (faster, no diskpart issues):
 #   Import-Module Hyper-V
-#   Optimize-VHD -Path "C:\Users\mama\AppData\Local\Docker\wsl\disk\docker_data.vhdx" -Mode Full
+#   Optimize-VHD -Path "D:\Users\Lenovo\AppData\Local\Docker\wsl\disk\docker_data.vhdx" -Mode Full
 # Step 3 — restart:
 #   Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
 # Result achieved 2026-05-09: 54.5 GB → 6.88 GB (freed ~47.6 GB)
 # Note: diskpart approach (attach vdisk readonly + compact vdisk) also works but
 #   requires WslService stopped first; Optimize-VHD is more reliable.
 
-# Move Docker VHDX from C: to E: (one-time, via Docker Desktop settings)
-# Docker Desktop → Settings → Resources → Disk image location → change to E:\Docker\
+# Move Docker VHDX from C: to D: (one-time, via Docker Desktop settings)
+# Docker Desktop → Settings → Resources → Disk image location → change to D:\Docker\
 
 # Run holomisha Digital Specnaz agent tests (47 tests, separate server directory)
-cd E:\A.B.S.O.L.U.T.E\holomisha\server && PYTHONIOENCODING=utf-8 python -m pytest \
+cd D:\A.B.S.O.L.U.T.E\holomisha\server && PYTHONIOENCODING=utf-8 python -m pytest \
   test_digital_specnaz.py \
   tests/test_linear_coordinator.py \
   tests/test_enhanced_coordinator.py \

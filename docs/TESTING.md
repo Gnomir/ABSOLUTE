@@ -30,14 +30,14 @@ auth.register_user('admin', 'NewPassword123!', role='admin')
 
 > **⚠️ CRITICAL — Python path:** Always use the **full Python 3.11 path**, never bare `python` (hermes venv has no numpy/sqlalchemy/redis):
 > ```bash
-> PYTHON="/c/Users/mama/AppData/Local/Programs/Python/Python311/python.exe"
+> PYTHON="/c/Users/Lenovo/AppData/Local/Programs/Python/Python311/python.exe"
 > ```
 
 **Verified test suite (сесія 170): 7011+ unit passed. 140 файлів у `tests/unit/` + `tests/performance/test_speed.py`. Додатково: 267 up-cli + 47 holomisha. Audit suite `tests/audit/` — CA-001..005 очікувано падають (backlog). `tests/integration/` потребує живий сервер.**
 
 ```bash
 # Full unit smoke run (всі 140 файлів):
-PYTHON="/c/Users/mama/AppData/Local/Programs/Python/Python311/python.exe"
+PYTHON="/c/Users/Lenovo/AppData/Local/Programs/Python/Python311/python.exe"
 TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest tests/unit/ tests/performance/test_speed.py \
   --ignore=tests/unit/test_quantum_autograd.py \
   --ignore=tests/unit/test_aqinn.py \
