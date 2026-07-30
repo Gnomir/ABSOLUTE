@@ -51,10 +51,17 @@ def _preload_colab(sys_module_name: str, filename: str) -> None:
 
 def pytest_configure(config):
     """Pre-load COLAB modules in dependency order before test collection."""
-    # Ensure ROOT and ABSOLUTE_COLAB are in sys.path
-    for p in [str(ROOT), str(ROOT / "ABSOLUTE_COLAB")]:
-        if p not in sys.path:
-            sys.path.insert(0, p)
+    # Ensure ROOT is in sys.path. ABSOLUTE_COLAB is deliberately NOT added:
+    # _preload_colab() below loads COLAB files by direct file path
+    # (importlib.util.spec_from_file_location), so it never needs
+    # ABSOLUTE_COLAB on sys.path — and adding it ahead of ROOT here
+    # previously shadowed the real core/ package for every test in this
+    # directory (e.g. `from core.poincare_disk_metric import
+    # MANTISSA_HORIZON_N` resolved to ABSOLUTE_COLAB/core's stale copy,
+    # which lacks that symbol — found 2026-07-30 when the two copies
+    # diverged for the first time in a way that made the shadowing visible).
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
 
     # Load in strict dependency order:
     _preload_colab("core.paged_grover_cache",   "paged_grover_cache.py")

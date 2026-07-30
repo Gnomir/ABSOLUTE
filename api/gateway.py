@@ -47,7 +47,7 @@ from api.routes import roi
 from api.routes import license as license_routes
 from api.routes import publication_pack as publication_pack_routes
 from api.routes import auth, compute, subscriptions, admin
-from api.routes import logistics, finance, defense, pharma, government
+from api.routes import logistics, finance, pharma, government
 from api.routes import kernel_route, demo
 from api.routes import optimize, chemistry, benchmark, batch, blockchain
 from api.routes import climate  # Climate Prediction & Optimization Module
@@ -71,7 +71,6 @@ from api.routes import pharma_sdf as pharma_sdf_routes
 from api.routes import security as security_routes
 from api.routes import admin_ecosystem as admin_ecosystem_routes
 from api.routes import module_config as module_config_routes
-from api.routes import defense_demo as defense_demo_routes
 from api.routes import sovereign as sovereign_routes
 from api.routes import dialogue as dialogue_routes
 # NEW: Hybrid Pipeline API
@@ -430,9 +429,6 @@ def create_app() -> FastAPI:
         climate.router, prefix="/api/v1", tags=["climate"]
     )
     app.include_router(
-        defense.router, prefix="/api/v1", tags=["defense"]
-    )
-    app.include_router(
         pharma.router, prefix="/api/v1", tags=["pharma"]
     )
     app.include_router(
@@ -582,9 +578,6 @@ def create_app() -> FastAPI:
         module_config_routes.router,
         prefix="/api/v1/module-config",
         tags=["module_config"],
-    )
-    app.include_router(
-        defense_demo_routes.router, prefix="/api/v1", tags=["defense_demo"]
     )
     app.include_router(
         sovereign_routes.router, prefix="/api/v1", tags=["sovereign"]
