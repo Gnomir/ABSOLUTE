@@ -105,16 +105,17 @@ def upgrade() -> None:
         ("pricing", "pricing.publication_pack_eur", 49,   "Publication Pack: price (EUR)"),
     ]
 
+    conn = op.get_bind()
     for category, key, value, description in _seed:
-        op.execute(
+        conn.execute(
             sa.text("""
                 INSERT INTO system_config (key, value, category, description, is_editable)
-                VALUES (:key, :value::jsonb, :category, :description, TRUE)
+                VALUES (:key, CAST(:val AS jsonb), :category, :description, TRUE)
                 ON CONFLICT (key) DO NOTHING
             """),
             {
                 "key": key,
-                "value": json.dumps(value),
+                "val": json.dumps(value),
                 "category": category,
                 "description": description,
             },

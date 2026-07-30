@@ -103,7 +103,7 @@ def upgrade() -> None:
         sa.Column('change_reason', sa.String(255), nullable=True),
         sa.Column('changed_by', sa.String(255), nullable=True),
         sa.Column('license_tier_at_change', sa.String(50), nullable=True),
-        sa.Column('changed_at', sa.DateTime(timezone=True), server_default=sa.func.now(), index=True),
+        sa.Column('changed_at', sa.DateTime(timezone=True), server_default=sa.func.now()),
         sa.Index('ix_parameter_history_user_module', 'user_id', 'module'),
         sa.Index('ix_parameter_history_config', 'config_id'),
         sa.Index('ix_parameter_history_changed_at', 'changed_at'),
