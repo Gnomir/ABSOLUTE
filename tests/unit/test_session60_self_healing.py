@@ -488,7 +488,7 @@ class TestSelfHealingPipeline:
     def test_to_dict(self, pipeline_mod):
         pipeline = pipeline_mod.SelfHealingPipeline()
         d = pipeline.to_dict()
-        assert d["phases"] == 3
+        assert d["phases"] == 4
         assert "JudgeAdapter" in d["phase_names"]
         assert "SmithAdapter" in d["phase_names"]
         assert "ExorcistAdapter" in d["phase_names"]
