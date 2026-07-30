@@ -180,7 +180,6 @@ _EXEMPT_PATHS = frozenset({
     "/api/v1/chemistry",
     "/api/v1/finance",
     "/api/v1/logistics",
-    "/api/v1/defense",
     "/api/v1/pharma",
     "/api/v1/government",
     "/api/v1/benchmark",
@@ -230,6 +229,12 @@ _EXEMPT_PATHS = frozenset({
     "/api/v1/module-config",
     # Publication Pack — SDK/CLI clients use X-License-Key or Developer API key
     "/api/v1/publish",
+    # Universal Cascade Filter — X-License-Key auth, called by MCP/SDK clients
+    "/api/v1/universal-cascade",
+    # Genomics pipeline — X-License-Key auth, called by MCP/SDK clients
+    "/api/v1/genomics",
+    # Cryptography (NIST PQC FIPS 203/204/205, PUF, key exchange) — X-License-Key auth
+    "/api/v1/crypto",
 })
 
 

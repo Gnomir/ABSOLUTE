@@ -72,6 +72,7 @@ from api.routes import security as security_routes
 from api.routes import admin_ecosystem as admin_ecosystem_routes
 from api.routes import module_config as module_config_routes
 from api.routes import sovereign as sovereign_routes
+from api.routes import crypto as crypto_routes
 from api.routes import dialogue as dialogue_routes
 # NEW: Hybrid Pipeline API
 from api.routes import hybrid_pipeline as hybrid_pipeline_routes
@@ -581,6 +582,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         sovereign_routes.router, prefix="/api/v1", tags=["sovereign"]
+    )
+    app.include_router(
+        crypto_routes.router, prefix="/api/v1/crypto", tags=["crypto"]
     )
     app.include_router(
         dialogue_routes.router, prefix="/api/v1", tags=["dialogue"]

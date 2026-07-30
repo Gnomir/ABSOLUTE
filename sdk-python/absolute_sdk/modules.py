@@ -62,6 +62,13 @@ from .models import (
     # Cross-cutting
     SynergyResult,
     SecurityAuditResult,
+    # Cryptography
+    NISTFIPSResult,
+    CertVerifyResult,
+    CryptoPUFResult,
+    CryptoFingerprintResult,
+    KeyExchangeResult,
+    CryptoSignatureResult,
 )
 
 if TYPE_CHECKING:
@@ -2040,3 +2047,158 @@ class ModuleConfigModule:
             f"/api/v1/module-config/validate/{module}",
             {"values": values},
         )
+
+
+# ─── Cryptography ───────────────────────────────────────────────────────────
+
+class CryptographyModule:
+    """
+    Post-quantum cryptography: NIST FIPS 203/204/205 analysis, certificate
+    chain verification, PUF chip fingerprinting, key exchange, and digital
+    signatures — all backed by O(1) amplitude computation.
+    """
+
+    def __init__(self, transport: "SyncTransport") -> None:
+        self._t = transport
+
+    def nist_fips_analysis(
+        self,
+        standard: str = "all",
+        qubits: int = 256,
+    ) -> NISTFIPSResult:
+        """
+        Analyze NIST FIPS 203 (ML-KEM), 204 (ML-DSA), 205 (SLH-DSA) standards.
+
+        Args:
+            standard: ``"all"``, ``"FIPS 203"``, ``"FIPS 204"``, or ``"FIPS 205"``.
+            qubits: Dimensionality parameter N for the amplitude context.
+
+        Returns:
+            :class:`NISTFIPSResult` with standards info and classical-vs-PQC comparison.
+        """
+        payload = {"standard": standard, "qubits": qubits}
+        data = self._t.post("/api/v1/crypto/nist-fips", payload)
+        return NISTFIPSResult.from_dict(data)
+
+    def cert_verify(self, cert_type: str = "quality") -> CertVerifyResult:
+        """
+        Verify SHA-256 certificate chain integrity.
+
+        Args:
+            cert_type: ``"quality"``, ``"sentinel"``, or ``"firmware"``.
+
+        Returns:
+            :class:`CertVerifyResult` with verification status and chain depth.
+        """
+        data = self._t.post("/api/v1/crypto/cert-verify", {"cert_type": cert_type})
+        return CertVerifyResult.from_dict(data)
+
+    def puf_generate(
+        self,
+        seed: str = "DEADBEEF",
+        chip_id: str = "stm32h743",
+        count: int = 8,
+    ) -> CryptoPUFResult:
+        """
+        Generate a Physical Unclonable Function (PUF) chip fingerprint.
+
+        Returns:
+            :class:`CryptoPUFResult` with the PUF map for hardware authentication.
+        """
+        payload = {"seed": seed, "chip_id": chip_id, "count": count}
+        data = self._t.post("/api/v1/crypto/puf", payload)
+        return CryptoPUFResult.from_dict(data)
+
+    def fingerprint_compute(
+        self,
+        sentinel: str = "math-invariant",
+        action: str = "compute",
+    ) -> CryptoFingerprintResult:
+        """
+        Compute a Sentinel SHA-256 fingerprint (Papers #14-#21).
+
+        Args:
+            sentinel: ``"math-invariant"``, ``"temperature"``, ``"horner"``,
+                ``"poincare"``, or ``"shor"``.
+
+        Returns:
+            :class:`CryptoFingerprintResult` with the deterministic fingerprint.
+        """
+        payload = {"sentinel": sentinel, "action": action}
+        data = self._t.post("/api/v1/crypto/fingerprint", payload)
+        return CryptoFingerprintResult.from_dict(data)
+
+    def key_exchange(
+        self,
+        algorithm: str = "ml-kem",
+        security_level: int = 3,
+        qubits: int = 256,
+    ) -> KeyExchangeResult:
+        """
+        Simulate a post-quantum key exchange (ML-KEM / X25519).
+
+        Returns:
+            :class:`KeyExchangeResult` with the derived shared secret.
+        """
+        payload = {
+            "algorithm": algorithm,
+            "security_level": security_level,
+            "qubits": qubits,
+        }
+        data = self._t.post("/api/v1/crypto/key-exchange", payload)
+        return KeyExchangeResult.from_dict(data)
+
+    def signature_sign(
+        self,
+        message: str = "A.B.S.O.L.U.T.E. integrity check",
+        algorithm: str = "ml-dsa",
+        qubits: int = 256,
+        level: int = 3,
+    ) -> CryptoSignatureResult:
+        """
+        Sign a message with a post-quantum digital signature (ML-DSA / SLH-DSA).
+
+        Returns:
+            :class:`CryptoSignatureResult` with the generated signature.
+        """
+        payload = {
+            "action": "sign",
+            "message": message,
+            "algorithm": algorithm,
+            "qubits": qubits,
+            "level": level,
+        }
+        data = self._t.post("/api/v1/crypto/signature", payload)
+        return CryptoSignatureResult.from_dict(data)
+
+    def signature_verify(
+        self,
+        message: str,
+        signature: str,
+        algorithm: str = "ml-dsa",
+        qubits: int = 256,
+        level: int = 3,
+        timestamp: str | None = None,
+    ) -> CryptoSignatureResult:
+        """
+        Verify a post-quantum digital signature.
+
+        Returns:
+            :class:`CryptoSignatureResult` with ``verified`` set accordingly.
+        """
+        payload = {
+            "action": "verify",
+            "message": message,
+            "signature": signature,
+            "algorithm": algorithm,
+            "qubits": qubits,
+            "level": level,
+        }
+        if timestamp:
+            payload["timestamp"] = timestamp
+        data = self._t.post("/api/v1/crypto/signature", payload)
+        return CryptoSignatureResult.from_dict(data)
+
+    def status(self) -> dict[str, Any]:
+        """Return cryptography module capabilities and status."""
+        return self._t.get("/api/v1/crypto/status")

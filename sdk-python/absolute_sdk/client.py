@@ -14,6 +14,7 @@ from .modules import (
     ClimateModule,
     CoalitionModule,
     CreditsModule,
+    CryptographyModule,
     DefenseModule,
     EnergyModule,
     FinanceModule,
@@ -152,6 +153,9 @@ class AbsoluteClient:
 
         # P0+P1+P2 Mathematical tools
         self.math = MathModule(self._transport)
+
+        # Post-quantum cryptography (NIST FIPS 203/204/205, PUF, key exchange)
+        self.cryptography = CryptographyModule(self._transport)
 
     # ─── Core compute ─────────────────────────────────────────────────────────
 

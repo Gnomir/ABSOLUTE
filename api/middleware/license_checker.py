@@ -143,9 +143,12 @@ class LicenseValidator:
                 "/api/v1/blockchain/health",
                 # Industry endpoints (don't require license in dev mode)
                 "/api/v1/government/", "/api/v1/logistics/",
-                "/api/v1/finance/", "/api/v1/defense/",
+                "/api/v1/finance/",
                 "/api/v1/pharma/", "/api/v1/roi/",
                 "/api/v1/demo/", "/api/v1/kernel/",
+                "/api/v1/chemistry", "/api/v1/pharma-chem",
+                "/api/v1/universal-cascade/", "/api/v1/genomics/",
+                "/api/v1/crypto/",
                 # Admin endpoints (don't require license in dev mode)
                 "/api/v1/admin/",
                 # Billing endpoints
@@ -364,7 +367,6 @@ class LicenseValidator:
             "/api/v1/benchmark",
             "/api/v1/logistics",
             "/api/v1/finance",
-            "/api/v1/defense",
             "/api/v1/pharma",
             "/api/v1/government",
             "/api/v1/compute",
@@ -377,6 +379,9 @@ class LicenseValidator:
             "/api/v1/security",
             "/api/v1/module-config",
             "/api/v1/publish",
+            "/api/v1/universal-cascade",
+            "/api/v1/genomics",
+            "/api/v1/crypto",
         ]
 
         return any(path.startswith(p) for p in quantum_paths)

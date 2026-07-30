@@ -1155,3 +1155,123 @@ class DialogueReplyResult:
             reply_tokens=d.get("reply_tokens", []),
             raw=d,
         )
+
+
+# ── Cryptography (NIST FIPS 203/204/205, PUF, key exchange) ───────────────────
+
+@dataclass
+class NISTFIPSResult:
+    """Result of NIST post-quantum cryptography standards analysis."""
+
+    module: str
+    analysis_mode: str
+    standards: dict[str, Any]
+    amplitude_context: dict[str, Any]
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "NISTFIPSResult":
+        return cls(
+            module=d.get("module", "unknown"),
+            analysis_mode=d.get("analysis_mode", "all"),
+            standards=d.get("standards", {}),
+            amplitude_context=d.get("amplitude_context", {}),
+            raw=d,
+        )
+
+
+@dataclass
+class CertVerifyResult:
+    """Result of SHA-256 certificate chain verification."""
+
+    cert_type: str
+    verification_ok: bool
+    layers: int
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "CertVerifyResult":
+        return cls(
+            cert_type=d.get("cert_type", "quality"),
+            verification_ok=d.get("verification_ok", False),
+            layers=int(d.get("layers", 0)),
+            raw=d,
+        )
+
+
+@dataclass
+class CryptoPUFResult:
+    """Result of Physical Unclonable Function (PUF) chip fingerprint generation."""
+
+    chip_id: str
+    seed: str
+    puf_map: list[Any]
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "CryptoPUFResult":
+        return cls(
+            chip_id=d.get("chip_id", "unknown"),
+            seed=d.get("seed", ""),
+            puf_map=d.get("puf_map", []),
+            raw=d,
+        )
+
+
+@dataclass
+class CryptoFingerprintResult:
+    """Result of Sentinel SHA-256 fingerprint computation."""
+
+    sentinel: str
+    paper: int
+    fingerprint: str
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "CryptoFingerprintResult":
+        return cls(
+            sentinel=d.get("sentinel", "math-invariant"),
+            paper=int(d.get("paper", 0)),
+            fingerprint=d.get("fingerprint", ""),
+            raw=d,
+        )
+
+
+@dataclass
+class KeyExchangeResult:
+    """Result of post-quantum key exchange simulation (ML-KEM / X25519)."""
+
+    algorithm: str
+    shared_secret: str
+    alice: dict[str, Any]
+    bob: dict[str, Any]
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "KeyExchangeResult":
+        return cls(
+            algorithm=d.get("algorithm", "ml-kem"),
+            shared_secret=d.get("shared_secret", ""),
+            alice=d.get("alice", {}),
+            bob=d.get("bob", {}),
+            raw=d,
+        )
+
+
+@dataclass
+class CryptoSignatureResult:
+    """Result of digital signature generation/verification (ML-DSA / SLH-DSA)."""
+
+    algorithm: str
+    signature: str
+    verified: bool
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "CryptoSignatureResult":
+        return cls(
+            algorithm=d.get("algorithm", "ml-dsa"),
+            signature=d.get("signature", ""),
+            verified=d.get("verified", False),
+            raw=d,
+        )
