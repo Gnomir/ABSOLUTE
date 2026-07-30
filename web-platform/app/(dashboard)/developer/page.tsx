@@ -719,10 +719,12 @@ export function formatParamRequired(required: boolean): string {
     return required ? 'required' : 'optional';
 }
 
-export function searchDocsEndpoints(
-    endpoints: Array<{ path: string; summary: string; description: string; category: string }>,
+export function searchDocsEndpoints<
+    T extends { path: string; summary: string; description: string; category: string }
+>(
+    endpoints: T[],
     query: string,
-): typeof endpoints {
+): T[] {
     if (!query) return endpoints;
     const q = query.toLowerCase();
     return endpoints.filter(ep =>
@@ -2017,7 +2019,6 @@ type PartnerApp = {
 };
 
 function PartnerTab() {
-    const { token } = useAuth();
     const [app, setApp]           = useState<PartnerApp | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [loading, setLoading]   = useState(true);
@@ -2029,7 +2030,7 @@ function PartnerTab() {
     const [estCalls, setEstCalls] = useState('0');
     const [err, setErr]           = useState('');
 
-    const hdr = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const hdr = { Authorization: `Bearer ${localStorage.getItem('token') ?? ''}`, 'Content-Type': 'application/json' };
 
     async function load() {
         setLoading(true);
@@ -2178,7 +2179,6 @@ type NotifRule = {
 };
 
 function NotificationsTab() {
-    const { token } = useAuth();
     const [rules, setRules]           = useState<NotifRule[]>([]);
     const [loading, setLoading]       = useState(true);
     const [saving, setSaving]         = useState(false);
@@ -2188,7 +2188,7 @@ function NotificationsTab() {
     const [destination, setDest]      = useState('');
     const [err, setErr]               = useState('');
 
-    const hdr = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const hdr = { Authorization: `Bearer ${localStorage.getItem('token') ?? ''}`, 'Content-Type': 'application/json' };
 
     async function load() {
         setLoading(true);
