@@ -282,6 +282,15 @@ class TestProteinFolding:
         r = _post(client, operation="protein_folding", sequence="  ACDEFG  ")
         assert r.status_code == 200
 
+    def test_entanglement_analysis(self, client):
+        """Paper #19 (ENO), many-body archetype — distinct from binding_energy's
+        molecular-like archetype and pharma/screen's Grover archetype."""
+        r = _post(client, operation="protein_folding", sequence="ACDEFGHIKLMNPQRSTVWY")
+        assert r.status_code == 200
+        ea = r.json()["result"]["entanglement_analysis"]
+        assert ea["domain"] == "classical_advantage"
+        assert "many-body archetype" in ea["source"]
+
 
 class TestBindingEnergy:
     def test_two_molecules(self, client):
@@ -291,6 +300,15 @@ class TestBindingEnergy:
         assert result["molecule1"] == "H2O"
         assert result["molecule2"] == "CO2"
         assert "binding_energy" in result
+
+    def test_entanglement_analysis(self, client):
+        """Paper #19 (ENO), molecular-like archetype — same shape as VQE,
+        using calculate_binding_energy's own qubits = max((n1+n2)*3, 6)."""
+        r = _post(client, operation="binding_energy", molecule1="H2O", molecule2="CO2")
+        assert r.status_code == 200
+        ea = r.json()["result"]["entanglement_analysis"]
+        assert ea["domain"] == "classical_advantage"
+        assert "molecular-like archetype" in ea["source"]
 
     def test_symmetric_cache_key_order_independent(self, client):
         """VITAEngine sorts molecule names for the cache key — A+B and B+A

@@ -503,6 +503,85 @@ def analyze_molecular_problem(
     return compute_entanglement_necessity(Q)
 
 
+# ENI is near-zero and monotonically non-increasing for the Grover-search
+# problem shape (uniform coupling, rank-1 spectrum) — Feynman Boundary
+# Report shows N=8→0.045 and N=32→0.011, already deep in "deterministic"
+# territory well before this cap. Same eigendecomposition-cost rationale
+# as _MOLECULAR_ENI_DEFAULT_MAX_N.
+_SCREENING_ENI_DEFAULT_MAX_N = 32
+
+
+def analyze_screening_problem(
+    n_candidates: int,
+    max_n: int = _SCREENING_ENI_DEFAULT_MAX_N,
+) -> EntanglementReport:
+    """
+    Classify a virtual-screening-shaped QUBO problem at the given candidate
+    count, using the Grover-search generator (uniform coupling, rank-1
+    spectrum, flat landscape) — the honest computational shape of
+    "search N candidates for the best-binding one", which is what
+    /pharma/screen's per-candidate O(1) amplitude scoring actually does.
+
+    Distinct from analyze_molecular_problem(): screening is not an
+    electronic-structure calculation (no Coulomb/Pauli-frustration
+    coupling between candidates), so using the molecular-like generator
+    here would misrepresent the problem's true shape. Empirically this
+    generator classifies as "deterministic" (ENI<0.2) rather than
+    molecular-like's "classical_advantage" (0.2-0.5) — a stronger, more
+    specific certification for this domain.
+
+    Args:
+        n_candidates: number of compounds being screened in this request.
+        max_n: cap on the QUBO dimension actually analyzed (see module
+            constant docstring above for why capping is safe here).
+
+    Returns:
+        EntanglementReport — same type returned by compute_entanglement_necessity.
+    """
+    n = max(1, min(n_candidates, max_n))
+    Q = _make_grover_search_qubo(n)
+    return compute_entanglement_necessity(Q)
+
+
+# ENI is stable in "classical_advantage" territory for the many-body (SK
+# spin-glass) problem shape across the tested range — Feynman Boundary
+# Report shows N=10→0.363 and N=32→0.343. Same eigendecomposition-cost
+# rationale as _MOLECULAR_ENI_DEFAULT_MAX_N.
+_FOLDING_ENI_DEFAULT_MAX_N = 32
+
+
+def analyze_folding_problem(
+    n_residues: int,
+    max_n: int = _FOLDING_ENI_DEFAULT_MAX_N,
+) -> EntanglementReport:
+    """
+    Classify a protein-folding-shaped QUBO problem at the given residue
+    count, using the many-body (Sherrington-Kirkpatrick spin-glass)
+    generator — all-to-all random coupling between residues, the honest
+    computational shape of a conformational search over many mutually
+    interacting torsion states.
+
+    Distinct from analyze_molecular_problem(): folding's amplitude search
+    is a combinatorial conformational search over residues, not an
+    electronic-structure calculation, so the Coulomb/Pauli-frustration
+    molecular-like generator does not represent it. Distinct from
+    analyze_screening_problem(): folding residues interact with each
+    other (rugged, frustrated landscape), unlike screening's independent
+    per-candidate scoring (flat landscape).
+
+    Args:
+        n_residues: number of residues in the sequence being folded.
+        max_n: cap on the QUBO dimension actually analyzed (see module
+            constant docstring above for why capping is safe here).
+
+    Returns:
+        EntanglementReport — same type returned by compute_entanglement_necessity.
+    """
+    n = max(1, min(n_residues, max_n))
+    Q = _make_manybody_qubo(n)
+    return compute_entanglement_necessity(Q)
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Reference Problem Library
 # ══════════════════════════════════════════════════════════════════════════════

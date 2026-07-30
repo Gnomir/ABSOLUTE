@@ -482,6 +482,119 @@ class TestAnalyzeMolecularProblem:
         assert report.eni == expected.eni
 
 
+class TestAnalyzeScreeningProblem:
+    """
+    analyze_screening_problem() is the public entry point for /pharma/screen
+    (api/routes/pharma.py) — uses the Grover-search archetype (uniform
+    coupling, rank-1 spectrum), the honest shape of independent per-candidate
+    scoring, distinct from VQE's molecular-like archetype.
+    """
+
+    def test_returns_an_entanglement_report(self):
+        from core.entanglement_necessity_oracle import analyze_screening_problem, EntanglementReport
+        report = analyze_screening_problem(8)
+        assert isinstance(report, EntanglementReport)
+
+    def test_result_is_json_serializable_native_types(self):
+        from core.entanglement_necessity_oracle import analyze_screening_problem
+        report = analyze_screening_problem(8)
+        assert type(report.eni) is float
+        assert type(report.feynman_boundary) is bool
+        json.dumps({"eni": report.eni, "feynman_boundary": report.feynman_boundary})
+
+    def test_large_candidate_counts_are_capped_not_computed_directly(self):
+        from core.entanglement_necessity_oracle import analyze_screening_problem
+        t0 = time.perf_counter()
+        report = analyze_screening_problem(1_000_000)
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 2.0
+        assert report.domain in (
+            "deterministic", "classical_advantage",
+            "quantum_beneficial", "quantum_required",
+        )
+
+    def test_classifies_as_deterministic_not_classical_advantage(self):
+        """
+        Grover search has uniform coupling and rank-1 spectrum by
+        construction — it should classify in the STRONGEST tier
+        (deterministic, ENI<0.2), distinct from molecular-like's
+        classical_advantage (0.2-0.5). This is the whole point of using a
+        separate archetype instead of reusing analyze_molecular_problem().
+        """
+        from core.entanglement_necessity_oracle import analyze_screening_problem
+        report = analyze_screening_problem(20)
+        assert report.domain == "deterministic"
+        assert report.eni < 0.2
+
+    def test_custom_max_n_is_respected(self):
+        from core.entanglement_necessity_oracle import analyze_screening_problem, _make_grover_search_qubo, compute_entanglement_necessity
+        report = analyze_screening_problem(100, max_n=10)
+        expected = compute_entanglement_necessity(_make_grover_search_qubo(10))
+        assert report.eni == expected.eni
+
+
+class TestAnalyzeFoldingProblem:
+    """
+    analyze_folding_problem() is the public entry point for /pharma/fold and
+    api/routes/chemistry.py's protein_folding operation — uses the many-body
+    (Sherrington-Kirkpatrick spin-glass) archetype, the honest shape of a
+    conformational search over mutually-interacting residues.
+    """
+
+    def test_returns_an_entanglement_report(self):
+        from core.entanglement_necessity_oracle import analyze_folding_problem, EntanglementReport
+        report = analyze_folding_problem(8)
+        assert isinstance(report, EntanglementReport)
+
+    def test_result_is_json_serializable_native_types(self):
+        from core.entanglement_necessity_oracle import analyze_folding_problem
+        report = analyze_folding_problem(8)
+        assert type(report.eni) is float
+        assert type(report.feynman_boundary) is bool
+        json.dumps({"eni": report.eni, "feynman_boundary": report.feynman_boundary})
+
+    def test_large_residue_counts_are_capped_not_computed_directly(self):
+        from core.entanglement_necessity_oracle import analyze_folding_problem
+        t0 = time.perf_counter()
+        report = analyze_folding_problem(5000)
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 2.0
+        assert report.domain in (
+            "deterministic", "classical_advantage",
+            "quantum_beneficial", "quantum_required",
+        )
+
+    def test_classifies_as_classical_advantage(self):
+        """Per empirical measurement (n=10..32), many-body folding shape
+        lands stably in classical_advantage — below the Feynman boundary,
+        same as molecular-like, but a distinct ENI value (different
+        archetype, not a duplicate of analyze_molecular_problem)."""
+        from core.entanglement_necessity_oracle import analyze_folding_problem
+        report = analyze_folding_problem(20)
+        assert report.domain == "classical_advantage"
+        assert not report.feynman_boundary
+
+    def test_custom_max_n_is_respected(self):
+        from core.entanglement_necessity_oracle import analyze_folding_problem, _make_manybody_qubo, compute_entanglement_necessity
+        report = analyze_folding_problem(100, max_n=10)
+        expected = compute_entanglement_necessity(_make_manybody_qubo(10))
+        assert report.eni == expected.eni
+
+    def test_distinct_from_screening_and_molecular_archetypes(self):
+        """The three domain-specific entry points must not silently reuse
+        the same QUBO generator — that would defeat the purpose of having
+        per-domain archetypes at all."""
+        from core.entanglement_necessity_oracle import (
+            analyze_molecular_problem, analyze_screening_problem, analyze_folding_problem,
+        )
+        molecular = analyze_molecular_problem(20)
+        screening = analyze_screening_problem(20)
+        folding = analyze_folding_problem(20)
+        assert screening.eni != molecular.eni
+        assert screening.eni != folding.eni
+        assert folding.eni != molecular.eni
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Section 10: Sentinel Registry Entry Point (api/routes/sentinel.py, paper #19)
 # ══════════════════════════════════════════════════════════════════════════════

@@ -88,6 +88,25 @@ class TestVirtualScreening:
         assert "best_binding_energy" in body
         assert "quantum_engine" in body
 
+    def test_screen_entanglement_analysis(self, client):
+        """
+        Paper #19 (Entanglement Necessity Oracle), Grover-search archetype:
+        every screening response classifies whether the request's search
+        shape actually needed quantum hardware. Screening is a textbook
+        Grover search (uniform coupling, rank-1 spectrum), so it should
+        classify in the strongest tier (deterministic), distinct from
+        VQE's molecular-like classical_advantage.
+        """
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(i) for i in range(1, 6)],
+            "binding_threshold_kcal": -7.0,
+        })
+        assert r.status_code == 200
+        ea = r.json()["entanglement_analysis"]
+        assert ea["domain"] == "deterministic"
+        assert ea["feynman_boundary_crossed"] is False
+        assert "Grover archetype" in ea["source"]
+
     def test_screen_multiple_compounds(self, client):
         """Screening with 10 compounds (NumPy vectorized)"""
         compounds = [_make_good_compound(i) for i in range(1, 11)]
@@ -258,6 +277,25 @@ class TestProteinFolding:
         assert "structure" in body
         assert "thermal_stability_tm_k" in body
         assert "ph_stability" in body
+
+    def test_fold_entanglement_analysis(self, client):
+        """
+        Paper #19 (Entanglement Necessity Oracle), many-body archetype:
+        every folding response classifies whether the request's
+        conformational search shape actually needed quantum hardware.
+        Distinct from screening's Grover archetype and VQE's molecular-like
+        archetype.
+        """
+        r = client.post("/api/v1/pharma/fold", json={
+            "sequence": "MKWVTFISLL",
+            "ph": 7.4,
+            "temperature_k": 310.15,
+        })
+        assert r.status_code == 200
+        ea = r.json()["entanglement_analysis"]
+        assert ea["domain"] == "classical_advantage"
+        assert ea["feynman_boundary_crossed"] is False
+        assert "many-body archetype" in ea["source"]
 
     def test_fold_medium_protein(self, client):
         """Fold a medium protein (50 residues)"""

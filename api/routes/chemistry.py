@@ -23,7 +23,10 @@ from pydantic import BaseModel, Field, field_validator
 
 from engines.vita_engine import VITAEngine
 from engines.chemistry_adapter import ChemistryEngineAdapter
-from core.entanglement_necessity_oracle import analyze_molecular_problem
+from core.entanglement_necessity_oracle import (
+    analyze_molecular_problem,
+    analyze_folding_problem,
+)
 from core.molecular_simulation_sentinel import run_sentinel as _run_mol_sim_sentinel
 from core.molecular_screening_sentinel import run_sentinel as _run_mol_screen_sentinel
 from kernel import CoreProcessor
@@ -190,12 +193,36 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
             qubits_used = result.get("qubits_used", 0)
             confidence = result.get("confidence", 0.95)
 
+            # Paper #19 (Entanglement Necessity Oracle), many-body archetype
+            eno = analyze_folding_problem(len(body.sequence))
+            result["entanglement_analysis"] = {
+                "eni": round(eno.eni, 4),
+                "domain": eno.domain,
+                "feynman_boundary_crossed": eno.feynman_boundary,
+                "recommendation": eno.recommendation,
+                "source": "core.entanglement_necessity_oracle (Paper #19, many-body archetype)",
+            }
+
         # ── Binding energy (legacy) ──────────────────────────────────────────
         elif op == "binding_energy":
             if not body.molecule1 or not body.molecule2:
                 raise HTTPException(status_code=422, detail="molecule1 and molecule2 required")
             energy = engine.calculate_binding_energy(body.molecule1, body.molecule2)
             result = {"binding_energy": energy, "molecule1": body.molecule1, "molecule2": body.molecule2}
+
+            # Paper #19 (Entanglement Necessity Oracle), molecular-like archetype
+            # (same shape as VQE — matches calculate_binding_energy's own
+            # qubits = max((n1+n2) * 3, 6) formula, engines/vita_engine.py).
+            binding_qubits = max(
+                (len(body.molecule1) + len(body.molecule2)) * 3, 6)
+            eno = analyze_molecular_problem(binding_qubits)
+            result["entanglement_analysis"] = {
+                "eni": round(eno.eni, 4),
+                "domain": eno.domain,
+                "feynman_boundary_crossed": eno.feynman_boundary,
+                "recommendation": eno.recommendation,
+                "source": "core.entanglement_necessity_oracle (Paper #19, molecular-like archetype)",
+            }
 
         # ── Molecular dynamics (legacy) ──────────────────────────────────────
         elif op == "dynamics":

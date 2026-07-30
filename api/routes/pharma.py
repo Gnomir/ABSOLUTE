@@ -48,7 +48,11 @@ from api.routes._engine_shared import (
     WASM_MAX_QUBITS as _WASM_MAX,
 )
 from engines.pharma_adapter import PharmaEngineAdapter
-from core.entanglement_necessity_oracle import analyze_molecular_problem
+from core.entanglement_necessity_oracle import (
+    analyze_molecular_problem,
+    analyze_screening_problem,
+    analyze_folding_problem,
+)
 from core.molecular_simulation_sentinel import run_sentinel as _run_mol_sim_sentinel
 from core.molecular_screening_sentinel import run_sentinel as _run_mol_screen_sentinel
 from config.constants import PHARMA_CONSTANTS
@@ -389,6 +393,7 @@ class ScreenResponse(BaseModel):
     avg_screening_time_us: float
     computation_time_ms: float
     precision_proof: Optional[Dict] = None
+    entanglement_analysis: Optional[Dict] = None
     # FOR RESEARCH USE ONLY — see regulatory.py
     regulatory: Optional[Dict] = None
 
@@ -584,6 +589,20 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         f"Screen: n={n}, hits={len(hits)}, best_IC50={best_ic50:.2f}nM "
         f"pIC50={best_pic50}, potent={potent_count}, pains={pains_count}, engine={eng}")
 
+    # Paper #19 (Entanglement Necessity Oracle), Grover-search archetype:
+    # classify whether THIS screening request's search shape needs quantum
+    # hardware — distinct from VQE's molecular-like archetype, since
+    # per-candidate screening is a Grover search, not an electronic-
+    # structure calculation.
+    eno = analyze_screening_problem(n)
+    entanglement_analysis = {
+        "eni": round(eno.eni, 4),
+        "domain": eno.domain,
+        "feynman_boundary_crossed": eno.feynman_boundary,
+        "recommendation": eno.recommendation,
+        "source": "core.entanglement_necessity_oracle (Paper #19, Grover archetype)",
+    }
+
     return ScreenResponse(
         status="success",
         quantum_engine=eng,
@@ -601,6 +620,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         computation_time_ms=round(elapsed_ms, 3),
         precision_proof=_precision_proof(
             best_e, "best_binding_energy_kcal_mol"),
+        entanglement_analysis=entanglement_analysis,
         regulatory=_reg_meta("pharma_screen"),
     )
 
@@ -634,6 +654,7 @@ class FoldResponse(BaseModel):
     trajectory_frames: Optional[int]
     computation_time_ms: float
     confidence: float
+    entanglement_analysis: Optional[Dict] = None
     regulatory: Optional[Dict] = None
 
 
@@ -721,6 +742,22 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
     logger.info(
         f"Fold: n={n}, E={corrected_e}, Tm={tm_k}K, engine={eng}, amp={amp:.4f}")
 
+    # Paper #19 (Entanglement Necessity Oracle), many-body archetype:
+    # classify whether THIS folding request's conformational search shape
+    # needs quantum hardware — distinct from VQE's molecular-like archetype
+    # and screening's Grover archetype, since folding is a combinatorial
+    # search over mutually-interacting residues (rugged, frustrated
+    # landscape), not an electronic-structure calculation or independent
+    # per-candidate scoring.
+    eno = analyze_folding_problem(n)
+    entanglement_analysis = {
+        "eni": round(eno.eni, 4),
+        "domain": eno.domain,
+        "feynman_boundary_crossed": eno.feynman_boundary,
+        "recommendation": eno.recommendation,
+        "source": "core.entanglement_necessity_oracle (Paper #19, many-body archetype)",
+    }
+
     return FoldResponse(
         status="success",
         quantum_engine=eng,
@@ -737,6 +774,7 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
         trajectory_frames=traj_frames,
         computation_time_ms=round(elapsed_ms, 3),
         confidence=fold["confidence"],
+        entanglement_analysis=entanglement_analysis,
         regulatory=_reg_meta("pharma_fold"),
     )
 
