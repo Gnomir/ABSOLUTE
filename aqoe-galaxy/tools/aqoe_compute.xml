@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- aqoe_compute.xml — AQOE Galaxy Tool: O(1) Amplitude Compute -->
+<!-- Author: Mironov Mykhailo Viktorovych | RealityForge Ω-7 MAXIMA -->
+<!-- Galaxy Tool Shed compatible; tested on Galaxy 22.01+ -->
+<tool id="aqoe_compute" name="AQOE Compute Amplitude" version="1.0.0" profile="22.01">
+
+  <description>O(1) analytical amplitude amplification (A.B.S.O.L.U.T.E.)</description>
+
+  <requirements>
+    <requirement type="package" version="3.8">python</requirement>
+    <requirement type="package">requests</requirement>
+  </requirements>
+
+  <command detect_errors="exit_code"><![CDATA[
+    python '$__tool_directory__/aqoe_wrapper.py'
+      --mode compute
+      --base_url '$base_url'
+      --api_key '$api_key'
+      --qubits '$qubits'
+      --target '$target'
+      --output '$output'
+  ]]></command>
+
+  <inputs>
+    <param name="base_url" type="text"
+           value="http://localhost:8000"
+           label="AQOE API Base URL"
+           help="e.g. http://localhost:8000 or https://api.aqoe.com"/>
+
+    <param name="api_key" type="text"
+           value=""
+           label="API Key"
+           help="aqoe_live_* or aqoe_test_* key from Developer Portal"/>
+
+    <param name="qubits" type="integer"
+           value="1000" min="1" max="5000000000"
+           label="Qubits (dimensionality)"
+           help="Mathematical dimensionality parameter. 1–1023: Rust native O(1); up to 5B: WASM."/>
+
+    <param name="target" type="float"
+           value="1.0" min="0.0" max="1.0"
+           label="Target amplitude"
+           help="Desired probability target [0, 1]. Default 1.0 = maximum amplitude."/>
+  </inputs>
+
+  <outputs>
+    <data name="output" format="tabular" label="AQOE Amplitude Result"/>
+  </outputs>
+
+  <help><![CDATA[
+**AQOE Compute Amplitude**
+
+Computes O(1) quantum-inspired amplitude using the A.B.S.O.L.U.T.E. analytical engine.
+
+**Formula:** ``P = cos²(2εθ)`` where ``ε = k − k_raw ∈ [−0.5, 0.5]``
+
+**Output columns:** ``qubits``, ``probability``, ``x_amplitude``, ``y_amplitude``, ``engine``, ``computation_ms``
+
+**Citation:**
+Mironov, M. V. (2026). A.B.S.O.L.U.T.E. AQOE — O(1) Amplitude Amplification Engine.
+  ]]></help>
+
+  <citations>
+    <citation type="bibtex">
+@misc{mironov2026absolute,
+  author = {Mironov, Mykhailo Viktorovych},
+  title  = {A.B.S.O.L.U.T.E. AQOE -- O(1) Amplitude Amplification Engine},
+  year   = {2026}
+}
+    </citation>
+  </citations>
+
+</tool>

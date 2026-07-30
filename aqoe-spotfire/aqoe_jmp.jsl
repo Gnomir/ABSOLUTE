@@ -1,0 +1,151 @@
+/* ============================================================
+   AQOE JMP Script — Enrich current data table with AQOE scores
+   JMP 17+ (requires HTTP Request() scripting function)
+
+   Usage:
+     1. Open your compound data table in JMP
+     2. Open this script (File → New Script, paste, run)
+     3. Set AQOE_BASE_URL and AQOE_API_KEY below (or as env vars)
+     4. Run: Ctrl+R (Windows) / Cmd+R (Mac)
+
+   Adds two new columns to the current data table:
+     AQOE_Score  — binding affinity score (0–1)
+     AQOE_Rank   — global rank (1 = best hit)
+   ============================================================ */
+
+Names Default To Here(1);
+
+/* ── Configuration ──────────────────────────────────────────── */
+aqoe_base_url = "http://localhost:8000";  // override with your server
+aqoe_api_key  = "";                        // aqoe_live_xxxx  or  STARTER-KEY-001
+aqoe_target   = "EGFR";                   // protein target name
+top_hits      = 500;                       // maximum hits to return
+
+/* ── Get current table ──────────────────────────────────────── */
+dt = Current Data Table();
+If( Is Missing(dt),
+    Throw("No data table is open. Please open your compound table first.")
+);
+
+n_rows = N Row(dt);
+If( n_rows == 0, Throw("Data table is empty.") );
+
+/* ── Find SMILES column ─────────────────────────────────────── */
+smiles_col_name = "";
+candidate_names = {"SMILES", "Smiles", "smiles", "Structure",
+                   "Canonical_SMILES", "CanonicalSMILES"};
+For( ci = 1, ci <= N Items(candidate_names), ci++,
+    If( !Is Missing(Column(dt, candidate_names[ci])),
+        smiles_col_name = candidate_names[ci];
+        Break()
+    )
+);
+
+If( smiles_col_name == "",
+    Throw("No SMILES column found. Expected: SMILES, Smiles, smiles, Structure")
+);
+
+/* ── Collect SMILES ─────────────────────────────────────────── */
+smiles_list = {};
+For( i = 1, i <= n_rows, i++,
+    smi = Column(dt, smiles_col_name)[i];
+    If( !Is Missing(smi) & Length(smi) > 0,
+        Insert Into(smiles_list, Char(smi))
+    ,
+        Insert Into(smiles_list, "")  // placeholder to preserve row alignment
+    )
+);
+
+/* ── Build HTTP request body ────────────────────────────────── */
+smiles_json = "[";
+For( i = 1, i <= N Items(smiles_list), i++,
+    If( i > 1, smiles_json = Concat(smiles_json, ",") );
+    smi_escaped = Substitute(smiles_list[i], "\", "\\\\", {"\"", "\\\""});
+    smiles_json = Concat(smiles_json, "\"", smi_escaped, "\"")
+);
+smiles_json = Concat(smiles_json, "]");
+
+request_body = Concat(
+    "{\"compounds\":", smiles_json,
+    ",\"target\":\"", aqoe_target,
+    "\",\"top_hits\":", Char(top_hits), "}"
+);
+
+/* ── Auth header ────────────────────────────────────────────── */
+If( Starts With(aqoe_api_key, "aqoe_"),
+    auth_header = Associative Array({"Authorization"}, {Concat("Bearer ", aqoe_api_key)})
+,
+    If( Length(aqoe_api_key) > 0,
+        auth_header = Associative Array({"X-License-Key"}, {aqoe_api_key})
+    ,
+        auth_header = Associative Array({}, {})  // no auth (dev mode)
+    )
+);
+auth_header["Content-Type"] = "application/json";
+
+/* ── Call AQOE /api/v1/screen ───────────────────────────────── */
+screen_url = Concat(aqoe_base_url, "/api/v1/screen");
+
+response = HTTP Request(
+    URL( screen_url ),
+    Method( "POST" ),
+    Headers( auth_header ),
+    Body( request_body )
+);
+
+/* ── Parse response ─────────────────────────────────────────── */
+If( HTTP Response Code(response) != 200,
+    Throw(
+        Concat("AQOE screen error ", Char(HTTP Response Code(response)),
+               ": ", Left(HTTP Response Body(response), 200))
+    )
+);
+
+resp_obj = Parse JSON(HTTP Response Body(response));
+hits     = resp_obj["hits"];
+
+/* ── Build score lookup: smiles → {score, rank} ─────────────── */
+score_map = Associative Array();
+rank_map  = Associative Array();
+For( hi = 1, hi <= N Items(hits), hi++,
+    hit_smiles = hits[hi]["smiles"];
+    score_map[hit_smiles] = hits[hi]["score"];
+    rank_map[hit_smiles]  = hi
+);
+
+/* ── Add/update AQOE_Score and AQOE_Rank columns ────────────── */
+// Create columns if they don't exist
+If( Is Missing(Column(dt, "AQOE_Score")),
+    New Column("AQOE_Score", Numeric, Continuous, Format("Best", 6))
+);
+If( Is Missing(Column(dt, "AQOE_Rank")),
+    New Column("AQOE_Rank", Numeric, Discrete)
+);
+If( Is Missing(Column(dt, "AQOE_Target")),
+    New Column("AQOE_Target", Character, Nominal)
+);
+
+score_col  = Column(dt, "AQOE_Score");
+rank_col   = Column(dt, "AQOE_Rank");
+target_col = Column(dt, "AQOE_Target");
+
+For( i = 1, i <= n_rows, i++,
+    smi = smiles_list[i];
+    If( Contains(score_map, smi),
+        score_col[i]  = score_map[smi];
+        rank_col[i]   = rank_map[smi];
+        target_col[i] = aqoe_target
+    ,
+        score_col[i]  = .;  // missing
+        rank_col[i]   = .;
+        target_col[i] = ""
+    )
+);
+
+/* ── Done ───────────────────────────────────────────────────── */
+n_scored = N Items(hits);
+Show(
+    Concat("AQOE enrichment complete. ",
+           Char(n_scored), " of ", Char(n_rows),
+           " compounds scored for target '", aqoe_target, "'.")
+);

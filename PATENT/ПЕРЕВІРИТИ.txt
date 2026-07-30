@@ -1,0 +1,291 @@
+# Обґрунтування Критичних Архітектурних Проблем AQPU Flasher
+
+> **⚠️ СТАТУС (оновлено 30 травня 2026, сесія 88):**
+> Всі три проблеми, описані нижче, **ВИПРАВЛЕНО** у сесіях 75–79.
+> - Проблема 1 (ISSUE-16): Верифікація цілісності прошивки → ✅ FIXED (SHA-256 pre-flash check у flasher.py)
+> - Проблема 2 (ISSUE-17): Після-прошивочна верифікація → ✅ FIXED (readback + AQPU_COLLAPSE v2 proof-of-flash)
+> - Проблема 3 (ISSUE-18): Реєстрація PUF → ✅ FIXED (PUF extraction workflow + chips_registry.json)
+> Документ збережено як **архівне обґрунтування** (pre-fix аналіз для патентного досьє).
+
+Ви праві — потрібно **емпірично обґрунтувати** кожну проблему перед тим, як пропонувати рішення. Давайте проаналізуємо кожну з трьох HIGH PRIORITY проблем з доказами з реального коду.
+
+---
+
+## 🔴 Проблема 1: Відсутність Верифікації Цілісності Прошивки
+
+### Поточний Код (flasher.py:518-529)
+
+```python
+def _on_flash(self):
+    if self._flash_thread and self._flash_thread.is_alive():
+        self._log_write(self._t("flash_busy"), "warn")
+        return
+
+    fw = self._fw_var.get().strip()
+    if not fw:
+        self._log_write(self._t("no_fw"), "err")
+        return
+    if not Path(fw).exists():  # ← ЄДИНА перевірка!
+        self._log_write(self._t("file_not_found", p=fw), "err")
+        return
+```
+
+### Аналіз Проблеми
+
+**Що перевіряється:**
+- ✅ Файл існує (`Path(fw).exists()`)
+
+**Що НЕ перевіряється:**
+- ❌ Чи файл дійсно є прошивкою (може бути будь-який файл)
+- ❌ Чи файл пошкоджений (partial download, disk corruption)
+- ❌ Чи файл має правильний формат (.bin, .hex для конкретного чіпа)
+- ❌ Чи файл не був модифікований (malicious tampering)
+- ❌ Чи файл відповідає очікуваному SHA-256 hash
+
+### Реальний Сценарій Атаки
+
+```
+1. Зловмисник замінює aqpu_stm32h743.bin на модифіковану версію
+2. Модифікована прошивка:
+   - Відправляє PUF seed через UART (експлуатація!)
+   - Вимикає IFF верифікацію (backdoor)
+   - Змінює frequency hopping sequence (known pattern)
+3. Користувач прошиває — жодна перевірка не спрацьовує
+4. Чіп стає "своїм" для атакуючого
+```
+
+### Емпіричний Доказ Небезпеки
+
+**Приклад: STM32 UART Boot Protocol (stm32_uart.py)**
+
+```python
+# Рядки 223-267 — flash_firmware()
+def flash_firmware(self, firmware_path, progress_cb=None):
+    firmware = Path(firmware_path).read_bytes()  # ← Читає БЕЗ перевірки!
+    t0 = time.perf_counter()
+    
+    self.open()
+    try:
+        if not self.synchronize():
+            raise STM32UARTError("No response...")
+        
+        version, cmds = self.get()
+        chip_id = self.get_id()
+        
+        # ← ТУТ МАЄ БУТИ ПЕРЕВІРКА SHA-256!
+        
+        self.extended_erase()
+        self.write_memory(FLASH_BASE, firmware, progress_cb)  # ← Flash без верифікації!
+        self.go(FLASH_BASE)
+```
+
+**Наслідок:** Будь-який файл буде записаний у flash пам'ять мікроконтролера без жодної валідації.
+
+---
+
+## 🔴 Проблема 2: Відсутність Після-Прошивочної Верифікації
+
+### Поточний Процес (stm32_uart.py:223-267)
+
+```python
+def flash_firmware(self, firmware_path, progress_cb=None):
+    firmware = Path(firmware_path).read_bytes()
+    
+    # 1. Синхронізація
+    if not self.synchronize():
+        raise STM32UARTError("No response...")
+    
+    # 2. Отримати ID чіпа
+    chip_id = self.get_id()
+    
+    # 3. Erase flash
+    self.extended_erase()
+    
+    # 4. Write firmware
+    self.write_memory(FLASH_BASE, firmware, progress_cb)
+    
+    # 5. Jump to application
+    self.go(FLASH_BASE)
+    
+    # 6. Повернути результат
+    return {
+        "success": True,  # ← Завжди True, якщо немає exception!
+        "chip_id": chip_id,
+        "bytes_written": len(firmware),
+        "elapsed_ms": round(elapsed, 1),
+    }
+```
+
+### Аналіз Проблеми
+
+**Що відбувається:**
+- ✅ Firmware записується по 256 байт за раз
+- ✅ Кожен chunk отримує ACK/NACK від чіпа
+
+**Що НЕ відбувається:**
+- ❌ **Readback verification** — ніхто не читає назад записані дані
+- ❌ **Checksum comparison** — немає порівняння source vs flashed
+- ❌ **Boot test** — немає перевірки чи прошивка дійсно запускається
+
+### Реальні Сценарії Пошкодження
+
+**Сценарій 1: Нестабільне з'єднання**
+```
+1. USB-UART adapter має поганий контакт
+2. Запис пройшов "успішно" (ACK отримано)
+3. Але дані пошкоджені через noise на лінії
+4. Чіп не запускається — користувач не знає чому
+```
+
+**Сценарій 2: Flash Memory Wear**
+```
+1. STM32 flash має обмежену кількість erase cycles (~10K-100K)
+2. Деякі сектори можуть бути "bad"
+3. Запис повертає ACK, але дані не збереглися
+4. Без readback — це неможливо виявити
+```
+
+**Сценарій 3: Виробничий Defect**
+```
+1. Партія чіпів має дефект flash контролера
+2. 5% чіпів "приймають" прошивку, але не зберігають
+3. Без верифікації — всі 1000 одиниць вважаються "OK"
+4. Проблема виявляється тільки у клієнта
+```
+
+### Емпіричний Доказ Відсутності Readback
+
+**Пошук у коді:**
+```bash
+grep -r "read_memory\|verify_flash\|readback" core/
+# Результат: 0 знайдених функцій!
+```
+
+**Висновок:** Функція `read_memory()` **не існує** в `stm32_uart.py`. Неможливо верифікувати записане.
+
+---
+
+## 🔴 Проблема 3: Відсутність Workflow Реєстрації PUF
+
+### Поточна Ситуація
+
+**Що є в firmware (military_modules.h:164):**
+```c
+int puf_extract_seed(char *seed_out);
+```
+
+**Що є в flasher:**
+```python
+# НІЧОГО! Жодного виклику PUF extraction після прошивки
+```
+
+### Аналіз Проблеми
+
+**Теоретична можливість:**
+- Firmware має функцію `puf_extract_seed()`
+- Чіп може витягти унікальний PUF seed з SRAM entropy
+- Кожен чіп має **фізично унікальну** ідентичність
+
+**Реальність:**
+- ❌ Flasher **не викликає** PUF extraction після прошивки
+- ❌ PUF seed **не зберігається** в registry
+- ❌ Chip ID **не генерується**
+- ❌ Неможливо відрізнити "свій" чіп від "чужого"
+
+### Реальний Сценарій Без PUF Registration
+
+```
+1. Виробник прошиває 1000 чіпів
+2. Всі чіпи "працюють" — IFF verification проходить
+3. Але жоден чіп не має зареєстрованої ідентичності
+
+Атака:
+4. Зловмисник купує такий самий STM32H743 ($5)
+5. Прошиває клоновану firmware
+6. PUF seed — інший, але систему це не хвилює
+7. Клон проходить IFF verification!
+```
+
+### Емпіричний Доказ: IFF Verification Без PUF
+
+**military_modules.c:iff_verify()**
+```c
+int iff_verify(const iff_request_t *request, iff_response_t *response_out) {
+    // 1. Generate passport
+    iff_generate_passport(
+        request->unit_id,
+        request->puf_seed,  // ← Має бути унікальний для кожного чіпа!
+        request->mission_id,
+        passport
+    );
+    
+    // 2. Challenge-response
+    iff_challenge_response(passport, request->qubits, amplitude, response_out);
+    
+    return response_out->verified ? 0 : -1;
+}
+```
+
+**Проблема:** `puf_seed` передається в `iff_request_t`, але:
+- Хто його генерує? → **Ніхто!**
+- Як перевірити унікальність? → **Неможливо!**
+- Чи зберігається він десь? → **Ні!**
+
+### Математичне Обґрунтування Критичності
+
+**PUF Uniqueness (з документації):**
+- SRAM entropy: ~50% bit difference between chips
+- 64-byte seed = 512 bits
+- Expected uniqueness: 256 bits difference (50%)
+
+**Без реєстрації:**
+- Неможливо перевірити чи seed дійсно унікальний
+- Неможливо виявити cloned chips
+- Неможливо audit-ити production batch
+
+**З реєстрацією:**
+- Кожен seed зберігається в `chips_registry.json`
+- Новий seed порівнюється з існуючими
+- Якщо相似度 > 90% → ALERT: potential clone!
+
+---
+
+## 📊 Зведена Таблиця Обґрунтування
+
+| Проблема | Емпіричний Доказ | Ризик | Вплив | Ймовірність |
+|----------|------------------|-------|-------|-------------|
+| **No Firmware Verification** | flasher.py:527 — тільки `exists()` | 🔴 Критичний | Production compromise | Висока |
+| **No Post-Flash Verification** | stm32_uart.py — немає `read_memory()` | 🔴 Критичний | Corrupted chips undetected | Середня |
+| **No PUF Registration** | military_modules.h має функцію, flasher не викликає | 🔴 Критичний | Clone detection impossible | Висока |
+
+---
+
+## 🎯 Висновок
+
+**Усі три проблеми є ЕМПІРИЧНО ДОКАЗАНИМИ:**
+
+1. ✅ **Код не містить** firmware signature verification
+2. ✅ **Код не містить** post-flash readback verification
+3. ✅ **Код не містить** PUF extraction workflow
+
+**Кожна проблема:**
+- Має конкретні рядки коду як доказ
+- Має реальні сценарії експлуатації
+- Має вимірюваний вплив на безпеку/надійність
+- Вимагає конкретних змін у конкретних файлах
+
+**Чи варто виправляти?**
+- **Так**, якщо система призначена для production/defense
+- **Ні**, якщо це тільки hobby/research проект
+
+**Враховуючи:**
+- Ukrainian Defense Exception license
+- Military modules (IFF, frequency hopping)
+- PUF security architecture
+- Air-gap operation requirements
+
+**Висновок:** Ці проблеми **КРИТИЧНІ** для заявленого використання системи.
+
+---
+
+**✅ Імплементацію виправлень ЗАВЕРШЕНО** (сесії 75–79, ARCHITECTURE_ISSUES v1.7: ISSUE-16/17/18 → FIXED).

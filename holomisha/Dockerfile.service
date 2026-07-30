@@ -1,0 +1,54 @@
+# holomisha Ψ — O(√N) linear verification service
+# NO numpy / NO scipy — pure Decimal via linear_math_lib (project rule)
+# Build context: project root (E:\A.B.S.O.L.U.T.E)
+#
+# Usage (from project root):
+#   docker build -f holomisha/Dockerfile.service -t realityforge-holomisha .
+#   docker run -p 8001:8001 --env INTER_SERVICE_SECRET=xxx realityforge-holomisha
+#
+# Author: Inventor Mironov Mykhailo Viktorovych
+# Classification: ULTRA-SECRET
+
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONIOENCODING=utf-8 \
+    PYTHONUTF8=1
+
+WORKDIR /app
+
+# Minimal numpy-free dependencies (holomisha uses stdlib Decimal, not numpy)
+RUN pip install --no-cache-dir \
+    "fastapi==0.104.1" \
+    "uvicorn[standard]==0.24.0" \
+    "pydantic==2.5.0" \
+    "structlog==23.2.0" \
+    "python-json-logger==2.0.7" \
+    "pydantic-settings==2.1.0" \
+    "typing-extensions==4.8.0" \
+    "PyJWT==2.8.0" \
+    "cryptography==41.0.4"
+
+# Build context is ./holomisha — copy entire service directory
+COPY . /app/holomisha/
+
+# Non-root user
+RUN useradd --no-create-home --shell /bin/false holomisha \
+    && chown -R holomisha:holomisha /app
+USER holomisha
+
+# holomisha server must be launched from its own directory so
+# `from server.xxx import yyy` resolves correctly.
+WORKDIR /app/holomisha
+
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD python -c \
+        "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')" \
+    || exit 1
+
+# 2 workers: one for verify_amplitude, one for singularity/execute
+CMD ["python", "-m", "uvicorn", "server.main:app", \
+     "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]

@@ -1,0 +1,44 @@
+# Multi-stage Dockerfile for RealityForge Unified Platform
+
+# Build stage for website frontend
+FROM node:18-alpine AS website-builder
+WORKDIR /app
+COPY website/package.json .
+COPY website/yarn.lock ./
+RUN npm install
+COPY website/ .
+RUN npm run build || echo "Build skipped - may not have build script"
+
+# Runtime stage
+FROM python:3.11-slim
+
+# Install Node.js for potential SSR or build processes
+RUN apt-get update && apt-get install -y \
+    nodejs \
+    npm \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy Python requirements and install
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy all application files
+COPY server/ ./server/
+COPY website/ ./website/
+COPY admin_panel_comprehensive.py .
+COPY admin_panel_enhanced.py .
+COPY admin_panel_server.py .
+COPY linear_math_server.py .
+COPY start_admin_panel.bat .
+COPY requirements.txt .
+
+# Copy built website assets if available
+COPY --from=website-builder /app/dist ./website/dist
+
+# Expose ports for all services
+EXPOSE 8000 8001 8002
+
+# Default command runs the main server
+CMD ["sh", "-c", "python server/main.py & python admin_panel_enhanced.py & python linear_math_server.py & wait"]

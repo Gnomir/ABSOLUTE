@@ -1,0 +1,213 @@
+{
+  "total": 32,
+  "passed": 30,
+  "failed": 2,
+  "warnings": [
+    {
+      "category": "License Validation",
+      "test": "License key format validation",
+      "severity": "MEDIUM",
+      "details": "No format validation"
+    },
+    {
+      "category": "License Validation",
+      "test": "Hardware fingerprint verification",
+      "severity": "HIGH",
+      "details": "No hardware binding"
+    }
+  ],
+  "tests": [
+    {
+      "category": "JWT Auth",
+      "test": "jwt_auth.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "JWT Auth",
+      "test": "JWT_SECRET from environment",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Algorithm explicitly set to HS256",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Token expiration validation",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Signature verification",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "JWT Auth",
+      "test": "No 'none' algorithm vulnerability",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Input Validation",
+      "test": "optimize.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Input Validation",
+      "test": "Qubit count bounds checking",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Input Validation",
+      "test": "Type validation for qubits",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Input Validation",
+      "test": "Parameterized queries (SQL injection prevention)",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "piracy_detector.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "License sharing detection",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "Rapid request detection",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "Brute force detection",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "IP address tracking",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "User agent analysis",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Rate Limiting",
+      "test": "rate_limiter.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Rate Limiting",
+      "test": "Request counting",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Rate Limiting",
+      "test": "Time window implementation",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Rate Limiting",
+      "test": "Returns 429 Too Many Requests",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "License Validation",
+      "test": "license_checker.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "License Validation",
+      "test": "License key format validation",
+      "status": "\u274c FAIL",
+      "details": "No format validation"
+    },
+    {
+      "category": "License Validation",
+      "test": "Hardware fingerprint verification",
+      "status": "\u274c FAIL",
+      "details": "No hardware binding"
+    },
+    {
+      "category": "License Validation",
+      "test": "License expiration check",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "License Validation",
+      "test": "license_orchestrator.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "License Validation",
+      "test": "Validation caching",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "License Validation",
+      "test": "Offline mode support",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Security Headers",
+      "test": "security_headers.py exists",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Security Headers",
+      "test": "X-Content-Type-Options header",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Security Headers",
+      "test": "X-Frame-Options header",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Security Headers",
+      "test": "HSTS header",
+      "status": "\u2705 PASS",
+      "details": ""
+    },
+    {
+      "category": "Security Headers",
+      "test": "Content-Security-Policy header",
+      "status": "\u2705 PASS",
+      "details": ""
+    }
+  ]
+}

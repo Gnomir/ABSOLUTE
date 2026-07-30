@@ -1,0 +1,199 @@
+"""
+Full AQOE → LiveDesign → Benchling pipeline.
+
+Pipeline:
+  1. AQOE Screen   — score compound library, get top hits
+  2. LiveDesign    — register hits in project model with AQOE scores as live descriptors
+  3. Benchling ELN — create notebook entry with molecule IDs and results table
+
+Usage:
+  python run_aqoe_pipeline.py \\
+    --input          library.csv \\
+    --target         EGFR \\
+    --top-hits       100 \\
+    --aqoe-url       http://aqoe-server:8000 \\
+    --aqoe-key       aqoe_live_xxxx \\
+    --ld-url         https://livedesign.example.com \\
+    --ld-username    scientist@example.com \\
+    --ld-password    secret \\
+    --ld-project     PROJ-042 \\
+    --ld-model       MODEL-007 \\
+    --bl-url         https://your-company.benchling.com \\
+    --bl-key         sk_benchling_xxxx \\
+    --bl-notebook    NB-001 \\
+    --bl-project     SRC_PROJ_001
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import sys
+from typing import List, Dict
+
+# ── AQOE screen step ───────────────────────────────────────────────────────────
+
+def _aqoe_screen(
+    compounds:   List[Dict],
+    target:      str,
+    top_hits:    int,
+    base_url:    str,
+    api_key:     str,
+    batch_size:  int = 1000,
+    log_fn=None,
+) -> List[Dict]:
+    """Call AQOE /screen endpoint in batches; return enriched compound dicts."""
+    from aqoe_http import AqoeHttpClient
+
+    def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
+
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key)
+    if not client.health():
+        raise RuntimeError(f"AQOE server unreachable: {base_url}")
+
+    smiles_list = [c["smiles"] for c in compounds if c.get("smiles")]
+    _log(f"[aqoe] screening {len(smiles_list)} compounds against target '{target}'")
+
+    all_hits: List[Dict] = []
+    for i in range(0, len(smiles_list), batch_size):
+        batch = smiles_list[i: i + batch_size]
+        hits  = client.screen(batch, target=target, top_hits=top_hits)
+        all_hits.extend(hits)
+
+    # keep top_hits globally, sort by score desc
+    all_hits.sort(key=lambda h: h.get("score", 0), reverse=True)
+    all_hits = all_hits[:top_hits]
+
+    # merge back with original compound metadata
+    smiles_to_cpd = {c["smiles"]: c for c in compounds if c.get("smiles")}
+    result = []
+    for rank, hit in enumerate(all_hits, 1):
+        smiles   = hit.get("smiles", "")
+        original = smiles_to_cpd.get(smiles, {})
+        result.append({
+            **original,
+            "smiles":     smiles,
+            "name":       original.get("name", hit.get("name", f"hit_{rank}")),
+            "aqoe_score": round(float(hit.get("score", 0.0)), 6),
+            "aqoe_rank":  rank,
+        })
+
+    _log(f"[aqoe] top {len(result)} hits selected")
+    return result
+
+
+# ── main pipeline ──────────────────────────────────────────────────────────────
+
+def run_pipeline(
+    input_csv:   str,
+    target:      str,
+    top_hits:    int,
+    aqoe_url:    str,
+    aqoe_key:    str,
+    ld_url:      str,
+    ld_username: str,
+    ld_password: str,
+    ld_project:  str,
+    ld_model:    str,
+    bl_url:      str,
+    bl_key:      str,
+    bl_notebook: str,
+    bl_project:  str = "",
+    bl_folder:   str = "",
+    log_fn=None,
+) -> Dict:
+    def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
+
+    # 1. read compounds
+    with open(input_csv, newline="", encoding="utf-8") as f:
+        compounds = list(csv.DictReader(f))
+    _log(f"[pipeline] loaded {len(compounds)} compounds from {input_csv}")
+
+    # 2. AQOE screen
+    hits = _aqoe_screen(compounds, target, top_hits, aqoe_url, aqoe_key, log_fn=log_fn)
+
+    # 3. LiveDesign
+    from aqoe_livedesign import run_livedesign
+    ld_count, ld_ids = run_livedesign(
+        compounds=hits,
+        project_id=ld_project,
+        model_id=ld_model,
+        base_url=ld_url,
+        username=ld_username,
+        password=ld_password,
+        log_fn=log_fn,
+    )
+
+    # 4. Benchling
+    from aqoe_benchling import run_benchling_register
+    bl_count, entry_id = run_benchling_register(
+        hits=hits,
+        notebook_id=bl_notebook,
+        base_url=bl_url,
+        api_key=bl_key,
+        project_id=bl_project,
+        folder_id=bl_folder,
+        target=target,
+        log_fn=log_fn,
+    )
+
+    summary = {
+        "input_compounds":    len(compounds),
+        "aqoe_hits":          len(hits),
+        "livedesign_updated": ld_count,
+        "livedesign_ids":     ld_ids[:5],
+        "benchling_molecules": bl_count,
+        "benchling_entry_id":  entry_id,
+    }
+    _log(f"[pipeline] complete: {json.dumps(summary)}")
+    return summary
+
+
+# ── CLI ────────────────────────────────────────────────────────────────────────
+
+def _cli() -> None:
+    p = argparse.ArgumentParser(description="AQOE → LiveDesign → Benchling pipeline")
+    p.add_argument("--input",       required=True)
+    p.add_argument("--target",      default="")
+    p.add_argument("--top-hits",    type=int, default=100)
+    # AQOE
+    p.add_argument("--aqoe-url",    default=os.environ.get("AQOE_BASE_URL",    "http://localhost:8000"))
+    p.add_argument("--aqoe-key",    default=os.environ.get("AQOE_API_KEY",     ""))
+    # LiveDesign
+    p.add_argument("--ld-url",      default=os.environ.get("LD_BASE_URL",      "https://livedesign.example.com"))
+    p.add_argument("--ld-username", default=os.environ.get("LD_USERNAME",      ""))
+    p.add_argument("--ld-password", default=os.environ.get("LD_PASSWORD",      ""))
+    p.add_argument("--ld-project",  required=True)
+    p.add_argument("--ld-model",    required=True)
+    # Benchling
+    p.add_argument("--bl-url",      default=os.environ.get("BENCHLING_URL",    "https://your-company.benchling.com"))
+    p.add_argument("--bl-key",      default=os.environ.get("BENCHLING_API_KEY",""))
+    p.add_argument("--bl-notebook", required=True)
+    p.add_argument("--bl-project",  default="")
+    p.add_argument("--bl-folder",   default="")
+    args = p.parse_args()
+
+    summary = run_pipeline(
+        input_csv=args.input,
+        target=args.target,
+        top_hits=args.top_hits,
+        aqoe_url=args.aqoe_url,
+        aqoe_key=args.aqoe_key,
+        ld_url=args.ld_url,
+        ld_username=args.ld_username,
+        ld_password=args.ld_password,
+        ld_project=args.ld_project,
+        ld_model=args.ld_model,
+        bl_url=args.bl_url,
+        bl_key=args.bl_key,
+        bl_notebook=args.bl_notebook,
+        bl_project=args.bl_project,
+        bl_folder=args.bl_folder,
+        log_fn=lambda m: print(m),
+    )
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    _cli()

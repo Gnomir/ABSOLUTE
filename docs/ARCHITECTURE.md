@@ -1,0 +1,313 @@
+# ARCHITECTURE.md
+
+Architecture: Three-Engine Computation Model, WASM Singleton, Request Flow, Security, Project Structure, Pydantic V2, Module Pattern.
+
+**Імпортується в CLAUDE.md через `@docs/ARCHITECTURE.md`** — обов'язково для роботи з API, engines, модулями.
+
+---
+
+## Architecture
+
+**Core independence contract:** `core/` is frozen, hash-verified (see
+`core/CORE_FREEZE_CERTIFICATE.md`), and must never import anything from
+`api/`, domain modules, or third-party web/DB frameworks — the dependency
+direction is always consumer → core, never the reverse. Canonical
+terminology, the exact public contract, required invariants, and the
+integration rules that keep it that way are in `docs/CORE_GLOSSARY.md`.
+Read it before adding any new code that touches `core/*.py`.
+
+### Three-Engine Computation Model (Current Implementation)
+
+All six industry modules (logistics, finance, defense, pharma, government, plus optimize/chemistry/benchmark) use identical three-tier engine routing:
+
+| Engine | Qubit Range | Throughput (batch 10k, warm) | Peak | Complexity | Usage |
+|--------|------------|------------------------------|------|------------|-------|
+| Rust Native (OmegaNativeEngine) | ≤ 1,023 | **1.25B ops/sec** avg (2026-07-30, new hardware) | **1.35B ops/sec** peak | **O(1)** | Starter tier |
+| WASM SIMD128 | ≤ 5,000,000,000 | **135M ops/sec** avg (2026-07-30, new hardware) | **150M ops/sec** peak | O(1) | Professional tier |
+| WASM Unlimited Sovereign | > 5B | ~4.0M ops/sec @ 5B qubits | scales with batch | O(1) | Enterprise/Unlimited |
+| Python fallback | Any | **22.8M ops/sec** avg (2026-07-30, new hardware) | **23.5M ops/sec** peak | O(1) | Emergency only |
+
+> **Benchmark 2026-07-30 (сесія 222, `benchmark_native_vs_wasm.py`)** — batch=10 000, qubits=1 000, iterations=200, 10 warmup runs. Hardware: consumer laptop, **8 cores, 16 GB RAM, no GPU**. Native Rust avg **1.25B**, peak **1.35B** ops/sec (162% of the 834M historical target). WASM avg **135M**, peak **150M** ops/sec (17.6× the previous 8.51M measurement). Python fallback avg **22.8M**, peak **23.5M** ops/sec. Speedup: Native vs Python **54.7×**, Native vs WASM **9.2×**.
+>
+> **Important — this is a single-core speed gain, NOT a core-count gain.** `process_amplification_batch()` in `core/native_extension/src/lib.rs` deliberately runs single-threaded — an internal comment records an empirical 2026-05-12 test showing 8 Rayon threads were 30% *slower* than 1 thread for this exact workload (thread-pool overhead + false sharing dominate when per-item work is sub-microsecond). The 197.8M→1.25B jump (6.3×) reflects a faster single core (higher clock, newer microarchitecture) on the new machine, not its extra cores. Adding more cores/nodes does not multiply this specific single-batch number; it helps three *different* things instead: (1) serving many concurrent customer requests in parallel (horizontal scaling), (2) running many more parallel multi-start restarts for the NP-hard solvers (genuine solution-quality gain, not raw ops/sec), and (3) unlocking GPU-only paths (e.g. the AQUA Triton attention kernel in `core/aqua_triton_kernel.py`, which only activates when `x.is_cuda` — currently untested on any machine in this project for lack of a GPU).
+>
+> **Prediction vs. reality:** the 2026-05-10 note projected "on server hardware (8+ cores), 1.5B+ ops/sec is expected." Measured result on 2026-07-30 (8-core consumer laptop): 1.35B ops/sec peak — 90% of that projection, in the right order of magnitude. Всі результати автоматично зберігаються в PostgreSQL через `GET /benchmark/history`.
+
+**WASM throughput is batch-dependent** (empirically verified 2026-05-03, warm engine):
+
+| Batch size (targets/call) | WASM throughput | Rust Native (qubits=1000) |
+|--------------------------|----------------|--------------------------|
+| 1 | ~930 ops/sec (1.07ms/call) | ~360,000 ops/sec |
+| 100 | ~140,000 ops/sec | ~21.9M ops/sec |
+| 1,000 | ~1,050,000 ops/sec | ~13.1M ops/sec |
+| 10,000 | **~4,450,000 ops/sec** | **~38,400,000 ops/sec** |
+| 100,000 | ~4,670,000 ops/sec | ~27,700,000 ops/sec |
+
+Root cause: wasmtime-py bridge overhead (~0.75ms/call) is fixed per-call regardless of batch size. For peak throughput always batch targets — never call `run(qubits, [single_value])` in a loop.
+
+**Core formula:** `P = cos²(2εθ)` where `ε = k − k_raw ∈ [-0.5, 0.5]` (rounding overshoot). This is the exact identity `sin²((2k+1)θ) = cos²(2εθ)`. Computing cos of the tiny angle `2εθ` instead of sin of the large angle `(2k+1)θ ≈ π/2` avoids catastrophic cancellation. For large N, `θ → 0` so `cos²(0) = 1.0` exactly — no special branch needed.
+
+**Amplitude components (x, y):** For large qubits (>100), optimal Grover iterations place amplitude in y-component: `y = cos(2εθ) ≈ 1`, `x = -sin(2εθ) ≈ 0`. Always use: `dominant_amp = max(abs(x), abs(y))` (NOT just x).
+
+### Multi-Worker WASM Singleton
+
+Production runs gunicorn with `--preload` (`Dockerfile.prod`). WASM JIT is initialized in the master process before `fork()` — all 4 workers inherit it via copy-on-write. Saves ~300–400MB RAM vs 4× independent inits.
+
+`api/routes/_engine_shared.py` calls `_warm_wasm_engine()` at module import. This is guarded:
+```python
+import os as _os
+if _os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_wasm_engine()
+```
+Without the guard, performance tests (which also create a WASM fixture) get two competing JIT instances → throughput drops below threshold. Always set `TEST_MODE=true` when running tests.
+
+### Request Flow (FastAPI)
+
+```
+HTTP Request
+  ↓
+Middleware stack (order matters):
+  → security_headers         (CSP, HSTS, X-Frame-Options)
+  → performance_monitor      (response time metrics)
+  → piracy_detector          (behavioral pattern analysis)
+  → license_checker          (X-License-Key + IP /24 binding + brute-force protection)
+  → rate_limiter             (Redis sliding window, trusted-proxy-aware IP)
+  → CSRF protection          (Origin/Referer + Redis-backed token store)
+  → RLS enforcement          (PostgreSQL row-level security)
+  → JWT auth                 (HS256 + bcrypt+SHA3-512)
+  ↓
+api/gateway.py route handler
+  ↓
+Industry module (logistics/finance/defense/pharma/government):
+  1. _check_license(request, qubits) — validates tier quota
+  2. _amplitude(qubits) → (prob, x, y, engine_label)
+  3. _dominant(x, y) → dominant amplitude
+  4. Domain logic (scaling by amplitude, applying constraints)
+  5. Return typed Response
+  ↓
+JSON response
+```
+
+### Security Architecture (Key Details)
+
+**Trusted-proxy IP extraction** (`utils/validators.py::get_real_client_ip`):
+- Only trusts `X-Real-IP` / `X-Forwarded-For` if the TCP peer is in RFC 1918 CIDR
+- Prevents external clients from spoofing their IP to bypass rate limits
+- Configurable via `TRUSTED_PROXY_CIDRS` env var (default: `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`)
+- Used by both `rate_limiter.py` and `license_checker.py`
+
+**License brute-force protection** (`license_checker.py`):
+- Redis sliding window: 20 failed validation attempts within 5 min → IP blocked for 5 min
+- Returns HTTP 429 with `Retry-After: 300` header
+- BoundedDict in-memory fallback when Redis unavailable
+
+### Project Structure (Current)
+
+```
+api/
+├── gateway.py                    # FastAPI app + middleware registration
+├── routes/
+│   ├── _engine_shared.py         # Shared amplitude helpers + WASM pre-warm
+│   ├── logistics.py              # Budget/fleet/demand quantum optimization
+│   ├── finance.py                # Fraud, portfolio, risk quantization
+│   ├── defense.py                # Threat, intelligence, crypto assessment
+│   ├── pharma.py                 # Drug screening, folding, VQE, ADMET
+│   ├── government.py             # Budget, audit, urban planning, emergency dispatch
+│   ├── optimize.py               # Core quantum endpoint
+│   ├── chemistry.py              # Protein folding (VITAEngine integration)
+│   ├── benchmark.py              # Three-engine verification benchmarks
+│   ├── auth.py                   # Login/register/profile/phone-OTP/GDPR-delete
+│   ├── admin.py                  # Admin panel API
+│   ├── compute.py                # Job management
+│   ├── subscriptions.py          # Stripe billing
+│   ├── license.py                # License info/usage/compliance/audit
+│   ├── roi.py                    # Public ROI calculator (no auth required)
+│   └── [batch, demo, blockchain, telemetry, kernel_route]
+├── middleware/
+│   ├── jwt_auth.py               # JWT HS256 + bcrypt+SHA3-512 + Redis revocation
+│   ├── rate_limiter.py           # Redis sliding window (trusted-proxy IP extraction)
+│   ├── license_checker.py        # X-License-Key + IP binding + brute-force protection
+│   └── csrf_protection.py        # Redis-backed CSRF token store
+└── websocket.py
+
+core/
+├── amplitude_engine.py           # Pure Python O(1) fallback
+├── redis_cache.py                # RedisCacheManager wrapper (in-memory fallback)
+└── [auth, kernel implementations]
+
+utils/
+└── validators.py                 # get_real_client_ip() — trusted-proxy-aware
+
+engines/
+└── wasm_bridge.py                # WASMBridgeEngine + wasmtime + SIMD128
+
+monitoring/
+├── prometheus.yml                # Scrape config (4 targets)
+├── alert_rules.yml               # 14 Prometheus alert rules (4 groups)
+└── alertmanager.yml              # Telegram routing + inhibition rules
+
+tests/
+├── unit/                         # 601 passing unit tests (15 files)
+├── performance/                  # Throughput scaling tests
+├── integration/                  # End-to-end endpoint tests
+├── audit/                        # Security + mathematical precision audits
+├── load/                         # Locust load tests
+└── conftest.py                   # Shared fixtures
+
+docs/for-admin/
+└── INCIDENT_RUNBOOKS.md          # 9 runbooks: API down, WASM degradation, JWT leak, etc.
+
+Dockerfile.prod                   # gunicorn --preload, 4 workers, --timeout 120
+docker-compose.yml                # Dev stack (${VAR:-dev_default} pattern — no hardcoded secrets)
+docker-compose.prod.yml           # Production: + nginx(ssl), prometheus+alertmanager(monitoring)
+```
+
+---
+
+## Critical Environment Variables
+
+```bash
+# Required for production (must be non-empty — app refuses to start with defaults):
+JWT_SECRET_KEY=           # Generate: python -c "import secrets; print(secrets.token_hex(64))"
+LICENSE_SECRET_KEY=       # Generate: python -c "import secrets; print(secrets.token_hex(32))"
+CSRF_SECRET_KEY=          # Generate: python -c "import secrets; print(secrets.token_hex(32))"
+REDIS_PASSWORD=           # Generate: python -c "import secrets; print(secrets.token_hex(32))"
+DB_PASSWORD=              # Generate: python -c "import secrets; print(secrets.token_hex(24))"
+ALLOWED_ORIGINS=          # e.g. https://your-domain.com
+
+# Required for monitoring (optional but needed for Telegram alerts):
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ALERT_CHAT_ID=
+
+# Optional integrations:
+POLYGON_RPC_URL=          # Blockchain license registry
+POLYGON_PRIVATE_KEY=
+LICENSE_REGISTRY_CONTRACT=
+TWILIO_ACCOUNT_SID=       # SMS OTP (phone verification)
+TWILIO_AUTH_TOKEN=
+TWILIO_VERIFY_SERVICE_SID=
+
+# Always required:
+PYTHONIOENCODING=utf-8    # Windows 10 mandatory
+```
+
+**Graceful degradation:** The app starts without Redis/JWT_SECRET_KEY but issues warnings and uses in-memory fallbacks. This is intentional for development.
+
+**dev docker-compose.yml uses `${VAR:-dev_default}` pattern** — zero-friction local dev, but real `.env` values override. Never commit `.env` to git.
+
+---
+
+## Pydantic V2 Conventions (Current)
+
+All new modules follow Pydantic V2 patterns:
+
+```python
+from pydantic import BaseModel, Field, field_validator
+
+class Request(BaseModel):
+    items: List[Item] = Field(..., min_length=1, max_length=10_000)  # NOT min_items/max_items
+    
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, v):
+        if v not in ("a", "b"):
+            raise ValueError("invalid")
+        return v
+```
+
+**Common mistakes:**
+- ❌ `@validator` without `@classmethod` → fails
+- ❌ `min_items=X` → deprecation warning
+- ✅ `@field_validator` with `@classmethod`
+- ✅ `min_length=X`
+
+---
+
+## Module Pattern (All Industry Routes)
+
+Every industry module (`logistics.py`, `finance.py`, `defense.py`, `pharma.py`, `government.py`) includes:
+
+1. **Constants:**
+   ```python
+   _RUST_MAX_QUBITS = 1_023
+   _WASM_MAX_QUBITS = 5_000_000_000
+   _LICENSE_LIMITS = {"starter": 1_023, "professional": 5_000_000_000, ...}
+   ```
+
+2. **Helpers:**
+   ```python
+   def _amplitude(qubits: int, target: float = 1.0) -> Tuple[float, float, float, str]:
+       # Route to Rust/WASM/Python; return (prob, x, y, engine_label)
+
+   def _dominant(x: float, y: float) -> float:
+       # Return max(abs(x), abs(y))  — not just x!
+
+   def _check_license(request: Request, qubits: int) -> str:
+       # Validate qubit quota, raise HTTPException if exceeded
+   ```
+
+3. **Pydantic models:** Request, Response
+
+4. **Router endpoints:** POST routes + capabilities GET
+
+5. **Capabilities:** `GET /module/capabilities` returns JSON with features
+
+---
+
+## Pydantic V2 Conventions (Current)
+
+All new modules follow Pydantic V2 patterns:
+
+```python
+from pydantic import BaseModel, Field, field_validator
+
+class Request(BaseModel):
+    items: List[Item] = Field(..., min_length=1, max_length=10_000)  # NOT min_items/max_items
+    
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, v):
+        if v not in ("a", "b"):
+            raise ValueError("invalid")
+        return v
+```
+
+**Common mistakes:**
+- ❌ `@validator` without `@classmethod` → fails
+- ❌ `min_items=X` → deprecation warning
+- ✅ `@field_validator` with `@classmethod`
+- ✅ `min_length=X`
+
+---
+
+## Module Pattern (All Industry Routes)
+
+Every industry module (`logistics.py`, `finance.py`, `defense.py`, `pharma.py`, `government.py`) includes:
+
+1. **Constants:**
+   ```python
+   _RUST_MAX_QUBITS = 1_023
+   _WASM_MAX_QUBITS = 5_000_000_000
+   _LICENSE_LIMITS = {"starter": 1_023, "professional": 5_000_000_000, ...}
+   ```
+
+2. **Helpers:**
+   ```python
+   def _amplitude(qubits: int, target: float = 1.0) -> Tuple[float, float, float, str]:
+       # Route to Rust/WASM/Python; return (prob, x, y, engine_label)
+
+   def _dominant(x: float, y: float) -> float:
+       # Return max(abs(x), abs(y))  — not just x!
+
+   def _check_license(request: Request, qubits: int) -> str:
+       # Validate qubit quota, raise HTTPException if exceeded
+   ```
+
+3. **Pydantic models:** Request, Response
+
+4. **Router endpoints:** POST routes + capabilities GET
+
+5. **Capabilities:** `GET /module/capabilities` returns JSON with features
+
+---
+

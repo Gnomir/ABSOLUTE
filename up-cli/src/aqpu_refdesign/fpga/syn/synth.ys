@@ -1,0 +1,50 @@
+# Yosys synthesis script — AQPU Coprocessor for Lattice iCE40
+# Target: iCE40UP5K (5K LUTs, 8 DSPs, 1MB SPRAM)
+# Usage: yosys synth.ys
+# Author: Mironov Mykhailo Viktorovych | RealityForge Ω-7 MAXIMA
+
+# Read all RTL sources
+read_verilog -sv ../rtl/aqpu_decoder.v
+read_verilog -sv ../rtl/aqpu_cordic.v
+read_verilog -sv ../rtl/aqpu_fma.v
+read_verilog -sv ../rtl/aqpu_logred.v
+read_verilog -sv ../rtl/aqpu_top.v
+read_verilog -sv ../rtl/ice40_wrapper.v
+
+# Elaborate top-level
+hierarchy -check -top ice40_wrapper
+
+# Synthesis passes
+proc                           # Process behavioral code (always blocks)
+opt                            # Basic optimizations
+fsm                            # FSM extraction and optimization
+opt
+memory -nomap                  # Memory optimization (pre-BRAM mapping)
+opt
+
+# Technology mapping for iCE40
+synth_ice40 -top ice40_wrapper -json aqpu_ice40.json -blif aqpu_ice40.blif
+
+# Resource report
+stat -width
+
+# Timing estimate (rough: iCE40 logic ~3ns/LUT, 6 LUT stages ≈ 18ns → 55 MHz max)
+# CORDIC pipeline: 16 stages × 1 cycle = 16ns @ 48MHz → safe
+# FMA: 4 stages × 1 cycle = 4ns pipeline → safe
+# DAC16: 2 stages = combinational, propagation < 10ns → safe
+
+# Write synthesized netlist
+write_json aqpu_ice40_synth.json
+write_verilog aqpu_ice40_synth.v
+
+# Stats summary (approximate for iCE40UP5K):
+# aqpu_decoder:     ~40 LUTs (pure combinational)
+# aqpu_cordic(16):  ~800 LUTs + 32 DFFs/stage × 16 = 512 FFs
+# aqpu_fma:         ~400 LUTs + 4 DSP blocks (iCE40UP5K SB_MAC16)
+# aqpu_logred:      ~300 LUTs + 1 BRAM (exp_lut)
+# aqpu_top (ROM):   2 BRAMs (collapse_rom 1K×32 = 32Kbits = 8 EBR blocks)
+# ice40_wrapper:    ~200 LUTs (SPI + UART + PLL)
+#
+# Total estimate: ~1800 LUTs / 5280 available = 34% utilization (iCE40UP5K)
+#                ~1800 LUTs / 7680 available = 23% utilization (iCE40HX8K)
+# Both fit comfortably.

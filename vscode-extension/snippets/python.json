@@ -1,0 +1,791 @@
+{
+  "ABSOLUTE Compute Amplitude": {
+    "prefix": "abs.compute",
+    "description": "O(1) amplitude compute — basic entry point",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/optimize/compute\",",
+      "    json={\"qubits\": ${2:1000}, \"targets\": [${3:1.0}], \"performance_priority\": \"${4:balanced}\"},",
+      "    headers={\"X-License-Key\": \"${5:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "result = resp.json()",
+      "print(f\"P={result['probability']:.6f}  amp={result['dominant_amplitude']:.6e}  engine={result['engine']}\")"
+    ]
+  },
+
+  "ABSOLUTE Developer Key Auth": {
+    "prefix": "abs.dev",
+    "description": "Developer API Key auth (aqoe_live_* / aqoe_test_*) — takes priority over licenseKey",
+    "body": [
+      "import requests",
+      "",
+      "API_URL = \"${1:http://localhost:8000}\"",
+      "DEV_KEY = \"${2:aqoe_live_YOUR_KEY_HERE}\"  # or aqoe_test_*",
+      "",
+      "HEADERS = {",
+      "    \"Authorization\": f\"Bearer {DEV_KEY}\",  # priority over X-License-Key",
+      "    \"Content-Type\": \"application/json\",",
+      "    \"X-AQOE-Engine-Mode\": \"${3:auto}\",  # auto|rust_native|wasm|python",
+      "}",
+      "",
+      "resp = requests.post(",
+      "    f\"{API_URL}/api/v1/optimize/compute\",",
+      "    json={\"qubits\": ${4:1000}, \"targets\": [${5:1.0}]},",
+      "    headers=HEADERS,",
+      ")",
+      "print(resp.json())"
+    ]
+  },
+
+  "ABSOLUTE Synergy Pipeline": {
+    "prefix": "abs.synergy",
+    "description": "Full O(1)→O(√N)→EU AI Act certified pipeline",
+    "body": [
+      "import requests",
+      "",
+      "API = \"${1:http://localhost:8000}\"",
+      "KEY = \"${2:YOUR_LICENSE_KEY}\"",
+      "",
+      "# Step 1: O(1) amplitude (Rust Native)",
+      "r1 = requests.post(f\"{API}/api/v1/optimize/compute\",",
+      "    json={\"qubits\": ${3:1000}, \"targets\": [1.0]},",
+      "    headers={\"X-License-Key\": KEY}).json()",
+      "print(f\"[O(1)]   P={r1['probability']:.6f}  engine={r1['engine']}\")",
+      "",
+      "# Step 2: O(√N) holomisha verification",
+      "r2 = requests.post(f\"{API}/api/v1/synergy/verify-architecture\",",
+      "    json={\"probability\": r1[\"probability\"], \"qubits\": ${3:1000},",
+      "          \"amplitude_components\": {\"x\": r1[\"x\"], \"y\": r1[\"y\"]}},",
+      "    headers={\"X-License-Key\": KEY}).json()",
+      "print(f\"[O(√N)]  verified={r2['verified']}  certainty={r2['certainty']:.4f}\")",
+      "",
+      "# Step 3: EU AI Act certificate (SHA-256)",
+      "cert = r2.get(\"certificate_id\") or r2.get(\"immutable_hash\", \"\")",
+      "print(f\"[CERT]   {cert}\")"
+    ]
+  },
+
+  "ABSOLUTE Logistics Route": {
+    "prefix": "abs.logistics",
+    "description": "Route optimization via A.B.S.O.L.U.T.E.",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/logistics/route\",",
+      "    json={",
+      "        \"nodes\": ${2:500},",
+      "        \"qubits\": ${2:500},",
+      "        \"vehicle_count\": ${3:10},",
+      "        \"performance_priority\": \"balanced\",",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Efficiency={r['optimal_route_efficiency']:.4f}  Fuel savings={r['fuel_savings_pct']:.2f}%  Engine={r['engine']}\")"
+    ]
+  },
+
+  "ABSOLUTE Logistics VRPTW (Time Windows + HoS)": {
+    "prefix": "abs.logistics.vrptw",
+    "description": "Vehicle Routing with Time Windows + EU Reg. 561/2006 Hours of Service compliance",
+    "body": [
+      "import requests",
+      "",
+      "locations = [",
+      "    {\"id\": \"depot\",    \"lat\": 50.45, \"lon\": 30.52, \"earliest_min\": 0,   \"latest_min\": 1440, \"service_time_min\": 10, \"demand_kg\": 0,   \"priority\": \"high\"},",
+      "    {\"id\": \"stop_1\",   \"lat\": 50.50, \"lon\": 30.61, \"earliest_min\": 480, \"latest_min\": 600,  \"service_time_min\": 20, \"demand_kg\": 300, \"priority\": \"high\"},",
+      "    {\"id\": \"stop_2\",   \"lat\": 50.35, \"lon\": 30.44, \"earliest_min\": 600, \"latest_min\": 720,  \"service_time_min\": 15, \"demand_kg\": 500, \"priority\": \"normal\"},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/logistics/route\",",
+      "    json={",
+      "        \"locations\": locations,",
+      "        \"qubits\": len(locations),",
+      "        \"vehicle_count\": ${2:1},",
+      "        \"avg_speed_kmh\": ${3:60},",
+      "        \"vehicle_capacity_kg\": ${4:1000},",
+      "        \"start_time_min\": ${5:480},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${6:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Time window compliance: {r['time_window_compliance_pct']:.1f}%\")",
+      "print(f\"HoS compliant: {r['driver_hos_compliant']}  Required breaks: {r['required_breaks']}\")",
+      "print(f\"Capacity utilisation: {r['capacity_utilisation_pct']:.1f}%\")",
+      "for stop in r.get('schedule', []):",
+      "    print(f\"  {stop['id']:12s}  arrival={stop['arrival_hhmm']}  status={stop['window_status']}\")"
+    ]
+  },
+
+  "ABSOLUTE Finance Portfolio": {
+    "prefix": "abs.finance",
+    "description": "Portfolio optimization via A.B.S.O.L.U.T.E.",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/finance/portfolio\",",
+      "    json={",
+      "        \"assets\": ${2:200},",
+      "        \"qubits\": ${2:200},",
+      "        \"risk_tolerance\": ${3:0.5},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Return={r['expected_return']:.4f}  Sharpe={r['sharpe_ratio']:.3f}  Risk={r['risk_score']:.3f}\")"
+    ]
+  },
+
+  "ABSOLUTE Finance Black-Scholes Options": {
+    "prefix": "abs.finance.bsm",
+    "description": "Black-Scholes options pricing with Greeks (Δ Γ ν Θ ρ) — Finance v3.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/finance/blackscholes\",",
+      "    json={",
+      "        \"spot\": ${2:100.0},           # current stock price",
+      "        \"strike\": ${3:105.0},         # option strike price",
+      "        \"time_to_expiry\": ${4:0.25},  # years",
+      "        \"risk_free_rate\": ${5:0.05},  # annual, e.g. 5%",
+      "        \"volatility\": ${6:0.20},      # annual implied vol, e.g. 20%",
+      "        \"dividend_yield\": ${7:0.0},",
+      "        \"option_type\": \"${8:call}\",  # call|put|straddle|strangle",
+      "        \"qubits\": 100,",
+      "    },",
+      "    headers={\"X-License-Key\": \"${9:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Price={r['option_price']:.4f}  Moneyness={r['moneyness']}\")",
+      "g = r['greeks']",
+      "print(f\"Delta={g['delta']:.4f}  Gamma={g['gamma']:.4f}  Vega={g['vega']:.4f}  Theta={g['theta']:.4f}  Rho={g['rho']:.4f}\")"
+    ]
+  },
+
+  "ABSOLUTE Finance Monte Carlo VaR": {
+    "prefix": "abs.finance.var",
+    "description": "Monte Carlo VaR/CVaR with Cornish-Fisher fat-tail correction + stress testing — Finance v3.0",
+    "body": [
+      "import requests",
+      "",
+      "positions = [",
+      "    {\"symbol\": \"${2:AAPL}\",  \"weight_pct\": 40.0, \"annual_vol_pct\": 28.0, \"skewness\": -0.3, \"excess_kurtosis\": 1.5},",
+      "    {\"symbol\": \"${3:MSFT}\",  \"weight_pct\": 35.0, \"annual_vol_pct\": 24.0, \"skewness\": -0.2, \"excess_kurtosis\": 1.2},",
+      "    {\"symbol\": \"${4:GOOGL}\", \"weight_pct\": 25.0, \"annual_vol_pct\": 30.0, \"skewness\": -0.4, \"excess_kurtosis\": 2.0},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/finance/var\",",
+      "    json={",
+      "        \"positions\": positions,",
+      "        \"portfolio_value\": ${5:1000000},",
+      "        \"horizon_days\": ${6:10},",
+      "        \"confidence_levels\": [0.95, 0.99],",
+      "        \"n_simulations\": 10000,",
+      "        \"correlation_matrix\": [[1.0, 0.65, 0.55], [0.65, 1.0, 0.60], [0.55, 0.60, 1.0]],",
+      "        \"include_stress_test\": true,",
+      "        \"seed\": 42,",
+      "    },",
+      "    headers={\"X-License-Key\": \"${7:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "for cl in r['confidence_levels']:",
+      "    print(f\"VaR@{cl['confidence_pct']}%={cl['var_absolute']:,.0f}  CVaR={cl['cvar_absolute']:,.0f}\")",
+      "for sc in r.get('stress_scenarios', []):",
+      "    print(f\"Stress {sc['scenario']}: loss={sc['portfolio_loss']:,.0f} ({sc['loss_pct']:.1f}%)\")"
+    ]
+  },
+
+  "ABSOLUTE Finance Fixed Income": {
+    "prefix": "abs.finance.bond",
+    "description": "Bond analytics: YTM (Newton-Raphson), Macaulay/Modified duration, DV01, convexity — Finance v3.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/finance/fixed-income\",",
+      "    json={",
+      "        \"face_value\": ${2:1000.0},",
+      "        \"coupon_rate\": ${3:0.05},    # 5% annual coupon",
+      "        \"years_to_maturity\": ${4:10},",
+      "        \"market_price\": ${5:950.0},  # below par → yield > coupon",
+      "        \"payment_frequency\": ${6:2}, # semi-annual",
+      "        \"credit_spread_bps\": ${7:80},",
+      "        \"qubits\": 50,",
+      "    },",
+      "    headers={\"X-License-Key\": \"${8:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"YTM={r['ytm_pct']:.4f}%  Price={r['bond_price']:.4f}\")",
+      "print(f\"Macaulay duration={r['macaulay_duration']:.4f}y  Modified={r['modified_duration']:.4f}\")",
+      "print(f\"DV01=${r['dv01']:.4f}  Convexity={r['convexity']:.4f}\")",
+      "print(f\"Price +100bps={r['price_up_100bps']:.4f}  -100bps={r['price_down_100bps']:.4f}\")"
+    ]
+  },
+
+  "ABSOLUTE Finance Credit Risk Basel III": {
+    "prefix": "abs.finance.credit",
+    "description": "Credit risk scoring: Altman Z', PD/LGD/EAD/RWA, Basel III capital — Finance v3.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/finance/credit-risk\",",
+      "    json={",
+      "        \"working_capital\": ${2:500000},",
+      "        \"total_assets\": ${3:5000000},",
+      "        \"retained_earnings\": ${4:800000},",
+      "        \"ebit\": ${5:400000},",
+      "        \"market_cap\": ${6:3000000},",
+      "        \"total_liabilities\": ${7:2000000},",
+      "        \"revenue\": ${8:4500000},",
+      "        \"exposure_at_default\": ${9:1000000},",
+      "        \"collateral_value\": ${10:600000},",
+      "        \"collateral_type\": \"${11:real_estate}\",  # real_estate|financial|guarantee|unsecured",
+      "        \"country_rating\": \"${12:A}\",             # AAA|AA|A|BBB|BB|B|CCC",
+      "        \"qubits\": 50,",
+      "    },",
+      "    headers={\"X-License-Key\": \"${13:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Altman Z'={r['altman_z_score']:.4f}  Rating={r['credit_rating']}  PD={r['probability_of_default']:.4f}\")",
+      "print(f\"LGD={r['loss_given_default']:.4f}  EAD={r['exposure_at_default']:,}  Expected Loss={r['expected_loss']:,.0f}\")",
+      "print(f\"RWA={r['risk_weighted_assets']:,.0f}  Capital req.={r['capital_requirement']:,.0f}\")"
+    ]
+  },
+
+  "ABSOLUTE Pharma Drug Screen": {
+    "prefix": "abs.pharma",
+    "description": "Drug screening with IC50/pIC50/QED classification — Pharma v2.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/pharma/screen\",",
+      "    json={",
+      "        \"compounds\": ${2:1000},",
+      "        \"qubits\": ${2:1000},",
+      "        \"target_protein\": \"${3:ACE2}\",",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Candidates={r['top_candidates']}  Best IC50={r.get('best_ic50_nm', 'N/A')} nM  pIC50={r.get('best_pic50', 'N/A')}\")",
+      "for hit in r.get('hits', [])[:5]:",
+      "    print(f\"  {hit['compound_id']:12s}  ic50={hit.get('ic50_nm', 'N/A'):>10} nM  qed={hit.get('qed_score', 0):.3f}  class={hit.get('drug_potency_class', 'N/A')}\")"
+    ]
+  },
+
+  "ABSOLUTE Pharma ADMET Profile": {
+    "prefix": "abs.pharma.admet",
+    "description": "ADMET profiling: Caco-2/BCS/BBB/hERG/hepatotox/AMES classified — Pharma v2.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/pharma/admet\",",
+      "    json={",
+      "        \"compound_id\": \"${2:COMPOUND_001}\",",
+      "        \"molecular_weight\": ${3:342.4},",
+      "        \"logp\": ${4:2.1},",
+      "        \"hbd\": ${5:3},  # H-bond donors",
+      "        \"hba\": ${6:5},  # H-bond acceptors",
+      "        \"tpsa\": ${7:85.0},",
+      "        \"qubits\": 50,",
+      "    },",
+      "    headers={\"X-License-Key\": \"${8:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Caco-2: {r['caco2_class']}  BCS: {r['bcs_class']}  BBB: {r['bbb_class']}\")",
+      "print(f\"PPB: {r['plasma_protein_binding_pct']:.1f}%  Vd: {r['vd_l_kg']:.2f} L/kg  t½: {r.get('estimated_half_life_h', 'N/A')} h\")",
+      "print(f\"hERG risk: {r['herg_risk']}  AMES: {r['ames_mutagenicity_risk']}  Hepatotox: {r['hepatotoxicity_risk']}\")",
+      "print(f\"Excretion: {r['excretion_route']}  Metabolic stability: {r['metabolic_stability']}\")",
+      "print(\"Improvement suggestions:\")",
+      "for s in r.get('improvement_suggestions', []):",
+      "    print(f\"  • {s}\")"
+    ]
+  },
+
+  "ABSOLUTE Government Tax Gap": {
+    "prefix": "abs.gov.tax",
+    "description": "Tax Revenue Gap Analysis (IMF/OECD methodology) — Government v4.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/government/tax\",",
+      "    json={",
+      "        \"n_sectors\": ${2:10},",
+      "        \"gdp_b\": ${3:200.0},       # GDP in billions USD",
+      "        \"tax_system\": \"${4:vat}\", # vat|income|corporate|mixed|wealth",
+      "        \"tax_rate\": ${5:0.20},     # nominal tax rate",
+      "        \"avg_income\": ${6:15000},  # average income per taxpayer",
+      "        \"qubits\": ${2:10},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${7:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Gap size: {r['gap_size_b']:.2f}B  Gap %: {r['gap_percentage']:.1f}%  Risk: {r['gap_risk_level']}\")",
+      "print(f\"Recovery potential: {r['recovery_potential_b']:.2f}B  Score: {r['optimization_score']:.3f}\")",
+      "for s in r.get('high_risk_sectors', [])[:5]:",
+      "    print(f\"  Sector {s['sector_id']:>3d}: gap={s['gap_b']:.3f}B  risk={s['risk_level']}\")"
+    ]
+  },
+
+  "ABSOLUTE Government EGDI/DEA KPI Dashboard": {
+    "prefix": "abs.gov.kpi",
+    "description": "e-Government KPI Dashboard: COFOG + DEA efficiency + EGDI index (UNDESA 2024)",
+    "body": [
+      "import requests",
+      "",
+      "agencies = [",
+      "    {",
+      "        \"agency_id\": \"${2:MIN_HEALTH}\",",
+      "        \"name\": \"Ministry of Health\",",
+      "        \"cofog_code\": \"07\",          # COFOG: 07=Health",
+      "        \"budget_m\": 5000.0,",
+      "        \"staff_count\": 12000,",
+      "        \"services_delivered\": 850000,",
+      "        \"avg_processing_days\": 3.5,",
+      "        \"citizen_satisfaction_0_100\": 72,",
+      "        \"services_digital_pct\": 85.0,",
+      "        \"open_data_score\": 0.78,",
+      "    }",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/government/kpi\",",
+      "    json={\"agencies\": agencies, \"country\": \"${3:UA}\", \"egdi_target\": ${4:0.75}},",
+      "    headers={\"X-License-Key\": \"${5:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"EGDI Index={r['egdi_index']:.4f}  DEA Efficiency avg={r['avg_dea_efficiency']:.4f}\")",
+      "for a in r.get('agency_results', []):",
+      "    print(f\"  {a['agency_id']:15s}  EGDI={a['egdi_index']:.3f}  DEA={a['dea_efficiency']:.3f}  tier={a['performance_tier']}\")"
+    ]
+  },
+
+  "ABSOLUTE Government EU Procurement Analytics": {
+    "prefix": "abs.gov.procurement",
+    "description": "EU Procurement Analytics: Dir. 2014/24/EU + MEAT scoring + Alcatel standstill",
+    "body": [
+      "import requests",
+      "",
+      "tenders = [",
+      "    {",
+      "        \"tender_id\": \"UA-2026-001\",",
+      "        \"contract_value_eur\": 800000,",
+      "        \"contract_type\": \"services\",",
+      "        \"n_tenderers\": 4,",
+      "        \"published_in_ojeu\": True,",
+      "        \"is_sole_source\": False,",
+      "        \"standstill_days\": 10,",
+      "        \"price_score\": 85.0,",
+      "        \"quality_score\": 78.0,",
+      "        \"technical_score\": 80.0,",
+      "    }",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/government/procurement\",",
+      "    json={",
+      "        \"tenders\": tenders,",
+      "        \"contracting_authority\": \"${2:Ministry_of_Infrastructure}\",",
+      "        \"contract_type\": \"${3:services}\",  # works|services_central|services_subcentral|supplies",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Compliant: {r['compliant_count']}  Non-compliant: {r['non_compliant_count']}\")",
+      "print(f\"Competition index: {r['competition_index']:.3f}  Avg MEAT score: {r['avg_meat_score']:.1f}\")",
+      "for t in r.get('tender_details', [])[:5]:",
+      "    print(f\"  {t['tender_id']:15s}  compliance={t['procurement_compliance']}  meat={t['meat_score']:.1f}  risk={t['risk_level']}\")"
+    ]
+  },
+
+  "ABSOLUTE Government Sovereign Debt (IMF DSA)": {
+    "prefix": "abs.gov.debt",
+    "description": "Sovereign Debt Portfolio Management (IMF DSA): WAM/WAC/sustainability score",
+    "body": [
+      "import requests",
+      "",
+      "bonds = [",
+      "    {\"bond_id\": \"UA-2024-5Y\",  \"face_value\": 1000, \"maturity_years\": 5,  \"coupon_rate\": 0.075, \"currency\": \"USD\", \"holder_type\": \"foreign\"},",
+      "    {\"bond_id\": \"UA-2026-10Y\", \"face_value\": 2000, \"maturity_years\": 10, \"coupon_rate\": 0.060, \"currency\": \"EUR\", \"holder_type\": \"official\"},",
+      "    {\"bond_id\": \"UA-OVDP-1Y\", \"face_value\": 500,  \"maturity_years\": 1,  \"coupon_rate\": 0.180, \"currency\": \"UAH\", \"holder_type\": \"domestic\"},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/government/debt\",",
+      "    json={",
+      "        \"bonds\": bonds,",
+      "        \"gdp_b\": ${2:200.0},",
+      "        \"credit_rating\": \"${3:B}\",",
+      "        \"risk_free_rate\": ${4:0.04},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${5:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Debt/GDP={r['debt_gdp_ratio']:.1f}%  WAM={r['wam_years']:.2f}y  WAC={r['wac_pct']:.3f}%\")",
+      "print(f\"Sustainability score={r['sustainability_score']:.1f}  Risk level={r['sustainability_risk']}\")",
+      "print(f\"Short-term ratio={r['short_term_ratio_pct']:.1f}%  Refinancing risk={r['refinancing_risk']:.4f}\")"
+    ]
+  },
+
+  "ABSOLUTE Government Regulatory Impact (OECD RIA)": {
+    "prefix": "abs.gov.ria",
+    "description": "Regulatory Impact Assessment (OECD BCR + EU AI Act classification) — Government v4.0",
+    "body": [
+      "import requests",
+      "",
+      "impacts = [",
+      "    {\"sector\": \"healthcare\",  \"affected_entities\": 5000,  \"compliance_cost_m\": 12.0, \"benefit_estimate_m\": 45.0},",
+      "    {\"sector\": \"technology\",  \"affected_entities\": 15000, \"compliance_cost_m\": 8.0,  \"benefit_estimate_m\": 30.0},",
+      "    {\"sector\": \"finance\",     \"affected_entities\": 2000,  \"compliance_cost_m\": 5.0,  \"benefit_estimate_m\": 18.0},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/government/ria\",",
+      "    json={",
+      "        \"regulation_title\": \"${2:EU AI Act Implementation Measures}\",",
+      "        \"regulation_type\": \"${3:digital}\",  # digital|financial|health|security|environmental|social",
+      "        \"impacts\": impacts,",
+      "        \"timeline_years\": ${4:5},",
+      "        \"discount_rate\": ${5:0.035},",
+      "        \"ai_systems_affected\": True,",
+      "    },",
+      "    headers={\"X-License-Key\": \"${6:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"BCR={r['bcr']:.3f}  RIA score={r['ria_score']:.1f}  Risk={r['implementation_risk']}\")",
+      "print(f\"Net benefit={r['net_benefit_b']:.2f}B  EU AI Act applies={r['eu_ai_act_applies']}  AI risk={r.get('ai_risk_classification', 'N/A')}\")"
+    ]
+  },
+
+  "ABSOLUTE Government Compliance (GDPR/AML/ISO27001)": {
+    "prefix": "abs.gov.compliance",
+    "description": "Regulatory Compliance: GDPR 25% + AML 20% + ISO27001 20% + AI Act 15% + NIST 10% + STANAG 10%",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/government/compliance\",",
+      "    json={",
+      "        \"agency_name\": \"${2:National_Tax_Service}\",",
+      "        \"jurisdiction\": \"${3:ukraine}\",  # ukraine|eu|nato|us|uk",
+      "        \"agency_type\": \"${4:financial}\", # financial|healthcare|defense|infrastructure|general",
+      "        \"compliance_level\": ${5:3},       # 1=minimal..5=excellent",
+      "        \"n_employees\": ${6:500},",
+      "        \"data_subjects_count\": ${7:100000},",
+      "        \"incidents_last_year\": ${8:2},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${9:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Overall: {r['overall_score']:.1f}%  Status: {r['compliance_status']}\")",
+      "for d in r.get('domain_scores', []):",
+      "    print(f\"  {d['domain']:12s}: {d['score']:.1f}%  weight={d['weight']:.0%}\")"
+    ]
+  },
+
+  "ABSOLUTE Defense PUF Authentication": {
+    "prefix": "abs.defense.puf",
+    "description": "PUF IFF authentication (STANAG 4774 / NIST SP 800-193 / FIPS 140-3) — Defense v3.0",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/defense/puf\",",
+      "    json={",
+      "        \"challenge_bits\": ${2:128},",
+      "        \"crps\": ${3:10},             # challenge-response pairs",
+      "        \"environment\": \"${4:field}\",  # lab|field|exercise|combat",
+      "        \"classification\": \"${5:CONFIDENTIAL}\",  # UNCLASSIFIED|CONFIDENTIAL|SECRET|TOP_SECRET",
+      "    },",
+      "    headers={\"X-License-Key\": \"${6:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"IFF result: {r['iff_result']}  Authenticated: {r['authenticated']}\")",
+      "print(f\"Certainty: {r['certainty']:.4f}  Entropy bits: {r['entropy_bits']:.2f}\")",
+      "print(f\"Intra-HD: {r['intra_hd']:.4f} (<10% good)  Inter-HD: {r['inter_hd']:.4f} (~50% good)\")",
+      "print(f\"Air gap: {r['air_gap']}  Standards: {r['standards_compliance']}\")"
+    ]
+  },
+
+  "ABSOLUTE Defense Force SitRep": {
+    "prefix": "abs.defense.sitrep",
+    "description": "Force Readiness SitRep (NATO ATP-3.2 / FM 6-0 / STANAG 2014) — Defense v3.0",
+    "body": [
+      "import requests",
+      "",
+      "units = [",
+      "    {\"unit_id\": \"1BN\", \"strength_pct\": 85, \"ammo_pct\": 70, \"fuel_pct\": 90, \"comms_pct\": 95, \"medical_pct\": 80, \"unit_type\": \"infantry\"},",
+      "    {\"unit_id\": \"2BN\", \"strength_pct\": 92, \"ammo_pct\": 85, \"fuel_pct\": 75, \"comms_pct\": 88, \"medical_pct\": 90, \"unit_type\": \"armour\"},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/defense/sitrep\",",
+      "    json={",
+      "        \"units\": units,",
+      "        \"mission_type\": \"${2:offensive}\",   # offensive|defensive|recon|support",
+      "        \"threat_level\": \"${3:HIGH}\",       # LOW|MEDIUM|HIGH|CRITICAL",
+      "        \"environment\": \"${4:urban}\",       # open|urban|mountain|arctic|jungle",
+      "        \"duration_days\": ${5:3},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${6:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Readiness: {r['overall_readiness_pct']:.1f}%  Feasibility: {r['mission_feasibility']}\")",
+      "print(f\"Combat eff: {r['combat_effectiveness']:.4f}  Duration est: {r['estimated_duration_h']:.1f}h\")",
+      "for u in r.get('unit_summary', [])[:5]:",
+      "    print(f\"  {u['unit_id']:6s}: {u['readiness_pct']:.0f}%  status={u['readiness_status']}\")"
+    ]
+  },
+
+  "ABSOLUTE Defense STANAG 4586 UCS": {
+    "prefix": "abs.defense.stanag",
+    "description": "STANAG 4586 Ed.4 UCS LOI compliance scoring — Defense v3.0",
+    "body": [
+      "import requests",
+      "",
+      "systems = [",
+      "    {",
+      "        \"system_id\": \"UAS-001\",",
+      "        \"platform_type\": \"${2:fixed_wing}\",  # fixed_wing|rotary|ground|maritime|space",
+      "        \"loi_required\": ${3:4},  # LOI 1-5 (NATO STANAG 4586)",
+      "        \"loi_achieved\": ${4:4},",
+      "        \"encryption_level\": \"${5:SECRET}\",  # NONE|RESTRICTED|CONFIDENTIAL|SECRET|TOP_SECRET",
+      "        \"interface_type\": \"${6:cdl}\",       # cdl|link16|ttl|proprietary",
+      "        \"latency_ms\": ${7:50},",
+      "        \"iff_certified\": True,",
+      "        \"proprietary_waveforms\": False,",
+      "    }",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/defense/stanag\",",
+      "    json={\"systems\": systems},",
+      "    headers={\"X-License-Key\": \"${8:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"NATO Certified: {r['nato_certified_count']}  Qualified: {r['nato_qualified_count']}\")",
+      "print(f\"Interoperability index: {r['interoperability_index']:.4f}\")",
+      "for s in r.get('system_results', []):",
+      "    print(f\"  {s['system_id']:10s}: LOI={s['loi_achieved']}/{s['loi_required']}  score={s['loi_score']:.3f}  cert={s['stanag_certification']}\")"
+    ]
+  },
+
+  "ABSOLUTE Defense ISR Bayesian Fusion": {
+    "prefix": "abs.defense.isr",
+    "description": "ISR Bayesian sensor fusion P_fused=1−Π(1−Pd_i×env) — Defense v3.0",
+    "body": [
+      "import requests",
+      "",
+      "sensors = [",
+      "    {\"sensor_id\": \"SAR-01\",    \"sensor_type\": \"sar\",     \"pd\": 0.88, \"false_alarm_rate\": 0.02, \"coverage_km2\": 500,  \"weight\": 1.0},",
+      "    {\"sensor_id\": \"EO-01\",     \"sensor_type\": \"optical\", \"pd\": 0.92, \"false_alarm_rate\": 0.01, \"coverage_km2\": 200,  \"weight\": 1.2},",
+      "    {\"sensor_id\": \"SIGINT-01\", \"sensor_type\": \"sigint\",  \"pd\": 0.75, \"false_alarm_rate\": 0.05, \"coverage_km2\": 2000, \"weight\": 0.8},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/defense/isr\",",
+      "    json={",
+      "        \"sensors\": sensors,",
+      "        \"target_type\": \"${2:armoured_vehicle}\",  # person|vehicle|armoured_vehicle|aircraft|vessel|facility",
+      "        \"environment\": \"${3:urban}\",           # clear|urban|jungle|night|adverse_weather|arctic",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Fused Pd={r['fused_pd']:.4f}  FAR={r['fused_far']:.4f}  SNR={r['snr_estimate_db']:.1f} dB\")",
+      "for s in r.get('sensor_contributions', []):",
+      "    print(f\"  {s['sensor_id']:12s}: raw_pd={s['raw_pd']:.3f}  eff_pd={s['effective_pd']:.3f}  contribution={s['contribution_pct']:.1f}%\")"
+    ]
+  },
+
+  "ABSOLUTE Defense EW Spectrum Analysis": {
+    "prefix": "abs.defense.ew",
+    "description": "EW spectrum analysis: J/S sigmoid, ELINT value, band classification — Defense v3.0",
+    "body": [
+      "import requests",
+      "",
+      "emitters = [",
+      "    {\"emitter_id\": \"E1\", \"freq_mhz\": 9500, \"power_dbm\": 45, \"modulation\": \"pulse\",  \"bandwidth_mhz\": 100, \"is_hostile\": True},",
+      "    {\"emitter_id\": \"E2\", \"freq_mhz\": 430,  \"power_dbm\": 30, \"modulation\": \"fm\",    \"bandwidth_mhz\": 5,   \"is_hostile\": False},",
+      "    {\"emitter_id\": \"E3\", \"freq_mhz\": 1550, \"power_dbm\": 20, \"modulation\": \"lpi\",   \"bandwidth_mhz\": 50,  \"is_hostile\": True},",
+      "]",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/defense/ew\",",
+      "    json={",
+      "        \"emitters\": emitters,",
+      "        \"mission_type\": \"${2:sead}\",     # sead|escort_jamming|stand_off|self_protection|elint",
+      "        \"jammer_power_dbm\": ${3:50},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"EW effectiveness: {r['ew_effectiveness']}  Hostile: {r['hostile_emitter_count']}/{r['total_emitters']}\")",
+      "print(f\"Avg jamming eff: {r['avg_jamming_effectiveness']:.3f}  ELINT value: {r['elint_value_score']:.3f}\")",
+      "for e in r.get('emitter_analysis', []):",
+      "    print(f\"  {e['emitter_id']:6s}: band={e['freq_band']:4s}  jam_eff={e.get('jamming_effectiveness', 0):.3f}  elint={e.get('elint_value', 0):.3f}\")"
+    ]
+  },
+
+  "ABSOLUTE Security Audit (holomisha 7-agent)": {
+    "prefix": "abs.security.audit",
+    "description": "holomisha 7-agent Digital Specnaz security audit pipeline (SCOUT/GHOST-HUNTER/AEGIS/SENTINEL/INQUISITOR/JUDGE/VALIDATOR)",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/security/audit\",",
+      "    json={",
+      "        \"target_system\": \"${2:absolute_api}\",",
+      "        \"audit_scope\": [\"${3:authentication}\", \"${4:authorization}\", \"${5:cryptography}\"],",
+      "        \"severity_threshold\": \"${6:medium}\",  # low|medium|high|critical",
+      "    },",
+      "    headers={\"X-License-Key\": \"${7:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Verdict: {r['verdict']}  Score: {r['security_score']:.4f}\")",
+      "print(f\"SHA-256 proof: {r.get('proof_hash', 'N/A')}\")",
+      "for f in r.get('findings', []):",
+      "    print(f\"  [{f['agent']:12s}] {f['category']:20s}  score={f['score']:.4f}  severity={f.get('severity', 'N/A')}\")"
+    ]
+  },
+
+  "ABSOLUTE Quantum Credits Balance": {
+    "prefix": "abs.credits",
+    "description": "Check Quantum Credits balance (pay-as-you-go billing)",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.get(",
+      "    \"${1:http://localhost:8000}/api/v1/billing/credits/balance\",",
+      "    headers={",
+      "        \"Authorization\": \"Bearer ${2:YOUR_JWT_TOKEN}\",",
+      "        \"X-License-Key\": \"${3:YOUR_LICENSE_KEY}\",",
+      "    },",
+      ")",
+      "r = resp.json()",
+      "print(f\"Balance: {r['balance']} QC  Lifetime: {r['lifetime_credits']} QC\")",
+      "if r.get('low_balance_warning'):",
+      "    print(\"⚠  Low balance — consider purchasing more credits\")"
+    ]
+  },
+
+  "ABSOLUTE Benchmark": {
+    "prefix": "abs.bench",
+    "description": "Three-engine benchmark (Rust Native / WASM / Python fallback)",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/benchmark\",",
+      "    json={\"iterations\": ${2:5}, \"qubit_sizes\": [100, 1024, 10_000_000]},",
+      "    headers={\"X-License-Key\": \"${3:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "for b in resp.json()[\"benchmarks\"]:",
+      "    print(f\"{b['engine']:30s}  qubits={b['qubits']:>15,}  {b['ops_per_sec']:>12,.0f} ops/s\")"
+    ]
+  },
+
+  "ABSOLUTE Health Check": {
+    "prefix": "abs.health",
+    "description": "Check A.B.S.O.L.U.T.E. server health",
+    "body": [
+      "import requests",
+      "",
+      "r = requests.get(\"${1:http://localhost:8000}/health\").json()",
+      "print(f\"Status={r['status']}  Engine={r['engine']}  Computations={r['total_computations']:,}\")"
+    ]
+  },
+
+  "ABSOLUTE Poincaré Disk (P1)": {
+    "prefix": "abs.poincare",
+    "description": "Geometric engine selection via Poincaré disk metric",
+    "body": [
+      "import requests",
+      "",
+      "qubits = ${1:2048}",
+      "resp = requests.get(",
+      "    f\"${2:http://localhost:8000}/api/v1/math/poincare/{qubits}\",",
+      "    headers={\"X-License-Key\": \"${3:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Hyperbolic R={r['hyperbolic_radius']:.6f}  Regime={r['regime']}  Engine={r['selected_engine']}\")"
+    ]
+  },
+
+  "ABSOLUTE Ricci Flow (P2)": {
+    "prefix": "abs.ricci",
+    "description": "Energy landscape smoothing using Ricci flow",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/math/ricci/smooth\",",
+      "    json={",
+      "        \"grid_size\": [${2:20}, ${2:20}],",
+      "        \"max_iterations\": ${3:100},",
+      "        \"convergence_tol\": ${4:1e-6},",
+      "        \"learning_rate\": ${5:0.01},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${6:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Converged in {r['iterations']} iterations  Variance reduction={r['variance_reduction']:.1%}\")"
+    ]
+  },
+
+  "ABSOLUTE Riemann Sphere (P2)": {
+    "prefix": "abs.riemann",
+    "description": "Stable VQE gradient computation via Riemann sphere atlas",
+    "body": [
+      "import requests",
+      "",
+      "resp = requests.post(",
+      "    \"${1:http://localhost:8000}/api/v1/math/riemann/gradient\",",
+      "    json={",
+      "        \"epsilon\": ${2:0.0},",
+      "        \"theta\": ${3:0.5},",
+      "    },",
+      "    headers={\"X-License-Key\": \"${4:YOUR_LICENSE_KEY}\"},",
+      ")",
+      "r = resp.json()",
+      "print(f\"Gradient={r['gradient']:.6e}  Chart={r['chart']}  Continuity={r['continuity']}\")"
+    ]
+  },
+
+  "ABSOLUTE SDK P0+P1+P2": {
+    "prefix": "abs.sdk.math",
+    "description": "Use A.B.S.O.L.U.T.E. SDK with P0+P1+P2 mathematical tools",
+    "body": [
+      "from absolute_sdk import AbsoluteClient",
+      "",
+      "client = AbsoluteClient(",
+      "    api_url=\"${1:http://localhost:8000}\",",
+      "    license_key=\"${2:YOUR_LICENSE_KEY}\",",
+      ")",
+      "",
+      "# P1: Geometric engine selection",
+      "regime = client.math.poincare.get_regime(qubits=${3:2048})",
+      "print(f\"Regime: {regime['regime']}\")",
+      "",
+      "# P2: Ricci flow landscape smoothing",
+      "ricci_result = client.math.ricci.smooth_landscape(grid_size=[${4:20}, ${4:20}])",
+      "print(f\"Converged in {ricci_result['iterations']} iterations\")",
+      "",
+      "# P2: Stable VQE gradients (Riemann sphere)",
+      "gradient = client.math.riemann.compute_gradient(epsilon=${5:0.0}, theta=${6:0.5})",
+      "print(f\"Gradient: {gradient['gradient']:.6e}\")"
+    ]
+  }
+}

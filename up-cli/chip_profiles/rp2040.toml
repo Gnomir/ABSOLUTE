@@ -1,0 +1,27 @@
+[chip]
+name        = "RP2040"
+vendor      = "Raspberry Pi"
+core        = "Dual Cortex-M0+"
+flash_kb    = 0
+sram_kb     = 264
+has_fpu     = false
+has_dac     = false
+dac_bits    = 0
+dac_vref_mv = 0
+max_freq_mhz = 133
+tier        = "B"
+
+[memory_map]
+sram_start    = 0x20000000
+flash_start   = 0x10000000
+puf_seed_addr = 0x20001000
+
+[flash_protocol]
+primary   = "usb_dfu"
+secondary = "swd"
+
+[aqpu]
+max_qubits_native     = 511
+max_qubits_log_tensor = 1_000_000_000
+simd_width            = 1
+l1_cache_kb           = 4

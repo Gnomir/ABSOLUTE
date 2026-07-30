@@ -1,0 +1,13 @@
+{
+  "_comment": "Додай вміст mcpServers до свого %APPDATA%\\Claude\\claude_desktop_config.json",
+  "mcpServers": {
+    "aqoe": {
+      "command": "python",
+      "args": ["E:/A.B.S.O.L.U.T.E/mcp_server/server.py"],
+      "env": {
+        "PYTHONPATH": "E:/A.B.S.O.L.U.T.E/mcp_server",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

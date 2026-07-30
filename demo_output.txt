@@ -1,0 +1,40 @@
+RateLimiter: Redis unavailable Ч using in-memory fallback. Rate limits are NOT shared across workers. Set REDIS_HOST for production multi-worker deployment.
+CSRF_SECRET_KEY not set Ч auto-generated. Set CSRF_SECRET_KEY for persistent CSRF tokens across restarts.
+
+Traceback (most recent call last):
+================================================================================
+  HOLOMISHA CIRCUIT BREAKER DEMONSTRATION
+================================================================================
+
+================================================================================
+
+DEMO 1: Normal Operation (CLOSED State)
+--------------------------------------------------------------------------------
+
+Simulating 5 successful requests...
+  Request 1: SUCCESS
+  Request 2: SUCCESS
+  Request 3: SUCCESS
+  Request 4: SUCCESS
+  Request 5: SUCCESS
+State: [OK] CLOSED
+  Failures: 0/3
+  Successes: 5
+  Total Calls: 5
+  Total Rejected: 0
+  State Transitions: 0
+
+SUCCESS: Circuit remains CLOSED with 0 failures
+
+================================================================================
+
+  File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 325, in <module>
+    main()
+  File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 304, in main
+    demo_failure_threshold()
+  File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 68, in demo_failure_threshold
+    print("DEMO 2: Failure Threshold Reached (CLOSED \u2192 OPEN)")
+  File "C:\Users\mama\AppData\Local\Programs\Python\Python311\Lib\encodings\cp1251.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2192' in position 42: character maps to <undefined>

@@ -1,0 +1,74 @@
+# A.B.S.O.L.U.T.E. — Alertmanager Configuration
+# Author: Inventor Mironov Mykhailo Viktorovych
+#
+# Environment variables required:
+#   TELEGRAM_BOT_TOKEN      — bot token from @BotFather
+#   TELEGRAM_ALERT_CHAT_ID  — chat/group ID to receive alerts (negative for groups)
+#
+# Optional email receiver:
+#   ALERTMANAGER_SMTP_HOST, ALERTMANAGER_SMTP_FROM, ALERTMANAGER_ALERT_EMAIL
+
+global:
+  resolve_timeout: 5m
+  smtp_require_tls: true
+
+# ── Routing tree ───────────────────────────────────────────────────────────────
+route:
+  # Group alerts by name + service so bursts arrive as one message
+  group_by: ['alertname', 'service', 'severity']
+  group_wait: 30s          # wait 30s before sending first batch
+  group_interval: 5m       # wait 5m before re-grouping
+  repeat_interval: 4h      # repeat unresolved alerts every 4h
+  receiver: 'telegram-alerts'
+
+  routes:
+    # Critical alerts: repeat every hour
+    - matchers:
+        - severity = "critical"
+      receiver: 'telegram-alerts'
+      repeat_interval: 1h
+
+    # Security alerts: immediate, repeat hourly
+    - matchers:
+        - severity = "security"
+      receiver: 'telegram-alerts'
+      repeat_interval: 1h
+      group_wait: 10s
+
+    # Warning alerts: repeat every 4h (default)
+    - matchers:
+        - severity = "warning"
+      receiver: 'telegram-alerts'
+      repeat_interval: 4h
+
+# ── Receivers ─────────────────────────────────────────────────────────────────
+receivers:
+  - name: 'telegram-alerts'
+    telegram_configs:
+      - bot_token: '${TELEGRAM_BOT_TOKEN}'
+        chat_id: ${TELEGRAM_ALERT_CHAT_ID:-0}
+        parse_mode: 'HTML'
+        message: |
+          {{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} <b>{{ .CommonLabels.alertname }}</b>
+
+          <b>Severity:</b> {{ .CommonLabels.severity | toUpper }}
+          <b>Service:</b> {{ .CommonLabels.service | default "unknown" }}
+          <b>Status:</b> {{ .Status | toUpper }}
+
+          {{ range .Alerts }}
+          <b>Summary:</b> {{ .Annotations.summary }}
+          {{ if .Annotations.description }}<b>Detail:</b> {{ .Annotations.description }}{{ end }}
+          {{ if ne .StartsAt.String "" }}<b>Started:</b> {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}{{ end }}
+          {{ end }}
+
+          <i>A.B.S.O.L.U.T.E. Production Monitor</i>
+        send_resolved: true
+
+# ── Inhibition rules ──────────────────────────────────────────────────────────
+# Suppress warning alerts when a critical alert fires for the same service
+inhibit_rules:
+  - source_matchers:
+      - severity = "critical"
+    target_matchers:
+      - severity = "warning"
+    equal: ['alertname', 'service']

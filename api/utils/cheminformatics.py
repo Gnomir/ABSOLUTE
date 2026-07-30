@@ -1,0 +1,607 @@
+"""
+Cheminformatics — SMILES descriptor calculator for A.B.S.O.L.U.T.E.
+
+Dual-core strategy:
+  Core A — RDKit (exact, if installed)
+  Core B — pure-Python SMILES parser (fast, zero deps, ±0.01 Da MW)
+
+Returns MW, LogP, HBD, HBA, RotBonds for any SMILES string.
+Invalid input → error dict, never raises.
+
+Author: Inventor Mironov Mykhailo Viktorovych
+"""
+from __future__ import annotations
+
+import re
+import logging
+from typing import Dict, Any, List, Optional
+
+logger = logging.getLogger(__name__)
+
+# ── Atomic masses (IUPAC 2021) ────────────────────────────────────────────────
+_MASS: Dict[str, float] = {
+    "H": 1.00794, "C": 12.011,  "N": 14.007, "O": 15.999,
+    "F": 18.998,  "P": 30.974,  "S": 32.065, "Cl": 35.453,
+    "Br": 79.904, "I": 126.904, "B": 10.811, "Si": 28.086,
+    "Se": 78.971, "Na": 22.990, "K": 39.098, "Ca": 40.078,
+    "Mg": 24.305, "Fe": 55.845, "Zn": 65.38,
+}
+
+# ── Standard valence table ────────────────────────────────────────────────────
+_VALENCE: Dict[str, int] = {
+    "C": 4, "N": 3, "O": 2, "S": 2, "P": 3,
+    "F": 1, "Cl": 1, "Br": 1, "I": 1, "B": 3,
+    "Si": 4, "Se": 2,
+}
+
+# ── Simplified Wildman-Crippen LogP contributions ─────────────────────────────
+_LOGP: Dict[str, float] = {
+    "C_ar":  0.1441,   # aromatic carbon
+    "C_al":  0.1581,   # aliphatic carbon
+    "C_co": -0.0516,   # carbonyl carbon (bonded to =O)
+    "N":    -0.2035,
+    "O_oh": -0.2148,   # hydroxyl / NH
+    "O_et":  0.1245,   # ether / ester O without H
+    "O_co": -0.0867,   # carbonyl O (=O)
+    "S":     0.4476,
+    "F":     0.4202,
+    "Cl":    0.6895,
+    "Br":    0.8456,
+    "I":     0.8857,
+}
+
+_TWO_CHAR_ELEMENTS = {
+    "Cl", "Br", "Si", "Se", "Na", "Ca", "Mg", "Fe",
+    "Zn", "Cu", "Co", "Ni", "Mn", "Al", "As", "Sn",
+}
+
+# Uppercase atom letters valid OUTSIDE square brackets in organic SMILES
+_VALID_OUTER_UPPER = frozenset("BCFINOPS")
+
+# Lowercase aromatic atoms valid OUTSIDE square brackets
+_VALID_OUTER_LOWER = frozenset("bcnops")
+
+def _validate_smiles_charset(smiles: str) -> Optional[str]:
+    """
+    Return an error string if smiles contains characters impossible in valid SMILES,
+    or None if the string passes the charset check.
+
+    Checks outside bracket content only (bracket atoms may use any element symbol).
+    """
+    # Remove bracket atoms [...]
+    outer = re.sub(r'\[[^\]]*\]', '', smiles)
+
+    i = 0
+    while i < len(outer):
+        c = outer[i]
+
+        # Special SMILES chars — always valid outside brackets
+        if c in "()=#-+:.~/\\@%\n\r\t ":
+            i += 1
+            continue
+
+        if c.isdigit():
+            i += 1
+            continue
+
+        if c.isupper():
+            # Check two-char element first
+            two = outer[i:i+2]
+            if two in _TWO_CHAR_ELEMENTS:
+                i += 2
+                continue
+            # Valid single-char uppercase
+            if c in _VALID_OUTER_UPPER:
+                i += 1
+                continue
+            # H is valid in explicit-H SMILES (e.g. [H]O[H] → handled above, but also OHO)
+            if c == "H":
+                i += 1
+                continue
+            # Anything else (A, D, E, G, J, K, L, M, Q, R, T, U, V, W, X, Y, Z)
+            return (
+                f"Invalid SMILES: character '{c}' at position {i} "
+                f"is not a valid SMILES atom symbol in '{smiles}'"
+            )
+
+        if c.islower():
+            if c in _VALID_OUTER_LOWER:
+                i += 1
+                continue
+            # lowercase Cl → 'l' follows 'C', already consumed by two-char check;
+            # 'r' after 'B' same. Standalone lowercase invalid.
+            return (
+                f"Invalid SMILES: character '{c}' at position {i} "
+                f"is not a valid aromatic atom symbol in '{smiles}'"
+            )
+
+        # Underscore, punctuation, etc.
+        return (
+            f"Invalid SMILES: illegal character '{c}' at position {i} "
+            f"in '{smiles}'"
+        )
+
+    return None  # all chars are valid
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Core A — RDKit (exact values)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _rdkit_descriptors(smiles: str) -> Optional[Dict[str, Any]]:
+    """Try RDKit. Returns None if RDKit not installed."""
+    try:
+        from rdkit import Chem
+        from rdkit.Chem import Descriptors, rdMolDescriptors
+
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            return {
+                "smiles": smiles, "error": f"Invalid SMILES (RDKit): '{smiles}'",
+                "mw": None, "logp": None, "hbd": None, "hba": None,
+                "rot_bonds": None, "formula": None, "engine": "rdkit",
+            }
+        return {
+            "smiles": smiles,
+            "mw":        round(Descriptors.ExactMolWt(mol), 4),
+            "logp":      round(Descriptors.MolLogP(mol), 4),
+            "hbd":       rdMolDescriptors.CalcNumHBD(mol),
+            "hba":       rdMolDescriptors.CalcNumHBA(mol),
+            "rot_bonds": rdMolDescriptors.CalcNumRotatableBonds(mol),
+            "formula":   rdMolDescriptors.CalcMolFormula(mol),
+            "engine":    "rdkit",
+            "error":     None,
+        }
+    except ImportError:
+        return None
+    except Exception as exc:
+        logger.warning("RDKit error for '%s': %s", smiles, exc)
+        return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Core B — pure-Python SMILES parser
+# ─────────────────────────────────────────────────────────────────────────────
+
+class _SMILESParser:
+    """
+    Character-by-character SMILES parser.
+    Tracks atoms, bonds, ring closures, and branches.
+    No external dependencies.
+    """
+
+    def __init__(self, smiles: str):
+        self.smiles = smiles
+        self.atoms: List[Dict] = []
+        self.bonds: List[tuple] = []   # (atom_i, atom_j, bond_order)
+        self._stack: List[Optional[int]] = []
+        self._ring_open: Dict[str, int] = {}
+        self._pending_bond: Optional[str] = None
+        self._prev: Optional[int] = None
+
+    # ── public ────────────────────────────────────────────────────────────────
+
+    def parse(self) -> bool:
+        s = self.smiles
+        i = 0
+        while i < len(s):
+            c = s[i]
+
+            if c == "(":
+                self._stack.append(self._prev)
+                i += 1
+                continue
+
+            if c == ")":
+                self._prev = self._stack.pop() if self._stack else None
+                i += 1
+                continue
+
+            if c in "-=#:.~/\\":
+                self._pending_bond = c
+                i += 1
+                continue
+
+            # ring closure %nn
+            if c == "%" and i + 2 < len(s):
+                self._close_ring(s[i+1:i+3])
+                i += 3
+                continue
+
+            if c.isdigit():
+                self._close_ring(c)
+                i += 1
+                continue
+
+            # dot — disconnect; treat as reset
+            if c == ".":
+                self._prev = None
+                i += 1
+                continue
+
+            if c == "[":
+                try:
+                    end = s.index("]", i)
+                except ValueError:
+                    return False
+                self._add_atom(self._parse_bracket(s[i+1:end]))
+                i = end + 1
+                continue
+
+            # aromatic organic atom (lowercase)
+            if c in "cnops":
+                self._add_atom({
+                    "symbol": c.upper(), "aromatic": True,
+                    "in_bracket": False, "h_count": None, "charge": 0,
+                })
+                i += 1
+                continue
+
+            # two-char element
+            if i + 1 < len(s):
+                two = s[i:i+2]
+                if two in _TWO_CHAR_ELEMENTS:
+                    self._add_atom({
+                        "symbol": two, "aromatic": False,
+                        "in_bracket": False, "h_count": None, "charge": 0,
+                    })
+                    i += 2
+                    continue
+
+            # single-char uppercase organic subset
+            if c.isupper():
+                self._add_atom({
+                    "symbol": c, "aromatic": False,
+                    "in_bracket": False, "h_count": None, "charge": 0,
+                })
+                i += 1
+                continue
+
+            i += 1  # skip unrecognised
+        return bool(self.atoms)
+
+    # ── helpers ───────────────────────────────────────────────────────────────
+
+    def _add_atom(self, atom: dict):
+        idx = len(self.atoms)
+        self.atoms.append(atom)
+        if self._prev is not None:
+            self.bonds.append((self._prev, idx, self._bond_order(self._pending_bond)))
+        self._pending_bond = None
+        self._prev = idx
+
+    def _close_ring(self, label: str):
+        if label in self._ring_open:
+            j = self._ring_open.pop(label)
+            self.bonds.append((j, self._prev, self._bond_order(self._pending_bond)))
+        else:
+            self._ring_open[label] = self._prev
+        self._pending_bond = None
+
+    @staticmethod
+    def _bond_order(sym: Optional[str]) -> int:
+        return {"=": 2, "#": 3, ":": 1}.get(sym, 1)
+
+    @staticmethod
+    def _parse_bracket(inner: str) -> dict:
+        i = 0
+        # skip isotope digits
+        while i < len(inner) and inner[i].isdigit():
+            i += 1
+
+        symbol = "X"
+        aromatic = False
+
+        if i < len(inner):
+            if inner[i].islower():
+                symbol = inner[i].upper()
+                aromatic = True
+                i += 1
+            elif inner[i].isupper():
+                symbol = inner[i]
+                i += 1
+                if i < len(inner) and inner[i].islower():
+                    symbol += inner[i]
+                    i += 1
+
+        h_count = 0
+        if i < len(inner) and inner[i] == "H":
+            i += 1
+            if i < len(inner) and inner[i].isdigit():
+                h_count = int(inner[i])
+                i += 1
+            else:
+                h_count = 1
+
+        charge = 0
+        if i < len(inner) and inner[i] in "+-":
+            sign = 1 if inner[i] == "+" else -1
+            i += 1
+            if i < len(inner) and inner[i].isdigit():
+                charge = sign * int(inner[i])
+            else:
+                charge = sign
+
+        return {
+            "symbol": symbol, "aromatic": aromatic,
+            "in_bracket": True, "h_count": h_count, "charge": charge,
+        }
+
+
+def _implicit_h(symbol: str, valence_sum: int, aromatic: bool) -> int:
+    """Calculate implicit H count from standard valence minus bond-order sum."""
+    std = _VALENCE.get(symbol, 0)
+    if aromatic:
+        std = max(std - 1, 0)
+    return max(std - valence_sum, 0)
+
+
+def _ring_bond_indices(n_atoms: int, bonds: List[tuple]) -> set:
+    """
+    Return set of bond indices that are part of a ring.
+    A bond i-j is a ring bond iff there exists another path from i to j
+    when that bond is removed.  O(B * (V+B)) — fine for typical molecules.
+    """
+    adj: List[List[tuple]] = [[] for _ in range(n_atoms)]
+    for bi, (i, j, _) in enumerate(bonds):
+        adj[i].append((j, bi))
+        adj[j].append((i, bi))
+
+    ring_bonds: set = set()
+    for bi, (src, dst, _) in enumerate(bonds):
+        # BFS from src to dst, skipping bond bi
+        visited = {src}
+        queue = [src]
+        found = False
+        while queue and not found:
+            curr = queue.pop(0)
+            for nb, bni in adj[curr]:
+                if bni == bi:
+                    continue
+                if nb == dst:
+                    found = True
+                    break
+                if nb not in visited:
+                    visited.add(nb)
+                    queue.append(nb)
+        if found:
+            ring_bonds.add(bi)
+    return ring_bonds
+
+
+def _pure_python_descriptors(smiles: str) -> Dict[str, Any]:
+    """Pure-Python descriptor calculation (Core B)."""
+    parser = _SMILESParser(smiles)
+    if not parser.parse() or not parser.atoms:
+        return {
+            "smiles": smiles,
+            "error": f"Invalid SMILES: could not parse '{smiles}'",
+            "mw": None, "logp": None, "hbd": None,
+            "hba": None, "rot_bonds": None, "formula": None,
+            "engine": "pure_python",
+        }
+
+    atoms = parser.atoms
+    bonds = parser.bonds
+    n = len(atoms)
+
+    # ── valence sums (sum of bond orders per atom) ───────────────────────────
+    val = [0] * n
+    for i, j, order in bonds:
+        val[i] += order
+        val[j] += order
+
+    # ── resolve implicit H for each atom ─────────────────────────────────────
+    full: List[Dict] = []
+    for idx, a in enumerate(atoms):
+        if a["in_bracket"]:
+            h = a["h_count"]
+        else:
+            h = _implicit_h(a["symbol"], val[idx], a["aromatic"])
+        full.append({**a, "h": h})
+
+    # ── MW & formula ─────────────────────────────────────────────────────────
+    counts: Dict[str, int] = {}
+    mw = 0.0
+    for a in full:
+        sym = a["symbol"]
+        h   = a["h"]
+        mw += _MASS.get(sym, 0.0) + h * _MASS["H"]
+        counts[sym] = counts.get(sym, 0) + 1
+        if h:
+            counts["H"] = counts.get("H", 0) + h
+
+    def _build_formula(c: Dict[str, int]) -> str:
+        order = ["C", "H"] + sorted(k for k in c if k not in ("C", "H"))
+        parts = []
+        for e in order:
+            cnt = c.get(e, 0)
+            if cnt == 1:
+                parts.append(e)
+            elif cnt > 1:
+                parts.append(f"{e}{cnt}")
+        return "".join(parts)
+
+    formula = _build_formula(counts)
+
+    # ── HBD: O or N with at least one H ──────────────────────────────────────
+    hbd = sum(1 for a in full if a["symbol"] in ("O", "N") and a["h"] > 0)
+
+    # ── HBA: all O and N atoms (Lipinski definition) ──────────────────────────
+    hba = sum(1 for a in full if a["symbol"] in ("O", "N"))
+
+    # ── degree (bond count, not order) ───────────────────────────────────────
+    degree = [0] * n
+    for i, j, _ in bonds:
+        degree[i] += 1
+        degree[j] += 1
+
+    # ── ring bond detection ──────────────────────────────────────────────────
+    ring_bi = _ring_bond_indices(n, bonds)
+
+    # ── rotatable bonds ───────────────────────────────────────────────────────
+    rot_bonds = 0
+    for bi, (i, j, order) in enumerate(bonds):
+        if order != 1:
+            continue                  # skip double/triple/aromatic bonds
+        if bi in ring_bi:
+            continue                  # skip ring bonds
+        if degree[i] <= 1 or degree[j] <= 1:
+            continue                  # skip terminal bonds (CH3, OH, ...)
+        rot_bonds += 1
+
+    # ── simplified LogP (Wildman-Crippen fragments) ───────────────────────────
+    # build a set of atom indices that are carbonyl-C (bonded to =O)
+    carbonyl_c: set = set()
+    for i, j, order in bonds:
+        if order == 2:
+            if atoms[i]["symbol"] == "C" and atoms[j]["symbol"] == "O":
+                carbonyl_c.add(i)
+            elif atoms[j]["symbol"] == "C" and atoms[i]["symbol"] == "O":
+                carbonyl_c.add(j)
+
+    logp = 0.0
+    for idx, a in enumerate(full):
+        sym = a["symbol"]
+        if sym == "C":
+            if a["aromatic"]:
+                logp += _LOGP["C_ar"]
+            elif idx in carbonyl_c:
+                logp += _LOGP["C_co"]
+            else:
+                logp += _LOGP["C_al"]
+        elif sym == "N":
+            logp += _LOGP["N"]
+        elif sym == "O":
+            # Check if this O is the =O of a carbonyl
+            is_carbonyl_o = any(
+                (i == idx and order == 2) or (j == idx and order == 2)
+                for i, j, order in bonds
+            )
+            if is_carbonyl_o:
+                logp += _LOGP["O_co"]
+            elif a["h"] > 0:
+                logp += _LOGP["O_oh"]
+            else:
+                logp += _LOGP["O_et"]
+        elif sym == "S":
+            logp += _LOGP["S"]
+        elif sym in ("F", "Cl", "Br", "I"):
+            logp += _LOGP.get(sym, 0.5)
+
+    return {
+        "smiles":    smiles,
+        "mw":        round(mw, 4),
+        "logp":      round(logp, 3),
+        "hbd":       hbd,
+        "hba":       hba,
+        "rot_bonds": rot_bonds,
+        "formula":   formula,
+        "engine":    "pure_python",
+        "error":     None,
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Public API
+# ─────────────────────────────────────────────────────────────────────────────
+
+def parse_smiles(smiles: str) -> Dict[str, Any]:
+    """
+    Calculate molecular descriptors from a SMILES string.
+
+    Returns a dict with keys:
+        smiles, mw, logp, hbd, hba, rot_bonds, formula, engine, error
+
+    On invalid input: error key is set, numeric fields are None.
+    Never raises an exception.
+
+    Priority: RDKit (exact) → pure-Python (fast, zero deps).
+    """
+    if not smiles or not isinstance(smiles, str):
+        return {
+            "smiles": str(smiles), "error": "Empty or non-string input",
+            "mw": None, "logp": None, "hbd": None,
+            "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+        }
+
+    smiles = smiles.strip()
+
+    if not re.search(r"[A-Za-z]", smiles):
+        return {
+            "smiles": smiles,
+            "error": f"Invalid SMILES: no atom symbols found in '{smiles}'",
+            "mw": None, "logp": None, "hbd": None,
+            "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+        }
+
+    # Fast charset guard — catches English words, underscores, etc.
+    charset_err = _validate_smiles_charset(smiles)
+    if charset_err:
+        return {
+            "smiles": smiles, "error": charset_err,
+            "mw": None, "logp": None, "hbd": None,
+            "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+        }
+
+    try:
+        rdkit = _rdkit_descriptors(smiles)
+        if rdkit is not None:
+            return rdkit
+    except Exception as exc:
+        logger.debug("RDKit fallback triggered: %s", exc)
+
+    try:
+        return _pure_python_descriptors(smiles)
+    except Exception as exc:
+        logger.error("Pure-Python parser failed for '%s': %s", smiles, exc)
+        return {
+            "smiles": smiles,
+            "error": f"Internal parse error: {exc}",
+            "mw": None, "logp": None, "hbd": None,
+            "hba": None, "rot_bonds": None, "formula": None,
+            "engine": "pure_python",
+        }
+
+
+def parse_smiles_batch(smiles_list: List[str]) -> List[Dict[str, Any]]:
+    """Batch descriptor calculation. Returns list parallel to input."""
+    return [parse_smiles(s) for s in smiles_list]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Quick self-test (python api/utils/cheminformatics.py)
+# ─────────────────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    import json
+
+    TEST_CASES = [
+        ("Aspirin",         "CC(=O)OC1=CC=CC=C1C(=O)O"),
+        ("Invalid SMILES",  "INVALID_SMILES_STRING"),
+        ("Empty string",    ""),
+        ("Ibuprofen",       "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O"),
+        ("Caffeine",        "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"),
+    ]
+
+    results = []
+    for name, smi in TEST_CASES:
+        result = parse_smiles(smi)
+        results.append({"name": name, "result": result})
+
+    print(json.dumps(results, indent=2))
+
+    # ── QA assertions ─────────────────────────────────────────────────────────
+    aspirin = parse_smiles("CC(=O)OC1=CC=CC=C1C(=O)O")
+    invalid = parse_smiles("INVALID_SMILES_STRING")
+
+    assert aspirin["error"] is None, f"Expected no error, got: {aspirin['error']}"
+    assert 180.15 <= aspirin["mw"] <= 180.16, f"MW out of range: {aspirin['mw']}"
+    assert aspirin["hbd"] == 1, f"HBD expected 1, got: {aspirin['hbd']}"
+    assert aspirin["hba"] == 4, f"HBA expected 4, got: {aspirin['hba']}"
+    assert invalid["error"] is not None, "Expected error for invalid SMILES"
+    assert invalid["mw"] is None, "Expected mw=None for invalid SMILES"
+
+    print("\n✓ All QA assertions passed.")
+    print(f"  Aspirin MW={aspirin['mw']}  HBD={aspirin['hbd']}  HBA={aspirin['hba']}  engine={aspirin['engine']}")
+    print(f"  Invalid SMILES → error='{invalid['error']}'")

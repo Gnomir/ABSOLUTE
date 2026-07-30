@@ -1,0 +1,214 @@
+"""Tests for AQOE → Cresset Flare adapter (no live servers)."""
+import csv
+import json
+import os
+import sys
+import tempfile
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+_SMILES = ["CCO", "c1ccccc1", "CC(=O)O"]
+
+
+def _aqoe_mock_fn(method, url, headers, body):
+    if not body:
+        return 200, json.dumps({"status": "ok"})
+    compounds = json.loads(body).get("compounds", [])
+    top = json.loads(body).get("top_hits", 2)
+    hits = compounds[:top]
+    return 200, json.dumps({"hits": hits})
+
+
+def _flare_mock_fn(method, url, headers, body):
+    if "/health" in url:
+        return 200, json.dumps({"status": "ok"})
+    if "/projects" in url and method == "GET":
+        return 200, json.dumps({"projects": [{"id": "P1", "name": "AQOE_Screen"}]})
+    if "/projects/load" in url:
+        return 200, json.dumps({"project_id": "PROJ-001"})
+    if "/ligands" in url and method == "POST":
+        body_data = json.loads(body) if body else {}
+        ligands = body_data.get("ligands", [])
+        ids = [f"LIG-{i+1:03d}" for i in range(len(ligands))]
+        return 201, json.dumps({"added": len(ligands), "ligand_ids": ids})
+    if "/docking/run" in url:
+        return 202, json.dumps({"job_id": "JOB-001"})
+    if "/docking/results" in url:
+        return 200, json.dumps({"results": [{"ligand_id": "LIG-001", "docking_score": -8.5}]})
+    return 200, json.dumps({})
+
+
+def _make_csv(path, rows=None):
+    if rows is None:
+        rows = [{"SMILES": s, "Name": f"cpd_{i}"} for i, s in enumerate(_SMILES)]
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+
+# ── file existence ────────────────────────────────────────────────────────────
+
+class TestFileExistence:
+    def test_aqoe_http_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "aqoe_http.py"))
+
+    def test_aqoe_flare_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "aqoe_flare.py"))
+
+    def test_run_py_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "run_aqoe_flare.py"))
+
+    def test_readme_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "README.md"))
+
+
+# ── FlareClient ───────────────────────────────────────────────────────────────
+
+class TestFlareClient:
+    def _client(self, fn=None):
+        from aqoe_flare import FlareClient
+        return FlareClient(base_url="http://flare:8300", api_key="key", http_fn=fn or _flare_mock_fn)
+
+    def test_health_true(self):
+        assert self._client().health() is True
+
+    def test_health_false(self):
+        from aqoe_flare import FlareClient
+        c = FlareClient(base_url="http://x", api_key="k", http_fn=lambda m, u, h, b: (503, ""))
+        assert c.health() is False
+
+    def test_api_key_in_header(self):
+        captured = {}
+        def fn(m, u, h, b):
+            captured.update(h)
+            return 200, json.dumps({"status": "ok"})
+        self._client(fn).health()
+        assert captured.get("X-API-Key") == "key"
+
+    def test_no_key_no_header(self):
+        from aqoe_flare import FlareClient
+        captured = {}
+        def fn(m, u, h, b):
+            captured.update(h)
+            return 200, json.dumps({"status": "ok"})
+        FlareClient(base_url="http://x", api_key="", http_fn=fn).health()
+        assert "X-API-Key" not in captured
+
+    def test_list_projects(self):
+        projects = self._client().list_projects()
+        assert isinstance(projects, list)
+        assert len(projects) >= 1
+
+    def test_load_project_returns_id(self):
+        pid = self._client().load_project("AQOE_Screen")
+        assert pid == "PROJ-001"
+
+    def test_add_ligands_count(self):
+        result = self._client().add_ligands("PROJ-001", _SMILES, ["eth", "benz", "aa"])
+        assert result["added"] == 3
+        assert len(result["ligand_ids"]) == 3
+
+    def test_add_ligands_auto_names(self):
+        result = self._client().add_ligands("PROJ-001", ["CCO"])
+        assert result["added"] == 1
+
+    def test_run_docking_returns_job_id(self):
+        job_id = self._client().run_docking("PROJ-001")
+        assert job_id == "JOB-001"
+
+    def test_get_docking_results(self):
+        results = self._client().get_docking_results("JOB-001")
+        assert isinstance(results, list)
+        assert len(results) >= 1
+        assert "docking_score" in results[0]
+
+    def test_batch_prepare_project_id(self):
+        hits = [{"smiles": s, "name": f"c{i}", "aqoe_score": 0.9} for i, s in enumerate(_SMILES)]
+        result = self._client().batch_prepare(hits, "AQOE_Screen")
+        assert result["project_id"] == "PROJ-001"
+
+    def test_batch_prepare_added(self):
+        hits = [{"smiles": s, "name": f"c{i}", "aqoe_score": 0.9} for i, s in enumerate(_SMILES)]
+        result = self._client().batch_prepare(hits, "AQOE_Screen")
+        assert result["added"] == 3
+
+
+# ── pipeline ──────────────────────────────────────────────────────────────────
+
+class TestFlarePipeline:
+    def test_no_smiles_raises(self):
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write("Name\nethanol\n")
+            path = f.name
+        try:
+            with pytest.raises(RuntimeError, match="No SMILES"):
+                run_flare_pipeline(path, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
+        finally:
+            os.unlink(path)
+
+    def test_unreachable_aqoe_raises(self):
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write("SMILES\nCCO\n")
+            path = f.name
+        try:
+            with pytest.raises(RuntimeError, match="unreachable"):
+                run_flare_pipeline(path, _aqoe_http_fn=lambda m, u, h, b: (503, ""), _flare_http_fn=_flare_mock_fn)
+        finally:
+            os.unlink(path)
+
+    def test_writes_csv(self):
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
+            assert os.path.exists(out)
+
+    def test_csv_has_ligand_id(self):
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
+            with open(out, encoding="utf-8") as fh:
+                rows = list(csv.DictReader(fh))
+            assert "flare_ligand_id" in rows[0]
+
+    def test_summary_aqoe_hits(self):
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            result = run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
+        assert result["aqoe_hits"] == 2
+
+    def test_summary_project_id(self):
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            result = run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
+        assert result["flare_project_id"] == "PROJ-001"
+
+    def test_no_hits_returns_early(self):
+        from run_aqoe_flare import run_flare_pipeline
+        def empty_aqoe(m, u, h, b):
+            if not b:
+                return 200, json.dumps({"status": "ok"})
+            return 200, json.dumps({"hits": []})
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            result = run_flare_pipeline(inp, top_hits=0, output_csv=out, _aqoe_http_fn=empty_aqoe, _flare_http_fn=_flare_mock_fn)
+        assert result["aqoe_hits"] == 0

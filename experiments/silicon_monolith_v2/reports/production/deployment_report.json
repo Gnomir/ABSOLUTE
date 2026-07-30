@@ -1,0 +1,36 @@
+{
+  "model_info": {
+    "name": "Hybrid Pipeline Production Model v2.0",
+    "version": "2.0.0",
+    "created": "2026-05-18 11:36:52",
+    "paradigm": "Silicon Monolith Architecture Forge + Method A Training"
+  },
+  "performance": {
+    "accuracy": 1.0,
+    "loss": 0.00016625503485556692,
+    "quality_score": 0.790625
+  },
+  "efficiency": {
+    "symmetry": 0.9375,
+    "sparsity": 0.0625,
+    "feature_efficiency": 0.109375
+  },
+  "environmental": {
+    "cpu_watts": 65.0,
+    "training_time_seconds": 22.315511465072632,
+    "total_energy_kwh": 0.0004029189570082559,
+    "traditional_gpu_hours": 2.0,
+    "traditional_energy_kwh": 0.8,
+    "co2_saved_kg": 0.3997985405214959,
+    "coal_saved_kg": 0.16520600847995698,
+    "trees_equivalent": 0.01817266093279527
+  },
+  "deployment_ready": true,
+  "recommended_hardware": [
+    "CPU (laptop)",
+    "FPGA",
+    "ASIC",
+    "Edge devices"
+  ],
+  "estimated_inference_time_ms": 0.01
+}

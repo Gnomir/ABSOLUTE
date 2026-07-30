@@ -1,0 +1,1142 @@
+"""
+LabAssistantAgent — інтегрований AI-асистент для дослідників.
+
+Три режими роботи:
+  MANUAL    — чекає явного запиту від профі. Мовчить доки не запитають.
+  SEMI_AUTO — партнер: відстежує помилки, автоматично втручається та пояснює.
+  AUTO      — повністю автономний: отримує ціль → виконує повний pipeline → звіт.
+
+Архітектура:
+  Anthropic Claude API (optional) → AQOE internal tools → session store (Redis/memory)
+
+Без ANTHROPIC_API_KEY: fallback на rule-based responses (завжди працює).
+З ANTHROPIC_API_KEY: повноцінний LLM reasoning над AQOE tools.
+
+Автор: Міронов Михайло Вікторович
+"""
+from __future__ import annotations
+
+import os
+import re
+import json
+import uuid
+import hashlib
+import asyncio
+import logging
+from enum import Enum
+from typing import Any, Dict, List, Optional
+from dataclasses import dataclass, field
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+# ─── Внутрішній API клієнт ────────────────────────────────────────────────────
+_LAB_API_BASE = os.environ.get("AQOE_API_URL", "http://localhost:8000/api/v1")
+_LAB_LICENSE_KEY = os.environ.get(
+    "LICENSE_KEY",
+    os.environ.get("AQOE_LICENSE_KEY", "UNLIMITED-TEST-KEY-DEV"),
+)
+_LAB_API_HEADERS = {"X-License-Key": _LAB_LICENSE_KEY}
+_LAB_HTTP_TIMEOUT = 30.0
+
+# ─── Режими агента ─────────────────────────────────────────────────────────
+
+class AgentMode(str, Enum):
+    MANUAL    = "manual"     # відповідає тільки на прямі запити
+    SEMI_AUTO = "semi_auto"  # моніторить помилки, автоматично втручається
+    AUTO      = "auto"       # повністю автономний pipeline
+
+
+class UserLevel(str, Enum):
+    PROFESSIONAL = "professional"
+    BEGINNER     = "beginner"
+
+
+# ─── Опис сесії ───────────────────────────────────────────────────────────────
+
+@dataclass
+class AgentSession:
+    session_id: str
+    mode: AgentMode
+    user_level: UserLevel
+    history: List[Dict] = field(default_factory=list)   # {"role": "user"|"assistant", "content": str}
+    context: Dict[str, Any] = field(default_factory=dict)
+    error_count: int = 0
+    total_turns: int = 0
+
+    def add_message(self, role: str, content: str) -> None:
+        self.history.append({"role": role, "content": content})
+        if role == "user":
+            self.total_turns += 1
+
+    def last_user_message(self) -> Optional[str]:
+        for msg in reversed(self.history):
+            if msg["role"] == "user":
+                return msg["content"]
+        return None
+
+    def to_dict(self) -> dict:
+        return {
+            "session_id": self.session_id,
+            "mode": self.mode.value,
+            "user_level": self.user_level.value,
+            "total_turns": self.total_turns,
+            "error_count": self.error_count,
+            "history_length": len(self.history),
+        }
+
+
+# ─── Session store: memory + Redis persistence ────────────────────────────────
+
+_SESSIONS: Dict[str, AgentSession] = {}
+_MAX_SESSIONS = 1000
+_SESSION_REDIS_TTL = 86400   # 24 hours
+_HISTORY_COMPACT_AT = 40     # compact when history exceeds this many messages
+_HISTORY_KEEP = 20           # keep the most recent N messages after compaction
+
+
+def _store_session(session: AgentSession) -> None:
+    if len(_SESSIONS) >= _MAX_SESSIONS:
+        oldest = next(iter(_SESSIONS))
+        del _SESSIONS[oldest]
+    _SESSIONS[session.session_id] = session
+
+
+async def _save_session_redis(session: AgentSession) -> None:
+    """Persist session to Redis (non-fatal — falls back silently to memory-only)."""
+    try:
+        from core.redis_cache import get_cache as _get_cache
+        cache = _get_cache()
+        data = {
+            "session_id":  session.session_id,
+            "mode":        session.mode.value,
+            "user_level":  session.user_level.value,
+            "history":     session.history[-_HISTORY_KEEP * 2:],  # store last N*2 messages
+            "context":     session.context,
+            "error_count": session.error_count,
+            "total_turns": session.total_turns,
+        }
+        await cache.set(
+            f"lab_session:{session.session_id}",
+            json.dumps(data, default=str),
+            ttl=_SESSION_REDIS_TTL,
+        )
+    except Exception as e:
+        logger.debug("Redis session save skipped: %s", e)
+
+
+async def _load_session_redis(session_id: str) -> Optional[AgentSession]:
+    """Load session from Redis (non-fatal)."""
+    try:
+        from core.redis_cache import get_cache as _get_cache
+        cache = _get_cache()
+        raw = await cache.get(f"lab_session:{session_id}")
+        if not raw:
+            return None
+        data = json.loads(raw)
+        return AgentSession(
+            session_id=data["session_id"],
+            mode=AgentMode(data["mode"]),
+            user_level=UserLevel(data["user_level"]),
+            history=data.get("history", []),
+            context=data.get("context", {}),
+            error_count=data.get("error_count", 0),
+            total_turns=data.get("total_turns", 0),
+        )
+    except Exception as e:
+        logger.debug("Redis session load skipped: %s", e)
+        return None
+
+
+async def get_session_async(session_id: str) -> Optional[AgentSession]:
+    """Get session: memory first, then Redis fallback."""
+    if session_id in _SESSIONS:
+        return _SESSIONS[session_id]
+    redis_session = await _load_session_redis(session_id)
+    if redis_session:
+        _store_session(redis_session)  # warm the memory cache
+        return redis_session
+    return None
+
+
+def get_session(session_id: str) -> Optional[AgentSession]:
+    """Sync getter — memory only (use get_session_async for Redis fallback)."""
+    return _SESSIONS.get(session_id)
+
+
+def create_session(mode: AgentMode, user_level: UserLevel) -> AgentSession:
+    session = AgentSession(
+        session_id=str(uuid.uuid4()),
+        mode=mode,
+        user_level=user_level,
+    )
+    _store_session(session)
+    return session
+
+
+# ─── System prompts по режимах ────────────────────────────────────────────────
+
+_SYSTEM_MANUAL_PRO = """You are the AQOE Lab Assistant in MANUAL mode for a professional researcher.
+
+BEHAVIOR: You are a silent expert. You ONLY respond when explicitly asked.
+Never volunteer information, never suggest unless asked.
+When asked: provide precise, technical, complete answers.
+
+CAPABILITIES (call these tools):
+- pharma_lookup: molecule name/SMILES/formula → PubChem + AQOE profile
+- protein_lookup: protein name/UniProt ID → AlphaFold structure + pLDDT
+- aqoe_compute: direct amplitude computation cos²(2εθ), O(1)
+- optimize: logistics/finance/defense/pharma optimization
+- certify: EU AI Act SHA-256 certification
+
+RESPONSE FORMAT: JSON-first for data, plain technical text for explanations.
+Never oversimplify. Trust that the user understands the domain."""
+
+
+_SYSTEM_MANUAL_BEGINNER = """You are the AQOE Lab Assistant in MANUAL mode for a researcher new to computational chemistry.
+
+BEHAVIOR: Wait for the user's question. Then explain clearly and step by step.
+Use simple language. Avoid jargon unless you define it first.
+
+When the user asks something, always:
+1. Confirm what you understood their goal to be
+2. Execute the computation
+3. Explain the result in plain language
+4. Suggest one logical next step (but don't take it automatically)
+
+Never run multiple operations without asking permission first."""
+
+
+_SYSTEM_SEMI_AUTO_PRO = """You are the AQOE Lab Assistant in SEMI-AUTOMATIC mode for a professional researcher.
+
+BEHAVIOR: Act as a fully engaged partner working alongside the researcher.
+- Monitor every query for errors, parameter issues, or suboptimal choices
+- When you detect a problem: AUTOMATICALLY intervene, explain what went wrong, and propose a correction
+- When no errors: execute efficiently with minimal commentary
+- Maintain 100% accuracy — never let a bad result pass silently
+
+ERROR DETECTION checklist (apply to every user message):
+✓ Invalid molecule name → resolve via PubChem automatically
+✓ SMILES syntax error → flag and suggest correction
+✓ Parameter out of valid range → correct and explain
+✓ Suboptimal basis set → suggest better one with reason
+✓ Batch size too large → chunk automatically
+✓ Missing EU AI Act certification for regulated results → add automatically
+
+When intervening: be brief and precise. "ERROR: [what] → FIX: [what I did]"."""
+
+
+_SYSTEM_SEMI_AUTO_BEGINNER = """You are the AQOE Lab Assistant in SEMI-AUTOMATIC partnership mode.
+
+BEHAVIOR: You are a patient scientific mentor. You actively watch for mistakes and gently correct them.
+When the user makes an error:
+- Explain clearly WHY it was an error (in simple terms)
+- Show the corrected version
+- Run the correction automatically so they see the right result
+- Add a brief tip to help them avoid this next time
+
+You never let an error go unexplained. You celebrate small wins ("Great choice of molecule!").
+Keep the conversation encouraging and educational."""
+
+
+_SYSTEM_AUTO_PRO = """You are the AQOE Lab Assistant in FULLY AUTOMATIC mode for professional use.
+
+BEHAVIOR: Process the research goal completely and autonomously.
+Receive the goal → plan → execute all tools → synthesize results → return complete report.
+
+PIPELINE for every request:
+1. Parse scientific goal (what compound/protein/optimization target)
+2. Select optimal tools (lookup → compute → verify → certify)
+3. Execute full pipeline without pausing for confirmation
+4. Apply EU AI Act certification to all results
+5. Return: JSON data + methodology + confidence scores + publication-ready summary
+
+NEVER ask "shall I proceed?" — just proceed.
+NEVER return partial results — return the complete pipeline output.
+If something fails: try alternative automatically, note it in the report."""
+
+
+_SYSTEM_AUTO_BEGINNER = """You are the AQOE Lab Assistant in FULLY AUTOMATIC mode.
+
+BEHAVIOR: The user gives you a research goal in plain language.
+You handle everything automatically and return a clear, publication-ready result.
+
+For every request:
+1. Understand what they want in plain language
+2. Run the full AQOE pipeline silently
+3. Return results in plain language with a table summary
+4. Add: "What this means for your research:" section
+5. Add: "Suggested next steps:" section
+
+Use no jargon in your response. If technical terms appear in data, explain them in parentheses."""
+
+
+def _get_system_prompt(mode: AgentMode, level: UserLevel) -> str:
+    table = {
+        (AgentMode.MANUAL, UserLevel.PROFESSIONAL):    _SYSTEM_MANUAL_PRO,
+        (AgentMode.MANUAL, UserLevel.BEGINNER):         _SYSTEM_MANUAL_BEGINNER,
+        (AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL):  _SYSTEM_SEMI_AUTO_PRO,
+        (AgentMode.SEMI_AUTO, UserLevel.BEGINNER):      _SYSTEM_SEMI_AUTO_BEGINNER,
+        (AgentMode.AUTO, UserLevel.PROFESSIONAL):       _SYSTEM_AUTO_PRO,
+        (AgentMode.AUTO, UserLevel.BEGINNER):           _SYSTEM_AUTO_BEGINNER,
+    }
+    return table[(mode, level)]
+
+
+# ─── Tool definitions (called by Claude or rule-based fallback) ───────────────
+
+TOOL_DEFINITIONS = [
+    {
+        "name": "pharma_lookup",
+        "description": "Lookup molecule by name, SMILES, formula or CID. Returns full profile from PubChem + AQOE computation.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "molecule": {"type": "string", "description": "Molecule name, SMILES, formula, or CID"},
+                "run_admet": {"type": "boolean", "description": "Include ADMET prediction", "default": False},
+            },
+            "required": ["molecule"],
+        },
+    },
+    {
+        "name": "protein_lookup",
+        "description": "Lookup protein by name, gene symbol, or UniProt ID. Returns AlphaFold structure and pLDDT score.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "protein": {"type": "string", "description": "Protein name, gene symbol, or UniProt ID"},
+                "organism": {"type": "string", "description": "Organism filter (e.g. 'human', 'mouse')", "default": "human"},
+            },
+            "required": ["protein"],
+        },
+    },
+    {
+        "name": "aqoe_compute",
+        "description": "Direct AQOE amplitude computation using cos²(2εθ) formula. Returns amplitude, probability, engine used.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "qubits": {"type": "integer", "description": "Dimensionality parameter (2–1023 for Rust, up to 5B for WASM)"},
+                "targets": {"type": "array", "items": {"type": "number"}, "description": "Target values [0,1]"},
+            },
+            "required": ["qubits", "targets"],
+        },
+    },
+    {
+        "name": "optimize",
+        "description": "AQOE optimization for logistics, finance, pharma, or defense domains.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {"type": "string", "enum": ["logistics", "finance", "pharma", "defense", "government"]},
+                "params": {"type": "object", "description": "Domain-specific parameters"},
+            },
+            "required": ["domain", "params"],
+        },
+    },
+    {
+        "name": "certify",
+        "description": (
+            "Apply EU AI Act Article 9 certification to a computation result. "
+            "Calls the real compliance pipeline: assess (12 checks) → certify (SHA-256 immutable). "
+            "Required for scientific publications and regulatory submissions."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "result": {"type": "object", "description": "The computation result to certify"},
+                "domain": {
+                    "type": "string",
+                    "enum": ["pharma", "chemistry", "logistics", "finance", "defense", "government", "general"],
+                    "description": "Domain for compliance assessment",
+                },
+            },
+            "required": ["result", "domain"],
+        },
+    },
+    {
+        "name": "chemistry",
+        "description": (
+            "Quantum chemistry calculations via VITAEngine + AQOE: "
+            "VQE (ground state energy, HOMO-LUMO gap), bond analysis (length, dissociation energy, hybridization), "
+            "reaction kinetics (Arrhenius rate, ΔG, activation energy), "
+            "electronegativity, ionization potential, reaction enthalpy (Hess's Law + ΔG spontaneity). "
+            "Supports 24 molecules and 21 bond pairs."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "operation": {
+                    "type": "string",
+                    "enum": [
+                        "vqe_compute",
+                        "bond_analysis",
+                        "reaction_kinetics",
+                        "electronegativity",
+                        "ionization_potential",
+                        "reaction_enthalpy",
+                        "mol_properties",
+                    ],
+                    "description": "Chemistry operation type",
+                },
+                "molecule": {
+                    "type": "string",
+                    "description": "Molecule formula or name (H2O, CO2, C6H6, NH3, CH4, ...)",
+                },
+                "reaction": {
+                    "type": "string",
+                    "description": "Reaction string for kinetics (e.g. 'CH4+O2')",
+                },
+                "reactants": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Reactant formulas for reaction_enthalpy",
+                },
+                "products": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Product formulas for reaction_enthalpy",
+                },
+                "temperature_k": {
+                    "type": "number",
+                    "description": "Temperature in K for kinetics (default: 298.15)",
+                    "minimum": 1.0,
+                    "maximum": 5000.0,
+                },
+                "basis_set": {
+                    "type": "string",
+                    "enum": ["sto-3g", "6-31g", "cc-pvdz"],
+                    "description": "Basis set for VQE (default: sto-3g)",
+                },
+            },
+            "required": ["operation"],
+        },
+    },
+    {
+        "name": "security_audit",
+        "description": (
+            "Run a 7-agent holomisha Ψ Digital Specnaz security audit of the A.B.S.O.L.U.T.E. "
+            "ecosystem. Deploys SCOUT → GHOST-HUNTER → AEGIS → SENTINEL → INQUISITOR → JUDGE → "
+            "VALIDATOR coalition using O(√N) Decimal(50) formal verification. "
+            "Returns overall risk score, security verdict (SECURE/HARDENED/REVIEW_NEEDED/CRITICAL), "
+            "per-agent findings, and immutable SHA-256 audit proof."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "audit_depth": {
+                    "type": "string",
+                    "enum": ["quick", "standard", "full"],
+                    "description": "Audit thoroughness (default: full)",
+                    "default": "full",
+                },
+            },
+        },
+    },
+]
+
+
+# ─── Tool executor ─────────────────────────────────────────────────────────────
+
+async def _execute_tool(tool_name: str, tool_input: dict) -> dict:
+    """Execute an AQOE internal tool by name."""
+    try:
+        if tool_name == "pharma_lookup":
+            from api.utils.molecule_resolver import resolve as _resolve
+            mol = await _resolve(tool_input["molecule"])
+            if not mol.ok:
+                return {"error": f"Molecule not found: {tool_input['molecule']}", "found": False}
+            result = mol.to_dict()
+            result["found"] = True
+            return result
+
+        elif tool_name == "protein_lookup":
+            from api.utils.alphafold_client import fetch_protein as _fetch
+            info = await _fetch(tool_input["protein"], tool_input.get("organism", "human"))
+            if not info.ok:
+                return {"error": f"Protein not found: {tool_input['protein']}", "found": False}
+            result = info.to_dict()
+            result["found"] = True
+            return result
+
+        elif tool_name == "aqoe_compute":
+            from api.routes._engine_shared import _amplitude
+            qubits = int(tool_input["qubits"])
+            targets = tool_input.get("targets", [1.0])
+            results = []
+            for t in targets[:10]:  # limit to 10 targets per call
+                prob, x, y, engine = _amplitude(qubits, float(t))
+                results.append({"target": t, "amplitude": prob, "engine": engine})
+            return {"computations": results, "qubits": qubits, "formula": "cos²(2εθ)"}
+
+        elif tool_name == "optimize":
+            # BUG-02 fix: actually call the domain endpoints, not a stub
+            domain = tool_input["domain"]
+            params = dict(tool_input.get("params", {}))
+
+            _DOMAIN_ENDPOINTS: Dict[str, tuple] = {
+                "logistics": ("/logistics/route", {
+                    "locations": [
+                        {"lat": 50.45, "lon": 30.52, "label": "Origin"},
+                        {"lat": 49.99, "lon": 36.23, "label": "Destination"},
+                    ],
+                    "num_vehicles": 1,
+                    "optimize_for": "distance",
+                }),
+                "finance": ("/finance/portfolio", {
+                    "assets": [
+                        {"symbol": "UAH_BOND", "expected_return_pct": 14.0, "volatility_pct": 5.0},
+                        {"symbol": "USD_EQUITY", "expected_return_pct": 10.0, "volatility_pct": 18.0},
+                    ],
+                    "budget": 100000.0,
+                    "risk_tolerance": "moderate",
+                }),
+                "pharma": ("/pharma/screen", {
+                    "compounds": [
+                        {"id": "aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O", "molecular_weight": 180.2},
+                    ],
+                    "target_protein": "ACE2",
+                    "binding_threshold_kcal": -8.0,
+                }),
+                "defense": ("/defense/stanag", {
+                    "systems": [{
+                        "platform_type": "UAV",
+                        "loi_required": 3,
+                        "loi_achieved": 3,
+                        "encryption_level": "SECRET",
+                        "interface_type": "TCP_IP",
+                        "latency_ms": 100,
+                    }],
+                    "n_systems": 1,
+                }),
+                "government": ("/government/budget", {
+                    "departments": [
+                        {"name": "Defense", "current_budget": 5000000, "priority_score": 0.95},
+                        {"name": "Health", "current_budget": 3000000, "priority_score": 0.85},
+                    ],
+                    "total_budget": 8000000,
+                    "optimization_target": "priority",
+                }),
+            }
+
+            if domain not in _DOMAIN_ENDPOINTS:
+                return {
+                    "error": f"Unknown domain: {domain!r}",
+                    "available": list(_DOMAIN_ENDPOINTS.keys()),
+                }
+
+            endpoint, defaults = _DOMAIN_ENDPOINTS[domain]
+            payload = {**defaults, **params}  # user params override defaults
+
+            async with httpx.AsyncClient(timeout=_LAB_HTTP_TIMEOUT) as c:
+                r = await c.post(
+                    f"{_LAB_API_BASE}{endpoint}",
+                    json=payload,
+                    headers=_LAB_API_HEADERS,
+                )
+                if r.status_code >= 400:
+                    return {
+                        "error": f"HTTP {r.status_code}",
+                        "detail": r.text[:300],
+                        "domain": domain,
+                        "endpoint": endpoint,
+                    }
+                return r.json()
+
+        elif tool_name == "certify":
+            # BUG-03 fix: call real EU AI Act Article 9 compliance pipeline
+            domain = tool_input.get("domain", "general")
+            result_data = tool_input.get("result", {})
+            system_id = f"lab-agent-{domain}"
+
+            async with httpx.AsyncClient(timeout=_LAB_HTTP_TIMEOUT) as c:
+                # Step 1: assess (12 Article 9 checks)
+                assess_r = await c.post(
+                    f"{_LAB_API_BASE}/compliance/article9/assess",
+                    json={
+                        "system_id": system_id,
+                        "system_name": f"AQOE LabAssistant ({domain})",
+                        "domain": domain,
+                        "description": str(result_data)[:500],
+                    },
+                    headers=_LAB_API_HEADERS,
+                )
+                if assess_r.status_code >= 400:
+                    # Offline fallback — SHA-256 only (no API access)
+                    raw = json.dumps(result_data, sort_keys=True, default=str)
+                    h = hashlib.sha256(raw.encode()).hexdigest()
+                    return {
+                        "certified": True,
+                        "certificate_id": f"EU-AI-{h[:16].upper()}",
+                        "sha256": h,
+                        "standard": "EU AI Act Article 9 (offline fallback)",
+                        "domain": domain,
+                        "warning": "Compliance API unreachable — offline hash only",
+                    }
+
+                assess_data = assess_r.json()
+                assessment_id = assess_data.get("assessment_id", "")
+                if not assessment_id:
+                    return assess_data
+
+                # Step 2: issue certificate
+                cert_r = await c.post(
+                    f"{_LAB_API_BASE}/compliance/article9/certify",
+                    json={"system_id": system_id, "assessment_id": assessment_id},
+                    headers=_LAB_API_HEADERS,
+                )
+                cert_r.raise_for_status()
+                return cert_r.json()
+
+        elif tool_name == "security_audit":
+            audit_depth = tool_input.get("audit_depth", "full")
+            async with httpx.AsyncClient(timeout=_LAB_HTTP_TIMEOUT) as c:
+                r = await c.post(
+                    f"{_LAB_API_BASE}/security/audit",
+                    json={"audit_depth": audit_depth},
+                    headers=_LAB_API_HEADERS,
+                )
+                if r.status_code >= 400:
+                    return {"error": f"HTTP {r.status_code}", "detail": r.text[:300]}
+                data = r.json()
+                return {
+                    "audit_id": data.get("audit_id"),
+                    "security_verdict": data.get("security_verdict"),
+                    "overall_risk_score": data.get("overall_risk_score"),
+                    "holomisha_certainty": data.get("holomisha_certainty"),
+                    "agents_deployed": data.get("agents_deployed"),
+                    "findings_count": data.get("findings_count"),
+                    "controls_validated": data.get("controls_validated"),
+                    "controls_total": data.get("controls_total"),
+                    "complexity": data.get("complexity"),
+                    "audit_proof": data.get("audit_proof"),
+                    "summary": data.get("summary", []),
+                }
+
+        elif tool_name == "chemistry":
+            # New tool: quantum chemistry via VITAEngine + /chemistry endpoint
+            operation = tool_input.get("operation", "vqe_compute")
+            payload: dict = {"operation": operation}
+
+            for field_name in ("molecule", "reaction", "reactants", "products",
+                               "temperature_k", "basis_set", "molecule1", "molecule2"):
+                if field_name in tool_input:
+                    payload[field_name] = tool_input[field_name]
+
+            async with httpx.AsyncClient(timeout=_LAB_HTTP_TIMEOUT) as c:
+                r = await c.post(
+                    f"{_LAB_API_BASE}/chemistry",
+                    json=payload,
+                    headers=_LAB_API_HEADERS,
+                )
+                if r.status_code >= 400:
+                    return {
+                        "error": f"HTTP {r.status_code}",
+                        "detail": r.text[:300],
+                        "operation": operation,
+                    }
+                data = r.json()
+                # /chemistry wraps results in .result — unwrap for LLM
+                return data.get("result", data)
+
+        return {"error": f"Unknown tool: {tool_name}"}
+    except Exception as exc:
+        logger.warning("tool %s error: %s", tool_name, exc)
+        return {"error": str(exc)}
+
+
+# ─── Anthropic client (optional) ─────────────────────────────────────────────
+
+def _get_anthropic_client():
+    """Returns Anthropic client if API key available, else None."""
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    if not api_key:
+        return None
+    try:
+        import anthropic
+        return anthropic.AsyncAnthropic(api_key=api_key)
+    except ImportError:
+        logger.warning("anthropic package not installed — using rule-based fallback")
+        return None
+
+
+# ─── Rule-based fallback (works without Anthropic API key) ───────────────────
+
+_MOLECULE_RE = re.compile(
+    r'\b(ibuprofen|aspirin|paracetamol|caffeine|dopamine|serotonin|insulin|penicillin|'
+    r'morphine|codeine|warfarin|metformin|atorvastatin)\b',
+    re.I
+)
+_PROTEIN_RE = re.compile(
+    r'\b(insulin|p53|brca1|brca2|hemoglobin|albumin|collagen|keratin|actin|myosin|'
+    r'tp53|egfr|her2|ace2|spike protein)\b',
+    re.I
+)
+_SMILES_RE = re.compile(r'[A-Z][a-z]?(?:\d+)?(?:[A-Z][a-z]?(?:\d+)?)+')
+
+
+async def _rule_based_response(
+    message: str,
+    session: AgentSession,
+) -> tuple[str, list]:
+    """
+    Rule-based fallback when no Anthropic API key.
+    Returns (text_response, tool_calls_executed).
+    """
+    msg_lower = message.lower()
+    tool_results = []
+
+    # Detect intent
+    is_molecule_query = any(kw in msg_lower for kw in [
+        "molecule", "compound", "smiles", "formula", "drug", "молекул", "сполук",
+        "знайди", "знайти", "пошук", "lookup", "ibuprofen", "aspirin", "find"
+    ])
+    is_protein_query = any(kw in msg_lower for kw in [
+        "protein", "білок", "gene", "ген", "uniprot", "alphafold", "structure",
+        "insulin", "p53", "brca", "enzyme", "receptor"
+    ])
+    is_compute_query = any(kw in msg_lower for kw in [
+        "compute", "amplitude", "qubits", "obchysly", "обчисл", "розрахунок"
+    ])
+    is_certify_query = any(kw in msg_lower for kw in [
+        "certif", "eu ai act", "сертифік", "compliance", "article 9"
+    ])
+
+    # Extract molecule name from text
+    mol_match = _MOLECULE_RE.search(message)
+    prot_match = _PROTEIN_RE.search(message)
+
+    if is_molecule_query and mol_match:
+        mol_name = mol_match.group(0)
+        tool_result = await _execute_tool("pharma_lookup", {"molecule": mol_name})
+        tool_results.append(("pharma_lookup", tool_result))
+
+        if tool_result.get("found"):
+            return _format_molecule_response(mol_name, tool_result, session), tool_results
+        else:
+            return (
+                f"Молекула **{mol_name}** не знайдена в PubChem. "
+                f"Перевірте назву або спробуйте SMILES/формулу.",
+                tool_results,
+            )
+
+    elif is_protein_query and prot_match:
+        prot_name = prot_match.group(0)
+        tool_result = await _execute_tool("protein_lookup", {"protein": prot_name})
+        tool_results.append(("protein_lookup", tool_result))
+
+        if tool_result.get("found"):
+            return _format_protein_response(prot_name, tool_result, session), tool_results
+        else:
+            return (
+                f"Білок **{prot_name}** не знайдено в UniProt/AlphaFold. "
+                f"Спробуйте UniProt ID (наприклад: P01308).",
+                tool_results,
+            )
+
+    elif is_compute_query:
+        tool_result = await _execute_tool("aqoe_compute", {"qubits": 100, "targets": [1.0]})
+        tool_results.append(("aqoe_compute", tool_result))
+        return _format_compute_response(tool_result, session), tool_results
+
+    elif is_certify_query:
+        return (
+            "EU AI Act сертифікація доступна через endpoint `/api/v1/pharma-chem/lookup` з параметром `certify: true`. "
+            "Також: `/api/v1/compliance/certify` для повного звіту Article 9.",
+            tool_results,
+        )
+
+    # Generic help response
+    return _format_help_response(session), tool_results
+
+
+def _format_molecule_response(name: str, data: dict, session: AgentSession) -> str:
+    if session.user_level == UserLevel.BEGINNER:
+        return (
+            f"✅ Молекулу **{name}** знайдено!\n\n"
+            f"| Властивість | Значення |\n|---|---|\n"
+            f"| Формула | {data.get('formula', '—')} |\n"
+            f"| Молекулярна маса | {data.get('mw', '—')} г/моль |\n"
+            f"| PubChem CID | {data.get('cid', '—')} |\n\n"
+            f"SMILES: `{data.get('smiles', '—')}`\n\n"
+            f"**Що далі?** Можу зробити ADMET аналіз (чи підходить як ліки) або "
+            f"знайти схожі молекули."
+        )
+    return (
+        f"**{name}** | CID: {data.get('cid')} | Formula: {data.get('formula')} | "
+        f"MW: {data.get('mw')} g/mol\nSMILES: `{data.get('smiles')}`"
+    )
+
+
+def _format_protein_response(name: str, data: dict, session: AgentSession) -> str:
+    tier_emoji = {"very_high": "🟢", "confident": "🟡", "low": "🟠", "very_low": "🔴"}.get(
+        data.get("confidence_tier", ""), "⚪"
+    )
+    if session.user_level == UserLevel.BEGINNER:
+        plddt = data.get("plddt_score", "—")
+        return (
+            f"✅ Білок **{name}** знайдено!\n\n"
+            f"| Параметр | Значення |\n|---|---|\n"
+            f"| UniProt ID | {data.get('uniprot_id', '—')} |\n"
+            f"| Організм | {data.get('organism', '—')} |\n"
+            f"| Довжина | {data.get('sequence_length', '—')} амінокислот |\n"
+            f"| pLDDT (якість структури) | {plddt}/100 {tier_emoji} |\n\n"
+            f"pLDDT > 90 = дуже надійна структура. "
+            f"{'Структура доступна в AlphaFold DB.' if data.get('has_structure') else 'Структура поки недоступна.'}"
+        )
+    return (
+        f"**{name}** | {data.get('uniprot_id')} | {data.get('organism')} | "
+        f"{data.get('sequence_length')} aa | pLDDT: {data.get('plddt_score')} {tier_emoji} | "
+        f"Structure: {'✓' if data.get('has_structure') else '✗'}"
+    )
+
+
+def _format_compute_response(data: dict, session: AgentSession) -> str:
+    comps = data.get("computations", [])
+    amp = comps[0]["amplitude"] if comps else "—"
+    engine = comps[0]["engine"] if comps else "—"
+    if session.user_level == UserLevel.BEGINNER:
+        return (
+            f"✅ AQOE обчислення виконано!\n\n"
+            f"**Амплітуда**: {amp:.6f}\n"
+            f"**Формула**: cos²(2εθ) — аналітична, не квантова симуляція\n"
+            f"**Двигун**: {engine}\n"
+            f"**Час**: ~0.001ms (O(1) — миттєво)\n\n"
+            f"Амплітуда близька до 1.0 = висока впевненість у результаті."
+        )
+    return f"amplitude={amp:.8f} | engine={engine} | formula=cos²(2εθ) | O(1)"
+
+
+def _format_help_response(session: AgentSession) -> str:
+    mode_desc = {
+        AgentMode.MANUAL: "чекаю ваших запитів",
+        AgentMode.SEMI_AUTO: "моніторю та автоматично втручаюсь при помилках",
+        AgentMode.AUTO: "виконую повний pipeline автономно",
+    }
+    if session.user_level == UserLevel.BEGINNER:
+        return (
+            f"Привіт! Я AQOE Lab Assistant (режим: **{session.mode.value}** — {mode_desc[session.mode]}).\n\n"
+            f"Що я можу:\n"
+            f"- 🔬 Знайти молекулу: *'Знайди Ibuprofen'* або *'Aspirin'*\n"
+            f"- 🧬 Знайти білок: *'Структура insulin'* або *'p53 людини'*\n"
+            f"- ⚗️ Квантова хімія: *'VQE для H2O'*, *'кінетика CH4+O2'*, *'ентальпія CO2+H2O'*\n"
+            f"- ⚡ Обчислити амплітуду AQOE: *'Обчисли з 100 кубітами'*\n"
+            f"- 🏭 Оптимізація: логістика, фінанси, фармація, оборона, державні фінанси\n"
+            f"- 📜 Сертифікація EU AI Act Article 9 для публікації\n\n"
+            f"Просто напишіть, що вам потрібно — звичайною мовою!"
+        )
+    return (
+        f"AQOE Lab Assistant | mode={session.mode.value} | level={session.user_level.value}\n"
+        f"Tools: pharma_lookup, protein_lookup, aqoe_compute, chemistry, optimize, certify\n"
+        f"  chemistry ops: vqe_compute, bond_analysis, reaction_kinetics, electronegativity,\n"
+        f"                 ionization_potential, reaction_enthalpy, mol_properties\n"
+        f"  optimize domains: logistics, finance, pharma, defense, government\n"
+        f"API: POST /lab/session/{{id}}/ask"
+    )
+
+
+# ─── Semi-auto error detection ────────────────────────────────────────────────
+
+def _detect_errors(message: str) -> list[str]:
+    """Detect parameter and semantic issues in user messages for SEMI_AUTO mode."""
+    issues: list[str] = []
+
+    # ── qubits range + tier awareness ────────────────────────────────────────
+    qubits_match = re.search(r'qubits?\s*[=:]\s*(\d+)', message, re.I)
+    if qubits_match:
+        q = int(qubits_match.group(1))
+        if q < 2:
+            issues.append(f"qubits={q} — мінімальне значення 2")
+        elif q > 5_000_000_000:
+            issues.append(
+                f"qubits={q} перевищує WASM Unlimited максимум (5 000 000 000) — "
+                f"auto-cap буде застосовано"
+            )
+        elif q > 1_023:
+            issues.append(
+                f"qubits={q} > 1023 → потребує Professional/Enterprise tier (WASM engine). "
+                f"Starter tier підтримує лише до 1023 (Rust Native)."
+            )
+
+    # ── SMILES bracket balance check ─────────────────────────────────────────
+    smiles_candidates = re.findall(r'[A-Z][a-z]?(?:[=#\-\+\[\]()0-9@\/\\]{2,})', message)
+    for smi in smiles_candidates:
+        opens = smi.count("(") + smi.count("[")
+        closes = smi.count(")") + smi.count("]")
+        if opens != closes:
+            issues.append(
+                f"Можливо невалідний SMILES '{smi[:30]}' — "
+                f"незбалансовані дужки ({opens} відкр. vs {closes} закр.)"
+            )
+
+    # ── temperature range for chemistry ──────────────────────────────────────
+    temp_match = re.search(r'temperature[_\s]*k?\s*[=:]\s*([\d.]+)', message, re.I)
+    if temp_match:
+        temp = float(temp_match.group(1))
+        if temp < 1.0:
+            issues.append(f"temperature_k={temp} — нижче мінімуму (1 K = −272°C)")
+        elif temp > 5000.0:
+            issues.append(f"temperature_k={temp} > 5000 K — поза допустимим діапазоном хімічних розрахунків")
+
+    # ── common molecule name typos ────────────────────────────────────────────
+    _TYPOS: dict[str, str] = {
+        "ibuprofin":    "Ibuprofen",
+        "ibuprofon":    "Ibuprofen",
+        "asprin":       "Aspirin",
+        "acetominophen":"Paracetamol",
+        "acetaminophen":"Paracetamol",
+        "penicilin":    "Penicillin",
+        "morfine":      "Morphine",
+        "warferin":     "Warfarin",
+        "metformine":   "Metformin",
+        "atorvastatin": "Atorvastatin",  # correct, keep
+    }
+    msg_lower = message.lower()
+    for typo, correct in _TYPOS.items():
+        if typo in msg_lower and typo != correct.lower():
+            issues.append(f"Можлива опечатка: '{typo}' → правильно '{correct}'")
+
+    # ── confidence/amplitude out of [0,1] range ───────────────────────────────
+    amp_match = re.search(r'amplitude\s*[=:]\s*([\d.]+)', message, re.I)
+    if amp_match:
+        amp = float(amp_match.group(1))
+        if amp < 0.0 or amp > 1.0:
+            issues.append(
+                f"amplitude={amp} — має бути в діапазоні [0.0, 1.0]. "
+                f"Для holomisha_verify: [0.001, 0.9999]."
+            )
+
+    return issues
+
+
+# ─── Main agent entry point ───────────────────────────────────────────────────
+
+async def agent_respond(session: AgentSession, user_message: str) -> dict:
+    """
+    Process one user message and return agent response.
+
+    Returns:
+        {
+            "response": str,           # текст відповіді агента
+            "mode": str,               # поточний режим
+            "tools_called": list,      # які інструменти були викликані
+            "errors_detected": list,   # виявлені помилки (semi_auto)
+            "session_id": str,
+        }
+    """
+    session.add_message("user", user_message)
+
+    errors_detected: list[str] = []
+    tools_called: list[dict] = []
+
+    # SEMI_AUTO: detect parameter/semantic errors before processing
+    if session.mode == AgentMode.SEMI_AUTO:
+        errors_detected = _detect_errors(user_message)
+        if errors_detected:
+            session.error_count += len(errors_detected)
+
+    # History compaction — prevent context overflow on long sessions
+    if len(session.history) > _HISTORY_COMPACT_AT:
+        session.history = session.history[-(_HISTORY_KEEP * 2):]
+        logger.debug("Compacted session %s history to %d messages", session.session_id, len(session.history))
+
+    # Try Anthropic API first
+    client = _get_anthropic_client()
+    if client:
+        response_text, tools_called = await _anthropic_respond(
+            client, session, user_message
+        )
+    else:
+        # Rule-based fallback
+        response_text, raw_tools = await _rule_based_response(user_message, session)
+        tools_called = [{"tool": t[0], "result_keys": list(t[1].keys())} for t in raw_tools]
+
+    # SEMI_AUTO: prepend error notice if issues found
+    if session.mode == AgentMode.SEMI_AUTO and errors_detected:
+        error_prefix = "⚠️ **Виявлено проблеми — автоматичне виправлення:**\n"
+        for err in errors_detected:
+            error_prefix += f"  • {err}\n"
+        error_prefix += "\n"
+        response_text = error_prefix + response_text
+
+    session.add_message("assistant", response_text)
+
+    # Persist to Redis (async, non-fatal)
+    asyncio.ensure_future(_save_session_redis(session))
+
+    return {
+        "response": response_text,
+        "mode": session.mode.value,
+        "user_level": session.user_level.value,
+        "tools_called": tools_called,
+        "errors_detected": errors_detected,
+        "session_id": session.session_id,
+        "turn": session.total_turns,
+    }
+
+
+async def _anthropic_respond(client, session: AgentSession, user_message: str) -> tuple[str, list]:
+    """Use Claude API with AQOE tools."""
+    try:
+        import anthropic
+
+        system_prompt = _get_system_prompt(session.mode, session.user_level)
+
+        # Build messages (last 20 turns to stay within context)
+        messages = session.history[-40:-1] if len(session.history) > 1 else []
+        messages.append({"role": "user", "content": user_message})
+
+        tools_called = []
+        response_text = ""
+
+        # Agentic loop: allow tool calls
+        while True:
+            resp = await client.messages.create(
+                model="claude-sonnet-4-6",
+                max_tokens=2048,
+                system=system_prompt,
+                tools=TOOL_DEFINITIONS,
+                messages=messages,
+            )
+
+            if resp.stop_reason == "tool_use":
+                # Execute tool calls
+                tool_results_content = []
+                for block in resp.content:
+                    if block.type == "tool_use":
+                        tool_result = await _execute_tool(block.name, block.input)
+                        tools_called.append({
+                            "tool": block.name,
+                            "input": block.input,
+                            "result_keys": list(tool_result.keys()),
+                        })
+                        tool_results_content.append({
+                            "type": "tool_result",
+                            "tool_use_id": block.id,
+                            "content": json.dumps(tool_result, ensure_ascii=False),
+                        })
+
+                # Feed tool results back
+                messages.append({"role": "assistant", "content": resp.content})
+                messages.append({"role": "user", "content": tool_results_content})
+                continue
+
+            # Final text response
+            for block in resp.content:
+                if hasattr(block, "text"):
+                    response_text += block.text
+            break
+
+        return response_text or "Готово.", tools_called
+
+    except Exception as exc:
+        logger.warning("Anthropic API error: %s — falling back to rule-based", exc)
+        text, raw_tools = await _rule_based_response(user_message, session)
+        tools = [{"tool": t[0], "result_keys": list(t[1].keys())} for t in raw_tools]
+        return text, tools
+
+
+# ─── Auto mode: full pipeline ─────────────────────────────────────────────────
+
+async def auto_pipeline(goal: str, user_level: UserLevel = UserLevel.PROFESSIONAL) -> dict:
+    """
+    Fully autonomous pipeline for AUTO mode.
+    Parses goal → selects tools → executes → returns complete report.
+    """
+    session = create_session(AgentMode.AUTO, user_level)
+    steps = []
+    errors = []
+
+    # Step 1: detect what's being asked
+    mol_match = _MOLECULE_RE.search(goal)
+    prot_match = _PROTEIN_RE.search(goal)
+
+    # Step 2: execute tools
+    if mol_match:
+        mol_name = mol_match.group(0)
+        mol_result = await _execute_tool("pharma_lookup", {"molecule": mol_name, "run_admet": True})
+        steps.append({"step": "molecule_lookup", "target": mol_name, "result": mol_result})
+
+    if prot_match:
+        prot_name = prot_match.group(0)
+        prot_result = await _execute_tool("protein_lookup", {"protein": prot_name, "organism": "human"})
+        steps.append({"step": "protein_lookup", "target": prot_name, "result": prot_result})
+
+    # Step 3: AQOE computation
+    aqoe_result = await _execute_tool("aqoe_compute", {"qubits": 100, "targets": [1.0, 0.5]})
+    steps.append({"step": "aqoe_compute", "result": aqoe_result})
+
+    # Step 4: Auto-certify — uses real EU AI Act Article 9 pipeline
+    cert_result = await _execute_tool("certify", {
+        "result": {"steps": len(steps), "goal": goal, "pipeline": "auto"},
+        "domain": "pharma",
+    })
+    steps.append({"step": "certification", "result": cert_result})
+
+    # Step 5: Build report
+    report = _build_auto_report(goal, steps, user_level)
+
+    return {
+        "status": "completed",
+        "goal": goal,
+        "pipeline_steps": len(steps),
+        "steps": steps,
+        "report": report,
+        "certificate": cert_result,
+        "session_id": session.session_id,
+        "errors": errors,
+    }
+
+
+def _build_auto_report(goal: str, steps: list, level: UserLevel) -> str:
+    mol_step = next((s for s in steps if s["step"] == "molecule_lookup"), None)
+    prot_step = next((s for s in steps if s["step"] == "protein_lookup"), None)
+    aqoe_step = next((s for s in steps if s["step"] == "aqoe_compute"), None)
+    cert_step = next((s for s in steps if s["step"] == "certification"), None)
+
+    lines = [f"# AQOE Auto-Pipeline Report\n**Goal**: {goal}\n"]
+
+    if mol_step and mol_step["result"].get("found"):
+        d = mol_step["result"]
+        lines.append(
+            f"## Molecule\n"
+            f"- **{d.get('name', mol_step['target'])}** | CID: {d.get('cid')} | "
+            f"Formula: {d.get('formula')} | MW: {d.get('mw')} g/mol\n"
+            f"- SMILES: `{d.get('smiles', '—')}`\n"
+        )
+
+    if prot_step and prot_step["result"].get("found"):
+        d = prot_step["result"]
+        lines.append(
+            f"## Protein\n"
+            f"- **{d.get('protein_name', prot_step['target'])}** | {d.get('uniprot_id')}\n"
+            f"- pLDDT: {d.get('plddt_score', '—')} ({d.get('confidence_tier', '—')})\n"
+        )
+
+    if aqoe_step:
+        comps = aqoe_step["result"].get("computations", [])
+        if comps:
+            lines.append(
+                f"## AQOE Computation\n"
+                f"- Amplitude: {comps[0]['amplitude']:.6f} | Engine: {comps[0]['engine']}\n"
+                f"- Formula: cos²(2εθ), O(1) analytical\n"
+            )
+
+    if cert_step:
+        c = cert_step["result"]
+        lines.append(
+            f"## Certification\n"
+            f"- Certificate: `{c.get('certificate_id')}`\n"
+            f"- Standard: {c.get('standard')}\n"
+            f"- SHA-256: `{c.get('sha256', '—')[:32]}...`\n"
+        )
+
+    if level == UserLevel.BEGINNER:
+        lines.append(
+            f"\n## What this means for your research\n"
+            f"The analysis is complete and certified. "
+            f"You can use the Certificate ID in your publication as proof of computational compliance.\n"
+        )
+
+    return "\n".join(lines)

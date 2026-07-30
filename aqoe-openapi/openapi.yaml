@@ -1,0 +1,950 @@
+openapi: 3.1.0
+
+info:
+  title: AQOE Developer API
+  version: "1.0"
+  description: |
+    AQOE (Analytical Quantum Optimization Engine) Developer Platform API.
+    O(1) analytical amplitude amplification — no quantum hardware required.
+    Pure mathematics: cos²(2εθ) = sin²((2k+1)θ) closed-form Grover identity.
+
+    Author: Mironov Mykhailo Viktorovych | realityforge.io
+    Mission: 60 % of all revenue → Come Back Alive Foundation (Ukrainian Armed Forces)
+  contact:
+    name: AQOE Support
+    url: https://app.realityforge.io/developer
+    email: support@realityforge.io
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.realityforge.io
+    description: Production API
+
+security:
+  - bearerAuth: []
+  - licenseKey: []
+
+tags:
+  - name: core
+    description: Core amplitude computation
+  - name: pharma
+    description: Drug discovery and ADMET
+  - name: industry
+    description: Logistics, Finance, Government, Energy
+  - name: developer
+    description: API key management and webhooks
+  - name: synergy
+    description: EU AI Act certified NAS — O(1) Pareto search + O(√N) formal verification
+  - name: utilities
+    description: Health, credits, benchmarks
+
+# ── Reusable components ────────────────────────────────────────────────────
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Use your `aqoe_live_*` or `aqoe_test_*` API key as a Bearer token.
+        Header: `Authorization: Bearer aqoe_live_<key>`
+    licenseKey:
+      type: apiKey
+      in: header
+      name: X-License-Key
+      description: Enterprise/license key (non-aqoe_ prefix keys)
+
+  responses:
+    Unauthorized:
+      description: Invalid or missing API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetail'
+          example:
+            detail: "Invalid API key."
+    RateLimited:
+      description: Rate limit exceeded — back off and retry
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+            example: 60
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetail'
+          example:
+            detail: "Rate limit exceeded. Retry after 60s."
+    QuotaExceeded:
+      description: Credit balance exhausted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetail'
+          example:
+            detail: "Credit balance exhausted."
+    UnprocessableEntity:
+      description: Validation error — invalid request body
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetail'
+
+  schemas:
+    ErrorDetail:
+      type: object
+      description: Standard error envelope
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "Invalid API key."
+      required:
+        - detail
+
+    AqoeResult:
+      type: object
+      description: |
+        Result of an AQOE computation. `probability` is the O(1) amplitude
+        probability P = cos²(2εθ). `engine` indicates which compute tier served the request.
+      properties:
+        probability:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          example: 0.999847
+          description: Amplitude probability P ∈ [0, 1]
+        engine:
+          type: string
+          enum: [rust_native, wasm_log_scalar, wasm_unlimited, python_fallback]
+          example: rust_native
+          description: Engine that served the request
+        computation_ms:
+          type: integer
+          minimum: 0
+          example: 0
+          description: Wall-clock computation time in milliseconds
+        amplitude:
+          type: number
+          format: double
+          description: Alias for probability (returned by some endpoints)
+      required:
+        - probability
+        - engine
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        engine:
+          type: string
+          example: rust_native
+        version:
+          type: string
+          example: "1.0.0"
+      required:
+        - status
+
+    CreditsResponse:
+      type: object
+      properties:
+        balance:
+          type: number
+          format: double
+          example: 1000.0
+        currency:
+          type: string
+          example: USD
+      required:
+        - balance
+
+    # Developer keys
+    ApiKeyInfo:
+      type: object
+      properties:
+        key_id:
+          type: string
+          example: "k_abc123"
+        key_prefix:
+          type: string
+          example: "aqoe_t_"
+        name:
+          type: string
+          example: "my-app-key"
+        environment:
+          type: string
+          enum: [test, live]
+          example: test
+        tier:
+          type: string
+          enum: [free, developer, startup, scale, enterprise]
+          example: free
+        is_active:
+          type: boolean
+          example: true
+        rate_limit_per_min:
+          type: integer
+          example: 60
+        daily_call_limit:
+          type: integer
+          example: 1000
+        calls_today:
+          type: integer
+          example: 0
+        calls_total:
+          type: integer
+          example: 0
+        last_used_at:
+          type: ["string", "null"]
+          format: date-time
+        expires_at:
+          type: ["string", "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        webhook_url:
+          type: ["string", "null"]
+          format: uri
+      required:
+        - key_id
+        - name
+        - environment
+        - tier
+        - is_active
+
+    CreatedKey:
+      allOf:
+        - $ref: '#/components/schemas/ApiKeyInfo'
+        - type: object
+          properties:
+            full_key:
+              type: string
+              example: "aqoe_test_abc123xyz"
+              description: Full key value — shown only once at creation
+          required:
+            - full_key
+
+    TierInfo:
+      type: object
+      properties:
+        tier:
+          type: string
+          enum: [free, developer, startup, scale, enterprise]
+        rate_limit_rpm:
+          type: integer
+        daily_call_limit:
+          type: ["integer", "string"]
+          description: Integer or "unlimited"
+        price_usd_mo:
+          type: ["number", "string"]
+          description: Monthly price in USD or "contact"
+      required:
+        - tier
+        - rate_limit_rpm
+
+    WebhookStats:
+      type: object
+      properties:
+        pending:
+          type: integer
+        delivered:
+          type: integer
+        failed:
+          type: integer
+        total:
+          type: integer
+      required:
+        - pending
+        - delivered
+        - failed
+        - total
+
+# ── Paths ──────────────────────────────────────────────────────────────────
+paths:
+
+  # Utilities ----------------------------------------------------------------
+
+  /health:
+    get:
+      tags: [utilities]
+      operationId: health
+      summary: Health check
+      description: Returns service status, active engine, and API version. No authentication required.
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                engine: rust_native
+                version: "1.0.0"
+
+  /api/v1/billing/credits/balance:
+    get:
+      tags: [utilities]
+      operationId: creditsBalance
+      summary: Get credit balance
+      responses:
+        '200':
+          description: Current credit balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/benchmark/quick:
+    get:
+      tags: [utilities]
+      operationId: benchmarkQuick
+      summary: Quick engine benchmark
+      description: Runs a short benchmark across all three compute engines and returns throughput metrics.
+      responses:
+        '200':
+          description: Benchmark results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AqoeResult'
+                  - type: object
+                    properties:
+                      rust_ops_sec:
+                        type: number
+                      wasm_ops_sec:
+                        type: number
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Core compute -------------------------------------------------------------
+
+  /api/v1/optimize:
+    post:
+      tags: [core]
+      operationId: compute
+      summary: Core quantum amplitude compute
+      description: |
+        Computes P = cos²(2εθ) for the given dimensionality parameter `qubits`.
+        Routes to Rust native (N ≤ 1023), WASM log-scalar (N ≤ 5B), or WASM unlimited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qubits:
+                  type: integer
+                  minimum: 1
+                  example: 1000
+                  description: Dimensionality parameter N (not physical qubits)
+                target:
+                  type: number
+                  format: double
+                  default: 0.5
+                  example: 0.5
+              required:
+                - qubits
+            example:
+              qubits: 1000
+              target: 0.5
+      responses:
+        '200':
+          description: Computation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AqoeResult'
+              example:
+                probability: 0.999847
+                engine: rust_native
+                computation_ms: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/QuotaExceeded'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # Pharma -------------------------------------------------------------------
+
+  /api/v1/pharma/screen-smiles:
+    post:
+      tags: [pharma]
+      operationId: screenSmiles
+      summary: Screen drug compounds via SMILES
+      description: |
+        Screens a batch of compounds (SMILES strings) against a target protein.
+        Applies Lipinski Rule of Five and returns ranked hits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                compounds:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  example: ["CC(=O)OC1=CC=CC=C1C(=O)O", "CCO"]
+                  description: SMILES strings
+                target_protein:
+                  type: string
+                  default: unknown
+                  example: ACE2
+                top_hits:
+                  type: integer
+                  default: 50
+                  example: 10
+                apply_lipinski_filter:
+                  type: boolean
+                  default: true
+              required:
+                - compounds
+      responses:
+        '200':
+          description: Screening results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AqoeResult'
+                  - type: object
+                    properties:
+                      hits:
+                        type: array
+                        items:
+                          type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/QuotaExceeded'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/pharma/admet-smiles:
+    post:
+      tags: [pharma]
+      operationId: admetSmiles
+      summary: ADMET properties for a single compound
+      description: Computes absorption, distribution, metabolism, excretion, and toxicity (ADMET) properties.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                smiles:
+                  type: string
+                  example: "CCO"
+                  description: SMILES string (will be trimmed)
+                name:
+                  type: string
+                  default: compound
+              required:
+                - smiles
+      responses:
+        '200':
+          description: ADMET results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AqoeResult'
+                  - type: object
+                    properties:
+                      logP:
+                        type: number
+                      hbd:
+                        type: integer
+                      hba:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # Industry ----------------------------------------------------------------
+
+  /api/v1/logistics/route:
+    post:
+      tags: [industry]
+      operationId: optimizeLogistics
+      summary: Logistics route optimization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Problem definition (domain-specific JSON)
+      responses:
+        '200':
+          description: Optimized routes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AqoeResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/finance/portfolio:
+    post:
+      tags: [industry]
+      operationId: optimizeFinance
+      summary: Portfolio / financial optimization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Optimized portfolio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AqoeResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/government/budget:
+    post:
+      tags: [industry]
+      operationId: optimizeGovernment
+      summary: Government budget optimization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Optimized budget allocation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AqoeResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/energy/optimize:
+    post:
+      tags: [industry]
+      operationId: optimizeEnergy
+      summary: Energy grid optimization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Optimized energy allocation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AqoeResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # Developer keys -----------------------------------------------------------
+
+  /api/v1/developer/keys:
+    get:
+      tags: [developer]
+      operationId: listKeys
+      summary: List API keys
+      responses:
+        '200':
+          description: "Array of keys (or wrapped `{keys: [...]}`)"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/ApiKeyInfo'
+                  - type: object
+                    properties:
+                      keys:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ApiKeyInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [developer]
+      operationId: createKey
+      summary: Create a new API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "my-app"
+                tier:
+                  type: string
+                  enum: [free, developer, startup, scale, enterprise]
+                  default: free
+                  example: free
+                environment:
+                  type: string
+                  enum: [test, live]
+                  default: test
+                  example: test
+              required:
+                - name
+            example:
+              name: my-app
+              tier: free
+              environment: test
+      responses:
+        '200':
+          description: Created key (full_key shown only once)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedKey'
+              example:
+                key_id: "k_abc123"
+                name: "my-app"
+                tier: free
+                environment: test
+                is_active: true
+                full_key: "aqoe_test_abc123xyz"
+                rate_limit_per_min: 60
+                daily_call_limit: 1000
+                calls_today: 0
+                calls_total: 0
+                last_used_at: null
+                expires_at: null
+                created_at: "2026-06-02T00:00:00Z"
+                webhook_url: null
+                key_prefix: "aqoe_t_"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /api/v1/developer/keys/{key_id}:
+    delete:
+      tags: [developer]
+      operationId: revokeKey
+      summary: Revoke an API key
+      parameters:
+        - name: key_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "k_abc123"
+      responses:
+        '200':
+          description: Key revoked
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Key not found
+
+  /api/v1/developer/keys/{key_id}/usage:
+    get:
+      tags: [developer]
+      operationId: keyUsage
+      summary: Get usage statistics for a key
+      parameters:
+        - name: key_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Usage statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  key_id:
+                    type: string
+                  calls_today:
+                    type: integer
+                  calls_total:
+                    type: integer
+                  daily_call_limit:
+                    type: integer
+                  calls_today_pct:
+                    type: ["number", "null"]
+                  tier:
+                    type: string
+                required:
+                  - key_id
+                  - calls_today
+                  - calls_total
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Key not found
+
+  /api/v1/developer/tiers:
+    get:
+      tags: [developer]
+      operationId: listTiers
+      summary: List available tiers and pricing
+      security: []
+      responses:
+        '200':
+          description: Tier definitions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tiers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TierInfo'
+              example:
+                tiers:
+                  - tier: free
+                    rate_limit_rpm: 60
+                    daily_call_limit: 1000
+                    price_usd_mo: 0
+                  - tier: developer
+                    rate_limit_rpm: 600
+                    daily_call_limit: 10000
+                    price_usd_mo: 29
+
+  /api/v1/developer/webhooks/stats:
+    get:
+      tags: [developer]
+      operationId: webhookStats
+      summary: Webhook delivery statistics
+      responses:
+        '200':
+          description: Delivery statistics across all user keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookStats'
+              example:
+                pending: 0
+                delivered: 42
+                failed: 1
+                total: 43
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/developer/webhooks/events:
+    get:
+      tags: [developer]
+      operationId: webhookEvents
+      summary: Recent webhook delivery events
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 500
+          example: 50
+      responses:
+        '200':
+          description: Recent delivery events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        key_id:
+                          type: string
+                        event:
+                          type: string
+                        status:
+                          type: string
+                          enum: [pending, delivered, failed]
+                        retry_count:
+                          type: integer
+                        created_at:
+                          type: string
+                          format: date-time
+                required:
+                  - events
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+# ── Synergy — EU AI Act certified NAS ──────────────────────────────────────
+  /synergy/certified-nas:
+    post:
+      tags: [synergy]
+      summary: EU AI Act Certified NAS
+      description: |
+        O(1) Pareto NAS search + O(√N) holomisha formal verification.
+        Returns an EU AI Act Art.9 + Art.72 certificate hash.
+        Minimum `param_budget` is 1,000 parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [param_budget]
+              properties:
+                param_budget:
+                  type: integer
+                  minimum: 1000
+                  maximum: 1000000000000000
+                  description: Maximum parameter count for the NAS search
+                  example: 7000000
+                task_type:
+                  type: string
+                  enum: [nlp, vision, multimodal, rl, tabular]
+                  default: nlp
+                  description: AI task domain
+                target:
+                  type: string
+                  enum: [accuracy, efficiency, balanced]
+                  default: balanced
+                  description: Pareto optimisation target
+                eu_ai_act_compliance:
+                  type: boolean
+                  default: true
+                  description: Attach EU AI Act Art.9 + Art.72 certificate
+                latency_ms:
+                  type: number
+                  description: Optional latency constraint (ms)
+                  example: 10.0
+                memory_gb:
+                  type: number
+                  description: Optional memory constraint (GB)
+                  example: 4.0
+                n_gpus_classical_ref:
+                  type: integer
+                  description: GPU count for CO2 comparison (optional)
+                  example: 8
+      responses:
+        '200':
+          description: Certified NAS result with EU AI Act certificate
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: certified
+                  search:
+                    type: object
+                    description: Pareto NAS search results
+                    properties:
+                      candidates:
+                        type: integer
+                        example: 100
+                      optimal_params:
+                        type: integer
+                        example: 6847213
+                      accuracy_estimate:
+                        type: number
+                        example: 0.9743
+                      efficiency_score:
+                        type: number
+                        example: 0.8812
+                  verification:
+                    type: object
+                    description: holomisha O(sqrt-N) formal verification results
+                    properties:
+                      certainty:
+                        type: number
+                        example: 1.0
+                      verified:
+                        type: boolean
+                        example: true
+                      proof_hash:
+                        type: string
+                        example: "sha256:abc123..."
+                  certificate:
+                    type: object
+                    description: EU AI Act Art.9 + Art.72 certificate
+                    properties:
+                      certificate_id:
+                        type: string
+                        example: "cert_abc123"
+                      sha256:
+                        type: string
+                        example: "sha256:certified456..."
+                      eu_ai_act_articles:
+                        type: array
+                        items:
+                          type: string
+                        example: ["Art.9", "Art.72"]
+                      issued_at:
+                        type: string
+                        format: date-time
+                  pipeline_time_ms:
+                    type: number
+                    example: 84.3
+                  engine:
+                    type: string
+                    example: rust_native
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          description: Insufficient verify credits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

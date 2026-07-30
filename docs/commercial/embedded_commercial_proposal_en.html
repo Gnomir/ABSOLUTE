@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Commercial Proposal — AQPU Flasher v2.2.0 (Embedded / OEM)</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm; }
+  @media print { html, body { width: 210mm; } .page-break { page-break-before: always; } }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #1a1a1a; background: #fff; line-height: 1.55; }
+
+  .letterhead { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0d1b2a; padding-bottom: 10px; margin-bottom: 16px; }
+  .lh-brand .brand-name { font-size: 15pt; font-weight: bold; color: #0d1b2a; }
+  .lh-brand .brand-tag { font-size: 8pt; color: #555; margin-top: 2px; }
+  .lh-info { text-align: right; font-size: 8pt; color: #555; line-height: 1.6; }
+  .lh-info .ref { font-weight: bold; color: #0d1b2a; font-size: 9pt; }
+
+  .doc-title { text-align: center; margin: 18px 0 14px; }
+  .doc-title h1 { font-size: 13pt; font-weight: bold; color: #0d1b2a; text-transform: uppercase; letter-spacing: 0.5px; }
+  .doc-title .doc-sub { font-size: 9.5pt; color: #444; margin-top: 4px; }
+
+  .recipient { border: 1px solid #ccc; border-radius: 3px; padding: 10px 14px; margin-bottom: 14px; }
+  .recipient-label { font-size: 8pt; color: #888; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px; }
+  .recipient-field { border-bottom: 1px dashed #aaa; min-height: 18px; margin-bottom: 6px; }
+  .recipient-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  h2 { font-size: 10.5pt; font-weight: bold; color: #0d1b2a; border-left: 4px solid #00b4d8; padding-left: 8px; margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 0.3px; }
+  h3 { font-size: 9.5pt; font-weight: bold; color: #333; margin: 10px 0 5px; }
+  p { margin-bottom: 7px; }
+  ul { padding-left: 16px; margin-bottom: 7px; }
+  li { margin-bottom: 3px; }
+
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9pt; }
+  th { background: #0d1b2a; color: #fff; padding: 6px 8px; text-align: left; font-size: 8.5pt; }
+  td { padding: 5px 8px; border: 1px solid #ddd; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f8fc; }
+  .td-center { text-align: center; }
+  .td-price { font-weight: bold; font-size: 11pt; color: #0d1b2a; }
+  .td-bold { font-weight: bold; }
+  th.cyan { background: #00b4d8; color: #0d1b2a; }
+  td.cyan { background: #f0f9fc; font-weight: bold; }
+
+  .info-box { background: #f0f6fa; border: 1.5px solid #00b4d8; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }
+  .warning-box { background: #fff9e6; border: 1.5px solid #d4a017; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }
+  .mission-box { background: #fff3e0; border: 2px solid #e67e22; border-radius: 4px; padding: 10px 16px; margin: 14px 0; text-align: center; }
+
+  .flow { display: flex; align-items: stretch; gap: 4px; margin: 10px 0; font-size: 8.5pt; }
+  .flow-step { background: #f0f6fa; border: 1px solid #b0d4e8; border-radius: 3px; padding: 6px 7px; flex: 1; text-align: center; }
+  .flow-step strong { color: #0d1b2a; display: block; margin-bottom: 2px; font-size: 8.5pt; }
+  .flow-arrow { color: #00b4d8; font-size: 14pt; display: flex; align-items: center; flex-shrink: 0; }
+
+  .terms-list { counter-reset: terms; padding-left: 0; list-style: none; }
+  .terms-list li { counter-increment: terms; padding-left: 22px; position: relative; margin-bottom: 5px; }
+  .terms-list li::before { content: counter(terms) "."; position: absolute; left: 0; font-weight: bold; color: #0d1b2a; }
+
+  .sig-block { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px; }
+  .sig-label { font-size: 8pt; color: #888; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 6px; }
+  .sig-name { font-weight: bold; font-size: 10pt; margin-top: 8px; }
+  .sig-title { font-size: 8.5pt; color: #555; }
+  .sig-line { border-bottom: 1px solid #1a1a1a; height: 32px; margin-bottom: 4px; }
+  .sig-date { font-size: 9pt; margin-top: 8px; }
+  .sig-date-field { display: inline-block; border-bottom: 1px solid #aaa; min-width: 80px; }
+
+  .doc-footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 7.5pt; color: #888; text-align: center; }
+  .check { color: #27ae60; font-weight: bold; }
+  code { font-family: Consolas, monospace; font-size: 8.5pt; background: #f4f4f4; padding: 1px 4px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="letterhead">
+  <div class="lh-brand">
+    <div class="brand-name">AQPU Flasher v2.2.0 &mdash; RealityForge &Omega;-7 MAXIMA</div>
+    <div class="brand-tag">Universal Chip Programmer with Mathematical Firmware Verification<br>
+      Author: Mironov Mykhailo Viktorovych &middot; &#x1F4E7; obukhivua@gmail.com</div>
+  </div>
+  <div class="lh-info">
+    <span class="ref">CP-AQPU-EMBEDDED-001-2026</span><br>
+    Date: June 2026<br>
+    Valid for: 90 days<br>
+    <span style="color:#0097b5;font-weight:bold">Patent Pending &bull; Ukrpatent 2026</span>
+  </div>
+</div>
+
+<div class="doc-title">
+  <h1>Commercial Proposal</h1>
+  <div class="doc-sub">AQPU Flasher v2.2.0 &mdash; Cryptographic Firmware Security for Embedded Systems</div>
+  <div class="doc-sub" style="color:#888;font-size:8.5pt;margin-top:3px">STM32 &middot; ESP32 &middot; nRF52840 &middot; RP2040 &middot; AVR &middot; PUF identity &middot; SHA-256 integrity &middot; 629 automated tests</div>
+</div>
+
+<div class="recipient">
+  <div class="recipient-row">
+    <div>
+      <div class="recipient-label">Client / Company</div>
+      <div class="recipient-field">&nbsp;</div>
+      <div class="recipient-label">Contact Engineer / Manager</div>
+      <div class="recipient-field">&nbsp;</div>
+    </div>
+    <div>
+      <div class="recipient-label">Company Registration No.</div>
+      <div class="recipient-field">&nbsp;</div>
+      <div class="recipient-label">Email</div>
+      <div class="recipient-field">&nbsp;</div>
+    </div>
+  </div>
+</div>
+
+<h2>1. Executive Summary</h2>
+<p>RealityForge proposes a license to <strong>AQPU Flasher v2.2.0</strong>&nbsp;&mdash; the first firmware programmer that provides <strong>cryptographic proof that the right firmware is running on the right chip</strong>, in 18 nanoseconds.</p>
+<p>Unlike standard programmers that only write firmware, AQPU Flasher performs a full 3-layer verification: SHA-256 pre-flash integrity, verified write, and the AQPU_COLLAPSE v2 challenge-response protocol that mathematically certifies chip authenticity and firmware integrity simultaneously. PUF (Physically Unclonable Function) identity registration prevents cloned chip attacks.</p>
+
+<h2>2. Problem Statement</h2>
+<table>
+  <tr><th style="width:28%">Vulnerability</th><th style="width:42%">Current Gap</th><th style="width:30%">Real-World Impact</th></tr>
+  <tr><td><strong>No pre-flash verification</strong></td><td>Standard programmers write any file to flash without checking SHA-256 or format</td><td>Malicious/corrupted firmware written silently</td></tr>
+  <tr><td><strong>No post-flash proof</strong></td><td>Write success ≠ correct firmware running. No readback verification in standard tools</td><td>Defective units shipped; field failures undetected</td></tr>
+  <tr><td><strong>Chip cloning</strong></td><td>Identical chip from same vendor with cloned firmware passes all software checks</td><td>Counterfeit devices; supply chain compromise</td></tr>
+  <tr><td><strong>No audit trail</strong></td><td>Cannot prove which firmware version is currently executing on a deployed device</td><td>Compliance failures; warranty disputes; security liability</td></tr>
+</table>
+
+<h2>3. Verified Flash Pipeline</h2>
+
+<div class="flow">
+  <div class="flow-step"><strong>1. SHA-256</strong>Hash vs. signed<br>manifest.json</div>
+  <div class="flow-arrow">&#x27A1;</div>
+  <div class="flow-step"><strong>2. Erase</strong>Sector erase<br>+ verify blank</div>
+  <div class="flow-arrow">&#x27A1;</div>
+  <div class="flow-step"><strong>3. Write</strong>256B chunks<br>+ ACK per chunk</div>
+  <div class="flow-arrow">&#x27A1;</div>
+  <div class="flow-step"><strong>4. AQPU Challenge</strong>52B nonce<br>+ HMAC-SHA256</div>
+  <div class="flow-arrow">&#x27A1;</div>
+  <div class="flow-step"><strong>5. Response 18ns</strong>P = cos&sup2;(2&epsilon;&theta;)<br>= 1.0 &radic;</div>
+  <div class="flow-arrow">&#x27A1;</div>
+  <div class="flow-step"><strong>6. PUF Register</strong>SRAM entropy<br>&rarr; chips_registry</div>
+</div>
+
+<div class="info-box">
+  <strong>AQPU_COLLAPSE v2 Protocol:</strong> Challenge (52 bytes): <code>version | N[4..1023] | nonce[16] | mission_id | timestamp | max_latency_us | hmac[16]</code><br>
+  Response (72 bytes): <code>version | N | P_float32 | nonce[16] | mission_id | latency_us | counter | hmac_response[32]</code><br>
+  Result: P = 1.0 for authentic chip with correct firmware. Distinct error codes for HMAC / NONCE / COUNTER failures (SEC-02 compliant).
+</div>
+
+<h2>4. Technical Specifications</h2>
+<table>
+  <tr><th style="width:38%">Parameter</th><th>Specification</th></tr>
+  <tr><td>Post-flash verification time</td><td><strong>18 ns</strong> @ STM32H743 480 MHz &middot; &lt;1 ms guaranteed</td></tr>
+  <tr><td>Supported platforms</td><td>STM32H743 / H7B0 / F767 / F429 &middot; nRF52840 &middot; RP2040 &middot; ESP32 &middot; AVR</td></tr>
+  <tr><td>Communication interfaces</td><td>UART Boot Protocol &middot; SWD (pyOCD) &middot; JTAG &middot; USB DFU</td></tr>
+  <tr><td>Operating systems</td><td>Windows 10/11 &middot; Ubuntu 20.04+ &middot; macOS 12+</td></tr>
+  <tr><td>Runtime requirement</td><td>Python 3.9+ &middot; pyserial 3.5+ &middot; Optional: pyocd (SWD), esptool (ESP32)</td></tr>
+  <tr><td>User interfaces</td><td>GUI (tkinter, cross-platform) + CLI (headless / scripting / CI)</td></tr>
+  <tr><td>PUF identity algorithm</td><td>SRAM entropy extraction &middot; BCH(255,191,8) ECC &middot; P<sub>fail</sub> &lt; 1.47&times;10<sup>-7</sup></td></tr>
+  <tr><td>Flash footprint (SDK)</td><td>~18.2 KB Flash &middot; ~1.1 KB SRAM &middot; AQPU C SDK v1.1 (9 headers)</td></tr>
+  <tr><td>Security: watchdog</td><td>IWDG hardware &le; 2000 ms (independent of application CPU)</td></tr>
+  <tr><td>Security: flash lock</td><td>RDP Level 1 (one-time, post-flash)</td></tr>
+  <tr><td>Security: key storage</td><td>AES-128-ECB encrypted PUF seed in STM32 RTC backup registers</td></tr>
+  <tr><td>Automated test coverage</td><td><strong>629 flasher tests</strong> (11 files) + 6,665 unit tests = <strong>7,294 total &middot; 0 failures</strong></td></tr>
+  <tr><td>Patent protection</td><td>15 claims &middot; Ukrpatent 2026 &middot; Filing: June 2026</td></tr>
+</table>
+
+<h2>5. Licensing Options</h2>
+<table>
+  <tr>
+    <th style="width:22%">Parameter</th>
+    <th style="width:19%">DEVELOPER</th>
+    <th class="cyan" style="width:20%">&#x2B50; TEAM</th>
+    <th style="width:20%">PRODUCTION</th>
+    <th style="width:19%">OEM</th>
+  </tr>
+  <tr>
+    <td class="td-bold">Price</td>
+    <td class="td-price">$199<br><small style="font-weight:normal;font-size:8pt">one-time</small></td>
+    <td class="td-price cyan">$499<br><small style="font-weight:normal;font-size:8pt">one-time</small></td>
+    <td class="td-price">$1,499/yr<br><small style="font-weight:normal;font-size:8pt">+ $1.50/device</small></td>
+    <td class="td-price">Custom<br><small style="font-weight:normal;font-size:8pt">contact us</small></td>
+  </tr>
+  <tr>
+    <td>Developer seats</td>
+    <td class="td-center">1</td>
+    <td class="td-center cyan">Up to 5</td>
+    <td class="td-center">Unlimited</td>
+    <td class="td-center">Unlimited</td>
+  </tr>
+  <tr>
+    <td>Devices programmed</td>
+    <td class="td-center">Unlimited (dev)</td>
+    <td class="td-center cyan">Unlimited (dev)</td>
+    <td class="td-center">Production billing</td>
+    <td class="td-center">White-label</td>
+  </tr>
+  <tr>
+    <td>Chip Registry dashboard</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center cyan check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+  </tr>
+  <tr>
+    <td>Batch programming scripts</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center cyan check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+  </tr>
+  <tr>
+    <td>C SDK source (9 files)</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center check">&#x2713; full</td>
+  </tr>
+  <tr>
+    <td>Rebranding rights</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center check">&#x2713;</td>
+  </tr>
+  <tr>
+    <td>Support</td>
+    <td>Email 48h</td>
+    <td class="cyan">Priority email 24h</td>
+    <td>Phone + email 24h</td>
+    <td>Dedicated engineer</td>
+  </tr>
+  <tr>
+    <td>SDK updates</td>
+    <td>1 year</td>
+    <td class="cyan">2 years</td>
+    <td>Full license term</td>
+    <td>Custom SLA</td>
+  </tr>
+  <tr>
+    <td style="color:#27ae60;font-weight:bold">&#x1F1FA;&#x1F1E6; To Armed Forces (60%)</td>
+    <td class="td-center" style="color:#27ae60;font-weight:bold">$119</td>
+    <td class="td-center cyan" style="color:#27ae60;font-weight:bold">$299</td>
+    <td class="td-center" style="color:#27ae60;font-weight:bold">$899/yr</td>
+    <td class="td-center" style="color:#27ae60">Proportional</td>
+  </tr>
+</table>
+
+<div class="warning-box">
+  <strong>Volume production pricing:</strong> 1,000&ndash;9,999 devices/year: $1.20/device &middot; 10,000&ndash;99,999: $0.80/device &middot; 100,000+: $0.50/device.<br>
+  Annual prepayment discount: 15% off subscription fee. Multi-year OEM contract: negotiated rate.<br>
+  Pilot program: 30-day trial of Production license for $299 (full credit toward annual if converted).
+</div>
+
+<h2>6. Delivery</h2>
+<ul class="terms-list">
+  <li>License key and installer delivered within <strong>2 business days</strong> of payment confirmation.</li>
+  <li>Includes: Flasher GUI + CLI, README, C SDK reference, chip profiles for all 8 platforms, ARCHITECTURE_ISSUES v1.7.</li>
+  <li>First-run remote support session (1 hour) included for Team and above.</li>
+  <li>All v2.x updates delivered automatically within license term.</li>
+  <li>OEM: source code escrow available; delivery timeline per contract.</li>
+</ul>
+
+<h2>7. Warranty &amp; Support</h2>
+<ul>
+  <li><strong>Quality guarantee:</strong> 629 flasher tests + 7,294 total tests, all passing (CI/CD on Python 3.11 + 3.12). Test report provided on request.</li>
+  <li><strong>Bug fix SLA:</strong> Critical security bugs patched within 72 hours; minor bugs within next release.</li>
+  <li><strong>Compatibility guarantee:</strong> All chip profiles tested on physical hardware; not just simulation.</li>
+  <li>If a documented security vulnerability is exploited via a known attack vector&nbsp;&mdash; SDK patch provided at no charge.</li>
+</ul>
+
+<h2>8. Payment Terms</h2>
+<ul class="terms-list">
+  <li>Developer / Team: 100% upfront via Stripe (card, wire, Wise).</li>
+  <li>Production annual: invoice issued; wire or Wise transfer; 30-day payment terms.</li>
+  <li>OEM: 50% on contract signature, 50% on first production delivery acceptance.</li>
+  <li>All prices in USD. EUR invoicing available at ECB rate on invoice date.</li>
+</ul>
+
+<h2>9. Mission</h2>
+<div class="mission-box">
+  &#x1F1FA;&#x1F1E6;&nbsp; <strong style="color:#e67e22">60% of revenue</strong> from every license supports the Come Back Alive Foundation<br>
+  <span style="font-size:9pt;color:#666">(direct financial support for the Ukrainian Armed Forces)</span><br>
+  <span style="font-size:8.5pt;color:#888">Every purchase of AQPU Flasher is a dual investment: secure your firmware <em>and</em> support Ukraine&rsquo;s defense.</span>
+</div>
+
+<div class="sig-block">
+  <div>
+    <div class="sig-label">Service Provider</div>
+    <div class="sig-line"></div>
+    <div class="sig-name">Mironov Mykhailo Viktorovych</div>
+    <div class="sig-title">Inventor &middot; RealityForge &Omega;-7 MAXIMA</div>
+    <div class="sig-date">Date: <span class="sig-date-field">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></div>
+  </div>
+  <div>
+    <div class="sig-label">Client</div>
+    <div class="sig-line"></div>
+    <div class="sig-name">&nbsp;</div>
+    <div class="sig-title">Name, Title, Company</div>
+    <div class="sig-date">Date: <span class="sig-date-field">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></div>
+  </div>
+</div>
+
+<div class="doc-footer">
+  CP-AQPU-EMBEDDED-001-2026 &middot; RealityForge &Omega;-7 MAXIMA &middot; obukhivua@gmail.com &middot;
+  15 patent claims &middot; Ukrpatent 2026 &middot; 629/7,294 tests passing &middot; FIPS 180-4 &middot; STANAG 5516
+</div>
+
+</body>
+</html>

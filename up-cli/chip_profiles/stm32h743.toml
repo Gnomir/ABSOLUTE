@@ -1,0 +1,27 @@
+[chip]
+name        = "STM32H743VI"
+vendor      = "STMicroelectronics"
+core        = "Cortex-M7"
+flash_kb    = 2048
+sram_kb     = 1024
+has_fpu     = true
+has_dac     = true
+dac_bits    = 12
+dac_vref_mv = 3300
+max_freq_mhz = 480
+tier        = "A"
+
+[memory_map]
+sram_start     = 0x24000000
+flash_start    = 0x08000000
+puf_seed_addr  = 0x24001000
+
+[flash_protocol]
+primary   = "swd"
+secondary = "usb_dfu"
+
+[aqpu]
+max_qubits_native     = 1023
+max_qubits_log_tensor = 5_000_000_000
+simd_width            = 4
+l1_cache_kb           = 16

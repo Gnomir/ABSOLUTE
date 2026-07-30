@@ -1,0 +1,12 @@
+# AQOE Snakemake pipeline configuration
+
+input:    "compounds.smi"
+outdir:   "results"
+run_admet: true
+
+aqoe:
+  base_url:   "http://localhost:8000"   # override with AQOE_BASE_URL env var
+  api_key:    ""                        # override with AQOE_API_KEY env var
+  target:     "EGFR"                    # target protein name
+  top_hits:   500
+  batch_size: 200

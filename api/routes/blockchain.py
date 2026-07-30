@@ -1,0 +1,438 @@
+"""
+A.B.S.O.L.U.T.E. Blockchain Registry API Routes
+Integrates Polygon blockchain with main quantum computing system
+
+Author: Inventor Mironov Mykhailo Viktorovych
+Mission: Blockchain-level integrity for quantum computations
+"""
+
+import os
+import re
+import time
+import logging
+from typing import Optional
+from fastapi import APIRouter, HTTPException, Depends
+from pydantic import BaseModel
+from license_server.blockchain_registry import BlockchainLicenseRegistry
+
+# M-014 FIX: Ethereum tx_hash must be exactly 66 hex chars (0x + 64 hex)
+_TX_HASH_RE = re.compile(r'^0x[0-9a-fA-F]{64}$')
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+# ═══════════════════════════════════════════════════════════
+# BLOCKCHAIN REGISTRY INITIALIZATION
+# ═══════════════════════════════════════════════════════════
+
+# Global blockchain registry instance
+blockchain_registry: Optional[BlockchainLicenseRegistry] = None
+
+
+def get_blockchain_registry() -> BlockchainLicenseRegistry:
+    """Dependency to get blockchain registry instance"""
+    global blockchain_registry
+
+    if blockchain_registry is None:
+        # Initialize with environment variables
+        blockchain_registry = BlockchainLicenseRegistry(
+            rpc_url=os.getenv("POLYGON_RPC_URL"),
+            private_key=os.getenv("POLYGON_PRIVATE_KEY"),
+            contract_address=os.getenv("LICENSE_REGISTRY_CONTRACT")
+        )
+
+    return blockchain_registry
+
+
+# ═══════════════════════════════════════════════════════════
+# REQUEST/RESPONSE MODELS
+# ═══════════════════════════════════════════════════════════
+
+class RegisterLicenseRequest(BaseModel):
+    """Request model for license registration"""
+    license_key: str
+    owner_address: str
+    expiry_timestamp: int
+    hardware_id_hash: str
+
+
+class ValidateLicenseRequest(BaseModel):
+    """Request model for license validation"""
+    license_key: str
+
+
+class RecordUsageRequest(BaseModel):
+    """Request model for usage recording"""
+    license_key: str
+    usage_hash: str
+
+
+class BlockchainStatusResponse(BaseModel):
+    """Response model for blockchain status"""
+    connected: bool
+    network: str
+    account: Optional[str]
+    contract_deployed: bool
+
+
+class LicenseRegistrationResponse(BaseModel):
+    """Response model for license registration"""
+    success: bool
+    tx_hash: Optional[str]
+    message: str
+
+
+class LicenseValidationResponse(BaseModel):
+    """Response model for license validation"""
+    valid: bool
+    exists: bool
+    owner: Optional[str]
+    expiry: Optional[int]
+    status: Optional[str]
+    hardware_hash: Optional[str]
+    message: str
+
+
+# ═══════════════════════════════════════════════════════════
+# BLOCKCHAIN REGISTRY ENDPOINTS
+# ═══════════════════════════════════════════════════════════
+
+@router.get("/status", response_model=BlockchainStatusResponse)
+async def get_blockchain_status(
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Get blockchain registry connection status
+
+    Returns connection details without exposing sensitive information
+    """
+    try:
+        # Check Web3 connection
+        is_connected = registry.web3.is_connected()
+
+        # Get network info
+        if is_connected:
+            chain_id = registry.web3.eth.chain_id
+            network_name = {
+                1: "Ethereum Mainnet",
+                137: "Polygon Mainnet",
+                80001: "Polygon Mumbai Testnet",
+                1337: "Local Development"
+            }.get(chain_id, f"Chain ID: {chain_id}")
+        else:
+            network_name = "Disconnected"
+
+        return BlockchainStatusResponse(
+            connected=is_connected,
+            network=network_name,
+            account=registry.account.address if registry.account else None,
+            contract_deployed=registry.contract is not None
+        )
+
+    except Exception as e:
+        # BUG #26 FIX: Log full error internally, generic message to client
+        logger.error(f"Blockchain status check failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to get blockchain status. Please try again later."
+        )
+
+
+@router.post("/register", response_model=LicenseRegistrationResponse)
+async def register_license(
+    request: RegisterLicenseRequest,
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Register new license on Polygon blockchain
+
+    Creates immutable record of license issuance
+    """
+    try:
+        # Register license on blockchain
+        tx_hash = await registry.register_license(
+            license_key=request.license_key,
+            owner_address=request.owner_address,
+            expiry_timestamp=request.expiry_timestamp,
+            hardware_id_hash=request.hardware_id_hash
+        )
+
+        return LicenseRegistrationResponse(
+            success=True,
+            tx_hash=tx_hash,
+            message="License registered successfully on Polygon"
+        )
+
+    except RuntimeError as e:
+        logger.error(f"Blockchain not configured: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"License registration failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="License registration failed. Please try again later."
+        )
+
+
+@router.post("/validate", response_model=LicenseValidationResponse)
+async def validate_license(
+    request: ValidateLicenseRequest,
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Validate license against blockchain registry
+
+    Checks if license exists and is active on-chain
+    """
+    try:
+        # Query blockchain for license
+        license_data = await registry.validate_license(
+            license_key=request.license_key
+        )
+
+        # Determine validity
+        is_valid = (
+            license_data["exists"] and
+            license_data["status"] == 0 and  # 0 = active
+            license_data["expiry"] > int(time.time())
+        )
+
+        status_map = {
+            0: "active",
+            1: "suspended",
+            2: "revoked"
+        }
+
+        status_text = (
+            "License is valid and active"
+            if is_valid
+            else "License is invalid or inactive"
+        )
+
+        return LicenseValidationResponse(
+            valid=is_valid,
+            exists=license_data["exists"],
+            owner=license_data["owner"],
+            expiry=license_data["expiry"],
+            status=status_map.get(license_data["status"], "unknown"),
+            hardware_hash=license_data["hardware_hash"],
+            message=status_text
+        )
+
+    except RuntimeError as e:
+        logger.error(f"Blockchain not configured: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"License validation failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="License validation failed. Please try again later."
+        )
+
+
+@router.post("/suspend")
+async def suspend_license(
+    request: ValidateLicenseRequest,
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Suspend license on blockchain (temporary)
+
+    Creates immutable record of suspension
+    """
+    try:
+        tx_hash = await registry.suspend_license(
+            license_key=request.license_key
+        )
+
+        return {
+            "success": True,
+            "tx_hash": tx_hash,
+            "message": "License suspended successfully"
+        }
+
+    except RuntimeError as e:
+        # M-013 FIX: Log full error internally, generic message to client
+        logger.error(
+            f"Blockchain not configured for suspend: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"License suspension failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="License suspension failed. Please try again later."
+        )
+
+
+@router.post("/revoke")
+async def revoke_license(
+    request: ValidateLicenseRequest,
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Revoke license on blockchain (permanent)
+
+    Creates immutable record of revocation
+    """
+    try:
+        tx_hash = await registry.revoke_license(
+            license_key=request.license_key
+        )
+
+        return {
+            "success": True,
+            "tx_hash": tx_hash,
+            "message": "License revoked permanently"
+        }
+
+    except RuntimeError as e:
+        # M-013 FIX: Log full error internally, generic message to client
+        logger.error(
+            f"Blockchain not configured for revoke: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"License revocation failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="License revocation failed. Please try again later."
+        )
+
+
+@router.post("/usage")
+async def record_usage(
+    request: RecordUsageRequest,
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Record quantum computation usage on blockchain
+
+    Creates immutable audit trail of license usage
+    """
+    try:
+        tx_hash = await registry.record_usage(
+            license_key=request.license_key,
+            usage_hash=request.usage_hash
+        )
+
+        return {
+            "success": True,
+            "tx_hash": tx_hash,
+            "message": "Usage recorded on blockchain"
+        }
+
+    except RuntimeError as e:
+        # M-013 FIX: Log full error internally, generic message to client
+        logger.error(
+            f"Blockchain not configured for usage: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"Usage recording failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Usage recording failed. Please try again later."
+        )
+
+
+@router.get("/tx/{tx_hash}")
+async def get_transaction_details(
+    tx_hash: str,
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Get blockchain transaction details
+
+    Returns transaction receipt and status
+    """
+    # M-014 FIX: Validate tx_hash format before passing to web3.
+    # Previously passed raw user input directly — enables injection / DoS.
+    if not re.match(r'^0x[0-9a-fA-F]{64}$', tx_hash):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid transaction hash format (expected 0x + 64 hex chars)"
+        )
+
+    try:
+        # Get transaction receipt
+        receipt = registry.web3.eth.get_transaction_receipt(tx_hash)
+
+        # Get transaction details
+        tx = registry.web3.eth.get_transaction(tx_hash)
+
+        return {
+            "tx_hash": tx_hash,
+            "block_number": receipt.blockNumber,
+            "status": "success" if receipt.status == 1 else "failed",
+            "gas_used": receipt.gasUsed,
+            "from": tx["from"],
+            "timestamp": int(time.time())
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        # M-013 FIX: Log internally, generic message to client
+        logger.error(
+            f"Transaction lookup failed for {tx_hash[:10]}...: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=404,
+            detail="Transaction not found or unavailable."
+        )
+
+
+# ═══════════════════════════════════════════════════════════
+# HEALTH CHECK
+# ═══════════════════════════════════════════════════════════
+
+@router.get("/health")
+async def blockchain_health(
+    registry: BlockchainLicenseRegistry = Depends(get_blockchain_registry)
+):
+    """
+    Blockchain registry health check
+
+    Returns detailed health status
+    """
+    try:
+        is_connected = registry.web3.is_connected()
+
+        if is_connected:
+            chain_id = registry.web3.eth.chain_id
+            latest_block = registry.web3.eth.block_number
+        else:
+            chain_id = None
+            latest_block = None
+
+        return {
+            "status": "healthy" if is_connected else "degraded",
+            "blockchain_connected": is_connected,
+            "chain_id": chain_id,
+            "latest_block": latest_block,
+            "contract_loaded": registry.contract is not None,
+            "account_configured": registry.account is not None,
+            "timestamp": int(time.time())
+        }
+
+    except Exception as e:
+        # SECURITY FIX: Generic error to client, log full details
+        logger.error(f"Blockchain health check failed: {e}", exc_info=True)
+        return {
+            "status": "unhealthy",
+            "error": "Health check failed",
+            "timestamp": int(time.time())
+        }

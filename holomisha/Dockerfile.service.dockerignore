@@ -1,0 +1,78 @@
+# Dockerfile-specific .dockerignore for holomisha/Dockerfile.service
+# Docker BuildKit uses this file instead of root .dockerignore when building
+# with -f holomisha/Dockerfile.service (same directory as the Dockerfile).
+#
+# Strategy: include only holomisha/ — exclude everything else.
+
+# Include all by default, then exclude non-holomisha directories
+web-platform/
+api/
+core/
+sdk-python/
+sdk-js/
+vscode-extension/
+telegram_bot/
+up-cli/
+tests/
+docs/
+monitoring/
+scripts/
+data/
+logs/
+alembic/
+nginx/
+business/
+config/
+engines/
+utils/
+unified-website/
+website/
+
+# Python artifacts
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+*.egg-info
+dist/
+build/
+htmlcov/
+.coverage
+
+# Virtual environments
+venv/
+.venv/
+env/
+.venv_new/
+
+# IDE & OS
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# Large subdirectories inside holomisha/ (massive — not needed in container)
+holomisha/.venv_new/
+holomisha/realityforge/
+holomisha/unified-website/
+holomisha/website/
+holomisha/holomisha_psi_rust/target/
+holomisha/skills/
+holomisha/linear_math_lib/test_*.py
+
+# Rust build artifacts
+*.so
+*.dll
+*.exe
+
+# Logs and temp
+*.log
+*.tmp
+*.bak
+*.swp

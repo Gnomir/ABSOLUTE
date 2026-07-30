@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- aqoe_tool_conf.xml — Galaxy tool panel configuration -->
+<!-- Add this section to your Galaxy tool_conf.xml -->
+<section id="aqoe" name="AQOE — O(1) Engine" version="">
+  <tool file="aqoe_compute.xml"/>
+  <tool file="aqoe_pharma_screen.xml"/>
+</section>

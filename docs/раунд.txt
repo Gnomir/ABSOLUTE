@@ -1,0 +1,158 @@
+● Bash(cd "E:\A.B.S.O.L.U.T.E" && TEST_MODE=true PYTHONIOENCODING=utf-8 python scripts/benchmark_phase10.py 2>&1)
+  ⎿  =================================================================
+       A.B.S.O.L.U.T.E. BENCHMARK — Phase 10 нові можливості
+     =================================================================
+     … +44 lines (ctrl+o to expand)
+  ⎿  (timeout 3m)
+                                                                                                                        ● Результати отримані. Ось аналіз реальних цифр:
+
+  ---
+  Що змінилось і яка швидкість                                                                                          
+  [1] Phase 10-B — compute_batch_aligned (SoA + Rayon)                                                                  
+  N=50,000  cold: 8.49ms  →  5.9M ops/sec
+  N=50,000  warm:         →  4.7M ops/sec (стабільний)
+
+  Нова можливість: compute_batch_aligned(n_values, epsilons) — пряме API для передачі масиву пар (N, ε) і отримання
+  (log2_pfail, p_success). Раніше Rust Native приймав лише run(qubits, targets) — один qubit-count на весь батч. Тепер
+  кожен елемент може мати власний N.
+
+  [2] Phase 10-C — WASM Zero-Copy
+
+  N=1,000   zero-copy=0.53ms (1.89M/s)  стандарт=1.56ms (0.64M/s)  → 2.95x
+  N=5,000   zero-copy=1.54ms (3.24M/s)  стандарт=1.65ms (3.03M/s)  → 1.07x
+  N=10,000  zero-copy=2.38ms (4.21M/s)  стандарт=2.31ms (4.32M/s)  → ≈однаково
+  N=20,000  zero-copy=4.25ms (4.71M/s)  стандарт=4.65ms (4.30M/s)  → 1.09x
+
+  Висновок: Zero-copy дає 2.95x для малих батчів (N=1000) — там arena_alloc overhead домінує. Для великих батчів (N≥10k)
+   compute time домінує і різниця зникає. Практична рекомендація: run_zero_copy для N<5000 (наприклад, real-time
+  defense/IFF scenarios).
+
+  [3] Phase 10-D — xxHash + Merkle Tree
+
+  xxh3_canonical:  0.45M hash/sec
+  SHA-256[:16]:    0.26M hash/sec  →  1.7x прискорення в Python
+
+  Різниця менша ніж обіцяні 60x — Python FFI overhead нівелює. Але реальна цінність не в швидкості хешування, а в
+  детермінізмі:
+
+  N=100: k*=884279719003555  eps_Q31=-536870912  xxh3=a15551f5131c9788
+  Цей хеш однаковий на x86/ARM/WASM — бо (N, k*, ε_Q31) суто цілочисельні параметри.
+
+  Merkle root:
+  1024 items → 7.15ms  (64-char SHA-256 root)
+  Тобто 1024 результати аудиту → один root → O(log 1024 = 10) перевірок для будь-якого елементу. Це і є EU AI Act audit
+  trail.
+
+  [4] Phase 10-F — Poincaré Disk
+
+        N            R     Engine          quality  d(N,∞)
+            1    0.0010   rust_native      0.9990   35.231
+          100    0.0931   rust_native      0.9069   35.046
+          512    0.3938   rust_native      0.6062   34.400
+        1,023    0.6321      wasm_log      0.3679   33.743
+        2,000    0.8584      wasm_log      0.1416   32.658
+      100,000    1.0000  wasm_unlimited    0.0000    0.000
+
+  quality — нова перша метрика: q = 1 − R = exp(−N/C). Замість клієнту пояснювати "у вас N=1023, тому ви на межі
+  Rust/WASM" — тепер можна сказати "quality вашого рішення: 0.37 (37% від ідеального)". Зрозуміліше для бізнесу.
+
+  Відстань між режимами:
+  d(512, 1023)  = 0.66  [ENGINE SWITCH — великий перехід]
+  d(1023, 2000) = 1.08  [same engine — WASM, помірна відстань]
+  d(100, 101)   = 0.002 [same engine — мінімальна різниця]
+
+  Throughput: 1.1M poincare_radius/sec — достатньо для router middleware.
+
+  [5] Phase 10-F-2 — WASM Poincaré Distance
+
+  log_a=-0.05  log_b=-0.10  P_a=0.9512  P_b=0.9048  dist=0.093
+  log_a=-1.0   log_b=-2.0   P_a=0.3679  P_b=0.1353  dist=1.133
+  log_a=-5.0   log_b=-10.0  P_a=0.0067  P_b≈0       dist=5.003
+
+  Поведінка на Mantissa Horizon (log < −36):
+  log_a=-36, log_b=-37  →  poincaré_d=0.000  (обидва на межі диску)
+  log_a=-100, log_b=-200 → poincaré_d=0.000  (те саме)
+  Це правильна поведінка: обидва значення вже за float64 межею — вони "одна точка" на горизонті. Стандартний logsumexp
+  поводиться там невизначено; Poincaré коректно повертає 0 (однаковий режим).
+
+  WASM scalar throughput: 8.1K calls/sec — через Python/WASM bridge overhead. Для production batch-use є
+  process_log_tensor_hyperbolic який обробляє цілий блок за один виклик.
+
+  ---
+  Реально корисні можливості що додались
+
+  ┌──────────────────────────────┬───────────────────────────────┬─────────────────────────────────────────────────┐
+  │          Можливість          │              API              │                Де застосовується                │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Різний N на елемент в батчі  │ compute_batch_aligned(ns,     │ Mixed-domain запити (pharma + defense одним     │
+  │                              │ eps)                          │ батчем)                                         │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Пряме log₂(P_fail) без       │ повертає float64              │ N>10⁶ без BigDecimal overhead                   │
+  │ Decimal                      │                               │                                                 │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ WASM без arena overhead      │ run_zero_copy(ns, eps)        │ Real-time IFF/routing (N<5000, <0.6ms)          │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Arch-independent fingerprint │ xxh3_canonical(N, k*, ε_Q31)  │ Cross-platform audit хеш                        │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Batch audit trail            │ batch_merkle_root(results)    │ EU AI Act Article 9, O(log n) proof             │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Метрика якості результату    │ quality_from_n(N)             │ Dashboard, SLA метрика для клієнтів             │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Відстань між режимами        │ engine_distance(N1, N2)       │ Intelligent batching, routing optimization      │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ IEEE paper draft             │ docs/IEEE_PAPER_DRAFT.md      │ Академічна публікація, інвестори, тендери       │
+  ├──────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────┤
+  │ Математичний маніфест        │ docs/PLATFORM_MANIFESTO.md    │ Sales deck, НАТО/ЄС тендери                     │
+  └──────────────────────────────┴───────────────────────────────┴─────────────────────────────────────────────────┘
+
+ ‼ Large CLAUDE.md will impact performance (52.6k chars > 40.0k) · /memory to edit
+
+✻ Conversation compacted (ctrl+o for history)
+
+  ⎿  Read scripts\benchmark_phase10.py (304 lines)
+  ⎿  Read C:\Users\mama\.claude\projects\E--A-B-S-O-L-U-T-E\memory\project_phase_status.md (164 lines)
+  ⎿  Referenced file docs\MATH_AUDIT_ROADMAP.md
+  ⎿  Read tests\unit\test_wasm_bridge.py (238 lines)
+  ⎿  Referenced file engines\wasm_bridge.py
+
+● Task "Create standalone scientific benchmark report" completed in background
+
+● Agent "Create standalone scientific benchmark report" completed
+
+● Benchmark report confirmed created at docs/BENCHMARK_REPORT_MAY_2026.md.
+
+  Сесія 10 повністю завершена. Ось що зроблено за цю сесію:
+                                                                                                                          ---
+  MATH_AUDIT_ROADMAP.md — 19/19 кроків (100%) ✅                                                                        ─
+
+  ┌────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Phase  │                                             Що реалізовано                                              │
+  ├────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 10-E-1 │ docs/PLATFORM_MANIFESTO.md — секція геометричного підґрунтя (Кліффордів тор, деривація P=cos²(2εθ),     │
+  │        │ конус P_fail, Диск Пуанкаре)                                                                            │
+  ├────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 10-E-2 │ docs/IEEE_PAPER_DRAFT.md — 7 розділів, 4 теореми з доведеннями, секція 5 з реальними benchmark даними   │
+  ├────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 10-F-1 │ core/poincare_engine.py — 8 функцій + tests/unit/test_poincare_engine.py 41/41 passed                   │
+  ├────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 10-F-2 │ WASM: poincare_distance_scalar + process_log_tensor_hyperbolic exports; engines/wasm_bridge.py API; 8   │
+  │        │ нових тестів                                                                                            │
+  ├────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 10-F-3 │ docs/POINCARE_ENGINE_SPEC.md — повна специфікація + benchmark секція                                    │
+  └────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+  Документація оновлена:
+  - docs/IEEE_PAPER_DRAFT.md → Section 5 з 6 підрозділами реальних вимірювань
+  - docs/POINCARE_ENGINE_SPEC.md → Section 7 benchmark results (4 підрозділи)
+  - docs/BENCHMARK_REPORT_MAY_2026.md → 8-розділний науковий звіт
+
+  Ключові числа (реальні виміри):
+  - Poincaré routing: engine_from_n — 0.9M calls/sec, poincare_radius — 1.1M calls/sec
+  - WASM zero-copy: 2.95× для N=1k; ~1× для N≥10k (compute-bound)
+  - xxHash3 vs SHA-256: 1.7× у Python (детермінізм важливіший за швидкість)
+  - build_verify_request: 17,447 req/sec
+
+  Тести: 2019/2019 (100%) — 1752 A.B.S.O.L.U.T.E. (включно з 41 poincare) + 267 up-cli.
+
+  Наступна логічна фаза — Фаза 5: Open AQPU Initiative (всі пункти ⬜): публічна специфікація AQPU ISA v1.0, федеративна
+   мережа вузлів, подача IEEE paper. Чи починаємо?

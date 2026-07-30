@@ -1,0 +1,447 @@
+# -*- coding: utf-8 -*-
+"""
+Unit tests — EU AI Act Article 9 Compliance Engine
+Tests: risk assessment, certificate generation, API endpoints
+
+Run:
+  TEST_MODE=true PYTHONIOENCODING=utf-8 python -m pytest tests/unit/test_compliance.py -v
+"""
+import os
+import sys
+import json
+import hashlib
+import pytest
+from pathlib import Path
+from unittest.mock import patch, MagicMock
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+os.environ["TEST_MODE"] = "true"
+
+from fastapi.testclient import TestClient
+
+
+# ── Fixtures ──────────────────────────────────────────────────────────────────
+
+@pytest.fixture(scope="module")
+def app():
+    with patch.dict(os.environ, {
+        "TEST_MODE": "true",
+        "ALLOWED_ORIGINS": "http://localhost",
+        "ENABLE_LICENSE_VALIDATION": "false",
+    }):
+        from api.gateway import create_app
+        return create_app()
+
+
+@pytest.fixture(scope="module")
+def client(app):
+    # Disable license validation for unit tests (singleton must be patched directly)
+    from api.middleware.license_checker import license_validator
+    original_enabled = license_validator.enabled
+    license_validator.enabled = False
+    try:
+        yield TestClient(
+            app,
+            raise_server_exceptions=True,
+            headers={"Origin": "http://localhost"},
+        )
+    finally:
+        license_validator.enabled = original_enabled
+
+
+# ── eu_ai_act module unit tests ───────────────────────────────────────────────
+
+class TestRiskClassification:
+    def test_finance_is_high_risk(self):
+        from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
+        assert AISystemDomain.FINANCE in _HIGH_RISK_DOMAINS
+
+    def test_defense_is_high_risk(self):
+        from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
+        assert AISystemDomain.DEFENSE in _HIGH_RISK_DOMAINS
+
+    def test_pharma_is_high_risk(self):
+        from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
+        assert AISystemDomain.PHARMA in _HIGH_RISK_DOMAINS
+
+    def test_government_is_high_risk(self):
+        from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
+        assert AISystemDomain.GOVERNMENT in _HIGH_RISK_DOMAINS
+
+    def test_logistics_is_limited_risk(self):
+        from api.utils.eu_ai_act import AISystemDomain, _LIMITED_RISK_DOMAINS
+        assert AISystemDomain.LOGISTICS in _LIMITED_RISK_DOMAINS
+
+    def test_invalid_domain_falls_back_to_generic(self):
+        from api.utils.eu_ai_act import assess_article9
+        assessment = assess_article9("sys-x", "unknown_domain_xyz")
+        from api.utils.eu_ai_act import AISystemDomain
+        assert assessment.domain == AISystemDomain.GENERIC
+
+
+class TestArticle9Requirements:
+    def test_base_requirements_count(self):
+        from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
+        reqs = _get_article9_requirements(AISystemDomain.LOGISTICS)
+        assert len(reqs) == 12  # 12 base requirements
+
+    def test_finance_has_extra_requirement(self):
+        from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
+        reqs = _get_article9_requirements(AISystemDomain.FINANCE)
+        ids = [r["id"] for r in reqs]
+        assert "ART9-F1" in ids
+
+    def test_defense_has_oversight_requirement(self):
+        from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
+        reqs = _get_article9_requirements(AISystemDomain.DEFENSE)
+        ids = [r["id"] for r in reqs]
+        assert "ART9-D1" in ids
+
+    def test_pharma_has_mdr_requirement(self):
+        from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
+        reqs = _get_article9_requirements(AISystemDomain.PHARMA)
+        ids = [r["id"] for r in reqs]
+        assert "ART9-P1" in ids
+
+    def test_all_requirements_have_article_field(self):
+        from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
+        for domain in AISystemDomain:
+            for req in _get_article9_requirements(domain):
+                assert "article" in req
+                # Most are EU AI Act articles; FIPS 203 is an external standard
+                assert len(req["article"]) >= 4, f"Article field too short: {req['article']}"
+
+
+class TestAssessArticle9:
+    def test_assess_finance_returns_high_risk(self):
+        from api.utils.eu_ai_act import assess_article9, RiskLevel
+        a = assess_article9("fin-001", "finance")
+        assert a.risk_level == RiskLevel.HIGH
+
+    def test_assess_logistics_returns_limited(self):
+        from api.utils.eu_ai_act import assess_article9, RiskLevel
+        a = assess_article9("log-001", "logistics")
+        assert a.risk_level == RiskLevel.LIMITED
+
+    def test_assess_finance_is_compliant_default_params(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9("fin-002", "finance", holomisha_certainty=0.999)
+        assert a.compliant is True
+        assert a.overall_score >= 0.9
+
+    def test_assess_returns_all_checks(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9("def-001", "defense")
+        assert len(a.checks) == 13  # 12 base + ART9-D1
+
+    def test_checks_have_required_fields(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9("gov-001", "government")
+        for check in a.checks:
+            assert hasattr(check, "requirement_id")
+            assert hasattr(check, "article")
+            assert hasattr(check, "passed")
+            assert hasattr(check, "evidence")
+            assert len(check.evidence) > 10
+
+    def test_assess_has_risk_lists(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9("test-001", "finance")
+        assert len(a.known_risks) > 0
+        assert len(a.residual_risks) > 0
+        assert len(a.mitigation_measures) > 0
+
+    def test_assess_system_id_preserved(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9("my-unique-system-id", "pharma")
+        assert a.system_id == "my-unique-system-id"
+
+    def test_no_logging_fails_art9_7(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9(
+            "nolog-001", "finance",
+            system_params={"has_logging": False, "test_count": 200}
+        )
+        art9_7 = next((c for c in a.checks if c.requirement_id == "ART9-7"), None)
+        assert art9_7 is not None
+        assert art9_7.passed is False
+
+    def test_energy_kwh_high_fails_art72(self):
+        from api.utils.eu_ai_act import assess_article9
+        a = assess_article9(
+            "energy-001", "finance",
+            system_params={"energy_kwh": 5.0}  # > 1.0 threshold
+        )
+        art72 = next((c for c in a.checks if c.requirement_id == "ART72"), None)
+        assert art72 is not None
+        assert art72.passed is False
+
+
+class TestIssueCertificate:
+    def _get_compliant_assessment(self):
+        from api.utils.eu_ai_act import assess_article9
+        return assess_article9(
+            "cert-test-001", "finance",
+            amplitude_proof="abc123" * 10,
+            holomisha_certainty=0.999,
+        )
+
+    def test_issues_certificate_for_compliant_system(self):
+        from api.utils.eu_ai_act import issue_certificate
+        a = self._get_compliant_assessment()
+        cert = issue_certificate(a, "proof-abc", 0.999)
+        assert cert.certificate_id is not None
+        assert len(cert.certificate_id) == 32  # 16 bytes hex = 32 chars
+
+    def test_certificate_has_immutable_hash(self):
+        from api.utils.eu_ai_act import issue_certificate
+        a = self._get_compliant_assessment()
+        cert = issue_certificate(a, "proof-abc", 0.999)
+        assert len(cert.immutable_hash) == 64  # SHA-256 hex
+
+    def test_immutable_hash_is_deterministic(self):
+        from api.utils.eu_ai_act import issue_certificate, assess_article9
+        # Same inputs → different certificate_id (random) but hash covers all fields
+        a = assess_article9("hash-test", "finance", holomisha_certainty=0.999)
+        cert = issue_certificate(a, "fixed-proof", 0.999)
+        # Verify hash manually
+        body = {
+            "certificate_id": cert.certificate_id,
+            "system_id": cert.system_id,
+            "domain": cert.domain,
+            "risk_level": cert.risk_level,
+            "compliance_standards": cert.compliance_standards,
+            "overall_score": round(cert.overall_score, 6),
+            "compliant": cert.compliant,
+            "issued_at": cert.issued_at,
+            "valid_until": cert.valid_until,
+            "issuer": cert.issuer,
+            "amplitude_proof": cert.amplitude_proof,
+            "holomisha_certainty": cert.holomisha_certainty,
+            "energy_report": cert.energy_report,
+            "checks_passed": cert.checks_passed,
+            "checks_total": cert.checks_total,
+        }
+        expected = hashlib.sha256(
+            json.dumps(body, sort_keys=True, ensure_ascii=True).encode()
+        ).hexdigest()
+        assert cert.immutable_hash == expected
+
+    def test_certificate_includes_eu_ai_act_standards(self):
+        from api.utils.eu_ai_act import issue_certificate
+        a = self._get_compliant_assessment()
+        cert = issue_certificate(a, "proof", 0.999)
+        assert "EU_AI_ACT_2026_ART_9" in cert.compliance_standards
+        assert "EU_AI_ACT_2026_ART_13" in cert.compliance_standards
+
+    def test_certificate_includes_fips203(self):
+        from api.utils.eu_ai_act import issue_certificate
+        a = self._get_compliant_assessment()
+        cert = issue_certificate(a, "proof", 0.999)
+        assert "FIPS_203_KYBER_READY" in cert.compliance_standards
+
+    def test_certificate_energy_report_present(self):
+        from api.utils.eu_ai_act import issue_certificate
+        a = self._get_compliant_assessment()
+        cert = issue_certificate(a, "proof", 0.999, energy_kwh=0.0001)
+        assert cert.energy_report["cryogenic_required"] is False
+        assert cert.energy_report["savings_vs_classical_percent"] == 99.99
+        assert "O(1)" in cert.energy_report["algorithm_complexity"]
+
+    def test_raises_for_non_compliant_system(self):
+        from api.utils.eu_ai_act import assess_article9, issue_certificate
+        a = assess_article9(
+            "bad-001", "finance",
+            system_params={"has_logging": False, "test_count": 0, "energy_kwh": 10.0}
+        )
+        if not a.compliant:
+            with pytest.raises(ValueError, match="not compliant"):
+                issue_certificate(a, "proof", 0.5)
+
+    def test_valid_until_is_one_year_after_issued(self):
+        from api.utils.eu_ai_act import issue_certificate
+        from datetime import datetime, timezone
+        a = self._get_compliant_assessment()
+        cert = issue_certificate(a, "proof", 0.999)
+        issued = datetime.fromisoformat(cert.issued_at)
+        valid = datetime.fromisoformat(cert.valid_until)
+        assert valid.year == issued.year + 1
+
+
+class TestFormatComplianceReport:
+    def test_report_has_required_keys(self):
+        from api.utils.eu_ai_act import assess_article9, format_compliance_report
+        a = assess_article9("rep-001", "government")
+        report = format_compliance_report(a)
+        for key in ("system_id", "domain", "risk_level", "overall_score",
+                    "compliant", "checks", "known_risks", "summary"):
+            assert key in report, f"Missing key: {key}"
+
+    def test_report_summary_math(self):
+        from api.utils.eu_ai_act import assess_article9, format_compliance_report
+        a = assess_article9("rep-002", "finance")
+        report = format_compliance_report(a)
+        s = report["summary"]
+        assert s["passed"] + s["failed"] == s["total"]
+        assert s["total"] == len(a.checks)
+
+    def test_report_serializable_to_json(self):
+        from api.utils.eu_ai_act import assess_article9, format_compliance_report
+        a = assess_article9("rep-003", "pharma")
+        report = format_compliance_report(a)
+        serialized = json.dumps(report)
+        assert len(serialized) > 100
+
+
+# ── API endpoint tests ─────────────────────────────────────────────────────────
+
+class TestComplianceEndpoints:
+    def test_list_standards(self, client):
+        r = client.get("/api/v1/compliance/standards")
+        assert r.status_code == 200
+        body = r.json()
+        assert "standards" in body
+        assert len(body["standards"]) >= 4
+        ids = [s["id"] for s in body["standards"]]
+        assert "EU_AI_ACT_2026_ART_9" in ids
+
+    def test_list_domains(self, client):
+        r = client.get("/api/v1/compliance/domains")
+        assert r.status_code == 200
+        body = r.json()
+        assert "domains" in body
+        assert len(body["domains"]) >= 7
+
+    def test_assess_finance(self, client):
+        r = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "test-finance-001",
+            "domain": "finance",
+            "qubits": 512,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["risk_level"] == "high"
+        assert body["compliant"] is True
+        assert body["overall_score"] >= 0.9
+        assert "assessment_id" in body
+
+    def test_assess_defense(self, client):
+        r = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "test-defense-001",
+            "domain": "defense",
+            "qubits": 1023,
+            "has_human_oversight": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["risk_level"] == "high"
+
+    def test_assess_logistics(self, client):
+        r = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "test-logistics-001",
+            "domain": "logistics",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["risk_level"] == "limited"
+
+    def test_assess_invalid_domain_rejected(self, client):
+        r = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "bad-001",
+            "domain": "invalid_domain_xyz",
+        })
+        assert r.status_code == 422
+
+    def test_assess_empty_system_id_rejected(self, client):
+        r = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "",
+            "domain": "finance",
+        })
+        assert r.status_code == 422
+
+    def test_report_after_assess(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "report-test-001",
+            "domain": "government",
+        })
+        assert r1.status_code == 200
+        assessment_id = r1.json()["assessment_id"]
+
+        r2 = client.get(f"/api/v1/compliance/article9/report/{assessment_id}")
+        assert r2.status_code == 200
+        body = r2.json()
+        assert "checks" in body
+        assert len(body["checks"]) >= 12
+        assert "known_risks" in body
+
+    def test_report_unknown_id_returns_404(self, client):
+        r = client.get("/api/v1/compliance/article9/report/nonexistent-id-xyz")
+        assert r.status_code == 404
+
+    def test_full_pipeline_assess_then_certify(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "cert-pipeline-001",
+            "domain": "finance",
+            "qubits": 512,
+            "has_logging": True,
+            "has_human_oversight": True,
+        })
+        assert r1.status_code == 200
+        body1 = r1.json()
+        assert body1["compliant"] is True
+        assessment_id = body1["assessment_id"]
+
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "cert-pipeline-001",
+            "assessment_id": assessment_id,
+        })
+        assert r2.status_code == 200
+        cert = r2.json()
+        assert cert["certificate_id"] is not None
+        assert len(cert["immutable_hash"]) == 64
+        assert "EU_AI_ACT_2026_ART_9" in cert["compliance_standards"]
+        assert cert["energy_kwh"] < 1.0
+        assert cert["co2_kg"] < 1.0
+
+    def test_certify_system_id_mismatch_rejected(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "real-system",
+            "domain": "finance",
+        })
+        assessment_id = r1.json()["assessment_id"]
+
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "wrong-system",
+            "assessment_id": assessment_id,
+        })
+        assert r2.status_code == 422
+
+    def test_certify_unknown_assessment_returns_404(self, client):
+        r = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "any",
+            "assessment_id": "nonexistent-xyz",
+        })
+        assert r.status_code == 404
+
+    def test_certificate_has_energy_disclosure(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "energy-cert-001",
+            "domain": "pharma",
+        })
+        aid = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "energy-cert-001",
+            "assessment_id": aid,
+        })
+        cert = r2.json()
+        assert cert["co2_kg"] >= 0.0
+        assert cert["energy_kwh"] >= 0.0
+
+    def test_all_domains_can_be_assessed(self, client):
+        from api.utils.eu_ai_act import AISystemDomain
+        for domain in AISystemDomain:
+            r = client.post("/api/v1/compliance/article9/assess", json={
+                "system_id": f"domain-test-{domain.value}",
+                "domain": domain.value,
+            })
+            assert r.status_code == 200, f"Domain {domain.value} failed: {r.text}"

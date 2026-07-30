@@ -1,0 +1,92 @@
+{
+  "audit_date": "2026-04-20T00:56:16.539925",
+  "duration_seconds": 1.077735,
+  "summary": {
+    "critical": 0,
+    "high": 2,
+    "medium": 1,
+    "low": 0,
+    "passed": 11
+  },
+  "results": {
+    "critical": [],
+    "high": [
+      {
+        "check": "Dependency Vulnerabilities",
+        "status": "FAIL",
+        "message": "Vulnerabilities found: "
+      },
+      {
+        "check": "Authentication Security",
+        "status": "FAIL",
+        "message": "Missing bcrypt or JWT"
+      }
+    ],
+    "medium": [
+      {
+        "check": "Logging Security",
+        "status": "WARN",
+        "message": "Found logging in 3 files - review for sensitive data"
+      }
+    ],
+    "low": [],
+    "info": [],
+    "passed": [
+      {
+        "check": "Secret Exposure",
+        "status": "PASS",
+        "message": "No exposed secrets detected"
+      },
+      {
+        "check": "Security Headers",
+        "status": "PASS",
+        "message": "All required headers present"
+      },
+      {
+        "check": "CORS Configuration",
+        "status": "PASS",
+        "message": "CORS properly configured"
+      },
+      {
+        "check": "CSRF Protection",
+        "status": "PASS",
+        "message": "CSRF protection middleware exists"
+      },
+      {
+        "check": "Rate Limiting",
+        "status": "PASS",
+        "message": "Rate limiting middleware exists"
+      },
+      {
+        "check": "SSL Configuration",
+        "status": "PASS",
+        "message": "SSL/TLS properly configured"
+      },
+      {
+        "check": "Database Security",
+        "status": "PASS",
+        "message": "RLS policies implemented"
+      },
+      {
+        "check": "File Permissions",
+        "status": "PASS",
+        "message": "File permissions properly set"
+      },
+      {
+        "check": "Docker Security",
+        "status": "PASS",
+        "message": "Docker security best practices followed"
+      },
+      {
+        "check": "Input Validation",
+        "status": "PASS",
+        "message": "Pydantic validation in 18 files"
+      },
+      {
+        "check": "Authorization Controls",
+        "status": "PASS",
+        "message": "License checker middleware exists"
+      }
+    ]
+  }
+}

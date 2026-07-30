@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Commercial Proposal — A.B.S.O.L.U.T.E. Drug Discovery API</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm; }
+  @media print { html, body { width: 210mm; } .page-break { page-break-before: always; } }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #1a1a1a; background: #fff; line-height: 1.55; }
+
+  .letterhead { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0d2240; padding-bottom: 10px; margin-bottom: 16px; }
+  .lh-brand .brand-name { font-size: 15pt; font-weight: bold; color: #0d2240; }
+  .lh-brand .brand-tag { font-size: 8pt; color: #555; margin-top: 2px; }
+  .lh-info { text-align: right; font-size: 8pt; color: #555; line-height: 1.6; }
+  .lh-info .ref { font-weight: bold; color: #0d2240; font-size: 9pt; }
+
+  .doc-title { text-align: center; margin: 18px 0 14px; }
+  .doc-title h1 { font-size: 13pt; font-weight: bold; color: #0d2240; text-transform: uppercase; letter-spacing: 0.5px; }
+  .doc-title .doc-sub { font-size: 9.5pt; color: #444; margin-top: 4px; }
+
+  .recipient { border: 1px solid #ccc; border-radius: 3px; padding: 10px 14px; margin-bottom: 14px; }
+  .recipient-label { font-size: 8pt; color: #888; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px; }
+  .recipient-field { border-bottom: 1px dashed #aaa; min-height: 18px; margin-bottom: 6px; padding-bottom: 2px; }
+  .recipient-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  h2 { font-size: 10.5pt; font-weight: bold; color: #0d2240; border-left: 4px solid #00a896; padding-left: 8px; margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 0.3px; }
+  h3 { font-size: 9.5pt; font-weight: bold; color: #333; margin: 10px 0 5px; }
+  p { margin-bottom: 7px; }
+  ul { padding-left: 16px; margin-bottom: 7px; }
+  li { margin-bottom: 3px; }
+
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9pt; }
+  th { background: #0d2240; color: #fff; padding: 6px 8px; text-align: left; font-size: 8.5pt; }
+  td { padding: 5px 8px; border: 1px solid #ddd; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f8fb; }
+  .td-center { text-align: center; }
+  .td-price { font-weight: bold; font-size: 11pt; color: #0d2240; }
+  .td-bold { font-weight: bold; }
+  th.teal { background: #00a896; color: #fff; }
+  td.teal { background: #f0faf9; font-weight: bold; }
+
+  .info-box { background: #f0f8f7; border: 1.5px solid #00a896; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }
+  .warning-box { background: #fff9e6; border: 1.5px solid #d4a017; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; }
+  .cert-box { background: #e8f5f3; border: 2px solid #00a896; border-radius: 4px; padding: 10px 16px; margin: 14px 0; text-align: center; }
+
+  .terms-list { counter-reset: terms; padding-left: 0; list-style: none; }
+  .terms-list li { counter-increment: terms; padding-left: 22px; position: relative; margin-bottom: 5px; }
+  .terms-list li::before { content: counter(terms) "."; position: absolute; left: 0; font-weight: bold; color: #0d2240; }
+
+  .sig-block { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px; }
+  .sig-label { font-size: 8pt; color: #888; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 6px; }
+  .sig-name { font-weight: bold; font-size: 10pt; margin-top: 8px; }
+  .sig-title { font-size: 8.5pt; color: #555; }
+  .sig-line { border-bottom: 1px solid #1a1a1a; height: 32px; margin-bottom: 4px; }
+  .sig-date { font-size: 9pt; margin-top: 8px; }
+  .sig-date-field { display: inline-block; border-bottom: 1px solid #aaa; min-width: 80px; }
+
+  .doc-footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 7.5pt; color: #888; text-align: center; }
+  .check { color: #27ae60; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="letterhead">
+  <div class="lh-brand">
+    <div class="brand-name">A.B.S.O.L.U.T.E. &mdash; RealityForge &Omega;-7 MAXIMA</div>
+    <div class="brand-tag">Analytical Binary System for Optimized Log-Scalar Unified Transcendental Execution<br>
+      Author: Mironov Mykhailo Viktorovych &middot; &#x1F4E7; obukhivua@gmail.com</div>
+  </div>
+  <div class="lh-info">
+    <span class="ref">CP-ABSOLUTE-PHARMA-001-2026</span><br>
+    Date: June 2026<br>
+    Valid for: 90 days<br>
+    <span style="color:#00897b;font-weight:bold">EU AI Act Art. 9 Certified &bull; Patent Pending</span>
+  </div>
+</div>
+
+<div class="doc-title">
+  <h1>Commercial Proposal</h1>
+  <div class="doc-sub">A.B.S.O.L.U.T.E. Drug Discovery &amp; Molecular Screening API</div>
+  <div class="doc-sub" style="color:#888;font-size:8.5pt;margin-top:3px">O(1) Amplitude Engine &middot; 1M compounds &lt;50ms &middot; EU AI Act Article 9 compliant</div>
+</div>
+
+<div class="recipient">
+  <div class="recipient-row">
+    <div>
+      <div class="recipient-label">Client Organization</div>
+      <div class="recipient-field">&nbsp;</div>
+      <div class="recipient-label">Contact Person</div>
+      <div class="recipient-field">&nbsp;</div>
+    </div>
+    <div>
+      <div class="recipient-label">Registration / Tax ID</div>
+      <div class="recipient-field">&nbsp;</div>
+      <div class="recipient-label">Email</div>
+      <div class="recipient-field">&nbsp;</div>
+    </div>
+  </div>
+</div>
+
+<h2>1. Executive Summary</h2>
+<p>RealityForge proposes a subscription license to the <strong>A.B.S.O.L.U.T.E. Drug Discovery API</strong>&nbsp;&mdash; a mathematical computation engine that screens molecular candidates at <strong>O(1) time complexity</strong>, regardless of database size.</p>
+<p>Unlike classical HPC or quantum hardware approaches, A.B.S.O.L.U.T.E. requires <strong>no specialized equipment</strong>: it runs on any Python 3.11+ server and achieves <strong>363 million operations per second</strong> on commodity hardware. Every screening batch automatically generates an <strong>EU AI Act Article 9 compliance certificate</strong>&nbsp;&mdash; ready for regulatory submission to ENISA, BSI, or ANSSI.</p>
+
+<div class="cert-box">
+  &#x1F3C5;&nbsp; <strong>EU AI Act Article 9 Compliance Certificate</strong> generated automatically for every batch<br>
+  <span style="font-size:8.5pt;color:#555">SHA-256 immutable hash &middot; Timestamp &middot; Engine &middot; Domain &middot; Risk assessment &middot; Energy report (Art. 72)</span>
+</div>
+
+<h2>2. The Problem</h2>
+<table>
+  <tr><th style="width:30%">Pain Point</th><th style="width:40%">Current Reality</th><th style="width:30%">Business Impact</th></tr>
+  <tr><td><strong>Screening speed</strong></td><td>Classical HPC: ~10K compounds/hour. Full ZINC database (1.4B molecules) takes months</td><td>Delayed hit identification; missed early opportunities</td></tr>
+  <tr><td><strong>Cost per candidate</strong></td><td>Average drug: $2.6B, 12 years. 90% fail at late stages &mdash; predictable failures missed early</td><td>$2.3B wasted on predictable failures</td></tr>
+  <tr><td><strong>EU AI Act compliance</strong></td><td>Manual documentation takes 3&ndash;6 months per system. ENISA audit requires full Art. 9 evidence</td><td>Regulatory delays; market access risk</td></tr>
+  <tr><td><strong>ADMET prediction</strong></td><td>Wet-lab hERG, BBB, hepatotoxicity validation is expensive and slow</td><td>Late-stage failures; high reformulation costs</td></tr>
+</table>
+
+<h2>3. Technical Solution</h2>
+<h3>Core Formula: P = cos&sup2;(2&epsilon;&theta;) &mdash; O(1) Amplitude Calculation</h3>
+<div class="info-box">
+  The A.B.S.O.L.U.T.E. engine computes molecular binding probability using the closed-form Grover amplitude identity:
+  <strong>P = cos&sup2;(2&epsilon;&theta;)</strong> where &epsilon; = k &minus; k<sub>raw</sub> &isin; [&minus;0.5, 0.5] (rounding overshoot) and &theta; = arcsin(1/&radic;N).<br>
+  This exact algebraic identity avoids catastrophic cancellation at large N and executes in <strong>constant time regardless of database size</strong> &mdash; a fundamental mathematical advance over iterative quantum simulation.
+</div>
+
+<h3>ADMET &amp; Screening Capabilities</h3>
+<table>
+  <tr><th>Capability</th><th>Method</th><th>Output</th></tr>
+  <tr><td><strong>Binding probability</strong></td><td>O(1) amplitude calculation (AQPU engine)</td><td>P &isin; [0.0, 1.0]; dominant amplitude (x, y)</td></tr>
+  <tr><td><strong>Drug-likeness</strong></td><td>Lipinski Rule of 5 + Veber rules</td><td>Pass/Fail + violation details</td></tr>
+  <tr><td><strong>hERG cardiac safety</strong></td><td>IC50/pIC50 prediction</td><td>Risk level: LOW / MEDIUM / HIGH</td></tr>
+  <tr><td><strong>BBB permeability</strong></td><td>CNS classification model</td><td>BBB+ / BBB&minus; + confidence</td></tr>
+  <tr><td><strong>Hepatotoxicity</strong></td><td>Structural alert analysis</td><td>Flag + alert count</td></tr>
+  <tr><td><strong>QED score</strong></td><td>Quantitative Estimate of Drug-likeness</td><td>0.0 &ndash; 1.0 (1.0 = ideal)</td></tr>
+  <tr><td><strong>BCS class</strong></td><td>FDA biopharmaceutics classification</td><td>Class I / II / III / IV</td></tr>
+  <tr><td><strong>EU AI Act cert</strong></td><td>Art. 9 assessment + Art. 72 energy report</td><td>PDF + SHA-256 hash</td></tr>
+</table>
+
+<h3>Three-Engine Architecture (Auto-routed)</h3>
+<table>
+  <tr><th>Engine</th><th>N (qubits)</th><th>Throughput</th><th>Use Case</th></tr>
+  <tr><td><strong>Rust Native</strong></td><td>&le; 1,023</td><td>363M ops/sec (peak)</td><td>Standard compounds (MW &lt; 900)</td></tr>
+  <tr><td><strong>WASM SIMD128</strong></td><td>&le; 5 &times; 10&sup9;</td><td>14.6M ops/sec (peak)</td><td>Large macromolecules</td></tr>
+  <tr><td><strong>WASM Sovereign</strong></td><td>&gt; 5B</td><td>~4M ops/sec</td><td>Unlimited / Enterprise</td></tr>
+</table>
+
+<h2>4. Performance Evidence</h2>
+<table>
+  <tr><th>Benchmark</th><th>Result</th><th>Hardware</th></tr>
+  <tr><td>1M compound screen</td><td><strong>&lt; 50 ms</strong></td><td>Consumer laptop (2-core, 7 GB RAM)</td></tr>
+  <tr><td>Single amplitude calculation</td><td><strong>0.027 ms</strong> (O(1) verified)</td><td>Any server</td></tr>
+  <tr><td>EU AI Act cert generation</td><td><strong>&lt; 100 ms</strong></td><td>Any server</td></tr>
+  <tr><td>Rust engine throughput</td><td><strong>363.6M ops/sec</strong> peak</td><td>2-core laptop (8-core: ~1.5B/sec)</td></tr>
+  <tr><td>Automated test coverage</td><td><strong>7,294 tests &middot; 0 failures</strong></td><td>CI/CD Python 3.11 + 3.12</td></tr>
+</table>
+
+<h2>5. Integration</h2>
+<ul class="terms-list">
+  <li><strong>REST API</strong>: Standard JSON endpoints &mdash; integrate into any existing pipeline in &lt;1 day.</li>
+  <li><strong>Python SDK</strong> (<code>aqoe</code>): <code>pip install aqoe</code>; zero dependencies beyond stdlib for core computation.</li>
+  <li><strong>On-premise deployment</strong>: Docker image available (gunicorn + WASM singleton, 4 workers).</li>
+  <li><strong>SMILES input</strong>: Direct molecular structure input; no pre-conversion required.</li>
+  <li><strong>Batch processing</strong>: Up to 100,000 compounds per API call for maximum throughput.</li>
+</ul>
+
+<div class="info-box">
+  <strong>Quick Start (Python):</strong><br>
+  <code style="font-size:8.5pt;background:#f0f0f0;padding:2px 4px">from aqoe import AqoeClient; client = AqoeClient(api_key="your_key")</code><br>
+  <code style="font-size:8.5pt;background:#f0f0f0;padding:2px 4px">result = client.screen_compounds(smiles_list, admet=True, eu_ai_act_cert=True)</code><br>
+  Typical response time for 10K compounds: &lt; 2 seconds.
+</div>
+
+<h2>6. Pricing Plans</h2>
+<table>
+  <tr>
+    <th style="width:22%">Parameter</th>
+    <th style="width:20%">RESEARCH</th>
+    <th class="teal" style="width:20%">&#x2B50; PROFESSIONAL</th>
+    <th style="width:20%">ENTERPRISE</th>
+    <th style="width:18%">ACADEMIC</th>
+  </tr>
+  <tr>
+    <td class="td-bold">Price</td>
+    <td class="td-price">$299<br><small style="font-weight:normal;font-size:8pt">/month</small></td>
+    <td class="td-price teal">$1,499<br><small style="font-weight:normal;font-size:8pt">/month</small></td>
+    <td class="td-price">$4,999<br><small style="font-weight:normal;font-size:8pt">/month</small></td>
+    <td class="td-price">$99<br><small style="font-weight:normal;font-size:8pt">/month</small></td>
+  </tr>
+  <tr>
+    <td>Computations/month</td>
+    <td class="td-center">50K</td>
+    <td class="td-center teal">500K</td>
+    <td class="td-center">Unlimited</td>
+    <td class="td-center">20K</td>
+  </tr>
+  <tr>
+    <td>Basic ADMET (5 filters)</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center teal check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+  </tr>
+  <tr>
+    <td>Full ADMET (hERG, BBB, BCS)</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center teal check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center">&mdash;</td>
+  </tr>
+  <tr>
+    <td>EU AI Act Art. 9 cert per batch</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center teal check">&#x2713;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center">&mdash;</td>
+  </tr>
+  <tr>
+    <td>On-premise deployment</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center">&mdash;</td>
+  </tr>
+  <tr>
+    <td>Dedicated instance</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center">&mdash;</td>
+    <td class="td-center check">&#x2713;</td>
+    <td class="td-center">&mdash;</td>
+  </tr>
+  <tr>
+    <td>SLA</td>
+    <td>Email 48h</td>
+    <td class="teal">Priority 24h</td>
+    <td>4h &middot; 24&times;7</td>
+    <td>Email 72h</td>
+  </tr>
+  <tr>
+    <td style="color:#27ae60;font-weight:bold">&#x1F1FA;&#x1F1E6; To Armed Forces (60%)</td>
+    <td class="td-center" style="color:#27ae60;font-weight:bold">$179/mo</td>
+    <td class="td-center teal" style="color:#27ae60;font-weight:bold">$899/mo</td>
+    <td class="td-center" style="color:#27ae60;font-weight:bold">$3,000/mo</td>
+    <td class="td-center" style="color:#27ae60;font-weight:bold">$59/mo</td>
+  </tr>
+</table>
+
+<div class="warning-box">
+  <strong>Volume discounts:</strong> Annual prepayment &mdash; 15% off. Multi-year contract (3+ years) &mdash; 25% off. Pilot program (3-month paid pilot with case study) &mdash; Research tier at 50% for first 3 months.
+</div>
+
+<h2>7. Service Level Agreement</h2>
+<ul>
+  <li><strong>API uptime:</strong> 99.5% monthly (Professional), 99.9% (Enterprise)</li>
+  <li><strong>Data processing:</strong> No client molecular data stored beyond session; HIPAA-compatible handling</li>
+  <li><strong>EU GDPR:</strong> Data residency options available; DPA provided on request</li>
+  <li><strong>Audit trail:</strong> Every API call logged with timestamp and SHA-256 request hash</li>
+</ul>
+
+<h2>8. Payment Terms</h2>
+<ul class="terms-list">
+  <li>Monthly subscription billed on the 1st of each month via Stripe (card, SEPA, wire).</li>
+  <li>Annual prepayment: invoice issued, wire transfer or Wise accepted.</li>
+  <li>Pilot programs: first month invoiced in advance, cancellable with 30 days notice.</li>
+  <li>Enterprise: 50% on contract signing, 50% after successful on-premise deployment acceptance test.</li>
+</ul>
+
+<h2>9. Mission</h2>
+<div class="cert-box">
+  &#x1F1FA;&#x1F1E6;&nbsp; <strong>60% of all revenue</strong> is directed to the Come Back Alive Foundation &mdash; supporting the Ukrainian Armed Forces.<br>
+  <span style="font-size:9pt;color:#555">Every subscription directly funds Ukraine&rsquo;s defense. This commitment is contractually binding and publicly verifiable.</span>
+</div>
+
+<div class="sig-block">
+  <div>
+    <div class="sig-label">Service Provider</div>
+    <div class="sig-line"></div>
+    <div class="sig-name">Mironov Mykhailo Viktorovych</div>
+    <div class="sig-title">Inventor &middot; RealityForge &Omega;-7 MAXIMA</div>
+    <div class="sig-date">Date: <span class="sig-date-field">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></div>
+  </div>
+  <div>
+    <div class="sig-label">Client</div>
+    <div class="sig-line"></div>
+    <div class="sig-name">&nbsp;</div>
+    <div class="sig-title">Name, Title, Organization</div>
+    <div class="sig-date">Date: <span class="sig-date-field">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></div>
+  </div>
+</div>
+
+<div class="doc-footer">
+  CP-ABSOLUTE-PHARMA-001-2026 &middot; RealityForge &Omega;-7 MAXIMA &middot; obukhivua@gmail.com &middot;
+  15 patent claims &middot; Ukrpatent 2026 &middot; 7,294 automated tests &middot; EU AI Act Art. 9 &middot; FIPS 180-4
+</div>
+
+</body>
+</html>

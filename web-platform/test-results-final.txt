@@ -1,0 +1,270 @@
+
+> web-platform@0.1.0 test
+> jest
+
+  console.error
+    Profile fetch error: Error: Backend unavailable
+        at E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:84:27
+        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:305:39
+        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:312:13
+        at mockConstructor (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:102:19)
+        at GET (E:\A.B.S.O.L.U.T.E\web-platform\app\api\settings\profile\route.ts:17:32)
+        at processTicksAndRejections (node:internal/process/task_queues:103:5)
+        at Object.<anonymous> (E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:89:30)
+
+    [0m [90m 49 |[39m         } [36mas[39m [33mApiResponse[39m[33m<[39m[33mUserProfile[39m[33m>[39m)[33m;[39m
+     [90m 50 |[39m     } [36mcatch[39m (error) {
+    [31m[1m>[22m[39m[90m 51 |[39m         console[33m.[39merror([32m'Profile fetch error:'[39m[33m,[39m error)[33m;[39m
+     [90m    |[39m                 [31m[1m^[22m[39m
+     [90m 52 |[39m         [36mreturn[39m [33mNextResponse[39m[33m.[39mjson(
+     [90m 53 |[39m             {
+     [90m 54 |[39m                 success[33m:[39m [36mfalse[39m[33m,[39m[0m
+
+      at GET (app/api/settings/profile/route.ts:51:17)
+      at Object.<anonymous> (tests/unit/api/settings-profile.test.ts:89:30)
+
+FAIL tests/unit/api/settings-preferences.test.ts
+  Preferences Settings API
+    GET /api/settings/preferences
+      тИЪ should return default preferences when none are set (33 ms)
+      тИЪ should return 401 when not authenticated (7 ms)
+      тИЪ should isolate preferences per user (10 ms)
+    PUT /api/settings/preferences
+      тИЪ should update theme preference to dark (4 ms)
+      тИЪ should update language preference to uk (3 ms)
+      тИЪ should perform partial update preserving other fields (4 ms)
+      тИЪ should return 401 when not authenticated (3 ms)
+      тИЪ should return 400 when updating with invalid theme (4 ms)
+      тИЪ should return 400 when updating with invalid language (7 ms)
+      тИЪ should return 400 when updating with invalid date format (3 ms)
+      тИЪ should allow all valid theme values (4 ms)
+      ├Ч should allow all valid language values (14 ms)
+      тИЪ should allow all valid date format values (3 ms)
+      тИЪ should update boolean notification preferences (2 ms)
+      тИЪ should handle multiple sequential updates (3 ms)
+
+  тЧП Preferences Settings API тА║ PUT /api/settings/preferences тА║ should allow all valid language values
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 400
+
+      217 |
+      218 |                 const response = await PUT(request as any);
+    > 219 |                 expect(response.status).toBe(200);
+          |                                         ^
+      220 |             }
+      221 |         });
+      222 |
+
+      at Object.<anonymous> (tests/unit/api/settings-preferences.test.ts:219:41)
+
+  console.error
+    Profile update error: Error: Backend error
+        at E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:284:27
+        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:305:39
+        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:312:13
+        at mockConstructor (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:102:19)
+        at PUT (E:\A.B.S.O.L.U.T.E\web-platform\app\api\settings\profile\route.ts:84:32)
+        at processTicksAndRejections (node:internal/process/task_queues:103:5)
+        at Object.<anonymous> (E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:293:30)
+
+    [0m [90m 116 |[39m         } [36mas[39m [33mApiResponse[39m[33m<[39m[33mUserProfile[39m[33m>[39m)[33m;[39m
+     [90m 117 |[39m     } [36mcatch[39m (error) {
+    [31m[1m>[22m[39m[90m 118 |[39m         console[33m.[39merror([32m'Profile update error:'[39m[33m,[39m error)[33m;[39m
+     [90m     |[39m                 [31m[1m^[22m[39m
+     [90m 119 |[39m         [36mreturn[39m [33mNextResponse[39m[33m.[39mjson(
+     [90m 120 |[39m             {
+     [90m 121 |[39m                 success[33m:[39m [36mfalse[39m[33m,[39m[0m
+
+      at PUT (app/api/settings/profile/route.ts:118:17)
+      at Object.<anonymous> (tests/unit/api/settings-profile.test.ts:293:30)
+
+PASS tests/unit/api/settings-profile.test.ts
+  Profile Settings API
+    GET /api/settings/profile
+      тИЪ should return user profile when authenticated (29 ms)
+      тИЪ should return 401 when not authenticated (13 ms)
+      тИЪ should return 500 when backend fetch fails (201 ms)
+      тИЪ should return error when backend returns 404 (4 ms)
+      тИЪ should handle missing optional fields gracefully (4 ms)
+    PUT /api/settings/profile
+      тИЪ should update profile with valid data (16 ms)
+      тИЪ should return 401 when not authenticated (8 ms)
+      тИЪ should return 400 when no fields are provided (3 ms)
+      тИЪ should return 400 when all fields are empty strings (3 ms)
+      тИЪ should update only full_name when only full_name is provided (8 ms)
+      тИЪ should return 500 when backend update fails (30 ms)
+      тИЪ should handle backend validation errors (3 ms)
+      тИЪ should preserve authorization header when forwarding to backend (3 ms)
+
+FAIL tests/unit/api/admin-settings.test.ts
+  Admin Settings API
+    GET /api/admin/settings
+      ├Ч should return system settings when admin is authenticated (25 ms)
+      тИЪ should return 401 when not authenticated (6 ms)
+      тИЪ should return 403 when non-admin user tries to access (5 ms)
+      тИЪ should include database stats in response (7 ms)
+      ├Ч should return consistent system settings structure (14 ms)
+    PUT /api/admin/settings
+      тИЪ should update API rate limit setting (4 ms)
+      тИЪ should return 401 when not authenticated (3 ms)
+      тИЪ should return 403 when non-admin user tries to update (4 ms)
+      тИЪ should prevent enabling debug mode in production (3 ms)
+      тИЪ should allow debug mode in development (4 ms)
+      тИЪ should update multiple settings at once (5 ms)
+      тИЪ should perform partial update preserving other settings (15 ms)
+      тИЪ should update maintenance mode and log warning (5 ms)
+      тИЪ should update license validation setting (5 ms)
+      тИЪ should update Redis enabled setting (3 ms)
+      тИЪ should update allowed origins (3 ms)
+      ├Ч should handle environment variable correctly (5 ms)
+      тИЪ should handle backend sync failure gracefully (6 ms)
+    Admin Settings - Edge Cases
+      ├Ч should handle null role in admin check (4 ms)
+      ├Ч should persist settings across multiple GET requests (4 ms)
+      тИЪ should update max_file_upload_mb setting (3 ms)
+      тИЪ should update default_qubits setting (3 ms)
+
+  тЧП Admin Settings API тА║ GET /api/admin/settings тА║ should return system settings when admin is authenticated
+
+    expect(received).toBeDefined()
+
+    Received: undefined
+
+      35 |             expect(json.success).toBe(true);
+      36 |             expect(json.data).toBeDefined();
+    > 37 |             expect(json.data.environment).toBeDefined();
+         |                                           ^
+      38 |             expect(json.data.api_rate_limit).toBeDefined();
+      39 |             expect(json.data.maintenance_mode).toBeDefined();
+      40 |         });
+
+      at Object.<anonymous> (tests/unit/api/admin-settings.test.ts:37:43)
+
+  тЧП Admin Settings API тА║ GET /api/admin/settings тА║ should return consistent system settings structure
+
+    expect(received).toHaveProperty(path)
+
+    Expected path: "environment"
+    Received path: []
+
+    Received value: {"database_stats": {"database_size_mb": 0, "last_backup": "2026-05-06T21:13:08.124Z", "total_jobs": 0, "total_licenses": 0, "total_subscriptions": 0, "total_users": 0}, "settings": {"allowed_origins": "http://localhost:3000", "api_rate_limit": "100 req/min", "debug_mode": false, "default_qubits": 2048, "environment": "test", "license_validation_enabled": true, "maintenance_mode": false, "max_batch_size": 1000, "max_file_upload_mb": 10, "redis_enabled": true, "session_timeout_minutes": 30}, "timestamp": "2026-05-06T21:13:08.231Z"}
+
+      88 |
+      89 |             // Verify all expected fields exist
+    > 90 |             expect(settings).toHaveProperty('environment');
+         |                              ^
+      91 |             expect(settings).toHaveProperty('api_rate_limit');
+      92 |             expect(settings).toHaveProperty('max_batch_size');
+      93 |             expect(settings).toHaveProperty('default_qubits');
+
+      at Object.<anonymous> (tests/unit/api/admin-settings.test.ts:90:30)
+
+  тЧП Admin Settings API тА║ PUT /api/admin/settings тА║ should handle environment variable correctly
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "staging"
+    Received: undefined
+
+      306 |
+      307 |             const json = await getResponseJson(response);
+    > 308 |             expect(json.data.environment).toBe('staging');
+          |                                           ^
+      309 |
+      310 |             process.env.NODE_ENV = originalEnv;
+      311 |         });
+
+      at Object.<anonymous> (tests/unit/api/admin-settings.test.ts:308:43)
+
+  тЧП Admin Settings API тА║ Admin Settings - Edge Cases тА║ should handle null role in admin check
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 403
+    Received: 200
+
+      350 |             const response = await GET(request as any);
+      351 |
+    > 352 |             expect(response.status).toBe(403);
+          |                                     ^
+      353 |         });
+      354 |
+      355 |         it('should persist settings across multiple GET requests', async () => {
+
+      at Object.<anonymous> (tests/unit/api/admin-settings.test.ts:352:37)
+
+  тЧП Admin Settings API тА║ Admin Settings - Edge Cases тА║ should persist settings across multiple GET requests
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "500/minute"
+    Received: undefined
+
+      368 |             const json2 = await getResponseJson(response2);
+      369 |
+    > 370 |             expect(json1.data.api_rate_limit).toBe('500/minute');
+          |                                               ^
+      371 |             expect(json2.data.api_rate_limit).toBe('500/minute');
+      372 |         });
+      373 |
+
+      at Object.<anonymous> (tests/unit/api/admin-settings.test.ts:370:47)
+
+  console.error
+    Auth verification failed: Error: Network error
+        at Object.<anonymous> (E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\auth.test.ts:89:56)
+        at Promise.finally.completed (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1557:28)
+        at new Promise (<anonymous>)
+        at callAsyncCircusFn (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1497:10)
+        at _callCircusTest (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1007:40)
+        at processTicksAndRejections (node:internal/process/task_queues:103:5)
+        at _runTest (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:947:3)
+        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:849:7
+        at _runTestsForDescribeBlock (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:862:11)
+        at _runTestsForDescribeBlock (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:857:11)
+        at _runTestsForDescribeBlock (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:857:11)
+        at run (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:761:3)
+        at runAndTransformResultsToJestFormat (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1918:21)
+        at jestAdapter (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\runner.js:101:19)
+        at runTestInternal (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:275:16)
+        at runTest (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:343:7)
+        at Object.worker (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:497:12)
+
+    [0m [90m 52 |[39m         }[33m;[39m
+     [90m 53 |[39m     } [36mcatch[39m (error) {
+    [31m[1m>[22m[39m[90m 54 |[39m         console[33m.[39merror([32m'Auth verification failed:'[39m[33m,[39m error)[33m;[39m
+     [90m    |[39m                 [31m[1m^[22m[39m
+     [90m 55 |[39m         [36mreturn[39m [36mnull[39m[33m;[39m
+     [90m 56 |[39m     }
+     [90m 57 |[39m }[0m
+
+      at verifyAuth (lib/api/auth.ts:54:17)
+      at Object.<anonymous> (tests/unit/api/auth.test.ts:92:28)
+
+PASS tests/unit/api/auth.test.ts
+  Authentication Middleware
+    verifyAuth
+      тИЪ should return user data when valid token is provided in Authorization header (7 ms)
+      тИЪ should return null when no token is provided (2 ms)
+      тИЪ should return null when backend returns 401 (2 ms)
+      тИЪ should return null when backend returns 403 (2 ms)
+      тИЪ should return null when fetch throws an error (120 ms)
+      тИЪ should use API_INTERNAL_URL environment variable when set (2 ms)
+      тИЪ should default to http://api:8000 when API_INTERNAL_URL is not set (2 ms)
+    requireAuth
+      тИЪ should return user when authenticated (1 ms)
+      тИЪ should return 401 response when not authenticated (2 ms)
+    requireAdmin
+      тИЪ should return user when user has admin role (2 ms)
+      тИЪ should return 403 response when user is not admin (1 ms)
+      тИЪ should return 401 response when not authenticated (2 ms)
+      тИЪ should return 403 when user role is null (2 ms)
+
+Test Suites: 2 failed, 2 passed, 4 total
+Tests:       6 failed, 57 passed, 63 total
+Snapshots:   0 total
+Time:        4.074 s
+Ran all test suites.

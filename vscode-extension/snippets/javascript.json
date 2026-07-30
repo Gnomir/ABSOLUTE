@@ -1,0 +1,469 @@
+{
+  "ABSOLUTE Compute Amplitude": {
+    "prefix": "abs.compute",
+    "description": "Call A.B.S.O.L.U.T.E. compute endpoint (JavaScript fetch)",
+    "body": [
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/optimize/compute', {",
+      "  method: 'POST',",
+      "  headers: {",
+      "    'Content-Type': 'application/json',",
+      "    'X-License-Key': '${2:YOUR_LICENSE_KEY}',",
+      "  },",
+      "  body: JSON.stringify({ qubits: ${3:1000}, targets: [${4:1.0}], performance_priority: '${5:balanced}' }),",
+      "});",
+      "const result = await resp.json();",
+      "console.log(`P=${result.probability.toFixed(6)}  amp=${result.dominant_amplitude.toExponential(4)}  engine=${result.engine}`);"
+    ]
+  },
+
+  "ABSOLUTE Developer Key Auth": {
+    "prefix": "abs.dev",
+    "description": "A.B.S.O.L.U.T.E. with Developer API Key (aqoe_live_*)",
+    "body": [
+      "// Developer API key takes priority over X-License-Key",
+      "const headers = {",
+      "  'Content-Type': 'application/json',",
+      "  'Authorization': 'Bearer ${1:aqoe_live_YOUR_KEY}',",
+      "};",
+      "",
+      "const resp = await fetch('${2:http://localhost:8000}/api/v1/optimize/compute', {",
+      "  method: 'POST', headers,",
+      "  body: JSON.stringify({ qubits: ${3:1000}, targets: [1.0] }),",
+      "});",
+      "console.log(await resp.json());"
+    ]
+  },
+
+  "ABSOLUTE Synergy Pipeline (O(1)→O(√N)→cert)": {
+    "prefix": "abs.synergy",
+    "description": "Full O(1)→O(√N) holomisha→EU AI Act cert pipeline",
+    "body": [
+      "// A.B.S.O.L.U.T.E. Synergy: O(1) amplitude → O(√N) holomisha verify → EU AI Act cert",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/synergy/verify-architecture', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({ qubits: ${3:1000}, targets: [1.0], performance_priority: 'accuracy' }),",
+      "});",
+      "const r = await resp.json();",
+      "console.log(`Verified=${r.verified}  Certainty=${r.certainty}  Complexity=${r.complexity}`);",
+      "console.log(`Certificate: ${r.certificate_id || r.immutable_hash}`);"
+    ]
+  },
+
+  "ABSOLUTE Logistics Route": {
+    "prefix": "abs.logistics",
+    "description": "Optimize logistics route (JavaScript fetch)",
+    "body": [
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/logistics/route', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_LICENSE_KEY}' },",
+      "  body: JSON.stringify({ nodes: ${3:500}, qubits: ${3:500}, vehicle_count: ${4:10} }),",
+      "});",
+      "const r = await resp.json();",
+      "console.log('Efficiency:', r.optimal_route_efficiency, 'Fuel savings:', r.fuel_savings_pct + '%');"
+    ]
+  },
+
+  "ABSOLUTE Logistics VRPTW (Time Windows + HoS)": {
+    "prefix": "abs.logistics.vrptw",
+    "description": "VRPTW route optimization with EU HoS compliance",
+    "body": [
+      "// VRPTW + EU Reg. 561/2006 Hours-of-Service compliance",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/logistics/route', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    locations: [",
+      "      { id: 'depot', lat: 50.45, lon: 30.52, earliest_min: 0, latest_min: 1440, service_time_min: 10, demand_kg: 0 },",
+      "      { id: 'stop_1', lat: 50.46, lon: 30.53, earliest_min: 480, latest_min: 600, service_time_min: 20, demand_kg: 500 },",
+      "      { id: 'stop_2', lat: 50.48, lon: 30.55, earliest_min: 600, latest_min: 780, service_time_min: 30, demand_kg: 800 },",
+      "    ],",
+      "    avg_speed_kmh: 60,",
+      "    vehicle_capacity_kg: 2000,",
+      "    start_time_min: 420,",
+      "  }),",
+      "});",
+      "const r = await resp.json();",
+      "console.log(`HoS compliant=${r.driver_hos_compliant}  Time window ${r.time_window_compliance_pct.toFixed(1)}%  Late stops=${r.late_stops}`);"
+    ]
+  },
+
+  "ABSOLUTE Finance Portfolio": {
+    "prefix": "abs.finance",
+    "description": "Optimize portfolio (JavaScript fetch)",
+    "body": [
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/finance/portfolio', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_LICENSE_KEY}' },",
+      "  body: JSON.stringify({ assets: ${3:200}, qubits: ${3:200}, risk_tolerance: ${4:0.5} }),",
+      "});",
+      "const r = await resp.json();",
+      "console.log('Return:', r.expected_return, 'Sharpe:', r.sharpe_ratio);"
+    ]
+  },
+
+  "ABSOLUTE Finance Black-Scholes": {
+    "prefix": "abs.finance.bsm",
+    "description": "Black-Scholes options pricing with Greeks",
+    "body": [
+      "// Black-Scholes + Greeks (Δ Γ ν Θ ρ) + AQOE vol smile correction",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/finance/blackscholes', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    option_type: '${3:call}',  // call | put | straddle | strangle",
+      "    spot_price: ${4:100},",
+      "    strike_price: ${5:105},",
+      "    time_to_expiry: ${6:0.25},  // years",
+      "    risk_free_rate: ${7:0.05},",
+      "    volatility: ${8:0.20},",
+      "    dividend_yield: 0.0,",
+      "  }),",
+      "});",
+      "const r = await resp.json();",
+      "const res = r.result || r;",
+      "console.log(`Price=$${res.price.toFixed(4)}  Delta=${res.delta.toFixed(4)}  Gamma=${res.gamma.toFixed(6)}  Moneyness=${res.moneyness}`);"
+    ]
+  },
+
+  "ABSOLUTE Finance VaR (Monte Carlo)": {
+    "prefix": "abs.finance.var",
+    "description": "Monte Carlo VaR with Cornish-Fisher + Cholesky + stress testing",
+    "body": [
+      "// Monte Carlo VaR: 10K sims, Cornish-Fisher fat-tail, antithetic variates, true CVaR",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/finance/var', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    positions: [",
+      "      { symbol: 'EQUITY', weight_pct: 60, annual_vol_pct: 18, skewness: -0.5, excess_kurtosis: 2.0 },",
+      "      { symbol: 'BOND',   weight_pct: 40, annual_vol_pct: 5,  skewness:  0.1, excess_kurtosis: 0.3 },",
+      "    ],",
+      "    portfolio_value: ${3:1000000},",
+      "    horizon_days: 1,",
+      "    confidence_levels: [0.95, 0.99],",
+      "    n_simulations: 10000,",
+      "    include_stress_test: true,",
+      "    seed: 42,",
+      "  }),",
+      "});",
+      "const res = (await resp.json()).result;",
+      "console.log(`VaR95=$${res.var_95.toFixed(2)}  VaR99=$${res.var_99.toFixed(2)}  CVaR99=$${res.cvar_99.toFixed(2)}`);"
+    ]
+  },
+
+  "ABSOLUTE Finance Fixed Income": {
+    "prefix": "abs.finance.bond",
+    "description": "Bond analytics: YTM, duration, convexity, DV01",
+    "body": [
+      "// Bond analytics: Newton-Raphson YTM, Macaulay/Modified duration, convexity, DV01",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/finance/fixed-income', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    face_value: ${3:1000},",
+      "    coupon_rate: ${4:0.05},     // 5% annual",
+      "    maturity_years: ${5:10},",
+      "    market_price: ${6:980},",
+      "    frequency: 2,              // semi-annual",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Price=${r.bond_price.toFixed(2)}  YTM=${r.ytm_pct.toFixed(3)}%  ModDur=${r.modified_duration.toFixed(3)}  DV01=${r.dv01.toFixed(4)}`);"
+    ]
+  },
+
+  "ABSOLUTE Finance Credit Risk (Basel III)": {
+    "prefix": "abs.finance.credit",
+    "description": "Altman Z' + Basel III PD/LGD/EAD/RWA/Capital",
+    "body": [
+      "// Basel III credit risk: Altman Z' → PD → LGD → EAD → RWA → Capital requirement",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/finance/credit-risk', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    company_name: '${3:ExampleCorp}',",
+      "    working_capital: 5000000,",
+      "    total_assets: 50000000,",
+      "    retained_earnings: 8000000,",
+      "    ebit: 3000000,",
+      "    market_cap: 40000000,",
+      "    total_liabilities: 25000000,",
+      "    revenue: 30000000,",
+      "    exposure_at_default: 10000000,",
+      "    collateral_type: '${4:real_estate}',",
+      "    collateral_coverage: 0.8,",
+      "    country_rating: '${5:A}',",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Z'=${r.altman_z_score.toFixed(3)}  PD=${r.probability_of_default_pct.toFixed(2)}%  EL=$${r.expected_loss.toLocaleString()}  Rating=${r.credit_rating}`);"
+    ]
+  },
+
+  "ABSOLUTE Pharma Drug Screen": {
+    "prefix": "abs.pharma.screen",
+    "description": "Screen drug candidates with IC50/pIC50/QED",
+    "body": [
+      "// Pharma v2.0: screening with IC50/pIC50/QED/hERG/BCS classification",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/pharma/screen', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    compounds: [",
+      "      { id: 'COMP001', molecular_weight: 280, logp: 2.5, hbd: 2, hba: 5, rotatable_bonds: 3 },",
+      "      { id: 'COMP002', molecular_weight: 320, logp: 3.1, hbd: 1, hba: 4, rotatable_bonds: 4 },",
+      "    ],",
+      "    target_protein: '${3:ACE2}',",
+      "    binding_threshold_kcal: -7.0,",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Hits=${r.hits.length}  BestIC50=${r.best_ic50_nm?.toFixed(2)} nM  BestpIC50=${r.best_pic50?.toFixed(2)}`);"
+    ]
+  },
+
+  "ABSOLUTE Pharma ADMET": {
+    "prefix": "abs.pharma.admet",
+    "description": "ADMET profile: classified Caco-2/BCS/BBB/hERG/AMES/hepatotox",
+    "body": [
+      "// Pharma v2.0 ADMET: Caco-2 class, BCS (FDA), BBB, hERG, AMES, hepatotoxicity",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/pharma/admet', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    compound: '${3:Ibuprofen}',",
+      "    molecular_weight: ${4:206.28},",
+      "    logp: ${5:3.97},",
+      "    hbd: 1, hba: 2, rotatable_bonds: 3, tpsa: 37.3,",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`BCS=${r.bcs_class}  BBB=${r.bbb_class}  hERG=${r.herg_risk}  t½=${r.estimated_half_life_h.toFixed(1)}h`);"
+    ]
+  },
+
+  "ABSOLUTE Government Tax Gap": {
+    "prefix": "abs.gov.tax",
+    "description": "Tax revenue gap analysis (IMF/OECD methodology)",
+    "body": [
+      "// Government v4.0: Tax Revenue Gap Analysis (IMF/OECD methodology)",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/government/tax', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    sectors: [",
+      "      { sector: 'retail', num_taxpayers: 50000, avg_income: 30000, tax_rate: 0.20 },",
+      "      { sector: 'real_estate', num_taxpayers: 10000, avg_income: 150000, tax_rate: 0.18 },",
+      "    ],",
+      "    tax_system: '${3:vat}',  // vat | income | corporate | mixed | wealth",
+      "    gdp_billions: ${4:200},",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Gap=${r.tax_gap_pct.toFixed(1)}%  Recovery=$${(r.recovery_potential/1e9).toFixed(2)}B  Risk=${r.risk_level}`);"
+    ]
+  },
+
+  "ABSOLUTE Government KPI Dashboard": {
+    "prefix": "abs.gov.kpi",
+    "description": "e-Government KPI: COFOG + DEA efficiency + EGDI (UNDESA 2024)",
+    "body": [
+      "// Government v4.0: e-Government KPI (UNDESA EGDI 2024, DEA efficiency, COFOG)",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/government/kpi', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    agencies: [",
+      "      {",
+      "        agency_name: 'Ministry of Digital Transformation',",
+      "        cofog_code: '01', budget_m: 500, staff_count: 200,",
+      "        services_digital_pct: 85, open_data_score: 0.90,",
+      "        avg_processing_days: 3, services_count: 45,",
+      "        citizen_satisfaction_0_100: 78,",
+      "      },",
+      "    ],",
+      "    country: '${3:UA}',",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`EGDI=${r.egdi_index.toFixed(3)}  DEA=${(r.avg_dea_efficiency*100).toFixed(1)}%  Advanced=${r.advanced_count}`);"
+    ]
+  },
+
+  "ABSOLUTE Government Procurement (EU Dir. 2014/24)": {
+    "prefix": "abs.gov.procurement",
+    "description": "EU procurement analytics: MEAT scoring + Alcatel standstill",
+    "body": [
+      "// EU Procurement Analytics: Dir. 2014/24/EU, MEAT, Alcatel standstill (10 days)",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/government/procurement', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    tenders: [",
+      "      {",
+      "        title: 'IT Infrastructure Upgrade',",
+      "        contract_value: 750000,",
+      "        contract_type: '${3:services}',  // works|services|supplies|light_services",
+      "        n_tenderers: 5, published_ojeu: true,",
+      "        is_sole_source: false,",
+      "        award_date: '2026-03-15', submission_deadline: '2026-02-01',",
+      "      },",
+      "    ],",
+      "    authority: '${4:City Hall}',",
+      "    meat_weights: { price: 0.40, quality: 0.30, technical: 0.20, environmental: 0.10, social: 0.0, lifecycle: 0.0 },",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Compliant=${r.compliant_count}/${r.tenders_analyzed}  Critical=${r.critical_risk_count}  MEAT=${r.meat_avg_score.toFixed(2)}`);"
+    ]
+  },
+
+  "ABSOLUTE Defense STANAG 4586": {
+    "prefix": "abs.defense.stanag",
+    "description": "STANAG 4586 Ed.4 UCS LOI compliance scoring",
+    "body": [
+      "// Defense v3.0: STANAG 4586 Ed.4 UCS LOI compliance",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/defense/stanag', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    systems: [",
+      "      {",
+      "        platform_type: 'UAV',",
+      "        loi_required: 4, loi_achieved: 4,",
+      "        encryption_level: 3,",
+      "        interface_type: 'ethernet',",
+      "        latency_ms: 45,",
+      "        iff_certified: true,",
+      "        proprietary_waveforms: false,",
+      "      },",
+      "    ],",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Interop=${(r.interoperability_index*100).toFixed(1)}%  Certified=${r.nato_certified_count}/${r.systems_analyzed}`);"
+    ]
+  },
+
+  "ABSOLUTE Defense ISR Fusion": {
+    "prefix": "abs.defense.isr",
+    "description": "ISR Bayesian multi-sensor fusion (Pd/FAR, 8 sensor types)",
+    "body": [
+      "// Defense v3.0: ISR Bayesian sensor fusion — P_fused = 1−Π(1−Pd_i×env_corr)",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/defense/isr', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    sensors: [",
+      "      { sensor_type: 'radar',   pd: 0.90, false_alarm_rate: 0.03, coverage_km2: 200, weight: 1.0 },",
+      "      { sensor_type: 'optical', pd: 0.85, false_alarm_rate: 0.02, coverage_km2: 150, weight: 0.9 },",
+      "      { sensor_type: 'ir',      pd: 0.80, false_alarm_rate: 0.04, coverage_km2: 180, weight: 0.8 },",
+      "    ],",
+      "    target: '${3:vehicle}',",
+      "    environment: '${4:clear}',  // clear|urban|jungle|night|adverse_weather|arctic",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Fused Pd=${(r.fused_pd*100).toFixed(1)}%  FAR=${r.fused_far.toExponential(2)}  SNR=${r.snr_estimate.toFixed(1)} dB`);"
+    ]
+  },
+
+  "ABSOLUTE Defense EW Spectrum": {
+    "prefix": "abs.defense.ew",
+    "description": "EW spectrum analysis: J/S sigmoid, ELINT value, band classification",
+    "body": [
+      "// Defense v3.0: EW spectrum analysis — J/S sigmoid, ELINT, HF/VHF/UHF/SHF/EHF",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/defense/ew', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({",
+      "    emitters: [",
+      "      { freq_mhz: 2400, power_dbm: 30, modulation: 'OFDM',  bandwidth_mhz: 20, is_hostile: true },",
+      "      { freq_mhz: 433,  power_dbm: 20, modulation: 'FHSS',  bandwidth_mhz: 2,  is_hostile: true },",
+      "      { freq_mhz: 1090, power_dbm: 25, modulation: 'pulse', bandwidth_mhz: 1,  is_hostile: false },",
+      "    ],",
+      "    mission: '${3:jamming}',  // jamming|elint|deception|suppression|protection",
+      "    jammer_power_dbm: 45,",
+      "  }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Congestion=${r.spectrum_congestion_pct.toFixed(1)}%  Hostile=${r.hostile_count}  EW=${r.ew_effectiveness}`);"
+    ]
+  },
+
+  "ABSOLUTE Security Audit (holomisha)": {
+    "prefix": "abs.security.audit",
+    "description": "7-agent Digital Specnaz security audit pipeline",
+    "body": [
+      "// holomisha Security Audit: 7 Digital Specnaz agents (SCOUT/GHOST-HUNTER/AEGIS/...)",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/security/audit', {",
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json', 'X-License-Key': '${2:YOUR_KEY}' },",
+      "  body: JSON.stringify({ target: '${3:absolute_api}' }),",
+      "});",
+      "const r = (await resp.json()).result;",
+      "console.log(`Verdict=${r.verdict}  Score=${(r.aggregate_score*100).toFixed(1)}%  SHA256=${r.sha256_proof.slice(0,16)}...`);"
+    ]
+  },
+
+  "ABSOLUTE Quantum Credits Balance": {
+    "prefix": "abs.credits",
+    "description": "Check Quantum Credits balance (requires JWT or Developer Key)",
+    "body": [
+      "// Quantum Credits — pay-as-you-go billing",
+      "const resp = await fetch('${1:http://localhost:8000}/api/v1/billing/credits/balance', {",
+      "  headers: { 'Authorization': 'Bearer ${2:YOUR_JWT_OR_DEVELOPER_KEY}' },",
+      "});",
+      "const r = await resp.json();",
+      "console.log(`Balance=${r.balance} QC  Tier=${r.tier}  Lifetime used=${r.lifetime_used} QC`);"
+    ]
+  },
+
+  "ABSOLUTE Health Check": {
+    "prefix": "abs.health",
+    "description": "Check A.B.S.O.L.U.T.E. server health",
+    "body": [
+      "const r = await fetch('${1:http://localhost:8000}/health').then(r => r.json());",
+      "console.log('Status:', r.status, '| Engine:', r.engine, '| Computations:', r.total_computations);"
+    ]
+  },
+
+  "ABSOLUTE Node.js client": {
+    "prefix": "abs.client",
+    "description": "A.B.S.O.L.U.T.E. API client for Node.js (v3.0, all auth modes)",
+    "body": [
+      "const https = require('https');",
+      "const http = require('http');",
+      "",
+      "function absoluteRequest(method, path, body, {",
+      "  baseUrl = '${1:http://localhost:8000}',",
+      "  licenseKey = '',",
+      "  developerKey = '',  // aqoe_live_* takes priority",
+      "} = {}) {",
+      "  return new Promise((resolve, reject) => {",
+      "    const url = new URL(path, baseUrl);",
+      "    const payload = body ? JSON.stringify(body) : undefined;",
+      "    const lib = url.protocol === 'https:' ? https : http;",
+      "    const headers = { 'Content-Type': 'application/json' };",
+      "    if (developerKey) headers['Authorization'] = `Bearer ${developerKey}`;",
+      "    else if (licenseKey) headers['X-License-Key'] = licenseKey;",
+      "    if (payload) headers['Content-Length'] = Buffer.byteLength(payload).toString();",
+      "    const req = lib.request({ hostname: url.hostname, port: url.port,",
+      "      path: url.pathname, method, headers },",
+      "      res => { let data = ''; res.on('data', c => data += c);",
+      "        res.on('end', () => resolve(JSON.parse(data))); });",
+      "    req.on('error', reject);",
+      "    if (payload) req.write(payload);",
+      "    req.end();",
+      "  });",
+      "}",
+      "",
+      "// Usage with Developer Key:",
+      "absoluteRequest('POST', '/api/v1/optimize/compute',",
+      "  { qubits: ${2:1000}, targets: [1.0] },",
+      "  { developerKey: '${3:aqoe_live_...}' }",
+      ").then(r => console.log(r));"
+    ]
+  }
+}

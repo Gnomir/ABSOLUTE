@@ -1,0 +1,51 @@
+"""
+AQOE Virtual Screening + ADMET Snakemake pipeline.
+
+Usage:
+    snakemake --cores 4 --configfile config.yaml
+
+Dry-run:
+    snakemake --cores 1 -n
+"""
+configfile: "config.yaml"
+
+# Resolve paths from config
+OUTDIR     = config.get("outdir", "results")
+INPUT      = config.get("input",  "compounds.smi")
+RUN_ADMET  = config.get("run_admet", True)
+
+# Final targets
+def _all_targets():
+    targets = [f"{OUTDIR}/screen/hits.csv"]
+    if RUN_ADMET:
+        targets.append(f"{OUTDIR}/admet/admet_profile.csv")
+    return targets
+
+rule all:
+    input: _all_targets()
+
+
+rule aqoe_screen:
+    input:
+        compounds = INPUT
+    output:
+        hits = f"{OUTDIR}/screen/hits.csv"
+    params:
+        target     = config.get("aqoe", {}).get("target", "unknown"),
+        top_hits   = config.get("aqoe", {}).get("top_hits", 500),
+        batch_size = config.get("aqoe", {}).get("batch_size", 200),
+    log:
+        f"{OUTDIR}/logs/aqoe_screen.log"
+    script:
+        "scripts/aqoe_screen.py"
+
+
+rule aqoe_admet:
+    input:
+        hits = f"{OUTDIR}/screen/hits.csv"
+    output:
+        admet = f"{OUTDIR}/admet/admet_profile.csv"
+    log:
+        f"{OUTDIR}/logs/aqoe_admet.log"
+    script:
+        "scripts/aqoe_admet.py"

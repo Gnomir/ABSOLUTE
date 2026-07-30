@@ -1,0 +1,219 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  color: #1a1a2e;
+  background: #f4f6fb;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+header {
+  background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+  color: #fff;
+  padding: 16px 20px 12px;
+}
+.logo {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #a78bfa;
+}
+.subtitle {
+  font-size: 11px;
+  color: #c4b5fd;
+  margin-top: 2px;
+  letter-spacing: 0.5px;
+}
+
+/* ── Main ── */
+main {
+  flex: 1;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.card h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #302b63;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ede9fe;
+}
+
+/* ── Form ── */
+label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+label:first-of-type { margin-top: 0; }
+
+input[type="url"],
+input[type="password"] {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #ddd6fe;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: "Consolas", monospace;
+  color: #1a1a2e;
+  background: #fafafa;
+  transition: border .15s;
+}
+input:focus {
+  outline: none;
+  border-color: #7c3aed;
+  background: #fff;
+}
+
+small#keyHint {
+  display: block;
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 4px;
+}
+small#keyHint code {
+  background: #f3f4f6;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  color: #7c3aed;
+}
+
+/* ── Buttons ── */
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+button {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, transform .05s;
+}
+button:active { transform: scale(.97); }
+
+button.primary {
+  background: #7c3aed;
+  color: #fff;
+}
+button.primary:hover { background: #6d28d9; }
+
+button.secondary {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+button.secondary:hover { background: #ddd6fe; }
+
+/* ── Status ── */
+.status {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.status.hidden { display: none; }
+.status.ok   { background: #d1fae5; color: #065f46; }
+.status.err  { background: #fee2e2; color: #991b1b; }
+.status.info { background: #ede9fe; color: #5b21b6; }
+
+/* ── Function table ── */
+.fn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.fn-table th {
+  text-align: left;
+  padding: 5px 8px;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  border-bottom: 1px solid #ede9fe;
+}
+.fn-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: middle;
+}
+.fn-table tr:last-child td { border-bottom: none; }
+.fn-table code {
+  background: #f5f3ff;
+  color: #7c3aed;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: "Consolas", monospace;
+}
+
+/* ── ADMET list ── */
+.small { font-size: 11px; color: #6b7280; margin-bottom: 8px; }
+.small code {
+  background: #f5f3ff;
+  color: #7c3aed;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+}
+.prop-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.prop-list li {
+  font-size: 11px;
+  color: #374151;
+  padding: 3px 0;
+  border-bottom: 1px solid #f9fafb;
+}
+.prop-list li:last-child { border-bottom: none; }
+.prop-list code {
+  background: #f5f3ff;
+  color: #7c3aed;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: "Consolas", monospace;
+  margin-right: 4px;
+}
+
+/* ── Footer ── */
+footer {
+  text-align: center;
+  padding: 10px;
+  font-size: 10px;
+  color: #9ca3af;
+  border-top: 1px solid #ede9fe;
+  background: #fff;
+}

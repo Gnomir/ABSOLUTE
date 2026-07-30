@@ -1,0 +1,19 @@
+[package]
+name = "omega_bench"
+version = "1.0.0"
+edition = "2021"
+
+[[bin]]
+name = "simple_bench"
+path = "src/main.rs"
+
+[[bin]]
+name = "qubit_demo"
+path = "src/bin/qubit_demo.rs"
+
+[[bin]]
+name = "three_tier_test"
+path = "src/bin/three_tier_test.rs"
+
+[dependencies]
+omega_core = { path = "../omega_core_src", features = ["std"] }

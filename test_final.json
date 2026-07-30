@@ -1,0 +1,36 @@
+{
+  "benchmark_timestamp": 1778159266.074605,
+  "batch_size": 100,
+  "seed": 42,
+  "total_time_ms": 719.6811,
+  "results": {
+    "rust_native": {
+      "ms": 0.11139997513964772,
+      "ops_per_sec": 897666.2685484709,
+      "qubits": 1000,
+      "probability": 1.0
+    },
+    "wasm_log_tensor": {
+      "ms": 0.9390999912284315,
+      "ops_per_sec": 106484.93337667968,
+      "qubits": 1000000000,
+      "probability": 1.0
+    },
+    "wasm_unlimited": {
+      "ms": 0.5472999764606357,
+      "ops_per_sec": 182715.15494426934,
+      "qubits": 10000000000,
+      "probability": 1.0
+    },
+    "python_fallback": {
+      "ms": 0.022599997464567423,
+      "ops_per_sec": 44247.79257465906,
+      "qubits": 1000,
+      "probability": 0.0
+    }
+  },
+  "summary": {
+    "fastest_engine": "rust_native",
+    "total_time_ms": 719.6811
+  }
+}

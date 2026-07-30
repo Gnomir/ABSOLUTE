@@ -1,0 +1,401 @@
+# -*- coding: utf-8 -*-
+"""
+Tests for core/utils/grover_math.py
+
+Validates:
+- Correctness of all mathematical computations
+- Numerical stability for edge cases
+- Performance meets requirements
+- Backwards compatibility with original implementations
+"""
+
+import math
+import pytest
+import time
+from core.utils.grover_math import (
+    compute_grover_theta,
+    compute_phase_deviation,
+    compute_k_raw,
+    compute_optimal_iterations,
+    compute_amplitude_stable,
+    compute_grover_gradient,
+    compute_epsilon,
+    compute_amplitude_direct,
+    compute_amplitude,
+    validate_theta,
+)
+
+
+# ── Tests for compute_grover_theta ────────────────────────────────────────
+
+class TestComputeGroverTheta:
+    """Test θ computation across all regimes."""
+    
+    def test_small_n_exact(self):
+        """N ≤ 100: exact computation via arcsin."""
+        theta = compute_grover_theta(10)
+        expected = math.asin(math.sqrt(1.0 / 1024))
+        assert theta == pytest.approx(expected, rel=1e-15)
+    
+    def test_n_zero(self):
+        """N=0: single qubit."""
+        theta = compute_grover_theta(0)
+        expected = math.asin(math.sqrt(1.0 / 1.0))  # arcsin(1) = π/2
+        assert theta == pytest.approx(math.pi / 2, rel=1e-15)
+    
+    def test_boundary_exact_threshold(self):
+        """N=100: boundary between exact and log-scale."""
+        theta = compute_grover_theta(100)
+        # Should use exact formula
+        expected = math.asin(math.sqrt(1.0 / 2**100))
+        assert theta == pytest.approx(expected, rel=1e-15)
+    
+    def test_log_scale_range(self):
+        """101 ≤ N ≤ 1023: log-scale computation."""
+        theta = compute_grover_theta(500)
+        # Should be very small but positive
+        assert 0 < theta < 1e-50  # N=500 gives ~1e-76
+        assert math.isfinite(theta)
+    
+    def test_boundary_log_threshold(self):
+        """N=1023: upper bound of log-scale."""
+        theta = compute_grover_theta(1023)
+        assert theta > 0
+        assert math.isfinite(theta)
+    
+    def test_underflow_protection(self):
+        """N > 1023: returns None."""
+        theta = compute_grover_theta(1024)
+        assert theta is None
+    
+    def test_large_n(self):
+        """N=2048: large qubit count."""
+        theta = compute_grover_theta(2048)
+        assert theta is None
+    
+    def test_negative_n_raises(self):
+        """N < 0: should raise ValueError."""
+        with pytest.raises(ValueError, match="non-negative"):
+            compute_grover_theta(-1)
+    
+    def test_multiple_targets(self):
+        """Test with M > 1 target states."""
+        theta = compute_grover_theta(10, numerator=4)
+        expected = math.asin(math.sqrt(4.0 / 1024))
+        assert theta == pytest.approx(expected, rel=1e-15)
+    
+    def test_performance(self):
+        """Should compute in < 5μs (relaxed for Python)."""
+        start = time.perf_counter()
+        for _ in range(10000):
+            compute_grover_theta(100)
+        elapsed = time.perf_counter() - start
+        avg_ns = (elapsed / 10000) * 1e9
+        assert avg_ns < 10000  # 10μs generous for Python
+    
+    def test_ieee754_boundary(self):
+        """N=53: just below IEEE 754 limit."""
+        theta = compute_grover_theta(53)
+        assert theta > 0
+        assert math.isfinite(theta)
+    
+    def test_ieee754_limit(self):
+        """N=54: at IEEE 754 precision limit."""
+        theta = compute_grover_theta(54)
+        assert theta > 0
+        assert math.isfinite(theta)
+
+
+# ── Tests for compute_phase_deviation ─────────────────────────────────────
+
+class TestComputePhaseDeviation:
+    """Test 2εθ formula."""
+    
+    def test_zero_epsilon(self):
+        """ε = 0: no phase deviation."""
+        result = compute_phase_deviation(0.0, 0.1)
+        assert result == 0.0
+    
+    def test_positive_epsilon(self):
+        """ε > 0: positive phase deviation."""
+        result = compute_phase_deviation(0.5, 0.1)
+        expected = 2.0 * 0.5 * 0.1
+        assert result == pytest.approx(expected)
+    
+    def test_negative_epsilon(self):
+        """ε < 0: negative phase deviation."""
+        result = compute_phase_deviation(-0.5, 0.1)
+        expected = 2.0 * (-0.5) * 0.1
+        assert result == pytest.approx(expected)
+    
+    def test_large_theta(self):
+        """Large θ value."""
+        result = compute_phase_deviation(0.3, math.pi / 4)
+        expected = 2.0 * 0.3 * (math.pi / 4)
+        assert result == pytest.approx(expected)
+    
+    def test_small_theta(self):
+        """Very small θ value."""
+        result = compute_phase_deviation(0.5, 1e-100)
+        expected = 1e-100
+        assert result == pytest.approx(expected)
+
+
+# ── Tests for compute_k_raw ───────────────────────────────────────────────
+
+class TestComputeKRaw:
+    """Test π/(4θ) - 0.5 formula."""
+    
+    def test_typical_theta(self):
+        """N=10: typical qubit count."""
+        theta = compute_grover_theta(10)
+        k_raw = compute_k_raw(theta)
+        expected = math.pi / (4 * theta) - 0.5
+        assert k_raw == pytest.approx(expected)
+        # Should be close to 25
+        assert abs(k_raw - 25.0) < 1.0
+    
+    def test_small_theta(self):
+        """Small θ: large k_raw."""
+        theta = 0.001
+        k_raw = compute_k_raw(theta)
+        expected = math.pi / (4 * 0.001) - 0.5
+        assert k_raw == pytest.approx(expected)
+        assert k_raw > 700
+    
+    def test_large_theta(self):
+        """Large θ: small k_raw."""
+        theta = math.pi / 4
+        k_raw = compute_k_raw(theta)
+        assert k_raw == pytest.approx(0.5)
+
+
+# ── Tests for compute_optimal_iterations ──────────────────────────────────
+
+class TestComputeOptimalIterations:
+    """Test k computation with overflow protection."""
+    
+    def test_typical_case(self):
+        """N=10: typical case."""
+        theta = compute_grover_theta(10)
+        k = compute_optimal_iterations(theta)
+        assert k == 25  # Known value for N=10
+    
+    def test_small_theta(self):
+        """Small θ: iterations capped."""
+        theta = 1e-308
+        k = compute_optimal_iterations(theta)
+        assert k == 10**9  # Cap applied
+    
+    def test_custom_cap(self):
+        """Custom cap value."""
+        theta = 0.001
+        k = compute_optimal_iterations(theta, cap=1000)
+        assert k <= 1000
+    
+    def test_zero_theta(self):
+        """θ = 0: should return cap."""
+        k = compute_optimal_iterations(0.0)
+        assert k == 10**9
+    
+    def test_negative_theta(self):
+        """θ < 0: should return cap."""
+        k = compute_optimal_iterations(-0.1)
+        assert k == 10**9
+
+
+# ── Tests for compute_amplitude_stable ────────────────────────────────────
+
+class TestComputeAmplitudeStable:
+    """Test cos²(φ) stable amplitude computation."""
+    
+    def test_zero_phase(self):
+        """φ = 0: cos²(0) = 1."""
+        result = compute_amplitude_stable(0.0)
+        assert result == pytest.approx(1.0)
+    
+    def test_pi_over_4(self):
+        """φ = π/4: cos²(π/4) = 0.5."""
+        result = compute_amplitude_stable(math.pi / 4)
+        assert result == pytest.approx(0.5, rel=1e-15)
+    
+    def test_pi_over_2(self):
+        """φ = π/2: cos²(π/2) = 0."""
+        result = compute_amplitude_stable(math.pi / 2)
+        assert result == pytest.approx(0.0, abs=1e-15)
+    
+    def test_clamping_negative(self):
+        """Result clamped to [0, 1] for extreme values."""
+        result = compute_amplitude_stable(10.0)
+        assert 0.0 <= result <= 1.0
+    
+    def test_small_phase(self):
+        """φ → 0: amplitude → 1."""
+        result = compute_amplitude_stable(1e-10)
+        assert result > 0.999999999
+
+
+# ── Tests for compute_grover_gradient ─────────────────────────────────────
+
+class TestComputeGroverGradient:
+    """Test 2θ·sin(4εθ) gradient computation."""
+    
+    def test_zero_epsilon(self):
+        """ε = 0: gradient = 0."""
+        result = compute_grover_gradient(0.0, 0.1)
+        assert result == pytest.approx(0.0, abs=1e-15)
+    
+    def test_typical_values(self):
+        """Typical ε and θ."""
+        result = compute_grover_gradient(0.5, 0.1)
+        expected = 2.0 * 0.1 * math.sin(4.0 * 0.5 * 0.1)
+        assert result == pytest.approx(expected)
+    
+    def test_small_theta(self):
+        """Small θ: small gradient."""
+        result = compute_grover_gradient(0.5, 1e-100)
+        assert abs(result) < 1e-99
+
+
+# ── Tests for compute_epsilon ─────────────────────────────────────────────
+
+class TestComputeEpsilon:
+    """Test rounding error computation."""
+    
+    def test_zero_error(self):
+        """k = round(k_raw): ε = 0."""
+        theta = compute_grover_theta(10)
+        k_raw = compute_k_raw(theta)
+        k = round(k_raw)
+        epsilon = compute_epsilon(k, theta)
+        assert epsilon == pytest.approx(0.0, abs=1e-15)
+    
+    def test_half_error(self):
+        """k = k_raw + 1: ε ≈ 1."""
+        theta = compute_grover_theta(10)
+        k_raw = compute_k_raw(theta)
+        k = round(k_raw) + 1
+        epsilon = compute_epsilon(k, theta)
+        # Epsilon should be around 1.0 (not 0.5)
+        assert abs(epsilon - 1.0) < 0.01
+
+
+# ── Tests for compute_amplitude ───────────────────────────────────────────
+
+class TestComputeAmplitude:
+    """Test automatic stability selection."""
+    
+    def test_small_n_direct(self):
+        """N < 54: uses direct form."""
+        theta = compute_grover_theta(10)
+        k = 25
+        result = compute_amplitude(k, theta, 10)
+        expected = abs(math.sin((2 * k + 1) * theta))
+        assert result == pytest.approx(expected, rel=1e-15)
+    
+    def test_large_n_stable(self):
+        """N ≥ 54: uses stable form."""
+        theta = compute_grover_theta(60)
+        k = compute_optimal_iterations(theta)
+        result = compute_amplitude(k, theta, 60)
+        # Should be in [0, 1]
+        assert 0.0 <= result <= 1.0
+        # Should NOT be garbage (NaN or Inf)
+        assert math.isfinite(result)
+    
+    def test_boundary_n54(self):
+        """N = 54: uses stable form."""
+        theta = compute_grover_theta(54)
+        k = compute_optimal_iterations(theta)
+        result = compute_amplitude(k, theta, 54)
+        assert 0.0 <= result <= 1.0
+        assert math.isfinite(result)
+
+
+# ── Tests for validate_theta ──────────────────────────────────────────────
+
+class TestValidateTheta:
+    """Test theta validation."""
+    
+    def test_valid_theta(self):
+        """Valid theta: no exception."""
+        validate_theta(0.1, "test")
+    
+    def test_zero_theta_raises(self):
+        """θ = 0: should raise ValueError."""
+        with pytest.raises(ValueError, match="positive"):
+            validate_theta(0.0, "test")
+    
+    def test_negative_theta_raises(self):
+        """θ < 0: should raise ValueError."""
+        with pytest.raises(ValueError, match="positive"):
+            validate_theta(-0.1, "test")
+    
+    def test_inf_theta_raises(self):
+        """θ = ∞: should raise ValueError."""
+        with pytest.raises(ValueError, match="finite"):
+            validate_theta(float('inf'), "test")
+    
+    def test_nan_theta_raises(self):
+        """θ = NaN: should raise ValueError."""
+        with pytest.raises(ValueError, match="finite"):
+            validate_theta(float('nan'), "test")
+    
+    def test_too_large_theta_raises(self):
+        """θ > π/2: should raise ValueError."""
+        with pytest.raises(ValueError, match="≤ π/2"):
+            validate_theta(2.0, "test")
+
+
+# ── Integration Tests ─────────────────────────────────────────────────────
+
+class TestIntegration:
+    """Test complete computation pipeline."""
+    
+    def test_full_pipeline_n10(self):
+        """Complete pipeline for N=10."""
+        # Step 1: Compute theta
+        theta = compute_grover_theta(10)
+        assert theta > 0
+        
+        # Step 2: Compute k
+        k = compute_optimal_iterations(theta)
+        assert k == 25
+        
+        # Step 3: Compute amplitude
+        amplitude = compute_amplitude(k, theta, 10)
+        assert 0.0 <= amplitude <= 1.0
+        # For N=10 with optimal k, amplitude should be close to 1
+        assert amplitude > 0.99
+    
+    def test_full_pipeline_n100(self):
+        """Complete pipeline for N=100."""
+        theta = compute_grover_theta(100)
+        assert theta > 0
+        
+        k = compute_optimal_iterations(theta)
+        assert k > 0
+        
+        amplitude = compute_amplitude(k, theta, 100)
+        assert 0.0 <= amplitude <= 1.0
+        assert math.isfinite(amplitude)
+    
+    def test_full_pipeline_n1000(self):
+        """Complete pipeline for N=1000 (large)."""
+        theta = compute_grover_theta(1000)
+        assert theta > 0
+        assert theta < 1e-100
+        
+        k = compute_optimal_iterations(theta)
+        assert k == 10**9  # Capped
+        
+        amplitude = compute_amplitude(k, theta, 1000)
+        assert 0.0 <= amplitude <= 1.0
+        assert math.isfinite(amplitude)
+    
+    def test_gradient_computation(self):
+        """Complete gradient pipeline."""
+        theta = compute_grover_theta(10)
+        epsilon = compute_epsilon(25, theta)
+        gradient = compute_grover_gradient(epsilon, theta)
+        assert math.isfinite(gradient)

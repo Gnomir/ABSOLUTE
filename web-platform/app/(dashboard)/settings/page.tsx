@@ -1,0 +1,574 @@
+'use client';
+
+import SettingsLayout from '@/components/SettingsLayout';
+import TabNavigation from '@/components/TabNavigation';
+import apiClient from '@/lib/api-client';
+import type { AxiosError } from 'axios';
+import { Bell, Cpu, Database, Key, Loader2, Moon, Shield, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+
+interface Profile { email: string; full_name: string; phone: string; company: string; }
+
+const tabs = [
+    { id: 'profile',         label: 'Profile',         description: 'Personal information' },
+    { id: 'preferences',     label: 'Preferences',     description: 'UI & notifications' },
+    { id: 'api',             label: 'API & Keys',       description: 'License & tokens' },
+    { id: 'security',        label: 'Security',         description: 'Password & 2FA' },
+    { id: 'compute-engine',  label: 'Compute Engine',   description: 'Engine selection' },
+];
+
+const inputStyle: React.CSSProperties = {
+    width: '100%', padding: '0.5rem 0.75rem', background: 'var(--bg-void)',
+    border: '1px solid var(--border)', color: 'var(--text-primary)',
+    fontFamily: 'var(--font-mono)', fontSize: '0.65rem', letterSpacing: '0.02em',
+    outline: 'none', boxSizing: 'border-box',
+};
+const labelStyle: React.CSSProperties = {
+    display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', fontWeight: 700,
+    color: 'var(--text-dim)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.3rem',
+};
+const btnPrimary: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+    padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--cyan)',
+    color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700,
+    letterSpacing: '0.06em', cursor: 'pointer',
+};
+const btnSecondary: React.CSSProperties = {
+    ...btnPrimary, borderColor: 'var(--border)', color: 'var(--text-secondary)',
+};
+
+export default function UserSettingsPage() {
+    const searchParams = useSearchParams();
+    const activeTab = searchParams.get('tab') || 'profile';
+
+    return (
+        <SettingsLayout title="Account Settings" description="Manage your profile, preferences, and security settings">
+            <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)' }}>
+                <TabNavigation tabs={tabs} basePath="/settings" />
+                <div style={{ padding: '1rem' }}>
+                    {activeTab === 'profile'        && <ProfileTab />}
+                    {activeTab === 'preferences'    && <PreferencesTab />}
+                    {activeTab === 'api'            && <ApiTab />}
+                    {activeTab === 'security'       && <SecurityTab />}
+                    {activeTab === 'compute-engine' && <ComputeEngineTab />}
+                </div>
+            </div>
+        </SettingsLayout>
+    );
+}
+
+// ── Profile ──────────────────────────────────────────────────────────────────
+
+function ProfileTab() {
+    const [profile, setProfile] = useState<Profile>({ email: '', full_name: '', phone: '', company: '' });
+    const [loading, setLoading]   = useState(true);
+    const [saving, setSaving]     = useState(false);
+    const [msg, setMsg]           = useState('');
+
+    useEffect(() => {
+        apiClient.get('/auth/me').then(({ data }) => {
+            setProfile({ email: data.email || '', full_name: data.full_name || '', phone: data.phone || '', company: data.company || '' });
+        }).catch(() => {}).finally(() => setLoading(false));
+    }, []);
+
+    async function handleSave(e: React.FormEvent) {
+        e.preventDefault(); setSaving(true); setMsg('');
+        try {
+            await apiClient.put('/auth/me', { full_name: profile.full_name, phone: profile.phone, company: profile.company });
+            setMsg('✓ PROFILE SAVED');
+        } catch (err) {
+            const ae = err as AxiosError<{ detail?: string }>;
+            setMsg(`✗ ${ae.response?.data?.detail || 'FAILED TO SAVE'}`);
+        } finally { setSaving(false); setTimeout(() => setMsg(''), 4000); }
+    }
+
+    if (loading) return <div style={{ textAlign: 'center', padding: '2rem' }}><Loader2 size={16} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} /></div>;
+
+    const initials = (profile.full_name || profile.email || 'U').charAt(0).toUpperCase();
+    return (
+        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', paddingBottom: '0.875rem', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ width: '48px', height: '48px', background: 'var(--cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: '1.4rem', fontWeight: 700, color: 'var(--bg-void)', flexShrink: 0 }}>{initials}</div>
+                <div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)' }}>{profile.email || '—'}</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.15rem', letterSpacing: '0.05em' }}>LOGIN EMAIL — CANNOT BE CHANGED</div>
+                </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="lg-two-col">
+                <div>
+                    <label style={labelStyle}>FULL NAME</label>
+                    <input style={inputStyle} type="text" value={profile.full_name} onChange={e => setProfile(p => ({ ...p, full_name: e.target.value }))} placeholder="Your full name" />
+                </div>
+                <div>
+                    <label style={labelStyle}>PHONE NUMBER</label>
+                    <input style={inputStyle} type="tel" value={profile.phone} onChange={e => setProfile(p => ({ ...p, phone: e.target.value }))} placeholder="+380XXXXXXXXX" />
+                </div>
+                <div style={{ gridColumn: 'span 2' }}>
+                    <label style={labelStyle}>COMPANY / ORGANIZATION</label>
+                    <input style={inputStyle} type="text" value={profile.company} onChange={e => setProfile(p => ({ ...p, company: e.target.value }))} placeholder="Your company or organization" />
+                </div>
+            </div>
+            {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: msg.startsWith('✓') ? 'var(--mint)' : 'var(--red)', letterSpacing: '0.06em' }}>{msg}</div>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
+                <button type="submit" disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.5 : 1 }}>
+                    {saving && <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />}
+                    SAVE CHANGES
+                </button>
+            </div>
+        </form>
+    );
+}
+
+// ── Preferences ───────────────────────────────────────────────────────────────
+
+const PREFS_DEFAULTS = { theme: 'system', language: 'en', emailNotifications: true, jobCompletionAlerts: true, securityAlerts: true, billingNotifications: true };
+
+function applyTheme(theme: string) {
+    const root = document.documentElement;
+    if (theme === 'dark') root.classList.add('dark');
+    else if (theme === 'light') root.classList.remove('dark');
+    else root.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+
+function ToggleRow({ label, desc, checked, onChange }: { label: string; desc: string; checked: boolean; onChange: (v: boolean) => void }) {
+    return (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', background: 'var(--bg-void)', border: '1px solid var(--border)' }}>
+            <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>{label}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>{desc}</div>
+            </div>
+            <button
+                onClick={() => onChange(!checked)} type="button"
+                style={{ width: '36px', height: '18px', background: checked ? 'var(--cyan)' : 'var(--border)', border: 'none', position: 'relative', cursor: 'pointer', flexShrink: 0, transition: 'background 0.15s' }}
+            >
+                <span style={{ position: 'absolute', top: '2px', left: checked ? '20px' : '2px', width: '14px', height: '14px', background: checked ? 'var(--bg-void)' : 'var(--text-dim)', transition: 'left 0.15s' }} />
+            </button>
+        </div>
+    );
+}
+
+function PreferencesTab() {
+    const [prefs, setPrefs] = useState<typeof PREFS_DEFAULTS>(() => {
+        if (typeof window !== 'undefined') {
+            try { const s = localStorage.getItem('user_preferences'); if (s) return { ...PREFS_DEFAULTS, ...JSON.parse(s) }; } catch {}
+        }
+        return PREFS_DEFAULTS;
+    });
+    const [saving, setSaving] = useState(false);
+    const [msg, setMsg] = useState('');
+    useEffect(() => { applyTheme(prefs.theme); }, [prefs.theme]);
+
+    async function handleSave() {
+        setSaving(true);
+        localStorage.setItem('user_preferences', JSON.stringify(prefs));
+        applyTheme(prefs.theme);
+        setMsg('✓ PREFERENCES SAVED');
+        setSaving(false);
+        setTimeout(() => setMsg(''), 3000);
+    }
+
+    const selectStyle: React.CSSProperties = { ...inputStyle, appearance: 'none' as const };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Moon size={11} style={{ color: 'var(--cyan)' }} />
+                    <span className="section-label">APPEARANCE</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="lg-two-col">
+                    <div>
+                        <label style={labelStyle}>THEME</label>
+                        <select style={selectStyle} value={prefs.theme} onChange={e => setPrefs(p => ({ ...p, theme: e.target.value }))}>
+                            <option value="system">System Default</option>
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style={labelStyle}>LANGUAGE</label>
+                        <select style={selectStyle} value={prefs.language} onChange={e => setPrefs(p => ({ ...p, language: e.target.value }))}>
+                            <option value="en">English</option>
+                            <option value="uk">Українська</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Bell size={11} style={{ color: 'var(--cyan)' }} />
+                    <span className="section-label">NOTIFICATIONS</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    {[
+                        { key: 'emailNotifications',   label: 'Email Notifications',    desc: 'Receive important updates via email' },
+                        { key: 'jobCompletionAlerts',   label: 'Job Completion Alerts',  desc: 'Get notified when computations finish' },
+                        { key: 'securityAlerts',        label: 'Security Alerts',        desc: 'Immediate notifications for security events' },
+                        { key: 'billingNotifications',  label: 'Billing Notifications',  desc: 'Invoices and payment reminders' },
+                    ].map(({ key, label, desc }) => (
+                        <ToggleRow key={key} label={label} desc={desc}
+                            checked={prefs[key as keyof typeof prefs] as boolean}
+                            onChange={v => setPrefs(p => ({ ...p, [key]: v }))} />
+                    ))}
+                </div>
+            </div>
+            {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
+                <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.5 : 1 }}>SAVE PREFERENCES</button>
+            </div>
+        </div>
+    );
+}
+
+// ── API & Keys ────────────────────────────────────────────────────────────────
+
+function ApiTab() {
+    const [licenseKey, setLicenseKey] = useState(() => typeof window !== 'undefined' ? localStorage.getItem('license_key') || '' : '');
+    const [msg, setMsg] = useState('');
+
+    function handleSaveLicense() {
+        localStorage.setItem('license_key', licenseKey.trim());
+        setMsg('✓ LICENSE KEY SAVED — RELOADING…');
+        setTimeout(() => window.location.reload(), 1000);
+    }
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Key size={11} style={{ color: 'var(--cyan)' }} />
+                    <span className="section-label">LICENSE KEY</span>
+                </div>
+                <div style={{ background: 'rgba(0,240,255,0.04)', border: '1px solid var(--border)', padding: '0.5rem 0.75rem', marginBottom: '0.6rem' }}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                        YOUR LICENSE KEY IS SENT AS <code style={{ color: 'var(--cyan)' }}>X-License-Key</code> HEADER ON EVERY API REQUEST.
+                    </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input
+                        type="text" value={licenseKey} onChange={e => setLicenseKey(e.target.value)}
+                        placeholder="ABS-PRO-2026-XXXXXXXX"
+                        style={{ ...inputStyle, flex: 1 }}
+                    />
+                    <button onClick={handleSaveLicense} style={btnPrimary}>SAVE</button>
+                </div>
+                {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', letterSpacing: '0.06em', marginTop: '0.4rem' }}>{msg}</div>}
+            </div>
+
+            <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Zap size={11} style={{ color: 'var(--mint)' }} />
+                    <span className="section-label">API USAGE</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                    {[
+                        { label: 'BASE URL', value: '/api/v1' },
+                        { label: 'RATE LIMIT', value: '100 req/min' },
+                        { label: 'AUTH METHOD', value: 'Bearer + License' },
+                    ].map(({ label, value }) => (
+                        <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.5rem 0.75rem' }}>
+                            <div className="section-label" style={{ marginBottom: '0.2rem' }}>{label}</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Database size={11} style={{ color: 'var(--amber)' }} />
+                    <span className="section-label">API DOCUMENTATION</span>
+                </div>
+                <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.75rem 1rem' }}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginBottom: '0.5rem' }}>
+                        EXPLORE THE COMPLETE API REFERENCE WITH INTERACTIVE EXAMPLES
+                    </div>
+                    <a href="/docs" style={{ ...btnPrimary, display: 'inline-flex', textDecoration: 'none' }}>OPEN DOCUMENTATION →</a>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// ── Security ──────────────────────────────────────────────────────────────────
+
+function SecurityTab() {
+    const [currentPwd, setCurrentPwd] = useState('');
+    const [newPwd, setNewPwd]         = useState('');
+    const [confirmPwd, setConfirmPwd] = useState('');
+    const [saving, setSaving]         = useState(false);
+    const [msg, setMsg]               = useState('');
+    const [error, setError]           = useState('');
+
+    async function handlePasswordChange(e: React.FormEvent) {
+        e.preventDefault(); setError(''); setMsg('');
+        if (newPwd !== confirmPwd) { setError('✗ NEW PASSWORDS DO NOT MATCH'); return; }
+        setSaving(true);
+        try {
+            await apiClient.post('/auth/change-password', { current_password: currentPwd, new_password: newPwd });
+            setMsg('✓ PASSWORD UPDATED');
+            setCurrentPwd(''); setNewPwd(''); setConfirmPwd('');
+        } catch (err) {
+            const ae = err as AxiosError<{ detail?: string }>;
+            setError(`✗ ${ae.response?.data?.detail || 'FAILED TO CHANGE PASSWORD'}`);
+        } finally { setSaving(false); setTimeout(() => setMsg(''), 4000); }
+    }
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Shield size={11} style={{ color: 'var(--cyan)' }} />
+                    <span className="section-label">CHANGE PASSWORD</span>
+                </div>
+                <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {[
+                        { label: 'CURRENT PASSWORD', val: currentPwd, set: setCurrentPwd },
+                        { label: 'NEW PASSWORD',     val: newPwd,     set: setNewPwd },
+                        { label: 'CONFIRM NEW',      val: confirmPwd, set: setConfirmPwd },
+                    ].map(({ label, val, set }) => (
+                        <div key={label}>
+                            <label style={labelStyle}>{label}</label>
+                            <input type="password" value={val} onChange={e => set(e.target.value)} required minLength={label === 'NEW PASSWORD' ? 12 : undefined} style={inputStyle} />
+                            {label === 'NEW PASSWORD' && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>MIN 12 CHARS — UPPERCASE, DIGIT, SPECIAL CHARACTER</div>}
+                        </div>
+                    ))}
+                    {error && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)', letterSpacing: '0.06em' }}>{error}</div>}
+                    {msg   && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
+                    <button type="submit" disabled={saving} style={{ ...btnPrimary, alignSelf: 'flex-start', opacity: saving ? 0.5 : 1 }}>
+                        {saving && <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />}
+                        UPDATE PASSWORD
+                    </button>
+                </form>
+            </div>
+
+            <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    <Shield size={11} style={{ color: 'var(--mint)' }} />
+                    <span className="section-label">TWO-FACTOR AUTHENTICATION</span>
+                </div>
+                <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.875rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>2FA STATUS</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>PROTECT YOUR ACCOUNT WITH AN ADDITIONAL SECURITY LAYER</div>
+                    </div>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--cyan)', border: '1px solid var(--cyan)', padding: '0.1rem 0.4rem', letterSpacing: '0.06em' }}>AVAILABLE</span>
+                </div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.3rem' }}>2FA IS MANAGED THROUGH THE LOGIN FLOW. ENABLE IT DURING AUTHENTICATION.</div>
+            </div>
+
+            <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div className="section-label" style={{ marginBottom: '0.5rem' }}>CURRENT SESSION</div>
+                <div style={{ background: 'rgba(0,255,133,0.04)', border: '1px solid var(--mint)', padding: '0.6rem 0.875rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>THIS BROWSER</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>ACTIVE NOW</div>
+                    </div>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>● ACTIVE</span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// ── Compute Engine ────────────────────────────────────────────────────────────
+
+interface EngineSettings { mode: string; preset: string | null; effective_mode: string; source: string; }
+interface EnginePresetInfo { name: string; resolves_to: string; label: string; description: string; available: boolean; }
+interface AvailableEnginesResponse {
+    tier: string; available_modes: string[]; presets: EnginePresetInfo[];
+    engines: Record<string, { label: string; description: string; throughput: string; available: boolean }>;
+}
+
+const ENGINE_MODE_LABELS: Record<string, string> = {
+    auto: 'Auto (Poincaré Disk)', rust_native: 'Rust Native', wasm: 'WASM Log-Scalar', python: 'Python Fallback',
+};
+const ENGINE_MODE_DESCRIPTIONS: Record<string, string> = {
+    auto:        'Automatic routing via Poincaré Disk metric R(N) = tanh(N/1023). Optimal for most workloads.',
+    rust_native: '363M ops/sec. Forces Rust Native. Caps at 1023 qubits — max speed.',
+    wasm:        '14.6M ops/sec. Forces WASM Log-Scalar. Handles N > 1023. Best for large-scale precision.',
+    python:      '~1,200 ops/sec. Emergency pure-Python fallback only.',
+};
+const PRESET_ACCENT: Record<string, string> = { max_speed: 'var(--mint)', balanced: 'var(--cyan)', max_precision: 'var(--amber)' };
+
+function ComputeEngineTab() {
+    const [settings, setSettings]   = useState<EngineSettings | null>(null);
+    const [available, setAvailable] = useState<AvailableEnginesResponse | null>(null);
+    const [loading, setLoading]     = useState(true);
+    const [saving, setSaving]       = useState(false);
+    const [resetting, setResetting] = useState(false);
+    const [selectedMode, setSelectedMode] = useState<string>('auto');
+    const [msg, setMsg]             = useState('');
+    const [msgType, setMsgType]     = useState<'success' | 'error'>('success');
+
+    useEffect(() => {
+        async function load() {
+            try {
+                const lk = localStorage.getItem('license_key') || '';
+                const h  = lk ? { 'X-License-Key': lk } : {};
+                const [sRes, aRes] = await Promise.all([
+                    apiClient.get('/engine-settings', { headers: h }),
+                    apiClient.get('/engine-settings/available', { headers: h }),
+                ]);
+                setSettings(sRes.data); setAvailable(aRes.data);
+                setSelectedMode(sRes.data.effective_mode || 'auto');
+            } catch { showMsg('FAILED TO LOAD ENGINE SETTINGS', 'error'); }
+            finally { setLoading(false); }
+        }
+        load();
+    }, []);
+
+    function showMsg(text: string, type: 'success' | 'error' = 'success') {
+        setMsg(text); setMsgType(type); setTimeout(() => setMsg(''), 4000);
+    }
+
+    async function handleApplyPreset(presetName: string) {
+        setSaving(true);
+        try {
+            const lk = localStorage.getItem('license_key') || '';
+            const res = await apiClient.put('/engine-settings', { preset: presetName }, { headers: lk ? { 'X-License-Key': lk } : {} });
+            setSettings(s => s ? { ...s, mode: res.data.mode, preset: res.data.preset, effective_mode: res.data.effective_mode, source: 'redis' } : s);
+            setSelectedMode(res.data.effective_mode);
+            showMsg(`PRESET "${presetName.toUpperCase()}" APPLIED → ${(ENGINE_MODE_LABELS[res.data.effective_mode] || res.data.effective_mode).toUpperCase()}`);
+        } catch (err: unknown) {
+            const ae = err as { response?: { data?: { detail?: string } } };
+            showMsg(ae.response?.data?.detail || 'FAILED TO APPLY PRESET', 'error');
+        } finally { setSaving(false); }
+    }
+
+    async function handleSaveMode() {
+        setSaving(true);
+        try {
+            const lk = localStorage.getItem('license_key') || '';
+            await apiClient.put('/engine-settings', { mode: selectedMode }, { headers: lk ? { 'X-License-Key': lk } : {} });
+            setSettings(s => s ? { ...s, mode: selectedMode, preset: null, effective_mode: selectedMode, source: 'redis' } : s);
+            showMsg(`ENGINE MODE: ${(ENGINE_MODE_LABELS[selectedMode] || selectedMode).toUpperCase()}`);
+        } catch (err: unknown) {
+            const ae = err as { response?: { data?: { detail?: string } } };
+            showMsg(ae.response?.data?.detail || 'FAILED TO SAVE ENGINE MODE', 'error');
+        } finally { setSaving(false); }
+    }
+
+    async function handleReset() {
+        setResetting(true);
+        try {
+            const lk = localStorage.getItem('license_key') || '';
+            await apiClient.post('/engine-settings/reset', {}, { headers: lk ? { 'X-License-Key': lk } : {} });
+            setSelectedMode('auto');
+            setSettings(s => s ? { ...s, mode: 'auto', preset: null, effective_mode: 'auto', source: 'default' } : s);
+            showMsg('RESET TO AUTO — POINCARÉ DISK ROUTING RESTORED');
+        } catch { showMsg('FAILED TO RESET', 'error'); }
+        finally { setResetting(false); }
+    }
+
+    if (loading) return (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', gap: '0.5rem' }}>
+            <Loader2 size={14} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.1em' }}>LOADING ENGINE SETTINGS…</span>
+        </div>
+    );
+
+    const effectiveMode = settings?.effective_mode || 'auto';
+    const modeAccent: Record<string, string> = { rust_native: 'var(--mint)', wasm: 'var(--cyan)', python: 'var(--amber)', auto: 'var(--cyan)' };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            {/* Status bar */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--bg-void)', border: `1px solid ${modeAccent[effectiveMode] || 'var(--border)'}`, padding: '0.6rem 0.875rem' }}>
+                <Cpu size={14} style={{ color: modeAccent[effectiveMode] || 'var(--cyan)', flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="section-label" style={{ marginBottom: '0.15rem' }}>ACTIVE ENGINE</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: modeAccent[effectiveMode] || 'var(--cyan)' }}>
+                        {(ENGINE_MODE_LABELS[effectiveMode] || effectiveMode).toUpperCase()}
+                    </div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>
+                        {settings?.preset ? `PRESET: ${settings.preset.toUpperCase()}` : 'MANUAL'} · SOURCE: {settings?.source?.toUpperCase()}
+                    </div>
+                </div>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: modeAccent[effectiveMode] || 'var(--cyan)', border: `1px solid ${modeAccent[effectiveMode] || 'var(--border)'}`, padding: '0.1rem 0.4rem', letterSpacing: '0.06em', flexShrink: 0 }}>
+                    {available?.tier?.toUpperCase() || 'STARTER'}
+                </span>
+            </div>
+
+            {/* Speed presets */}
+            <div>
+                <div className="section-label" style={{ marginBottom: '0.5rem' }}>SPEED PRESETS</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                    {(available?.presets || []).map(preset => {
+                        const isActive = settings?.preset === preset.name;
+                        const accent = PRESET_ACCENT[preset.name] || 'var(--text-dim)';
+                        return (
+                            <button
+                                key={preset.name}
+                                onClick={() => preset.available && !saving && handleApplyPreset(preset.name)}
+                                disabled={saving || !preset.available}
+                                style={{
+                                    background: isActive ? `rgba(0,240,255,0.05)` : 'var(--bg-void)',
+                                    border: `1px solid ${isActive ? accent : 'var(--border)'}`,
+                                    padding: '0.6rem 0.75rem', textAlign: 'left', cursor: preset.available ? 'pointer' : 'not-allowed',
+                                    opacity: preset.available ? 1 : 0.5, transition: 'border-color 0.15s',
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
+                                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: accent, letterSpacing: '0.04em' }}>{preset.label.toUpperCase()}</span>
+                                    {isActive && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: accent, border: `1px solid ${accent}`, padding: '0.05rem 0.3rem' }}>ACTIVE</span>}
+                                </div>
+                                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{preset.description}</div>
+                                {!preset.available && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--amber)', marginTop: '0.2rem' }}>PROFESSIONAL+ REQUIRED</div>}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Manual mode */}
+            <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div className="section-label" style={{ marginBottom: '0.5rem' }}>MANUAL OVERRIDE</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    {(available?.available_modes || ['auto']).map(mode => {
+                        const isSelected = selectedMode === mode;
+                        const accent2 = modeAccent[mode] || 'var(--text-dim)';
+                        const engineInfo = available?.engines[mode];
+                        return (
+                            <label
+                                key={mode}
+                                style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: isSelected ? 'rgba(0,240,255,0.03)' : 'var(--bg-void)', border: `1px solid ${isSelected ? accent2 : 'var(--border)'}`, padding: '0.5rem 0.75rem', cursor: 'pointer' }}
+                            >
+                                <input type="radio" name="engine_mode" value={mode} checked={isSelected} onChange={() => setSelectedMode(mode)}
+                                    style={{ marginTop: '0.1rem', accentColor: accent2 as string, flexShrink: 0 }} />
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: isSelected ? accent2 : 'var(--text-primary)' }}>
+                                            {(ENGINE_MODE_LABELS[mode] || mode).toUpperCase()}
+                                        </span>
+                                        {engineInfo && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{engineInfo.throughput}</span>}
+                                    </div>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>
+                                        {ENGINE_MODE_DESCRIPTIONS[mode] || engineInfo?.description || ''}
+                                    </div>
+                                </div>
+                            </label>
+                        );
+                    })}
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
+                    <button onClick={handleSaveMode} disabled={saving || selectedMode === effectiveMode} style={{ ...btnPrimary, opacity: (saving || selectedMode === effectiveMode) ? 0.5 : 1 }}>
+                        {saving && <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />}
+                        APPLY MODE
+                    </button>
+                    <button onClick={handleReset} disabled={resetting || effectiveMode === 'auto'} style={{ ...btnSecondary, opacity: (resetting || effectiveMode === 'auto') ? 0.5 : 1 }}>
+                        {resetting ? 'RESETTING…' : 'RESET TO AUTO'}
+                    </button>
+                </div>
+            </div>
+
+            {/* Warning */}
+            <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid var(--amber)', padding: '0.5rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--amber)', lineHeight: 1.5 }}>
+                NOTE: ENGINE OVERRIDE APPLIES TO ALL COMPUTE ENDPOINTS. RUST NATIVE CAPS AT 1023 QUBITS. CHANGES TAKE EFFECT IMMEDIATELY (REDIS TTL: 1 HOUR).
+            </div>
+
+            {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: msgType === 'error' ? 'var(--red)' : 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
+        </div>
+    );
+}

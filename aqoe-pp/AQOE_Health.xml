@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ComponentDescriptor xmlns="http://www.accelrys.com/components/2018" Version="2.0">
+
+  <Metadata>
+    <Name>AQOE Health</Name>
+    <Description>Checks AQOE API connectivity and emits a single status record. Place at the START of any AQOE protocol to fail fast if the server is unreachable, instead of processing thousands of molecules and getting empty results.</Description>
+    <Author>RealityForge / AQOE</Author>
+    <Version>1.0.0</Version>
+    <Category>AQOE</Category>
+    <Keywords>health, connectivity, status, diagnostics</Keywords>
+  </Metadata>
+
+  <Ports>
+    <Port Name="Output" DisplayName="Status Record" Type="Generic" Direction="Out"/>
+  </Ports>
+
+  <Properties>
+    <Property Name="BaseURL" DisplayName="AQOE Base URL" Type="String"
+              DefaultValue="http://localhost:8000">
+      <Description>Base URL of the AQOE API server</Description>
+    </Property>
+    <Property Name="APIKey" DisplayName="API Key" Type="String"
+              DefaultValue="" IsPassword="true">
+      <Description>aqoe_live_... or enterprise license key</Description>
+    </Property>
+    <Property Name="FailOnUnreachable" DisplayName="Fail Protocol if Unreachable" Type="Boolean"
+              DefaultValue="true">
+      <Description>If true, the protocol stops immediately when AQOE is unreachable. If false, emits a status record with aqoe_reachable=false and continues.</Description>
+    </Property>
+  </Properties>
+
+  <!-- Output record properties:
+       aqoe_url        — Server URL that was tested
+       aqoe_status     — "ok" | "unreachable" | "HTTP 4xx" | "error: ..."
+       aqoe_engine     — Computation engine (rust_native / wasm / python)
+       aqoe_version    — API version string
+       aqoe_reachable  — true / false
+  -->
+
+  <Script Language="Python" Path="AQOE_Health.py"/>
+
+</ComponentDescriptor>

@@ -1,0 +1,54 @@
+# iCE40-HX8K-B-EVN Pin Constraints (PCF format for nextpnr-ice40)
+# Board: Lattice iCE40-HX8K-B-EVN
+# Package: CT256
+# Author: Mironov Mykhailo Viktorovych | RealityForge Ω-7 MAXIMA
+# Reference: iCE40-HX8K-B-EVN schematic Rev A
+
+# ─── System Clock (12 MHz crystal J3) ────────────────────────────────────────
+set_io CLK J3
+
+# ─── SPI Ring Interface ───────────────────────────────────────────────────────
+# Using PMOD connector J2 (SPI pins)
+set_io SPI_SCK   B10   # PMOD J2 pin 1 (SCK)
+set_io SPI_MOSI  B12   # PMOD J2 pin 2 (MOSI)
+set_io SPI_MISO  B11   # PMOD J2 pin 3 (MISO)
+set_io SPI_CS_N  A11   # PMOD J2 pin 4 (CS)
+
+# ─── UART Debug (USB-to-UART on J7) ──────────────────────────────────────────
+set_io UART_RX   B6    # J7 UART_RX (from FTDI FT2232H)
+set_io UART_TX   B5    # J7 UART_TX (to FTDI FT2232H)
+
+# ─── DAC PWM Output (via RC filter on PMOD J3) ───────────────────────────────
+# RC filter: 10kΩ + 100nF → cutoff ~160 Hz (audio/analog monitoring)
+set_io DAC_PWM   D1    # PMOD J3 pin 1
+
+# ─── Status LEDs (D1-D8 on board) ─────────────────────────────────────────────
+set_io LED[0]    B7    # D1: PUF initialized
+set_io LED[1]    A7    # D2: AQPU command active
+set_io LED[2]    A8    # D3: AQPU result ready
+set_io LED[3]    B8    # D4: SPI frame received
+set_io LED[4]    A9    # D5: DAC activity
+set_io LED[5]    B9    # D6: PLL locked
+set_io LED[6]    A10   # D7: Cycle counter blink
+set_io LED[7]    B10   # D8: Reset indicator (repurposed if SPI not used)
+
+# ─── PUF Entropy (floating pin for SRAM-like entropy simulation) ──────────────
+# Connect to an undriven trace or internal ring oscillator output
+# WARNING: in production, this comes from actual SRAM startup state
+set_io PUF_ENTROPY  C3  # J4 GPIO pin (leave floating for entropy demo)
+
+# ─── Reset Button (BTN0 on board) ────────────────────────────────────────────
+set_io BTN_N    R11    # BTN0 (active-low, pulled up on board)
+
+# ─── iCE40UP5K variant pin constraints ───────────────────────────────────────
+# If using iCE40UP5K-B-EVN instead, update pin numbers from that board's schematic
+# Key difference: SB_PLL40_CORE parameters may differ slightly for iCE40UP5K
+
+# ─── Timing constraints (passed to nextpnr via --freq) ────────────────────────
+# nextpnr-ice40 command:
+#   nextpnr-ice40 --hx8k --package ct256 --pcf ice40hx8k.pcf \
+#     --json ../syn/aqpu_ice40_synth.json --asc aqpu_ice40.asc \
+#     --freq 48
+#
+# Expected timing: slack > 0ns for all critical paths at 48 MHz
+# CORDIC adder chains: ~6ns propagation → safe at 48 MHz (period 20.83 ns)

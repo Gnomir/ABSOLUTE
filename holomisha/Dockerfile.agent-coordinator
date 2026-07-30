@@ -1,0 +1,12 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY server/legacy_src/core/agent_coordinator.py .
+
+EXPOSE 8003
+
+CMD ["python", "agent_coordinator.py"]

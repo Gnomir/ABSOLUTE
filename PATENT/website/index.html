@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AQPU Edge Node v1.0 — Тактичний AI для ЗСУ</title>
+<meta name="description" content="AQPU Edge Node — захист без GPS, хмари та інтернету. IFF 0.41мс, φ-FHSS 128× проти РЕБ, антидрон $80. Для ЗСУ та BRAVE1.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="tac-grid">
+
+<!-- UA stripe -->
+<div class="ua-stripe"></div>
+
+<!-- Navigation -->
+<nav class="nav">
+  <a href="index.html" class="nav-logo">
+    <span class="trident">⚔</span>
+    AQPU Edge Node
+  </a>
+  <button class="nav-mobile-btn" id="nav-mobile-btn">☰</button>
+  <ul class="nav-links" id="nav-links">
+    <li><a href="index.html">Головна</a></li>
+    <li><a href="technology.html">Технологія</a></li>
+    <li><a href="iff.html">Свій-Чужий</a></li>
+    <li><a href="radio.html">ППРЧ-Радіо</a></li>
+    <li><a href="cuas.html">Антидрон</a></li>
+    <li><a href="specs.html">Специфікації</a></li>
+    <li><a href="brave1.html">BRAVE1</a></li>
+  </ul>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-bg"></div>
+
+  <!-- Radar background -->
+  <svg class="hero-radar" id="radar-svg" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <div class="hero-content container">
+    <div class="hero-badge fade-up">
+      🛡 Тактична система захисту — TRL 6 верифіковано
+    </div>
+
+    <h1 class="fade-up delay-1">
+      Захист воїна<br>
+      за <span class="highlight">$5</span> на чіпі.<br>
+      <span class="blue">Без GPS. Без хмари.</span>
+    </h1>
+
+    <p class="hero-sub fade-up delay-2">
+      AQPU Edge Node v1.0 — вбудований тактичний AI, що реалізує O(1)-математику
+      Гровера на звичайному мікроконтролері. 10 бойових модулів. Повний air-gap.
+      790 автоматизованих тестів. Готовий до BRAVE1.
+    </p>
+
+    <div class="hero-stats fade-up delay-3">
+      <div class="stat-block">
+        <span class="stat-num" data-count="0.41" data-suffix="мс" data-decimals="2">—</span>
+        <span class="stat-unit">IFF Свій-Чужий</span>
+        <span class="stat-label">vs AN/APX-119: 500мс</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-num" data-count="37500" data-suffix="×">—</span>
+        <span class="stat-unit">Дешевше C-UAS</span>
+        <span class="stat-label">$80 vs $3М Drone Dome</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-num" data-count="128" data-suffix="×">—</span>
+        <span class="stat-unit">Швидше за РЕБ</span>
+        <span class="stat-label">ППРЧ φ-послідовність</span>
+      </div>
+      <div class="stat-block">
+        <span class="stat-num" data-count="790">—</span>
+        <span class="stat-unit">Тестів пройдено</span>
+        <span class="stat-label">0 регресій</span>
+      </div>
+    </div>
+
+    <div class="hero-cta fade-up delay-4">
+      <a href="brave1.html" class="btn btn-primary">🤝 BRAVE1 Партнерство</a>
+      <a href="technology.html" class="btn btn-outline">📐 Як це працює</a>
+      <a href="specs.html" class="btn btn-blue">📋 Специфікації</a>
+    </div>
+  </div>
+</section>
+
+<!-- Quote -->
+<section style="padding: 2rem 0; background: var(--bg-1); border-top: 1px solid var(--border);">
+  <div class="container">
+    <div class="quote-block">
+      <p>«Технологія — це зброя. Ми передаємо її захисникам Батьківщини, щоб кожен воїн міг повернутися живим.»</p>
+      <div class="quote-author">— Місія проєкту AQPU Edge Node</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 Modules overview -->
+<section class="section">
+  <div class="container">
+    <div class="section-label">Бойові модулі</div>
+    <h2 class="mb-3">10 тактичних систем — один чіп</h2>
+    <p class="mb-4">Кожен модуль працює автономно, без зв'язку, без GPS. Від ідентифікації до знищення загрози — менше 1 мілісекунди.</p>
+
+    <div class="grid-4" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));">
+      <a href="iff.html" class="module-card fade-up-scroll">
+        <div class="mc-icon">🛡️</div>
+        <div class="mc-title">IFF Свій-Чужий</div>
+        <div class="mc-metric">0.41 мс</div>
+        <p class="mc-desc">PUF-ідентифікація. Клонувати неможливо. Без мережі.</p>
+      </a>
+
+      <a href="radio.html" class="module-card fade-up-scroll">
+        <div class="mc-icon">📡</div>
+        <div class="mc-title">φ-FHSS Радіо</div>
+        <div class="mc-metric">7 800 нс</div>
+        <p class="mc-desc">Стрибок частоти. РЕБ не встигає. Ключ не передається.</p>
+      </a>
+
+      <a href="cuas.html" class="module-card fade-up-scroll">
+        <div class="mc-icon">🎯</div>
+        <div class="mc-title">Антидрон C-UAS</div>
+        <div class="mc-metric">&lt;0.1 мс</div>
+        <p class="mc-desc">16–256 вузлів. $80 проти $3М. SPI Ring без GPS.</p>
+      </a>
+
+      <div class="module-card fade-up-scroll">
+        <div class="mc-icon">💣</div>
+        <div class="mc-title">BDA Оцінка збитків</div>
+        <div class="mc-metric">0.21 мс</div>
+        <p class="mc-desc">16 секторів за 0.21мс. Аналітик: 30 хвилин.</p>
+      </div>
+
+      <div class="module-card fade-up-scroll">
+        <div class="mc-icon">⚡</div>
+        <div class="mc-title">ECM Протидія</div>
+        <div class="mc-metric">0.23 мс</div>
+        <p class="mc-desc">Подавлення частот. AN/ALQ-214 реагує за 5 сек.</p>
+      </div>
+
+      <div class="module-card fade-up-scroll">
+        <div class="mc-icon">🧭</div>
+        <div class="mc-title">GPS-Denied Nav</div>
+        <div class="mc-metric">0.25 м</div>
+        <p class="mc-desc">Точність кроку без GPS. IMU + AQPU-зважування.</p>
+      </div>
+
+      <div class="module-card fade-up-scroll">
+        <div class="mc-icon">🐝</div>
+        <div class="mc-title">Swarm координація</div>
+        <div class="mc-metric">50 агентів</div>
+        <p class="mc-desc">SHA-256 ланцюг. Без централізації. Автономно.</p>
+      </div>
+
+      <div class="module-card fade-up-scroll">
+        <div class="mc-icon">🔐</div>
+        <div class="mc-title">AQPU Collapse</div>
+        <div class="mc-metric">O(1)</div>
+        <p class="mc-desc">cos²(2εθ) — тотожність Гровера без квантового заліза.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Cost infographic -->
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-label">Вартість захисту</div>
+    <h2 class="mb-2">37 500× дешевше — це не перебільшення</h2>
+    <p class="mb-4" style="max-width:640px;">Логарифмічна шкала: кожна поділка — у 10 разів більше попередньої. AQPU знаходиться настільки зліва, що конкуренти буквально не видно без масштабування.</p>
+
+    <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:4px; padding:2rem;">
+      <!-- Log-scale bar chart -->
+      <div class="cost-chart" id="cost-chart">
+        <!-- Bars generated below -->
+        <div class="cost-bar-row">
+          <div class="cost-bar-label">AQPU C-UAS<br><small>16 вузлів</small></div>
+          <div class="cost-bar-wrap">
+            <div class="cost-bar aqpu-bar" data-value="80" style="--bar-w:0.21%">
+              <span class="cost-bar-val text-green">$80</span>
+            </div>
+          </div>
+        </div>
+        <div class="cost-bar-row">
+          <div class="cost-bar-label">DroneShield<br><small>DroneGun</small></div>
+          <div class="cost-bar-wrap">
+            <div class="cost-bar" data-value="48000" style="--bar-w:12.7%">
+              <span class="cost-bar-val">$48 000</span>
+            </div>
+          </div>
+        </div>
+        <div class="cost-bar-row">
+          <div class="cost-bar-label">D-Fend<br><small>SkyDome</small></div>
+          <div class="cost-bar-wrap">
+            <div class="cost-bar" data-value="150000" style="--bar-w:39.8%">
+              <span class="cost-bar-val">$150 000</span>
+            </div>
+          </div>
+        </div>
+        <div class="cost-bar-row">
+          <div class="cost-bar-label">Rafael<br><small>Drone Dome</small></div>
+          <div class="cost-bar-wrap">
+            <div class="cost-bar" data-value="3000000" style="--bar-w:100%">
+              <span class="cost-bar-val" style="color:var(--alert-red)">$3 000 000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log scale ticks -->
+      <div style="display:flex; justify-content:space-between; margin-top:0.75rem; padding:0 0 0 140px; font-family:var(--font-head); font-size:0.6rem; color:var(--text-2);">
+        <span>$100</span><span>$1K</span><span>$10K</span><span>$100K</span><span>$1M</span><span>$3M</span>
+      </div>
+
+      <div style="text-align:center; margin-top:1.5rem;">
+        <span class="badge badge-yellow">AQPU: 37 500× дешевше за Rafael Drone Dome</span>
+        <span class="badge badge-green" style="margin-left:0.5rem;">600× дешевше за DroneShield</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Why AQPU -->
+<section class="section">
+  <div class="container">
+    <div class="section-label">Чому AQPU</div>
+    <h2 class="mb-4">Від $3 000 000 до $80.<br>Від 500мс до 0.41мс.</h2>
+
+    <div class="grid-2">
+      <div>
+        <p>Сучасні військові системи ідентифікації, зв'язку та протидії дронам коштують мільйони доларів, важать десятки кілограмів і потребують оператора з вищою технічною освітою.</p>
+        <p><strong>AQPU Edge Node</strong> замінює їх на чіп розміром з ніготь. Один солдат розгортає мережу з 16 сенсорів за 10 хвилин.</p>
+        <div class="quote-block">
+          <p>«Сильна армія — вільна Україна. Кожна гривня на захист повертається перемогою.»</p>
+          <div class="quote-author">— Слава Україні</div>
+        </div>
+      </div>
+      <div>
+        <div class="metric-row">
+          <span class="metric-label">IFF — швидкість</span>
+          <span class="metric-value">1 219×</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" data-width="95"></div></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">C-UAS — вартість</span>
+          <span class="metric-value">37 500×</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" data-width="100"></div></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">ППРЧ — перевага над РЕБ</span>
+          <span class="metric-value">128×</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" data-width="88"></div></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">BDA — швидкість</span>
+          <span class="metric-value">8.57М×</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" data-width="100"></div></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Nav — точність vs прайс</span>
+          <span class="metric-value">5 000×</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" data-width="82"></div></div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">ECM — швидкість реакції</span>
+          <span class="metric-value">21 739×</span>
+          <div class="metric-bar-wrap"><div class="metric-bar" data-width="99"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Cost comparison cards -->
+<section class="section">
+  <div class="container">
+    <div class="section-label">Порівняння</div>
+    <h2 class="mb-4">Американська армія платить. Ми робимо дешевше.</h2>
+    <div class="grid-3">
+      <div class="card fade-up-scroll">
+        <div class="card-icon green">🛡️</div>
+        <h3>IFF Ідентифікація</h3>
+        <hr class="sep">
+        <p><strong class="text-red">AN/APX-119</strong> — $50 000+, 500мс</p>
+        <p><strong class="text-green">AQPU IFF</strong> — $5 модуль, 0.41мс</p>
+        <div class="badge badge-green" style="margin-top:1rem;">10 000× дешевше</div>
+      </div>
+      <div class="card fade-up-scroll">
+        <div class="card-icon blue">📡</div>
+        <h3>Захищений радіозв'язок</h3>
+        <hr class="sep">
+        <p><strong class="text-red">Harris AN/PRC-152</strong> — $10 000–15 000</p>
+        <p><strong class="text-green">AQPU φ-FHSS</strong> — $5 retrofit рації</p>
+        <div class="badge badge-green" style="margin-top:1rem;">2 000–3 000× дешевше</div>
+      </div>
+      <div class="card fade-up-scroll">
+        <div class="card-icon gold">🎯</div>
+        <h3>Антидрон мережа</h3>
+        <hr class="sep">
+        <p><strong class="text-red">Rafael Drone Dome</strong> — $3 000 000+</p>
+        <p><strong class="text-green">AQPU C-UAS 16 вузлів</strong> — $80–120</p>
+        <div class="badge badge-yellow" style="margin-top:1rem;">37 500× дешевше</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TRL Status -->
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-label">Статус розробки</div>
+    <h2 class="mb-3">TRL 6 досягнуто — TRL 7 протокол готовий</h2>
+    <p class="mb-4">790 автоматизованих тестів пройдено. 38 HTTP-маршрутів верифіковано. 8 BRAVE1 демо-сценаріїв виконано за 56.6мс.</p>
+
+    <div class="trl-row">
+      <div class="trl-step done">TRL 1<br><small>Теорія</small></div>
+      <div class="trl-step done">TRL 2<br><small>Концепт</small></div>
+      <div class="trl-step done">TRL 3<br><small>Доведення</small></div>
+      <div class="trl-step done">TRL 4<br><small>Лаб тест</small></div>
+      <div class="trl-step done">TRL 5<br><small>Середовище</small></div>
+      <div class="trl-step current">TRL 6 ✓<br><small>Верифіковано</small></div>
+      <div class="trl-step current">TRL 7 🔄<br><small>Польові тести</small></div>
+      <div class="trl-step pending">TRL 8<br><small>Система</small></div>
+      <div class="trl-step pending">TRL 9<br><small>Серія</small></div>
+    </div>
+
+    <div class="callout callout-shield mt-4">
+      <span class="callout-icon">🛡</span>
+      <div class="callout-text">
+        <strong>Протокол TRL 7 готовий.</strong>
+        <p>BOM: STM32H743 Nucleo ($50) + nRF52840 DK ($50×2) + MPU-6050 ($5) + FPV дрон ($35). Фаза 1 — ~$80. Детальний протокол тестування: <a href="specs.html">BRAVE1_FIELD_TEST_PROTOCOL</a>.</p>
+      </div>
+    </div>
+
+    <div class="mt-4 text-center">
+      <a href="brave1.html" class="btn btn-primary">Долучитися до BRAVE1 →</a>
+    </div>
+  </div>
+</section>
+
+<!-- Mission footer strip -->
+<section style="padding: 3rem 0; background: linear-gradient(135deg, rgba(0,91,187,0.15), rgba(26,122,53,0.15)); border-top: 1px solid var(--border);">
+  <div class="container text-center">
+    <h2 class="text-gold glow-yellow mb-2">Повернись живим</h2>
+    <p style="font-size:1.1rem; max-width:600px; margin:0 auto 1.5rem;">
+      60% доходів проєкту йде до фонду «Повернись живим» — пряма допомога ЗСУ. Кожна ліцензія — це захист для захисника.
+    </p>
+    <a href="brave1.html" class="btn btn-primary">Стати партнером</a>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <div class="logo">⚔ AQPU Edge Node v1.0</div>
+      <p>Тактичний AI для ЗСУ. O(1) математика Гровера на чіпі $5. Без GPS, хмари та інтернету.</p>
+      <p>Автор: Міронов Михайло Вікторович<br>Патент: заявка подана, Укрпатент 2026</p>
+    </div>
+    <div class="footer-links">
+      <h4>Сторінки</h4>
+      <ul>
+        <li><a href="index.html">Головна</a></li>
+        <li><a href="technology.html">Технологія</a></li>
+        <li><a href="iff.html">Свій-Чужий IFF</a></li>
+        <li><a href="radio.html">ППРЧ-Радіо</a></li>
+        <li><a href="cuas.html">Антидрон</a></li>
+      </ul>
+    </div>
+    <div class="footer-links">
+      <h4>Документи</h4>
+      <ul>
+        <li><a href="specs.html">Специфікації</a></li>
+        <li><a href="brave1.html">BRAVE1 Грант</a></li>
+        <li><a href="brave1.html#contact">Контакт</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 Міронов М.В. — ULTRA-SECRET. Всі права захищено.</span>
+    <div class="footer-ukraine">🇺🇦 Слава Україні — Героям Слава</div>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+<script>buildRadar('radar-svg');</script>
+</body>
+</html>

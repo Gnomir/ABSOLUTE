@@ -1,0 +1,465 @@
+{
+  "info": {
+    "_postman_id": "aqoe-developer-api-v1-0-0",
+    "name": "AQOE Developer API",
+    "description": "Official Postman collection for the AQOE Developer API (RealityForge Ω-7 MAXIMA).\nO(1) Analytical Amplitude Amplification — no quantum hardware required.\n\n**Authentication:**\n- Keys starting with `aqoe_` → `Authorization: Bearer <key>`\n- All other keys (enterprise/OEM) → `X-License-Key: <key>`\n\nSet `api_key` and `base_url` in the collection variables or import `aqoe.postman_environment.json`.\n\nAuthor: Mironov Mykhailo Viktorovych | MIT License\n60% of all revenue → Come Back Alive Foundation (Ukrainian Armed Forces)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": { "major": 1, "minor": 0, "patch": 0 }
+  },
+  "variable": [
+    { "key": "base_url", "value": "https://api.realityforge.io", "type": "string", "description": "API base URL" },
+    { "key": "api_key",  "value": "aqoe_test_your_key",          "type": "string", "description": "Developer API key (aqoe_* for Bearer, other for X-License-Key)" },
+    { "key": "key_id",   "value": "",                             "type": "string", "description": "Developer key ID for management operations" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{api_key}}", "type": "string" }]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Route auth header: aqoe_* → Bearer, others → X-License-Key",
+          "const key = pm.collectionVariables.get('api_key') || pm.environment.get('api_key') || '';",
+          "if (key && !key.startsWith('aqoe_')) {",
+          "    pm.request.headers.remove('Authorization');",
+          "    pm.request.headers.add({ key: 'X-License-Key', value: key });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Core",
+      "description": "Core compute, health, credits, and benchmark endpoints.",
+      "item": [
+        {
+          "name": "Compute (optimize)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/optimize", "host": ["{{base_url}}"], "path": ["api", "v1", "optimize"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qubits\": 1024,\n  \"target\": 0.5\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "O(1) Analytical Amplitude Amplification core compute.\n\n`qubits` is the mathematical dimensionality parameter (not physical qubits).\n`target` is the desired amplitude in [0, 1]."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has probability', () => {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j).to.have.property('probability');",
+                  "    pm.expect(j.probability).to.be.a('number');",
+                  "});",
+                  "pm.test('Has engine', () => pm.expect(pm.response.json()).to.have.property('engine'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/health", "host": ["{{base_url}}"], "path": ["health"] },
+            "auth": { "type": "noauth" },
+            "description": "Health check — no authentication required. Returns API and engine status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Credits Balance",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/billing/credits/balance", "host": ["{{base_url}}"], "path": ["api", "v1", "billing", "credits", "balance"] },
+            "description": "Returns the current API credit balance for the authenticated key."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Benchmark",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/benchmark/quick", "host": ["{{base_url}}"], "path": ["api", "v1", "benchmark", "quick"] },
+            "description": "Quick three-engine benchmark. Returns throughput for Rust Native, WASM, and Python engines."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pharma",
+      "description": "Drug discovery: compound screening (SMILES) and ADMET property prediction.",
+      "item": [
+        {
+          "name": "Screen SMILES",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/pharma/screen-smiles", "host": ["{{base_url}}"], "path": ["api", "v1", "pharma", "screen-smiles"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"compounds\": [\"CCO\", \"CC(=O)O\", \"c1ccccc1\", \"CC(=O)Nc1ccc(O)cc1\"],\n  \"target_protein\": \"ACE2\",\n  \"top_hits\": 50,\n  \"apply_lipinski_filter\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Screen a list of SMILES compound strings against a target protein.\nReturns ranked hits with binding affinity estimates.\nLipinski Rule-of-5 filter applied by default."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has engine', () => pm.expect(pm.response.json()).to.have.property('engine'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMET Prediction",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/pharma/admet-smiles", "host": ["{{base_url}}"], "path": ["api", "v1", "pharma", "admet-smiles"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"smiles\": \"CC(=O)Nc1ccc(O)cc1\",\n  \"name\": \"paracetamol\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Predict ADMET (Absorption, Distribution, Metabolism, Excretion, Toxicity) properties for a single compound.\nReturns logP, molecular weight, Lipinski compliance, and toxicity estimates."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Optimize",
+      "description": "Industry-specific optimization modules: logistics, finance, government, energy.",
+      "item": [
+        {
+          "name": "Logistics Route",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/logistics/route", "host": ["{{base_url}}"], "path": ["api", "v1", "logistics", "route"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": 500,\n  \"vehicles\": 20,\n  \"depots\": 3\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Logistics route and fleet optimization. Vehicle Routing Problem with Time Windows (VRPTW)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has probability', () => pm.expect(pm.response.json()).to.have.property('probability'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Finance Portfolio",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/finance/portfolio", "host": ["{{base_url}}"], "path": ["api", "v1", "finance", "portfolio"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portfolio_size\": 100,\n  \"risk_tolerance\": 0.15,\n  \"target_return\": 0.12\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Portfolio optimization with Monte Carlo VaR, Cornish-Fisher CVaR, and Cholesky correlation."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Government Budget",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/government/budget", "host": ["{{base_url}}"], "path": ["api", "v1", "government", "budget"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"budget\": 1000000,\n  \"departments\": 12,\n  \"priorities\": [\"healthcare\", \"education\", \"infrastructure\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Government budget allocation and audit optimization. COFOG-compatible, EU Directive 2014/24 procurement support."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Energy Optimize",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/energy/optimize", "host": ["{{base_url}}"], "path": ["api", "v1", "energy", "optimize"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grid_nodes\": 10000,\n  \"renewable_fraction\": 0.4,\n  \"peak_demand_mw\": 500\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Energy grid optimization. 10M nodes → 80ms. Renewable integration, fault detection, frequency monitoring. STM32 embedded capable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Developer Keys",
+      "description": "Manage developer API keys: create, list, revoke, inspect usage.",
+      "item": [
+        {
+          "name": "Create Key",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/api/v1/developer/keys", "host": ["{{base_url}}"], "path": ["api", "v1", "developer", "keys"] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"my-application\",\n  \"tier\": \"free\",\n  \"environment\": \"test\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Create a new developer API key.\n\n**Tiers:** free, developer, startup, scale, enterprise\n**Environments:** test, live\n\nThe `full_key` field in the response is shown only once — store it immediately."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has key_id', () => pm.expect(pm.response.json()).to.have.property('key_id'));",
+                  "// Auto-save key_id for subsequent requests",
+                  "const j = pm.response.json();",
+                  "if (j && j.key_id) pm.collectionVariables.set('key_id', j.key_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Keys",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/developer/keys", "host": ["{{base_url}}"], "path": ["api", "v1", "developer", "keys"] },
+            "description": "List all developer keys associated with the authenticated account."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Key Usage",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/developer/keys/{{key_id}}/usage",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "developer", "keys", "{{key_id}}", "usage"]
+            },
+            "description": "Get usage statistics for a specific developer key.\nSet `key_id` variable from the Create Key response."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke Key",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/v1/developer/keys/{{key_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "developer", "keys", "{{key_id}}"]
+            },
+            "description": "Revoke a developer key by ID. This action is irreversible."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 or 204', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 204]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Developer Info",
+      "description": "Tier information, webhook statistics, and event log.",
+      "item": [
+        {
+          "name": "Tiers",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/developer/tiers", "host": ["{{base_url}}"], "path": ["api", "v1", "developer", "tiers"] },
+            "description": "Returns pricing tiers with rate limits, qubit quotas, and features."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook Stats",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/developer/webhooks/stats", "host": ["{{base_url}}"], "path": ["api", "v1", "developer", "webhooks", "stats"] },
+            "description": "Webhook delivery statistics: total sent, failures, retry count."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook Events",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/developer/webhooks/events?limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "developer", "webhooks", "events"],
+              "query": [{ "key": "limit", "value": "50", "description": "Number of events to return (1–200)" }]
+            },
+            "description": "Recent webhook event log. Returns delivery status, payload hash, and retry history."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

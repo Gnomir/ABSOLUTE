@@ -1,0 +1,56 @@
+test_01_synergy_matrix_initialization (__main__.TestSynergyMatrixModel.test_01_synergy_matrix_initialization)
+╥хёЄ 01: ▓э│Ў│ры│чрЎ│  ╠рЄЁшЎ│ ╤шэхЁу│┐ ... ok
+test_02_calculate_synergy_score (__main__.TestSynergyMatrixModel.test_02_calculate_synergy_score)
+╥хёЄ 02: ╨ючЁрїєэюъ ╤шэхЁу│┐ ь│ц └ухэЄрьш ... ok
+test_03_coordination_strength_calculation (__main__.TestSynergyMatrixModel.test_03_coordination_strength_calculation)
+╥хёЄ 03: ╨ючЁрїєэюъ ╤шыш ╩ююЁфшэрЎ│┐ (C = \u03a3(M[i,j] \xd7 W[i,j])) ... ok
+test_04_mission_success_rate (__main__.TestSynergyMatrixModel.test_04_mission_success_rate)
+╥хёЄ 04: ╙ёя│°э│ёЄ№ ╠│ё│щ (Mission Success Rate) ... ok
+test_05_dynamic_partner_assignment (__main__.TestSynergyMatrixModel.test_05_dynamic_partner_assignment)
+╥хёЄ 05: ─шэрь│ўэх ╧Ёшчэрўхээ  ╧рЁЄэхЁ│т ... ok
+test_06_seamless_data_exchange (__main__.TestSynergyMatrixModel.test_06_seamless_data_exchange)
+╥хёЄ 06: ┴хчяхЁхс│щэшщ ╬сь│э ─рэшьш (100% ╬яхЁрЎ│щэр ╤єь│ёэ│ёЄ№) ... ok
+test_07_high_speed_interaction (__main__.TestSynergyMatrixModel.test_07_high_speed_interaction)
+╥хёЄ 07: ┬шёюър ╪тшфъ│ёЄ№ ┬чр║ьюф│┐ (O(N) \u2192 O(\u221aN)) ... FAIL
+test_08_formal_action_verification (__main__.TestSynergyMatrixModel.test_08_formal_action_verification)
+╥хёЄ 08: ╘юЁьры№эр ┬хЁшЇ│ърЎ│  ─│щ (100% ╧хЁхфсрўєтрэ│ёЄ№) ... ok
+test_09_deterministic_guarantee (__main__.TestSynergyMatrixModel.test_09_deterministic_guarantee)
+╥хёЄ 09: ─хЄхЁь│эютрэр ├рЁрэЄ│  (100% ╧ютЄюЁ■трэ│ёЄ№) ... ok
+test_10_mathematical_certainty (__main__.TestSynergyMatrixModel.test_10_mathematical_certainty)
+╥хёЄ 10: ╠рЄхьрЄшўэр ┬яхтэхэ│ёЄ№ (1e-12 ╥юўэ│ёЄ№) ... ok
+
+======================================================================
+FAIL: test_07_high_speed_interaction (__main__.TestSynergyMatrixModel.test_07_high_speed_interaction)
+╥хёЄ 07: ┬шёюър ╪тшфъ│ёЄ№ ┬чр║ьюф│┐ (O(N) \u2192 O(\u221aN))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "e:\holomisha\tests\test_synergy_matrix_model.py", line 288, in test_07_high_speed_interaction
+    self.assertLess(ratio_diff, 5.0,  # Tolerance фы  Python overhead
+AssertionError: 5.087172889282169 not less than 5.0 : Complexity trend not O(sqrt(N)): expected ratio 3.16, got 8.25
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.039s
+
+FAILED (failures=1)
+================================================================================
+╥┼╤╥╙┬└══▀ ╠╬─┼╦▓ ╠└╥╨╚╓▓ ╤╚═┼╨├▓п
+================================================================================
+Synergy Score: 1.000000000000 (time: 254900 ns)
+Coordination Strength: 148.20 (time: 88800 ns)
+Mission Success Rate: 1.0000 (avg time: 0.000038 sec = 38131.00 ns)
+Dynamic Partner Assignment: 6 pairs (time: 1304700 ns)
+Seamless Data Exchange: 100.00% (36/36, time: 1840500 ns)
+Formal Action Verification: 100.00% (50/50, time: 3129500 ns)
+Deterministic Guarantee: 100/100 identical results
+Mathematical Certainty: 1.000000000000000
+
+================================================================================
+╧▓─╤╙╠╩╬┬└ ╤╥└╥╚╤╥╚╩└
+================================================================================
+Tests run: 10
+Failures: 1
+Errors: 0
+Success rate: 90.00%
+================================================================================
+
+╥┼╤╥╚ ═┼ ╧╨╬╔─┼═╬!

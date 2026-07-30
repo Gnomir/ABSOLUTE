@@ -1,0 +1,161 @@
+{
+  "timestamp": "20260726_142514",
+  "problems": [
+    {
+      "name": "random_qubo_20",
+      "n": 20,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 0.9111000108532608
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 2.7743999962694943
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 2.0753999706357718
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 7.202500011771917,
+          "best_solver": "OmegaSolver"
+        },
+        "POT Engine": {
+          "solver": "POT Engine",
+          "energy": -36.74279322603684,
+          "amplitude": 1.0,
+          "elapsed_ms": 16.260300006251782,
+          "converged": true,
+          "iterations": 2
+        }
+      }
+    },
+    {
+      "name": "random_qubo_50",
+      "n": 50,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -110.224801,
+          "amplitude": 1.0,
+          "elapsed_ms": 8.825700031593442
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -111.138562,
+          "amplitude": 1.0,
+          "elapsed_ms": 21.264799986965954
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 19.17169999796897
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 58.864800026640296,
+          "best_solver": "EnhancedALO"
+        },
+        "POT Engine": {
+          "solver": "POT Engine",
+          "energy": -110.22480100295014,
+          "amplitude": 1.0,
+          "elapsed_ms": 129.78459999430925,
+          "converged": true,
+          "iterations": 2
+        }
+      }
+    },
+    {
+      "name": "maxcut_20",
+      "n": 20,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 0.9387999889440835
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 2.2410000092349946
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 1.9253999926149845
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 7.77700002072379,
+          "best_solver": "OmegaSolver"
+        },
+        "POT Engine": {
+          "solver": "POT Engine",
+          "energy": -36.74279322603684,
+          "amplitude": 1.0,
+          "elapsed_ms": 10.180299985222518,
+          "converged": true,
+          "iterations": 2
+        }
+      }
+    },
+    {
+      "name": "maxcut_50",
+      "n": 50,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -110.224801,
+          "amplitude": 1.0,
+          "elapsed_ms": 9.348499996121973
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -111.138562,
+          "amplitude": 1.0,
+          "elapsed_ms": 22.12510001845658
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 19.3289999733679
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 62.18200002331287,
+          "best_solver": "EnhancedALO"
+        },
+        "POT Engine": {
+          "solver": "POT Engine",
+          "energy": -110.22480100295014,
+          "amplitude": 1.0,
+          "elapsed_ms": 130.51310001173988,
+          "converged": true,
+          "iterations": 2
+        }
+      }
+    }
+  ]
+}

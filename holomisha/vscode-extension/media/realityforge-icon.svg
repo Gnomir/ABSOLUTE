@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="#001a33"/>
+  <circle cx="50" cy="50" r="35" stroke="#00ff9d" stroke-width="5" fill="none"/>
+  <polygon points="40,30 60,30 70,50 60,70 40,70 30,50" fill="#00ff9d" opacity="0.7"/>
+  <text x="50" y="55" font-family="Arial" font-size="14" fill="white" text-anchor="middle">RF</text>
+  <path d="M20 20 L30 30 M70 20 L80 30 M20 80 L30 70 M70 80 L80 70" stroke="#55aaff" stroke-width="3"/>
+</svg>

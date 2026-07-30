@@ -1,0 +1,120 @@
+; phi_fhss.pio — RP2040 PIO State Machine for φ-FHSS Timing
+;
+; Classification: ULTRA-SECRET
+; Author: Mironov Mykhailo Viktorovych
+;
+; PURPOSE:
+;   Provides cycle-accurate dwell timing for φ-FHSS frequency hopping.
+;   The RP2040 ARM cores handle φ-sequence computation and SX1262 SPI commands.
+;   This PIO program generates the precise trigger pulses at each hop boundary.
+;
+; ARCHITECTURE:
+;   ┌──────────────┐      DMA Ring Buffer      ┌─────────────┐
+;   │  ARM Core 0  │ ──── hop_delays[] ──────► │  PIO SM0    │
+;   │ (SX1262 SPI) │ ◄─── HOP_TRIGGER IRQ ──── │ (timing)    │
+;   └──────────────┘                            └─────────────┘
+;
+;   The DMA ring buffer contains dwell times in units of PIO clock cycles.
+;   PIO SM0 reads one dwell count from RX FIFO, counts down, raises
+;   pin HOP_TRIGGER, then reads next dwell. ARM Core 0 ISR fires on
+;   HOP_TRIGGER rising edge and immediately calls sx1262_fhss_hop().
+;
+; TIMING ACCURACY:
+;   PIO clock = 125 MHz (RP2040 default system clock).
+;   1 PIO clock cycle = 8 ns.
+;   Minimum dwell = 1 cycle = 8 ns.
+;   Typical dwell for 868 MHz FHSS = 10 ms = 1,250,000 cycles.
+;   Jitter = ±1 PIO cycle = ±8 ns (hardware-bounded).
+;
+; REGISTERS USED:
+;   X   — dwell countdown counter
+;   Y   — loop scratch
+;   OSR — shift register for FIFO input
+;
+; PINS:
+;   OUT pin 0 = HOP_TRIGGER (GPIO index configurable via pio_sm_config_set_out_pins)
+;              Pulses high for 2 cycles (16 ns) at each hop boundary.
+;
+; USAGE (C side):
+;   PIO pio = pio0;
+;   uint sm = pio_claim_unused_sm(pio, true);
+;   uint offset = pio_add_program(pio, &phi_fhss_program);
+;   pio_sm_config c = phi_fhss_program_get_default_config(offset);
+;   sm_config_set_out_pins(&c, PIN_HOP_TRIGGER, 1);
+;   sm_config_set_clkdiv(&c, 1.0f);  // run at full 125 MHz
+;   pio_sm_init(pio, sm, offset, &c);
+;   pio_sm_set_enabled(pio, sm, true);
+;
+;   // Feed dwell counts via DMA:
+;   dma_channel_config dc = dma_channel_get_default_config(dma_ch);
+;   channel_config_set_transfer_data_size(&dc, DMA_SIZE_32);
+;   channel_config_set_read_increment(&dc, true);
+;   channel_config_set_write_increment(&dc, false);
+;   channel_config_set_ring(&dc, false, n_hops * 4);  // ring buffer
+;   channel_config_set_dreq(&dc, pio_get_dreq(pio, sm, false)); // TX dreq
+;   dma_channel_configure(dma_ch, &dc,
+;       &pio->txf[sm],       // write to SM TX FIFO
+;       hop_delays,          // read from hop_delays[]
+;       n_hops, true);
+
+.program phi_fhss
+
+; ── Entry point ──────────────────────────────────────────────────────────────
+entry:
+    pull noblock        ; pull dwell count from TX FIFO into OSR
+                        ; if FIFO empty: OSR = X (repeat last dwell)
+    mov x, osr          ; X = dwell count for this hop
+    jmp dwell_loop      ; start dwell countdown
+
+dwell_loop:
+    jmp x-- dwell_loop  ; count down X cycles (each iteration = 2 clk cycles)
+                        ; note: jmp x-- tests BEFORE decrement in PIO ISA
+
+; ── Raise HOP_TRIGGER for 2 clock cycles ─────────────────────────────────────
+hop_trigger:
+    set pins, 1         ; HOP_TRIGGER = HIGH  (1 cycle)
+    set pins, 0         ; HOP_TRIGGER = LOW   (1 cycle)
+                        ; → 16 ns pulse — ARM IRQ fires on rising edge
+
+    jmp entry           ; fetch next dwell count
+
+; ── Assembler directives ──────────────────────────────────────────────────────
+% c-sdk {
+#include "hardware/clocks.h"
+
+/**
+ * phi_fhss_program_init() — Configure PIO SM for φ-FHSS timing.
+ *
+ * @param pio          PIO block (pio0 or pio1)
+ * @param sm           State machine index (0-3)
+ * @param offset       Program offset from pio_add_program()
+ * @param pin_trigger  GPIO pin number for HOP_TRIGGER output
+ * @param dwell_clk    Default dwell in PIO clock cycles (loaded if FIFO empty)
+ */
+static inline void phi_fhss_program_init(
+    PIO pio, uint sm, uint offset,
+    uint pin_trigger, uint32_t dwell_clk
+) {
+    pio_sm_config c = phi_fhss_program_get_default_config(offset);
+
+    /* HOP_TRIGGER output pin */
+    sm_config_set_out_pins(&c, pin_trigger, 1);
+    sm_config_set_set_pins(&c, pin_trigger, 1);
+    pio_gpio_init(pio, pin_trigger);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_trigger, 1, true); /* output */
+
+    /* Full system clock — no divider (maximum timing precision) */
+    sm_config_set_clkdiv(&c, 1.0f);
+
+    /* Autopull: 32-bit words, threshold 32 bits */
+    sm_config_set_in_shift(&c, false, false, 32);
+    sm_config_set_out_shift(&c, false, true, 32); /* autopull enabled */
+
+    pio_sm_init(pio, sm, offset, &c);
+
+    /* Pre-load default dwell into ISR so first pull has a fallback */
+    pio_sm_put(pio, sm, dwell_clk);
+    pio_sm_exec(pio, sm, pio_encode_pull(false, false));
+    pio_sm_exec(pio, sm, pio_encode_mov(pio_x, pio_osr));
+}
+%}

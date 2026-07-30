@@ -1,0 +1,217 @@
+{
+    "name": "holomisha-realityforge",
+    "displayName": "HoloMisha RealityForge",
+    "description": "Revolutionary Linear Mathematics and Quantum Verification for VS Code",
+    "version": "1.1.0",
+    "publisher": "HoloMisha",
+    "engines": {
+        "vscode": "^1.74.0"
+    },
+    "categories": [
+        "Other"
+    ],
+    "activationEvents": [
+        "onCommand:holomisha.startRealityForge",
+        "onCommand:holomisha.verifyLinearMathematics",
+        "onCommand:holomisha.openQuantumConsole",
+        "onCommand:holomisha.checkMathematicalCertainty",
+        "onCommand:holomisha.applyDigitalSpecnaz",
+        "onCommand:holomisha.fixCodeWithLinearMath",
+        "onCommand:holomisha.refactorCodeWithLinearMath",
+        "onCommand:holomisha.analyzeSecurityWithLinearMath",
+        "onStartupFinished"
+    ],
+    "main": "./out/extension.js",
+    "contributes": {
+        "commands": [
+            {
+                "command": "holomisha.startRealityForge",
+                "title": "RealityForge: Start Quantum Verification Engine"
+            },
+            {
+                "command": "holomisha.verifyLinearMathematics",
+                "title": "RealityForge: Verify with Linear Mathematics O(√N)"
+            },
+            {
+                "command": "holomisha.openQuantumConsole",
+                "title": "RealityForge: Open Quantum Verification Console"
+            },
+            {
+                "command": "holomisha.checkMathematicalCertainty",
+                "title": "RealityForge: Check Mathematical Certainty (100%)"
+            },
+            {
+                "command": "holomisha.applyDigitalSpecnaz",
+                "title": "RealityForge: Apply Digital Specnaz Agents"
+            },
+            {
+                "command": "holomisha.optimizeWithLinearMath",
+                "title": "RealityForge: Optimize with Linear Mathematics"
+            },
+            {
+                "command": "holomisha.showRealityForgeStatus",
+                "title": "RealityForge: Show Status"
+            },
+            {
+                "command": "holomisha.fixCodeWithLinearMath",
+                "title": "RealityForge: Fix Code with Linear Mathematics"
+            },
+            {
+                "command": "holomisha.refactorCodeWithLinearMath",
+                "title": "RealityForge: Refactor Code with Linear Mathematics"
+            },
+            {
+                "command": "holomisha.analyzeSecurityWithLinearMath",
+                "title": "RealityForge: Analyze Security with Linear Mathematics"
+            }
+        ],
+        "menus": {
+            "editor/context": [
+                {
+                    "command": "holomisha.verifyLinearMathematics",
+                    "group": "navigation"
+                },
+                {
+                    "command": "holomisha.checkMathematicalCertainty",
+                    "group": "navigation"
+                },
+                {
+                    "command": "holomisha.optimizeWithLinearMath",
+                    "group": "refactoring"
+                },
+                {
+                    "command": "holomisha.fixCodeWithLinearMath",
+                    "group": "refactoring",
+                    "when": "editorHasSelection"
+                },
+                {
+                    "command": "holomisha.refactorCodeWithLinearMath",
+                    "group": "refactoring",
+                    "when": "editorHasSelection"
+                },
+                {
+                    "command": "holomisha.analyzeSecurityWithLinearMath",
+                    "group": "analysis",
+                    "when": "editorHasSelection"
+                }
+            ],
+            "explorer/context": [
+                {
+                    "command": "holomisha.applyDigitalSpecnaz",
+                    "group": "2_files"
+                },
+                {
+                    "command": "holomisha.fixCodeWithLinearMath",
+                    "group": "2_files"
+                },
+                {
+                    "command": "holomisha.refactorCodeWithLinearMath",
+                    "group": "2_files"
+                },
+                {
+                    "command": "holomisha.analyzeSecurityWithLinearMath",
+                    "group": "2_files"
+                }
+            ]
+        },
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "realityforge-explorer",
+                    "title": "RealityForge",
+                    "icon": "media/realityforge-icon.svg"
+                }
+            ]
+        },
+        "views": {
+            "realityforge-explorer": [
+                {
+                    "id": "realityforge-status",
+                    "name": "Status"
+                },
+                {
+                    "id": "realityforge-agents",
+                    "name": "Digital Specnaz Agents"
+                },
+                {
+                    "id": "realityforge-verification",
+                    "name": "Quantum Verification"
+                },
+                {
+                    "id": "realityforge-code-fixer",
+                    "name": "Code Fixer & Refactorer"
+                }
+            ]
+        },
+        "configuration": {
+            "title": "RealityForge",
+            "properties": {
+                "realityforge.linearMathematicsEnabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable Linear Mathematics verification with O(√N) complexity"
+                },
+                "realityforge.quantumVerificationEnabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable quantum verification engine"
+                },
+                "realityforge.mathematicalCertaintyThreshold": {
+                    "type": "number",
+                    "default": 1.0,
+                    "description": "Mathematical certainty threshold (1.0 = 100%)"
+                },
+                "realityforge.digitalSpecnazAgentsEnabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable Digital Specnaz agent coordination"
+                },
+                "realityforge.autoVerifyOnSave": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Automatically verify code with Linear Mathematics on save"
+                },
+                "realityforge.autoFixOnSave": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Automatically fix code with Linear Mathematics on save"
+                },
+                "realityforge.cliPath": {
+                    "type": "string",
+                    "default": "python -m cli",
+                    "description": "Path to the RealityForge CLI utility"
+                },
+                "realityforge.showFractalVisualization": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show fractal visualization during code analysis"
+                }
+            }
+        }
+    },
+    "scripts": {
+        "compile": "tsc -p ./",
+        "watch": "tsc -watch -p ./",
+        "pretest": "npm run compile && npm run lint",
+        "lint": "eslint src --ext ts",
+        "test": "node ./out/test/runTest.js"
+    },
+    "devDependencies": {
+        "@types/vscode": "^1.74.0",
+        "@types/glob": "^8.0.0",
+        "@types/mocha": "^10.0.1",
+        "@types/node": "16.x",
+        "@typescript-eslint/eslint-plugin": "^5.45.0",
+        "@typescript-eslint/parser": "^5.45.0",
+        "eslint": "^8.28.0",
+        "glob": "^8.0.3",
+        "mocha": "^10.1.0",
+        "typescript": "^4.9.3",
+        "@vscode/test-electron": "^2.2.0"
+    },
+    "dependencies": {
+        "axios": "^1.2.1",
+        "semver": "^7.3.8",
+        "child_process": "^1.0.2"
+    }
+}

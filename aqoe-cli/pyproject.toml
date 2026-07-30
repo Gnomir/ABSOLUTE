@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "aqoe-cli"
+version = "1.0.0"
+description = "AQOE command-line tool — screen compounds, ADMET profiling, and O(1) optimization from your terminal"
+readme = "README.md"
+license = { text = "Proprietary" }
+authors = [
+  { name = "Mironov Mykhailo Viktorovych", email = "obukhivua@gmail.com" },
+]
+keywords = ["drug-discovery", "virtual-screening", "cheminformatics", "ADMET", "cli"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Chemistry",
+  "Environment :: Console",
+]
+requires-python = ">=3.11"
+dependencies = []   # zero required deps — stdlib only
+
+[project.scripts]
+aqoe = "aqoe_cli.main:main"
+
+[project.urls]
+Homepage = "https://realityforge.io"
+Documentation = "https://realityforge.io/docs"
+"Get API Key" = "https://app.realityforge.io/developer"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aqoe_cli*"]

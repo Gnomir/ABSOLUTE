@@ -1,0 +1,381 @@
+{
+  "mis_120": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -42.0,
+      "mis_size": 42,
+      "is_independent": true,
+      "time_ms": 79.36849998077378,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": null,
+      "mis_size": 0,
+      "is_independent": false,
+      "time_ms": 0.6169000407680869,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": null,
+      "mis_size": 0,
+      "is_independent": false,
+      "time_ms": 0.008000002708286047,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -42.0,
+      "mis_size": 42,
+      "is_independent": true,
+      "time_ms": 82.95599999837577,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -42.0,
+      "mis_size": 42,
+      "is_independent": true,
+      "time_ms": 86.34400001028553,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -40.0,
+      "mis_size": 40,
+      "is_independent": true,
+      "time_ms": 39.77540001505986,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": null,
+      "mis_size": 0,
+      "is_independent": false,
+      "time_ms": 0.022599997464567423,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -42.0,
+      "mis_size": 42,
+      "is_independent": true,
+      "time_ms": 85.92730003874749,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -39.0,
+      "mis_size": 39,
+      "is_independent": true,
+      "time_ms": 720.129800029099,
+      "status": "OK"
+    }
+  ],
+  "labs_64": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -536.0,
+      "merit_factor": 0.024,
+      "time_ms": 8.573500032071024,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 0.3301000106148422,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 0.007399998139590025,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -536.0,
+      "merit_factor": 0.024,
+      "time_ms": 10.614699975121766,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -536.0,
+      "merit_factor": 0.024,
+      "time_ms": 15.875899989623576,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": 0.0,
+      "merit_factor": 0.024,
+      "time_ms": 0.6949999951757491,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 0.01160003012046218,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -536.0,
+      "merit_factor": 0.024,
+      "time_ms": 10.712300019804388,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -536.0000000000091,
+      "merit_factor": 0.024,
+      "time_ms": 603.2077000127174,
+      "status": "OK"
+    }
+  ],
+  "portfolio_100": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -389.227002,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 25.740199955180287,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": null,
+      "portfolio_return": 0,
+      "assets_selected": 0,
+      "feasible": false,
+      "time_ms": 0.7711999933235347,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": null,
+      "portfolio_return": 0,
+      "assets_selected": 0,
+      "feasible": false,
+      "time_ms": 0.008600007276982069,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -389.227002,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 28.1220999895595,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -389.227002,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 30.91049997601658,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -389.153216,
+      "portfolio_return": 0.835677,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 16.762200044468045,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": null,
+      "portfolio_return": 0,
+      "assets_selected": 0,
+      "feasible": false,
+      "time_ms": 0.01769996015354991,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -389.227002,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 30.754399951547384,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -387.0772294439369,
+      "portfolio_return": 0.791289,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 53.28539997572079,
+      "status": "OK"
+    }
+  ],
+  "market_split_80": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -21815450.0,
+      "residual": 157.5,
+      "relative_gap": 7e-06,
+      "time_ms": 83.58380000572652,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": null,
+      "residual": Infinity,
+      "relative_gap": 1.0,
+      "time_ms": 0.46519999159500003,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": null,
+      "residual": Infinity,
+      "relative_gap": 1.0,
+      "time_ms": 0.008200004231184721,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -21815450.0,
+      "residual": 157.5,
+      "relative_gap": 7e-06,
+      "time_ms": 85.62369999708608,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -21815450.0,
+      "residual": 157.5,
+      "relative_gap": 7e-06,
+      "time_ms": 87.40550000220537,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -21815376.0,
+      "residual": 231.5,
+      "relative_gap": 1.1e-05,
+      "time_ms": 41.432300000451505,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": null,
+      "residual": Infinity,
+      "relative_gap": 1.0,
+      "time_ms": 0.01680001150816679,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -21815450.0,
+      "residual": 157.5,
+      "relative_gap": 7e-06,
+      "time_ms": 86.88650000840425,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -21812569.0,
+      "residual": 3038.5,
+      "relative_gap": 0.000139,
+      "time_ms": 451.53489999938756,
+      "status": "OK"
+    }
+  ],
+  "network_15": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -993.906679,
+      "cost": 581.09,
+      "edges_built": 105,
+      "avg_degree": 14.0,
+      "time_ms": 20.796300028450787,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": null,
+      "cost": Infinity,
+      "edges_built": 0,
+      "avg_degree": 0,
+      "time_ms": 0.4746000049635768,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": null,
+      "cost": Infinity,
+      "edges_built": 0,
+      "avg_degree": 0,
+      "time_ms": 0.00790000194683671,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -993.906679,
+      "cost": 581.09,
+      "edges_built": 105,
+      "avg_degree": 14.0,
+      "time_ms": 24.06859997427091,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -993.906679,
+      "cost": 581.09,
+      "edges_built": 105,
+      "avg_degree": 14.0,
+      "time_ms": 26.11630002502352,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -993.906679,
+      "cost": 581.09,
+      "edges_built": 105,
+      "avg_degree": 14.0,
+      "time_ms": 3.164099995046854,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": null,
+      "cost": Infinity,
+      "edges_built": 0,
+      "avg_degree": 0,
+      "time_ms": 0.014399993233382702,
+      "status": "ERROR: object of type 'int' has no len()"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -993.906679,
+      "cost": 581.09,
+      "edges_built": 105,
+      "avg_degree": 14.0,
+      "time_ms": 23.224700009450316,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -993.9066794110307,
+      "cost": 581.09,
+      "edges_built": 105,
+      "avg_degree": 14.0,
+      "time_ms": 2355.2940000081435,
+      "status": "OK"
+    }
+  ]
+}

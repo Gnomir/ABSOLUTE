@@ -1,0 +1,49 @@
+# A.B.S.O.L.U.T.E. — Docker production dependencies (no torch/CUDA)
+# torch + sentence-transformers excluded: ~5GB CUDA not needed in API container
+# Knowledge base embeddings use lightweight fallback when torch unavailable
+
+# Core API
+numpy>=1.26.4,<2.0.0
+fastapi>=0.115.0
+uvicorn>=0.29.0
+python-multipart>=0.0.9
+gunicorn>=22.0.0
+pydantic>=2.10.0
+python-dotenv>=1.0.0
+
+# WASM runtime (REQUIRED for O(1) engine)
+wasmtime>=25.0.0
+
+# Database
+sqlalchemy>=2.0.36
+asyncpg>=0.29.0
+psycopg2-binary>=2.9.9
+aiosqlite>=0.20.0
+alembic>=1.13.0
+
+# Auth & Security
+PyJWT>=2.8.0
+bcrypt>=4.2.0
+passlib[bcrypt]>=1.7.4
+
+# Cache & Async
+redis>=5.2.0
+websockets>=14.0
+
+# Billing
+stripe>=11.0.0
+
+# Monitoring
+prometheus-client>=0.20.0
+psutil>=5.9.0
+
+# HTTP client (synergy bridge, holomisha client)
+httpx>=0.27.0
+requests>=2.31.0
+
+# Anthropic Claude API (Lab Assistant + Claude Admin Assistant)
+anthropic>=0.30.0
+
+# Testing (needed for healthcheck scripts)
+pytest>=8.3.0
+pytest-asyncio>=0.24.0

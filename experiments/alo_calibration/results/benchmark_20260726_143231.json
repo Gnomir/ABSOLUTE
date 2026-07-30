@@ -1,0 +1,410 @@
+{
+  "timestamp": "20260726_143231",
+  "problems": [
+    {
+      "name": "random_qubo_20",
+      "n": 20,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 0.921199971344322,
+          "solution_sum": 14,
+          "regime": "EXACT"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 3.0097999842837453,
+          "solution_sum": 14,
+          "regime": "fine"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 1.582500000949949,
+          "solution_sum": 14,
+          "regime": "fine"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 5.7027000002563,
+          "solution_sum": 14,
+          "regime": "fine",
+          "best_solver": "OmegaSolver",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "OmegaSolver"
+    },
+    {
+      "name": "random_qubo_50",
+      "n": 50,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -110.224801,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 7.4189999722875655,
+          "solution_sum": 33,
+          "regime": "EXACT"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 17.54530001198873,
+          "solution_sum": 32,
+          "regime": "certified"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 17.06350001040846,
+          "solution_sum": 32,
+          "regime": "certified"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 62.21679999725893,
+          "solution_sum": 32,
+          "regime": "certified",
+          "best_solver": "EnhancedALO",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "EnhancedALO"
+    },
+    {
+      "name": "random_qubo_100",
+      "n": 100,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -329.656039,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 50.2128999796696,
+          "solution_sum": 60,
+          "regime": "LOG_SCALAR"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -329.656039,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 122.79719999060035,
+          "solution_sum": 60,
+          "regime": "certified"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -329.656039,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 119.54389995662495,
+          "solution_sum": 60,
+          "regime": "certified"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -329.656039,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 318.1248999899253,
+          "solution_sum": 60,
+          "regime": "certified",
+          "best_solver": "OmegaSolver",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "OmegaSolver"
+    },
+    {
+      "name": "maxcut_20",
+      "n": 20,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -47.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 0.6660999497398734,
+          "solution_sum": 7,
+          "regime": "EXACT"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 1.2095999554730952,
+          "solution_sum": 6,
+          "regime": "fine"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 1.344099990092218,
+          "solution_sum": 6,
+          "regime": "fine"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 4.15589998010546,
+          "solution_sum": 6,
+          "regime": "fine",
+          "best_solver": "EnhancedALO",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "EnhancedALO"
+    },
+    {
+      "name": "maxcut_50",
+      "n": 50,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -247.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 8.301900001242757,
+          "solution_sum": 15,
+          "regime": "EXACT"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -255.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 10.676000034436584,
+          "solution_sum": 15,
+          "regime": "certified"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -255.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 11.144199990667403,
+          "solution_sum": 15,
+          "regime": "certified"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -265.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 35.619999980553985,
+          "solution_sum": 16,
+          "regime": "certified",
+          "best_solver": "EnhancedALO",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "OmegaUltimate"
+    },
+    {
+      "name": "maxcut_100",
+      "n": 100,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -884.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 65.05229999311268,
+          "solution_sum": 28,
+          "regime": "LOG_SCALAR"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -880.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 77.0885999663733,
+          "solution_sum": 29,
+          "regime": "certified"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -880.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 63.982399995438755,
+          "solution_sum": 29,
+          "regime": "certified"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -884.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 241.05329997837543,
+          "solution_sum": 28,
+          "regime": "certified",
+          "best_solver": "OmegaSolver",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "OmegaSolver"
+    },
+    {
+      "name": "mis_20",
+      "n": 20,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 0.6292000180110335,
+          "solution_sum": 7,
+          "regime": "EXACT"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 1.2669999850913882,
+          "solution_sum": 7,
+          "regime": "fine"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 1.3575000339187682,
+          "solution_sum": 7,
+          "regime": "fine"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 4.809600010048598,
+          "solution_sum": 7,
+          "regime": "fine",
+          "best_solver": "OmegaSolver",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "OmegaSolver"
+    },
+    {
+      "name": "mis_50",
+      "n": 50,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -9.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 3.8523999974131584,
+          "solution_sum": 9,
+          "regime": "EXACT"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -10.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 4.440199991222471,
+          "solution_sum": 10,
+          "regime": "fine"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -10.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 4.820499976631254,
+          "solution_sum": 10,
+          "regime": "fine"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -11.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 17.40589999826625,
+          "solution_sum": 11,
+          "regime": "fine",
+          "best_solver": "EnhancedALO",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "OmegaUltimate"
+    },
+    {
+      "name": "mis_100",
+      "n": 100,
+      "solvers": {
+        "OmegaSolver": {
+          "solver": "OmegaSolver",
+          "energy": -11.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 11.666899954434484,
+          "solution_sum": 11,
+          "regime": "LOG_SCALAR"
+        },
+        "EnhancedALO": {
+          "solver": "EnhancedALO",
+          "energy": -11.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 18.368099990766495,
+          "solution_sum": 11,
+          "regime": "fine"
+        },
+        "NPHardSolver": {
+          "solver": "NPHardSolver",
+          "energy": -13.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 19.10400000633672,
+          "solution_sum": 13,
+          "regime": "fine"
+        },
+        "OmegaUltimate": {
+          "solver": "OmegaUltimate",
+          "energy": -11.0,
+          "amplitude": 1.0,
+          "certificate": 1.0,
+          "elapsed_ms": 62.89010000182316,
+          "solution_sum": 11,
+          "regime": "fine",
+          "best_solver": "OmegaSolver",
+          "n_solvers": 3
+        }
+      },
+      "best_solver": "NPHardSolver"
+    }
+  ]
+}

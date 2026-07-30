@@ -1,0 +1,30 @@
+[chip]
+name         = "STM32H7B0VB"
+vendor       = "STMicroelectronics"
+core         = "Cortex-M7"
+flash_kb     = 128
+sram_kb      = 1400
+has_fpu      = true
+has_dac      = true
+dac_bits     = 12
+dac_vref_mv  = 3300
+max_freq_mhz = 280
+tier         = "A"
+
+# No internal flash — code executes from external OSPI or RAM
+# SRAM: AXI SRAM 1 MB + DTCM 128 KB + ITCM 64 KB + backup 4 KB ≈ 1.4 MB
+
+[memory_map]
+sram_start    = 0x24000000
+flash_start   = 0x90000000   # OSPI NOR external flash
+puf_seed_addr = 0x24001000
+
+[flash_protocol]
+primary   = "swd"
+secondary = "usb_dfu"
+
+[aqpu]
+max_qubits_native     = 1023
+max_qubits_log_tensor = 5_000_000_000
+simd_width            = 4
+l1_cache_kb           = 16

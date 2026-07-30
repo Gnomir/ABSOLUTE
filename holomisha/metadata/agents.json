@@ -1,0 +1,13 @@
+{
+  "agent_name": "The Archivist",
+  "role": "Semantic Memory & Strategy",
+  "capabilities": {
+    "history_tracking": "Збереження хешів файлів та результатів верифікації",
+    "anomaly_correlation": "Пошук зв'язків між різними сесіями",
+    "upsell_logic": "Пропозиція наступної логічної послуги на основі контексту",
+    "hwid_audit": "Аналіз історії змін обладнання користувача"
+  },
+  "integration_points": ["ironclad.db", "vector_store", "billing_engine"],
+  "module_path": "server.core.archivist",
+  "class_name": "TheArchivist"
+}

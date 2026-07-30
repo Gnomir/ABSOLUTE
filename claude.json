@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "defaultMode": "bypassPermissions",
+    "allowedTools": [
+      "Bash(git:*)",
+      "Bash(npm:*)",
+      "Bash(mkdir:*)",
+      "Bash(pytest:*)",
+      "Read",
+      "Write",
+      "Edit"
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AQOE Settings</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="taskpane.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="logo">AQOE</div>
+      <div class="subtitle">Quantum Optimization Engine</div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>Connection Settings</h2>
+
+        <label for="baseUrl">API Base URL</label>
+        <input id="baseUrl" type="url" placeholder="https://api.your-aqoe.com"
+               autocomplete="off" spellcheck="false" />
+
+        <label for="apiKey">API Key</label>
+        <input id="apiKey" type="password" placeholder="aqoe_live_..."
+               autocomplete="off" spellcheck="false" />
+        <small id="keyHint">Key starting with <code>aqoe_</code> uses Bearer auth</small>
+
+        <div class="actions">
+          <button id="btnSave" class="primary">Save Settings</button>
+          <button id="btnTest" class="secondary">Test Connection</button>
+        </div>
+
+        <div id="statusMsg" class="status hidden"></div>
+      </section>
+
+      <section class="card">
+        <h2>Available Functions</h2>
+        <table class="fn-table">
+          <thead><tr><th>Function</th><th>Returns</th></tr></thead>
+          <tbody>
+            <tr><td><code>=AQOE.COMPUTE(qubits)</code></td><td>Probability 0–1</td></tr>
+            <tr><td><code>=AQOE.SCREEN(smiles, target)</code></td><td>IC50 (nM)</td></tr>
+            <tr><td><code>=AQOE.QED(smiles)</code></td><td>QED score 0–1</td></tr>
+            <tr><td><code>=AQOE.ADMET(smiles, property)</code></td><td>ADMET value</td></tr>
+            <tr><td><code>=AQOE.IC50(smiles, target)</code></td><td>IC50 (nM)</td></tr>
+            <tr><td><code>=AQOE.HEALTH()</code></td><td>"ok" / error</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>ADMET Properties</h2>
+        <p class="small">Pass as 2nd argument to <code>=AQOE.ADMET(smiles, property)</code>:</p>
+        <ul class="prop-list">
+          <li><code>qed</code> — Drug-likeness (0–1)</li>
+          <li><code>bbb</code> — Blood-brain barrier penetration</li>
+          <li><code>caco2_class</code> — Intestinal permeability</li>
+          <li><code>bcs_class</code> — BCS classification (I–IV)</li>
+          <li><code>ppb_pct</code> — Plasma protein binding (%)</li>
+          <li><code>half_life_h</code> — Metabolic half-life (h)</li>
+          <li><code>hepatotoxicity_risk</code> — Liver toxicity risk</li>
+          <li><code>overall_risk</code> — Overall ADMET risk (default)</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer>
+      <span id="version">v1.0.0</span> · RealityForge / AQOE
+    </footer>
+  </div>
+
+  <script src="taskpane.js"></script>
+</body>
+</html>

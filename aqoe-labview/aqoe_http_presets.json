@@ -1,0 +1,59 @@
+{
+  "version":     "1.0.0",
+  "author":      "Mironov Mykhailo Viktorovych",
+  "description": "AQOE HTTP request presets for LabVIEW HTTP Client VIs",
+  "base_url":    "http://localhost:8000",
+  "auth": {
+    "bearer":      "Authorization: Bearer aqoe_live_xxx",
+    "license_key": "X-License-Key: your-license-key-here",
+    "note": "Use 'Bearer' if api_key starts with 'aqoe_', else 'X-License-Key'"
+  },
+  "endpoints": [
+    {
+      "name":        "compute_amplitude",
+      "method":      "POST",
+      "path":        "/api/v1/optimize",
+      "description": "O(1) amplitude computation via cos²(2εθ)",
+      "content_type": "application/json",
+      "example_body": "{\"qubits\": 1000, \"target\": 1.0}",
+      "response_fields": ["probability", "engine", "computation_ms"],
+      "labview_hint": "Wire JSON string to POST Body terminal; parse response with Get JSON Object Value"
+    },
+    {
+      "name":        "pharma_screen",
+      "method":      "POST",
+      "path":        "/api/v1/pharma/screen-smiles",
+      "description": "SMILES-based pharma compound screening",
+      "content_type": "application/json",
+      "example_body": "{\"compounds\": [\"CC1=CC=CC=C1\", \"c1ccc(cc1)N\"], \"target_protein\": \"EGFR\", \"top_hits\": 10}",
+      "response_fields": ["hits", "total_screened", "target_protein"],
+      "labview_hint": "Build array of SMILES strings; use Flatten Array + Join Strings for JSON body"
+    },
+    {
+      "name":        "benchmark_quick",
+      "method":      "GET",
+      "path":        "/api/v1/benchmark/quick",
+      "description": "Quick engine benchmark — no body required",
+      "response_fields": ["rust_native_ops_sec", "wasm_ops_sec", "python_ops_sec", "speedup"],
+      "labview_hint": "Use HTTP GET VI; no body needed; parse JSON response"
+    },
+    {
+      "name":        "certify_nas",
+      "method":      "POST",
+      "path":        "/api/v1/synergy/certified-nas",
+      "description": "EU AI Act certified Neural Architecture Search",
+      "content_type": "application/json",
+      "example_body": "{\"param_budget\": 1000000, \"task_type\": \"nlp\", \"target\": \"balanced\", \"eu_ai_act_compliance\": true}",
+      "response_fields": ["certificate_id", "eu_ai_act_compliant", "certainty", "architecture"],
+      "labview_hint": "param_budget must be >= 1000; wire boolean TRUE to eu_ai_act_compliance"
+    },
+    {
+      "name":        "health",
+      "method":      "GET",
+      "path":        "/api/v1/health",
+      "description": "API health check — use to verify connection before measurements",
+      "response_fields": ["status", "engine", "version"],
+      "labview_hint": "Use in Init sequence before DAQ loop; check status == 'ok'"
+    }
+  ]
+}

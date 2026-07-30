@@ -1,0 +1,870 @@
+"""
+Tests for engine override mechanism and /engine-settings API.
+
+Covers:
+  - contextvars: set/reset, per-request isolation
+  - _amplitude() override behavior: rust_native (Crossover bypass + Fallback Intelligence),
+    wasm, python, auto
+  - Fallback Intelligence: rust_native + N>1023 → WASM (not cap)
+  - X-AQOE-Engine-Mode request header (Etap 2 per-request override)
+  - preset → mode resolution + header aliases
+  - EnginePreference DB model
+  - engine_preference_middleware: header > Redis/PG > tier-default > Poincaré
+  - Tier-based defaults: enterprise/unlimited → rust_native automatically (Etap 4)
+  - /engine-settings GET/PUT/available/reset endpoints
+  - Redis key format and TTL
+"""
+
+import json
+import uuid
+from unittest.mock import AsyncMock, MagicMock, patch, call
+import pytest
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 1: ContextVar
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestEngineOverrideContextVar:
+
+    def test_default_is_none(self):
+        from api.routes._engine_shared import _engine_override_cv
+        assert _engine_override_cv.get() is None
+
+    def test_set_rust_native(self):
+        from api.routes._engine_shared import _engine_override_cv
+        token = _engine_override_cv.set("rust_native")
+        try:
+            assert _engine_override_cv.get() == "rust_native"
+        finally:
+            _engine_override_cv.reset(token)
+
+    def test_set_wasm(self):
+        from api.routes._engine_shared import _engine_override_cv
+        token = _engine_override_cv.set("wasm")
+        try:
+            assert _engine_override_cv.get() == "wasm"
+        finally:
+            _engine_override_cv.reset(token)
+
+    def test_set_python(self):
+        from api.routes._engine_shared import _engine_override_cv
+        token = _engine_override_cv.set("python")
+        try:
+            assert _engine_override_cv.get() == "python"
+        finally:
+            _engine_override_cv.reset(token)
+
+    def test_reset_token_restores_none(self):
+        from api.routes._engine_shared import _engine_override_cv
+        assert _engine_override_cv.get() is None
+        token = _engine_override_cv.set("wasm")
+        _engine_override_cv.reset(token)
+        assert _engine_override_cv.get() is None
+
+    def test_nested_set_restores_outer(self):
+        from api.routes._engine_shared import _engine_override_cv
+        token1 = _engine_override_cv.set("rust_native")
+        try:
+            token2 = _engine_override_cv.set("wasm")
+            try:
+                assert _engine_override_cv.get() == "wasm"
+            finally:
+                _engine_override_cv.reset(token2)
+            assert _engine_override_cv.get() == "rust_native"
+        finally:
+            _engine_override_cv.reset(token1)
+        assert _engine_override_cv.get() is None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 2: _amplitude() with engine override
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestAmplitudeWithOverride:
+
+    def _set_override(self, mode):
+        from api.routes._engine_shared import _engine_override_cv
+        return _engine_override_cv.set(mode)
+
+    def _reset_override(self, token):
+        from api.routes._engine_shared import _engine_override_cv
+        _engine_override_cv.reset(token)
+
+    def test_auto_mode_qubits_500_uses_asymptotic(self):
+        """Without override, qubits=500 falls into asymptotic_crossover (N≥106)."""
+        from api.routes._engine_shared import _amplitude
+        p, x, y, label = _amplitude(500)
+        assert label == "asymptotic_crossover"
+        assert p == 1.0
+
+    def test_rust_native_override_small_qubits(self):
+        """rust_native override on N<106 calls Rust engine."""
+        from api.routes._engine_shared import _amplitude
+        mock_engine = MagicMock()
+        mock_engine.run_batch.return_value = ([0.85], [0.3], [0.92])
+        with patch("api.routes._engine_shared._get_rust_engine", return_value=mock_engine):
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(50)
+            finally:
+                self._reset_override(token)
+        assert label == "rust_native"
+        mock_engine.run_batch.assert_called_once()
+
+    def test_rust_native_override_bypasses_asymptotic_crossover(self):
+        """rust_native override on N=500 must NOT return asymptotic_crossover."""
+        from api.routes._engine_shared import _amplitude
+        mock_engine = MagicMock()
+        mock_engine.run_batch.return_value = ([1.0], [0.0], [1.0])
+        with patch("api.routes._engine_shared._get_rust_engine", return_value=mock_engine):
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(500)
+            finally:
+                self._reset_override(token)
+        # Energy-grid emergency use case: must be rust_native, NOT asymptotic_crossover
+        assert label == "rust_native"
+        assert label != "asymptotic_crossover"
+        mock_engine.run_batch.assert_called_once()
+
+    def test_rust_native_override_exactly_1023_uses_rust(self):
+        """rust_native override on N=1023 (at limit) uses Rust and returns 'rust_native'."""
+        from api.routes._engine_shared import _amplitude
+        mock_engine = MagicMock()
+        mock_engine.run_batch.return_value = ([1.0], [0.0], [1.0])
+        with patch("api.routes._engine_shared._get_rust_engine", return_value=mock_engine):
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(1023)
+            finally:
+                self._reset_override(token)
+        assert label == "rust_native"
+        mock_engine.run_batch.assert_called_once()
+
+    def test_rust_native_fallback_intelligence_uses_wasm_not_caps(self):
+        """Fallback Intelligence: rust_native override on N=2000 uses WASM, not capped Rust."""
+        from api.routes._engine_shared import _amplitude
+        mock_wasm = MagicMock()
+        mock_wasm.run.return_value = ([1.0], [0.0], [1.0])
+        with patch("api.routes._engine_shared._get_wasm_engine", return_value=mock_wasm), \
+             patch("api.routes._engine_shared._get_rust_engine") as mock_rust:
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(2000)
+            finally:
+                self._reset_override(token)
+        # Rust must NOT be called with any capped value
+        mock_rust.assert_not_called()
+        # WASM is called instead
+        mock_wasm.run.assert_called_once()
+        assert label in ("rust_native_fallback_wasm", "rust_native_fallback_wasm_sovereign")
+
+    def test_wasm_override_small_qubits(self):
+        """wasm override on N=50 skips Rust and uses WASM."""
+        from api.routes._engine_shared import _amplitude
+        mock_wasm = MagicMock()
+        mock_wasm.run.return_value = ([0.9], [0.1], [0.9])
+        with patch("api.routes._engine_shared._get_wasm_engine", return_value=mock_wasm), \
+             patch("api.routes._engine_shared._get_rust_engine") as mock_rust:
+            token = self._set_override("wasm")
+            try:
+                p, x, y, label = _amplitude(50)
+            finally:
+                self._reset_override(token)
+        assert "wasm" in label
+        mock_rust.assert_not_called()
+
+    def test_wasm_override_large_qubits(self):
+        """wasm override on N=5000 routes to wasm_log_tensor."""
+        from api.routes._engine_shared import _amplitude
+        mock_wasm = MagicMock()
+        mock_wasm.run.return_value = ([0.9], [0.1], [0.9])
+        with patch("api.routes._engine_shared._get_wasm_engine", return_value=mock_wasm):
+            token = self._set_override("wasm")
+            try:
+                p, x, y, label = _amplitude(5000)
+            finally:
+                self._reset_override(token)
+        assert label == "wasm_log_tensor"
+
+    def test_python_override_returns_python_fallback(self):
+        """python override skips all hardware engines."""
+        from api.routes._engine_shared import _amplitude
+        with patch("api.routes._engine_shared._get_rust_engine") as mock_rust, \
+             patch("api.routes._engine_shared._get_wasm_engine") as mock_wasm:
+            token = self._set_override("python")
+            try:
+                p, x, y, label = _amplitude(50)
+            finally:
+                self._reset_override(token)
+        assert label == "python_fallback"
+        mock_rust.assert_not_called()
+        mock_wasm.assert_not_called()
+
+    def test_python_override_valid_probability(self):
+        """python override result should have probability in [0, 1]."""
+        from api.routes._engine_shared import _amplitude
+        token = self._set_override("python")
+        try:
+            p, x, y, label = _amplitude(50)
+        finally:
+            self._reset_override(token)
+        assert 0.0 <= p <= 1.0
+        assert label == "python_fallback"
+
+    def test_auto_override_uses_poincare_routing(self):
+        """Explicit 'auto' override behaves same as no override (Poincaré routing)."""
+        from api.routes._engine_shared import _amplitude
+        # N=50 with no override → rust_native
+        p1, x1, y1, label1 = _amplitude(50)
+        # N=50 with explicit 'auto' override → same
+        mock_engine = MagicMock()
+        mock_engine.run_batch.return_value = ([p1], [x1], [y1])
+        with patch("api.routes._engine_shared._get_rust_engine", return_value=mock_engine):
+            token = self._set_override("auto")
+            try:
+                p2, x2, y2, label2 = _amplitude(50)
+            finally:
+                self._reset_override(token)
+        # Both use Poincaré → same engine class
+        assert label2 == "rust_native"
+
+    def test_rust_native_fallback_on_engine_error(self):
+        """If rust_native override fails, falls through to Poincaré routing (may use WASM)."""
+        from api.routes._engine_shared import _amplitude
+        mock_engine = MagicMock()
+        mock_engine.run_batch.side_effect = RuntimeError("Rust init failed")
+        with patch("api.routes._engine_shared._get_rust_engine", return_value=mock_engine):
+            token = self._set_override("rust_native")
+            try:
+                # Should not raise — falls through to Poincaré
+                p, x, y, label = _amplitude(50)
+            finally:
+                self._reset_override(token)
+        # Falls through to Poincaré: Rust still fails → WASM or python_fallback
+        assert label in ("rust_native", "python_fallback", "asymptotic_crossover", "wasm_log_tensor")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 3: Preset resolution
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestPresetToModeResolution:
+
+    def test_max_speed_resolves_to_rust_native(self):
+        from api.middleware.engine_pref import _PRESET_TO_MODE
+        assert _PRESET_TO_MODE["max_speed"] == "rust_native"
+
+    def test_balanced_resolves_to_auto(self):
+        from api.middleware.engine_pref import _PRESET_TO_MODE
+        assert _PRESET_TO_MODE["balanced"] == "auto"
+
+    def test_max_precision_resolves_to_wasm(self):
+        from api.middleware.engine_pref import _PRESET_TO_MODE
+        assert _PRESET_TO_MODE["max_precision"] == "wasm"
+
+    def test_resolve_preset_expands_max_speed(self):
+        from api.middleware.engine_pref import _resolve_preset
+        assert _resolve_preset("max_speed") == "rust_native"
+
+    def test_resolve_preset_expands_balanced(self):
+        from api.middleware.engine_pref import _resolve_preset
+        assert _resolve_preset("balanced") == "auto"
+
+    def test_resolve_preset_passes_through_valid_mode(self):
+        from api.middleware.engine_pref import _resolve_preset
+        assert _resolve_preset("rust_native") == "rust_native"
+
+    def test_resolve_preset_none_returns_none(self):
+        from api.middleware.engine_pref import _resolve_preset
+        assert _resolve_preset(None) is None
+
+    def test_resolve_preset_invalid_returns_none(self):
+        from api.middleware.engine_pref import _resolve_preset
+        assert _resolve_preset("turbo_mode") is None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 4: EnginePreference DB model
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestEnginePreferenceModel:
+
+    def test_model_imported(self):
+        from api.db.models import EnginePreference
+        assert EnginePreference is not None
+
+    def test_enum_imported(self):
+        from api.db.models import EnginePreferenceMode
+        assert EnginePreferenceMode is not None
+
+    def test_enum_values(self):
+        from api.db.models import EnginePreferenceMode
+        assert EnginePreferenceMode.AUTO.value == "auto"
+        assert EnginePreferenceMode.RUST_NATIVE.value == "rust_native"
+        assert EnginePreferenceMode.WASM.value == "wasm"
+        assert EnginePreferenceMode.PYTHON.value == "python"
+
+    def test_model_tablename(self):
+        from api.db.models import EnginePreference
+        assert EnginePreference.__tablename__ == "engine_preferences"
+
+    def test_model_has_license_key_column(self):
+        from api.db.models import EnginePreference
+        assert hasattr(EnginePreference, "license_key")
+
+    def test_model_has_mode_column(self):
+        from api.db.models import EnginePreference
+        assert hasattr(EnginePreference, "mode")
+
+    def test_model_has_preset_column(self):
+        from api.db.models import EnginePreference
+        assert hasattr(EnginePreference, "preset")
+
+    def test_model_has_timestamps(self):
+        from api.db.models import EnginePreference
+        assert hasattr(EnginePreference, "created_at")
+        assert hasattr(EnginePreference, "updated_at")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 5: Middleware behaviour
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestEnginePreferenceMiddleware:
+
+    def _make_request(self, license_key=None, engine_header=None, tier="professional"):
+        req = MagicMock()
+        req.state = MagicMock()
+        if license_key:
+            req.state.license = {"license_key": license_key, "tier": tier}
+        else:
+            req.state.license = None
+        # Controlled header mock — returns "" unless engine_header is set.
+        def _header_get(name, default=""):
+            if name == "X-AQOE-Engine-Mode":
+                return engine_header or ""
+            return default
+        req.headers.get = _header_get
+        return req
+
+    @pytest.mark.asyncio
+    async def test_no_license_no_override(self):
+        """Requests without a license key must not set the contextvar."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        req = self._make_request(license_key=None)
+        call_next = AsyncMock(return_value=MagicMock())
+        await engine_preference_middleware(req, call_next)
+        assert _engine_override_cv.get() is None
+
+    @pytest.mark.asyncio
+    async def test_auto_mode_does_not_set_cv(self):
+        """Auto mode (or None from Redis) should NOT set the contextvar."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        req = self._make_request(license_key="TEST-KEY")
+        call_next = AsyncMock(return_value=MagicMock())
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value=None), \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock, return_value=None):
+            await engine_preference_middleware(req, call_next)
+        assert _engine_override_cv.get() is None
+
+    @pytest.mark.asyncio
+    async def test_rust_native_mode_sets_cv_during_call_next(self):
+        """rust_native mode must be set in the contextvar when call_next executes."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(license_key="TEST-KEY")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="rust_native"):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == ["rust_native"]
+        assert _engine_override_cv.get() is None  # reset after request
+
+    @pytest.mark.asyncio
+    async def test_cv_reset_even_on_exception(self):
+        """Contextvar must be reset even if call_next raises."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        req = self._make_request(license_key="TEST-KEY")
+
+        async def failing_call_next(r):
+            raise RuntimeError("downstream error")
+
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="rust_native"):
+            with pytest.raises(RuntimeError):
+                await engine_preference_middleware(req, failing_call_next)
+
+        assert _engine_override_cv.get() is None  # must be reset
+
+    @pytest.mark.asyncio
+    async def test_redis_hit_does_not_call_postgres(self):
+        """Redis cache hit should skip PostgreSQL lookup."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        req = self._make_request(license_key="CACHED-KEY")
+        call_next = AsyncMock(return_value=MagicMock())
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="wasm") as mock_redis, \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock) as mock_pg:
+            await engine_preference_middleware(req, call_next)
+        # INNO-002: _get_mode_from_redis now takes (license_key, tier)
+        mock_redis.assert_called_once_with("CACHED-KEY", "professional")
+        mock_pg.assert_not_called()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 6: API endpoint tests
+# ─────────────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def client():
+    import os
+    os.environ.setdefault("TEST_MODE", "true")
+    from fastapi.testclient import TestClient
+    from api.gateway import create_app
+    app = create_app()
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def _auth_headers(license_key="TEST-LIC-001"):
+    return {
+        "Authorization": "Bearer test-token",
+        "X-License-Key": license_key,
+    }
+
+
+class TestEngineSettingsEndpoints:
+
+    def test_get_settings_without_jwt_returns_401(self, client):
+        resp = client.get("/api/v1/engine-settings",
+                          headers={"X-License-Key": "TEST-LIC-001"})
+        assert resp.status_code in (401, 403)
+
+    def test_get_settings_without_license_key_returns_400(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.get("/api/v1/engine-settings",
+                              headers={"Authorization": "Bearer tok"})
+        assert resp.status_code == 400
+
+    def test_put_settings_unknown_mode_returns_422(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "turbo"},
+                              headers=_auth_headers())
+        assert resp.status_code == 422
+
+    def test_put_settings_unknown_preset_returns_422(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"preset": "ultra_fast"},
+                              headers=_auth_headers())
+        assert resp.status_code == 422
+
+    def test_put_settings_no_mode_no_preset_returns_422(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.put("/api/v1/engine-settings",
+                              json={},
+                              headers=_auth_headers())
+        assert resp.status_code == 422
+
+    def test_put_settings_valid_mode(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._pg_upsert", new_callable=AsyncMock), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "rust_native"},
+                              headers=_auth_headers())
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["mode"] == "rust_native"
+        assert data["effective_mode"] == "rust_native"
+
+    def test_put_settings_preset_max_speed(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._pg_upsert", new_callable=AsyncMock), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"preset": "max_speed"},
+                              headers=_auth_headers())
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["mode"] == "rust_native"
+        assert data["preset"] == "max_speed"
+
+    def test_put_settings_preset_balanced(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._pg_upsert", new_callable=AsyncMock), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"preset": "balanced"},
+                              headers=_auth_headers())
+        assert resp.status_code == 200
+        assert resp.json()["mode"] == "auto"
+
+    def test_post_reset_returns_auto(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._pg_delete", new_callable=AsyncMock), \
+             patch("api.routes.engine_settings._evict_redis"):
+            resp = client.post("/api/v1/engine-settings/reset",
+                               headers=_auth_headers())
+        assert resp.status_code == 200
+        assert resp.json()["mode"] == "auto"
+
+    def test_get_available_returns_modes(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers())
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "available_modes" in data
+        assert "presets" in data
+        assert "auto" in data["available_modes"]
+
+    def test_get_available_professional_tier_includes_wasm(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers())
+        # Default tier from test state — check presets structure
+        data = resp.json()
+        preset_names = [p["name"] for p in data["presets"]]
+        assert "max_speed" in preset_names
+        assert "balanced" in preset_names
+        assert "max_precision" in preset_names
+
+    def test_license_key_masked_in_response(self, client):
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._get_mode_from_redis", return_value="rust_native"):
+            resp = client.get("/api/v1/engine-settings",
+                              headers=_auth_headers("MY-SECRET-LICENSE-KEY"))
+        if resp.status_code == 200:
+            data = resp.json()
+            assert "MY-SECRET-LICENSE-KEY" not in data.get("license_key", "")
+            assert "..." in data.get("license_key", "")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 7: Redis key format
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestRedisKeyFormat:
+
+    def test_key_pattern(self):
+        # INNO-002: key is HMAC-derived; license_key must NOT appear in key name.
+        license_key = "ABS-PRO-12345"
+        tier = "professional"
+        mock_cache = MagicMock()
+        # get_signed returns (ok, data)
+        mock_cache.get_signed.return_value = (True, {"mode": "rust_native"})
+        mock_cache.generate_isolated_key.return_value = "pr:engine_pref:abc123"
+        with patch("core.redis_cache.get_cache", return_value=mock_cache):
+            from api.middleware.engine_pref import _get_mode_from_redis
+            result = _get_mode_from_redis(license_key, tier)
+        assert result == "rust_native"
+        # The Redis key arg passed to get_signed must NOT contain the raw license_key.
+        redis_key_arg = mock_cache.get_signed.call_args[0][0]
+        assert license_key not in redis_key_arg, \
+            "license_key must not appear in the Redis key name"
+
+    def test_ttl_is_3600(self):
+        from api.middleware.engine_pref import _ENGINE_PREF_TTL
+        assert _ENGINE_PREF_TTL == 3600
+
+    def test_set_mode_uses_correct_key_and_ttl(self):
+        # INNO-002: write uses set_signed (tamper-evident); TTL is 3600s.
+        mock_cache = MagicMock()
+        mock_cache.generate_isolated_key.return_value = "en:engine_pref:def456"
+        with patch("core.redis_cache.get_cache", return_value=mock_cache):
+            from api.middleware.engine_pref import _set_mode_in_redis
+            _set_mode_in_redis("MY-LIC", "enterprise", "wasm")
+        mock_cache.set_signed.assert_called_once_with(
+            "en:engine_pref:def456", {"mode": "wasm"},
+            binding="MY-LIC", tier="enterprise", ttl=3600,
+        )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 8: Fallback Intelligence (Etap 4)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestFallbackIntelligence:
+    """rust_native + N>1023 → WASM fallback instead of silently capping."""
+
+    def _set_override(self, mode):
+        from api.routes._engine_shared import _engine_override_cv
+        return _engine_override_cv.set(mode)
+
+    def _reset_override(self, token):
+        from api.routes._engine_shared import _engine_override_cv
+        _engine_override_cv.reset(token)
+
+    def test_n_at_boundary_1023_still_rust(self):
+        """N=1023 is at RUST_MAX_QUBITS — Rust should be used, not WASM fallback."""
+        from api.routes._engine_shared import _amplitude
+        mock_rust = MagicMock()
+        mock_rust.run_batch.return_value = ([1.0], [0.0], [1.0])
+        with patch("api.routes._engine_shared._get_rust_engine", return_value=mock_rust), \
+             patch("api.routes._engine_shared._get_wasm_engine") as mock_wasm:
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(1023)
+            finally:
+                self._reset_override(token)
+        assert label == "rust_native"
+        mock_wasm.assert_not_called()
+
+    def test_n_above_1023_uses_wasm(self):
+        """N=1024 exceeds RUST_MAX_QUBITS — Fallback Intelligence kicks in → WASM."""
+        from api.routes._engine_shared import _amplitude
+        mock_wasm = MagicMock()
+        mock_wasm.run.return_value = ([1.0], [0.0], [1.0])
+        with patch("api.routes._engine_shared._get_wasm_engine", return_value=mock_wasm), \
+             patch("api.routes._engine_shared._get_rust_engine") as mock_rust:
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(1024)
+            finally:
+                self._reset_override(token)
+        mock_rust.assert_not_called()
+        mock_wasm.run.assert_called_once()
+        assert label in ("rust_native_fallback_wasm", "rust_native_fallback_wasm_sovereign")
+
+    def test_fallback_label_not_capped(self):
+        """Fallback Intelligence label must NOT be 'rust_native_capped'."""
+        from api.routes._engine_shared import _amplitude
+        mock_wasm = MagicMock()
+        mock_wasm.run.return_value = ([1.0], [0.0], [1.0])
+        with patch("api.routes._engine_shared._get_wasm_engine", return_value=mock_wasm):
+            token = self._set_override("rust_native")
+            try:
+                p, x, y, label = _amplitude(5000)
+            finally:
+                self._reset_override(token)
+        assert label != "rust_native_capped"
+
+    def test_fallback_wasm_unavailable_drops_to_poincare(self):
+        """If WASM is also unavailable during Fallback Intelligence, drop to Poincaré."""
+        from api.routes._engine_shared import _amplitude
+        with patch("api.routes._engine_shared._get_wasm_engine", return_value=None), \
+             patch("api.routes._engine_shared._get_rust_engine") as mock_rust:
+            token = self._set_override("rust_native")
+            try:
+                # Should not raise — Poincaré handles it
+                p, x, y, label = _amplitude(2000)
+            finally:
+                self._reset_override(token)
+        # Rust is NOT called (qubits > 1023 branch, WASM unavailable → Poincaré)
+        mock_rust.assert_not_called()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 9: X-AQOE-Engine-Mode header override (Etap 2)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestHeaderOverride:
+    """X-AQOE-Engine-Mode header takes highest priority over saved prefs and tier defaults."""
+
+    def _make_request(self, engine_header=None, license_key="TEST-KEY", tier="professional"):
+        req = MagicMock()
+        req.state = MagicMock()
+        req.state.license = {"license_key": license_key, "tier": tier}
+        def _header_get(name, default=""):
+            if name == "X-AQOE-Engine-Mode":
+                return engine_header or ""
+            return default
+        req.headers.get = _header_get
+        return req
+
+    @pytest.mark.asyncio
+    async def test_header_rust_native_overrides_redis_wasm(self):
+        """X-AQOE-Engine-Mode: rust_native beats saved 'wasm' preference in Redis."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(engine_header="rust_native")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="wasm"):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == ["rust_native"]
+        assert _engine_override_cv.get() is None  # reset after
+
+    @pytest.mark.asyncio
+    async def test_header_auto_skips_saved_pref(self):
+        """X-AQOE-Engine-Mode: auto forces Poincaré routing even if Redis has rust_native."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(engine_header="auto")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="rust_native"):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        # 'auto' header → no override set → Poincaré routing
+        assert captured == [None]
+
+    @pytest.mark.asyncio
+    async def test_header_short_rust_alias(self):
+        """X-AQOE-Engine-Mode: 'rust' (short alias) resolves to 'rust_native'."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(engine_header="rust")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value=None), \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock, return_value=None):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == ["rust_native"]
+
+    @pytest.mark.asyncio
+    async def test_header_invalid_value_falls_through(self):
+        """X-AQOE-Engine-Mode with unknown value is ignored; saved pref takes over."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(engine_header="turbo_mode_xyz")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="wasm"), \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock, return_value=None):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        # Invalid header ignored → Redis 'wasm' is used
+        assert captured == ["wasm"]
+
+    def test_header_aliases_constants(self):
+        """_HEADER_ALIASES must map all short forms and presets."""
+        from api.middleware.engine_pref import _HEADER_ALIASES
+        assert _HEADER_ALIASES["rust"] == "rust_native"
+        assert _HEADER_ALIASES["rust_native"] == "rust_native"
+        assert _HEADER_ALIASES["wasm"] == "wasm"
+        assert _HEADER_ALIASES["python"] == "python"
+        assert _HEADER_ALIASES["auto"] == "auto"
+        assert _HEADER_ALIASES["max_speed"] == "rust_native"
+        assert _HEADER_ALIASES["max_precision"] == "wasm"
+
+    def test_resolve_header_mode_case_insensitive(self):
+        """_resolve_header_mode must be case-insensitive."""
+        from api.middleware.engine_pref import _resolve_header_mode
+        assert _resolve_header_mode("RUST") == "rust_native"
+        assert _resolve_header_mode("Wasm") == "wasm"
+        assert _resolve_header_mode("AUTO") == "auto"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Section 10: Tier-based defaults (Etap 4 Turbo Mode)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestTierBasedDefaults:
+    """Enterprise/unlimited tiers get rust_native by default (no explicit setup)."""
+
+    def _make_request(self, tier, license_key="ENTERPRISE-KEY"):
+        req = MagicMock()
+        req.state = MagicMock()
+        req.state.license = {"license_key": license_key, "tier": tier}
+        def _header_get(name, default=""):
+            return default
+        req.headers.get = _header_get
+        return req
+
+    @pytest.mark.asyncio
+    async def test_enterprise_tier_gets_rust_native_by_default(self):
+        """Enterprise tier with no saved preference → rust_native auto-applied."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(tier="enterprise")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value=None), \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock, return_value=None):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == ["rust_native"]
+        assert _engine_override_cv.get() is None  # reset after
+
+    @pytest.mark.asyncio
+    async def test_unlimited_tier_gets_rust_native_by_default(self):
+        """Unlimited tier with no saved preference → rust_native auto-applied."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(tier="unlimited")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value=None), \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock, return_value=None):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == ["rust_native"]
+
+    @pytest.mark.asyncio
+    async def test_professional_tier_no_default_override(self):
+        """Professional tier with no saved preference → no override (Poincaré routing)."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(tier="professional")
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value=None), \
+             patch("api.middleware.engine_pref._get_mode_from_postgres", new_callable=AsyncMock, return_value=None):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == [None]  # no override → Poincaré
+
+    @pytest.mark.asyncio
+    async def test_enterprise_explicit_auto_disables_turbo(self):
+        """Enterprise explicitly saved 'auto' → respect that choice, no turbo override."""
+        from api.middleware.engine_pref import engine_preference_middleware
+        from api.routes._engine_shared import _engine_override_cv
+        captured = []
+
+        async def capturing_call_next(r):
+            captured.append(_engine_override_cv.get())
+            return MagicMock()
+
+        req = self._make_request(tier="enterprise")
+        # Saved preference is explicitly "auto" → client opted out of Turbo Mode
+        with patch("api.middleware.engine_pref._get_mode_from_redis", return_value="auto"):
+            await engine_preference_middleware(req, capturing_call_next)
+
+        assert captured == [None]  # 'auto' saved → no override → Poincaré
+
+    def test_turbo_mode_tiers_constant(self):
+        """_TURBO_MODE_TIERS must contain enterprise and unlimited."""
+        from api.middleware.engine_pref import _TURBO_MODE_TIERS
+        assert "enterprise" in _TURBO_MODE_TIERS
+        assert "unlimited" in _TURBO_MODE_TIERS
+        assert "professional" not in _TURBO_MODE_TIERS
+        assert "starter" not in _TURBO_MODE_TIERS

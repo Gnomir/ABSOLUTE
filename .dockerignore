@@ -1,0 +1,165 @@
+# Git
+.git
+.gitignore
+
+# Node / Frontend (built separately in web service — entire dir excluded)
+web-platform/
+
+# Python cache & test artifacts
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.mypy_cache
+*.egg-info
+dist/
+build/
+htmlcov/
+.coverage
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Development-only scripts (not needed in container)
+benchmark_*.py
+audit_*.py
+empirical_*.py
+investigate_*.py
+deep_*.py
+verify_*.py
+test_*.py
+failing_tests_investigation/
+benchmarks/
+
+# Docs (not needed in container)
+docs/
+
+# SDK (separate packages)
+sdk-python/
+sdk-js/
+vscode-extension/
+
+# Telegram bot (separate service)
+telegram_bot/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*.pdb
+*.exe
+*.dll
+*.rlib
+*.rmeta
+
+# Test databases (use volume mount instead)
+data/test_*.db
+data/test_backups*
+
+# Rust build artifacts (massive - do not include in Docker builds)
+nova_proof_protected/target/
+holomisha_psi_rust/target/
+realityforge/target/
+up-cli/aqpu_kernel/target/
+up-cli/aqpu_refdesign/target/
+core/native_extension/target/
+core/omega_core_src/target/
+
+# holomisha service — runs in its own container (INT-05), not needed in API image
+# API uses HTTP transport via HOLOMISHA_URL=http://holomisha:8001 in Docker
+holomisha/
+
+# UP-CLI — Universal Programmer CLI, separate tool, not part of API server
+up-cli/
+
+# Python virtual environments (do not include in Docker builds)
+.venv_new/
+.venv/
+venv/
+env/
+
+# Large data and test directories (not needed in production containers)
+data/
+logs/
+docs/
+tests/
+audit_results/
+
+# Large documentation and reports (not needed in containers)
+*.md
+*.txt
+*.html
+*.pdf
+# Exception: requirements files are needed by Dockerfile
+!requirements*.txt
+
+# Large compiled libraries and binaries
+linear_math_lib/
+cli_utils/
+server/
+unified-website/
+website/
+
+# Large binary files
+*.so
+*.pyd
+*.dll
+*.exe
+
+# ── BACKUPS — CRITICAL: contains 5+ GB of Docker image tars ──────────────────
+backups/
+
+# PowerShell scripts — not needed in Linux containers
+*.ps1
+
+# Root-level analysis, demo, debug scripts — not needed in API container
+analyze_*.py
+demo_*.py
+diagnose_*.py
+profile_*.py
+run_*.py
+scenario_*.py
+simple_*.py
+simulate_*.py
+fix_*.py
+quick_start.py
+engine3_debug_log.py
+cli_industrial.py
+main.py
+
+# JSON test output files in root
+*.json
+
+# Large root-level directories not part of API server
+13.04-20.04/
+A.B.S.O.L.U.T.E/
+experiments/
+examples/
+firmware/
+img/
+lancedb_ai_school/
+license_server/
+reports/
+demonstration/
+test/
+test_ai_school/
+test_benchmarks/
+omega_core_native/
+.qoder/
+sdk/
+monitoring/
+nginx/

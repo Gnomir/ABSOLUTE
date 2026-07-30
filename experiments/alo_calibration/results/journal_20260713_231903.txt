@@ -1,0 +1,80 @@
+================================================================================
+  A.B.S.O.L.U.T.E. — ENHANCED ALO CALIBRATION JOURNAL
+  Timestamp: 20260713_231903
+  Runs per config: 3
+================================================================================
+
+  PROBLEM: random_qubo_small (n=20)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -36.742793  (avg 11.35ms)
+    Baseline ALO:  E = -36.742793  (avg 3.34ms)
+    Improvement:   +0.00%
+    Time ratio:    3.40x
+
+  PROBLEM: random_qubo_medium (n=50)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -110.842602  (avg 138.16ms)
+    Baseline ALO:  E = -110.654726  (avg 34.03ms)
+    Improvement:   +0.17%
+    Time ratio:    4.06x
+
+  PROBLEM: random_qubo_large (n=100)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -330.042871  (avg 657.89ms)
+    Baseline ALO:  E = -329.656039  (avg 219.64ms)
+    Improvement:   +0.12%
+    Time ratio:    3.00x
+
+  PROBLEM: maxcut_small (n=20)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -196.000000  (avg 46.35ms)
+    Baseline ALO:  E = 0.000000  (avg 0.48ms)
+    Improvement:   +0.00%
+    Time ratio:    97.30x
+
+  PROBLEM: maxcut_medium (n=50)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -1192.000000  (avg 97.16ms)
+    Baseline ALO:  E = 0.000000  (avg 2.12ms)
+    Improvement:   +0.00%
+    Time ratio:    45.77x
+
+  PROBLEM: maxcut_large (n=100)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -4898.000000  (avg 91.16ms)
+    Baseline ALO:  E = 0.000000  (avg 7.12ms)
+    Improvement:   +0.00%
+    Time ratio:    12.80x
+
+  PROBLEM: mis_small (n=20)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -7.000000  (avg 59.03ms)
+    Baseline ALO:  E = -7.000000  (avg 1.61ms)
+    Improvement:   +0.00%
+    Time ratio:    36.61x
+
+  PROBLEM: mis_medium (n=50)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -10.000000  (avg 94.27ms)
+    Baseline ALO:  E = -7.000000  (avg 9.04ms)
+    Improvement:   +42.86%
+    Time ratio:    10.43x
+
+  PROBLEM: mis_large (n=100)
+  ────────────────────────────────────────────────────────────
+    Enhanced ALO:  E = -12.000000  (avg 185.66ms)
+    Baseline ALO:  E = -11.000000  (avg 44.76ms)
+    Improvement:   +9.09%
+    Time ratio:    4.15x
+
+================================================================================
+  OVERALL SUMMARY
+================================================================================
+    Problems tested:      9
+    Total experiments:    54
+    Avg improvement:      +5.80%
+    Max improvement:      +42.86%
+    Min improvement:      +0.00%
+    Avg time ratio:       24.17x
+    Enhanced faster:      0/9
+================================================================================

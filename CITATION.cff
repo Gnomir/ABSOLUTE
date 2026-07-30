@@ -1,0 +1,75 @@
+cff-version: 1.2.0
+message: >-
+  If you used AQOE in your research, please cite it using the
+  metadata in this file.
+title: >-
+  AQOE — Analytical Quantum Oracle Engine: O(1) Amplitude Oracle
+  for Drug Discovery, Molecular Simulation, and Industrial Optimization
+version: 1.0.0
+date-released: "2026-01-01"
+authors:
+  - family-names: Mironov
+    given-names: Mykhailo Viktorovych
+    orcid: ""
+    email: obukhivua@gmail.com
+    affiliation: RealityForge
+abstract: >-
+  A.B.S.O.L.U.T.E. (Analytical Binary System for Optimized Log-Scalar
+  Unified Transcendental Execution) implements the AQOE engine — an
+  O(1) analytical amplitude oracle based on the closed-form identity
+  P = cos²(2εθ) = sin²((2k+1)θ). The system runs on standard laptop
+  hardware at 363M ops/sec peak throughput, requires no quantum hardware
+  or cryogenic cooling, and provides EU AI Act Article 9 compliant
+  SHA-256 certificates for every computation. Applications include
+  virtual screening of 1M+ compound libraries (42 ms), VQE electronic
+  structure calculations, ADMET profiling, portfolio optimization,
+  government analytics, and defense intelligence.
+url: https://realityforge.io
+repository-code: ""
+license: Proprietary
+keywords:
+  - quantum computing
+  - drug discovery
+  - virtual screening
+  - amplitude amplification
+  - ADMET
+  - VQE
+  - electronic structure
+  - O(1) algorithm
+  - analytical computing
+  - EU AI Act
+type: software
+references:
+  - type: article
+    title: >-
+      Grover, L.K. (1996). A fast quantum mechanical algorithm for database
+      search. Proceedings of the 28th Annual ACM Symposium on Theory of
+      Computing, 212-219.
+    authors:
+      - family-names: Grover
+        given-names: Lov K.
+  - type: article
+    title: >-
+      Bickerton, G.R. et al. (2012). Quantifying the chemical beauty of drugs.
+      Nature Chemistry, 4(2), 90-98.
+    authors:
+      - family-names: Bickerton
+        given-names: G. Richard
+  - type: article
+    title: >-
+      Artursson, P. (1991). Cell cultures as models for drug absorption across
+      the intestinal mucosa. Critical Reviews in Therapeutic Drug Carrier
+      Systems, 8(4), 305-330.
+    authors:
+      - family-names: Artursson
+        given-names: Per
+preferred-citation:
+  type: software
+  title: >-
+    AQOE — Analytical Quantum Oracle Engine
+  authors:
+    - family-names: Mironov
+      given-names: Mykhailo Viktorovych
+  version: 1.0.0
+  url: https://realityforge.io
+  year: 2026

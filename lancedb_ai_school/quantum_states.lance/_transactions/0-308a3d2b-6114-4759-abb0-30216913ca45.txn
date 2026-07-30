@@ -1,0 +1,7 @@
+$308a3d2b-6114-4759-abb0-30216913ca45²¤!agent_id ÿÿÿÿÿÿÿÿÿ*string08%
+agent_type ÿÿÿÿÿÿÿÿÿ*string08*expertise_level ÿÿÿÿÿÿÿÿÿ*string08)specialization ÿÿÿÿÿÿÿÿÿ*string08,amplitude_signature ÿÿÿÿÿÿÿÿÿ*list08item *double08-dominant_amplitude ÿÿÿÿÿÿÿÿÿ*double08.coherence_threshold ÿÿÿÿÿÿÿÿÿ*double08"chip_id ÿÿÿÿÿÿÿÿÿ*string08#	timestamp	 ÿÿÿÿÿÿÿÿÿ*int6408(passport_hash
+ ÿÿÿÿÿÿÿÿÿ*string08)engine_version ÿÿÿÿÿÿÿÿÿ*string08%qubits_used ÿÿÿÿÿÿÿÿÿ*int6408#
+wasm_stats ÿÿÿÿÿÿÿÿÿ*struct0"arena_allocations *int6408'direct_memory_accesses *int6408$fallbacks_triggered *int6408errors *int6408$arena_stats ÿÿÿÿÿÿÿÿÿ*struct0peak *int6408total *int6408current *int6408%
+version_id ÿÿÿÿÿÿÿÿÿ*string08+version_timestamp ÿÿÿÿÿÿÿÿÿ*int6408*creation_time_ns ÿÿÿÿÿÿÿÿÿ*int6408+retrieval_time_ns ÿÿÿÿÿÿÿÿÿ*int6408"'
+lance.auto_cleanup.older_than14days"!
+lance.auto_cleanup.interval20

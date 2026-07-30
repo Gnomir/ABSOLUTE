@@ -1,0 +1,60 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+(* Mathematica Notebook — AQOE Quickstart *)
+(* Author: Mironov Mykhailo Viktorovych | RealityForge Ω-7 MAXIMA *)
+
+Notebook[{
+
+Cell["AQOE O(1) Engine \[LongDash] Wolfram Mathematica Quickstart",
+  "Title"],
+
+Cell["1. Load and connect", "Section"],
+
+Cell[BoxData[{
+  RowBox[{"PacletInstall", "[", "\"/path/to/aqoe-mathematica\"", "]"}], "\n",
+  RowBox[{"<<", "AQOE`"}], "\n",
+  RowBox[{"AqoeConnect", "[",
+    RowBox[{"\"http://localhost:8000\"", ",", "\"aqoe_test_demo\""}],
+  "]"}]
+}], "Input"],
+
+Cell["2. O(1) amplitude computation", "Section"],
+
+Cell[BoxData[
+  RowBox[{"AqoeCompute", "[", "1000", "]"}]
+], "Input"],
+
+Cell["Output: <|\"probability\" -> 0.999997, \"engine\" -> \"rust_native\", \
+\"computation_ms\" -> 0.005|>", "Output"],
+
+Cell["3. Pharma screening (EGFR targets)", "Section"],
+
+Cell[BoxData[
+  RowBox[{"result", "=",
+    RowBox[{"AqoeScreen", "[",
+      RowBox[{
+        RowBox[{"{",
+          RowBox[{
+            "\"CCOC1=CC2=C(C=C1OCC)C(=O)C(CC3=CC=CC=C3)N2\"", ",",
+            "\"CN1CCN(CC1)C2=CC=C(C=C2)C(=O)NC3=CC(=C(C=C3Cl)F)Cl\"", ",",
+            "\"CC(C)(C)OC(=O)N1CCCC1C(=O)NCC2=CC=C(O2)C(F)(F)F\""
+          "}",
+        "]"},
+        ",", "\"EGFR\"", ",", "5"
+      }],
+    "]"}]
+  }]
+], "Input"],
+
+Cell["4. EU AI Act certified NAS", "Section"],
+
+Cell[BoxData[
+  RowBox[{"AqoeCertify", "[",
+    RowBox[{"1000000", ",", "\"nlp\"", ",", "\"balanced\""}],
+  "]"}]
+], "Input"],
+
+Cell["5. Citation", "Section"],
+
+Cell[BoxData[RowBox[{"AqoeCite", "[", "]"}]], "Input"]
+
+}, WindowSize -> {1024, 768}]

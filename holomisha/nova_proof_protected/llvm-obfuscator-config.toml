@@ -1,0 +1,60 @@
+# LLVM Obfuscator Configuration for NOVA PROOF Binary Protection
+#
+# UA: Конфігурація обфускації LLVM для захисту бінарника NOVA PROOF
+# UA: Забезпечує максимальний захист від зворотного інжинірингу
+
+[obfuscation]
+# Enable all available obfuscation passes
+flatten = true              # UA: Використовує сплощення керуючого потоку
+substitute = true           # UA: Виконує підстановку інструкцій
+split = true                # UA: Розділяє основні блоки
+bogus = true                # UA: Додає фейкові перевірки
+cflow = true                # UA: Обфускує керуючий потік
+anti_debug = true           # UA: Додає захист від налагодження
+string_encryption = true    # UA: Шифрує рядки
+call_indirect = true        # UA: Робить непрямі виклики
+compress = true             # UA: Стискає бінарник
+encode_strings = true       # UA: Кодує чутливі рядки
+substitution = true         # UA: Замінює функції на еквівалентні
+flattening = true           # UA: Додаткове сплощення функцій
+encoding = true             # UA: Кодує числові константи
+mixed_bool = true           # UA: Змішує булеві значення
+
+[settings]
+# Bogus loop settings
+bogus_count = 5             # UA: Кількість фейкових перевірок (посилений захист)
+bogus_prob = 95             # UA: Ймовірність додавання фейкової перевірки (%) (посилений захист)
+
+# String encryption settings
+encrypt_strings = true       # UA: Шифрує всі рядки
+encryption_key = "novaproof_secure_key_2026"  # UA: Ключ шифрування (має бути витерт після збірки)
+exclude_patterns = [".*debug.*", ".*test.*", ".*build.*"]  # UA: Патерни для виключення з шифрування
+
+# Advanced obfuscation settings
+virtualize_functions = true  # UA: Віртуалізує функції для захисту
+virtualize_constants = true  # UA: Віртуалізує константи для захисту
+rename_symbols = true        # UA: Перейменовує символи для ускладнення аналізу
+control_flow_complexity = 7  # UA: Рівень складності керуючого потоку (1-10)
+instruction_substitution_level = 3  # UA: Рівень заміни інструкцій (1-5)
+
+# Performance considerations
+preserve_debug_info = false  # UA: Не зберігати налагоджувальну інформацію
+optimize_for_size = false    # UA: Оптимізувати для продуктивності, а не розміру
+aggressive_optimization = true  # UA: Агресивна оптимізація для кращого захисту
+
+[security]
+# Anti-analysis settings
+anti_analysis = true         # UA: Увімкнути захист від аналізу
+vm_detection = true          # UA: Виявлення віртуальних машин
+sandbox_detection = true     # UA: Виявлення пісочниць
+packer_detection = true      # UA: Виявлення упаковщиків
+debugger_detection = true    # UA: Виявлення налагоджувачів
+hook_detection = true        # UA: Виявлення хуків
+
+# Advanced protection settings
+anti_disassembly = true      # UA: Захист від дизасемблювання
+anti_decompilation = true    # UA: Захист від декомпіляції
+tamper_detection = true      # UA: Виявлення втручання
+code_integrity_check = true  # UA: Перевірка цілісності коду
+entropy_increase = true      # UA: Збільшення ентропії для ускладнення аналізу
+metadata_obfuscation = true  # UA: Обфускація метаданих

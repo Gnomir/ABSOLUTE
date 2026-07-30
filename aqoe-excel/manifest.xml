@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+
+  <Id>a3f7c2e1-8b4d-4f9a-b6e0-1d2c3e4f5a6b</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>RealityForge / AQOE</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="AQOE Quantum"/>
+  <Description DefaultValue="A.B.S.O.L.U.T.E. Quantum Optimization Engine — pharma screening and ADMET functions for Excel"/>
+  <IconUrl DefaultValue="https://localhost:3000/assets/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:3000/assets/icon-80.png"/>
+  <SupportUrl DefaultValue="https://aqoe.realityforge.io/support"/>
+
+  <AppDomains>
+    <AppDomain>https://localhost:3000</AppDomain>
+  </AppDomains>
+
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:3000/taskpane/taskpane.html"/>
+  </DefaultSettings>
+
+  <Permissions>ReadWriteDocument</Permissions>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+
+    <Hosts>
+      <Host xsi:type="Workbook">
+
+        <!-- Custom Functions runtime -->
+        <Runtimes>
+          <Runtime resid="CustomFunctionsRuntime" lifetime="long" type="general"/>
+        </Runtimes>
+
+        <AllFormFactors>
+          <ExtensionPoint xsi:type="CustomFunctions">
+            <Script>
+              <bt:Script resid="CustomFunctionsScript"/>
+            </Script>
+            <Page>
+              <bt:Source resid="CustomFunctionsPage"/>
+            </Page>
+            <Metadata>
+              <bt:Url resid="CustomFunctionsMetadataUrl"/>
+            </Metadata>
+            <Namespace resid="CustomFunctionsNamespace"/>
+          </ExtensionPoint>
+        </AllFormFactors>
+
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="GetStartedTitle"/>
+            <Description resid="GetStartedDescription"/>
+            <LearnMoreUrl resid="LearnMoreUrl"/>
+          </GetStarted>
+
+          <FunctionFile resid="CommandsUrl"/>
+
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="AqoeGroup">
+                <Label resid="GroupLabel"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon16"/>
+                  <bt:Image size="32" resid="Icon32"/>
+                  <bt:Image size="80" resid="Icon80"/>
+                </Icon>
+                <Control xsi:type="Button" id="TaskpaneButton">
+                  <Label resid="TaskpaneButtonLabel"/>
+                  <Supertip>
+                    <Title resid="TaskpaneButtonTitle"/>
+                    <Description resid="TaskpaneButtonDescription"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon16"/>
+                    <bt:Image size="32" resid="Icon32"/>
+                    <bt:Image size="80" resid="Icon80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>ButtonId1</TaskpaneId>
+                    <SourceLocation resid="TaskpaneUrl"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+
+      </Host>
+    </Hosts>
+
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon16" DefaultValue="https://localhost:3000/assets/icon-16.png"/>
+        <bt:Image id="Icon32" DefaultValue="https://localhost:3000/assets/icon-32.png"/>
+        <bt:Image id="Icon80" DefaultValue="https://localhost:3000/assets/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="GetStartedUrl"            DefaultValue="https://localhost:3000/taskpane/taskpane.html"/>
+        <bt:Url id="TaskpaneUrl"              DefaultValue="https://localhost:3000/taskpane/taskpane.html"/>
+        <bt:Url id="CommandsUrl"              DefaultValue="https://localhost:3000/taskpane/taskpane.html"/>
+        <bt:Url id="CustomFunctionsPage"      DefaultValue="https://localhost:3000/functions/functions.html"/>
+        <bt:Url id="CustomFunctionsScript"    DefaultValue="https://localhost:3000/functions/functions.js"/>
+        <bt:Url id="CustomFunctionsMetadataUrl" DefaultValue="https://localhost:3000/functions/functions.json"/>
+        <bt:Url id="LearnMoreUrl"             DefaultValue="https://aqoe.realityforge.io/docs"/>
+        <bt:Url id="CustomFunctionsRuntime"   DefaultValue="https://localhost:3000/functions/functions.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="GetStartedTitle"            DefaultValue="AQOE Quantum Functions"/>
+        <bt:String id="GroupLabel"                 DefaultValue="AQOE"/>
+        <bt:String id="TaskpaneButtonLabel"        DefaultValue="AQOE Settings"/>
+        <bt:String id="TaskpaneButtonTitle"        DefaultValue="AQOE Settings"/>
+        <bt:String id="CustomFunctionsNamespace"   DefaultValue="AQOE"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="GetStartedDescription"     DefaultValue="Configure your AQOE API key and start using quantum screening functions."/>
+        <bt:String id="TaskpaneButtonDescription" DefaultValue="Open AQOE settings: API key, base URL, and connection test."/>
+      </bt:LongStrings>
+    </Resources>
+
+  </VersionOverrides>
+</OfficeApp>

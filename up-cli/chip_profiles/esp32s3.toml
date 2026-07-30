@@ -1,0 +1,30 @@
+[chip]
+name         = "ESP32-S3"
+vendor       = "Espressif"
+core         = "Xtensa LX7 (dual)"
+flash_kb     = 0
+sram_kb      = 512
+has_fpu      = true
+has_dac      = false
+dac_bits     = 0
+dac_vref_mv  = 0
+max_freq_mhz = 240
+tier         = "B"
+
+# Flash: external QSPI (typical 4MB–16MB)
+# SRAM: 512 KB internal (DRAM) + 45 KB for cache
+
+[memory_map]
+sram_start    = 0x3FC80000
+flash_start   = 0x42000000   # QSPI flash mapped region
+puf_seed_addr = 0x3FC80100
+
+[flash_protocol]
+primary   = "usb_dfu"
+secondary = "uart"
+
+[aqpu]
+max_qubits_native     = 511
+max_qubits_log_tensor = 1_000_000_000
+simd_width            = 4
+l1_cache_kb           = 8

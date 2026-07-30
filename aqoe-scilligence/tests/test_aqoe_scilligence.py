@@ -1,0 +1,215 @@
+"""Tests for AQOE → Scilligence ELN adapter (no live servers)."""
+import csv
+import json
+import os
+import sys
+import tempfile
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+_SMILES = ["CCO", "c1ccccc1", "CC(=O)O"]
+
+
+def _aqoe_mock_fn(method, url, headers, body):
+    if not body:
+        return 200, json.dumps({"status": "ok"})
+    compounds = json.loads(body).get("compounds", [])
+    top = json.loads(body).get("top_hits", 2)
+    hits = compounds[:top]
+    return 200, json.dumps({"hits": hits})
+
+
+def _sc_mock_fn(method, url, headers, body):
+    if "/health" in url:
+        return 200, json.dumps({"status": "ok"})
+    if "/notebooks" in url and method == "GET":
+        return 200, json.dumps({"notebooks": [{"id": "NB-1", "name": "Virtual Screen"}]})
+    if "/compounds/search" in url:
+        return 200, json.dumps({"results": []})
+    if "/compounds" in url and method == "POST":
+        return 201, json.dumps({"compound_id": "SC-001"})
+    if "/entries" in url and method == "POST":
+        return 201, json.dumps({"entry_id": "ENTRY-001"})
+    if "/results" in url and method == "POST":
+        return 201, json.dumps({"result_id": "RES-001"})
+    return 200, json.dumps({})
+
+
+def _make_csv(path, rows=None):
+    if rows is None:
+        rows = [{"SMILES": s, "Name": f"cpd_{i}"} for i, s in enumerate(_SMILES)]
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+
+# ── file existence ────────────────────────────────────────────────────────────
+
+class TestFileExistence:
+    def test_aqoe_http_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "aqoe_http.py"))
+
+    def test_aqoe_scilligence_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "aqoe_scilligence.py"))
+
+    def test_run_py_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "run_aqoe_scilligence.py"))
+
+    def test_readme_exists(self):
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "..", "README.md"))
+
+
+# ── ScilligenceClient ─────────────────────────────────────────────────────────
+
+class TestScilligenceClient:
+    def _client(self, fn=None):
+        from aqoe_scilligence import ScilligenceClient
+        return ScilligenceClient(base_url="http://sc:8200", api_key="key", http_fn=fn or _sc_mock_fn)
+
+    def test_health_true(self):
+        assert self._client().health() is True
+
+    def test_health_false(self):
+        from aqoe_scilligence import ScilligenceClient
+        c = ScilligenceClient(base_url="http://x", api_key="k", http_fn=lambda m, u, h, b: (503, ""))
+        assert c.health() is False
+
+    def test_api_key_in_header(self):
+        captured = {}
+        def fn(m, u, h, b):
+            captured.update(h)
+            return 200, json.dumps({"status": "ok"})
+        self._client(fn).health()
+        assert captured.get("X-API-Key") == "key"
+
+    def test_no_key_no_header(self):
+        from aqoe_scilligence import ScilligenceClient
+        captured = {}
+        def fn(m, u, h, b):
+            captured.update(h)
+            return 200, json.dumps({"status": "ok"})
+        ScilligenceClient(base_url="http://x", api_key="", http_fn=fn).health()
+        assert "X-API-Key" not in captured
+
+    def test_list_notebooks(self):
+        notebooks = self._client().list_notebooks()
+        assert isinstance(notebooks, list)
+        assert len(notebooks) >= 1
+
+    def test_search_not_found(self):
+        result = self._client().search_compound("CCO")
+        assert result is None
+
+    def test_search_found(self):
+        from aqoe_scilligence import ScilligenceClient
+        def fn(m, u, h, b):
+            if "/search" in u:
+                return 200, json.dumps({"results": [{"compound_id": "SC-X"}]})
+            return 200, json.dumps({"status": "ok"})
+        c = ScilligenceClient(base_url="http://x", api_key="k", http_fn=fn)
+        result = c.search_compound("CCO")
+        assert result["compound_id"] == "SC-X"
+
+    def test_register_returns_id(self):
+        cid = self._client().register_compound("CCO", "ethanol")
+        assert cid == "SC-001"
+
+    def test_create_eln_entry_returns_id(self):
+        eid = self._client().create_eln_entry("NB-1", "Test entry", "SC-001")
+        assert eid == "ENTRY-001"
+
+    def test_post_assay_result_returns_id(self):
+        rid = self._client().post_assay_result("ENTRY-001", "AQOE_Virtual_Screen", 0.91)
+        assert rid == "RES-001"
+
+    def test_batch_register_counts(self):
+        hits = [{"smiles": s, "name": f"c{i}", "aqoe_score": 0.9} for i, s in enumerate(_SMILES)]
+        result = self._client().batch_register(hits)
+        assert result["registered"] == 3
+        assert result["errors"] == 0
+
+    def test_batch_register_has_compound_ids(self):
+        hits = [{"smiles": "CCO", "name": "eth", "aqoe_score": 0.9}]
+        result = self._client().batch_register(hits)
+        assert len(result["compound_ids"]) == 1
+
+
+# ── pipeline ──────────────────────────────────────────────────────────────────
+
+class TestScilligencePipeline:
+    def test_no_smiles_raises(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write("Name\nethanol\n")
+            path = f.name
+        try:
+            with pytest.raises(RuntimeError, match="No SMILES"):
+                run_scilligence_pipeline(path, _aqoe_http_fn=_aqoe_mock_fn, _scilligence_http_fn=_sc_mock_fn)
+        finally:
+            os.unlink(path)
+
+    def test_unreachable_aqoe_raises(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write("SMILES\nCCO\n")
+            path = f.name
+        try:
+            with pytest.raises(RuntimeError, match="unreachable"):
+                run_scilligence_pipeline(path, _aqoe_http_fn=lambda m, u, h, b: (503, ""), _scilligence_http_fn=_sc_mock_fn)
+        finally:
+            os.unlink(path)
+
+    def test_writes_csv(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            run_scilligence_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _scilligence_http_fn=_sc_mock_fn)
+            assert os.path.exists(out)
+
+    def test_csv_has_compound_id(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            run_scilligence_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _scilligence_http_fn=_sc_mock_fn)
+            with open(out, encoding="utf-8") as fh:
+                rows = list(csv.DictReader(fh))
+            assert "scilligence_compound_id" in rows[0]
+
+    def test_summary_aqoe_hits(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            result = run_scilligence_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _scilligence_http_fn=_sc_mock_fn)
+        assert result["aqoe_hits"] == 2
+
+    def test_summary_registered(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            result = run_scilligence_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _scilligence_http_fn=_sc_mock_fn)
+        assert result["scilligence_registered"] >= 0
+
+    def test_no_hits_returns_early(self):
+        from run_aqoe_scilligence import run_scilligence_pipeline
+        def empty_aqoe(m, u, h, b):
+            if not b:
+                return 200, json.dumps({"status": "ok"})
+            return 200, json.dumps({"hits": []})
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            result = run_scilligence_pipeline(inp, top_hits=0, output_csv=out, _aqoe_http_fn=empty_aqoe, _scilligence_http_fn=_sc_mock_fn)
+        assert result["aqoe_hits"] == 0

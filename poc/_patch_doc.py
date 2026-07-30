@@ -1,0 +1,1 @@
+import re,sys,functools,pathlib;p=pathlib.Path(sys.argv[1]);q=chr(34)*3;f=lambda t,a:(lambda n,d:re.sub("(def "+n+"\\(.*?:\\n)( *)",lambda m:m.group(1)+m.group(2)+q+d+q+"\n"+m.group(2),t,1,re.S))(*a.split("|",1));t=functools.reduce(f,sys.argv[2:],p.read_text(encoding="utf-8"));p.write_text(t,encoding="utf-8");print("PATCHED",len(sys.argv)-2,p)

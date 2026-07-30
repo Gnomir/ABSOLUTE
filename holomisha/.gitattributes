@@ -1,0 +1,12 @@
+# Enforce CRLF on checkout for Windows
+* text=auto eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.pyc binary
+*.whl binary

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealityForge - Secure Linear Mathematics Verification</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f14 0%, #1a1a2e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: rgba(15, 23, 42, 0.9);
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid #2d3748;
+            backdrop-filter: blur(10px);
+        }
+
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo h1 {
+            color: #00ff9d;
+            font-size: 1.8rem;
+        }
+
+        .logo p {
+            color: #718096;
+            font-size: 0.9rem;
+        }
+
+        nav ul {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        nav ul li a {
+            color: #e0e0e0;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        nav ul li a:hover {
+            color: #00ff9d;
+        }
+
+        .hero {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 3rem 2rem;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .hero h2 {
+            font-size: 3rem;
+            color: #00ff9d;
+            margin-bottom: 1.5rem;
+            line-height: 1.2;
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            color: #a0aec0;
+            margin-bottom: 2.5rem;
+            line-height: 1.6;
+        }
+
+        .cta-button {
+            background: linear-gradient(135deg, #005a8c 0%, #007acc 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2.5rem;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .cta-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 90, 140, 0.3);
+        }
+
+        .features {
+            max-width: 1200px;
+            margin: 4rem auto;
+            padding: 0 2rem;
+        }
+
+        .features h3 {
+            color: #00ff9d;
+            font-size: 2rem;
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+
+        .feature-card {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(0, 255, 157, 0.2);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-10px);
+        }
+
+        .feature-card h4 {
+            color: #00ff9d;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .feature-card p {
+            color: #a0aec0;
+            line-height: 1.6;
+        }
+
+        .security-badge {
+            display: inline-block;
+            background: rgba(0, 255, 157, 0.2);
+            color: #00ff9d;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+
+        footer {
+            background: rgba(15, 23, 42, 0.9);
+            padding: 2rem;
+            border-top: 1px solid #2d3748;
+            text-align: center;
+            margin-top: auto;
+        }
+
+        footer p {
+            color: #718096;
+        }
+
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .hero h2 {
+                font-size: 2rem;
+            }
+
+            nav ul {
+                gap: 1rem;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <h1>RealityForge</h1>
+                <p>Secure Linear Mathematics Verification</p>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="#home">Home</a></li>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#security">Security</a></li>
+                    <li><a href="chat/">Secure Chat</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <h2>Experience Secure Linear Mathematics with O(√N) Complexity</h2>
+        <p>RealityForge provides quantum-safe verification with 100% mathematical certainty. Our revolutionary approach transforms code analysis, security verification, and system integrity with deterministic algorithms in secure environment.</p>
+        <div class="security-badge">Air-Gap Ready | Zero Trust Architecture</div>
+        <a href="chat/" class="cta-button">Access Secure Chat Interface</a>
+    </section>
+
+    <section class="features" id="features">
+        <h3>Core Capabilities</h3>
+        <div class="features-grid">
+            <div class="feature-card">
+                <h4>Linear Mathematics Verification</h4>
+                <p>O(√N) complexity algorithms for efficient verification of code and systems with mathematical certainty.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Digital Specnaz Agents</h4>
+                <p>12 specialized agents for comprehensive analysis: Scout, Judge, GhostHunter, Aegis, Oracle, and more.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Code Fixing & Refactoring</h4>
+                <p>Real-time code issue detection and fixing with Linear Mathematics optimization principles.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Security Analysis</h4>
+                <p>Quantum-safe security verification with vulnerability detection and mathematical proof.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Post-Quantum Cryptography</h4>
+                <p>NIST PQC-compliant security protocols ensuring future-proof protection.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Fractal Geometric Optimization</h4>
+                <p>Advanced optimization using fractal geometry principles for superior performance.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="security">
+        <h3>Security Features</h3>
+        <div class="features-grid">
+            <div class="feature-card">
+                <h4>Input Sanitization</h4>
+                <p>All inputs are sanitized and validated before processing to prevent injection attacks.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Isolated Processing</h4>
+                <p>Code analysis occurs in isolated environment with no external connections.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Zero Trust Architecture</h4>
+                <p>No trust assumptions made about input data or external systems.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Air-Gap Ready</h4>
+                <p>Can operate in completely isolated environments without internet access.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Mathematical Certainty</h4>
+                <p>All verifications provide 100% deterministic results with no probabilistic elements.</p>
+            </div>
+            <div class="feature-card">
+                <h4>Agent Verification</h4>
+                <p>Digital Specnaz agents operate in verified, secure execution environments.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p>RealityForge - Revolutionary Linear Mathematics Technology | O(√N) Complexity | Mathematical Certainty</p>
+        <p>© 2026 RealityForge. All rights reserved. Powered by Linear Mathematics Principles.</p>
+    </footer>
+</body>
+</html>

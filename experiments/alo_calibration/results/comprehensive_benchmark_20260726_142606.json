@@ -1,0 +1,348 @@
+{
+  "timestamp": "20260726_142606",
+  "problems": [
+    {
+      "name": "Random QUBO n=20",
+      "n": 20,
+      "results": {
+        "OmegaSolver": {
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 0.8948000031523407,
+          "error": ""
+        },
+        "OmegaSolverEnhanced": {
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 3.7219999940134585,
+          "error": ""
+        },
+        "NPHardSolver": {
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 1.5027999761514366,
+          "error": ""
+        },
+        "CompleteNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "cannot import name 'MaxCutProblem' from 'core.np_hard_complete' (D:\\A.B.S.O.L.U.T.E\\core\\np_hard_complete.py)"
+        },
+        "ExactNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'ExactNPHardSolver' object has no attribute 'solve_maxcut'"
+        },
+        "QUBOSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'QUBOSolver' object has no attribute 'solve_maxcut'"
+        },
+        "EnhancedALO": {
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 1.6524999518878758,
+          "error": ""
+        },
+        "OmegaUltimate": {
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "elapsed_ms": 6.084799999371171,
+          "error": ""
+        }
+      }
+    },
+    {
+      "name": "Random QUBO n=50",
+      "n": 50,
+      "results": {
+        "OmegaSolver": {
+          "energy": -110.224801,
+          "amplitude": 1.0,
+          "elapsed_ms": 7.243300031404942,
+          "error": ""
+        },
+        "OmegaSolverEnhanced": {
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 26.711300015449524,
+          "error": ""
+        },
+        "NPHardSolver": {
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 17.211099970154464,
+          "error": ""
+        },
+        "CompleteNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "cannot import name 'MaxCutProblem' from 'core.np_hard_complete' (D:\\A.B.S.O.L.U.T.E\\core\\np_hard_complete.py)"
+        },
+        "ExactNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'ExactNPHardSolver' object has no attribute 'solve_maxcut'"
+        },
+        "QUBOSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'QUBOSolver' object has no attribute 'solve_maxcut'"
+        },
+        "EnhancedALO": {
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "elapsed_ms": 22.41789997788146,
+          "error": ""
+        },
+        "OmegaUltimate": {
+          "energy": -111.218353,
+          "amplitude": 1.0,
+          "elapsed_ms": 63.745099992956966,
+          "error": ""
+        }
+      }
+    },
+    {
+      "name": "MaxCut n=20",
+      "n": 20,
+      "results": {
+        "OmegaSolver": {
+          "energy": -47.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 0.8252999978139997,
+          "error": ""
+        },
+        "OmegaSolverEnhanced": {
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 1.964900002349168,
+          "error": ""
+        },
+        "NPHardSolver": {
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 1.2886999757029116,
+          "error": ""
+        },
+        "CompleteNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "cannot import name 'MaxCutProblem' from 'core.np_hard_complete' (D:\\A.B.S.O.L.U.T.E\\core\\np_hard_complete.py)"
+        },
+        "ExactNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'ExactNPHardSolver' object has no attribute 'solve_maxcut'"
+        },
+        "QUBOSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'QUBOSolver' object has no attribute 'solve_maxcut'"
+        },
+        "EnhancedALO": {
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 1.2544000055640936,
+          "error": ""
+        },
+        "OmegaUltimate": {
+          "energy": -48.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 5.591600027401,
+          "error": ""
+        }
+      }
+    },
+    {
+      "name": "MaxCut n=50",
+      "n": 50,
+      "results": {
+        "OmegaSolver": {
+          "energy": -247.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 7.842899998649955,
+          "error": ""
+        },
+        "OmegaSolverEnhanced": {
+          "energy": -255.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 19.293999997898936,
+          "error": ""
+        },
+        "NPHardSolver": {
+          "energy": -255.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 11.6173000424169,
+          "error": ""
+        },
+        "CompleteNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "cannot import name 'MaxCutProblem' from 'core.np_hard_complete' (D:\\A.B.S.O.L.U.T.E\\core\\np_hard_complete.py)"
+        },
+        "ExactNPHardSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'ExactNPHardSolver' object has no attribute 'solve_maxcut'"
+        },
+        "QUBOSolver": {
+          "energy": 0,
+          "amplitude": 0,
+          "elapsed_ms": 0,
+          "error": "'QUBOSolver' object has no attribute 'solve_maxcut'"
+        },
+        "EnhancedALO": {
+          "energy": -255.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 8.875900006387383,
+          "error": ""
+        },
+        "OmegaUltimate": {
+          "energy": -265.0,
+          "amplitude": 1.0,
+          "elapsed_ms": 40.73319997405633,
+          "error": ""
+        }
+      }
+    }
+  ],
+  "champions": [
+    {
+      "problem": "Random QUBO n=20",
+      "category": "General NP-Hard",
+      "champion": "OmegaSolver",
+      "score": 0.5,
+      "energy": -36.742793,
+      "amplitude": 1.0,
+      "time_ms": 0.8948000031523407
+    },
+    {
+      "problem": "Random QUBO n=20",
+      "category": "Specialized QUBO",
+      "champion": "EnhancedALO",
+      "score": 0.5,
+      "energy": -36.742793,
+      "amplitude": 1.0,
+      "time_ms": 1.6524999518878758
+    },
+    {
+      "problem": "Random QUBO n=20",
+      "category": "Ensemble & Theory",
+      "champion": "OmegaUltimate",
+      "score": 0.5,
+      "energy": -36.742793,
+      "amplitude": 1.0,
+      "time_ms": 6.084799999371171
+    },
+    {
+      "problem": "Random QUBO n=50",
+      "category": "General NP-Hard",
+      "champion": "NPHardSolver",
+      "score": 0.3975981102638294,
+      "energy": -110.654726,
+      "amplitude": 1.0,
+      "time_ms": 17.211099970154464
+    },
+    {
+      "problem": "Random QUBO n=50",
+      "category": "Specialized QUBO",
+      "champion": "EnhancedALO",
+      "score": 0.5,
+      "energy": -110.654726,
+      "amplitude": 1.0,
+      "time_ms": 22.41789997788146
+    },
+    {
+      "problem": "Random QUBO n=50",
+      "category": "Ensemble & Theory",
+      "champion": "OmegaUltimate",
+      "score": 0.5,
+      "energy": -111.218353,
+      "amplitude": 1.0,
+      "time_ms": 63.745099992956966
+    },
+    {
+      "problem": "MaxCut n=20",
+      "category": "General NP-Hard",
+      "champion": "NPHardSolver",
+      "score": 0.4186732228773677,
+      "energy": -48.0,
+      "amplitude": 1.0,
+      "time_ms": 1.2886999757029116
+    },
+    {
+      "problem": "MaxCut n=20",
+      "category": "Specialized QUBO",
+      "champion": "EnhancedALO",
+      "score": 0.5,
+      "energy": -48.0,
+      "amplitude": 1.0,
+      "time_ms": 1.2544000055640936
+    },
+    {
+      "problem": "MaxCut n=20",
+      "category": "Ensemble & Theory",
+      "champion": "OmegaUltimate",
+      "score": 0.5,
+      "energy": -48.0,
+      "amplitude": 1.0,
+      "time_ms": 5.591600027401
+    },
+    {
+      "problem": "MaxCut n=50",
+      "category": "General NP-Hard",
+      "champion": "NPHardSolver",
+      "score": 0.43407794807460437,
+      "energy": -255.0,
+      "amplitude": 1.0,
+      "time_ms": 11.6173000424169
+    },
+    {
+      "problem": "MaxCut n=50",
+      "category": "Specialized QUBO",
+      "champion": "EnhancedALO",
+      "score": 0.5,
+      "energy": -255.0,
+      "amplitude": 1.0,
+      "time_ms": 8.875900006387383
+    },
+    {
+      "problem": "MaxCut n=50",
+      "category": "Ensemble & Theory",
+      "champion": "OmegaUltimate",
+      "score": 0.5,
+      "energy": -265.0,
+      "amplitude": 1.0,
+      "time_ms": 40.73319997405633
+    }
+  ],
+  "overall_champions": [
+    {
+      "category": "General NP-Hard",
+      "champion": "OmegaSolver",
+      "score": 0.43478453046754323
+    },
+    {
+      "category": "Specialized QUBO",
+      "champion": "EnhancedALO",
+      "score": 0.4279750512836488
+    },
+    {
+      "category": "Ensemble & Theory",
+      "champion": "OmegaUltimate",
+      "score": 0.37914192622122644
+    }
+  ]
+}

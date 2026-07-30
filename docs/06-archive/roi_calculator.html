@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.B.S.O.L.U.T.E. — Калькулятор економії</title>
+<style>
+  :root {
+    --bg:       #080e1a;
+    --surface:  #0d1b2a;
+    --card:     #112236;
+    --border:   #1a3a5c;
+    --cyan:     #00e5ff;
+    --cyan2:    #00b8d4;
+    --green:    #00e676;
+    --text:     #e8f4fd;
+    --muted:    #7eb8d4;
+    --accent:   #ff6f00;
+    --radius:   12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #080e1a 0%, #0d2137 50%, #080e1a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 1rem 1.5rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(0,229,255,0.08) 0%, transparent 70%);
+  }
+  .logo {
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: var(--cyan);
+    text-shadow: 0 0 30px rgba(0,229,255,0.4);
+    position: relative;
+  }
+  .tagline {
+    color: var(--muted);
+    font-size: .9rem;
+    margin-top: .4rem;
+    position: relative;
+  }
+  .badge-row {
+    display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap;
+    margin-top: 1.2rem; position: relative;
+  }
+  .badge {
+    background: rgba(0,229,255,0.08);
+    border: 1px solid rgba(0,229,255,0.25);
+    color: var(--cyan);
+    border-radius: 20px;
+    padding: .25rem .8rem;
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+  }
+  .badge.green { color: var(--green); border-color: rgba(0,230,118,0.3); background: rgba(0,230,118,0.06); }
+
+  /* ── Layout ── */
+  main { max-width: 960px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 2rem;
+  }
+  .tab-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: var(--radius);
+    padding: .6rem 1.2rem;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+    display: flex; align-items: center; gap: .4rem;
+  }
+  .tab-btn:hover { border-color: var(--cyan2); color: var(--text); }
+  .tab-btn.active {
+    background: rgba(0,229,255,0.1);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 16px rgba(0,229,255,0.15);
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.8rem;
+    margin-bottom: 1.5rem;
+  }
+  .card-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--cyan);
+    margin-bottom: 1.2rem;
+    display: flex; align-items: center; gap: .5rem;
+  }
+
+  /* ── Form ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+  }
+  .field label {
+    display: block;
+    font-size: .82rem;
+    color: var(--muted);
+    margin-bottom: .35rem;
+    font-weight: 500;
+  }
+  .field input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: .6rem .9rem;
+    font-size: .95rem;
+    transition: border-color .2s;
+    outline: none;
+  }
+  .field input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,229,255,0.1); }
+  .field input::placeholder { color: #3a5a7a; }
+
+  /* ── Button ── */
+  .calc-btn {
+    margin-top: 1.5rem;
+    width: 100%;
+    background: linear-gradient(135deg, var(--cyan2), var(--cyan));
+    color: #080e1a;
+    border: none;
+    border-radius: var(--radius);
+    padding: .9rem;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    letter-spacing: .04em;
+    transition: all .2s;
+    display: flex; align-items: center; justify-content: center; gap: .5rem;
+  }
+  .calc-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,255,0.3); }
+  .calc-btn:active { transform: translateY(0); }
+  .calc-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  /* ── Results ── */
+  #results { display: none; }
+  .result-hero {
+    background: linear-gradient(135deg, rgba(0,230,118,0.08), rgba(0,229,255,0.08));
+    border: 1px solid rgba(0,230,118,0.3);
+    border-radius: var(--radius);
+    padding: 1.8rem;
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+  .result-hero .savings-label { color: var(--muted); font-size: .9rem; margin-bottom: .3rem; }
+  .result-hero .savings-value {
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-weight: 900;
+    color: var(--green);
+    text-shadow: 0 0 20px rgba(0,230,118,0.4);
+    line-height: 1.1;
+  }
+  .result-hero .savings-sub { color: var(--muted); font-size: .88rem; margin-top: .5rem; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .kpi-card .kpi-label { color: var(--muted); font-size: .78rem; margin-bottom: .3rem; }
+  .kpi-card .kpi-value { font-size: 1.4rem; font-weight: 800; color: var(--cyan); }
+  .kpi-card .kpi-sub { color: var(--muted); font-size: .75rem; margin-top: .2rem; }
+
+  /* ── Metrics table ── */
+  .metrics-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .metrics-table th {
+    background: var(--surface);
+    color: var(--muted);
+    padding: .7rem 1rem;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  .metrics-table td {
+    padding: .75rem 1rem;
+    border-bottom: 1px solid rgba(26,58,92,0.5);
+  }
+  .metrics-table tr:last-child td { border-bottom: none; }
+  .metrics-table .val-before { color: #e57373; }
+  .metrics-table .val-after  { color: var(--green); }
+  .metrics-table .val-savings { color: var(--cyan); font-weight: 700; }
+  .metrics-table .val-pct {
+    background: rgba(0,229,255,0.1);
+    color: var(--cyan);
+    border-radius: 4px;
+    padding: .1rem .4rem;
+    font-size: .8rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* ── Payback ── */
+  .payback-bar-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .payback-bar-label {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: .6rem; font-size: .88rem;
+  }
+  .payback-bar-label span:first-child { color: var(--muted); }
+  .payback-bar-label span:last-child { color: var(--green); font-weight: 700; }
+  .payback-track {
+    height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;
+  }
+  .payback-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    border-radius: 4px;
+    transition: width .8s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── CTA ── */
+  .cta-section {
+    background: linear-gradient(135deg, rgba(0,229,255,0.06), rgba(0,100,200,0.06));
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: var(--radius);
+    padding: 2rem;
+    text-align: center;
+    margin-top: 1.5rem;
+  }
+  .cta-title { font-size: 1.3rem; font-weight: 800; margin-bottom: .6rem; }
+  .cta-sub { color: var(--muted); font-size: .92rem; margin-bottom: 1.5rem; }
+  .cta-buttons { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .cta-btn-primary {
+    background: linear-gradient(135deg, var(--cyan2), var(--cyan));
+    color: #080e1a;
+    border: none;
+    border-radius: 10px;
+    padding: .8rem 2rem;
+    font-size: .95rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all .2s;
+    text-decoration: none;
+  }
+  .cta-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,229,255,0.3); }
+  .cta-btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: .8rem 2rem;
+    font-size: .95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+    text-decoration: none;
+  }
+  .cta-btn-secondary:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: .8rem;
+    padding: 2rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .ukraine { color: #ffd700; }
+
+  /* ── Loading ── */
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid rgba(8,14,26,0.3);
+    border-top-color: #080e1a;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Tabs visibility ── */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Comparison strip ── */
+  .compare-strip {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;
+  }
+  .compare-card {
+    border-radius: 10px; padding: 1rem 1.2rem; border: 1px solid;
+  }
+  .compare-card.them {
+    background: rgba(229,115,115,0.05); border-color: rgba(229,115,115,0.25);
+  }
+  .compare-card.us {
+    background: rgba(0,230,118,0.05); border-color: rgba(0,230,118,0.3);
+  }
+  .compare-card h4 { font-size: .82rem; margin-bottom: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .compare-card.them h4 { color: #e57373; }
+  .compare-card.us h4 { color: var(--green); }
+  .compare-card ul { list-style: none; font-size: .83rem; color: var(--muted); }
+  .compare-card ul li { padding: .2rem 0; }
+  .compare-card ul li::before { content: '• '; }
+  .compare-card.us ul li { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚛ A.B.S.O.L.U.T.E.</div>
+  <div class="tagline">Вирішуємо задачі будь-якого розміру за мілісекунди · 100% детерміновано · Математично доведено</div>
+  <div class="badge-row">
+    <span class="badge">O(1) складність</span>
+    <span class="badge">270M ops/sec</span>
+    <span class="badge green">100% точність</span>
+    <span class="badge">On-premise</span>
+    <span class="badge">∞ кубітів</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Порівняння -->
+  <div class="compare-strip" style="margin-top:1.5rem">
+    <div class="compare-card them">
+      <h4>❌ IBM / Google Quantum</h4>
+      <ul>
+        <li>30–120 секунд на запит</li>
+        <li>~60% точність (ймовірнісний)</li>
+        <li>Максимум ~1000 кубітів</li>
+        <li>Тільки хмара, ваші дані у них</li>
+        <li>Потрібне квантове залізо</li>
+      </ul>
+    </div>
+    <div class="compare-card us">
+      <h4>✅ A.B.S.O.L.U.T.E.</h4>
+      <ul>
+        <li>&lt; 1 мс на запит</li>
+        <li>100% точність (детермінований)</li>
+        <li>До 18 × 10¹⁸ кубітів</li>
+        <li>On-premise, ваші дані у вас</li>
+        <li>Звичайний сервер</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('logistics')">🚛 Логістика</button>
+    <button class="tab-btn"       onclick="switchTab('finance')">🏦 Фінанси</button>
+    <button class="tab-btn"       onclick="switchTab('pharma')">💊 Фармацевтика</button>
+    <button class="tab-btn"       onclick="switchTab('government')">🏛 Держструктури</button>
+  </div>
+
+  <!-- ── ЛОГІСТИКА ────────────────────────────────────────────────── -->
+  <div class="tab-panel active" id="tab-logistics">
+    <div class="card">
+      <div class="card-title">🚛 Оптимізація маршрутів і флоту</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Транспортних засобів</label>
+          <input type="number" id="l_vehicles" value="80" min="1" placeholder="80">
+        </div>
+        <div class="field">
+          <label>Доставок на день</label>
+          <input type="number" id="l_deliveries" value="1200" min="1" placeholder="1200">
+        </div>
+        <div class="field">
+          <label>Середній маршрут (км)</label>
+          <input type="number" id="l_distance" value="95" min="1" placeholder="95">
+        </div>
+        <div class="field">
+          <label>Ціна пального (грн/л)</label>
+          <input type="number" id="l_fuel_price" value="58" min="1" placeholder="58">
+        </div>
+        <div class="field">
+          <label>Витрата пального (л/100км)</label>
+          <input type="number" id="l_consumption" value="12" min="1" placeholder="12">
+        </div>
+        <div class="field">
+          <label>Ставка водія (грн/год)</label>
+          <input type="number" id="l_driver" value="120" min="1" placeholder="120">
+        </div>
+      </div>
+      <button class="calc-btn" onclick="calculate('logistics')">
+        <span id="btn-logistics-text">⚡ Розрахувати економію</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── ФІНАНСИ ──────────────────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-finance">
+    <div class="card">
+      <div class="card-title">🏦 Виявлення шахрайства та оптимізація портфелю</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Транзакцій на день</label>
+          <input type="number" id="f_transactions" value="15000" min="1" placeholder="15000">
+        </div>
+        <div class="field">
+          <label>Середня сума транзакції (грн)</label>
+          <input type="number" id="f_avg_tx" value="1200" min="1" placeholder="1200">
+        </div>
+        <div class="field">
+          <label>Поточний % шахрайства</label>
+          <input type="number" id="f_fraud" value="0.3" min="0" max="100" step="0.1" placeholder="0.3">
+        </div>
+        <div class="field">
+          <label>Розмір портфелю (грн, або 0)</label>
+          <input type="number" id="f_portfolio" value="100000000" min="0" placeholder="0">
+        </div>
+        <div class="field">
+          <label>Поточна дохідність портфелю (%)</label>
+          <input type="number" id="f_return" value="12" min="0" max="100" placeholder="12">
+        </div>
+      </div>
+      <button class="calc-btn" onclick="calculate('finance')">
+        <span id="btn-finance-text">⚡ Розрахувати економію</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── ФАРМА ────────────────────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-pharma">
+    <div class="card">
+      <div class="card-title">💊 Скринінг сполук та моделювання білків</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Сполук на скринінг</label>
+          <input type="number" id="p_compounds" value="5000" min="1" placeholder="5000">
+        </div>
+        <div class="field">
+          <label>Вартість тестування 1 сполуки (USD)</label>
+          <input type="number" id="p_cost" value="500" min="1" placeholder="500">
+        </div>
+        <div class="field">
+          <label>Скринінгів на рік</label>
+          <input type="number" id="p_screens" value="4" min="1" placeholder="4">
+        </div>
+        <div class="field">
+          <label>Поточна тривалість скринінгу (днів)</label>
+          <input type="number" id="p_days" value="180" min="1" placeholder="180">
+        </div>
+      </div>
+      <button class="calc-btn" onclick="calculate('pharma')">
+        <span id="btn-pharma-text">⚡ Розрахувати економію</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── УРЯД ─────────────────────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-government">
+    <div class="card">
+      <div class="card-title">🏛 Оптимізація бюджету та екстрене реагування</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Річний бюджет (грн)</label>
+          <input type="number" id="g_budget" value="500000000" min="1" placeholder="500000000">
+        </div>
+        <div class="field">
+          <label>Кількість підрозділів</label>
+          <input type="number" id="g_departments" value="12" min="2" placeholder="12">
+        </div>
+        <div class="field">
+          <label>Оцінка неефективних витрат (%)</label>
+          <input type="number" id="g_waste" value="15" min="0" max="100" placeholder="15">
+        </div>
+        <div class="field">
+          <label>Одиниць екстреного реагування (0 якщо н/з)</label>
+          <input type="number" id="g_emergency" value="0" min="0" placeholder="0">
+        </div>
+      </div>
+      <button class="calc-btn" onclick="calculate('government')">
+        <span id="btn-government-text">⚡ Розрахувати економію</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── RESULTS ──────────────────────────────────────────────────── -->
+  <div id="results">
+
+    <div class="result-hero">
+      <div class="savings-label">Ваша щомісячна економія з A.B.S.O.L.U.T.E.</div>
+      <div class="savings-value" id="r_monthly">₴0</div>
+      <div class="savings-sub" id="r_annual">За рік: ₴0</div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Окупність ліцензії</div>
+        <div class="kpi-value" id="r_payback">—</div>
+        <div class="kpi-sub">днів</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Рекомендований пакет</div>
+        <div class="kpi-value" id="r_tier">—</div>
+        <div class="kpi-sub" id="r_price">USD/міс</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Час обчислення</div>
+        <div class="kpi-value" id="r_time">—</div>
+        <div class="kpi-sub">мілісекунд</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Точність результату</div>
+        <div class="kpi-value" style="color:var(--green)">100%</div>
+        <div class="kpi-sub">детермінований</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 Детальні метрики</div>
+      <div id="r_payback_bar" class="payback-bar-wrap" style="display:none">
+        <div class="payback-bar-label">
+          <span>Окупність ліцензії</span>
+          <span id="r_payback_label">0 днів</span>
+        </div>
+        <div class="payback-track">
+          <div class="payback-fill" id="r_payback_fill" style="width:0%"></div>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="metrics-table">
+          <thead>
+            <tr>
+              <th>Показник</th>
+              <th>До</th>
+              <th>Після</th>
+              <th>Економія</th>
+              <th>%</th>
+            </tr>
+          </thead>
+          <tbody id="r_metrics"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cta-section">
+      <div class="cta-title">Готові отримати ці результати?</div>
+      <div class="cta-sub" id="r_summary"></div>
+      <div class="cta-sub" style="margin-top:.5rem">
+        Підпишіть NDA — і ми розрахуємо точні цифри з вашими реальними даними за 30 днів безкоштовного пілоту.
+      </div>
+      <div class="cta-buttons" style="margin-top:1.5rem">
+        <a href="mailto:obukhivua@gmail.com?subject=A.B.S.O.L.U.T.E. NDA запит&body=Доброго дня! Зацікавлені у пілотній програмі A.B.S.O.L.U.T.E. Прошу надіслати NDA." class="cta-btn-primary">
+          📝 Підписати NDA та почати пілот
+        </a>
+        <a href="https://t.me/absolute_engine_bot" class="cta-btn-secondary" target="_blank">
+          💬 Написати в Telegram
+        </a>
+      </div>
+      <div style="margin-top:1.2rem; color:var(--muted); font-size:.82rem">
+        🇺🇦 60% прибутку — на підтримку Збройних Сил України
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <strong style="color:var(--cyan)">A.B.S.O.L.U.T.E.</strong> — RealityForge Ω-7 MAXIMA<br>
+  Inventor: Міронов Михайло Вікторович &nbsp;·&nbsp;
+  <span class="ukraine">🇺🇦 Зроблено в Україні</span>
+</footer>
+
+<script>
+const API = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? 'http://localhost:8000'
+  : '';  // same-origin in production
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  event.currentTarget.classList.add('active');
+  document.getElementById('results').style.display = 'none';
+}
+
+function fmtUAH(v) {
+  return '₴' + Math.round(v).toLocaleString('uk-UA');
+}
+
+function setLoading(industry, on) {
+  const btn = document.getElementById('btn-' + industry + '-text');
+  btn.innerHTML = on
+    ? '<span class="spinner"></span> Обчислюю...'
+    : '⚡ Розрахувати економію';
+  btn.parentElement.disabled = on;
+}
+
+function showResults(data) {
+  const el = id => document.getElementById(id);
+
+  el('r_monthly').textContent = fmtUAH(data.monthly_savings_uah);
+  el('r_annual').textContent = 'За рік: ' + fmtUAH(data.annual_savings_uah);
+  el('r_payback').textContent = Math.round(data.license_payback_days);
+  el('r_tier').textContent = data.recommended_tier;
+  el('r_price').textContent = '$' + data.recommended_price_usd.toLocaleString() + '/міс';
+  el('r_time').textContent = data.execution_time_ms.toFixed(3);
+  el('r_summary').textContent = data.summary;
+
+  // Payback bar
+  const paybackDays = Math.min(data.license_payback_days, 30);
+  const pct = Math.max(5, 100 - (paybackDays / 30) * 100);
+  el('r_payback_bar').style.display = 'block';
+  el('r_payback_label').textContent = Math.round(data.license_payback_days) + ' днів';
+  setTimeout(() => { el('r_payback_fill').style.width = pct + '%'; }, 100);
+
+  // Metrics table
+  const tbody = el('r_metrics');
+  tbody.innerHTML = '';
+  (data.metrics || []).forEach(m => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${m.label}</td>
+      <td class="val-before">${m.before}</td>
+      <td class="val-after">${m.after}</td>
+      <td class="val-savings">${m.savings}</td>
+      <td><span class="val-pct">${m.savings_pct.toFixed(1)}%</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const results = el('results');
+  results.style.display = 'block';
+  setTimeout(() => results.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+
+function showError(msg) {
+  const results = document.getElementById('results');
+  results.style.display = 'block';
+  results.innerHTML = `
+    <div class="card" style="border-color:rgba(229,115,115,0.4);background:rgba(229,115,115,0.05)">
+      <div class="card-title" style="color:#e57373">⚠️ Помилка підключення</div>
+      <p style="color:var(--muted)">${msg}</p>
+      <p style="color:var(--muted);margin-top:.5rem">Зв'яжіться з нами: <strong>obukhivua@gmail.com</strong> — підключимо демо-доступ за 15 хвилин.</p>
+    </div>`;
+}
+
+async function calculate(industry) {
+  setLoading(industry, true);
+  document.getElementById('results').style.display = 'none';
+
+  const payloads = {
+    logistics: {
+      vehicles:                  +document.getElementById('l_vehicles').value,
+      deliveries_per_day:        +document.getElementById('l_deliveries').value,
+      avg_distance_km:           +document.getElementById('l_distance').value,
+      fuel_cost_uah_per_liter:   +document.getElementById('l_fuel_price').value,
+      fuel_consumption_per_100km:+document.getElementById('l_consumption').value,
+      driver_hourly_rate_uah:    +document.getElementById('l_driver').value,
+    },
+    finance: {
+      transactions_per_day:        +document.getElementById('f_transactions').value,
+      avg_transaction_uah:         +document.getElementById('f_avg_tx').value,
+      current_fraud_rate_pct:      +document.getElementById('f_fraud').value,
+      portfolio_size_uah:          +document.getElementById('f_portfolio').value,
+      current_portfolio_return_pct:+document.getElementById('f_return').value,
+    },
+    pharma: {
+      compounds_per_screen:   +document.getElementById('p_compounds').value,
+      cost_per_compound_usd:  +document.getElementById('p_cost').value,
+      screens_per_year:       +document.getElementById('p_screens').value,
+      current_screening_days: +document.getElementById('p_days').value,
+    },
+    government: {
+      annual_budget_uah:   +document.getElementById('g_budget').value,
+      departments:         +document.getElementById('g_departments').value,
+      current_waste_pct:   +document.getElementById('g_waste').value,
+      emergency_units:     +document.getElementById('g_emergency').value,
+    },
+  };
+
+  try {
+    const resp = await fetch(`${API}/api/v1/roi/${industry}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payloads[industry]),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    showResults(data);
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(industry, false);
+  }
+}
+</script>
+</body>
+</html>

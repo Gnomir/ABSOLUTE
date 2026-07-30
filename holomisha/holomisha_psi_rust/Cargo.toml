@@ -1,0 +1,37 @@
+[package]
+name = "holomisha_psi_rust"
+version = "1.0.0"
+edition = "2021"
+authors = ["Український Архітектор Майбутнього"]
+description = "HOLOMISHA-Ψ — автономний квантовий солвер на Rust. Україна перша."
+
+[dependencies]
+rayon = "1.10" # Паралелізм для multi-core
+rand = "0.8" # Адаптивність та випадковість
+log = "0.4" # Логування
+env_logger = "0.11" # Налаштування логування
+anyhow = "1.0" # Обробка помилок
+serde = { version = "1.0", features = ["derive"] } # Серіалізація
+serde_json = "1.0" # JSON серіалізація для результатів
+num_cpus = "1.16" # Кількість CPU для паралельних обчислень
+sysinfo = "0.29" # Системна інформація для аналізу обладнання
+clap = { version = "4.0", features = ["derive"] } # CLI фреймворк
+chrono = { version = "0.4", features = ["serde"] } # Робота з часом для інтеграції
+sha2 = "0.10" # SHA-2 хешування для безпечного аналізу
+
+[profile.release]
+opt-level = 3 # Максимальна оптимізація
+lto = true # Link Time Optimization
+codegen-units = 1 # Один блок кодогенерації
+panic = "abort" # Без unwinding - швидше і безпечніше
+strip = true # Видалення символів для single binary
+debug = false # Вимкнути налагодження в релізі
+overflow-checks = false # Вимкнути перевірки переповнення для продуктивності
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# CUDA підтримка для Linux
+cuda-driver-sys = { version = "0.3", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Windows GPU підтримка
+windows = { version = "0.52", features = ["Win32_System_Console"], optional = true }

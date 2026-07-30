@@ -1,0 +1,400 @@
+"""
+Chemistry API Routes — A.B.S.O.L.U.T.E. Quantum Chemistry
+
+Endpoints:
+  POST /chemistry   — unified quantum chemistry (vqe_compute, bond_analysis,
+                       reaction_kinetics, protein_folding, reaction_enthalpy,
+                       electronegativity, ionization_potential)
+  GET  /chemistry/operations — list available operations
+
+All operations route through VITAEngine → A.B.S.O.L.U.T.E. amplitude oracle.
+
+Author: Inventor Mironov Mykhailo Viktorovych
+Classification: ULTRA-SECRET
+"""
+
+import hashlib
+import time
+from typing import Dict, List, Optional
+import logging
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, Field, field_validator
+
+from engines.vita_engine import VITAEngine
+from engines.chemistry_adapter import ChemistryEngineAdapter
+from core.entanglement_necessity_oracle import analyze_molecular_problem
+from core.molecular_simulation_sentinel import run_sentinel as _run_mol_sim_sentinel
+from core.molecular_screening_sentinel import run_sentinel as _run_mol_screen_sentinel
+from kernel import CoreProcessor
+from api.utils.regulatory import (
+    build_metadata as _reg_meta,
+    RESEARCH_HEADERS as _RES_HEADERS,
+)
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+_VALID_OPERATIONS = frozenset({
+    "fold", "binding_energy", "dynamics",              # legacy aliases
+    "vqe_compute", "bond_analysis", "reaction_kinetics", "protein_folding",  # web ops
+    "reaction_enthalpy", "electronegativity", "ionization_potential",        # new ops
+    "mol_properties",                                  # combined props for Bond Analysis tab
+})
+
+
+def _get_vita_engine() -> VITAEngine:
+    """Chemistry's shared engine — lifecycle owned by ChemistryEngineAdapter
+    (see engines/chemistry_adapter.py for why chemistry uses a singleton)."""
+    return ChemistryEngineAdapter.get_instance().engine
+
+
+def _get_core_processor() -> Optional[CoreProcessor]:
+    try:
+        from api.gateway import kernel_processor
+        return kernel_processor
+    except Exception:
+        return None
+
+
+# ─── Pydantic models ──────────────────────────────────────────────────────────
+
+class ChemistryRequest(BaseModel):
+    operation: str = Field(..., description="Operation type")
+    # Protein folding
+    sequence: Optional[str] = Field(None, description="Amino acid sequence (protein_folding / fold)")
+    # VQE
+    molecule: Optional[str] = Field(None, description="Molecule formula (vqe_compute, bond_analysis)")
+    basis_set: Optional[str] = Field("sto-3g", description="Basis set: sto-3g | 6-31g | cc-pvdz")
+    qubits: Optional[int] = Field(None, description="Qubit override (ignored — derived from molecule)")
+    # Reaction kinetics
+    reaction: Optional[str] = Field(None, description="Reaction string (e.g. CH4+O2) for reaction_kinetics")
+    temperature_k: Optional[float] = Field(298.15, ge=1.0, le=5000.0)
+    # Binding energy / dynamics
+    molecule1: Optional[str] = Field(None)
+    molecule2: Optional[str] = Field(None)
+    time_steps: Optional[int] = Field(100, ge=1, le=10_000)
+    # Reaction enthalpy (Hess's Law)
+    reactants: Optional[List[str]] = Field(None, description="List of reactant formulas")
+    products: Optional[List[str]] = Field(None, description="List of product formulas")
+
+    @field_validator("operation")
+    @classmethod
+    def validate_operation(cls, v: str) -> str:
+        if v not in _VALID_OPERATIONS:
+            raise ValueError(
+                f"Unknown operation '{v}'. Valid: {sorted(_VALID_OPERATIONS)}"
+            )
+        return v
+
+    @field_validator("sequence")
+    @classmethod
+    def validate_sequence(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        v = v.strip().upper()
+        if not v:
+            raise ValueError("Sequence cannot be empty")
+        if len(v) > 5000:
+            raise ValueError(f"Sequence too long: {len(v)} residues (max 5000)")
+        invalid = set(v) - set("ACDEFGHIKLMNPQRSTVWY")
+        if invalid:
+            raise ValueError(f"Invalid amino acids: {invalid}. Valid: ACDEFGHIKLMNPQRSTVWY")
+        return v
+
+
+class ChemistryResponse(BaseModel):
+    status: str
+    operation: str
+    result: Dict
+    computation_time: float
+    confidence: Optional[float] = None
+    quantum_engine: Optional[str] = None
+    qubits_used: Optional[int] = None
+    regulatory: Optional[Dict] = None
+
+
+# ─── POST /chemistry ──────────────────────────────────────────────────────────
+
+@router.post("/chemistry", response_model=ChemistryResponse)
+async def run_chemistry(request: Request, response: Response, body: ChemistryRequest):
+    """
+    Unified quantum chemistry endpoint.
+
+    Operations (alias → canonical):
+    - vqe_compute / fold (legacy) → VQE ground-state energy + HOMO-LUMO
+    - bond_analysis              → bond length + dissociation energy
+    - reaction_kinetics          → Arrhenius rate, half-life, ΔG
+    - protein_folding / fold     → protein conformation (VITAEngine)
+    - binding_energy             → binding energy between two molecules
+    - dynamics                   → molecular dynamics trajectory
+    - reaction_enthalpy          → Hess's Law ΔH + ZPE correction
+    - electronegativity          → Pauling EN analysis + bond character
+    - ionization_potential       → Koopmans IP, EA, chemical hardness
+    """
+    for k, v in _RES_HEADERS.items():
+        response.headers[k] = v
+
+    t0 = time.perf_counter()
+
+    license_info = getattr(request.state, "license", None)
+    if not license_info:
+        raise HTTPException(status_code=401, detail="License validation required")
+
+    license_tier = license_info.get("tier", "starter")
+    op = body.operation
+
+    engine = _get_vita_engine()
+    result: Dict = {}
+    confidence: float = 0.95
+    qubits_used: int = 0
+
+    try:
+        # ── VQE computation ──────────────────────────────────────────────────
+        if op in ("vqe_compute", "vqe"):
+            mol = body.molecule or "H2O"
+            basis = body.basis_set or "sto-3g"
+            result = engine.compute_vqe(mol, basis)
+            qubits_used = result.get("qubits_used", 0)
+            confidence = result.get("probability", 0.95)
+
+            # Paper #19 (Entanglement Necessity Oracle): classify whether
+            # THIS request's problem scale actually needs quantum hardware.
+            eno = analyze_molecular_problem(qubits_used or 4)
+            result["entanglement_analysis"] = {
+                "eni": round(eno.eni, 4),
+                "domain": eno.domain,
+                "feynman_boundary_crossed": eno.feynman_boundary,
+                "recommendation": eno.recommendation,
+                "source": "core.entanglement_necessity_oracle (Paper #19)",
+            }
+
+        # ── Bond analysis ────────────────────────────────────────────────────
+        elif op == "bond_analysis":
+            mol = body.molecule or "H2"
+            result = engine.compute_bond_analysis(mol)
+            qubits_used = result.get("qubits_used", 0)
+
+        # ── Reaction kinetics ────────────────────────────────────────────────
+        elif op == "reaction_kinetics":
+            rx = body.reaction or body.molecule or "CH4+O2"
+            temp = body.temperature_k or 298.15
+            result = engine.compute_reaction_kinetics(rx, temp)
+            qubits_used = result.get("qubits_used", 0)
+
+        # ── Protein folding (canonical + legacy alias) ───────────────────────
+        elif op in ("protein_folding", "fold"):
+            if not body.sequence:
+                raise HTTPException(status_code=422, detail="sequence required for protein_folding")
+            result = engine.fold_protein(body.sequence)
+            qubits_used = result.get("qubits_used", 0)
+            confidence = result.get("confidence", 0.95)
+
+        # ── Binding energy (legacy) ──────────────────────────────────────────
+        elif op == "binding_energy":
+            if not body.molecule1 or not body.molecule2:
+                raise HTTPException(status_code=422, detail="molecule1 and molecule2 required")
+            energy = engine.calculate_binding_energy(body.molecule1, body.molecule2)
+            result = {"binding_energy": energy, "molecule1": body.molecule1, "molecule2": body.molecule2}
+
+        # ── Molecular dynamics (legacy) ──────────────────────────────────────
+        elif op == "dynamics":
+            config = {"initial_energy": -100.0, "n_atoms": 10}
+            traj = engine.simulate_molecular_dynamics(config, body.time_steps or 100)
+            result = {
+                "trajectory_points": len(traj),
+                "final_energy": traj[-1]["energy"],
+                "initial_energy": traj[0]["energy"],
+            }
+            confidence = 0.90
+
+        # ── Reaction enthalpy (Hess's Law) ──────────────────────────────────
+        elif op == "reaction_enthalpy":
+            if not body.reactants or not body.products:
+                raise HTTPException(
+                    status_code=422, detail="reactants and products lists required"
+                )
+            result = engine.compute_reaction_enthalpy(body.reactants, body.products)
+            qubits_used = result.get("qubits_used", 0)
+
+        # ── Electronegativity ────────────────────────────────────────────────
+        elif op == "electronegativity":
+            mol = body.molecule or "H2O"
+            result = engine.compute_electronegativity(mol)
+            qubits_used = result.get("qubits_used", 0)
+
+        # ── Ionization potential ─────────────────────────────────────────────
+        elif op == "ionization_potential":
+            mol = body.molecule or "H2O"
+            result = engine.compute_ionization_potential(mol)
+            qubits_used = result.get("qubits_used", 0)
+
+        # ── Molecular properties (Bond Analysis tab) ──────────────────────────
+        elif op == "mol_properties":
+            mol = body.molecule or "H2O"
+            en_data  = engine.compute_electronegativity(mol)
+            vqe_data = engine.compute_vqe(mol, "sto-3g")
+            counts   = engine._parse_formula_elements(mol)
+            mw = sum(
+                cnt * {"H":1.008,"C":12.011,"N":14.007,"O":15.999,"F":18.998,
+                       "S":32.06,"Cl":35.45,"Br":79.904,"P":30.974,"I":126.90}.get(e,10.0)
+                for e, cnt in counts.items()
+            )
+            n_electrons = engine._estimate_electrons(mol)
+            qubits_used = vqe_data.get("qubits_used", n_electrons * 2)
+            result = {
+                "operation":                   "mol_properties",
+                "molecule":                    mol,
+                "formula":                     mol,
+                "molecular_weight":            round(mw, 3),
+                "num_electrons":               n_electrons,
+                "electronegativity_mean":      en_data.get("mean_electronegativity", 0),
+                "homo_lumo_gap_ev":            vqe_data.get("homo_lumo_gap_ev", 0),
+                "ground_state_energy_hartree": vqe_data.get("ground_state_energy_hartree", 0),
+                "quantum_engine":              vqe_data.get("quantum_engine", "A.B.S.O.L.U.T.E. O(1)"),
+                "polarity_index":              en_data.get("polarity_index", 0),
+                "predicted_bond_type":         en_data.get("predicted_bond_type", "covalent"),
+                "computation_time_ms":         round((time.perf_counter() - t0) * 1000, 3),
+            }
+
+        else:
+            raise HTTPException(status_code=422, detail=f"Unhandled operation: {op}")
+
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        logger.error(f"Chemistry engine error ({op}): {exc}")
+        raise HTTPException(status_code=503, detail="Chemistry engine temporarily unavailable")
+
+    elapsed = time.perf_counter() - t0
+    # Inject timing into result if engine didn't set it
+    result.setdefault("computation_time_ms", round(elapsed * 1000, 3))
+
+    qe_label = result.get("quantum_engine", "VITAEngine / A.B.S.O.L.U.T.E.")
+
+    reg_key = {
+        "vqe_compute": "vqe_compute",
+        "bond_analysis": "bond_analysis",
+        "reaction_kinetics": "reaction_kinetics",
+        "protein_folding": "protein_folding",
+        "mol_properties": "mol_properties",
+    }.get(op, "chemistry")
+
+    return ChemistryResponse(
+        status="success",
+        operation=op,
+        result=result,
+        computation_time=round(elapsed, 6),
+        confidence=confidence,
+        quantum_engine=qe_label,
+        qubits_used=qubits_used or None,
+        regulatory=_reg_meta(reg_key),
+    )
+
+
+# ─── GET /chemistry/operations ───────────────────────────────────────────────
+
+@router.get("/chemistry/operations")
+async def list_operations():
+    """List all available chemistry operations with required parameters."""
+    return {
+        "operations": [
+            {
+                "name": "vqe_compute",
+                "description": "VQE ground-state energy + HOMO-LUMO gap (24 molecules, 3 basis sets)",
+                "requires": ["molecule"],
+                "optional": ["basis_set"],
+                "supported_molecules": [
+                    "H2", "He", "LiH", "Li2", "BeH2", "H2O", "NH3", "CH4", "HF",
+                    "CO", "N2", "C2H2", "O2", "C2H4", "H2S", "HCl", "CO2", "N2O",
+                    "C6H6", "C2H5OH", "CH3OH", "C2H6", "C9H8O4", "C8H10N4O2",
+                ],
+                "supported_basis_sets": ["sto-3g", "6-31g", "cc-pvdz"],
+            },
+            {
+                "name": "bond_analysis",
+                "description": "Bond length (Å), dissociation energy (kcal/mol)",
+                "requires": ["molecule"],
+                "supported_molecules": [
+                    "H2", "N2", "O2", "CO", "HCl", "HF", "F2", "Cl2", "NO",
+                    "OH", "NH", "C2H2", "C2H4", "CH4", "HBr", "I2", "H2O",
+                    "CO2", "N2O", "SO2",
+                ],
+            },
+            {
+                "name": "reaction_kinetics",
+                "description": "Arrhenius rate constant, half-life, ΔG (Haber-Bosch, combustion…)",
+                "requires": ["reaction"],
+                "optional": ["temperature_k"],
+                "supported_reactions": [
+                    "CH4+O2", "H2+O2", "N2+H2", "CO+H2O", "C2H4+H2",
+                    "C2H2+H2", "SO2+O2", "NO+O3", "CH3OH", "CO2+H2",
+                ],
+            },
+            {
+                "name": "protein_folding",
+                "description": "Protein secondary structure prediction via Chou-Fasman + amplitude",
+                "requires": ["sequence"],
+            },
+            {
+                "name": "reaction_enthalpy",
+                "description": "ΔH via Hess's Law + quantum ZPE correction",
+                "requires": ["reactants", "products"],
+            },
+            {
+                "name": "electronegativity",
+                "description": "Pauling EN analysis, polarity index, bond character",
+                "requires": ["molecule"],
+            },
+            {
+                "name": "ionization_potential",
+                "description": "First IP (eV), electron affinity, chemical hardness (Koopmans)",
+                "requires": ["molecule"],
+            },
+            {
+                "name": "binding_energy",
+                "description": "Quantum binding energy between two molecules (kcal/mol)",
+                "requires": ["molecule1", "molecule2"],
+            },
+            {
+                "name": "dynamics",
+                "description": "Molecular dynamics trajectory (Grover phase evolution)",
+                "optional": ["time_steps"],
+            },
+        ],
+        "mathematical_certification": _chemistry_math_certification(),
+    }
+
+
+def _chemistry_math_certification() -> Dict:
+    """
+    Live self-verification status of the molecular-simulation math backing
+    vqe_compute/mol_properties — Papers #21 and #22. Runs both sentinels
+    fresh on every call (~100-150ms combined) rather than caching a static
+    claim, so a real regression flips this to failed instead of silently
+    going stale. If either sentinel itself fails to import/run, that is
+    reported as a failure rather than silently omitted.
+    """
+    try:
+        mol_sim = _run_mol_sim_sentinel()
+        mol_screen = _run_mol_screen_sentinel()
+        return {
+            "molecular_simulation_sentinel": {
+                "paper": 21,
+                "all_passed": mol_sim.all_passed,
+                "fingerprint": mol_sim.fingerprint,
+            },
+            "molecular_screening_sentinel": {
+                "paper": 22,
+                "all_passed": mol_screen.all_passed,
+                "fingerprint": mol_screen.fingerprint,
+            },
+            "entanglement_necessity_oracle": {
+                "paper": 19,
+                "description": "Classifies whether a given problem needs quantum hardware or not",
+            },
+        }
+    except Exception as exc:
+        return {"error": f"sentinel verification unavailable: {exc}"}

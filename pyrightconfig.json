@@ -1,0 +1,56 @@
+{
+    "exclude": [
+        "**/__pycache__",
+        "**/.pytest_cache",
+        "**/.mypy_cache",
+        "**/node_modules",
+        "**/*.egg-info",
+        "**/venv",
+        "**/.venv",
+        "**/lancedb_ai_school",
+        "**/test_ai_school",
+        "**/backups",
+        "**/logs",
+        "**/ci_reports",
+        "**/reports",
+        "**/benchmarks",
+        "**/test_benchmarks",
+        "**/experiments",
+        "**/demonstration",
+        "**/landing",
+        "**/img",
+        "**/data"
+    ],
+    "executionEnvironments": [
+        {
+            "root": "api",
+            "extraPaths": [
+                "."
+            ]
+        },
+        {
+            "root": "core",
+            "extraPaths": [
+                "."
+            ]
+        },
+        {
+            "root": "holomisha",
+            "extraPaths": [
+                "."
+            ]
+        },
+        {
+            "root": "scripts",
+            "extraPaths": [
+                "."
+            ]
+        },
+        {
+            "root": "tests",
+            "extraPaths": [
+                "."
+            ]
+        }
+    ]
+}

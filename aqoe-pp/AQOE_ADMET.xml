@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ComponentDescriptor xmlns="http://www.accelrys.com/components/2018" Version="2.0">
+
+  <Metadata>
+    <Name>AQOE ADMET</Name>
+    <Description>Predicts full ADMET profile (QED, BBB penetration, Caco-2, BCS class, plasma protein binding, half-life, hepatotoxicity risk) for each molecule using the AQOE quantum engine.</Description>
+    <Author>RealityForge / AQOE</Author>
+    <Version>1.0.0</Version>
+    <Category>AQOE</Category>
+    <Keywords>ADMET, QED, BBB, Caco-2, BCS, toxicity, drug discovery</Keywords>
+  </Metadata>
+
+  <Ports>
+    <Port Name="Input"  DisplayName="Molecules In"       Type="Molecules" Direction="In"/>
+    <Port Name="Output" DisplayName="ADMET Annotated"    Type="Molecules" Direction="Out"/>
+    <Port Name="Failed" DisplayName="No SMILES / Errors" Type="Molecules" Direction="Out" Optional="true"/>
+  </Ports>
+
+  <Properties>
+    <Property Name="BaseURL" DisplayName="AQOE Base URL" Type="String"
+              DefaultValue="http://localhost:8000">
+      <Description>Base URL of the AQOE API server</Description>
+    </Property>
+    <Property Name="APIKey" DisplayName="API Key" Type="String"
+              DefaultValue="" IsPassword="true">
+      <Description>aqoe_live_... or enterprise license key</Description>
+    </Property>
+    <Property Name="SmilesProperty" DisplayName="SMILES Property" Type="String"
+              DefaultValue="SMILES">
+      <Description>Name of the property containing SMILES strings</Description>
+    </Property>
+  </Properties>
+
+  <!-- Properties appended to each molecule:
+       aqoe_qed              — Drug-likeness score (0–1)
+       aqoe_bbb              — Blood-brain barrier penetration (yes/no)
+       aqoe_caco2_class      — Caco-2 permeability (high/medium/low)
+       aqoe_bcs_class        — BCS classification (I/II/III/IV)
+       aqoe_ppb_pct          — Plasma protein binding (%)
+       aqoe_half_life_h      — Metabolic half-life (hours)
+       aqoe_hepatotoxicity_risk — Liver toxicity risk (low/medium/high)
+       aqoe_overall_risk     — Combined ADMET risk (low/medium/high)
+  -->
+
+  <Script Language="Python" Path="AQOE_ADMET.py"/>
+
+</ComponentDescriptor>

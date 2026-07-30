@@ -1,0 +1,11 @@
+smiles,name,mw,ic50_um,assay_date
+CC1=C2C=C(C=CC2=NN1)C3=CC(=CN=C3)OCC(CC4=CC=CC=C4)N,imatinib_analog,494.6,0.025,2026-05-01
+COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCCN4CCOCC4,gefitinib_analog,447.9,0.033,2026-05-01
+C#CC1(O)CCCC1,ethynylcyclopentanol,110.2,1.420,2026-05-02
+COC1=CC2=C(C=C1OC)C(=NC=N2)NC3=CC(=C(C=C3)F)Cl,erlotinib_fragment,336.8,0.089,2026-05-02
+CC(=O)NC1=CC=C(C=C1)O,paracetamol,151.2,45.000,2026-05-03
+O=C(O)C1=CC=CC=C1,benzoic_acid,122.1,312.000,2026-05-03
+CC1=CC=C(C=C1)S(=O)(=O)N,toluenesulfonamide,171.2,88.500,2026-05-04
+C1=CC=C2C(=C1)C=CC=N2,isoquinoline,129.2,22.100,2026-05-04
+CC(C)(C)OC(=O)NC1CCCCC1,boc_cyclohexylamine,199.3,156.000,2026-05-05
+O=C1NC(=O)C2=CC=CC=C12,isatoic_anhydride_fragment,147.1,78.300,2026-05-05

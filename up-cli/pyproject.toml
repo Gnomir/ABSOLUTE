@@ -1,0 +1,28 @@
+[build-system]
+requires      = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name        = "up-cli"
+version     = "1.0.0"
+description = "Universal Programmer CLI — AQPU toolchain (RealityForge Ω-7 MAXIMA)"
+authors     = [{name = "Mironov Mykhailo Viktorovych"}]
+requires-python = ">=3.11"
+license     = {text = "ULTRA-SECRET"}
+
+dependencies = []   # stdlib only — zero external deps for core
+
+[project.optional-dependencies]
+hardware = ["pyocd>=0.35"]                      # real SWD/JTAG probe
+mission  = ["rich>=13.0", "pyyaml>=6.0"]        # ZSU Mission Profile Builder UI
+dev      = ["pytest>=7.0"]
+
+[project.scripts]
+up = "up:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths   = ["tests"]
+python_files = ["test_*.py"]

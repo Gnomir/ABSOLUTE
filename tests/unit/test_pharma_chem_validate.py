@@ -1,0 +1,378 @@
+"""
+Tests for Pharma-Chem Blind Validation Pipeline — Session 168
+api/routes/pharma_chem_validate.py
+
+47 pytest tests:
+  TestStatFunctions(18) + TestMoleculeHelpers(4) + TestPropertyMetrics(5)
+  + TestPerClassMetrics(3) + TestLipinskiValidation(3) + TestOverallScore(3)
+  + TestVerdict(3) + TestValidationEndpoint(5) + TestDatasetEndpoint(2) + TestRetrieveEndpoint(1)
+"""
+from __future__ import annotations
+
+import math
+import os
+
+os.environ["TEST_MODE"] = "true"
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from api.routes.pharma_chem_validate import (
+    _rmse, _mae, _mean_error, _pearson_r, _spearman_r, _metric_rating,
+    _mean_en_for_formula, _n_electrons_for_formula,
+    _property_metrics, _per_class_metrics, _lipinski_validation,
+    _overall_score, _verdict,
+    _REFERENCE_DATASET, _val_store,
+    router,
+)
+from api.routes import pharma_chem_validate
+
+_app = FastAPI()
+_app.include_router(router)
+_client = TestClient(_app, raise_server_exceptions=True)
+
+
+@pytest.fixture(autouse=True)
+def _clear_store():
+    _val_store.clear()
+    yield
+    _val_store.clear()
+
+
+# ── TestStatFunctions (18) ────────────────────────────────────────────────────
+
+class TestStatFunctions:
+
+    # _rmse (3)
+    def test_rmse_perfect(self):
+        assert _rmse([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]) == pytest.approx(0.0, abs=1e-9)
+
+    def test_rmse_known_value(self):
+        # errors [1, 0, -1] → RMSE = sqrt(2/3) ≈ 0.8165
+        result = _rmse([2.0, 2.0, 2.0], [1.0, 2.0, 3.0])
+        assert result == pytest.approx(math.sqrt(2 / 3), rel=1e-6)
+
+    def test_rmse_empty_returns_nan(self):
+        assert math.isnan(_rmse([], []))
+
+    # _mae (2)
+    def test_mae_perfect(self):
+        assert _mae([1.0, 2.0], [1.0, 2.0]) == pytest.approx(0.0, abs=1e-9)
+
+    def test_mae_known_value(self):
+        # errors |2-1|=1, |2-3|=1 → MAE = 1.0
+        assert _mae([2.0, 2.0], [1.0, 3.0]) == pytest.approx(1.0, rel=1e-6)
+
+    # _mean_error (2)
+    def test_mean_error_over_prediction(self):
+        # predict 2.0, known 1.0 → mean error +1.0 (over-prediction)
+        result = _mean_error([2.0, 2.0], [1.0, 1.0])
+        assert result == pytest.approx(1.0, rel=1e-6)
+
+    def test_mean_error_under_prediction(self):
+        result = _mean_error([0.0, 0.0], [1.0, 1.0])
+        assert result == pytest.approx(-1.0, rel=1e-6)
+
+    # _pearson_r (4)
+    def test_pearson_r_perfect_positive(self):
+        x = [1.0, 2.0, 3.0, 4.0, 5.0]
+        assert _pearson_r(x, x) == pytest.approx(1.0, rel=1e-6)
+
+    def test_pearson_r_perfect_negative(self):
+        x = [1.0, 2.0, 3.0]
+        neg = [3.0, 2.0, 1.0]
+        assert _pearson_r(x, neg) == pytest.approx(-1.0, rel=1e-6)
+
+    def test_pearson_r_uncorrelated(self):
+        # constant predicted → NaN (zero std)
+        result = _pearson_r([1.0, 1.0, 1.0], [1.0, 2.0, 3.0])
+        assert math.isnan(result)
+
+    def test_pearson_r_single_point_nan(self):
+        assert math.isnan(_pearson_r([1.0], [1.0]))
+
+    # _spearman_r (4)
+    def test_spearman_r_perfect_positive(self):
+        x = [1.0, 2.0, 3.0, 4.0]
+        assert _spearman_r(x, x) == pytest.approx(1.0, rel=1e-6)
+
+    def test_spearman_r_perfect_negative(self):
+        x = [1.0, 2.0, 3.0]
+        neg = [3.0, 2.0, 1.0]
+        assert _spearman_r(x, neg) == pytest.approx(-1.0, rel=1e-6)
+
+    def test_spearman_r_partial_correlation(self):
+        # 3 items, 1 rank swap → moderate Spearman
+        r = _spearman_r([1.0, 3.0, 2.0], [1.0, 2.0, 3.0])
+        assert -1.0 < r < 1.0
+
+    def test_spearman_r_single_point_nan(self):
+        assert math.isnan(_spearman_r([1.0], [1.0]))
+
+    # _metric_rating (4)
+    def test_rating_excellent(self):
+        assert _metric_rating(0.97) == "EXCELLENT"
+
+    def test_rating_good(self):
+        assert _metric_rating(0.88) == "GOOD"
+
+    def test_rating_fair(self):
+        assert _metric_rating(0.72) == "FAIR"
+
+    def test_rating_poor(self):
+        assert _metric_rating(0.50) == "POOR"
+
+
+# ── TestMoleculeHelpers (4) ───────────────────────────────────────────────────
+
+class TestMoleculeHelpers:
+
+    def test_mean_en_h2_is_hydrogen_en(self):
+        # H2 → all H → EN = 2.20
+        en = _mean_en_for_formula("H2")
+        assert en == pytest.approx(2.20, abs=0.01)
+
+    def test_mean_en_h2o_weighted(self):
+        # H2O: 2H(2.20) + 1O(3.44) / 3 = (4.40+3.44)/3 = 2.6133
+        en = _mean_en_for_formula("H2O")
+        expected = (2 * 2.20 + 3.44) / 3
+        assert en == pytest.approx(expected, abs=0.01)
+
+    def test_n_electrons_h2(self):
+        # H2: 2 × Z(H)=1 = 2
+        assert _n_electrons_for_formula("H2") == 2
+
+    def test_n_electrons_h2o(self):
+        # H2O: 2×1 + 1×8 = 10
+        assert _n_electrons_for_formula("H2O") == 10
+
+
+# ── TestPropertyMetrics (5) ──────────────────────────────────────────────────
+
+class TestPropertyMetrics:
+
+    def _make_preds(self, ref_vals, pred_vals, ref_key="ref_ip_ev",
+                    pred_key="predicted_ip_ev"):
+        preds = []
+        for r, p in zip(ref_vals, pred_vals):
+            preds.append({
+                "engine_ok": True,
+                pred_key: p,
+                "_ref": {ref_key: r},
+            })
+        return preds
+
+    def test_perfect_correlation(self):
+        preds = self._make_preds([10.0, 12.0, 14.0], [10.0, 12.0, 14.0])
+        m = _property_metrics(preds, "ref_ip_ev", "predicted_ip_ev")
+        assert m["pearson_r"] == pytest.approx(1.0, rel=1e-5)
+        assert m["rmse"] == pytest.approx(0.0, abs=1e-9)
+        assert m["rating"] == "EXCELLENT"
+
+    def test_no_samples_returns_na(self):
+        m = _property_metrics([], "ref_ip_ev", "predicted_ip_ev")
+        assert m["n_samples"] == 0
+        assert m["pearson_r"] is None
+        assert m["rating"] == "N/A"
+
+    def test_engine_failed_excluded(self):
+        preds = [{"engine_ok": False, "predicted_ip_ev": 10.0, "_ref": {"ref_ip_ev": 10.0}}]
+        m = _property_metrics(preds, "ref_ip_ev", "predicted_ip_ev")
+        assert m["n_samples"] == 0
+
+    def test_none_ref_excluded(self):
+        preds = [{"engine_ok": True, "predicted_ip_ev": 10.0, "_ref": {"ref_ip_ev": None}}]
+        m = _property_metrics(preds, "ref_ip_ev", "predicted_ip_ev")
+        assert m["n_samples"] == 0
+
+    def test_mean_error_sign(self):
+        # predicted all +2 over reference → positive bias
+        preds = self._make_preds([10.0, 12.0], [12.0, 14.0])
+        m = _property_metrics(preds, "ref_ip_ev", "predicted_ip_ev")
+        assert m["mean_error"] == pytest.approx(2.0, abs=0.01)
+
+
+# ── TestPerClassMetrics (3) ──────────────────────────────────────────────────
+
+class TestPerClassMetrics:
+
+    def _pred(self, cls, ip_pred, ip_ref, en_pred):
+        return {
+            "mol_class": cls,
+            "engine_ok": True,
+            "predicted_ip_ev": ip_pred,
+            "predicted_en": en_pred,
+            "_ref": {"ref_ip_ev": ip_ref, "ref_en": 2.5},
+        }
+
+    def test_class_count_correct(self):
+        preds = [self._pred("A_small", 15.0, 15.0, 2.2)] * 3
+        result = _per_class_metrics(preds, "A_small")
+        assert result["n_molecules"] == 3
+        assert result["n_ok"] == 3
+
+    def test_wrong_class_excluded(self):
+        preds = [self._pred("B_organic", 10.0, 10.0, 2.5)]
+        result = _per_class_metrics(preds, "A_small")
+        assert result["n_molecules"] == 0
+
+    def test_rating_present(self):
+        preds = [self._pred("A_small", 10.0 + i, 10.0 + i, 2.2) for i in range(5)]
+        result = _per_class_metrics(preds, "A_small")
+        assert result["ip_rating"] in ("EXCELLENT", "GOOD", "FAIR", "POOR", "N/A")
+
+
+# ── TestLipinskiValidation (3) ───────────────────────────────────────────────
+
+class TestLipinskiValidation:
+
+    def _drug_pred(self, formula="C9H8O4", pass_val=True):
+        return {
+            "mol_class": "D_drug",
+            "formula": formula,
+            "drug_name": "Aspirin",
+            "engine_ok": True,
+            "_ref": {"lipinski_pass": pass_val},
+        }
+
+    def test_all_pass_perfect_accuracy(self):
+        preds = [self._drug_pred() for _ in range(5)]
+        result = _lipinski_validation(preds)
+        assert result["accuracy"] == pytest.approx(1.0)
+        assert result["correct_predictions"] == 5
+
+    def test_empty_drug_class(self):
+        result = _lipinski_validation([])
+        assert result["n_drug_class"] == 0
+        assert result["accuracy"] == 0.0
+
+    def test_non_drug_excluded(self):
+        preds = [{"mol_class": "A_small", "engine_ok": True,
+                  "_ref": {"lipinski_pass": True}, "formula": "H2", "drug_name": None}]
+        result = _lipinski_validation(preds)
+        assert result["n_drug_class"] == 0
+
+
+# ── TestOverallScore (3) ─────────────────────────────────────────────────────
+
+class TestOverallScore:
+
+    def _metrics(self, energy_r, ip_r, gap_r, en_r):
+        return {
+            "ground_state_energy_hartree": {"pearson_r": energy_r},
+            "ionization_potential_ev":     {"pearson_r": ip_r},
+            "homo_lumo_gap_ev":            {"pearson_r": gap_r},
+            "mean_electronegativity":      {"pearson_r": en_r},
+        }
+
+    def test_perfect_score(self):
+        score = _overall_score(self._metrics(1.0, 1.0, 1.0, 1.0))
+        assert score == pytest.approx(1.0, abs=1e-4)
+
+    def test_partial_score_weights(self):
+        # only IP and EN: 0.30+0.20 = 0.50 total weight; score = 0.80*0.30+0.60*0.20=0.36/0.50=0.72
+        score = _overall_score({
+            "ionization_potential_ev":  {"pearson_r": 0.80},
+            "mean_electronegativity":   {"pearson_r": 0.60},
+        })
+        assert score == pytest.approx(0.72, abs=0.01)
+
+    def test_negative_r_clamped_to_zero(self):
+        # negative Pearson r contributes 0 to score (max(0, r))
+        score = _overall_score(self._metrics(-0.5, 1.0, 1.0, 1.0))
+        # energy 0, IP 0.30, gap 0.20, EN 0.20 → 0.70 / 1.0 = 0.70
+        assert score == pytest.approx(0.70, abs=0.01)
+
+
+# ── TestVerdict (3) ──────────────────────────────────────────────────────────
+
+class TestVerdict:
+
+    def test_validated(self):
+        assert _verdict(0.92) == "VALIDATED"
+
+    def test_partial(self):
+        assert _verdict(0.80) == "PARTIAL"
+
+    def test_needs_review(self):
+        assert _verdict(0.60) == "NEEDS_REVIEW"
+
+
+# ── TestValidationEndpoint (5) ───────────────────────────────────────────────
+
+class TestValidationEndpoint:
+
+    def test_full_validation_runs(self):
+        resp = _client.post("/pharma-chem/validate", json={})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "success"
+        assert "validation" in body
+
+    def test_response_structure(self):
+        resp = _client.post("/pharma-chem/validate", json={})
+        val = resp.json()["validation"]
+        assert "validation_id" in val
+        assert "verdict" in val
+        assert "overall_score" in val
+        assert "metrics" in val
+        assert "per_class" in val
+        assert "molecules" in val
+        assert "summary" in val
+
+    def test_subset_a_small(self):
+        resp = _client.post("/pharma-chem/validate", json={"subset": "A_small"})
+        assert resp.status_code == 200
+        val = resp.json()["validation"]
+        assert val["n_molecules"] == 10
+        assert val["subset_filter"] == "A_small"
+        assert all(m["mol_class"] == "A_small" for m in val["molecules"])
+
+    def test_subset_d_drug(self):
+        resp = _client.post("/pharma-chem/validate", json={"subset": "D_drug"})
+        assert resp.status_code == 200
+        val = resp.json()["validation"]
+        assert val["n_molecules"] == 10
+        assert "lipinski_validation" in val
+
+    def test_run_id_stored(self):
+        resp = _client.post("/pharma-chem/validate", json={"subset": "A_small"})
+        val_id = resp.json()["validation"]["validation_id"]
+        assert val_id.startswith("VAL_")
+        assert val_id in _val_store
+
+
+# ── TestDatasetEndpoint (2) ──────────────────────────────────────────────────
+
+class TestDatasetEndpoint:
+
+    def test_returns_40_molecules(self):
+        resp = _client.get("/pharma-chem/validate/dataset")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["total"] == 40
+
+    def test_by_class_counts(self):
+        resp = _client.get("/pharma-chem/validate/dataset")
+        by_class = resp.json()["by_class"]
+        assert by_class["A_small"] == 10
+        assert by_class["B_organic"] == 10
+        assert by_class["C_hetero"] == 10
+        assert by_class["D_drug"] == 10
+
+
+# ── TestRetrieveEndpoint (1) ─────────────────────────────────────────────────
+
+class TestRetrieveEndpoint:
+
+    def test_retrieve_stored_run(self):
+        # First run validation to get a stored result
+        post_resp = _client.post("/pharma-chem/validate", json={"subset": "A_small"})
+        val_id = post_resp.json()["validation"]["validation_id"]
+        # Retrieve by run_id
+        get_resp = _client.get(f"/pharma-chem/validate/{val_id}")
+        assert get_resp.status_code == 200
+        body = get_resp.json()
+        assert body["status"] == "success"
+        assert body["run_id"] == val_id

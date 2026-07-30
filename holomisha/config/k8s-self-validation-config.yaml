@@ -1,0 +1,149 @@
+﻿apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: realityforge-self-validation-config
+data:
+  # Configuration for the self-validation system
+  MIN_CPU_CORES: "2"
+  MIN_MEMORY_GB: "2.0"
+  MAX_CPU_PERCENTAGE: "80"
+  MAX_MEMORY_PERCENTAGE: "70"
+  VALIDATION_INTERVAL_SECONDS: "300"  # 5 minutes
+  RESOURCE_ESTIMATION_FACTOR: "0.7"   # 70% of theoretical capacity
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realityforge-self-validator
+  labels:
+    app: realityforge-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: realityforge-validator
+  template:
+    metadata:
+      labels:
+        app: realityforge-validator
+    spec:
+      containers:
+      - name: self-validator
+        image: realityforge-platform:latest
+        command: ["python", "-m", "REALITYFORGE_SELF_VALIDATION_SYSTEM"]
+        env:
+        - name: MIN_CPU_CORES
+          valueFrom:
+            configMapKeyRef:
+              name: realityforge-self-validation-config
+              key: MIN_CPU_CORES
+        - name: MIN_MEMORY_GB
+          valueFrom:
+            configMapKeyRef:
+              name: realityforge-self-validation-config
+              key: MIN_MEMORY_GB
+        - name: MAX_CPU_PERCENTAGE
+          valueFrom:
+            configMapKeyRef:
+              name: realityforge-self-validation-config
+              key: MAX_CPU_PERCENTAGE
+        - name: MAX_MEMORY_PERCENTAGE
+          valueFrom:
+            configMapKeyRef:
+              name: realityforge-self-validation-config
+              key: MAX_MEMORY_PERCENTAGE
+        - name: VALIDATION_INTERVAL_SECONDS
+          valueFrom:
+            configMapKeyRef:
+              name: realityforge-self-validation-config
+              key: VALIDATION_INTERVAL_SECONDS
+        - name: RESOURCE_ESTIMATION_FACTOR
+          valueFrom:
+            configMapKeyRef:
+              name: realityforge-self-validation-config
+              key: RESOURCE_ESTIMATION_FACTOR
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        volumeMounts:
+        - name: shared-data
+          mountPath: /app/shared
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "from REALITYFORGE_SELF_VALIDATION_SYSTEM import RealityForgeSelfValidator; v = RealityForgeSelfValidator(); status = v.get_current_validation_status(); print(status['last_validation_successful'])"
+          initialDelaySeconds: 30
+          periodSeconds: 60
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "from REALITYFORGE_SELF_VALIDATION_SYSTEM import RealityForgeSelfValidator; v = RealityForgeSelfValidator(); status = v.get_current_validation_status(); print(status['last_validation_successful'])"
+          initialDelaySeconds: 15
+          periodSeconds: 30
+      volumes:
+      - name: shared-data
+        emptyDir: {}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 2000
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: realityforge-self-validation-service
+spec:
+  selector:
+    app: realityforge-validator
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: realityforge-resource-calibration
+spec:
+  schedule: "*/30 * * * *"  # Every 30 minutes
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: resource-calibrator
+            image: realityforge-platform:latest
+            command:
+            - python
+            - -c
+            - |
+              import asyncio
+              from REALITYFORGE_SELF_VALIDATION_SYSTEM import RealityForgeSelfValidator
+              
+              async def calibrate_resources():
+                  validator = RealityForgeSelfValidator()
+                  result = await validator.perform_self_validation({
+                      "cpu_cores": 1,
+                      "memory_gb": 1.0
+                  })
+                  
+                  print(f"Resource calibration completed:")
+                  print(f"- Success: {result.success}")
+                  print(f- Estimated capacity: {result.allocated_resources.get('estimated_capacity', 0)}")
+                  print(f- Allocated cores: {result.allocated_resources.get('cpu_cores', 0)}")
+                  print(f- Allocated memory: {result.allocated_resources.get('memory_gb', 0)}")
+              
+              asyncio.run(calibrate_resources())
+          restartPolicy: OnFailure

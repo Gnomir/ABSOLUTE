@@ -1,0 +1,109 @@
+﻿END USER LICENSE AGREEMENT (EULA)
+NOVA PROOF Hybrid Formal Verification System
+
+Version: 1.0
+Date: February 20, 2026
+
+IMPORTANT NOTICE: BY USING THIS SOFTWARE YOU ACKNOWLEDGE THAT YOU HAVE READ, UNDERSTOOD, AND AGREE TO BE BOUND BY THESE TERMS.
+
+1. DEFINITIONS
+
+   "Software" means the NOVA PROOF Hybrid Formal Verification System including all associated binaries, libraries, documentation, and materials.
+
+   "Binary" means the compiled executable file(s) of the Software that perform formal verification using deterministic mathematical algorithms.
+
+   "Client" means the individual or entity licensing the Software.
+
+   "Formal Verification" means the mathematical process of proving or disproving the correctness of algorithms with respect to a certain mathematical specification.
+
+2. LICENSE GRANT
+
+   Subject to your compliance with this EULA, we grant you a limited, non-exclusive, non-transferable license to use the Software solely for lawful purposes in accordance with its documentation.
+
+3. TECHNOLOGY DESCRIPTION
+
+   The Software implements a revolutionary hybrid formal verification system that separates intellectual property (algorithms) from user data (source code). The core mathematical verification engine executes locally on client hardware using deterministic algorithms with O(√N) complexity.
+
+   IMPORTANT: This version implements a RUST CLI-BASED approach, having eliminated the previous WASM approach. The mathematical verification occurs directly on the client's system without requiring web assembly execution.
+
+4. INTELLECTUAL PROPERTY PROTECTION
+
+   4.1 The Software incorporates advanced protection mechanisms including:
+       - Symbol obfuscation and stripping
+       - Control flow flattening
+       - String encryption
+       - Anti-debugging techniques
+       - Runtime integrity verification
+       - Automated self-protection modules
+
+   4.2 The mathematical verification algorithms constitute proprietary intellectual property protected by trade secret laws.
+
+   4.3 Any attempt to reverse engineer, decompile, disassemble, or derive the source code of the mathematical verification engine constitutes a material breach of this EULA.
+
+5. PROHIBITED ACTIVITIES
+
+   You shall not:
+   a) Reverse engineer, decompile, disassemble, or attempt to discover the source code of the mathematical verification algorithms
+   b) Remove, alter, or obscure any proprietary notices or labels
+   c) Use the Software for any unlawful purpose
+   d) Circumvent any protection mechanisms in the Software
+   e) Attempt to disable or interfere with the automated self-protection modules
+
+6. DATA PRIVACY
+
+   6.1 The Software processes source code locally on the client's system
+   6.2 Only mathematical metadata and verification results are transmitted to the SaaS control plane
+   6.3 Client source code never leaves the local system
+
+7. AUTOMATED SELF-PROTECTION MECHANISMS
+
+   The Software includes automated modules that continuously monitor for and protect against potentially harmful actions that could lead to data/code leaks:
+   
+   7.1 Real-time threat detection for suspicious processes accessing the binary
+   7.2 Memory protection against dumping attempts
+   7.3 Behavioral analysis for unusual access patterns indicating reverse engineering
+   7.4 Automatic response to threats by terminating or entering safe mode
+   7.5 Integrity verification of the binary and its environment
+
+8. SECURITY FEATURES
+
+   8.1 The Software incorporates multiple layers of protection:
+       - LLVM-level obfuscation
+       - Runtime encryption
+       - Anti-analysis techniques
+       - Secure memory allocation
+
+   8.2 The WASM approach has been completely eliminated in favor of a more robust Rust CLI implementation
+
+9. LICENSE VERIFICATION
+
+   Each execution of the Software requires verification through our SaaS control plane. The system supports up to 12 parallel agents with concurrency limits enforced through API keys.
+
+10. LIMITATION OF LIABILITY
+
+    IN NO EVENT SHALL [COMPANY NAME] BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES ARISING OUT OF THIS EULA OR THE USE OF THE SOFTWARE.
+
+11. TERMINATION
+
+    This EULA is effective until terminated. We may terminate this EULA immediately if you breach any term. Upon termination, you must cease all use of the Software.
+
+12. GOVERNING LAW
+
+    This EULA shall be governed by the laws of [JURISDICTION].
+
+13. ENTIRE AGREEMENT
+
+    This EULA constitutes the entire agreement between the parties and supersedes all prior negotiations, representations, or agreements.
+
+UA: ЦЕЮ ЛІЦЕНЗІЙНОЮ УГОДОЮ КІНЦЕВОГО КОРИСТУВАЧА (EULA) ВИ ПІДТВЕРДЖУЄТЕ, ЩО ПРОЧИТАЛИ, ЗРОЗУМІЛИ ТА ПОГОДЖУЄТЕСЯ ДОДЕРЖУВАТИСЬ ЦИХ УМОВ.
+
+UA: ПРОГРАМА ВИКОРИСТОВУЄ РЕВОЛЮЦІЙНИЙ ГІБРИДНИЙ ЗАСІБ ФОРМАЛЬНОЇ ВЕРИФІКАЦІЇ, ЩО ВІДОКРЕМЛЮЄ ІНТЕЛЕКТУАЛЬНУ ВЛАСНІСТЬ ВІД ДАНИХ КОРИСТУВАЧА.
+
+UA: ЦЕ ВИДАННЯ ВИКОРИСТОВУЄ ПІДХІД НА ОСНОВІ RUST CLI, ВИЛУЧИВШИ ПОПЕРЕДНІЙ ПІДХІД WASM.
+
+UA: ПРОГРАМА МАЄ АВТОМАТИЧНІ МЕХАНІЗМИ САМОЗАХИСТУ, ЩО БЛОКУЮТЬ СПРОБИ КОМПРОМЕТУВАННЯ.
+
+UA: ВЕРИФІКАЦІЯ ВІДБУВАЄТЬСЯ ЛОКАЛЬНО, ДЕ РОЗМІЩЕНО КОД, А НЕ НА СЕРВЕРІ.
+
+---
+This EULA was updated to reflect the transition from WASM to Rust CLI approach and the implementation of automated self-protection mechanisms.

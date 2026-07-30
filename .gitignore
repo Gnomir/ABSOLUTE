@@ -1,0 +1,127 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment Variables (never commit secrets)
+.env
+.env.local
+.env.production
+.env.staging
+.env.*.local
+web-platform/.env.local
+web-platform/.env.production.local
+web-platform/.env.development.local
+
+# Railway
+.railway/
+
+# Docker
+*.log
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Rust build artifacts
+target/
+Cargo.lock
+
+# Databases and runtime data
+*.db
+*.sqlite
+*.sqlite3
+data/
+backups/
+
+# WASM binaries (compiled artifacts)
+*.wasm
+
+# Type checking cache
+.mypy_cache/
+
+# Claude Code session data
+.claude/
+
+# Virtual environments (nested)
+.venv/
+.venv_new/
+core/native_extension/.venv/
+
+# Compiled Python extensions (Windows)
+*.pyd
+
+# Secrets and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+realityforge_hwid.json
+chips_registry.json
+
+# Qoder IDE
+.qoder/
+
+# Node.js
+node_modules/
+.next/
+.next/
+*.vsix
+
+# Large binary / compiled artifacts
+*.pyd
+omega_core_native/
+backups/
+ci_reports/
+img/
+
+# Temporary session files
+13.04-20.04/
+
+# Binary / installer / media files (must never land in git)
+*.rar
+*.exe
+*.m4a
+*.mp4
+*.mp3
+
+# Debug / hardening artifacts (session scratch files)
+hardening*.txt
+test_hardening_output.txt
+
+# Benchmark generated artifacts (plots, CSVs — reproducible)
+benchmarks/results/
+
+# Personal / scratch text files (never committed)
+Флауд.txt
+*.flaud.txt
+
+# Photo archives (kept locally, never in git — too large, not source)
+PATENT/Фото/
+PATENT/Фото/**
+
+# Misc draft response files (Ukrainian working drafts)
+docs/scientific-papers/drafts/відповідь.md

@@ -1,0 +1,42 @@
+{
+  "timestamp": "2026-05-14T18:29:06.173422",
+  "health": {
+    "status": "healthy",
+    "data": {
+      "status": "healthy",
+      "version": "1.0.0",
+      "engine": "initialized",
+      "kernel": "initialized",
+      "websocket_connections": 0,
+      "timestamp": 1778772546.0605674,
+      "redis": {
+        "status": "healthy",
+        "mode": "redis",
+        "fallback_enabled": false,
+        "connected_clients": 2,
+        "used_memory": "1.27M",
+        "total_keys": 13
+      },
+      "kernel_stats": {
+        "total_computations": 0,
+        "active_sessions": 0,
+        "error_rate": 0.0,
+        "resource_status": "normal"
+      }
+    }
+  },
+  "metrics_count": 1209,
+  "alerts": {
+    "total": 0,
+    "by_level": {
+      "INFO": 0,
+      "WARNING": 0,
+      "CRITICAL": 0
+    },
+    "recent": []
+  },
+  "rules": {
+    "total": 6,
+    "triggered": 0
+  }
+}

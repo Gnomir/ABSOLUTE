@@ -1,0 +1,100 @@
+{
+  "endpoints": [
+    {
+      "name": "verify",
+      "cli_command": "verify",
+      "cost": 10,
+      "security_level": "low",
+      "hwid_validation_required": true,
+      "transaction_type": "verification",
+      "description": "Verify the integrity of the system",
+      "validation_requirements": {
+        "hwid_check": true,
+        "token_balance_check": true,
+        "permissions_check": "basic"
+      },
+      "archivist_integration": {
+        "context_check": true,
+        "history_tracking": true,
+        "anomaly_detection": true
+      }
+    },
+    {
+      "name": "refactor",
+      "cli_command": "refactor",
+      "cost": 50,
+      "security_level": "medium",
+      "hwid_validation_required": true,
+      "transaction_type": "optimization",
+      "description": "Refactor the codebase for better performance",
+      "validation_requirements": {
+        "hwid_check": true,
+        "token_balance_check": true,
+        "permissions_check": "advanced"
+      },
+      "archivist_integration": {
+        "context_check": true,
+        "history_tracking": true,
+        "upsell_logic": true
+      }
+    },
+    {
+      "name": "security-check",
+      "cli_command": "security-check",
+      "cost": 30,
+      "security_level": "high",
+      "hwid_validation_required": true,
+      "transaction_type": "security",
+      "description": "Run comprehensive security analysis",
+      "validation_requirements": {
+        "hwid_check": true,
+        "token_balance_check": true,
+        "permissions_check": "admin"
+      },
+      "archivist_integration": {
+        "context_check": true,
+        "history_tracking": true,
+        "anomaly_detection": true,
+        "upsell_logic": true
+      }
+    },
+    {
+      "name": "register",
+      "cli_command": "register",
+      "cost": 5,
+      "security_level": "low",
+      "hwid_validation_required": true,
+      "transaction_type": "registration",
+      "description": "Register a new device or user",
+      "validation_requirements": {
+        "hwid_check": true,
+        "token_balance_check": false,
+        "permissions_check": "basic"
+      },
+      "archivist_integration": {
+        "context_check": true,
+        "hwid_audit": true
+      }
+    },
+    {
+      "name": "audit",
+      "cli_command": "audit",
+      "cost": 40,
+      "security_level": "high",
+      "hwid_validation_required": true,
+      "transaction_type": "audit",
+      "description": "Perform comprehensive system audit",
+      "validation_requirements": {
+        "hwid_check": true,
+        "token_balance_check": true,
+        "permissions_check": "admin"
+      },
+      "archivist_integration": {
+        "context_check": true,
+        "history_tracking": true,
+        "anomaly_detection": true,
+        "upsell_logic": true
+      }
+    }
+  ]
+}

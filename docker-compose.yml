@@ -1,0 +1,248 @@
+# Local development / BRAVO1 demo stack.
+# Single command: docker-compose up --build
+# Frontend: http://localhost:3000
+# Backend API: http://localhost:8000
+# API docs: http://localhost:8000/docs
+
+services:
+  # ── FastAPI backend ──────────────────────────────────────────────────────
+  api:
+    build: .
+    container_name: absolute-api
+    ports:
+      - "8000:8000"
+    environment:
+      - ABSOLUTE_ENV=development
+      - APP_ENV=development
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - DEFAULT_QUBITS=1000
+      - ENABLE_SIMD=true
+      - PRECISION=20
+      - LOG_LEVEL=INFO
+      - PYTHONIOENCODING=utf-8
+      - PYTHONUTF8=1
+      - ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000,http://127.0.0.1:3000,http://127.0.0.1:8000
+      # TEST_MODE must remain false in production — enables rate limiting
+      - TEST_MODE=false
+      # Stable JWT secret — tokens survive container restarts
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-dev-absolute-jwt-secret-change-in-production-64chars-minimum!!}
+      - JWT_ALGORITHM=HS256
+      - JWT_EXPIRY=86400
+      # CSRF protection (stable dev key)
+      - CSRF_SECRET_KEY=${CSRF_SECRET_KEY:-dev-csrf-secret-for-local-development-only-32chars!!}
+      # License signing key (required for license creation)
+      - LICENSE_SECRET_KEY=${LICENSE_SECRET_KEY:-dev-absolute-license-secret-change-in-production-64chars!!}
+      # INT-03: Inter-service HMAC secret (A.B.S.O.L.U.T.E. ↔ holomisha service auth)
+      # Generate: python -c "import secrets; print(secrets.token_hex(64))"
+      - INTER_SERVICE_SECRET=${INTER_SERVICE_SECRET:-dev-inter-service-secret-change-in-production-128chars!!}
+      # INT-05: holomisha internal service URL (Docker network)
+      # When set, holomisha_client.py uses HTTP transport instead of direct import
+      - HOLOMISHA_URL=http://holomisha:8001
+      # License validation — SQLite fallback (no blockchain needed for demo)
+      - ENABLE_LICENSE_VALIDATION=true
+      # Seed admin user on first start: user_id=admin, password=Admin123!
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-Admin123!}
+      # PostgreSQL connection (CRITICAL: was missing, causing SQLite fallback)
+      # SPRINT 6: Route through PgBouncer for connection pooling (port 6432)
+      - DB_USER=absolute
+      - DB_PASSWORD=${DB_PASSWORD:-absolute_dev_password_2026}
+      - DB_HOST=pgbouncer
+      - DB_PORT=6432
+      - DB_NAME=absolute
+      # Redis connection - use Docker service name
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    volumes:
+      # Named volume (Docker/WSL2 manages it — proper Linux filesystem for SQLite)
+      # Data persists across container restarts but NOT across `docker compose down -v`
+      - absolute-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      redis:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      holomisha:
+        condition: service_started   # non-blocking: stub fallback if holomisha is down
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # ── PostgreSQL database ──────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: absolute-postgres
+    environment:
+      - POSTGRES_DB=absolute
+      - POSTGRES_USER=absolute
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-absolute_dev_password_2026}
+      # SPRINT 5: Increase max_connections for larger pool (100 + 50 overflow)
+      # SPRINT 6: PgBouncer manages connection pooling, PostgreSQL handles 200 direct
+      - POSTGRES_MAX_CONNECTIONS=200
+    ports:
+      - "5432:5432"
+    volumes:
+      - absolute-postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U absolute"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # SPRINT 5: Increased from 512M to 1G for larger connection pool
+          cpus: '2'
+          memory: 1G
+
+  # ── PgBouncer connection pooler (SPRINT 6) ──────────────────────────────
+  pgbouncer:
+    image: pgbouncer/pgbouncer:latest
+    container_name: absolute-pgbouncer
+    environment:
+      # pgbouncer/pgbouncer image requires DATABASES_HOST (not DATABASE_URL)
+      - DATABASES_HOST=postgres
+      - DATABASES_PORT=5432
+      - DATABASES_USER=absolute
+      - DATABASES_PASSWORD=${DB_PASSWORD:-absolute_dev_password_2026}
+      - DATABASES_DBNAME=absolute
+      - PGBOUNCER_POOL_MODE=transaction
+      - PGBOUNCER_MAX_CLIENT_CONN=500
+      - PGBOUNCER_DEFAULT_POOL_SIZE=100
+      - PGBOUNCER_MIN_POOL_SIZE=20
+      - PGBOUNCER_RESERVE_POOL_SIZE=50
+      - PGBOUNCER_RESERVE_POOL_TIMEOUT=5
+      - PGBOUNCER_SERVER_LIFETIME=3600
+      - PGBOUNCER_SERVER_IDLE_TIMEOUT=600
+      - PGBOUNCER_SERVER_CONNECT_TIMEOUT=15
+      - PGBOUNCER_SERVER_READ_TIMEOUT=10
+      - PGBOUNCER_LOG_CONNECTIONS=1
+      - PGBOUNCER_LOG_DISCONNECTIONS=1
+      - "PGBOUNCER_LOG_LINE_PREFIX=%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h"
+    ports:
+      - "6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6432"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          # SPRINT 6: PgBouncer is lightweight, 1 core and 512MB sufficient
+          cpus: '1'
+          memory: 512M
+
+  # ── Redis cache ──────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: absolute-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # ── Next.js frontend ─────────────────────────────────────────────────────
+  web:
+    build:
+      context: ./web-platform
+      dockerfile: Dockerfile
+    container_name: absolute-web
+    ports:
+      - "3000:3000"
+    environment:
+      # Browser calls go directly to host port 8000
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      # Server-side proxy (rewrites) go to the api service by name
+      - API_INTERNAL_URL=http://api:8000
+      - NODE_ENV=production
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+
+  # ── holomisha Ψ service (INT-05) ─────────────────────────────────────────
+  # O(√N) formal verification engine — internal only, not publicly accessible.
+  # Called by A.B.S.O.L.U.T.E. api service via HOLOMISHA_URL (Docker network).
+  holomisha:
+    build:
+      context: ./holomisha
+      dockerfile: Dockerfile.service
+    container_name: absolute-holomisha
+    environment:
+      - INTER_SERVICE_SECRET=${INTER_SERVICE_SECRET:-dev-inter-service-secret-change-in-production-128chars!!}
+      - LOG_LEVEL=INFO
+      - PYTHONIOENCODING=utf-8
+      - PYTHONUTF8=1
+    # NO published ports — internal Docker network only
+    # Access: http://holomisha:8001 from other services
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+volumes:
+  # Named volume for SQLite databases
+  # Stored on Docker/WSL2 Linux filesystem — proper locking support
+  absolute-data:
+    driver: local
+  # Named volume for Redis persistence
+  redis-data:
+    driver: local
+  # PostgreSQL data persistence
+  absolute-postgres-data:
+    driver: local

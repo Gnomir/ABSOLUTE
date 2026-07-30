@@ -1,0 +1,376 @@
+{
+  "catalog_version": "1.0.0",
+  "last_updated": "2026-03-02T10:00:00Z",
+  "currency": "USD",
+  "segments": [
+    {
+      "segment_id": "S1",
+      "segment_name": "Formal Verification",
+      "segment_description": "Core security services using Linear Mathematics with O(√N) complexity",
+      "services": [
+        {
+          "service_id": "SV-001",
+          "service_code": "SV-001",
+          "name": "Deterministic Logical Audit",
+          "description": "Search for logic errors, overflows, and dead code using O(√N) Linear Mathematics algorithms",
+          "price": 10,
+          "unit": "action",
+          "cli_command": "rf-cli --verify --logical-audit",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "audit", "logic", "verification"]
+        },
+        {
+          "service_id": "MP-002",
+          "service_code": "MP-002",
+          "name": "Mathematical Passport Generation",
+          "description": "Creation of formal security proof document (PDF/JSON) with digital signature for regulators",
+          "price": 25,
+          "unit": "document",
+          "cli_command": "rf-cli --generate --passport --formal-proof",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["compliance", "regulatory", "proof", "documentation"]
+        },
+        {
+          "service_id": "MC-003",
+          "service_code": "MC-003",
+          "name": "Matrix Computation Verification",
+          "description": "Verification of calculation accuracy in complex mathematical models (up to 1000x1000 matrices)",
+          "price": 30,
+          "unit": "system",
+          "cli_command": "rf-cli --verify --matrix-computation --dimension 1000x1000",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["mathematics", "accuracy", "computation", "verification"]
+        },
+        {
+          "service_id": "PA-004",
+          "service_code": "PA-004",
+          "name": "NIST Post-Quantum Cryptography Audit",
+          "description": "Analysis of system compliance with FIPS 203, 204, and 205 standards",
+          "price": 100,
+          "unit": "audit",
+          "cli_command": "rf-cli --audit --pqc --nist --fips-203-204-205",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "compliance", "pqc", "nist", "fips"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S2",
+      "segment_name": "Quantum Optimization",
+      "segment_description": "Performance optimization services using Linear Mathematics breakthrough for 50-65% acceleration",
+      "services": [
+        {
+          "service_id": "FR-005",
+          "service_code": "FR-005",
+          "name": "Fractal Code Refactoring",
+          "description": "Rebuilding algorithms according to golden ratio φ principle for radical acceleration",
+          "price": 50,
+          "unit": "block",
+          "cli_command": "rf-cli --refactor --fractal --golden-ratio",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["performance", "refactoring", "acceleration", "optimization"]
+        },
+        {
+          "service_id": "TM-006",
+          "service_code": "TM-006",
+          "name": "Transcendent Mathematical Processing",
+          "description": "Using sacred constants to simplify complex computational chains",
+          "price": 40,
+          "unit": "request",
+          "cli_command": "rf-cli --process --transcendent --sacred-constants",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["mathematics", "constants", "processing", "optimization"]
+        },
+        {
+          "service_id": "RO-007",
+          "service_code": "RO-007",
+          "name": "RAM Resource Optimization",
+          "description": "Configuring software to run stably on systems with <8GB RAM without speed loss",
+          "price": 20,
+          "unit": "session",
+          "cli_command": "rf-cli --optimize --ram --low-resource",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["resource", "optimization", "performance", "efficiency"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S3",
+      "segment_name": "Digital Specnaz Agents",
+      "segment_description": "Autonomous operations services where system acts independently",
+      "services": [
+        {
+          "service_id": "MS-008",
+          "service_code": "MS-008",
+          "name": "Mission Sentinel (Anomaly Detection)",
+          "description": "Oracle agents scan system for hidden threats and backdoors",
+          "price": 15,
+          "unit": "scan",
+          "cli_command": "rf-cli --mission --sentinel --scan --oracle",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "detection", "threat", "scanning"]
+        },
+        {
+          "service_id": "AQ-009",
+          "service_code": "AQ-009",
+          "name": "Autonomous Quantum Patch",
+          "description": "System autonomously writes and deploys code to close identified vulnerability",
+          "price": 45,
+          "unit": "fix",
+          "cli_command": "rf-cli --patch --autonomous --quantum --deploy",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["automation", "patching", "security", "autonomous"]
+        },
+        {
+          "service_id": "SD-010",
+          "service_code": "SD-010",
+          "name": "Third-Party Dependencies Sanitation",
+          "description": "Checking each import and library for spyware insertions",
+          "price": 5,
+          "unit": "library",
+          "cli_command": "rf-cli --sanitize --dependencies --third-party",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "dependencies", "sanitization", "verification"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S4",
+      "segment_name": "Data Protection & Privacy",
+      "segment_description": "Ensuring client intellectual property does not leave their perimeter",
+      "services": [
+        {
+          "service_id": "HB-011",
+          "service_code": "HB-011",
+          "name": "HWID Binding (Hardware Lock)",
+          "description": "Creating unique access key that only works on specific client PC",
+          "price": 15,
+          "unit": "device",
+          "cli_command": "rf-cli --bind --hwid --lock --device-specific",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "binding", "protection", "anti-cloning"]
+        },
+        {
+          "service_id": "SW-012",
+          "service_code": "SW-012",
+          "name": "Steganographic Water Marking",
+          "description": "Embedding invisible marks in code or reports for leak source identification",
+          "price": 20,
+          "unit": "file",
+          "cli_command": "rf-cli --watermark --steganographic --invisible --embed",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["protection", "tracking", "watermark", "forensics"]
+        },
+        {
+          "service_id": "TS-013",
+          "service_code": "TS-013",
+          "name": "Total Seclusion Mode Activation",
+          "description": "Maximum isolation where data is processed exclusively in encrypted RAM",
+          "price": 200,
+          "unit": "month",
+          "price_alternative": {
+            "price": 50,
+            "unit": "session"
+          },
+          "cli_command": "rf-cli --activate --seclusion --encrypted-ram --maximum-isolation",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["privacy", "isolation", "encryption", "air-gap"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S5",
+      "segment_name": "Expert Support",
+      "segment_description": "Intellectual interaction with our Counselor",
+      "services": [
+        {
+          "service_id": "IO-014",
+          "service_code": "IO-014",
+          "name": "Oracle Anomaly Interpretation",
+          "description": "Explaining in human language (UA) why specific mathematical node is considered dangerous",
+          "price": 20,
+          "unit": "request",
+          "cli_command": "rf-cli --interpret --anomaly --human-language --ukrainian",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["consulting", "interpretation", "support", "education"]
+        },
+        {
+          "service_id": "RA-015",
+          "service_code": "RA-015",
+          "name": "RealityForge Architectural Design",
+          "description": "Help with integrating our core into complex corporate systems via API",
+          "price": 150,
+          "unit": "hour",
+          "cli_command": "rf-cli --design --architectural --integration --api",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["consulting", "integration", "architecture", "api"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S6",
+      "segment_name": "Advanced Security Services",
+      "segment_description": "Additional security services using Linear Mathematics",
+      "services": [
+        {
+          "service_id": "VA-016",
+          "service_code": "VA-016",
+          "name": "Vulnerability Assessment",
+          "description": "Comprehensive security assessment identifying potential vulnerabilities in code and architecture",
+          "price": 75,
+          "unit": "assessment",
+          "cli_command": "rf-cli --assess --vulnerability --comprehensive --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "assessment", "vulnerability", "comprehensive"]
+        },
+        {
+          "service_id": "PE-017",
+          "service_code": "PE-017",
+          "name": "Penetration Testing",
+          "description": "Simulated attack on system to identify security weaknesses using Linear Mathematics principles",
+          "price": 120,
+          "unit": "test",
+          "cli_command": "rf-cli --test --penetration --simulate --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "testing", "penetration", "simulation"]
+        },
+        {
+          "service_id": "SC-018",
+          "service_code": "SC-018",
+          "name": "Security Code Review",
+          "description": "Manual and automated review of code for security best practices and potential exploits",
+          "price": 60,
+          "unit": "review",
+          "cli_command": "rf-cli --review --security --code --best-practices",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "review", "code", "best-practices"]
+        },
+        {
+          "service_id": "CC-019",
+          "service_code": "CC-019",
+          "name": "Cryptographic Compliance Check",
+          "description": "Verification of cryptographic implementations against international standards",
+          "price": 85,
+          "unit": "check",
+          "cli_command": "rf-cli --check --cryptographic --compliance --international",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["security", "compliance", "cryptography", "standards"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S7",
+      "segment_name": "Performance & Scalability",
+      "segment_description": "Services focused on performance optimization and scalability",
+      "services": [
+        {
+          "service_id": "PB-020",
+          "service_code": "PB-020",
+          "name": "Performance Benchmarking",
+          "description": "Comprehensive performance analysis and benchmarking using Linear Mathematics algorithms",
+          "price": 45,
+          "unit": "benchmark",
+          "cli_command": "rf-cli --benchmark --performance --linear --analysis",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["performance", "benchmarking", "analysis", "optimization"]
+        },
+        {
+          "service_id": "SO-021",
+          "service_code": "SO-021",
+          "name": "Scalability Optimization",
+          "description": "Optimization of system architecture for scaling with Linear Mathematics efficiency",
+          "price": 90,
+          "unit": "optimization",
+          "cli_command": "rf-cli --optimize --scalability --architecture --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["performance", "scalability", "architecture", "optimization"]
+        },
+        {
+          "service_id": "LC-022",
+          "service_code": "LC-022",
+          "name": "Load Capacity Analysis",
+          "description": "Analysis of system capacity under various load conditions using O(√N) algorithms",
+          "price": 65,
+          "unit": "analysis",
+          "cli_command": "rf-cli --analyze --load --capacity --stress --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["performance", "load", "capacity", "stress"]
+        }
+      ]
+    },
+    {
+      "segment_id": "S8",
+      "segment_name": "AI & Machine Learning Security",
+      "segment_description": "Security services for AI/ML systems and models",
+      "services": [
+        {
+          "service_id": "AM-023",
+          "service_code": "AM-023",
+          "name": "Adversarial Model Testing",
+          "description": "Testing AI models against adversarial attacks using Linear Mathematics verification",
+          "price": 110,
+          "unit": "test",
+          "cli_command": "rf-cli --test --adversarial --model --ai --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["ai", "ml", "security", "adversarial", "model"]
+        },
+        {
+          "service_id": "BD-024",
+          "service_code": "BD-024",
+          "name": "Bias Detection in ML Models",
+          "description": "Detection of potential biases in machine learning models using mathematical verification",
+          "price": 80,
+          "unit": "detection",
+          "cli_command": "rf-cli --detect --bias --ml --model --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["ai", "ml", "bias", "detection", "ethics"]
+        },
+        {
+          "service_id": "FD-025",
+          "service_code": "FD-025",
+          "name": "Fairness Verification",
+          "description": "Mathematical verification of fairness properties in AI/ML systems",
+          "price": 95,
+          "unit": "verification",
+          "cli_command": "rf-cli --verify --fairness --ai --ml --linear",
+          "complexity": "O(√N)",
+          "mathematical_certainty": 1.0,
+          "tags": ["ai", "ml", "fairness", "ethics", "verification"]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "created_by": "RealityForge Senior Architect",
+    "mathematical_foundation": "Linear Mathematics O(√N) complexity",
+    "quantum_safe": true,
+    "post_quantum_compliant": true,
+    "zero_trust_architecture": true,
+    "air_gap_ready": true,
+    "digital_specnaz_agents_enabled": true
+  }
+}

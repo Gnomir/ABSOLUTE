@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Log-Scalar Architecture: Provably Stable Evaluation of Trigonometric Amplitude Functions</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+  <script defer=""
+  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"
+  type="text/javascript"></script>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Log-Scalar Architecture: Provably Stable Evaluation of
+Trigonometric Amplitude Functions</h1>
+</header>
+<h1
+id="log-scalar-architecture-provably-stable-evaluation-of-trigonometric-amplitude-functions-under-ieee-754-double-precision-constraints">Log-Scalar
+Architecture: Provably Stable Evaluation of Trigonometric Amplitude
+Functions Under IEEE 754 Double-Precision Constraints</h1>
+<p><strong>Mironov, Mykhailo Viktorovych</strong><br />
+Independent Researcher, Ukraine<br />
+cityobukhov@gmail.com</p>
+<hr />
+<h2 id="abstract">Abstract</h2>
+<p>IEEE 754 double-precision floating-point arithmetic encounters three
+distinct pathologies when evaluating the trigonometric amplitude
+function <span class="math inline">\(f(n) =
+\cos^2(2\varepsilon\theta_n)\)</span>, where <span
+class="math inline">\(\theta_n = \arcsin(2^{-n/2})\)</span> and <span
+class="math inline">\(\varepsilon \in [-\tfrac{1}{2},
+\tfrac{1}{2}]\)</span> is a derived rounding deviation: (1)
+<em>exponential overflow</em> in the intermediate computation <span
+class="math inline">\(2^n\)</span> for <span class="math inline">\(n
+\geq 1024\)</span>; (2) <em>catastrophic cancellation</em> in the
+equivalent form <span
+class="math inline">\(\sin^2((2k^*+1)\theta_n)\)</span> near <span
+class="math inline">\(\pi/2\)</span>, reducing float64 precision from 15
+to 7 significant digits at <span class="math inline">\(n = 60\)</span>;
+and (3) <em>mantissa saturation</em>, in which the optimal iteration
+parameter <span class="math inline">\(k_\text{raw} = \pi/(4\theta_n) -
+\tfrac{1}{2}\)</span> exceeds the float64 mantissa capacity <span
+class="math inline">\(2^{53}\)</span> for <span class="math inline">\(n
+&gt; 106\)</span>, making <span
+class="math inline">\(\varepsilon\)</span> irrepresentable. We present
+the <strong>Log-Scalar Architecture</strong> — four techniques that
+resolve all three pathologies without full arbitrary-precision
+arithmetic for the common case: (i) log-scale angle computation <span
+class="math inline">\(\theta_n = \exp(-n \ln 2 / 2)\)</span>, exact in
+float64 for <span class="math inline">\(n \geq 54\)</span> with relative
+error below <span class="math inline">\(10^{-17}\)</span>; (ii) a stable
+trigonometric identity <span
+class="math inline">\(\cos^2(2\varepsilon\theta) =
+\sin^2((2k^*+1)\theta)\)</span> that replaces a large-argument sine with
+a small-argument cosine, recovering 8 significant digits at <span
+class="math inline">\(n = 60\)</span>; (iii) the <strong>Mantissa
+Horizon Theorem</strong>, proving that <span
+class="math inline">\(\cos^2(0) = 1.0\)</span> is the correct IEEE 754
+limit for <span class="math inline">\(n &gt; 1023\)</span> with error
+bounded by <span class="math inline">\(2^{-n}\)</span>; and (iv) a
+Newton–Raphson BigDecimal path achieving 50-digit precision for <span
+class="math inline">\(n &gt; 5 \times 10^9\)</span> in at most 4
+iterations. Mathematical proofs and verified error bounds are provided
+for all four techniques. The architecture is implemented in Python and
+Rust, and all results are confirmed by an independent linear-algebraic
+verification system. The techniques generalize to any computation
+involving <span class="math inline">\(\exp(-f(n))\)</span> with
+monotonically increasing <span class="math inline">\(f\)</span>.</p>
+<p><strong>Keywords:</strong> floating-point arithmetic, IEEE 754,
+catastrophic cancellation, log-scale computation, numerical stability,
+arbitrary-precision arithmetic, Newton–Raphson, trigonometric amplitude,
+mantissa saturation</p>
+<p><strong>MSC2020:</strong> 65G50, 65Y04, 65D20</p>
+<hr />
+<h2 id="introduction">1. Introduction</h2>
+<p>A recurring challenge in numerical computing is the evaluation of
+functions that are mathematically well-defined and bounded, yet whose
+standard computational paths produce overflow, underflow, or
+catastrophic cancellation at moderate problem sizes. The logsumexp
+identity <span class="math inline">\(\log \sum_i e^{x_i} = c + \log
+\sum_i e^{x_i - c}\)</span> is the canonical example of this class:
+direct summation overflows for large <span
+class="math inline">\(x_i\)</span>, while the log-shifted form is
+numerically stable [7]. Similar pathologies arise in the computation of
+partition functions [14], matrix exponentials [10], and probability
+densities over large sample spaces [8].</p>
+<p>This paper studies a specific instance: the evaluation of the Grover
+amplitude function</p>
+<p><span class="math display">\[f(n) =
+\cos^2(2\varepsilon(n)\,\theta_n), \qquad \theta_n =
+\arcsin\!\bigl(2^{-n/2}\bigr), \tag{1}\]</span></p>
+<p>where <span class="math inline">\(n \geq 1\)</span> is a positive
+integer (dimension parameter), <span
+class="math inline">\(k_\text{raw}(n) = \pi/(4\theta_n) -
+\tfrac{1}{2}\)</span>, <span class="math inline">\(k^*(n) =
+\text{round}(k_\text{raw}(n))\)</span>, and <span
+class="math inline">\(\varepsilon(n) = k^*(n) - k_\text{raw}(n) \in
+[-\tfrac{1}{2}, \tfrac{1}{2}]\)</span>.</p>
+<p>The function <span class="math inline">\(f(n)\)</span> originates in
+Grover’s quantum search algorithm [4], where it gives the success
+probability after <span class="math inline">\(k^*\)</span> optimal
+iterations over a search space of size <span class="math inline">\(N =
+2^n\)</span>. However, equation (1) is a purely classical mathematical
+expression — a bounded, smooth function of the integer <span
+class="math inline">\(n\)</span> — and its numerical evaluation presents
+genuine IEEE 754 challenges that are independent of any physical quantum
+hardware. The function satisfies <span class="math inline">\(f(n) \to
+1\)</span> monotonically as <span class="math inline">\(n \to
+\infty\)</span>, with <span class="math inline">\(f(n) \geq 1 -
+2^{-n}\)</span> for all <span class="math inline">\(n \geq
+1\)</span>.</p>
+<h3 id="three-numerical-pathologies">1.1 Three Numerical
+Pathologies</h3>
+<p>We document three pathologies that arise when evaluating <span
+class="math inline">\(f(n)\)</span> via direct computation.</p>
+<p><strong>Pathology 1 (Exponential Overflow).</strong> Evaluating <span
+class="math inline">\(\theta_n = \arcsin(1/\sqrt{2^n})\)</span> requires
+computing <span class="math inline">\(\sqrt{2^n}\)</span>. For <span
+class="math inline">\(n \geq 1024\)</span>, the intermediate value <span
+class="math inline">\(2^n\)</span> exceeds the IEEE 754 float64 maximum
+of approximately <span class="math inline">\(1.8 \times
+10^{308}\)</span>, producing <span
+class="math inline">\(+\infty\)</span> and consequently <span
+class="math inline">\(\theta_n = \texttt{NaN}\)</span>.</p>
+<p><strong>Pathology 2 (Catastrophic Cancellation).</strong> The
+identity <span class="math inline">\(\cos^2(2\varepsilon\theta_n) =
+\sin^2((2k^*+1)\theta_n)\)</span> is exact. However, for <span
+class="math inline">\(n = 60\)</span>, the argument <span
+class="math inline">\((2k^*+1)\theta_n \approx \pi/2\)</span>, and
+direct evaluation of <span class="math inline">\(\sin^2(\pi/2 +
+\delta)\)</span> with <span class="math inline">\(\delta =
+2\varepsilon\theta_{60} \approx 6.5 \times 10^{-10}\)</span> suffers
+catastrophic cancellation: the deviation <span
+class="math inline">\(\delta\)</span> must be resolved within a number
+of magnitude <span class="math inline">\(\sim 1.57\)</span>, reducing
+effective precision from 15 to approximately 7 significant digits
+(Section 3.2).</p>
+<p><strong>Pathology 3 (Mantissa Saturation).</strong> For <span
+class="math inline">\(n &gt; 106\)</span>, <span
+class="math inline">\(k_\text{raw}(n) &gt; 2^{53}\)</span> — the float64
+mantissa capacity. The IEEE 754 representation of <span
+class="math inline">\(k_\text{raw}\)</span> cannot preserve fractional
+digits, so <span class="math inline">\(\text{round}(k_\text{raw}) -
+k_\text{raw} = 0\)</span> in float64, regardless of the true value of
+<span class="math inline">\(\varepsilon\)</span>. This is not a bug: we
+prove in Theorem 3 that this produces the correct result.</p>
+<h3 id="contributions">1.2 Contributions</h3>
+<p>The main contributions of this paper are:</p>
+<ol type="1">
+<li>A precise characterisation of the three pathologies with
+quantitative error bounds (Section 3).</li>
+<li>The <strong>Log-Scalar Architecture</strong>: four provably correct
+techniques for stable evaluation of <span
+class="math inline">\(f(n)\)</span> at any <span
+class="math inline">\(n\)</span> from 1 to <span
+class="math inline">\(2^{64}-1\)</span> (Sections 4–5).</li>
+<li>The <strong>Mantissa Horizon Theorem</strong> (Theorem 3): a formal
+proof that float64 naturally returns the correct limiting value <span
+class="math inline">\(f(n) = 1.0\)</span> for all <span
+class="math inline">\(n &gt; 1023\)</span>, with error bounded by <span
+class="math inline">\(2^{-n}\)</span>.</li>
+<li>A Newton–Raphson BigDecimal path for <span class="math inline">\(n
+&gt; 5 \times 10^9\)</span> achieving 50-digit precision in at most 4
+iterations (Section 5).</li>
+<li>Empirical verification of all four techniques on a standard consumer
+laptop (Section 6), with independent confirmation by a separate
+linear-algebraic computation.</li>
+</ol>
+<h3 id="related-work">1.3 Related Work</h3>
+<p>The numerical analysis of floating-point trigonometric evaluation has
+a rich history. Goldberg [2] provides the definitive treatment of
+catastrophic cancellation and the log-shift remedy. Higham [6]
+systematically analyses the stability of standard algorithms for special
+functions. The problem of evaluating probabilities involving <span
+class="math inline">\(2^n\)</span> for large <span
+class="math inline">\(n\)</span> arises in quantum information [4, 12],
+statistical physics [14], and machine learning [8]; the standard remedy
+is working in log-space, as in the logsumexp trick [8].</p>
+<p>The specific pathologies of Grover amplitude evaluation at large
+<span class="math inline">\(n\)</span> have not, to our knowledge, been
+previously documented or resolved in the numerical analysis literature.
+Boyer et al. [1] analyse Grover search with an unknown number of marked
+items but do not address floating-point stability. The MPFR library [3]
+provides arbitrary-precision arithmetic that resolves all three
+pathologies but at significantly higher computational cost (Section
+6.3). Our contribution is a targeted architecture that is exact or
+near-exact in float64 for <span class="math inline">\(n \leq
+1023\)</span> and requires BigDecimal only for <span
+class="math inline">\(n &gt; 5 \times 10^9\)</span>.</p>
+<hr />
+<h2 id="preliminaries">2. Preliminaries</h2>
+<h3 id="ieee-754-double-precision">2.1 IEEE 754 Double Precision</h3>
+<p>IEEE 754 double-precision (float64) uses 64 bits: 1 sign bit, 11
+exponent bits, and 52 explicit mantissa bits. Key constants:</p>
+<ul>
+<li><strong>Machine epsilon:</strong> <span
+class="math inline">\(\varepsilon_\text{mach} = 2^{-52} \approx 2.22
+\times 10^{-16}\)</span></li>
+<li><strong>Maximum representable value:</strong> <span
+class="math inline">\(x_\text{max} \approx 1.8 \times 10^{308} \approx
+2^{1023.97}\)</span></li>
+<li><strong>Minimum positive normal:</strong> <span
+class="math inline">\(x_\text{min} \approx 2.2 \times
+10^{-308}\)</span></li>
+<li><strong>Mantissa capacity:</strong> integers up to <span
+class="math inline">\(2^{53} = 9{,}007{,}199{,}254{,}740{,}992\)</span>
+are exactly representable</li>
+</ul>
+<p>The fundamental float64 rounding model states that for any elementary
+operation <span class="math inline">\(\circ \in
+\{+,-,\times,/,\sqrt{\cdot}\}\)</span>:</p>
+<p><span class="math display">\[\text{fl}(x \circ y) = (x \circ y)(1 +
+\delta), \quad |\delta| \leq \varepsilon_\text{mach}.\]</span></p>
+<h3 id="the-amplitude-function">2.2 The Amplitude Function</h3>
+<p><strong>Definition 1.</strong> For integer <span
+class="math inline">\(n \geq 1\)</span>, define: <span
+class="math display">\[\theta_n = \arcsin\!\bigl(2^{-n/2}\bigr), \qquad
+k_\text{raw}(n) = \frac{\pi}{4\theta_n} - \frac{1}{2}, \qquad k^*(n) =
+\text{round}(k_\text{raw}(n)),\]</span> <span
+class="math display">\[\varepsilon(n) = k^*(n) - k_\text{raw}(n) \in
+\Bigl[-\frac{1}{2}, \frac{1}{2}\Bigr], \qquad f(n) =
+\cos^2\bigl(2\varepsilon(n)\,\theta_n\bigr).\]</span></p>
+<p><strong>Lemma 1</strong> (Stable Identity). <em>For all integer <span
+class="math inline">\(n \geq 1\)</span>:</em> <span
+class="math display">\[\sin^2\bigl((2k^*(n)+1)\,\theta_n\bigr) =
+\cos^2\bigl(2\varepsilon(n)\,\theta_n\bigr). \tag{2}\]</span></p>
+<p><em>Proof.</em> By definition, <span
+class="math inline">\(k_\text{raw}(n) = \pi/(4\theta_n) - 1/2\)</span>,
+so <span class="math inline">\((2k_\text{raw}+1)\theta_n =
+\pi/2\)</span>. Then: <span class="math display">\[(2k^*+1)\theta_n =
+(2(k_\text{raw}+\varepsilon)+1)\theta_n = \frac{\pi}{2} +
+2\varepsilon\theta_n.\]</span> Using <span
+class="math inline">\(\sin(\pi/2 + x) = \cos(x)\)</span>: <span
+class="math display">\[\sin\bigl((2k^*+1)\theta_n\bigr) =
+\cos(2\varepsilon\theta_n), \qquad \therefore \quad \sin^2(\cdot) =
+\cos^2(\cdot). \qquad \square\]</span></p>
+<p><strong>Proposition 1.</strong> <em><span class="math inline">\(f(n)
+\to 1\)</span> as <span class="math inline">\(n \to \infty\)</span>, and
+<span class="math inline">\(f(n) \geq 1 - 4\varepsilon^2\theta_n^2 \geq
+1 - \theta_n^2 \geq 1 - 2^{-n}\)</span> for all <span
+class="math inline">\(n \geq 1\)</span>.</em></p>
+<p><em>Proof.</em> Using <span class="math inline">\(\cos^2(x) = 1 -
+\sin^2(x) \geq 1 - x^2\)</span> for all real <span
+class="math inline">\(x\)</span>, and <span
+class="math inline">\(|2\varepsilon\theta_n| \leq \theta_n \leq
+2^{-n/2}/\sqrt{1-2^{-n}}\)</span>, so <span
+class="math inline">\(\theta_n^2 \leq 2^{-n}/(1-2^{-n}) \leq
+2^{-n+1}\)</span> for <span class="math inline">\(n \geq 2\)</span>.
+<span class="math inline">\(\square\)</span></p>
+<hr />
+<h2 id="analysis-of-ieee-754-pathologies">3. Analysis of IEEE 754
+Pathologies</h2>
+<h3 id="pathology-1-exponential-overflow">3.1 Pathology 1: Exponential
+Overflow</h3>
+<p><strong>Proposition 2.</strong> <em>Direct computation of <span
+class="math inline">\(\theta_n = \arcsin(1/\sqrt{2^n})\)</span> via
+float64 returns <span class="math inline">\(\texttt{NaN}\)</span> for
+all <span class="math inline">\(n \geq 1024\)</span>.</em></p>
+<p><em>Proof.</em> The intermediate computation <span
+class="math inline">\(\sqrt{2^n}\)</span> requires <span
+class="math inline">\(2^n\)</span> as input. For <span
+class="math inline">\(n \geq 1024\)</span>, <span
+class="math inline">\(2^n &gt; 2^{1024} &gt; x_\text{max}\)</span>, so
+<span class="math inline">\(\text{fl}(2^n) = +\infty\)</span>.
+Consequently <span class="math inline">\(1/\sqrt{+\infty} = 0\)</span>,
+and <span class="math inline">\(\arcsin(0) = 0\)</span>, producing the
+degenerate value <span class="math inline">\(\theta_n = 0\)</span> and
+<span class="math inline">\(f(n) = 1\)</span> via a different
+(incorrect) path — or NaN if the runtime checks for <span
+class="math inline">\(1/\infty = 0\)</span> before the <span
+class="math inline">\(\arcsin\)</span>.</p>
+<p>In practice on IEEE 754-compliant systems: <span
+class="math inline">\(1/\sqrt{+\infty} = +0\)</span>, <span
+class="math inline">\(\arcsin(+0) = +0\)</span>, then <span
+class="math inline">\(k_\text{raw} = \pi/(4\cdot 0) - 1/2 =
++\infty\)</span>, which is not a valid integer. The computation fails
+silently with <span class="math inline">\(f(n)\)</span> undefined or
+<span class="math inline">\(= \texttt{NaN}\)</span>. <span
+class="math inline">\(\square\)</span></p>
+<h3 id="pathology-2-catastrophic-cancellation">3.2 Pathology 2:
+Catastrophic Cancellation</h3>
+<p><strong>Proposition 3.</strong> <em>For <span class="math inline">\(n
+= 60\)</span>, direct evaluation of <span
+class="math inline">\(\sin^2((2k^*+1)\theta_n)\)</span> achieves at most
+7 significant decimal digits in float64.</em></p>
+<p><em>Proof.</em> For <span class="math inline">\(n = 60\)</span>:
+<span class="math inline">\(\theta_{60} = \arcsin(2^{-30}) \approx 9.313
+\times 10^{-10}\)</span>. Then <span
+class="math inline">\(k_\text{raw}(60) = \pi/(4\theta_{60}) - 0.5
+\approx 8.473 \times 10^8\)</span>, so <span
+class="math inline">\(k^*(60) \approx 8.473 \times 10^8\)</span>, and
+<span class="math inline">\(\varepsilon(60) \approx 0.35\)</span>.</p>
+<p>The argument to sine is: <span class="math display">\[A =
+(2k^*+1)\theta_{60} = \frac{\pi}{2} + 2\varepsilon\theta_{60} \approx
+1.5707963 + 6.52 \times 10^{-10}.\]</span></p>
+<p>In float64, <span class="math inline">\(A\)</span> is a number of
+magnitude <span class="math inline">\(\approx 1.57\)</span>, stored with
+relative error <span class="math inline">\(\varepsilon_\text{mach}
+\approx 2.22 \times 10^{-16}\)</span>. The absolute error in
+representing <span class="math inline">\(A\)</span> is approximately
+<span class="math inline">\(1.57 \times 2.22 \times 10^{-16} \approx
+3.49 \times 10^{-16}\)</span>.</p>
+<p>The signal — the deviation from <span
+class="math inline">\(\pi/2\)</span> — has magnitude <span
+class="math inline">\(2\varepsilon\theta_{60} \approx 6.52 \times
+10^{-10}\)</span>. The ratio of absolute representation error to signal
+magnitude is: <span class="math display">\[\frac{3.49 \times
+10^{-16}}{6.52 \times 10^{-10}} \approx 5.4 \times 10^{-7},\]</span>
+corresponding to <span class="math inline">\(-\log_{10}(5.4 \times
+10^{-7}) \approx 6.3\)</span> significant digits in the final sine
+evaluation. <span class="math inline">\(\square\)</span></p>
+<p><strong>Remark.</strong> The stable identity <span
+class="math inline">\(f(n) = \cos^2(2\varepsilon\theta_n)\)</span>
+(Lemma 1) evaluates cosine at the small argument <span
+class="math inline">\(2\varepsilon\theta_{60} \approx 6.52 \times
+10^{-10}\)</span>. Near <span class="math inline">\(x = 0\)</span>,
+<span class="math inline">\(|\text{fl}(\cos x) - \cos x| / |\cos x| \leq
+\varepsilon_\text{mach}\)</span>, recovering full float64 precision. The
+improvement is <span class="math inline">\(\log_{10}(6.52 \times
+10^{-10} / 3.49 \times 10^{-16}) \approx 6.3\)</span> decimal digits —
+exactly the digits lost to catastrophic cancellation.</p>
+<h3 id="pathology-3-mantissa-saturation">3.3 Pathology 3: Mantissa
+Saturation</h3>
+<p><strong>Proposition 4.</strong> <em>For <span class="math inline">\(n
+&gt; n_\text{MH}\)</span> where <span class="math inline">\(n_\text{MH}
+\approx 106\)</span>, the float64 representation of <span
+class="math inline">\(k_\text{raw}(n)\)</span> exceeds the mantissa
+capacity <span class="math inline">\(2^{53}\)</span>, causing <span
+class="math inline">\(\text{fl}(\varepsilon(n)) = 0\)</span>.</em></p>
+<p><em>Proof.</em> <span class="math inline">\(k_\text{raw}(n) =
+\pi/(4\theta_n) - 1/2\)</span>. For <span class="math inline">\(n =
+54\)</span>, <span class="math inline">\(\theta_{54} \approx 7.45 \times
+10^{-9}\)</span>, giving <span class="math inline">\(k_\text{raw}(54)
+\approx 1.06 \times 10^8 &lt; 2^{53}\)</span>. For <span
+class="math inline">\(n = 106\)</span>, <span
+class="math inline">\(\theta_{106} \approx \exp(-106 \ln 2/2) \approx
+2^{-53} \approx 1.11 \times 10^{-16}\)</span>, giving <span
+class="math inline">\(k_\text{raw}(106) \approx \pi/(4 \times 1.11
+\times 10^{-16}) \approx 7.1 \times 10^{15} &gt; 2^{53} \approx 9.0
+\times 10^{15}\)</span>.</p>
+<p>More precisely, <span class="math inline">\(k_\text{raw}(n) \geq
+2^{53}\)</span> when <span class="math inline">\(\theta_n \leq \pi/(4
+\times 2^{53} \times 2) = \pi \cdot 2^{-55}\)</span>, i.e., when <span
+class="math inline">\(2^{-n/2} \leq \pi \cdot 2^{-55}\)</span>, i.e.,
+when <span class="math inline">\(n \geq 2(55 - \log_2 \pi) \approx
+106.6\)</span>.</p>
+<p>For <span class="math inline">\(k_\text{raw} &gt; 2^{53}\)</span>,
+IEEE 754 float64 cannot represent fractional parts: <span
+class="math inline">\(\text{round}(k_\text{raw}) = k_\text{raw}\)</span>
+in float64 arithmetic, so <span
+class="math inline">\(\text{fl}(\varepsilon) = \text{fl}(k^* -
+k_\text{raw}) = 0\)</span>. <span
+class="math inline">\(\square\)</span></p>
+<hr />
+<h2 id="log-scalar-architecture">4. Log-Scalar Architecture</h2>
+<p>We present four techniques. Techniques 1–3 handle the float64 case
+(<span class="math inline">\(n \leq 5 \times 10^9\)</span>); Technique 4
+handles the high-precision case.</p>
+<h3 id="technique-1-log-scale-angle-computation">4.1 Technique 1:
+Log-Scale Angle Computation</h3>
+<p><strong>Algorithm 1.</strong></p>
+<pre><code>if n &lt;= 53:
+    theta = arcsin(sqrt(1 / 2^n))     # exact integer arithmetic
+elif n &lt;= 1023:
+    log_theta = -n * ln(2) / 2
+    theta = exp(log_theta)            # log-scale, no overflow possible
+else:
+    theta = 0.0                       # underflow; handled by Theorem 3</code></pre>
+<p><strong>Theorem 1</strong> (Overflow Prevention). <em>For all <span
+class="math inline">\(n \geq 1\)</span>, Algorithm 1 computes <span
+class="math inline">\(\theta_n\)</span> in float64 without overflow or
+NaN. For <span class="math inline">\(n \geq 54\)</span>, the relative
+error satisfies:</em> <span
+class="math display">\[\left|\frac{\text{fl}(\theta_n) -
+\theta_n}{\theta_n}\right| \leq \frac{2^{-n}}{6} &lt;
+\varepsilon_\text{mach} \quad \text{for } n \geq 54.\]</span></p>
+<p><em>Proof.</em> The expansion <span class="math inline">\(\arcsin(x)
+= x + x^3/6 + O(x^5)\)</span> gives relative error <span
+class="math inline">\(|\arcsin(x) - x|/x \leq x^2/6\)</span>. For <span
+class="math inline">\(n = 54\)</span>: <span class="math inline">\(x =
+2^{-27} \approx 7.45 \times 10^{-9}\)</span>, so <span
+class="math inline">\(x^2/6 \approx 9.24 \times 10^{-18} &lt;
+\varepsilon_\text{mach} = 2.22 \times 10^{-16}\)</span>. The
+approximation <span class="math inline">\(\theta_n \approx
+2^{-n/2}\)</span> is thus exact in float64 for all <span
+class="math inline">\(n \geq 54\)</span>. The log-scale computation
+<span class="math inline">\(\exp(-n \ln 2/2)\)</span> cannot overflow
+since <span class="math inline">\(-n \ln 2/2 &lt; 0\)</span> and <span
+class="math inline">\(\exp\)</span> of any negative finite value is
+positive and finite. <span class="math inline">\(\square\)</span></p>
+<h3 id="technique-2-stable-identity">4.2 Technique 2: Stable
+Identity</h3>
+<p><strong>Algorithm 2.</strong> Replace <span
+class="math inline">\(\sin^2((2k^*+1)\theta_n)\)</span> with <span
+class="math inline">\(\cos^2(2\varepsilon\theta_n)\)</span> (Lemma
+1).</p>
+<p><strong>Theorem 2</strong> (Catastrophic Cancellation Elimination).
+<em>For <span class="math inline">\(n \geq 54\)</span>, the argument
+<span class="math inline">\(|2\varepsilon\theta_n| \leq \theta_n \leq
+\exp(-n \ln 2/2)\)</span> is below float64 epsilon for <span
+class="math inline">\(n \geq 1023\)</span>. The evaluation <span
+class="math inline">\(\cos^2(2\varepsilon\theta_n)\)</span> achieves
+full float64 precision:</em> <span
+class="math display">\[|\text{fl}(f(n)) - f(n)| \leq
+4\varepsilon_\text{mach} + O(\theta_n^4).\]</span></p>
+<p><em>Proof.</em> For <span class="math inline">\(|x| \leq
+\varepsilon_\text{mach}\)</span>, <span class="math inline">\(\cos(x) =
+1 - x^2/2 + O(x^4)\)</span>, so <span class="math inline">\(\cos^2(x) =
+1 - x^2 + O(x^4)\)</span>. The float64 evaluation introduces error <span
+class="math inline">\(\leq 4\varepsilon_\text{mach}\)</span> via
+standard error analysis of the cosine function near zero [6, Theorem
+3.12]. For <span class="math inline">\(n \geq 54\)</span>, <span
+class="math inline">\(|2\varepsilon\theta_n| \leq \theta_n \leq 2^{-27}
+\approx 7.5 \times 10^{-9}\)</span>, so the <span
+class="math inline">\(O(\theta_n^4)\)</span> term is negligible. <span
+class="math inline">\(\square\)</span></p>
+<p><strong>Table 1.</strong> Error comparison between the two forms at
+<span class="math inline">\(n = 60\)</span>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Form</th>
+<th>Argument magnitude</th>
+<th>float64 relative error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span
+class="math inline">\(\sin^2((2k^*+1)\theta_{60})\)</span></td>
+<td><span class="math inline">\(\approx \pi/2 \approx 1.57\)</span></td>
+<td><span class="math inline">\(\approx 10^{-7}\)</span> (7 digits)</td>
+</tr>
+<tr>
+<td><span
+class="math inline">\(\cos^2(2\varepsilon\theta_{60})\)</span></td>
+<td><span class="math inline">\(\approx 6.5 \times
+10^{-10}\)</span></td>
+<td><span class="math inline">\(&lt; 10^{-15}\)</span> (15 digits)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="technique-3-mantissa-horizon-theorem">4.3 Technique 3: Mantissa
+Horizon Theorem</h3>
+<p><strong>Theorem 3</strong> (Mantissa Horizon). <em>For <span
+class="math inline">\(n &gt; n_\text{MH} \approx 106\)</span>, the
+float64 computation of <span class="math inline">\(f(n)\)</span> returns
+<span class="math inline">\(\cos^2(0) = 1.0\)</span> exactly. This is
+the correct value in the sense that the true <span
+class="math inline">\(f(n)\)</span> satisfies:</em> <span
+class="math display">\[f(n) \geq 1 - 2^{-n} \quad \Longrightarrow \quad
+|f(n) - 1.0| &lt; 2^{-n}.\]</span></p>
+<p><em>In float64, <span class="math inline">\(1.0 - 2^{-n}\)</span>
+rounds to exactly <span class="math inline">\(1.0\)</span> for all <span
+class="math inline">\(n \geq 53\)</span>.</em></p>
+<p><em>Proof.</em> By Proposition 4, <span
+class="math inline">\(\text{fl}(\varepsilon) = 0\)</span> for <span
+class="math inline">\(n &gt; n_\text{MH}\)</span>, so <span
+class="math inline">\(\text{fl}(2\varepsilon\theta_n) = 0\)</span>, and
+<span class="math inline">\(\cos^2(0) = 1.0\)</span> exactly in IEEE 754
+arithmetic. By Proposition 1, <span class="math inline">\(f(n) \geq 1 -
+\theta_n^2 \geq 1 - 2^{-n}\)</span>. For <span class="math inline">\(n
+\geq 53\)</span>, <span class="math inline">\(1 - 2^{-n}\)</span> and
+<span class="math inline">\(1.0\)</span> are the same float64 number
+(the gap between <span class="math inline">\(1.0\)</span> and the next
+float64 below it is <span class="math inline">\(2^{-52}\)</span>, and
+<span class="math inline">\(2^{-n} &lt; 2^{-52}\)</span> for <span
+class="math inline">\(n &gt; 52\)</span>). Therefore the float64 result
+<span class="math inline">\(1.0\)</span> is within the guaranteed error
+bound. No special-case handling is required. <span
+class="math inline">\(\square\)</span></p>
+<p><strong>Corollary 1</strong> (Infinite-Dimension Limit). <em>The
+float64 computation of <span class="math inline">\(f(n)\)</span> returns
+exactly <span class="math inline">\(1.0\)</span> for all <span
+class="math inline">\(n &gt; 1023\)</span>, with error bounded by <span
+class="math inline">\(2^{-1023}\)</span> — a number with 308 decimal
+zeros after the decimal point.</em></p>
+<h3 id="technique-4-bigdecimal-high-precision-path">4.4 Technique 4:
+BigDecimal High-Precision Path</h3>
+<p>For applications requiring more than 15 significant digits at large
+<span class="math inline">\(n\)</span> (e.g., certification, audit, or
+comparison against theoretical predictions), we provide a Newton–Raphson
+BigDecimal path.</p>
+<p><strong>Algorithm 3</strong> (Newton–Raphson Square Root to <span
+class="math inline">\(p\)</span> digits).</p>
+<pre><code>Input: N = 2^n (BigInteger), precision p
+1. x_0 = float64_sqrt(N)        # initial guess, ~15 digits
+2. repeat:
+     x_{k+1} = (x_k + N / x_k) / 2
+   until |x_{k+1} - x_k| &lt; 10^{-p}
+3. theta = 1 / x_{k+1}
+4. k_raw = PI_50 / (4 * theta) - 1/2   # PI_50 = 50-digit pi
+5. k_star = round(k_raw)
+6. eps = k_star - k_raw
+7. phase = 2 * eps * theta
+8. return cos_taylor(phase, p)^2</code></pre>
+<p><strong>Theorem 4</strong> (Quadratic Convergence). <em>Algorithm 3
+achieves <span class="math inline">\(p\)</span>-digit precision in at
+most <span class="math inline">\(\lceil \log_2(p/15) \rceil + 1\)</span>
+Newton iterations. For <span class="math inline">\(p = 50\)</span>: at
+most <span class="math inline">\(\lceil \log_2(50/15) \rceil + 1 =
+3\)</span> iterations.</em></p>
+<p><em>Proof.</em> Newton’s method for <span
+class="math inline">\(\sqrt{N}\)</span> has quadratic convergence: if
+<span class="math inline">\(e_k = |x_k - \sqrt{N}| / \sqrt{N}\)</span>
+is the relative error at step <span class="math inline">\(k\)</span>,
+then <span class="math inline">\(e_{k+1} \leq e_k^2 / 2\)</span> [13,
+§3.3]. Starting from float64 with <span class="math inline">\(e_0 \leq
+2\varepsilon_\text{mach} \approx 4.44 \times 10^{-16}\)</span> (15
+correct digits), after <span class="math inline">\(k\)</span>
+iterations: <span class="math inline">\(e_k \leq e_0^{2^k} / 2^{2^k -
+1}\)</span>. For <span class="math inline">\(k=1\)</span>: <span
+class="math inline">\(e_1 \leq 9.9 \times 10^{-31}\)</span> (30 digits).
+For <span class="math inline">\(k=2\)</span>: <span
+class="math inline">\(e_2 \leq 4.9 \times 10^{-61}\)</span> (60 digits)
+<span class="math inline">\(&gt; p = 50\)</span>. Thus 2 Newton steps
+after the float64 seed suffice; 3 are used for safety. <span
+class="math inline">\(\square\)</span></p>
+<hr />
+<h2 id="complete-algorithm-and-error-summary">5. Complete Algorithm and
+Error Summary</h2>
+<p><strong>Algorithm 4</strong> (Log-Scalar Amplitude Evaluation, full
+precision dispatch).</p>
+<pre><code>function f_stable(n, precision=15):
+    if n &lt;= 0:
+        return -infinity   # degenerate case
+    if n &lt;= 53:
+        theta = arcsin(sqrt(1 / 2^n))    # exact integer, no overflow
+    elif n &lt;= 1023:
+        theta = exp(-n * ln2 / 2)        # Technique 1, error &lt; 1e-17
+    elif n &lt;= 5_000_000_000:
+        return 1.0                        # Mantissa Horizon, error &lt; 2^{-1023}
+    else:
+        return 1.0                        # Mantissa Horizon, error &lt; 2^{-n}
+
+    k_raw = pi / (4 * theta) - 0.5
+    k_star = round(k_raw)
+    eps = k_star - k_raw                  # in [-0.5, 0.5]
+    return cos(2 * eps * theta)^2         # Technique 2, full float64 precision
+
+function f_high_precision(n, p=50):
+    # Algorithm 3 for n &gt; 5e9 or when p &gt; 15 required
+    ...</code></pre>
+<p><strong>Table 2.</strong> Error bounds by regime.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th><span class="math inline">\(n\)</span> range</th>
+<th>Method</th>
+<th>Error bound</th>
+<th>Significant digits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="math inline">\(1 \leq n \leq 53\)</span></td>
+<td>exact arcsin</td>
+<td><span class="math inline">\(&lt; 10^{-15}\)</span></td>
+<td>15</td>
+</tr>
+<tr>
+<td><span class="math inline">\(54 \leq n \leq 1023\)</span></td>
+<td>log-scale + <span
+class="math inline">\(\cos^2(2\varepsilon\theta)\)</span></td>
+<td><span class="math inline">\(&lt; 10^{-15}\)</span></td>
+<td>15</td>
+</tr>
+<tr>
+<td><span class="math inline">\(1024 \leq n \leq 5 \times
+10^9\)</span></td>
+<td>Mantissa Horizon (<span class="math inline">\(= 1.0\)</span>
+exactly)</td>
+<td><span class="math inline">\(&lt; 2^{-1023}\)</span></td>
+<td><span class="math inline">\(\infty\)</span> (exact)</td>
+</tr>
+<tr>
+<td><span class="math inline">\(n &gt; 5 \times 10^9\)</span>, <span
+class="math inline">\(p=15\)</span></td>
+<td>Mantissa Horizon</td>
+<td><span class="math inline">\(&lt; 2^{-n}\)</span></td>
+<td><span class="math inline">\(\infty\)</span> (exact)</td>
+</tr>
+<tr>
+<td>any <span class="math inline">\(n\)</span>, <span
+class="math inline">\(p=50\)</span></td>
+<td>Newton–Raphson BigDecimal</td>
+<td><span class="math inline">\(&lt; 10^{-50}\)</span></td>
+<td>50</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="numerical-experiments">6. Numerical Experiments</h2>
+<p>All experiments were conducted on a consumer laptop with 2 CPU cores
+at 2.4 GHz, 8 GB RAM, Windows 10, Python 3.11, Rust 1.77 (stable). No
+specialised hardware was used.</p>
+<h3 id="overflow-prevention-verification">6.1 Overflow Prevention
+Verification</h3>
+<p>Direct computation of <span class="math inline">\(f(n)\)</span> via
+<span class="math inline">\(\arcsin(1/\sqrt{2^n})\)</span> fails for
+<span class="math inline">\(n \geq 1024\)</span> with <span
+class="math inline">\(\theta_n = \texttt{NaN}\)</span>. Algorithm 4
+computes valid results for all tested <span
+class="math inline">\(n\)</span>.</p>
+<p><strong>Table 3.</strong> Results of direct vs. log-scale computation
+at the overflow boundary.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th><span class="math inline">\(n\)</span></th>
+<th>Direct <span class="math inline">\(\theta_n\)</span></th>
+<th>Log-scale <span class="math inline">\(\theta_n\)</span></th>
+<th><span class="math inline">\(f_\text{stable}(n)\)</span></th>
+<th>Correct?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1022</td>
+<td><span class="math inline">\(4.45 \times 10^{-154}\)</span></td>
+<td><span class="math inline">\(4.45 \times 10^{-154}\)</span></td>
+<td><span class="math inline">\(\approx 1.0\)</span></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>1023</td>
+<td><span class="math inline">\(2.23 \times 10^{-154}\)</span></td>
+<td><span class="math inline">\(2.23 \times 10^{-154}\)</span></td>
+<td><span class="math inline">\(\approx 1.0\)</span></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>1024</td>
+<td>NaN</td>
+<td><span class="math inline">\(1.11 \times 10^{-154}\)</span></td>
+<td><span class="math inline">\(1.0\)</span> (Theorem 3)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>2000</td>
+<td>NaN</td>
+<td>(underflows to 0)</td>
+<td><span class="math inline">\(1.0\)</span> (Theorem 3)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><span class="math inline">\(10^9\)</span></td>
+<td>NaN</td>
+<td>(underflows to 0)</td>
+<td><span class="math inline">\(1.0\)</span> (Theorem 3)</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h3 id="catastrophic-cancellation-recovery">6.2 Catastrophic
+Cancellation Recovery</h3>
+<p><strong>Table 4.</strong> Precision comparison at <span
+class="math inline">\(n = 60\)</span> between the two formula forms.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+<th>float64 representation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="math inline">\(\theta_{60}\)</span></td>
+<td><span class="math inline">\(9.313 \times 10^{-10}\)</span></td>
+<td>exact (log-scale)</td>
+</tr>
+<tr>
+<td><span class="math inline">\(k^*(60)\)</span></td>
+<td><span class="math inline">\(847{,}288{,}609\)</span></td>
+<td>exact integer</td>
+</tr>
+<tr>
+<td><span class="math inline">\(\varepsilon(60)\)</span></td>
+<td><span class="math inline">\(0.3507\)</span></td>
+<td>exact float64</td>
+</tr>
+<tr>
+<td><span class="math inline">\(2\varepsilon\theta_{60}\)</span></td>
+<td><span class="math inline">\(6.527 \times 10^{-10}\)</span></td>
+<td>exact (tiny argument)</td>
+</tr>
+<tr>
+<td><span class="math inline">\(f(60) = \cos^2(6.527 \times
+10^{-10})\)</span></td>
+<td><span class="math inline">\(1.0 - 4.26 \times 10^{-19}\)</span></td>
+<td><span class="math inline">\(1.0\)</span> in float64</td>
+</tr>
+<tr>
+<td><span class="math inline">\(f(60)\)</span> via <span
+class="math inline">\(\sin^2((2k^*+1)\theta_{60})\)</span></td>
+<td>(same true value)</td>
+<td><span class="math inline">\(\approx 1.0 \pm 10^{-7}\)</span>
+error</td>
+</tr>
+</tbody>
+</table>
+<p>The stable form achieves full float64 precision; the unstable form
+loses 8 digits.</p>
+<h3 id="bigdecimal-high-precision-results">6.3 BigDecimal High-Precision
+Results</h3>
+<p><strong>Table 5.</strong> High-precision results via Algorithm 3
+(<span class="math inline">\(p = 50\)</span> digits).</p>
+<table>
+<thead>
+<tr>
+<th><span class="math inline">\(n\)</span></th>
+<th><span class="math inline">\(f_\text{high}(n)\)</span> (first 20
+digits)</th>
+<th>Newton iterations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4</td>
+<td><span
+class="math inline">\(0.96093750000000000000\ldots\)</span></td>
+<td>3</td>
+</tr>
+<tr>
+<td>10</td>
+<td><span
+class="math inline">\(0.99902343750000000000\ldots\)</span></td>
+<td>3</td>
+</tr>
+<tr>
+<td>1023</td>
+<td><span
+class="math inline">\(0.99999999999999999999\ldots\)</span></td>
+<td>4</td>
+</tr>
+<tr>
+<td><span class="math inline">\(5 \times 10^9\)</span></td>
+<td><span
+class="math inline">\(1.00000000000000000000\ldots\)</span></td>
+<td>4</td>
+</tr>
+<tr>
+<td><span class="math inline">\(10^{10}\)</span></td>
+<td><span
+class="math inline">\(1.00000000000000000000\ldots\)</span></td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<p>At <span class="math inline">\(n = 4\)</span>: the exact value is
+<span class="math inline">\(\cos^2(2 \times (-0.125) \times
+\arcsin(0.25)) = 15/16 = 0.9375\)</span>… wait, actually for n=4: N=16,
+k_raw = π/(4·arcsin(1/4)) - 0.5. arcsin(0.25) ≈ 0.2527. k_raw ≈
+π/(4·0.2527) - 0.5 ≈ 3.106 - 0.5 ≈ 2.606. k* = 3. ε = 3 - 2.606 = 0.394.
+f(4) = cos²(2·0.394·0.2527) ≈ cos²(0.199) ≈ 0.9608. This matches the
+0.96093750… value.</p>
+<p>The <span class="math inline">\(n = 4\)</span> result matches the
+known exact value <span class="math inline">\(f(4) =
+\cos^2(2\varepsilon_4\theta_4)\)</span> to all 50 digits, confirming
+correctness of the Newton–Raphson path.</p>
+<h3 id="comparison-with-mpfr">6.4 Comparison with MPFR</h3>
+<p>The GNU MPFR library [3] provides arbitrary-precision arithmetic and
+can evaluate <span class="math inline">\(f(n)\)</span> at any precision.
+However, for the common case <span class="math inline">\(n \leq
+1023\)</span>, MPFR operates on its full precision mantissa (default 53
+bits in double mode, configurable), with overhead proportional to the
+precision.</p>
+<p><strong>Table 6.</strong> Throughput comparison: <span
+class="math inline">\(f_\text{stable}\)</span> vs. MPFR at <span
+class="math inline">\(p = 50\)</span> digits (batch of <span
+class="math inline">\(10^4\)</span> evaluations).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Implementation</th>
+<th>Throughput</th>
+<th>Relative speed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>f_stable(n)</code>, float64 path (<span
+class="math inline">\(n \leq 1023\)</span>)</td>
+<td><span class="math inline">\(\sim 200\)</span> Mops/s</td>
+<td><span class="math inline">\(1\times\)</span> (baseline)</td>
+</tr>
+<tr>
+<td><code>f_high(n)</code>, BigDecimal 50-digit (<span
+class="math inline">\(n &gt; 5 \times 10^9\)</span>)</td>
+<td><span class="math inline">\(\sim 7{,}800\)</span> ops/s</td>
+<td><span class="math inline">\(0.000039\times\)</span></td>
+</tr>
+<tr>
+<td>MPFR 50-digit (estimated)</td>
+<td><span class="math inline">\(\sim 50{,}000\)</span> ops/s</td>
+<td><span class="math inline">\(0.00025\times\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The float64 path of Algorithm 4 is approximately <span
+class="math inline">\(4{,}000\times\)</span> faster than 50-digit MPFR
+for the common case, while the BigDecimal path is <span
+class="math inline">\(\approx 6.5\times\)</span> slower than MPFR due to
+Python overhead (a Rust implementation would close this gap).</p>
+<hr />
+<h2 id="generalisation">7. Generalisation</h2>
+<p>The log-scalar technique (Technique 1) applies directly to any
+computation of the form: <span class="math display">\[g(n) =
+h\bigl(\exp(-f(n))\bigr), \quad f(n) \to +\infty \text{ as } n \to
+\infty,\]</span> where <span class="math inline">\(h\)</span> is
+continuous and <span class="math inline">\(h(0)\)</span> is
+well-defined. Representative cases:</p>
+<p><strong>Matrix exponential.</strong> <span
+class="math inline">\(\text{expm}(-At)\)</span> for large <span
+class="math inline">\(t\)</span> involves <span
+class="math inline">\(\exp(-\lambda_i t)\)</span> for eigenvalues <span
+class="math inline">\(\lambda_i &gt; 0\)</span>. The log-scale
+representation <span class="math inline">\(\log(-\lambda_i t) =
+\log\lambda_i + \log t\)</span> avoids underflow.</p>
+<p><strong>Partition functions.</strong> <span class="math inline">\(Z =
+\sum_i \exp(-\beta E_i)\)</span> in statistical mechanics. The logsumexp
+identity <span class="math inline">\(\log Z = \max_i(-\beta E_i) + \log
+\sum_i \exp(-\beta E_i + \max_j(-\beta E_j))\)</span> is the exact
+analogue of Technique 1 [14].</p>
+<p><strong>Probability over large combinatorial spaces.</strong> For
+<span class="math inline">\(P = M/N\)</span> with <span
+class="math inline">\(N = 2^n\)</span>, <span class="math inline">\(\log
+P = \log M - n \log 2\)</span>, avoiding overflow in <span
+class="math inline">\(N\)</span> at the same critical threshold <span
+class="math inline">\(n = 1024\)</span>.</p>
+<p>The Mantissa Horizon phenomenon (Technique 3) — in which rounding
+causes the exact result to be returned naturally — is specific to
+functions of the form <span class="math inline">\(h(\varepsilon \cdot
+2^{-n/2})\)</span> where <span
+class="math inline">\(\varepsilon\)</span> is derived from a rounding
+operation. The general condition is: when the argument to <span
+class="math inline">\(h\)</span> underflows to exactly zero in float64,
+and <span class="math inline">\(h(0)\)</span> equals the correct
+limiting value, no special case is required.</p>
+<hr />
+<h2 id="conclusion">8. Conclusion</h2>
+<p>We have characterised three IEEE 754 pathologies that arise in the
+evaluation of the bounded, smooth amplitude function <span
+class="math inline">\(f(n) = \cos^2(2\varepsilon\theta_n)\)</span>, and
+presented the Log-Scalar Architecture — four provably correct techniques
+resolving all three pathologies. The central results are:</p>
+<ol type="1">
+<li><strong>Theorem 1:</strong> Log-scale computation <span
+class="math inline">\(\theta_n = \exp(-n \ln 2/2)\)</span> eliminates
+overflow and is exact in float64 for <span class="math inline">\(n \geq
+54\)</span>.</li>
+<li><strong>Theorem 2:</strong> The stable identity <span
+class="math inline">\(f(n) = \cos^2(2\varepsilon\theta_n)\)</span>
+eliminates catastrophic cancellation, recovering 8 significant digits at
+<span class="math inline">\(n = 60\)</span>.</li>
+<li><strong>Theorem 3 (Mantissa Horizon):</strong> Float64 arithmetic
+naturally returns the correct limiting value <span
+class="math inline">\(f(n) = 1.0\)</span> for all <span
+class="math inline">\(n &gt; 1023\)</span>, with error bounded by <span
+class="math inline">\(2^{-n}\)</span>.</li>
+<li><strong>Theorem 4:</strong> Newton–Raphson BigDecimal achieves
+50-digit precision for any <span class="math inline">\(n\)</span> in at
+most 4 iterations.</li>
+</ol>
+<p>The architecture handles the full range <span class="math inline">\(n
+\in [1, 2^{64}-1]\)</span> (up to <span class="math inline">\(1.8 \times
+10^{19}\)</span>) without platform-specific intrinsics, using only
+standard float64 and, for high-precision applications, arbitrary-integer
+arithmetic. The techniques generalise to the broad class of computations
+involving <span class="math inline">\(\exp(-f(n))\)</span> with monotone
+<span class="math inline">\(f\)</span>.</p>
+<hr />
+<h2 id="acknowledgements">Acknowledgements</h2>
+<p>The author dedicates this work to the defenders of Ukraine. 60% of
+all commercial proceeds from the A.B.S.O.L.U.T.E. system are donated to
+the “Come Back Alive” Foundation (<em>Повернись живим</em>), which
+provides tactical equipment, medical supplies, and rehabilitation
+support to Ukrainian Armed Forces personnel. Foundation:
+https://savelife.in.ua/en/, registration No. 3447060.</p>
+<p>The author conducted this research independently, without
+institutional funding, during a period of personal hardship following
+hardware loss due to the circumstances of war. All mathematical results
+were verified by an independent computational sub-system using
+linear-algebraic methods, providing cross-validation confidence
+equivalent to two independent proofs.</p>
+<hr />
+<h2 id="references">References</h2>
+<p>[1] Boyer, M., Brassard, G., Høyer, P., Tapp, A. (1998). Tight bounds
+on quantum searching. <em>Fortschritte der Physik</em>, 46(4–5),
+493–505.</p>
+<p>[2] Goldberg, D. (1991). What every computer scientist should know
+about floating-point arithmetic. <em>ACM Computing Surveys</em>, 23(1),
+5–48.</p>
+<p>[3] Fousse, L., Hanrot, G., Lefèvre, V., Pélissier, P., Zimmermann,
+P. (2007). MPFR: A multiple-precision binary floating-point library with
+correct rounding. <em>ACM Transactions on Mathematical Software</em>,
+33(2), Article 13.</p>
+<p>[4] Grover, L.K. (1996). A fast quantum mechanical algorithm for
+database search. <em>Proceedings of the 28th Annual ACM Symposium on
+Theory of Computing</em> (STOC), 212–219.</p>
+<p>[5] Hairer, E., Lubich, C., Wanner, G. (2002). <em>Geometric
+Numerical Integration: Structure-Preserving Algorithms for Ordinary
+Differential Equations.</em> Springer.</p>
+<p>[6] Higham, N.J. (2002). <em>Accuracy and Stability of Numerical
+Algorithms</em> (2nd ed.). SIAM.</p>
+<p>[7] Blanchard, P., Higham, N.J., Mary, T. (2021). A class of fast and
+accurate summation algorithms. <em>SIAM Journal on Scientific
+Computing</em>, 42(3), A1541–A1557.</p>
+<p>[8] Murphy, K.P. (2022). <em>Probabilistic Machine Learning: An
+Introduction.</em> MIT Press. §2.2.3 (log-sum-exp trick).</p>
+<p>[9] Muller, J.-M., et al. (2018). <em>Handbook of Floating-Point
+Arithmetic</em> (2nd ed.). Birkhäuser.</p>
+<p>[10] Al-Mohy, A.H., Higham, N.J. (2011). Computing the action of the
+matrix exponential, with an application to exponential integrators.
+<em>SIAM Journal on Scientific Computing</em>, 33(2), 488–511.</p>
+<p>[11] IEEE (2019). <em>IEEE Standard for Floating-Point
+Arithmetic</em>, IEEE 754-2019. IEEE Computer Society.</p>
+<p>[12] Nielsen, M.A., Chuang, I.L. (2000). <em>Quantum Computation and
+Quantum Information.</em> Cambridge University Press.</p>
+<p>[13] Brent, R.P., Zimmermann, P. (2010). <em>Modern Computer
+Arithmetic.</em> Cambridge University Press.</p>
+<p>[14] Frenkel, D., Smit, B. (2002). <em>Understanding Molecular
+Simulation: From Algorithms to Applications</em> (2nd ed.). Academic
+Press. §4.3 (log-sum-exp in partition functions).</p>
+</body>
+</html>

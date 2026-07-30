@@ -1,0 +1,87 @@
+# A.B.S.O.L.U.T.E. Production Dockerfile
+# Multi-stage build for security and optimization
+# Author: Chief Architect (for Inventor Mironov Mykhailo Viktorovych)
+
+# ============================================
+# STAGE 1: Build dependencies
+# ============================================
+FROM python:3.11-slim-bookworm AS builder
+
+WORKDIR /build
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# ============================================
+# STAGE 2: Production image
+# ============================================
+FROM python:3.11-slim-bookworm
+
+# Metadata
+LABEL maintainer="Chief Architect <architect@absolute-quantum.com>"
+LABEL description="A.B.S.O.L.U.T.E. Quantum Computing Platform"
+LABEL version="1.0.0"
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONIOENCODING=utf-8 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+# Install runtime dependencies only
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security
+RUN groupadd --gid 1000 absolute && \
+    useradd --uid 1000 --gid absolute --shell /bin/bash --create-home absolute
+
+# Set working directory
+WORKDIR /app
+
+# Copy Python dependencies from builder
+COPY --from=builder /install /usr/local
+
+# Copy application code
+COPY --chown=absolute:absolute . .
+
+# Create necessary directories
+RUN mkdir -p /app/data /app/logs && \
+    chown -R absolute:absolute /app
+
+# Switch to non-root user
+USER absolute
+
+# Expose ports
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Start application
+# gunicorn --preload: imports api.gateway in the master process BEFORE forking workers.
+# The WASM engine singleton is initialized once, then copy-on-write shared across
+# all 4 workers — saves ~300-400MB RAM vs independent per-worker initialization.
+# UvicornWorker provides full asyncio support inside each gunicorn worker.
+CMD ["gunicorn", "api.gateway:app", \
+     "--workers", "4", \
+     "--worker-class", "uvicorn.workers.UvicornWorker", \
+     "--preload", \
+     "--bind", "0.0.0.0:8000", \
+     "--access-logfile", "-", \
+     "--error-logfile", "-", \
+     "--timeout", "120"]

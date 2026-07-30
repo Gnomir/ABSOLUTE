@@ -1,0 +1,713 @@
+========================================================================================================================
+A.B.S.O.L.U.T.E. COMPLETE DIRECTORY-BY-DIRECTORY ANALYSIS
+Every directory examined - no omissions
+========================================================================================================================
+
+========================================================================================================================
+DIRECTORY 1/41: 13.04-20.04/
+========================================================================================================================
+
+Directory: 13.04-20.04/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 2/41: A.B.S.O.L.U.T.E/
+========================================================================================================================
+
+Directory: A.B.S.O.L.U.T.E/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 3/41: __pycache__/
+========================================================================================================================
+
+Directory: __pycache__/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 4/41: alembic/
+========================================================================================================================
+
+Directory: alembic/
+Total Source Files: 16
+Total Lines of Code: 1,493
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+alembic\versions                                                                 |     15 |      1,372
+alembic/                                                                         |      1 |        121
+
+
+========================================================================================================================
+DIRECTORY 5/41: api/
+========================================================================================================================
+
+Directory: api/
+Total Source Files: 79
+Total Lines of Code: 37,766
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+api\routes                                                                       |     48 |     26,893
+api\middleware                                                                   |     13 |      3,473
+api\db                                                                           |      5 |      2,951
+api\utils                                                                        |      6 |      2,329
+api/                                                                             |      3 |      1,568
+api\auth                                                                         |      2 |        431
+api\db\models                                                                    |      1 |         61
+api\models                                                                       |      1 |         60
+
+
+========================================================================================================================
+DIRECTORY 6/41: backups/
+========================================================================================================================
+
+Directory: backups/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 7/41: benchmarks/
+========================================================================================================================
+
+Directory: benchmarks/
+Total Source Files: 6
+Total Lines of Code: 1,653
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+benchmarks/                                                                      |      6 |      1,653
+
+
+========================================================================================================================
+DIRECTORY 8/41: business/
+========================================================================================================================
+
+Directory: business/
+Total Source Files: 4
+Total Lines of Code: 1,240
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+business/                                                                        |      4 |      1,240
+
+
+========================================================================================================================
+DIRECTORY 9/41: config/
+========================================================================================================================
+
+Directory: config/
+Total Source Files: 4
+Total Lines of Code: 333
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+config/                                                                          |      4 |        333
+
+
+========================================================================================================================
+DIRECTORY 10/41: core/
+========================================================================================================================
+
+Directory: core/
+Total Source Files: 71
+Total Lines of Code: 19,008
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+core/                                                                            |     31 |     10,648
+core\native_extension                                                            |     10 |      1,605
+core\omega_core_src                                                              |      2 |      1,296
+core\native_extension\src                                                        |      1 |      1,191
+core\omega_core_src\src                                                          |      1 |      1,124
+core\benchmark                                                                   |      7 |      1,004
+core\omni_compiler                                                               |      4 |        873
+core\benchmark\src                                                               |      6 |        766
+core\benchmark\tests                                                             |      1 |        238
+core\omega_core_src\benches                                                      |      1 |        172
+core\native_extension\target                                                     |      7 |         91
+core\benchmark\target                                                            |      0 |          0
+core\build                                                                       |      0 |          0
+core\build\lib.win-amd64-cpython-311                                             |      0 |          0
+core\build\temp.win-amd64-cpython-311                                            |      0 |          0
+core\native_extension\cli                                                        |      0 |          0
+core\omega_core_src\target                                                       |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 11/41: data/
+========================================================================================================================
+
+Directory: data/
+Total Source Files: 1
+Total Lines of Code: 76
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+data/                                                                            |      1 |         76
+data\test_backups                                                                |      0 |          0
+data\test_backups\daily                                                          |      0 |          0
+data\test_backups\hourly                                                         |      0 |          0
+data\test_backups\monthly                                                        |      0 |          0
+data\test_backups\weekly                                                         |      0 |          0
+data\test_backups_compress                                                       |      0 |          0
+data\test_backups_compress\daily                                                 |      0 |          0
+data\test_backups_compress\hourly                                                |      0 |          0
+data\test_backups_compress\monthly                                               |      0 |          0
+data\test_backups_compress\weekly                                                |      0 |          0
+data\test_backups_history                                                        |      0 |          0
+data\test_backups_history\daily                                                  |      0 |          0
+data\test_backups_history\hourly                                                 |      0 |          0
+data\test_backups_history\monthly                                                |      0 |          0
+data\test_backups_history\weekly                                                 |      0 |          0
+data\test_backups_restore                                                        |      0 |          0
+data\test_backups_restore\daily                                                  |      0 |          0
+data\test_backups_restore\hourly                                                 |      0 |          0
+data\test_backups_restore\monthly                                                |      0 |          0
+data\test_backups_restore\weekly                                                 |      0 |          0
+data\test_backups_sched                                                          |      0 |          0
+data\test_backups_sched\daily                                                    |      0 |          0
+data\test_backups_sched\hourly                                                   |      0 |          0
+data\test_backups_sched\monthly                                                  |      0 |          0
+data\test_backups_sched\weekly                                                   |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 12/41: demonstration/
+========================================================================================================================
+
+Directory: demonstration/
+Total Source Files: 1
+Total Lines of Code: 178
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+demonstration/                                                                   |      1 |        178
+
+
+========================================================================================================================
+DIRECTORY 13/41: docs/
+========================================================================================================================
+
+Directory: docs/
+Total Source Files: 0
+Total Lines of Code: 0
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+docs\archive                                                                     |      0 |          0
+docs\for-admin                                                                   |      0 |          0
+docs\for-clients                                                                 |      0 |          0
+docs\for-clients\vscode-extension                                                |      0 |          0
+docs\for-inventor                                                                |      0 |          0
+docs\repowiki                                                                    |      0 |          0
+docs\repowiki\en                                                                 |      0 |          0
+docs\roadmaps                                                                    |      0 |          0
+docs\strategic                                                                   |      0 |          0
+docs\technical                                                                   |      0 |          0
+docs\whitepapers                                                                 |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 14/41: engines/
+========================================================================================================================
+
+Directory: engines/
+Total Source Files: 11
+Total Lines of Code: 7,635
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+engines/                                                                         |     11 |      7,635
+
+
+========================================================================================================================
+DIRECTORY 15/41: examples/
+========================================================================================================================
+
+Directory: examples/
+Total Source Files: 2
+Total Lines of Code: 768
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+examples/                                                                        |      2 |        768
+
+
+========================================================================================================================
+DIRECTORY 16/41: experiments/
+========================================================================================================================
+
+Directory: experiments/
+Total Source Files: 3
+Total Lines of Code: 562
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+experiments/                                                                     |      3 |        562
+
+
+========================================================================================================================
+DIRECTORY 17/41: firmware/
+========================================================================================================================
+
+Directory: firmware/
+Total Source Files: 0
+Total Lines of Code: 0
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+firmware\stm32h743                                                               |      0 |          0
+firmware\stm32h743\build                                                         |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 18/41: holomisha/
+========================================================================================================================
+
+Directory: holomisha/
+Total Source Files: 747
+Total Lines of Code: 305,518
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+holomisha\server                                                                 |    157 |     68,635
+holomisha\server\legacy_src                                                      |    107 |     47,794
+holomisha\realityforge                                                           |     12 |     44,032
+holomisha\realityforge\target                                                    |      5 |     41,142
+holomisha\skills                                                                 |    100 |     21,468
+holomisha\server\core                                                            |     26 |     16,202
+holomisha\skills\holomisha-generator                                             |     65 |     11,562
+holomisha/                                                                       |     52 |      7,473
+holomisha\client                                                                 |     34 |      4,294
+holomisha\client\web                                                             |     34 |      4,294
+holomisha\nova_proof_protected                                                   |     15 |      3,232
+holomisha\nova_proof_protected\src                                               |     14 |      3,168
+holomisha\skills\hardware_integrity_guardian                                     |      9 |      3,020
+holomisha\realityforge\src                                                       |      7 |      2,890
+holomisha\website                                                                |      7 |      2,751
+holomisha\holomisha_psi_rust                                                     |      9 |      2,060
+holomisha\website\public                                                         |      3 |      1,937
+holomisha\server\utils                                                           |      7 |      1,752
+holomisha\skills\linear_mathematics_language                                     |      7 |      1,587
+holomisha\skills\holomisha_oracle_enhanced                                       |      6 |      1,506
+holomisha\skills\agent_security_enhancement                                      |      3 |      1,221
+holomisha\holomisha_psi_rust\tests                                               |      3 |      1,203
+holomisha\linear_math_lib                                                        |      7 |      1,147
+holomisha\server\api                                                             |      6 |      1,110
+holomisha\skills\code_fix_refactor                                               |      2 |        996
+holomisha\vscode-extension                                                       |      1 |        895
+holomisha\vscode-extension\src                                                   |      1 |        895
+holomisha\holomisha_psi_rust\src                                                 |      6 |        857
+holomisha\tests                                                                  |     15 |        836
+holomisha\cli                                                                    |      3 |        831
+holomisha\consolidated_interface                                                 |      2 |        713
+holomisha\cli_utils                                                              |      4 |        688
+holomisha\skills\hardening                                                       |      1 |        623
+holomisha\skills\tech_debt_scanner                                               |      1 |        510
+holomisha\server\tests                                                           |      2 |        470
+holomisha\scripts                                                                |      1 |        353
+holomisha\scripts\utility                                                        |      1 |        353
+holomisha\server\cli                                                             |      2 |        343
+holomisha\skills\linear_mathematics_auto_apply                                   |      3 |        224
+holomisha\server\models                                                          |      1 |        115
+holomisha\skills\holomisha-auditor                                               |      1 |        113
+holomisha\skills\holomisha-architect                                             |      2 |        106
+holomisha\utils                                                                  |      1 |         53
+holomisha\website\admin-panel                                                    |      1 |         45
+holomisha\website\src                                                            |      1 |         19
+holomisha\audit_results                                                          |      0 |          0
+holomisha\config                                                                 |      0 |          0
+holomisha\database                                                               |      0 |          0
+holomisha\docs                                                                   |      0 |          0
+holomisha\docs\deployment                                                        |      0 |          0
+holomisha\docs\realityforge                                                      |      0 |          0
+holomisha\docs\technical_docs                                                    |      0 |          0
+holomisha\holomisha_psi_rust\target                                              |      0 |          0
+holomisha\init-scripts                                                           |      0 |          0
+holomisha\k8s                                                                    |      0 |          0
+holomisha\legal                                                                  |      0 |          0
+holomisha\metadata                                                               |      0 |          0
+holomisha\realityforge\docs                                                      |      0 |          0
+holomisha\scripts\build                                                          |      0 |          0
+holomisha\scripts\deploy                                                         |      0 |          0
+holomisha\server\docs                                                            |      0 |          0
+holomisha\static                                                                 |      0 |          0
+holomisha\static\templates                                                       |      0 |          0
+holomisha\tech-stack-analysis                                                    |      0 |          0
+holomisha\unified-website                                                        |      0 |          0
+holomisha\unified-website\packages                                               |      0 |          0
+holomisha\vscode-extension\media                                                 |      0 |          0
+holomisha\website\professional_development                                       |      0 |          0
+holomisha\▓╤╥╚═╚                                                                 |      0 |          0
+holomisha\▓╤╥╚═╚\─╬╩╙╠┼═╥└╓▓▀_▓╤╥╚═╚                                             |      0 |          0
+holomisha\▓╤╥╚═╚\╥┼╤╥_▓╤╥╚═╚                                                     |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 19/41: img/
+========================================================================================================================
+
+Directory: img/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 20/41: kernel/
+========================================================================================================================
+
+Directory: kernel/
+Total Source Files: 13
+Total Lines of Code: 4,752
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+kernel/                                                                          |     13 |      4,752
+kernel\tests                                                                     |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 21/41: lancedb_ai_school/
+========================================================================================================================
+
+Directory: lancedb_ai_school/
+Total Source Files: 0
+Total Lines of Code: 0
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+lancedb_ai_school\quantum_states.lance                                           |      0 |          0
+lancedb_ai_school\quantum_states.lance\_transactions                             |      0 |          0
+lancedb_ai_school\quantum_states.lance\_versions                                 |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 22/41: license_server/
+========================================================================================================================
+
+Directory: license_server/
+Total Source Files: 25
+Total Lines of Code: 10,599
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+license_server/                                                                  |     18 |      8,284
+license_server\routes                                                            |      4 |      1,075
+license_server\db_adapters                                                       |      1 |        650
+license_server\security                                                          |      1 |        369
+license_server\middleware                                                        |      1 |        221
+license_server\docs                                                              |      0 |          0
+license_server\tests                                                             |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 23/41: linear_math_lib/
+========================================================================================================================
+
+Directory: linear_math_lib/
+Total Source Files: 2
+Total Lines of Code: 20
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+linear_math_lib/                                                                 |      2 |         20
+
+
+========================================================================================================================
+DIRECTORY 24/41: logs/
+========================================================================================================================
+
+Directory: logs/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 25/41: monitoring/
+========================================================================================================================
+
+Directory: monitoring/
+Total Source Files: 0
+Total Lines of Code: 0
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+monitoring\grafana                                                               |      0 |          0
+monitoring\grafana\dashboards                                                    |      0 |          0
+monitoring\grafana\datasources                                                   |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 26/41: nginx/
+========================================================================================================================
+
+Directory: nginx/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 27/41: omega_core_native/
+========================================================================================================================
+
+Directory: omega_core_native/
+Total Source Files: 1
+Total Lines of Code: 18
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+omega_core_native/                                                               |      1 |         18
+
+
+========================================================================================================================
+DIRECTORY 28/41: reports/
+========================================================================================================================
+
+Directory: reports/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 29/41: scripts/
+========================================================================================================================
+
+Directory: scripts/
+Total Source Files: 22
+Total Lines of Code: 5,624
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+scripts/                                                                         |     22 |      5,624
+
+
+========================================================================================================================
+DIRECTORY 30/41: sdk/
+========================================================================================================================
+
+Directory: sdk/
+Total Source Files: 5
+Total Lines of Code: 719
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+sdk\quantum_irrelevance                                                          |      5 |        719
+
+
+========================================================================================================================
+DIRECTORY 31/41: sdk-js/
+========================================================================================================================
+
+Directory: sdk-js/
+Total Source Files: 8
+Total Lines of Code: 1,256
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+sdk-js\src                                                                       |      7 |        997
+sdk-js\tests                                                                     |      1 |        259
+
+
+========================================================================================================================
+DIRECTORY 32/41: sdk-python/
+========================================================================================================================
+
+Directory: sdk-python/
+Total Source Files: 9
+Total Lines of Code: 1,530
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+sdk-python\absolute_sdk                                                          |      8 |      1,530
+sdk-python\tests                                                                 |      1 |          0
+
+
+========================================================================================================================
+DIRECTORY 33/41: telegram_bot/
+========================================================================================================================
+
+Directory: telegram_bot/
+Total Source Files: 1
+Total Lines of Code: 701
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+telegram_bot/                                                                    |      1 |        701
+
+
+========================================================================================================================
+DIRECTORY 34/41: test/
+========================================================================================================================
+
+Directory: test/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 35/41: test_ai_school/
+========================================================================================================================
+
+Directory: test_ai_school/
+Total Source Files: 0
+Total Lines of Code: 0
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+test_ai_school\quantum_states.lance                                              |      0 |          0
+test_ai_school\quantum_states.lance\_transactions                                |      0 |          0
+test_ai_school\quantum_states.lance\_versions                                    |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 36/41: test_benchmarks/
+========================================================================================================================
+
+Directory: test_benchmarks/
+Total Source Files: 0
+Total Lines of Code: 0
+
+
+
+========================================================================================================================
+DIRECTORY 37/41: tests/
+========================================================================================================================
+
+Directory: tests/
+Total Source Files: 14
+Total Lines of Code: 1,697
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+tests\security                                                                   |      1 |        579
+tests\load                                                                       |      1 |        444
+tests/                                                                           |      5 |        329
+tests\performance                                                                |      2 |        243
+tests\integration                                                                |      2 |         74
+tests\unit                                                                       |      2 |         27
+tests\migrated                                                                   |      1 |          1
+tests\audit                                                                      |      0 |          0
+tests\failing_tests_research                                                     |      0 |          0
+tests\validation                                                                 |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 38/41: up-cli/
+========================================================================================================================
+
+Directory: up-cli/
+Total Source Files: 42
+Total Lines of Code: 7,820
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+up-cli\src                                                                       |     21 |      3,547
+up-cli\src\aqpu_refdesign                                                        |      6 |      1,141
+up-cli\aqpu_kernel                                                               |      1 |        637
+up-cli\aqpu_kernel\src                                                           |      1 |        637
+up-cli\src\spi_ring                                                              |      2 |        607
+up-cli\src\omni_compiler                                                         |      5 |        589
+up-cli\src\verifier                                                              |      2 |        278
+up-cli\src\chip_profiler                                                         |      2 |        202
+up-cli\src\flash_engine                                                          |      2 |        182
+up-cli\aqpu_kernel\target                                                        |      0 |          0
+up-cli\chip_profiles                                                             |      0 |          0
+up-cli\docs                                                                      |      0 |          0
+up-cli\src\backends                                                              |      0 |          0
+up-cli\src\flash                                                                 |      0 |          0
+up-cli\tests                                                                     |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 39/41: utils/
+========================================================================================================================
+
+Directory: utils/
+Total Source Files: 5
+Total Lines of Code: 1,022
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+utils/                                                                           |      5 |      1,022
+
+
+========================================================================================================================
+DIRECTORY 40/41: vscode-extension/
+========================================================================================================================
+
+Directory: vscode-extension/
+Total Source Files: 2
+Total Lines of Code: 1,588
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+vscode-extension\src                                                             |      1 |        901
+vscode-extension\out                                                             |      1 |        687
+vscode-extension\docs                                                            |      0 |          0
+vscode-extension\images                                                          |      0 |          0
+vscode-extension\snippets                                                        |      0 |          0
+
+
+========================================================================================================================
+DIRECTORY 41/41: web-platform/
+========================================================================================================================
+
+Directory: web-platform/
+Total Source Files: 212
+Total Lines of Code: 76,471
+
+Subdirectory/Component                                                           |  Files |      Lines
+----------------------------------------------------------------------------------------------------
+web-platform\app                                                                 |     82 |     33,822
+web-platform\app\(dashboard)                                                     |     37 |     20,349
+web-platform\app\_dashboard-backup                                               |     32 |     11,984
+web-platform\tests                                                               |      7 |      2,073
+web-platform\tests\unit                                                          |      6 |      1,690
+web-platform\components                                                          |      9 |      1,502
+web-platform\lib                                                                 |      9 |      1,069
+web-platform\components\module                                                   |      5 |      1,027
+web-platform\app\(auth)                                                          |      5 |        490
+web-platform\app\api                                                             |      3 |        427
+web-platform\lib\services                                                        |      4 |        418
+web-platform\tests\e2e                                                           |      1 |        383
+web-platform\hooks                                                               |      2 |        352
+web-platform\lib\types                                                           |      1 |        212
+web-platform/                                                                    |      4 |        207
+web-platform\lib\context                                                         |      1 |        161
+web-platform\app\auth                                                            |      1 |        118
+web-platform\lib\api                                                             |      1 |        107
+web-platform\lib\validation                                                      |      1 |         50
+web-platform\app\access-denied                                                   |      1 |         30
+web-platform\docs                                                                |      0 |          0
+web-platform\monitoring                                                          |      0 |          0
+web-platform\public                                                              |      0 |          0
+
+
+========================================================================================================================
+GRAND TOTAL - ALL DIRECTORIES
+========================================================================================================================
+
+Total Directories Analyzed: 41
+Total Source Files: 1,306
+Total Lines of Code: 490,047
+
+This analysis covers EVERY directory in the A.B.S.O.L.U.T.E. system.
+No omissions, no skips - complete empirical examination.
+

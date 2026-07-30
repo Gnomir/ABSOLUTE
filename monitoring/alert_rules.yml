@@ -1,0 +1,356 @@
+# A.B.S.O.L.U.T.E. — Prometheus Alerting Rules
+# Author: Inventor Mironov Mykhailo Viktorovych
+#
+# Covers:
+#   - API availability (down, high latency)
+#   - Error rate spikes
+#   - Engine performance degradation
+#   - License & security anomalies
+#   - Infrastructure (Redis, license server)
+
+groups:
+
+  # ── API Gateway ──────────────────────────────────────────────────────────────
+  - name: api_availability
+    interval: 30s
+    rules:
+      - alert: AbsoluteAPIDown
+        expr: up{job="absolute-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: api-gateway
+        annotations:
+          summary: "A.B.S.O.L.U.T.E. API Gateway is DOWN"
+          description: "Prometheus cannot scrape the API gateway at api-gateway:8000 for
+            more than 2 minutes."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "High 5xx error rate (>5%)"
+          description: "{{ $value | humanizePercentage }} of requests are returning 5xx
+            errors over the last 5 minutes."
+
+      - alert: CriticalErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total[5m])) > 0.15
+        for: 2m
+        labels:
+          severity: critical
+          service: api-gateway
+        annotations:
+          summary: "CRITICAL: 5xx error rate above 15%"
+          description: "{{ $value | humanizePercentage }} of requests are failing.
+            Immediate investigation required."
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 10
+        for: 5m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "P99 latency above 10 seconds"
+          description: "99th percentile response time is {{ $value | humanizeDuration }}.
+            Users experiencing slow responses."
+
+  # ── Engine Performance ────────────────────────────────────────────────────────
+  - name: engine_performance
+    interval: 60s
+    rules:
+      - alert: WASMEngineDegraded
+        expr: |
+          sum(engine_ops_per_second{engine_type=~"wasm.*"}) < 100000
+          and
+          sum(engine_ops_per_second{engine_type=~"wasm.*"}) > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: wasm-engine
+        annotations:
+          summary: "WASM engine throughput severely degraded"
+          description: "WASM engine ops/sec dropped to {{ $value | humanize }} (expected
+            >1M). Check server resources."
+
+      - alert: WASMEngineDown
+        expr: sum(engine_computations_total{engine_type=~"wasm.*", status="success"}) ==
+          0
+        for: 15m
+        labels:
+          severity: critical
+          service: wasm-engine
+        annotations:
+          summary: "WASM engine producing no successful computations"
+          description: "No successful WASM computations in the last 15 minutes. Engine may
+            have crashed."
+
+      - alert: HighComputationFailureRate
+        expr: |
+          sum(rate(engine_computations_total{status="failure"}[10m]))
+          /
+          sum(rate(engine_computations_total[10m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: engine
+        annotations:
+          summary: "Engine computation failure rate >10%"
+          description: "{{ $value | humanizePercentage }} of engine computations are
+            failing."
+
+  # ── License & Security ────────────────────────────────────────────────────────
+  - name: license_security
+    interval: 30s
+    rules:
+      - alert: LicenseServerDown
+        expr: up{job="absolute-license"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: license-server
+        annotations:
+          summary: "License server is DOWN"
+          description: "License server at license-server:8001 is unreachable. All quantum
+            API calls will return 403."
+
+      - alert: LicenseValidationSpike
+        expr: |
+          rate(license_validations_total{result="invalid"}[5m]) > 10
+        for: 3m
+        labels:
+          severity: warning
+          service: license-server
+        annotations:
+          summary: "Unusual spike in invalid license attempts"
+          description: "{{ $value | humanize }} invalid license validations/sec over 3
+            minutes. Possible brute-force attack."
+
+      - alert: RLSViolationsBurst
+        expr: rate(rls_violations_total[5m]) > 1
+        for: 2m
+        labels:
+          severity: security
+          service: database
+        annotations:
+          summary: "Row-Level Security violations detected"
+          description: "{{ $value | humanize }} RLS violations/sec. A user may be
+            attempting unauthorized data access."
+
+      - alert: AuthBruteForce
+        expr: |
+          sum(rate(auth_attempts_total{result="failure"}[5m])) > 20
+        for: 2m
+        labels:
+          severity: security
+          service: auth
+        annotations:
+          summary: "Authentication brute-force suspected"
+          description: "{{ $value | humanize }} failed auth attempts/sec over 2 minutes."
+
+      - alert: RateLimitViolationsBurst
+        expr: sum(rate(rate_limit_violations_total[5m])) > 50
+        for: 5m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "High rate of rate limit violations"
+          description: "{{ $value | humanize }} rate limit violations/sec. Possible DoS
+            attempt or misconfigured client."
+
+  # ── Infrastructure ────────────────────────────────────────────────────────────
+  - name: infrastructure
+    interval: 30s
+    rules:
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: redis
+        annotations:
+          summary: "Redis is DOWN"
+          description: "Redis at redis:6379 is unreachable. JWT revocation and rate
+            limiting will fall back to in-memory (NOT shared across workers)."
+
+      - alert: HighActiveRequests
+        expr: sum(http_requests_in_progress) > 500
+        for: 5m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "Unusually high number of in-flight requests"
+          description: "{{ $value }} requests currently in progress. Possible traffic
+            spike or slow downstream."
+
+      - alert: WebSocketConnectionDrop
+        expr: delta(active_websocket_connections[5m]) < -10
+        for: 1m
+        labels:
+          severity: warning
+          service: websocket
+        annotations:
+          summary: "WebSocket connections dropped sharply"
+          description: "Active WebSocket connections dropped by {{ $value | humanize }} in
+            5 minutes. Possible server restart or network issue."
+
+      - alert: DiskSpaceLow
+        expr: |
+          (node_filesystem_avail_bytes{mountpoint="/"} /
+           node_filesystem_size_bytes{mountpoint="/"}) < 0.15
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "Disk space below 15%"
+          description: "Root filesystem has {{ $value | humanizePercentage }} free. Clean
+            logs or expand volume."
+
+      - alert: DiskSpaceCritical
+        expr: |
+          (node_filesystem_avail_bytes{mountpoint="/"} /
+           node_filesystem_size_bytes{mountpoint="/"}) < 0.05
+        for: 2m
+        labels:
+          severity: critical
+          service: infrastructure
+        annotations:
+          summary: "CRITICAL: Disk space below 5%"
+          description: "Root filesystem almost full ({{ $value | humanizePercentage }}
+            free). Immediate action required."
+
+      - alert: HighMemoryPressure
+        expr: |
+          (node_memory_MemAvailable_bytes /
+           node_memory_MemTotal_bytes) < 0.15
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "Available memory below 15%"
+          description: "Only {{ $value | humanizePercentage }} memory available. WASM
+            engine may be killed by OOM killer."
+
+      - alert: SSLCertificateExpiringSoon
+        expr: |
+          (ssl_certificate_expiry_seconds - time()) / 86400 < 30
+        for: 1h
+        labels:
+          severity: warning
+          service: nginx
+        annotations:
+          summary: "SSL certificate expires in less than 30 days"
+          description: "SSL certificate expires in {{ $value | humanize }} days. Run
+            certbot renew."
+
+      - alert: SSLCertificateExpiryCritical
+        expr: |
+          (ssl_certificate_expiry_seconds - time()) / 86400 < 7
+        for: 1h
+        labels:
+          severity: critical
+          service: nginx
+        annotations:
+          summary: "CRITICAL: SSL certificate expires in less than 7 days"
+          description: "SSL certificate expires in {{ $value | humanize }} days. Service
+            will become unreachable."
+
+  # ── HoloMisha Circuit Breaker ─────────────────────────────────────────────────
+  - name: holomisha_circuit_breaker
+    interval: 15s
+    rules:
+      - alert: HoloMishaCircuitBreakerOpen
+        expr: holomisha_circuit_breaker_state{state="open"} == 1
+        for: 5m
+        labels:
+          severity: warning
+          service: holomisha
+        annotations:
+          summary: "HoloMisha circuit breaker is OPEN"
+          description: "Circuit breaker has been OPEN for 5+ minutes. HoloMisha service
+            may be down or experiencing severe issues. Verify connectivity to {{
+            $labels.instance }}."
+
+      - alert: HoloMishaHighFailureRate
+        expr: holomisha_circuit_breaker_failure_rate_percent > 20
+        for: 10m
+        labels:
+          severity: warning
+          service: holomisha
+        annotations:
+          summary: "High HoloMisha failure rate (>20%)"
+          description: "Failure rate is {{ $value | humanize }}% over the last 10 minutes.
+            Investigate HoloMisha service health."
+
+      - alert: HoloMishaCriticalFailureRate
+        expr: holomisha_circuit_breaker_failure_rate_percent > 50
+        for: 5m
+        labels:
+          severity: critical
+          service: holomisha
+        annotations:
+          summary: "CRITICAL: HoloMisha failure rate >50%"
+          description: "Failure rate is {{ $value | humanize }}% - majority of requests
+            failing. Immediate investigation required."
+
+      - alert: HoloMishaFrequentStateTransitions
+        expr: rate(holomisha_circuit_breaker_transitions_total[5m]) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: holomisha
+        annotations:
+          summary: "Frequent HoloMisha circuit breaker state transitions"
+          description: "{{ $value | humanize }} transitions/sec - circuit breaker is
+            unstable. HoloMisha service may be intermittently failing."
+
+      - alert: HoloMishaHighRejectionRate
+        expr: rate(holomisha_circuit_breaker_rejections_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          service: holomisha
+        annotations:
+          summary: "High rate of HoloMisha request rejections"
+          description: "{{ $value | humanize }} rejections/sec - circuit breaker is
+            blocking requests. Verify HoloMisha service availability."
+
+      - alert: HoloMishaStuckInOpenState
+        expr: holomisha_circuit_breaker_retry_after_seconds > 120
+        for: 3m
+        labels:
+          severity: critical
+          service: holomisha
+        annotations:
+          summary: "HoloMisha circuit breaker stuck in OPEN state"
+          description: "Retry countdown is {{ $value | humanizeDuration }} - service may
+            require manual intervention. Consider checking HoloMisha deployment
+            and logs."
+
+      - alert: HoloMishaRecoveryFailed
+        expr: |
+          rate(holomisha_circuit_breaker_transitions_total{from_state="half_open", to_state="open"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: holomisha
+        annotations:
+          summary: "HoloMisha circuit breaker recovery failing"
+          description: "Circuit breaker attempting recovery but failing. HALF_OPEN → OPEN
+            transitions detected. Service not yet stable."

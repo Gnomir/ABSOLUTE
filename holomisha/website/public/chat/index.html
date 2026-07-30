@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealityForge Secure Chat - Linear Mathematics Verification</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="chat-container">
+        <div class="sidebar">
+            <div class="logo">
+                <h2>RealityForge</h2>
+                <p>Linear Mathematics O(√N) | Secure by Design</p>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="#" class="active" id="chat-tab">Chat</a></li>
+                    <li><a href="#" id="dashboard-tab">Dashboard</a></li>
+                    <li><a href="#">History</a></li>
+                    <li><a href="#">Settings</a></li>
+                </ul>
+            </nav>
+            <div class="capabilities">
+                <h3>Digital Specnaz Agents</h3>
+                <ul>
+                    <li>Scout: Reconnaissance</li>
+                    <li>Judge: Formal Verification</li>
+                    <li>GhostHunter: Threat Detection</li>
+                    <li>Aegis: Protection</li>
+                    <li>Oracle: Prediction</li>
+                </ul>
+            </div>
+            <div class="security-status">
+                <div class="status-indicator secure"></div>
+                <span>Secure Mode Active</span>
+            </div>
+            <div class="hwid-status">
+                <div class="status-indicator" id="hwid-indicator"></div>
+                <span id="hwid-text">Device not verified</span>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="chat-header">
+                <h1>RealityForge Secure Chat</h1>
+                <p>Powered by Linear Mathematics with O(√N) complexity | Air-Gap Ready | HWID Protected</p>
+            </div>
+            
+            <!-- Chat View -->
+            <div class="chat-view" id="chat-view">
+                <div class="chat-messages" id="chat-messages">
+                    <div class="message bot-message">
+                        <div class="message-content">
+                            <h3>Welcome to RealityForge Secure Chat!</h3>
+                            <p>I'm your Linear Mathematics assistant. I can help you verify code, detect vulnerabilities, refactor, fix issues, and provide mathematical certainty in all operations.</p>
+                            <p>All inputs are sanitized and processed in secure environment.</p>
+                            <p><strong>Security Notice:</strong> This session is protected by HWID-based security. Actions cost $10 per verification.</p>
+                            <p>Try asking me to:</p>
+                            <ul>
+                                <li>Analyze a code snippet</li>
+                                <li>Find security vulnerabilities</li>
+                                <li>Optimize algorithm complexity</li>
+                                <li>Verify mathematical properties</li>
+                                <li>Refactor code with Linear Mathematics</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chat-input-area">
+                    <div class="input-container">
+                        <textarea id="user-input" placeholder="Message RealityForge (safe text only)..." rows="1"></textarea>
+                        <button id="send-button" aria-label="Send message">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M22 2L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="capabilities-hint">
+                        <p>RealityForge can: Verify • Fix • Refactor • Analyze Security • Apply Digital Specnaz Agents</p>
+                    </div>
+                    <div class="security-info">
+                        <p id="balance-display">Balance: $<span id="token-balance">0</span> | Actions: <span id="action-count">0</span></p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Dashboard View -->
+            <div class="dashboard-view" id="dashboard-view" style="display: none;">
+                <div class="dashboard-header">
+                    <h2>Verification Dashboard</h2>
+                    <div class="dashboard-controls">
+                        <button id="refresh-dashboard">Refresh</button>
+                        <button id="export-results">Export</button>
+                        <button id="register-device-btn">Register Device</button>
+                    </div>
+                </div>
+                
+                <div class="dashboard-content">
+                    <div class="dashboard-metrics">
+                        <div class="metric-card">
+                            <h3>Mathematical Certainty</h3>
+                            <div class="metric-value">100%</div>
+                            <div class="metric-status verified">VERIFIED</div>
+                        </div>
+                        
+                        <div class="metric-card">
+                            <h3>Verification Speed</h3>
+                            <div class="metric-value">O(√N)</div>
+                            <div class="metric-status fast">OPTIMAL</div>
+                        </div>
+                        
+                        <div class="metric-card">
+                            <h3>Security Level</h3>
+                            <div class="metric-value">MAX</div>
+                            <div class="metric-status secure">SECURE</div>
+                        </div>
+                        
+                        <div class="metric-card">
+                            <h3>Agent Status</h3>
+                            <div class="metric-value">12/12</div>
+                            <div class="metric-status active">ACTIVE</div>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-charts">
+                        <div class="chart-container">
+                            <h3>Verification Performance: O(√N) vs Traditional Approaches</h3>
+                            <div class="chart-placeholder">
+                                <p>Loading interactive verification chart...</p>
+                            </div>
+                        </div>
+                        
+                        <div class="chart-container">
+                            <h3>Fractal Decomposition: Golden Ratio Analysis</h3>
+                            <div class="chart-placeholder">
+                                <p>Loading interactive fractal graphic...</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-secondary-charts">
+                        <div class="chart-container">
+                            <h3>Security Risk Heatmap: Digital Specnaz Coordination</h3>
+                            <div class="chart-placeholder">
+                                <p>Loading interactive risk heatmap...</p>
+                            </div>
+                        </div>
+                        
+                        <div class="chart-container">
+                            <h3>Mission Summary: Mathematical Passport</h3>
+                            <div class="chart-placeholder">
+                                <p>Loading static dashboard...</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="recent-verifications">
+                        <h3>Recent Verification Results</h3>
+                        <table class="verification-table">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>File/Code</th>
+                                    <th>Status</th>
+                                    <th>Cost ($)</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="verification-history">
+                                <tr>
+                                    <td>Code Verify</td>
+                                    <td>example.py</td>
+                                    <td><span class="status-badge verified">Verified</span></td>
+                                    <td>10</td>
+                                    <td>2s ago</td>
+                                </tr>
+                                <tr>
+                                    <td>Security Scan</td>
+                                    <td>app.js</td>
+                                    <td><span class="status-badge warning">Issues Found</span></td>
+                                    <td>10</td>
+                                    <td>5m ago</td>
+                                </tr>
+                                <tr>
+                                    <td>Refactor</td>
+                                    <td>algorithm.c</td>
+                                    <td><span class="status-badge verified">Completed</span></td>
+                                    <td>15</td>
+                                    <td>10m ago</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+    <script src="charts.js"></script>
+    <script src="hwid_client.js"></script>
+</body>
+</html>

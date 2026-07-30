@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "aqpu-flasher"
+version = "2.2.0"
+description = "Universal chip programmer with AQPU mathematical verification — STM32, ESP32, AVR, nRF52840, RP2040 · PUF identity · SHA-256 integrity · O(1) cryptographic proof-of-flash"
+readme = "README.md"
+license = { text = "Dual License (Non-Commercial + Commercial)" }
+authors = [{ name = "Mironov Mykhailo Viktorovych" }]
+requires-python = ">=3.9"
+keywords = [
+    "firmware", "flash", "programmer", "embedded",
+    "stm32", "esp32", "avr", "arduino", "nrf52840", "rp2040",
+    "aqpu", "puf", "physically-unclonable-function",
+    "mathematical-verification", "cryptographic-proof",
+    "aqpu-collapse", "security", "firmware-integrity",
+    "hardware-root-of-trust", "air-gap",
+]
+classifiers = [
+    "License :: Other/Proprietary License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C",
+    "Topic :: Software Development :: Embedded Systems",
+    "Topic :: Security :: Cryptography",
+    "Topic :: System :: Hardware",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Manufacturing",
+]
+
+# Hard dependencies — pyserial is the only strict requirement.
+# tkinter ships with the standard Python installer on Windows/macOS/Linux.
+dependencies = [
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+# SWD flashing (ST-Link, CMSIS-DAP, J-Link) for STM32 / nRF52840
+swd = ["pyocd>=0.36"]
+
+# ESP8266 / ESP32 family (any variant)
+esp = ["esptool>=4.7"]
+
+# All optional extras at once
+all = ["pyocd>=0.36", "esptool>=4.7"]
+
+[project.scripts]
+aqpu-flasher = "flasher:main"
+
+[project.gui-scripts]
+aqpu-flasher-gui = "flasher:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["core*"]

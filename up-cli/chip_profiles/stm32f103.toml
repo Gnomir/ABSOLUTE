@@ -1,0 +1,27 @@
+[chip]
+name         = "STM32F103C8"
+vendor       = "STMicroelectronics"
+core         = "Cortex-M3"
+flash_kb     = 64
+sram_kb      = 20
+has_fpu      = false
+has_dac      = false
+dac_bits     = 0
+dac_vref_mv  = 0
+max_freq_mhz = 72
+tier         = "B"
+
+[memory_map]
+sram_start    = 0x20000000
+flash_start   = 0x08000000
+puf_seed_addr = 0x20000100
+
+[flash_protocol]
+primary   = "swd"
+secondary = "uart"
+
+[aqpu]
+max_qubits_native     = 255
+max_qubits_log_tensor = 100_000_000
+simd_width            = 1
+l1_cache_kb           = 4

@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.B.S.O.L.U.T.E. — Точна оптимізація для бізнесу</title>
+<meta name="description" content="Детерміністична система оптимізації O(1). 270M операцій/сек. Точність 100%. Без квантового комп'ютера. Логістика, фінанси, фармацевтика, держструктури.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #060c18;
+  --bg2:      #080e1a;
+  --surface:  #0d1b2a;
+  --card:     #0f2035;
+  --border:   #1a3a5c;
+  --border2:  #243f5e;
+  --cyan:     #00e5ff;
+  --cyan2:    #00b8d4;
+  --cyan3:    #0097a7;
+  --green:    #00e676;
+  --gold:     #ffd600;
+  --red:      #ff5252;
+  --blue:     #448aff;
+  --text:     #e8f4fd;
+  --muted:    #7eb8d4;
+  --muted2:   #4a7a9b;
+  --radius:   14px;
+  --radius-sm: 8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Inter',system-ui,sans-serif;
+  line-height:1.6;
+  overflow-x:hidden;
+}
+
+/* ── NAV ──────────────────────────────────────────────────────────────── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:0 5%;
+  background:rgba(6,12,24,.85);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(0,229,255,.08);
+  display:flex;align-items:center;justify-content:space-between;
+  height:64px;
+}
+.nav-logo{
+  font-weight:800;font-size:1.1rem;letter-spacing:-.5px;
+  color:var(--cyan);
+  display:flex;align-items:center;gap:.5rem;
+}
+.nav-logo span{color:var(--text);font-weight:400;font-size:.85rem;opacity:.7}
+.nav-links{display:flex;align-items:center;gap:2rem}
+.nav-links a{
+  color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:500;
+  transition:color .2s;
+}
+.nav-links a:hover{color:var(--text)}
+.nav-cta{
+  background:var(--cyan);color:#060c18;
+  padding:.5rem 1.2rem;border-radius:50px;
+  font-weight:700;font-size:.85rem;text-decoration:none;
+  transition:all .2s;white-space:nowrap;
+}
+.nav-cta:hover{background:#fff;transform:translateY(-1px)}
+
+/* ── HERO ─────────────────────────────────────────────────────────────── */
+#hero{
+  min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;text-align:center;
+  padding:100px 5% 60px;
+  position:relative;overflow:hidden;
+}
+.hero-glow{
+  position:absolute;top:10%;left:50%;transform:translateX(-50%);
+  width:800px;height:500px;
+  background:radial-gradient(ellipse at center, rgba(0,229,255,.07) 0%, transparent 70%);
+  pointer-events:none;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  background:rgba(0,229,255,.08);
+  border:1px solid rgba(0,229,255,.2);
+  border-radius:50px;padding:.4rem 1rem;
+  font-size:.8rem;font-weight:600;color:var(--cyan);
+  margin-bottom:1.5rem;letter-spacing:.05em;
+  text-transform:uppercase;
+}
+.hero-badge::before{
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:var(--green);animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.4)}}
+
+h1{
+  font-size:clamp(2.4rem, 5vw, 4.2rem);
+  font-weight:900;line-height:1.1;letter-spacing:-2px;
+  max-width:900px;margin-bottom:1.5rem;
+}
+h1 .accent{
+  background:linear-gradient(135deg, var(--cyan), #7c4dff);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.hero-sub{
+  font-size:1.1rem;color:var(--muted);
+  max-width:600px;line-height:1.7;margin-bottom:2.5rem;
+  font-weight:400;
+}
+.hero-actions{
+  display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;
+  margin-bottom:3rem;
+}
+.btn-primary{
+  background:var(--cyan);color:#060c18;
+  padding:.8rem 2rem;border-radius:50px;
+  font-weight:700;font-size:1rem;text-decoration:none;
+  transition:all .25s;display:inline-flex;align-items:center;gap:.5rem;
+  box-shadow:0 0 30px rgba(0,229,255,.25);
+}
+.btn-primary:hover{background:#fff;transform:translateY(-2px);box-shadow:0 0 40px rgba(0,229,255,.4)}
+.btn-secondary{
+  background:transparent;color:var(--text);
+  border:1px solid var(--border2);
+  padding:.8rem 2rem;border-radius:50px;
+  font-weight:600;font-size:1rem;text-decoration:none;
+  transition:all .25s;
+}
+.btn-secondary:hover{border-color:var(--cyan);color:var(--cyan)}
+
+/* Hero stats */
+.hero-stats{
+  display:flex;gap:3rem;justify-content:center;flex-wrap:wrap;
+  padding:2rem 2.5rem;
+  background:rgba(13,27,42,.6);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  backdrop-filter:blur(10px);
+}
+.stat{text-align:center}
+.stat-val{
+  font-size:2rem;font-weight:800;color:var(--cyan);
+  font-family:'JetBrains Mono',monospace;letter-spacing:-1px;
+  line-height:1;
+}
+.stat-lbl{font-size:.75rem;color:var(--muted);margin-top:.3rem;font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+.stat-sep{width:1px;background:var(--border);align-self:stretch}
+
+/* ── SECTION COMMON ───────────────────────────────────────────────────── */
+section{padding:80px 5%}
+.section-label{
+  font-size:.75rem;font-weight:700;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--cyan);
+  margin-bottom:.8rem;
+}
+.section-title{
+  font-size:clamp(1.8rem,3vw,2.8rem);font-weight:800;
+  letter-spacing:-1px;line-height:1.2;margin-bottom:1rem;
+}
+.section-sub{
+  font-size:1rem;color:var(--muted);max-width:580px;line-height:1.7;
+  margin-bottom:2.5rem;
+}
+.center{text-align:center}
+.center .section-sub{margin-left:auto;margin-right:auto}
+
+/* ── PROBLEM STRIP ────────────────────────────────────────────────────── */
+#problem{
+  background:linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  border-top:1px solid var(--border);
+  border-bottom:1px solid var(--border);
+}
+.problem-grid{
+  display:grid;grid-template-columns:1fr 80px 1fr;
+  gap:2rem;align-items:center;max-width:960px;margin:0 auto;
+}
+.problem-col{padding:2rem}
+.problem-col.bad h3{color:var(--red);font-size:1.1rem;margin-bottom:1rem}
+.problem-col.good h3{color:var(--green);font-size:1.1rem;margin-bottom:1rem}
+.problem-item{
+  display:flex;align-items:flex-start;gap:.7rem;
+  margin-bottom:.8rem;font-size:.9rem;color:var(--muted);line-height:1.5;
+}
+.problem-item .ico{flex-shrink:0;font-size:1rem;margin-top:.05rem}
+.vs-circle{
+  width:64px;height:64px;border-radius:50%;
+  background:var(--surface);border:2px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;color:var(--muted);font-size:.9rem;
+  margin:auto;
+}
+
+/* ── HOW IT WORKS ─────────────────────────────────────────────────────── */
+#how{background:var(--bg2)}
+.steps{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:1.5rem;max-width:900px;margin:0 auto;
+}
+.step{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.5rem;
+  position:relative;overflow:hidden;
+  transition:border-color .2s;
+}
+.step:hover{border-color:rgba(0,229,255,.3)}
+.step-num{
+  font-size:3rem;font-weight:900;
+  color:rgba(0,229,255,.08);
+  font-family:'JetBrains Mono',monospace;
+  position:absolute;top:-5px;right:10px;line-height:1;
+}
+.step-icon{font-size:1.8rem;margin-bottom:.8rem}
+.step h3{font-size:1rem;font-weight:700;margin-bottom:.5rem}
+.step p{font-size:.85rem;color:var(--muted);line-height:1.6}
+
+/* ── INDUSTRIES ───────────────────────────────────────────────────────── */
+#industries{background:var(--bg)}
+.ind-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:1.5rem;
+}
+.ind-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.8rem;
+  transition:all .3s;cursor:default;
+}
+.ind-card:hover{
+  border-color:rgba(0,229,255,.3);
+  transform:translateY(-4px);
+  box-shadow:0 20px 40px rgba(0,0,0,.3);
+}
+.ind-icon{font-size:2rem;margin-bottom:.8rem}
+.ind-card h3{font-size:1.05rem;font-weight:700;margin-bottom:.5rem}
+.ind-card p{font-size:.85rem;color:var(--muted);line-height:1.6;margin-bottom:1rem}
+.ind-metrics{display:flex;flex-direction:column;gap:.4rem}
+.ind-metric{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:.8rem;
+}
+.ind-metric .lbl{color:var(--muted)}
+.ind-metric .val{
+  font-weight:700;color:var(--green);
+  font-family:'JetBrains Mono',monospace;
+}
+
+/* ── COMPARISON ───────────────────────────────────────────────────────── */
+#comparison{
+  background:linear-gradient(180deg, var(--bg2) 0%, var(--bg) 100%);
+}
+.comp-table{
+  width:100%;max-width:900px;margin:0 auto;
+  border-collapse:collapse;border-radius:var(--radius);
+  overflow:hidden;border:1px solid var(--border);
+}
+.comp-table th{
+  padding:1rem 1.2rem;text-align:left;
+  font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted);background:var(--surface);
+}
+.comp-table th:first-child{width:35%}
+.comp-table th.ours{color:var(--cyan);background:rgba(0,229,255,.05)}
+.comp-table td{
+  padding:.9rem 1.2rem;border-top:1px solid var(--border);
+  font-size:.9rem;
+}
+.comp-table tr:hover td{background:rgba(255,255,255,.02)}
+.comp-table td.feature{color:var(--text);font-weight:500}
+.comp-table td.bad{color:var(--muted2)}
+.comp-table td.ours-val{
+  color:var(--green);font-weight:600;
+  background:rgba(0,230,118,.03);
+}
+.tag-no{
+  display:inline-flex;align-items:center;gap:.3rem;
+  color:var(--muted2);
+}
+.tag-no::before{content:'✗';color:var(--red);font-weight:700}
+.tag-yes{
+  display:inline-flex;align-items:center;gap:.3rem;
+  color:var(--green);
+}
+.tag-yes::before{content:'✓';font-weight:700}
+
+/* ── ENGINES ──────────────────────────────────────────────────────────── */
+#engines{background:var(--bg2)}
+.engine-cards{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:1.5rem;max-width:900px;margin:0 auto;
+}
+.engine-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.5rem;
+  position:relative;
+}
+.engine-tier{
+  font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:.25rem .6rem;border-radius:50px;
+  margin-bottom:1rem;display:inline-block;
+}
+.tier-starter .engine-tier{background:rgba(68,138,255,.15);color:var(--blue)}
+.tier-pro .engine-tier{background:rgba(0,229,255,.1);color:var(--cyan)}
+.tier-enterprise .engine-tier{background:rgba(124,77,255,.15);color:#ce93d8}
+.tier-unlimited .engine-tier{background:rgba(255,214,0,.1);color:var(--gold)}
+.engine-card h3{font-size:1rem;font-weight:700;margin-bottom:.3rem}
+.engine-speed{
+  font-size:1.6rem;font-weight:800;color:var(--cyan);
+  font-family:'JetBrains Mono',monospace;letter-spacing:-1px;
+  margin:.5rem 0;
+}
+.engine-card p{font-size:.82rem;color:var(--muted);line-height:1.5}
+
+/* ── PRICING ──────────────────────────────────────────────────────────── */
+#pricing{background:var(--bg)}
+.price-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:1.5rem;max-width:1000px;margin:0 auto;
+}
+.price-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.8rem;
+  display:flex;flex-direction:column;
+  transition:all .3s;position:relative;overflow:hidden;
+}
+.price-card.featured{
+  border-color:var(--cyan);
+  box-shadow:0 0 40px rgba(0,229,255,.1);
+}
+.price-card.featured::before{
+  content:'Популярний';
+  position:absolute;top:1rem;right:-1.5rem;
+  background:var(--cyan);color:#060c18;
+  font-size:.7rem;font-weight:700;padding:.2rem 2rem;
+  transform:rotate(30deg);transform-origin:left;
+}
+.price-name{font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+.price-val{
+  font-size:2.2rem;font-weight:900;letter-spacing:-1px;
+  font-family:'JetBrains Mono',monospace;
+  margin-bottom:.3rem;
+}
+.price-per{font-size:.8rem;color:var(--muted);margin-bottom:1.5rem}
+.price-features{list-style:none;flex:1;margin-bottom:1.5rem}
+.price-features li{
+  font-size:.85rem;color:var(--muted);
+  padding:.35rem 0;border-bottom:1px solid rgba(255,255,255,.04);
+  display:flex;align-items:flex-start;gap:.5rem;
+}
+.price-features li::before{content:'→';color:var(--cyan);flex-shrink:0}
+.price-cta{
+  display:block;text-align:center;padding:.65rem;
+  border-radius:50px;font-weight:600;font-size:.85rem;
+  text-decoration:none;transition:all .2s;
+}
+.price-card.featured .price-cta{background:var(--cyan);color:#060c18}
+.price-card.featured .price-cta:hover{background:#fff}
+.price-card:not(.featured) .price-cta{
+  border:1px solid var(--border2);color:var(--text);
+}
+.price-card:not(.featured) .price-cta:hover{border-color:var(--cyan);color:var(--cyan)}
+.price-qubits{
+  font-size:1.1rem;font-weight:700;color:var(--text);
+  margin-bottom:.2rem;
+}
+
+/* ── PILOT ────────────────────────────────────────────────────────────── */
+#pilot{
+  background:linear-gradient(135deg, rgba(0,229,255,.04) 0%, rgba(124,77,255,.04) 100%);
+  border-top:1px solid rgba(0,229,255,.1);
+  border-bottom:1px solid rgba(0,229,255,.1);
+}
+.pilot-inner{
+  max-width:800px;margin:0 auto;text-align:center;
+}
+.pilot-inner h2{font-size:2.2rem;font-weight:800;letter-spacing:-1px;margin-bottom:1rem}
+.pilot-inner p{color:var(--muted);font-size:1rem;line-height:1.7;margin-bottom:2rem}
+.pilot-steps{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:1rem;margin-bottom:2rem;text-align:left;
+}
+.pilot-step{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:1.2rem;
+}
+.pilot-step-num{
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.8rem;font-weight:700;color:var(--cyan);
+  margin-bottom:.7rem;
+}
+.pilot-step h4{font-size:.9rem;font-weight:600;margin-bottom:.3rem}
+.pilot-step p{font-size:.8rem;color:var(--muted);line-height:1.5}
+.pilot-note{
+  font-size:.82rem;color:var(--muted2);
+  background:var(--surface);border-radius:var(--radius-sm);
+  padding:.8rem 1.2rem;border-left:3px solid var(--cyan);
+  text-align:left;margin-bottom:1.5rem;
+}
+.pilot-note strong{color:var(--text)}
+
+/* ── MISSION ──────────────────────────────────────────────────────────── */
+#mission{
+  background:var(--bg2);
+  border-top:1px solid rgba(255,214,0,.1);
+}
+.mission-inner{
+  max-width:700px;margin:0 auto;text-align:center;
+}
+.mission-flag{font-size:3rem;margin-bottom:1rem;display:block}
+.mission-inner h2{
+  font-size:2rem;font-weight:800;letter-spacing:-1px;margin-bottom:1rem;
+  color:var(--gold);
+}
+.mission-inner p{color:var(--muted);font-size:1rem;line-height:1.8;margin-bottom:1.5rem}
+.mission-pct{
+  font-size:5rem;font-weight:900;letter-spacing:-3px;
+  font-family:'JetBrains Mono',monospace;
+  background:linear-gradient(135deg, var(--gold), #ff9800);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  line-height:1;margin-bottom:.5rem;
+}
+.mission-lbl{font-size:1rem;font-weight:600;color:var(--gold);margin-bottom:1.5rem}
+.mission-quote{
+  font-style:italic;font-size:1rem;color:var(--muted);
+  border-left:3px solid var(--gold);padding:.5rem 1.2rem;
+  text-align:left;border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+  background:rgba(255,214,0,.03);
+}
+
+/* ── CONTACT ──────────────────────────────────────────────────────────── */
+#contact{background:var(--bg)}
+.contact-inner{
+  max-width:680px;margin:0 auto;text-align:center;
+}
+.contact-cards{
+  display:grid;grid-template-columns:1fr 1fr;gap:1rem;
+  margin:2rem 0;
+}
+.contact-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.5rem;
+  transition:border-color .2s;
+}
+.contact-card:hover{border-color:rgba(0,229,255,.3)}
+.contact-card-icon{font-size:1.8rem;margin-bottom:.7rem}
+.contact-card h4{font-size:.9rem;font-weight:700;margin-bottom:.3rem}
+.contact-card a{
+  color:var(--cyan);text-decoration:none;font-size:.85rem;
+  font-family:'JetBrains Mono',monospace;
+}
+.contact-card a:hover{text-decoration:underline}
+.contact-card p{font-size:.82rem;color:var(--muted);margin-top:.3rem}
+
+/* ── FOOTER ───────────────────────────────────────────────────────────── */
+footer{
+  background:var(--bg2);
+  border-top:1px solid var(--border);
+  padding:2rem 5%;
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:1rem;
+}
+.footer-logo{font-weight:800;color:var(--cyan);font-size:.95rem}
+.footer-copy{font-size:.8rem;color:var(--muted2)}
+.footer-mission{
+  font-size:.8rem;color:var(--muted2);
+  display:flex;align-items:center;gap:.4rem;
+}
+.ukraine-flag{font-size:1rem}
+
+/* ── RESPONSIVE ───────────────────────────────────────────────────────── */
+@media(max-width:768px){
+  .nav-links{display:none}
+  .problem-grid{grid-template-columns:1fr}
+  .vs-circle{display:none}
+  .hero-stats{gap:1.5rem}
+  .contact-cards{grid-template-columns:1fr}
+}
+
+/* ── ANIMATIONS ───────────────────────────────────────────────────────── */
+.fade-up{opacity:0;transform:translateY(24px);transition:all .6s ease}
+.fade-up.visible{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<!-- ── NAV ──────────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="nav-logo">
+    A.B.S.O.L.U.T.E. <span>RealityForge Ω-7</span>
+  </div>
+  <div class="nav-links">
+    <a href="#industries">Галузі</a>
+    <a href="#comparison">Порівняння</a>
+    <a href="#pricing">Ціни</a>
+    <a href="#pilot">Пілот</a>
+    <a href="#mission">Місія</a>
+    <a href="#contact">Контакт</a>
+  </div>
+  <a href="#pilot" class="nav-cta">Безкоштовний пілот →</a>
+</nav>
+
+<!-- ── HERO ─────────────────────────────────────────────────────────────── -->
+<section id="hero">
+  <div class="hero-glow"></div>
+
+  <div class="hero-badge">Нове покоління оптимізації</div>
+
+  <h1>
+    Точна оптимізація для бізнесу.<br>
+    <span class="accent">Без квантового комп'ютера.</span>
+  </h1>
+
+  <p class="hero-sub">
+    A.B.S.O.L.U.T.E. вирішує задачі логістики, фінансів, фармацевтики та держуправління
+    з точністю 100% за менше ніж 1 мілісекунду — на звичайному сервері.
+  </p>
+
+  <div class="hero-actions">
+    <a href="#pilot" class="btn-primary">⚡ Почати безкоштовний пілот</a>
+    <a href="roi_calculator.html" class="btn-secondary" target="_blank">Розрахувати ROI →</a>
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat">
+      <div class="stat-val">270M</div>
+      <div class="stat-lbl">операцій / секунду</div>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat">
+      <div class="stat-val">100%</div>
+      <div class="stat-lbl">точність відповіді</div>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat">
+      <div class="stat-val">&lt;1ms</div>
+      <div class="stat-lbl">час відповіді</div>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat">
+      <div class="stat-val">∞</div>
+      <div class="stat-lbl">масштаб задачі</div>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat">
+      <div class="stat-val">$0</div>
+      <div class="stat-lbl">квантове обладнання</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PROBLEM ───────────────────────────────────────────────────────────── -->
+<section id="problem">
+  <div class="problem-grid fade-up">
+    <div class="problem-col bad">
+      <h3>❌ Традиційні системи</h3>
+      <div class="problem-item"><span class="ico">⏱</span>Оптимізація займає хвилини або години</div>
+      <div class="problem-item"><span class="ico">📉</span>Наближені результати — не точні відповіді</div>
+      <div class="problem-item"><span class="ico">💸</span>IBM/Google: $15M+ на квантове обладнання</div>
+      <div class="problem-item"><span class="ico">🔴</span>Не масштабуються: 1000 задач = в 1000 разів повільніше</div>
+      <div class="problem-item"><span class="ico">⚠️</span>Хмарні черги: ваші дані — у когось ще</div>
+    </div>
+    <div class="vs-circle">VS</div>
+    <div class="problem-col good">
+      <h3>✅ A.B.S.O.L.U.T.E.</h3>
+      <div class="problem-item"><span class="ico">⚡</span>Відповідь за &lt;1 мілісекунду завжди</div>
+      <div class="problem-item"><span class="ico">🎯</span>Детерміністичний алгоритм — 100% точна відповідь</div>
+      <div class="problem-item"><span class="ico">💡</span>Звичайний сервер за $3,000 — нічого більше</div>
+      <div class="problem-item"><span class="ico">♾️</span>O(1): 1 задача = 1 мільярд задач — однаковий час</div>
+      <div class="problem-item"><span class="ico">🔒</span>Встановлюється на вашому сервері — дані не покидають компанію</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ──────────────────────────────────────────────────────── -->
+<section id="how">
+  <div class="center fade-up">
+    <p class="section-label">Принцип роботи</p>
+    <h2 class="section-title">Три кроки до результату</h2>
+    <p class="section-sub">Жодного налаштування моделей, жодних датасетів, жодних очікувань.</p>
+  </div>
+  <div class="steps fade-up">
+    <div class="step">
+      <div class="step-num">01</div>
+      <div class="step-icon">📥</div>
+      <h3>Надішліть задачу</h3>
+      <p>Ваша система або розробник надсилає задачу через REST API або SDK. Один запит — одна відповідь.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <div class="step-icon">⚙️</div>
+      <h3>Система обчислює</h3>
+      <p>Три рушії автоматично розподіляють задачу. Від 10 до 5 мільярдів параметрів — однаковий час.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <div class="step-icon">✅</div>
+      <h3>Отримайте точну відповідь</h3>
+      <p>За &lt;1ms система повертає точний оптимум — не наближення, не "найкращий знайдений варіант".</p>
+    </div>
+    <div class="step">
+      <div class="step-num">04</div>
+      <div class="step-icon">📈</div>
+      <h3>Вимірюйте результат</h3>
+      <p>Кожне рішення відстежується. ROI звіт показує точну економію порівняно з попереднім підходом.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── INDUSTRIES ────────────────────────────────────────────────────────── -->
+<section id="industries">
+  <div class="center fade-up">
+    <p class="section-label">Галузеві рішення</p>
+    <h2 class="section-title">П'ять галузей. Один рушій.</h2>
+    <p class="section-sub">Кожен модуль оптимізований для специфіки своєї галузі. ROI видно за першим тижнем.</p>
+  </div>
+  <div class="ind-grid fade-up">
+    <div class="ind-card">
+      <div class="ind-icon">🚛</div>
+      <h3>Логістика та Перевезення</h3>
+      <p>Оптимізація маршрутів, управління флотом, розподіл вантажів. Для компаній від 10 до 100,000+ транспортних засобів.</p>
+      <div class="ind-metrics">
+        <div class="ind-metric"><span class="lbl">Економія палива</span><span class="val">–34%</span></div>
+        <div class="ind-metric"><span class="lbl">Витрати водіїв</span><span class="val">–27%</span></div>
+        <div class="ind-metric"><span class="lbl">Час розрахунку маршруту</span><span class="val">&lt;1ms</span></div>
+      </div>
+    </div>
+    <div class="ind-card">
+      <div class="ind-icon">🏦</div>
+      <h3>Фінанси та Банківська Справа</h3>
+      <p>Виявлення шахрайства в реальному часі, оптимізація портфелю, ризик-менеджмент для кожної транзакції.</p>
+      <div class="ind-metrics">
+        <div class="ind-metric"><span class="lbl">Точність виявлення шахрайства</span><span class="val">97%</span></div>
+        <div class="ind-metric"><span class="lbl">Було (традиційно)</span><span class="val">60%</span></div>
+        <div class="ind-metric"><span class="lbl">Прибутковість портфелю</span><span class="val">+23%</span></div>
+      </div>
+    </div>
+    <div class="ind-card">
+      <div class="ind-icon">💊</div>
+      <h3>Фармацевтика та Біотех</h3>
+      <p>Скринінг молекул-кандидатів, аналіз згортання білків, ADMET профілювання — за годинами замість місяців.</p>
+      <div class="ind-metrics">
+        <div class="ind-metric"><span class="lbl">Скорочення часу скринінгу</span><span class="val">–94%</span></div>
+        <div class="ind-metric"><span class="lbl">180 днів → </span><span class="val">3–7 днів</span></div>
+        <div class="ind-metric"><span class="lbl">Вартість на молекулу</span><span class="val">–94%</span></div>
+      </div>
+    </div>
+    <div class="ind-card">
+      <div class="ind-icon">🏛️</div>
+      <h3>Держструктури та Муніципалітети</h3>
+      <p>Оптимізація бюджету, аудит видатків, диспетчеризація ДСНС та екстрених служб в реальному часі.</p>
+      <div class="ind-metrics">
+        <div class="ind-metric"><span class="lbl">Скорочення неефективних витрат</span><span class="val">–78%</span></div>
+        <div class="ind-metric"><span class="lbl">Час виявлення аномалій</span><span class="val">&lt;1s</span></div>
+        <div class="ind-metric"><span class="lbl">Охоплення сценаріїв</span><span class="val">100%</span></div>
+      </div>
+    </div>
+    <div class="ind-card">
+      <div class="ind-icon">🛡️</div>
+      <h3>Оборона та Безпека</h3>
+      <p>Оцінка загроз, аналіз розвідувальних даних, криптографічний аналіз, оптимізація ресурсів у реальному часі.</p>
+      <div class="ind-metrics">
+        <div class="ind-metric"><span class="lbl">Обробка сценаріїв</span><span class="val">реальний час</span></div>
+        <div class="ind-metric"><span class="lbl">Точність оцінки загроз</span><span class="val">100%</span></div>
+        <div class="ind-metric"><span class="lbl">Для ЗСУ та ДСНС</span><span class="val">пільгово</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── COMPARISON ────────────────────────────────────────────────────────── -->
+<section id="comparison">
+  <div class="center fade-up">
+    <p class="section-label">Порівняння</p>
+    <h2 class="section-title">Чому не IBM Quantum або Google?</h2>
+    <p class="section-sub">Однозначна відповідь у восьми параметрах.</p>
+  </div>
+  <div class="fade-up" style="overflow-x:auto">
+  <table class="comp-table">
+    <thead>
+      <tr>
+        <th>Параметр</th>
+        <th>IBM Quantum</th>
+        <th>Google Quantum</th>
+        <th>Традиційний AI</th>
+        <th class="ours">A.B.S.O.L.U.T.E.</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="feature">Точність результату</td>
+        <td class="bad"><span class="tag-no">~85% (ймовірнісний)</span></td>
+        <td class="bad"><span class="tag-no">~85% (ймовірнісний)</span></td>
+        <td class="bad"><span class="tag-no">~70-90% (залежить від даних)</span></td>
+        <td class="ours-val"><span class="tag-yes">100% детерміністичний</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Потрібне обладнання</td>
+        <td class="bad"><span class="tag-no">Квантовий комп'ютер ($15M+)</span></td>
+        <td class="bad"><span class="tag-no">Хмарний доступ тільки</span></td>
+        <td class="bad"><span class="tag-no">GPU кластер ($50K+)</span></td>
+        <td class="ours-val"><span class="tag-yes">Звичайний сервер ($3K)</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Час відповіді</td>
+        <td class="bad"><span class="tag-no">Хвилини (черга)</span></td>
+        <td class="bad"><span class="tag-no">Хвилини (черга)</span></td>
+        <td class="bad"><span class="tag-no">Секунди — хвилини</span></td>
+        <td class="ours-val"><span class="tag-yes">&lt;1 мілісекунда</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Масштабованість</td>
+        <td class="bad"><span class="tag-no">O(n) або гірше</span></td>
+        <td class="bad"><span class="tag-no">O(n) або гірше</span></td>
+        <td class="bad"><span class="tag-no">O(n log n) — O(n²)</span></td>
+        <td class="ours-val"><span class="tag-yes">O(1) — незалежно від розміру</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Де зберігаються дані</td>
+        <td class="bad"><span class="tag-no">Сервери IBM (США)</span></td>
+        <td class="bad"><span class="tag-no">Сервери Google (США)</span></td>
+        <td class="bad"><span class="tag-no">Хмара провайдера</span></td>
+        <td class="ours-val"><span class="tag-yes">Ваш сервер, ваші дані</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Доступність зараз</td>
+        <td class="bad"><span class="tag-no">Обмежений доступ, черги</span></td>
+        <td class="bad"><span class="tag-no">Дослідницькі програми</span></td>
+        <td class="bad">Є, але потребує навчання моделі</td>
+        <td class="ours-val"><span class="tag-yes">Одразу, 24/7, без черг</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Ціна входу</td>
+        <td class="bad"><span class="tag-no">$15M+ або дорогі хмарні тарифи</span></td>
+        <td class="bad"><span class="tag-no">Не доступний комерційно</span></td>
+        <td class="bad"><span class="tag-no">$10K–$100K (навчання + інфра)</span></td>
+        <td class="ours-val"><span class="tag-yes">від $1,000/місяць</span></td>
+      </tr>
+      <tr>
+        <td class="feature">Безкоштовний пілот</td>
+        <td class="bad"><span class="tag-no">Ні</span></td>
+        <td class="bad"><span class="tag-no">Ні</span></td>
+        <td class="bad">Рідко</td>
+        <td class="ours-val"><span class="tag-yes">30 днів Enterprise Unlimited</span></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ── ENGINES ───────────────────────────────────────────────────────────── -->
+<section id="engines">
+  <div class="center fade-up">
+    <p class="section-label">Технологія</p>
+    <h2 class="section-title">Три рушії. Один результат.</h2>
+    <p class="section-sub">Система автоматично вибирає оптимальний рушій для кожної задачі. Ви цього не помічаєте — ви просто отримуєте відповідь.</p>
+  </div>
+  <div class="engine-cards fade-up">
+    <div class="engine-card tier-starter">
+      <div class="engine-tier">Starter</div>
+      <h3>Rust Native Engine</h3>
+      <div class="engine-speed">270M/s</div>
+      <p>Для задач до 1,023 параметрів. Скомпільований Rust код з AVX2 SIMD оптимізацією. Максимальна швидкість для малих задач.</p>
+    </div>
+    <div class="engine-card tier-pro">
+      <div class="engine-tier">Professional</div>
+      <h3>WASM Log-Tensor Engine</h3>
+      <div class="engine-speed">5.8M/s</div>
+      <p>Для задач до 5 мільярдів параметрів. WebAssembly рушій з логарифмічним масштабуванням. Золотий стандарт для корпоративних задач.</p>
+    </div>
+    <div class="engine-card tier-unlimited">
+      <div class="engine-tier">Unlimited</div>
+      <h3>WASM Unlimited Sovereign</h3>
+      <div class="engine-speed">∞ / s</div>
+      <p>Необмежений масштаб. Для задач з мільярдами і трильйонами параметрів. Планетарний масштаб — той самий час відповіді.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── PRICING ───────────────────────────────────────────────────────────── -->
+<section id="pricing">
+  <div class="center fade-up">
+    <p class="section-label">Підписка</p>
+    <h2 class="section-title">Ціна окупається за дні, не роки</h2>
+    <p class="section-sub">Середній клієнт окупає ліцензію за 12-18 днів після підключення.</p>
+  </div>
+  <div class="price-grid fade-up">
+    <div class="price-card">
+      <div class="price-name">Starter</div>
+      <div class="price-qubits">≤ 1,023 параметри</div>
+      <div class="price-val">$1,000</div>
+      <div class="price-per">на місяць</div>
+      <ul class="price-features">
+        <li>Rust Native Engine (270M/s)</li>
+        <li>REST API доступ</li>
+        <li>Python та JS SDK</li>
+        <li>Email підтримка</li>
+        <li>До 100K запитів/день</li>
+      </ul>
+      <a href="mailto:obukhivua@gmail.com?subject=Starter License" class="price-cta">Почати →</a>
+    </div>
+    <div class="price-card featured">
+      <div class="price-name">Professional</div>
+      <div class="price-qubits">≤ 5,000,000,000</div>
+      <div class="price-val">$5,000</div>
+      <div class="price-per">на місяць</div>
+      <ul class="price-features">
+        <li>WASM Log-Tensor Engine</li>
+        <li>Всі галузеві модулі</li>
+        <li>Пріоритетна підтримка</li>
+        <li>ROI звіти щомісяця</li>
+        <li>SLA 99.9%</li>
+        <li>Необмежені запити</li>
+      </ul>
+      <a href="mailto:obukhivua@gmail.com?subject=Professional License" class="price-cta">Обрати →</a>
+    </div>
+    <div class="price-card">
+      <div class="price-name">Enterprise</div>
+      <div class="price-qubits">≤ 5B + пріоритет</div>
+      <div class="price-val">$25,000</div>
+      <div class="price-per">на місяць</div>
+      <ul class="price-features">
+        <li>Всі функції Professional</li>
+        <li>Виділений сервер</li>
+        <li>Custom інтеграція</li>
+        <li>Онбординг команди</li>
+        <li>SLA 99.99%</li>
+        <li>NDA з розширеним захистом</li>
+      </ul>
+      <a href="mailto:obukhivua@gmail.com?subject=Enterprise License" class="price-cta">Зв'язатись →</a>
+    </div>
+    <div class="price-card">
+      <div class="price-name">Unlimited</div>
+      <div class="price-qubits">Необмежено</div>
+      <div class="price-val">Індивід.</div>
+      <div class="price-per">умови</div>
+      <ul class="price-features">
+        <li>WASM Unlimited Sovereign</li>
+        <li>Планетарний масштаб</li>
+        <li>Повна кастомізація</li>
+        <li>Виділена команда</li>
+        <li>Держзакупівлі / ЗСУ: пільги</li>
+        <li>Право першого рефузалу</li>
+      </ul>
+      <a href="mailto:obukhivua@gmail.com?subject=Unlimited License" class="price-cta">Обговорити →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ── PILOT ─────────────────────────────────────────────────────────────── -->
+<section id="pilot">
+  <div class="pilot-inner fade-up">
+    <h2>30 днів Enterprise Unlimited — безкоштовно</h2>
+    <p>Ми настільки впевнені в результаті, що даємо повний Enterprise Unlimited доступ на місяць.<br>
+    Без кредитної картки. Без зобов'язань. Тільки NDA.</p>
+
+    <div class="pilot-steps">
+      <div class="pilot-step">
+        <div class="pilot-step-num">1</div>
+        <h4>Підпишіть NDA</h4>
+        <p>Угода про нерозголошення захищає обидві сторони. Займе 15 хвилин.</p>
+      </div>
+      <div class="pilot-step">
+        <div class="pilot-step-num">2</div>
+        <h4>Отримайте ключ</h4>
+        <p>Enterprise Unlimited ліцензійний ключ надходить протягом 24 годин.</p>
+      </div>
+      <div class="pilot-step">
+        <div class="pilot-step-num">3</div>
+        <h4>Встановіть</h4>
+        <p>Ваш IT-відділ встановлює систему за посібником. Займає 1 робочий день.</p>
+      </div>
+      <div class="pilot-step">
+        <div class="pilot-step-num">4</div>
+        <h4>Виміряйте ROI</h4>
+        <p>Щотижневий звіт показує реальну економію порівняно з вашими базовими метриками.</p>
+      </div>
+    </div>
+
+    <div class="pilot-note">
+      <strong>Спеціальні умови для ЗСУ та ДСНС:</strong> пілот 90 днів замість 30.
+      Можливість безкоштовного постійного доступу за рішенням власника.
+    </div>
+
+    <a href="mailto:obukhivua@gmail.com?subject=Pilot Program Request&body=Назва компанії:%0AГалузь:%0AКількість задач/день:%0AПоточне рішення:" class="btn-primary">
+      ✉️ Запросити пілот — obukhivua@gmail.com
+    </a>
+  </div>
+</section>
+
+<!-- ── MISSION ───────────────────────────────────────────────────────────── -->
+<section id="mission">
+  <div class="mission-inner fade-up">
+    <span class="mission-flag">🇺🇦</span>
+    <h2>Технологія, що захищає Україну</h2>
+    <p>
+      A.B.S.O.L.U.T.E. — це не просто бізнес. Кожна гривня доходу підтримує тих,
+      хто захищає нашу можливість будувати, творити і рухатись вперед.
+    </p>
+    <div class="mission-pct">60%</div>
+    <div class="mission-lbl">кожного платежу → фонд «Повернись живим» (підтримка ЗСУ)</div>
+    <div class="mission-quote">
+      "Ми не продаємо програмне забезпечення. Ми продаємо точність там,
+      де кожна секунда і кожна гривня мають значення. І 60% кожного успіху —
+      повертається тим, хто захищає нашу можливість це робити."
+      <br><br>— Міронов Михайло Вікторович, Винахідник
+    </div>
+  </div>
+</section>
+
+<!-- ── CONTACT ───────────────────────────────────────────────────────────── -->
+<section id="contact">
+  <div class="contact-inner fade-up">
+    <p class="section-label">Зв'язок</p>
+    <h2 class="section-title">Готові почати?</h2>
+    <p class="section-sub" style="margin:0 auto 0">
+      Перший крок — розрахувати ваш ROI. Це безкоштовно і займає 2 хвилини.
+      Потім — підписати NDA і отримати доступ до пілоту.
+    </p>
+    <div class="contact-cards">
+      <div class="contact-card">
+        <div class="contact-card-icon">📧</div>
+        <h4>Email</h4>
+        <a href="mailto:obukhivua@gmail.com">obukhivua@gmail.com</a>
+        <p>Відповідь протягом 4 годин в робочий час</p>
+      </div>
+      <div class="contact-card">
+        <div class="contact-card-icon">💬</div>
+        <h4>Telegram</h4>
+        <a href="https://t.me/mironov_absolute" target="_blank">@mironov_absolute</a>
+        <p>Або знайдіть бот: @absolute_engine_bot</p>
+      </div>
+    </div>
+    <a href="roi_calculator.html" class="btn-primary" target="_blank" style="display:inline-flex">
+      ⚡ Розрахувати мій ROI зараз
+    </a>
+  </div>
+</section>
+
+<!-- ── FOOTER ────────────────────────────────────────────────────────────── -->
+<footer>
+  <div class="footer-logo">A.B.S.O.L.U.T.E. · RealityForge Ω-7 MAXIMA</div>
+  <div class="footer-copy">© 2026 ФОП Міронов Михайло Вікторович · Україна</div>
+  <div class="footer-mission">
+    <span class="ukraine-flag">🇺🇦</span>
+    60% доходів → фонд «Повернись живим»
+  </div>
+</footer>
+
+<script>
+// Intersection Observer for fade-up animations
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+
+// Animate stat counters in hero
+function animateCounter(el, end, suffix = '', decimals = 0) {
+  const start = 0;
+  const duration = 1800;
+  const startTime = performance.now();
+  const update = (currentTime) => {
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = start + (end - start) * eased;
+    el.textContent = decimals > 0
+      ? current.toFixed(decimals) + suffix
+      : Math.floor(current) + suffix;
+    if (progress < 1) requestAnimationFrame(update);
+    else el.textContent = end + suffix;
+  };
+  requestAnimationFrame(update);
+}
+
+const heroObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const stats = document.querySelectorAll('.stat-val');
+      // Only animate numeric ones
+      stats.forEach(s => {
+        const txt = s.textContent;
+        if (txt === '270M') { s.textContent = '0M'; animateCounter(s, 270, 'M'); }
+        if (txt === '100%') { s.textContent = '0%'; animateCounter(s, 100, '%'); }
+      });
+      heroObserver.disconnect();
+    }
+  });
+}, { threshold: 0.5 });
+
+const heroStats = document.querySelector('.hero-stats');
+if (heroStats) heroObserver.observe(heroStats);
+</script>
+</body>
+</html>

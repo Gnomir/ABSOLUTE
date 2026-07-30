@@ -1,0 +1,305 @@
+import React, { useState, useEffect } from 'react';
+
+interface ConfigSection {
+  [key: string]: any;
+}
+
+interface Configuration {
+  server: ConfigSection;
+  website: ConfigSection;
+  security: ConfigSection;
+}
+
+export const Configuration: React.FC = () => {
+  const [config, setConfig] = useState<Configuration | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'server' | 'website' | 'security'>('server');
+
+  useEffect(() => {
+    fetchConfiguration();
+  }, []);
+
+  const fetchConfiguration = async () => {
+    try {
+      const response = await fetch('/api/unified-configuration');
+      if (response.ok) {
+        const data = await response.json();
+        setConfig(data.unifiedConfig);
+      } else {
+        console.error('Failed to fetch configuration:', response.statusText);
+      }
+    } catch (error) {
+      console.error('Error fetching configuration:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChange = (section: string, key: string, value: any) => {
+    if (config) {
+      setConfig({
+        ...config,
+        [section]: {
+          ...config[section as keyof Configuration],
+          [key]: value
+        }
+      });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!config) return;
+    
+    try {
+      const response = await fetch('/api/unified-configuration', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(config)
+      });
+      
+      if (response.ok) {
+        alert('Configuration saved successfully!');
+      } else {
+        alert('Failed to save configuration');
+      }
+    } catch (error) {
+      console.error('Error saving configuration:', error);
+      alert('Error saving configuration');
+    }
+  };
+
+  if (loading || !config) {
+    return <div>Loading configuration...</div>;
+  }
+
+  const renderServerConfig = () => (
+    <div className="config-section">
+      <div className="form-group">
+        <label htmlFor="siteName">Site Name:</label>
+        <input
+          type="text"
+          id="siteName"
+          name="siteName"
+          value={config.server.siteName}
+          onChange={(e) => handleChange('server', 'siteName', e.target.value)}
+        />
+      </div>
+      
+      <div className="form-group">
+        <label htmlFor="siteDescription">Site Description:</label>
+        <textarea
+          id="siteDescription"
+          name="siteDescription"
+          value={config.server.siteDescription}
+          onChange={(e) => handleChange('server', 'siteDescription', e.target.value)}
+        />
+      </div>
+      
+      <div className="form-group">
+        <label htmlFor="maxConcurrentAgents">Max Concurrent Agents:</label>
+        <input
+          type="number"
+          id="maxConcurrentAgents"
+          name="maxConcurrentAgents"
+          value={config.server.maxConcurrentAgents}
+          onChange={(e) => handleChange('server', 'maxConcurrentAgents', parseInt(e.target.value))}
+        />
+      </div>
+      
+      <div className="form-group">
+        <label htmlFor="logLevel">Log Level:</label>
+        <select
+          id="logLevel"
+          name="logLevel"
+          value={config.server.logLevel}
+          onChange={(e) => handleChange('server', 'logLevel', e.target.value)}
+        >
+          <option value="debug">Debug</option>
+          <option value="info">Info</option>
+          <option value="warn">Warning</option>
+          <option value="error">Error</option>
+        </select>
+      </div>
+      
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="dualCoreEnabled"
+            checked={config.server.dualCoreEnabled}
+            onChange={(e) => handleChange('server', 'dualCoreEnabled', e.target.checked)}
+          />
+          Dual Core Enabled
+        </label>
+      </div>
+      
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="linearQuantumMathEnabled"
+            checked={config.server.linearQuantumMathEnabled}
+            onChange={(e) => handleChange('server', 'linearQuantumMathEnabled', e.target.checked)}
+          />
+          Linear Quantum Math Enabled
+        </label>
+      </div>
+    </div>
+  );
+
+  const renderWebsiteConfig = () => (
+    <div className="config-section">
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="enableAnalytics"
+            checked={config.website.enableAnalytics}
+            onChange={(e) => handleChange('website', 'enableAnalytics', e.target.checked)}
+          />
+          Enable Analytics
+        </label>
+      </div>
+      
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="backupEnabled"
+            checked={config.website.backupEnabled}
+            onChange={(e) => handleChange('website', 'backupEnabled', e.target.checked)}
+          />
+          Enable Automatic Backups
+        </label>
+      </div>
+      
+      <div className="form-group">
+        <label htmlFor="theme">Theme:</label>
+        <select
+          id="theme"
+          name="theme"
+          value={config.website.appearance.theme}
+          onChange={(e) => handleChange('website', 'appearance', { ...config.website.appearance, theme: e.target.value })}
+        >
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="auto">Auto</option>
+        </select>
+      </div>
+      
+      <div className="form-group">
+        <label htmlFor="language">Language:</label>
+        <select
+          id="language"
+          name="language"
+          value={config.website.appearance.language}
+          onChange={(e) => handleChange('website', 'appearance', { ...config.website.appearance, language: e.target.value })}
+        >
+          <option value="en">English</option>
+          <option value="uk">Ukrainian</option>
+          <option value="ru">Russian</option>
+        </select>
+      </div>
+      
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="cacheEnabled"
+            checked={config.website.performance.cacheEnabled}
+            onChange={(e) => handleChange('website', 'performance', { ...config.website.performance, cacheEnabled: e.target.checked })}
+          />
+          Cache Enabled
+        </label>
+      </div>
+    </div>
+  );
+
+  const renderSecurityConfig = () => (
+    <div className="config-section">
+      <div className="form-group">
+        <label htmlFor="jwtExpirationHours">JWT Expiration Hours:</label>
+        <input
+          type="number"
+          id="jwtExpirationHours"
+          name="jwtExpirationHours"
+          value={config.security.jwtExpirationHours}
+          onChange={(e) => handleChange('security', 'jwtExpirationHours', parseInt(e.target.value))}
+        />
+      </div>
+      
+      <div className="form-group">
+        <label htmlFor="passwordMinLength">Minimum Password Length:</label>
+        <input
+          type="number"
+          id="passwordMinLength"
+          name="passwordMinLength"
+          value={config.security.passwordMinLength}
+          onChange={(e) => handleChange('security', 'passwordMinLength', parseInt(e.target.value))}
+        />
+      </div>
+      
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="twoFactorAuthRequired"
+            checked={config.security.twoFactorAuthRequired}
+            onChange={(e) => handleChange('security', 'twoFactorAuthRequired', e.target.checked)}
+          />
+          Require Two-Factor Authentication
+        </label>
+      </div>
+      
+      <div className="form-group checkbox-group">
+        <label>
+          <input
+            type="checkbox"
+            name="pqcComplianceEnabled"
+            checked={config.security.pqcComplianceEnabled}
+            onChange={(e) => handleChange('security', 'pqcComplianceEnabled', e.target.checked)}
+          />
+          PQC Compliance Enabled
+        </label>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="configuration-page">
+      <h1>System Configuration</h1>
+      
+      <div className="config-tabs">
+        <button 
+          className={activeTab === 'server' ? 'active' : ''}
+          onClick={() => setActiveTab('server')}
+        >
+          Server Settings
+        </button>
+        <button 
+          className={activeTab === 'website' ? 'active' : ''}
+          onClick={() => setActiveTab('website')}
+        >
+          Website Settings
+        </button>
+        <button 
+          className={activeTab === 'security' ? 'active' : ''}
+          onClick={() => setActiveTab('security')}
+        >
+          Security Settings
+        </button>
+      </div>
+      
+      <form onSubmit={handleSubmit} className="config-form">
+        {activeTab === 'server' && renderServerConfig()}
+        {activeTab === 'website' && renderWebsiteConfig()}
+        {activeTab === 'security' && renderSecurityConfig()}
+        
+        <button type="submit">Save Configuration</button>
+      </form>
+    </div>
+  );
+};

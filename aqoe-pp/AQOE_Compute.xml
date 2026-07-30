@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ComponentDescriptor xmlns="http://www.accelrys.com/components/2018" Version="2.0">
+
+  <Metadata>
+    <Name>AQOE Compute</Name>
+    <Description>O(1) quantum amplitude computation. Reads a numeric property (dimensionality / qubits) from each record and appends the quantum probability score. Use as a fast scoring gate in multi-step screening protocols.</Description>
+    <Author>RealityForge / AQOE</Author>
+    <Version>1.0.0</Version>
+    <Category>AQOE</Category>
+    <Keywords>quantum, amplitude, probability, O(1), scoring</Keywords>
+  </Metadata>
+
+  <Ports>
+    <Port Name="Input"  DisplayName="Records In"    Type="Generic" Direction="In"/>
+    <Port Name="Output" DisplayName="Scored Records" Type="Generic" Direction="Out"/>
+  </Ports>
+
+  <Properties>
+    <Property Name="BaseURL" DisplayName="AQOE Base URL" Type="String"
+              DefaultValue="http://localhost:8000">
+      <Description>Base URL of the AQOE API server</Description>
+    </Property>
+    <Property Name="APIKey" DisplayName="API Key" Type="String"
+              DefaultValue="" IsPassword="true">
+      <Description>aqoe_live_... or enterprise license key</Description>
+    </Property>
+    <Property Name="QubitProperty" DisplayName="Qubit Property" Type="String"
+              DefaultValue="Qubits">
+      <Description>Name of the integer property to use as the dimensionality (qubits) parameter</Description>
+    </Property>
+    <Property Name="DefaultQubits" DisplayName="Default Qubits" Type="Integer"
+              DefaultValue="1024" MinValue="1" MaxValue="5000000000">
+      <Description>Fallback qubits value if the QubitProperty is missing or non-numeric</Description>
+    </Property>
+    <Property Name="AmplitudeTarget" DisplayName="Amplitude Target" Type="Real"
+              DefaultValue="1.0" MinValue="0.0" MaxValue="1.0">
+      <Description>Target amplitude (0–1). Default 1.0 returns maximum probability.</Description>
+    </Property>
+  </Properties>
+
+  <!-- Property appended to each record:
+       aqoe_probability  — Quantum amplitude probability (0–1)
+       aqoe_engine       — Computation engine used (rust_native / wasm / python)
+  -->
+
+  <Script Language="Python" Path="AQOE_Compute.py"/>
+
+</ComponentDescriptor>

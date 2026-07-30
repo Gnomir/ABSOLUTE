@@ -1,0 +1,17 @@
+# A.B.S.O.L.U.T.E. CI — runs on every push when the repo is hosted on GitHub
+# (П3 of docs/ОЦІНКА_ПРОФЕСІЙНОГО_РІВНЯ_2026.md). Free for private repos
+# within GitHub quota. Stdlib-only suites — no torch needed.
+name: core-tests
+on: [push, pull_request]
+jobs:
+  amt-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install pytest pyflakes
+      - name: AMT mathematical core (stdlib only)
+        run: python -m pytest tests/unit/test_amt_trainer.py -q
+      - name: Lint new-generation modules (must stay at zero findings)
+        run: python -m pyflakes core/fdc_scheduler.py core/amt_trainer.py core/amt_aqua_trainer.py

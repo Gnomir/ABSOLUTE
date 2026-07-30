@@ -1,0 +1,12 @@
+[project]
+name = "aqoe-mcp-server"
+version = "1.0.0"
+description = "AQOE MCP Server — Analytical Quantum Oracle Emulator for Claude"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp[cli]>=1.0.0",
+    "httpx>=0.25.0",
+]
+
+[project.scripts]
+aqoe-mcp = "server:main"

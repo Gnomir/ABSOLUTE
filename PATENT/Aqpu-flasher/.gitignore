@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# PyInstaller output
+AQPU_Flasher.exe
+AQPU_Flasher_debug.exe
+AQPU_Flasher_debug.spec
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Logs and audit files
+*.ndjson
+*.log
+
+# Firmware binaries (user drops their own here)
+firmware/*.bin
+firmware/*.hex
+firmware/*.uf2
+# Keep the README
+!firmware/README.md
+!firmware/README.txt
+
+# Internal author notes (not for public repo)
+.github/ANNOUNCEMENT_DRAFTS.md
+.github/GITHUB_ABOUT.txt

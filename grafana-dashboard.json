@@ -1,0 +1,271 @@
+{
+    "dashboard": {
+        "id": null,
+        "uid": "absolute-quantum-monitoring",
+        "title": "A.B.S.O.L.U.T.E. System Monitoring",
+        "tags": [
+            "absolute",
+            "quantum",
+            "secret"
+        ],
+        "timezone": "browser",
+        "schemaVersion": 30,
+        "version": 1,
+        "refresh": "30s",
+        "panels": [
+            {
+                "id": 1,
+                "title": "System Health",
+                "type": "stat",
+                "gridPos": {
+                    "h": 4,
+                    "w": 6,
+                    "x": 0,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "expr": "up{job='absolute-quantum'}",
+                        "legendFormat": "System Status"
+                    }
+                ],
+                "fieldConfig": {
+                    "defaults": {
+                        "thresholds": {
+                            "steps": [
+                                {
+                                    "color": "red",
+                                    "value": null
+                                },
+                                {
+                                    "color": "green",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            {
+                "id": 2,
+                "title": "HTTP Requests per Second",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 4
+                },
+                "targets": [
+                    {
+                        "expr": "rate(http_requests_total[5m])",
+                        "legendFormat": "{{method}} {{endpoint}}"
+                    }
+                ],
+                "yAxes": [
+                    {
+                        "label": "Requests/sec",
+                        "show": true
+                    }
+                ]
+            },
+            {
+                "id": 3,
+                "title": "Response Time (p95)",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 4
+                },
+                "targets": [
+                    {
+                        "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))",
+                        "legendFormat": "{{endpoint}}"
+                    }
+                ],
+                "yAxes": [
+                    {
+                        "label": "Seconds",
+                        "show": true
+                    }
+                ]
+            },
+            {
+                "id": 4,
+                "title": "Error Rate",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 12
+                },
+                "targets": [
+                    {
+                        "expr": "rate(errors_total[5m])",
+                        "legendFormat": "{{error_type}}"
+                    }
+                ],
+                "yAxes": [
+                    {
+                        "label": "Errors/sec",
+                        "show": true
+                    }
+                ]
+            },
+            {
+                "id": 5,
+                "title": "Engine Computations",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 12
+                },
+                "targets": [
+                    {
+                        "expr": "rate(engine_computations_total[5m])",
+                        "legendFormat": "{{engine_type}}"
+                    }
+                ]
+            },
+            {
+                "id": 6,
+                "title": "Active WebSocket Connections",
+                "type": "stat",
+                "gridPos": {
+                    "h": 4,
+                    "w": 6,
+                    "x": 0,
+                    "y": 20
+                },
+                "targets": [
+                    {
+                        "expr": "active_websocket_connections",
+                        "legendFormat": "Connections"
+                    }
+                ]
+            },
+            {
+                "id": 7,
+                "title": "Memory Usage",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 6,
+                    "y": 20
+                },
+                "targets": [
+                    {
+                        "expr": "process_resident_memory_bytes",
+                        "legendFormat": "RSS Memory"
+                    }
+                ],
+                "yAxes": [
+                    {
+                        "label": "Bytes",
+                        "show": true
+                    }
+                ]
+            },
+            {
+                "id": 8,
+                "title": "Authentication Attempts",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 28
+                },
+                "targets": [
+                    {
+                        "expr": "rate(auth_attempts_total[5m])",
+                        "legendFormat": "{{result}}"
+                    }
+                ]
+            },
+            {
+                "id": 9,
+                "title": "Rate Limit Violations",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 28
+                },
+                "targets": [
+                    {
+                        "expr": "rate(rate_limit_violations_total[5m])",
+                        "legendFormat": "{{tier}}"
+                    }
+                ]
+            },
+            {
+                "id": 10,
+                "title": "Cache Hit Rate",
+                "type": "gauge",
+                "gridPos": {
+                    "h": 6,
+                    "w": 6,
+                    "x": 0,
+                    "y": 36
+                },
+                "targets": [
+                    {
+                        "expr": "cache_hit_rate{cache_type='redis'}",
+                        "legendFormat": "Redis Cache"
+                    }
+                ],
+                "fieldConfig": {
+                    "defaults": {
+                        "thresholds": {
+                            "steps": [
+                                {
+                                    "color": "red",
+                                    "value": null
+                                },
+                                {
+                                    "color": "yellow",
+                                    "value": 50
+                                },
+                                {
+                                    "color": "green",
+                                    "value": 80
+                                }
+                            ]
+                        },
+                        "unit": "percent"
+                    }
+                }
+            },
+            {
+                "id": 11,
+                "title": "Database Query Duration (p95)",
+                "type": "graph",
+                "gridPos": {
+                    "h": 6,
+                    "w": 12,
+                    "x": 6,
+                    "y": 36
+                },
+                "targets": [
+                    {
+                        "expr": "histogram_quantile(0.95, rate(database_query_duration_seconds_bucket[5m]))",
+                        "legendFormat": "{{operation}}"
+                    }
+                ]
+            }
+        ],
+        "time": {
+            "from": "now-1h",
+            "to": "now"
+        }
+    },
+    "overwrite": true
+}

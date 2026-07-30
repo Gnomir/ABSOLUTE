@@ -1,0 +1,177 @@
+{
+  "total": 14,
+  "passed": 0,
+  "failed": 14,
+  "vulnerabilities": [
+    {
+      "category": "Availability",
+      "test": "API accessible",
+      "severity": "CRITICAL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Missing token test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Invalid token test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Forged token test",
+      "severity": "CRITICAL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Expired token test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Algorithm none test",
+      "severity": "CRITICAL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "SQL injection test",
+      "severity": "CRITICAL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "Negative qubits test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "Excessive qubits test",
+      "severity": "MEDIUM",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "XSS test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "Rapid requests test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "User agent test",
+      "severity": "MEDIUM",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Authorization",
+      "test": "Admin endpoint test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Authorization",
+      "test": "Fake license test",
+      "severity": "HIGH",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    }
+  ],
+  "tests": [
+    {
+      "category": "Availability",
+      "test": "API accessible",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Missing token test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Invalid token test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Forged token test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Expired token test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "JWT Auth",
+      "test": "Algorithm none test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "SQL injection test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "Negative qubits test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "Excessive qubits test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Input Validation",
+      "test": "XSS test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "Rapid requests test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Piracy Detection",
+      "test": "User agent test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Authorization",
+      "test": "Admin endpoint test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    },
+    {
+      "category": "Authorization",
+      "test": "Fake license test",
+      "status": "\u274c FAIL",
+      "details": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
+    }
+  ]
+}

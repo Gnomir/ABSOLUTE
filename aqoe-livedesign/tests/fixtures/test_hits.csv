@@ -1,0 +1,6 @@
+smiles,name,aqoe_score,aqoe_rank,absorption,toxicity,herg_risk
+CC1=CC2=C(NC(=O)C3=CC=CC=C3)N=CN=C2C=C1,gefitinib_analog_1,0.9481,1,0.87,0.08,low
+C1=CN=CN=C1NC2=NC=NC3=CC(=CC(=C23)OCC4CCCO4)OCC5CCCO5,erlotinib_analog,0.9312,2,0.82,0.11,low
+CC(C)(C)C1=CC2=C(C=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl,lapatinib_analog,0.9187,3,0.79,0.14,medium
+O=C(NC1=CC2=C(C=C1)N=C(N=C2)NC3=CC(=CC=C3)C(F)(F)F)C4CCNCC4,afatinib_analog,0.9043,4,0.74,0.09,low
+C1=CC(=CC=C1C2=CC3=NC=NC=C3N=C2)C(F)(F)F,osimertinib_fragment,0.8891,5,0.68,0.12,low

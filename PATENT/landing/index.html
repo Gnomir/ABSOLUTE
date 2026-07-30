@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AQPU Flasher v2.2.0 — The world's first chip programmer that mathematically proves firmware correctness. AQPU_COLLAPSE oracle. 18 ns. PUF identity. STANAG 5516. Made in Ukraine.">
+  <title>AQPU Flasher — Prove. Not Just Flash.</title>
+  <style>
+    /* ══ TOKENS ══════════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg0:    #07090d;
+      --bg1:    #0b0e15;
+      --bg2:    #10141e;
+      --bg3:    #161c2a;
+      --border: #1c2436;
+      --border2:#263040;
+      --text:   #dde6f2;
+      --muted:  #6a7b92;
+      --dim:    #3c4e62;
+
+      --amber:  #f5c418;
+      --amber2: #d4a017;
+      --amber3: #9a7110;
+      --amber-glow: rgba(245,196,24,0.15);
+
+      --cyan:   #00cde0;
+      --green:  #22c55e;
+      --red:    #ef4444;
+      --violet: #a78bfa;
+      --blue:   #3b82f6;
+
+      --ua-blue:#005bbb;
+      --ua-gold:#ffd700;
+
+      --mono: "Cascadia Code","Fira Code","SF Mono",Consolas,monospace;
+      --sans: -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+      --r: 8px;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg0);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* circuit-trace background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        linear-gradient(rgba(245,196,24,0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,196,24,0.018) 1px, transparent 1px);
+      background-size: 56px 56px;
+    }
+    * { position: relative; z-index: 1; }
+
+    a { color: var(--amber); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono); font-size: 0.875em;
+      background: var(--bg3); color: var(--amber);
+      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border2);
+    }
+
+    /* ══ UKRAINE STRIPE ══════════════════════════════════════════════════ */
+    .ua-stripe {
+      height: 4px;
+      background: linear-gradient(90deg, var(--ua-blue) 50%, var(--ua-gold) 50%);
+    }
+
+    /* ══ NAV ═════════════════════════════════════════════════════════════ */
+    nav {
+      position: sticky; top: 0; z-index: 200;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 max(2rem, calc((100vw - 1100px)/2));
+      height: 60px;
+      background: rgba(7,9,13,0.92);
+      backdrop-filter: blur(20px) saturate(1.5);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-left { display: flex; align-items: center; gap: 1rem; }
+    .nav-logo {
+      font-family: var(--mono); font-weight: 800; font-size: 1rem;
+      color: var(--amber); letter-spacing: 0.08em;
+    }
+    .nav-logo em { color: var(--text); font-style: normal; font-weight: 400; }
+    .nav-ver {
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em;
+      color: var(--amber); background: rgba(245,196,24,0.1);
+      border: 1px solid rgba(245,196,24,0.25);
+      padding: 2px 8px; border-radius: 20px;
+    }
+    .nav-links { display: flex; gap: 1.75rem; list-style: none; }
+    .nav-links a { color: var(--muted); font-size: 0.875rem; font-weight: 500; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-right { display: flex; gap: 0.6rem; align-items: center; }
+
+    /* ══ BUTTONS ══════════════════════════════════════════════════════════ */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.55rem 1.3rem; border-radius: 6px;
+      font-size: 0.9rem; font-weight: 700; cursor: pointer;
+      transition: all .18s; border: none; text-decoration: none !important;
+      letter-spacing: 0.02em;
+    }
+    .btn-amber {
+      background: var(--amber); color: #000;
+      box-shadow: 0 0 24px rgba(245,196,24,0.35);
+    }
+    .btn-amber:hover { background: #e8b810; box-shadow: 0 0 36px rgba(245,196,24,0.45); }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+    .btn-ghost:hover { border-color: var(--muted); background: var(--bg2); }
+    .btn-ua { background: var(--ua-blue); color: var(--ua-gold); font-weight: 800; }
+    .btn-ua:hover { background: #004a9a; }
+    .btn-sm { padding: 0.38rem 1rem; font-size: 0.82rem; }
+
+    /* ══ LAYOUT ══════════════════════════════════════════════════════════ */
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 2rem; }
+    section { padding: 80px 0; }
+    .sec-label {
+      display: inline-block;
+      font-size: 0.7rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--amber); margin-bottom: 0.75rem;
+    }
+    h2 { font-size: clamp(1.7rem,3vw,2.2rem); font-weight: 800; line-height: 1.15; }
+    .sec-sub { color: var(--muted); margin-top: 0.5rem; max-width: 520px; }
+    .sec-head { margin-bottom: 2.5rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1rem; }
+    .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 1rem; }
+    .grid5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px,1fr)); gap: 1rem; }
+    @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+    /* ══ HERO ════════════════════════════════════════════════════════════ */
+    .hero { padding: 90px 0 60px; text-align: center; }
+
+    .hero-flag {
+      display: inline-flex; align-items: center; gap: 0.75rem;
+      background: rgba(0,91,187,0.15); border: 1px solid rgba(0,91,187,0.4);
+      border-radius: 100px; padding: 0.35rem 1.2rem;
+      font-size: 0.78rem; color: #8ab0e0; margin-bottom: 2.5rem;
+      letter-spacing: 0.02em;
+    }
+    .hero-flag strong { color: var(--ua-gold); }
+
+    /* THE FORMULA — the hero element */
+    .hero-formula {
+      display: flex; align-items: center; justify-content: center;
+      gap: 1.2rem; margin-bottom: 1.25rem; flex-wrap: wrap;
+    }
+    .formula-main {
+      font-family: var(--mono);
+      font-size: clamp(2.4rem, 7vw, 5rem);
+      font-weight: 900;
+      color: var(--amber);
+      text-shadow: 0 0 60px rgba(245,196,24,0.4), 0 0 120px rgba(245,196,24,0.15);
+      letter-spacing: -0.01em;
+      line-height: 1;
+    }
+    .formula-badge {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+      background: var(--bg2); border: 1px solid var(--border2);
+      border-radius: 8px; padding: 0.6rem 1rem;
+      font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+      text-align: left;
+    }
+    .formula-badge span { color: var(--text); font-size: 0.8rem; }
+
+    .hero-title {
+      font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+      font-weight: 700; color: var(--text); margin-bottom: 0.75rem;
+      letter-spacing: -0.01em;
+    }
+    .hero-sub {
+      font-size: 1.05rem; color: var(--muted);
+      max-width: 560px; margin: 0 auto 0.75rem; line-height: 1.7;
+    }
+
+    /* mission pill in hero */
+    .hero-mission {
+      display: inline-flex; align-items: center; gap: 0.6rem;
+      background: rgba(255,215,0,0.06); border: 1px solid rgba(255,215,0,0.2);
+      border-radius: 100px; padding: 0.35rem 1.1rem;
+      font-size: 0.78rem; color: #c8b860;
+      margin: 0 auto 2.5rem; letter-spacing: 0.01em;
+    }
+    .hero-mission strong { color: var(--ua-gold); }
+
+    .hero-ctas { display: flex; gap: 0.85rem; justify-content: center; flex-wrap: wrap; margin-bottom: 3rem; }
+
+    /* pulse dot */
+    .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 8px var(--green)} 50%{opacity:.35;box-shadow:none} }
+
+    /* ══ TICKER ══════════════════════════════════════════════════════════ */
+    .ticker-wrap {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg1);
+      overflow: hidden; padding: 0.7rem 0;
+    }
+    .ticker-track {
+      display: flex; gap: 3rem;
+      animation: scroll-ticker 28s linear infinite;
+      white-space: nowrap; width: max-content;
+    }
+    @keyframes scroll-ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+    .ticker-item {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-family: var(--mono); font-size: 0.78rem; color: var(--muted);
+      flex-shrink: 0;
+    }
+    .ticker-item .tv { color: var(--amber); font-weight: 700; font-size: 0.85rem; }
+    .ticker-sep { color: var(--dim); }
+
+    /* ══ ATTACK / DEFEND ════════════════════════════════════════════════ */
+    .attack-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+      background: var(--border); border: 1px solid var(--border);
+      border-radius: var(--r); overflow: hidden;
+    }
+    @media (max-width: 680px) { .attack-grid { grid-template-columns: 1fr; } }
+    .attack-side { padding: 2rem; background: var(--bg1); }
+    .attack-side.bad  { border-left: 3px solid var(--red); }
+    .attack-side.good { border-left: 3px solid var(--green); }
+    .attack-label {
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.16em;
+      text-transform: uppercase; margin-bottom: 1rem;
+    }
+    .attack-label.bad  { color: var(--red); }
+    .attack-label.good { color: var(--green); }
+    .attack-list { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
+    .attack-list li { display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.9rem; }
+    .attack-list li .ico { flex-shrink: 0; font-size: 1rem; margin-top: 1px; }
+    .attack-list li .desc { color: var(--muted); font-size: 0.85rem; margin-top: 1px; }
+
+    /* ══ TERMINAL ════════════════════════════════════════════════════════ */
+    .terminal {
+      background: #050709; border: 1px solid var(--border2);
+      border-radius: var(--r); overflow: hidden;
+      font-family: var(--mono); font-size: 0.8rem; line-height: 1.8;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.7);
+    }
+    .term-bar {
+      display: flex; align-items: center; gap: 0.45rem;
+      background: var(--bg2); padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .td { width: 11px; height: 11px; border-radius: 50%; }
+    .term-title { flex:1; text-align:center; font-size:0.7rem; color:var(--muted); }
+    .term-body { padding: 1.1rem 1.4rem; overflow-x: auto; white-space: pre; }
+    .t-dim  { color: #3a4d60; }
+    .t-ok   { color: var(--green); }
+    .t-warn { color: var(--amber); }
+    .t-err  { color: var(--red); }
+    .t-acc  { color: var(--amber2); }
+    .t-cmd  { color: var(--violet); }
+    .t-num  { color: #e0a060; }
+    .t-key  { color: var(--cyan); }
+
+    /* ══ CARDS ═══════════════════════════════════════════════════════════ */
+    .card {
+      background: var(--bg1); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 1.5rem;
+      transition: border-color .2s, transform .15s, box-shadow .2s;
+    }
+    .card:hover { border-color: var(--border2); transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,.5); }
+    .ca { border-top: 2px solid var(--amber); }
+    .cc { border-top: 2px solid var(--cyan); }
+    .cg { border-top: 2px solid var(--green); }
+    .cv { border-top: 2px solid var(--violet); }
+    .cb { border-top: 2px solid var(--blue); }
+    .card-icon { font-size: 1.4rem; margin-bottom: 0.6rem; }
+    .card-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.3rem; }
+    .card-body  { font-size: 0.86rem; color: var(--muted); line-height: 1.6; }
+    .card-tag   { font-family: var(--mono); font-size: 0.7rem; color: var(--amber); margin-top: 0.6rem; }
+
+    /* ══ MATH SECTION ════════════════════════════════════════════════════ */
+    .math-hero {
+      text-align: center;
+      font-family: var(--mono);
+      font-size: clamp(1.4rem, 4vw, 2.6rem);
+      font-weight: 800; color: var(--amber);
+      letter-spacing: -0.01em;
+      margin: 2rem 0 1.5rem;
+      text-shadow: 0 0 40px rgba(245,196,24,0.25);
+    }
+    .math-where {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem;
+      font-family: var(--mono); font-size: 0.85rem; color: var(--muted);
+      margin-bottom: 2rem;
+    }
+    .math-where span { color: var(--text); }
+
+    /* ══ STEPS ════════════════════════════════════════════════════════════ */
+    .steps {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+      gap: 1px; background: var(--border);
+      border-radius: var(--r); overflow: hidden; border: 1px solid var(--border);
+    }
+    .step { background: var(--bg1); padding: 1.75rem 1.5rem; }
+    .step-n { font-family: var(--mono); font-size: 0.68rem; font-weight: 800; color: var(--amber); letter-spacing: 0.12em; margin-bottom: 0.5rem; }
+    .step-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.35rem; }
+    .step-body { font-size: 0.83rem; color: var(--muted); }
+    .step-uniq { background: rgba(245,196,24,0.04); }
+
+    /* ══ CHIPS ════════════════════════════════════════════════════════════ */
+    .chip-card { text-align: center; }
+    .chip-card .chip-icon { font-size: 1.8rem; margin-bottom: 0.5rem; }
+    .chip-card .chip-name { font-weight: 700; font-size: 0.95rem; }
+    .chip-card .chip-sub  { font-size: 0.78rem; color: var(--muted); margin: 0.25rem 0; }
+    .chip-card .chip-tag  { font-family: var(--mono); font-size: 0.68rem; color: var(--amber); }
+
+    /* ══ ECO GRID ═════════════════════════════════════════════════════════ */
+    .eco-grid {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 1px;
+      background: var(--border); border: 1px solid var(--border);
+      border-radius: var(--r); overflow: hidden;
+    }
+    @media (max-width: 700px) { .eco-grid { grid-template-columns: 1fr; } }
+    .eco-cell { background: var(--bg1); padding: 2rem; transition: background .2s; }
+    .eco-cell:hover { background: var(--bg2); }
+    .eco-tier { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.4rem; }
+    .eco-name { font-size: 1.1rem; font-weight: 800; margin-bottom: 0.25rem; }
+    .eco-o { font-family: var(--mono); font-size: 0.8rem; margin-bottom: 0.7rem; }
+    .eco-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+    .eco-tag { margin-top: 1rem; font-family: var(--mono); font-size: 0.7rem; padding: 3px 9px; border-radius: 4px; display: inline-block; }
+
+    /* ══ COMPARE ═════════════════════════════════════════════════════════ */
+    .compare-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--border); font-size: 0.875rem; text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; background: var(--bg2); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.014); }
+    .td-y { color: var(--green); font-weight: 600; }
+    .td-n { color: var(--dim); }
+    .td-aq { color: var(--amber); font-weight: 700; }
+    .td-hl td { background: rgba(245,196,24,.04) !important; }
+
+    /* ══ LICENSE CARDS ═══════════════════════════════════════════════════ */
+    .lic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 1rem; }
+    .lic-card {
+      background: var(--bg1); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 0.7rem;
+    }
+    .lic-card.ua { border-color: var(--ua-blue); background: linear-gradient(160deg,#001838,var(--bg1)); }
+    .lic-card.featured { border-color: var(--amber3); }
+    .lic-name { font-weight: 700; font-size: 0.9rem; }
+    .lic-price { font-family: var(--mono); font-size: 1.6rem; font-weight: 800; line-height: 1; }
+    .lic-price.free { color: var(--green); }
+    .lic-price.amber { color: var(--amber); }
+    .lic-list { list-style: none; font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.3rem; }
+    .lic-list li::before { content: "✓  "; color: var(--amber); }
+
+    /* ══ MISSION BLOCK ═══════════════════════════════════════════════════ */
+    .mission-block {
+      background: linear-gradient(160deg, #001230 0%, #000a1e 40%, #0a0600 100%);
+      border: 1px solid rgba(255,215,0,0.2);
+      border-radius: var(--r);
+      padding: 3.5rem 2.5rem;
+      text-align: center;
+    }
+    .mission-block .mission-pct {
+      font-family: var(--mono); font-size: 5rem; font-weight: 900;
+      color: var(--ua-gold); line-height: 1;
+      text-shadow: 0 0 80px rgba(255,215,0,0.4);
+      margin-bottom: 0.25rem;
+    }
+    .mission-block h3 { font-size: 1.4rem; font-weight: 800; color: var(--text); margin-bottom: 0.75rem; }
+    .mission-block p  { color: #8aadcc; max-width: 540px; margin: 0 auto 1.75rem; line-height: 1.7; }
+    .mission-stats {
+      display: flex; justify-content: center; gap: 3rem; flex-wrap: wrap;
+      margin-bottom: 2rem; font-family: var(--mono);
+    }
+    .mission-stat .mv { font-size: 1.6rem; font-weight: 800; color: var(--ua-gold); }
+    .mission-stat .ml { font-size: 0.75rem; color: #7090aa; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+
+    /* ══ DEFENSE STRIP ════════════════════════════════════════════════════ */
+    .def-strip {
+      display: flex; flex-wrap: wrap; gap: 1.25rem;
+      padding: 1.5rem; background: var(--bg1);
+      border: 1px solid var(--border2); border-radius: var(--r);
+      align-items: center; justify-content: center;
+    }
+    .def-badge { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+
+    /* ══ FOOTER ══════════════════════════════════════════════════════════ */
+    footer { border-top: 1px solid var(--border); padding: 2.5rem 2rem; color: var(--muted); font-size: 0.82rem; }
+    .footer-inner {
+      max-width: 1100px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+    }
+
+    /* ══ DIVIDER ═════════════════════════════════════════════════════════ */
+    hr { border: none; border-top: 1px solid var(--border); }
+
+    /* ══ RESPONSIVE ═══════════════════════════════════════════════════════ */
+    @media (max-width: 860px) { .nav-links { display: none; } }
+    @media (max-width: 500px) {
+      .formula-main { font-size: 2rem; }
+      .mission-block .mission-pct { font-size: 3.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Ukraine stripe -->
+<div class="ua-stripe"></div>
+
+<!-- ═══════════════════════════ NAV ═══════════════════════════ -->
+<nav>
+  <div class="nav-left">
+    <div class="nav-logo">&#x26A1; AQPU<em> Flasher</em></div>
+    <div class="nav-ver">v2.2.0 &bull; Patent Pending</div>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#proof">Flash+Prove</a></li>
+    <li><a href="#math">Oracle Math</a></li>
+    <li><a href="#chips">Chips</a></li>
+    <li><a href="#defense">Defense</a></li>
+    <li><a href="#mission">Mission</a></li>
+    <li><a href="#license">License</a></li>
+  </ul>
+  <div class="nav-right">
+    <a href="#install" class="btn btn-amber btn-sm">&#x2193; Download</a>
+  </div>
+</nav>
+
+
+<!-- ═══════════════════════════ HERO ══════════════════════════ -->
+<div class="hero">
+  <div class="wrap">
+
+    <div class="hero-flag">
+      <span class="pulse"></span>
+      <strong>&#x1F1FA;&#x1F1E6; Made in Ukraine</strong>
+      &nbsp;&bull;&nbsp; Patent Pending &bull; UkrPatent 2026 &bull; 15 Claims
+    </div>
+
+    <!-- THE FORMULA IS THE HERO -->
+    <div class="hero-formula">
+      <div class="formula-main">P = cos&sup2;(2&epsilon;&theta;)</div>
+      <div class="formula-badge">
+        <span>&theta; = arcsin(2<sup>&minus;N/2</sup>)</span>
+        <span style="color:var(--muted)">k* = round(&pi;/4&theta; &minus; &frac12;)</span>
+        <span style="color:var(--muted)">&epsilon; = k* &minus; (&pi;/4&theta; &minus; &frac12;)</span>
+      </div>
+    </div>
+
+    <div class="hero-title">The world&rsquo;s first chip programmer that proves<br>firmware correctness mathematically.</div>
+    <p class="hero-sub">
+      Other programmers write bytes and hope for the best.
+      AQPU Flasher issues a cryptographic challenge to the chip and <strong style="color:var(--text)">verifies the answer in 18 nanoseconds</strong>.
+      Air-gap. No cloud. No trust required.
+    </p>
+
+    <div class="hero-mission">
+      &#x1F1FA;&#x1F1E6;&nbsp; <strong>60% of every license</strong> &rarr; Come Back Alive Foundation (&#x1047;&#x1057;&#x1059;)
+    </div>
+
+    <div class="hero-ctas">
+      <a href="#install" class="btn btn-amber">&#x2193; Download AQPU_Flasher.exe</a>
+      <a href="#proof" class="btn btn-ghost">See the oracle &rarr;</a>
+      <a href="https://savelife.in.ua" class="btn btn-ua" target="_blank" rel="noopener">&#x1F1FA;&#x1F1E6; Come Back Alive</a>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════ TICKER ════════════════════════ -->
+<div class="ticker-wrap">
+  <div class="ticker-track">
+    <!-- duplicated for seamless loop -->
+    <div class="ticker-item"><span class="tv">18 ns</span> Oracle latency @ STM32H743 480 MHz</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">7 294</span> Automated tests &bull; 0 failures</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">15</span> Patent claims &bull; UkrPatent 2026</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">O(1)</span> Complexity &bull; constant regardless of N</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">363M</span> ops/sec on x86-64 Rust engine</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">8</span> Chip families supported</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">60%</span> Revenue &rarr; Come Back Alive Foundation</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">$5</span> Chip &rarr; military-grade cryptographic node</div>
+    <div class="ticker-sep">&mdash;</div>
+    <!-- duplicate -->
+    <div class="ticker-item"><span class="tv">18 ns</span> Oracle latency @ STM32H743 480 MHz</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">7 294</span> Automated tests &bull; 0 failures</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">15</span> Patent claims &bull; UkrPatent 2026</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">O(1)</span> Complexity &bull; constant regardless of N</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">363M</span> ops/sec on x86-64 Rust engine</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">8</span> Chip families supported</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">60%</span> Revenue &rarr; Come Back Alive Foundation</div>
+    <div class="ticker-sep">&mdash;</div>
+    <div class="ticker-item"><span class="tv">$5</span> Chip &rarr; military-grade cryptographic node</div>
+    <div class="ticker-sep">&mdash;</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════ ATTACK vs DEFEND ═══════════════ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">The Real Problem</div>
+      <h2>Every other programmer stops here.</h2>
+      <p class="sec-sub">They write bytes and return &ldquo;success.&rdquo; But success means nothing if the wrong firmware is running on a cloned chip.</p>
+    </div>
+
+    <div class="attack-grid">
+      <div class="attack-side bad">
+        <div class="attack-label bad">&#x26A0; Without AQPU Flasher</div>
+        <ul class="attack-list">
+          <li>
+            <span class="ico">&#x274C;</span>
+            <div>
+              <strong>Cloned chip accepted</strong>
+              <div class="desc">Attacker buys identical STM32H743 ($5), copies firmware. Your software cannot tell the difference. The IFF oracle says FRIENDLY.</div>
+            </div>
+          </li>
+          <li>
+            <span class="ico">&#x274C;</span>
+            <div>
+              <strong>Malicious firmware silent</strong>
+              <div class="desc">Backdoored .bin replaces the original. SHA-256 not checked. The programmer writes it without question.</div>
+            </div>
+          </li>
+          <li>
+            <span class="ico">&#x274C;</span>
+            <div>
+              <strong>Replay attack undetected</strong>
+              <div class="desc">Intercepted packet re-transmitted. No nonce, no OTP counter, no HMAC. The chip responds as if it were fresh.</div>
+            </div>
+          </li>
+          <li>
+            <span class="ico">&#x274C;</span>
+            <div>
+              <strong>No audit trail</strong>
+              <div class="desc">Which firmware is on which board, programmed when? Nobody knows. No certificate. No chain of custody.</div>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <div class="attack-side good">
+        <div class="attack-label good">&#x2713; With AQPU Flasher</div>
+        <ul class="attack-list">
+          <li>
+            <span class="ico">&#x2705;</span>
+            <div>
+              <strong>PUF identity — hardware-bound</strong>
+              <div class="desc">Each chip&rsquo;s SRAM entropy generates a physically unique key at boot. Cloned chip = different PUF = oracle fails instantly.</div>
+            </div>
+          </li>
+          <li>
+            <span class="ico">&#x2705;</span>
+            <div>
+              <strong>SHA-256 manifest before write</strong>
+              <div class="desc">Pre-flash supply-chain check compares .bin against signed manifest.json. Tampered file = flash blocked before a single byte.</div>
+            </div>
+          </li>
+          <li>
+            <span class="ico">&#x2705;</span>
+            <div>
+              <strong>AQPU_COLLAPSE v2 oracle</strong>
+              <div class="desc">Post-flash: host challenges &ldquo;compute P for N=64.&rdquo; Chip proves correctness via HMAC-signed result in 18 ns. Nonce + OTP counter kills replay.</div>
+            </div>
+          </li>
+          <li>
+            <span class="ico">&#x2705;</span>
+            <div>
+              <strong>SHA-256 certificate issued</strong>
+              <div class="desc">Every flashed board gets a unique cert hash. Immutable audit log. Full chain of custody from factory to field.</div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ FLASH+PROVE ════════════════════ -->
+<section id="proof" style="background:var(--bg1);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+  <div class="wrap">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start;">
+      <div>
+        <div class="sec-label">Flash + Prove Protocol</div>
+        <h2>Four steps.<br>The fourth is unique in the world.</h2>
+        <p class="sec-sub" style="margin-bottom:2rem;">
+          Every programmer does steps 1&ndash;3. Only AQPU Flasher does step 4 &mdash; the mathematical oracle that proves the chip <em>computes correctly</em>.
+        </p>
+        <div class="steps" style="grid-template-columns:1fr;">
+          <div class="step">
+            <div class="step-n">STEP 01</div>
+            <div class="step-title">Connect &amp; detect</div>
+            <div class="step-body">Auto-detects COM port and chip type. $1 USB-UART adapter. No J-Link, no cloud, no account.</div>
+          </div>
+          <div class="step">
+            <div class="step-n">STEP 02</div>
+            <div class="step-title">SHA-256 manifest check</div>
+            <div class="step-body">Pre-flash: <code>--verify-manifest</code> compares .bin against signed hash. Supply-chain attack stopped before a single byte is written.</div>
+          </div>
+          <div class="step">
+            <div class="step-n">STEP 03</div>
+            <div class="step-title">Flash firmware</div>
+            <div class="step-body">UART Bootloader / SWD / UF2 — auto-selected per chip. 3&ndash;8 seconds. Chunk ACK per 256 bytes.</div>
+          </div>
+          <div class="step step-uniq">
+            <div class="step-n" style="color:var(--amber);">STEP 04 &mdash; UNIQUE</div>
+            <div class="step-title">AQPU_COLLAPSE v2 oracle</div>
+            <div class="step-body">Host sends 52-byte challenge (nonce + N + HMAC). Chip computes P = cos&sup2;(2&epsilon;&theta;), signs with PUF key, responds in 18 ns. Host verifies |&Delta;P| &le; 10<sup>&minus;6</sup>. Certificate issued.</div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1rem;">
+        <div class="terminal">
+          <div class="term-bar">
+            <div class="td" style="background:#ff5f56"></div>
+            <div class="td" style="background:#ffbd2e"></div>
+            <div class="td" style="background:#27c93f"></div>
+            <div class="term-title">AQPU Flasher v2.2.0 &mdash; STM32H743</div>
+          </div>
+          <div class="term-body"><span class="t-cmd">$</span> aqpu-flasher --chip stm32h743 --port COM4 --firmware fw.bin
+
+<span class="t-dim">[12:04:01]</span> <span class="t-acc">&#x2500;&#x2500; SHA-256 manifest &#x2500;&#x2500;</span>
+<span class="t-dim">[12:04:01]</span> <span class="t-ok">&#x2713; fw.bin hash matches manifest  [OK]</span>
+
+<span class="t-dim">[12:04:01]</span> <span class="t-acc">&#x2500;&#x2500; Flash &mdash; UART @ 115200 &#x2500;&#x2500;</span>
+<span class="t-dim">[12:04:01]</span> chip_id=<span class="t-num">0x0450</span>  flash=<span class="t-num">2 MB</span>  Cortex-M7
+<span class="t-dim">[12:04:05]</span> <span class="t-ok">&#x2713; Written  65 536 B  in  3 241 ms</span>
+
+<span class="t-dim">[12:04:05]</span> <span class="t-warn">&#x2500;&#x2500; AQPU_COLLAPSE v2 oracle &#x2500;&#x2500;</span>
+<span class="t-dim">[12:04:05]</span> challenge  N=<span class="t-num">64</span>  nonce=<span class="t-num">a3f8c9d2e1b45678</span>
+<span class="t-dim">[12:04:05]</span> P_chip=<span class="t-num">0.99998569</span>  P_ref=<span class="t-num">0.99998569</span>
+<span class="t-dim">[12:04:05]</span> &Delta;=<span class="t-num">0.00e+00</span>  HMAC=<span class="t-ok">&#x2713;</span>  regime=log_scale  <span class="t-num">18 ns</span>
+
+<span class="t-ok">&#x2713;&#x2713; VERIFIED &mdash; cert a3f8c9d2e1b45678deadbeef12345678</span>
+<span class="t-ok">&#x2713;  Board #0001 certified and registered.</span></div>
+        </div>
+
+        <div class="terminal">
+          <div class="term-bar">
+            <div class="td" style="background:#ff5f56"></div>
+            <div class="td" style="background:#ffbd2e"></div>
+            <div class="td" style="background:#27c93f"></div>
+            <div class="term-title">CI self-test harness &mdash; --self-test --json</div>
+          </div>
+          <div class="term-body"><span class="t-key">"self_test_passed"</span>: <span class="t-ok">true</span>,
+<span class="t-key">"math_correctness"</span>: <span class="t-ok">true</span>,
+<span class="t-key">"regimes_covered"</span>: <span class="t-ok">[1, 2, 3]</span>,
+<span class="t-key">"conformance_vectors"</span>: <span class="t-ok">"20 / 20"</span>,
+<span class="t-key">"sdk_modules"</span>: <span class="t-num">9</span>,
+<span class="t-key">"elapsed_ms"</span>: <span class="t-num">14.2</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ MATH ══════════════════════════ -->
+<section id="math">
+  <div class="wrap">
+    <div class="sec-head" style="text-align:center;">
+      <div class="sec-label">O(1) Mathematical Identity</div>
+      <h2>The formula is the product.</h2>
+      <p class="sec-sub" style="max-width:560px;margin:0.5rem auto 0;">
+        An exact closed-form equivalent of Grover&rsquo;s quantum search algorithm. No simulation. No quantum hardware. 4 arithmetic operations.
+      </p>
+    </div>
+
+    <div class="math-hero">P = cos&sup2;(2&epsilon;&theta;) &equiv; sin&sup2;((2k*+1)&theta;)</div>
+    <div class="math-where">
+      <div>&theta; = arcsin(2<sup>&minus;N/2</sup>) &nbsp;&mdash;&nbsp; <span>Grover rotation angle</span></div>
+      <div>k* = round(&pi;/4&theta; &minus; &frac12;) &nbsp;&mdash;&nbsp; <span>optimal iterations</span></div>
+      <div>&epsilon; = k* &minus; (&pi;/4&theta; &minus; &frac12;) &nbsp;&mdash;&nbsp; <span>rounding overshoot &isin; [&minus;&frac12;, &frac12;]</span></div>
+    </div>
+
+    <div class="grid3" style="margin-bottom:1.5rem;">
+      <div class="card ca">
+        <div class="card-title">Why cos&sup2; instead of sin&sup2;?</div>
+        <div class="card-body">
+          The standard Grover formula sin&sup2;((2k+1)&theta;) computes sin of a large angle near &pi;/2 &mdash; catastrophic cancellation at large N.
+          The identity cos&sup2;(2&epsilon;&theta;) computes cos of the <em>tiny</em> overshoot angle 2&epsilon;&theta;.
+          For large N: &theta;&rarr;0, cos&sup2;(0)=1 exactly.
+        </div>
+      </div>
+      <div class="card" style="border-top:2px solid var(--amber2);">
+        <div class="card-title">Three Regimes</div>
+        <table style="font-size:0.8rem;width:100%;margin-top:0.5rem;">
+          <tr><td style="padding:0.35rem 0;color:var(--muted);">N &le; 53</td><td style="font-family:var(--mono);color:var(--amber);">float32 IEEE 754 bit-trick</td></tr>
+          <tr><td style="padding:0.35rem 0;color:var(--muted);">54 &ndash; 1023</td><td style="font-family:var(--mono);color:var(--amber);">float64 ldexp log-scale</td></tr>
+          <tr><td style="padding:0.35rem 0;color:var(--muted);">N &gt; 1023</td><td style="font-family:var(--mono);color:var(--green);">P = 1.0 exactly</td></tr>
+        </table>
+        <div class="card-body" style="margin-top:0.75rem;">IEEE 754 bit manipulation computes &theta; in &le; 3 CPU cycles. No transcendental library calls on the chip.</div>
+      </div>
+      <div class="card cg">
+        <div class="card-title">Hardware Latency</div>
+        <table style="font-size:0.8rem;width:100%;margin-top:0.5rem;">
+          <tr><td style="padding:0.3rem 0;color:var(--muted);">STM32H743 @ 480 MHz</td><td style="font-family:var(--mono);color:var(--green);text-align:right;"><strong>18 ns</strong></td></tr>
+          <tr><td style="padding:0.3rem 0;color:var(--muted);">nRF52840 @ 64 MHz</td><td style="font-family:var(--mono);color:var(--green);text-align:right;">~150 ns</td></tr>
+          <tr><td style="padding:0.3rem 0;color:var(--muted);">RP2040 @ 133 MHz</td><td style="font-family:var(--mono);color:var(--green);text-align:right;">~400 ns</td></tr>
+          <tr><td style="padding:0.3rem 0;color:var(--muted);">x86-64 (Rust)</td><td style="font-family:var(--mono);color:var(--green);text-align:right;">363 M/s</td></tr>
+          <tr><td style="padding:0.3rem 0;color:var(--muted);">IBM Quantum (cloud)</td><td style="font-family:var(--mono);color:var(--dim);text-align:right;">~100 ms &#x26A0;</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card cv">
+        <div class="card-title">PUF Cryptographic Identity</div>
+        <div class="card-body">Unique key derived from SRAM manufacturing entropy read at Reset_Handler before memory init. BCH(255,191,8) error correction tolerates 3.1% bit deviation. P<sub>fail</sub> &lt; 1.47&times;10<sup>&minus;7</sup>. SHA-256 hashed &rarr; AES-128-ECB encrypted &rarr; stored in RTC backup registers.</div>
+        <div class="card-tag">aqpu_puf.h &bull; aqpu_security.h &bull; Claim 8</div>
+      </div>
+      <div class="card" style="border-top:2px solid var(--amber2);">
+        <div class="card-title">20 Canonical Conformance Vectors</div>
+        <div class="card-body">SDK ships with 20 hardcoded (N, P_ref, tolerance, regime) tuples computed to 50 significant decimal digits using Decimal arithmetic. Field self-test without external equipment in &le; 20 ms. Detects corrupted firmware post-transport or post-update.</div>
+        <div class="card-tag">aqpu_conformance.h &bull; --conformance-test &bull; Claim 14</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ CHIPS ════════════════════════ -->
+<section id="chips" style="background:var(--bg1);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">Hardware Support</div>
+      <h2>8 chip families. One tool. $1 adapter.</h2>
+      <p class="sec-sub">Covers 80%+ of real-world MCU deployments. No J-Link ($350). No cloud. No account.</p>
+    </div>
+    <div class="grid5">
+      <div class="card chip-card" style="border-top:2px solid #0078d7;">
+        <div class="chip-icon">&#x1F535;</div>
+        <div class="chip-name">STM32H7</div>
+        <div class="chip-sub">H743 &bull; H7B0 &bull; F767 &bull; F429</div>
+        <div class="chip-tag">UART Bootloader &bull; SWD</div>
+      </div>
+      <div class="card chip-card" style="border-top:2px solid #e67e00;">
+        <div class="chip-icon">&#x1F7E0;</div>
+        <div class="chip-name">ESP32</div>
+        <div class="chip-sub">S3 &bull; C3 &bull; C6 &bull; H2 &bull; ESP8266</div>
+        <div class="chip-tag">esptool &bull; IDF 3-part</div>
+      </div>
+      <div class="card chip-card" style="border-top:2px solid #00979d;">
+        <div class="chip-icon">&#x1F7E2;</div>
+        <div class="chip-name">AVR</div>
+        <div class="chip-sub">UNO &bull; Nano &bull; Mega &bull; ATtiny85</div>
+        <div class="chip-tag">avrdude presets</div>
+      </div>
+      <div class="card chip-card" style="border-top:2px solid #0088cc;">
+        <div class="chip-icon">&#x1F537;</div>
+        <div class="chip-name">nRF52840</div>
+        <div class="chip-sub">DK &bull; Dongle &bull; custom</div>
+        <div class="chip-tag">pyocd &bull; OpenOCD</div>
+      </div>
+      <div class="card chip-card" style="border-top:2px solid #cc1a6e;">
+        <div class="chip-icon">&#x1F7E3;</div>
+        <div class="chip-name">RP2040</div>
+        <div class="chip-sub">Pico &bull; Pico W &bull; custom</div>
+        <div class="chip-tag">UF2 auto-detected</div>
+      </div>
+    </div>
+
+    <div style="margin-top:1.25rem;" class="card ca">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1.25rem;">
+        <div>
+          <div class="card-title">AQPU C SDK v1.1 &mdash; 9 header files &bull; ~18.2 KB Flash &bull; ~1.1 KB SRAM</div>
+          <div class="card-body" style="margin-top:0.35rem;">Drop-in C99 library. Zero external dependencies. ARMv7 LL/SC atomic ops. Includes conformance oracle, Link-16, PUF, SPI ring cluster, anti-jam FHSS.</div>
+        </div>
+        <div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);line-height:2;flex-shrink:0;">
+          aqpu_core.h &nbsp; aqpu_puf.h &nbsp; aqpu_security.h<br>
+          aqpu_spi_ring.h &nbsp; aqpu_anti_jam.h &nbsp; aqpu_cluster.h<br>
+          aqpu_conformance.h &nbsp; aqpu_link16.h &nbsp; aqpu_sdk.h
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ DEFENSE ══════════════════════ -->
+<section id="defense">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">Sovereign &bull; Air-Gap &bull; NATO-Ready</div>
+      <h2>Built for the battlefield.</h2>
+      <p class="sec-sub">Designed from the ground up for deployment where there is no cloud, no J-Link, no internet — just a $5 chip and a math proof.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start;">
+      <div class="grid2" style="gap:1rem;">
+        <div class="card ca">
+          <div class="card-title">Link-16 / STANAG 5516</div>
+          <div class="card-body" style="font-size:0.83rem;">J2/J3/J7 message types. 51 channels 960&ndash;1215 MHz. IFF: P &ge; 0.90 &rarr; FRIENDLY &bull; P &le; 0.10 &rarr; HOSTILE. Weyl FHSS: &phi;-1 &asymp; 0.618.</div>
+          <div class="card-tag">aqpu_link16.h &bull; STANAG 4586 &bull; Claim 15</div>
+        </div>
+        <div class="card" style="border-top:2px solid var(--amber2);">
+          <div class="card-title">SPI Ring Cluster</div>
+          <div class="card-body" style="font-size:0.83rem;">Up to 16 nodes. FNV-1a CRC per frame. Log-sum-exp P_total aggregation. Cassette M&times;K topology. Full air-gap — no cloud required.</div>
+          <div class="card-tag">aqpu_spi_ring.h &bull; Claim 13</div>
+        </div>
+        <div class="card cv">
+          <div class="card-title">Anti-Replay Security</div>
+          <div class="card-body" style="font-size:0.83rem;">128-bit nonce + monotonic OTP counter + HMAC-SHA256. Distinct error codes for nonce/counter/HMAC failures (SEC-02). Replay P &lt; 10<sup>&minus;21</sup> after 10<sup>9</sup> packets.</div>
+          <div class="card-tag">AQPU_COLLAPSE v2 &bull; Claim 11</div>
+        </div>
+        <div class="card cg">
+          <div class="card-title">Manufacturing Lock</div>
+          <div class="card-body" style="font-size:0.83rem;">IWDG watchdog &le; 2000 ms. RDP Level 1 one-time lock post-flash. AES-128-ECB PUF key in RTC backup registers. JTAG/SWD permanently blocked.</div>
+          <div class="card-tag">aqpu_security.h &bull; Claim 12</div>
+        </div>
+      </div>
+
+      <div class="terminal" style="min-height:360px;">
+        <div class="term-bar">
+          <div class="td" style="background:#ff5f56"></div>
+          <div class="td" style="background:#ffbd2e"></div>
+          <div class="td" style="background:#27c93f"></div>
+          <div class="term-title">AQPU Simulator v1.0 &mdash; Link-16 IFF (STANAG 5516)</div>
+        </div>
+        <div class="term-body"><span class="t-dim">$ python aqpu_simulator.py --iff-classify</span>
+
+<span class="t-acc">&#x2500;&#x2500; Link-16 IFF Classification &#x2500;&#x2500;</span>
+ Track    N       P   CH(MHz)   Result            Conf
+<span class="t-dim">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</span>
+ T-001    4   0.9682   960.0   <span class="t-ok">FRIENDLY</span>   96.8  own aircraft
+ T-002   16   1.0000   975.0   <span class="t-ok">FRIENDLY</span>  100.0  friendly UAV
+ T-003  256   1.0000   985.0   <span class="t-ok">FRIENDLY</span>  100.0  formation
+ T-004    8   0.0500  1060.0   <span class="t-err">HOSTILE</span>    95.0  ECM jammer
+ T-005   32   0.0200  1155.0   <span class="t-err">HOSTILE</span>    98.0  oracle fail
+ T-006   64   0.5000  1135.0   <span class="t-warn">UNKNOWN</span>    50.0  no AQPU chip
+ T-007  128   0.7500  1035.0   <span class="t-warn">UNKNOWN</span>    75.0  old firmware
+ T-008 1023   1.0000  1110.0   <span class="t-ok">FRIENDLY</span>  100.0  cmd node
+
+<span class="t-ok">&#x2713; Simulation complete &mdash; no hardware required</span>
+<span class="t-dim">  Python 3.8+ &bull; zero dependencies &bull; stdlib only</span></div>
+      </div>
+    </div>
+
+    <div style="margin-top:1.5rem;" class="def-strip">
+      <div class="def-badge">&#x1F6E1; Air-gap &bull; no cloud</div>
+      <div class="def-badge">&#x1F4E1; STANAG 5516 / 4586</div>
+      <div class="def-badge">&#x1F510; PUF + BCH(255,191,8)</div>
+      <div class="def-badge">&#x1F504; Anti-replay OTP counter</div>
+      <div class="def-badge">&#x26A1; 18 ns oracle</div>
+      <div class="def-badge">&#x1F1FA;&#x1F1E6; Brave1 registered</div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ ECOSYSTEM ════════════════════ -->
+<section id="ecosystem" style="background:var(--bg1);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">Three inventions &bull; One pipeline</div>
+      <h2>A.B.S.O.L.U.T.E. Platform</h2>
+      <p class="sec-sub">AQPU Flasher is the silicon layer of a vertically integrated mathematical computation stack.</p>
+    </div>
+    <div class="eco-grid">
+      <div class="eco-cell">
+        <div class="eco-tier">Layer 1 &bull; Core Engine</div>
+        <div class="eco-name" style="color:var(--amber);">A.B.S.O.L.U.T.E.</div>
+        <div class="eco-o" style="color:var(--amber);">O(1) &bull; cos&sup2;(2&epsilon;&theta;)</div>
+        <div class="eco-desc">Analytical Binary System. Computes Grover probability in 4 operations — constant time for any N from 1 to 5&times;10&sup9;. 363M calls/sec on x86-64. Runs on any laptop.</div>
+        <div class="eco-tag" style="background:rgba(245,196,24,0.08);color:var(--amber);border:1px solid rgba(245,196,24,0.2);">6 665 unit tests &bull; Rust + WASM + Python</div>
+      </div>
+      <div class="eco-cell">
+        <div class="eco-tier">Layer 2 &bull; Proof Engine</div>
+        <div class="eco-name" style="color:var(--violet);">holomisha &Psi;</div>
+        <div class="eco-o" style="color:var(--violet);">O(&radic;N) &bull; Decimal precision</div>
+        <div class="eco-desc">Linear Math Library &mdash; zero numpy, pure Decimal arithmetic. 13 Digital Specnaz agents verify correctness with mathematical certainty = 1.0. EU AI Act compliant pipeline.</div>
+        <div class="eco-tag" style="background:rgba(167,139,250,0.08);color:var(--violet);border:1px solid rgba(167,139,250,0.2);">47 agent tests &bull; Coalition Orchestrator</div>
+      </div>
+      <div class="eco-cell">
+        <div class="eco-tier">Layer 3 &bull; Silicon Layer</div>
+        <div class="eco-name" style="color:var(--cyan);">AQPU Flasher</div>
+        <div class="eco-o" style="color:var(--cyan);">O(1) &bull; $5 chip</div>
+        <div class="eco-desc">Universal programmer + AQPU_COLLAPSE v2 oracle. PUF identity. SPI Ring cluster. STANAG 5516 Link-16 IFF. Converts any STM32/ESP32/nRF into a verified AQPU node in 5 minutes.</div>
+        <div class="eco-tag" style="background:rgba(0,205,224,0.08);color:var(--cyan);border:1px solid rgba(0,205,224,0.2);">629 flasher tests &bull; v2.2.0 &bull; 9 SDK headers</div>
+      </div>
+    </div>
+    <div style="margin-top:1rem;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:1.25rem 1.75rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;">
+      <div style="font-size:0.72rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:0.1em;">RealityForge Pipeline:</div>
+      <div style="font-family:var(--mono);font-size:0.82rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <span style="color:var(--amber);">A.B.S.O.L.U.T.E. O(1)</span>
+        <span style="color:var(--dim);">&rarr;</span>
+        <span style="color:var(--violet);">holomisha O(&radic;N)</span>
+        <span style="color:var(--dim);">&rarr;</span>
+        <span style="color:var(--cyan);">EU AI Act Cert</span>
+        <span style="color:var(--dim);">&rarr;</span>
+        <span style="color:var(--green);">Silicon Deployment</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ COMPARE ══════════════════════ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">Competitive Analysis</div>
+      <h2>No one else verifies the math.</h2>
+      <p class="sec-sub">Every other programmer trusts the write. AQPU Flasher proves it.</p>
+    </div>
+    <div class="compare-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>J-Link ($350)</th>
+            <th>STM32CubeProgrammer</th>
+            <th>esptool</th>
+            <th class="td-aq">AQPU Flasher</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Cost</td><td class="td-n">$350+</td><td class="td-y">Free</td><td class="td-y">Free</td><td class="td-aq">Free / from €299/yr</td></tr>
+          <tr><td>Chip families</td><td>SWD multi</td><td class="td-n">STM32 only</td><td class="td-n">ESP only</td><td class="td-aq">8 families</td></tr>
+          <tr><td>$1 USB adapter</td><td class="td-n">✗</td><td class="td-y">✓ STM32</td><td class="td-y">✓ ESP</td><td class="td-aq">✓ All UART chips</td></tr>
+          <tr><td>Batch CSV production log</td><td>Scripting</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-aq">✓ NDJSON audit</td></tr>
+          <tr class="td-hl"><td><strong>SHA-256 pre-flash manifest</strong></td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-aq">✓</td></tr>
+          <tr class="td-hl"><td><strong>Post-flash mathematical oracle</strong></td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-aq">✓ AQPU_COLLAPSE v2</td></tr>
+          <tr class="td-hl"><td><strong>PUF cryptographic chip identity</strong></td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-aq">✓ Hardware-bound</td></tr>
+          <tr class="td-hl"><td><strong>STANAG 5516 Link-16 IFF</strong></td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-aq">✓ 51 ch &bull; J2/J3/J7</td></tr>
+          <tr><td>CI self-test harness (--json)</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-n">✗</td><td class="td-aq">✓</td></tr>
+          <tr><td>Air-gap / sovereign mode</td><td class="td-y">✓</td><td class="td-y">✓</td><td class="td-y">✓</td><td class="td-aq">✓ + SPI Ring cluster</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ INSTALL ═════════════════════ -->
+<section id="install" style="background:var(--bg1);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">Get Started</div>
+      <h2>Install in 30 seconds.</h2>
+      <p class="sec-sub">Windows standalone .exe, Python (all platforms), or run the simulator anywhere without hardware.</p>
+    </div>
+    <div class="grid3">
+      <div class="card ca">
+        <div class="card-title">Windows &mdash; no dependencies</div>
+        <div class="terminal" style="margin:0.75rem 0;font-size:0.8rem;">
+          <div class="term-body" style="padding:0.75rem 1rem;"><span class="t-dim"># Single executable, no Python needed</span>
+<span class="t-ok">AQPU_Flasher.exe</span>  ← double-click</div>
+        </div>
+        <a href="#" class="btn btn-amber btn-sm" style="margin-top:0.25rem;">&#x2193; Download .exe</a>
+      </div>
+      <div class="card" style="border-top:2px solid var(--amber2);">
+        <div class="card-title">Python &mdash; all platforms</div>
+        <div class="terminal" style="margin:0.75rem 0;font-size:0.8rem;">
+          <div class="term-body" style="padding:0.75rem 1rem;"><span class="t-dim"># Minimal (UART chips)</span>
+pip install pyserial
+python flasher.py
+
+<span class="t-dim"># Full (+ SWD + ESP32)</span>
+pip install ".[all]"</div>
+        </div>
+      </div>
+      <div class="card cg">
+        <div class="card-title">Simulator &mdash; zero dependencies</div>
+        <div class="terminal" style="margin:0.75rem 0;font-size:0.8rem;">
+          <div class="term-body" style="padding:0.75rem 1rem;"><span class="t-dim"># No hardware required</span>
+python aqpu_simulator.py
+
+<span class="t-dim"># IFF &bull; FHSS &bull; Ring cluster</span>
+<span class="t-dim"># math proof &bull; stdlib only</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:1.25rem;" class="card">
+      <div class="card-title" style="margin-bottom:0.75rem;">Key CLI commands</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0.5rem;font-family:var(--mono);font-size:0.78rem;">
+        <div><span style="color:var(--muted);">Flash + verify:     </span><code>--chip stm32h743 --port COM4 --firmware fw.bin</code></div>
+        <div><span style="color:var(--muted);">Batch production:   </span><code>--batch boards.csv</code></div>
+        <div><span style="color:var(--muted);">Supply chain check: </span><code>--generate-manifest / --verify-manifest</code></div>
+        <div><span style="color:var(--muted);">20-vector test:     </span><code>--conformance-test</code></div>
+        <div><span style="color:var(--muted);">CI harness:         </span><code>--self-test --json</code></div>
+        <div><span style="color:var(--muted);">Benchmark report:   </span><code>--benchmark-report report.md</code></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ MISSION ══════════════════════ -->
+<section id="mission">
+  <div class="wrap">
+    <div class="mission-block">
+      <div class="mission-pct">60%</div>
+      <h3>of every license goes to Come Back Alive Foundation</h3>
+      <p>
+        AQPU Flasher is built by a solo Ukrainian inventor &mdash; Mironov Mykhailo Viktorovych &mdash;
+        during the full-scale war. Every commercial license <strong style="color:var(--ua-gold);">directly funds the Ukrainian Armed Forces</strong>
+        through the Come Back Alive Foundation (&#x1055;&#x1086;&#x1074;&#x1077;&#x1088;&#x1085;&#x1080;&#x1089;&#x1100; &#x1078;&#x1080;&#x1074;&#x1080;&#x1084;).
+        This commitment is contractual and irrevocable.
+      </p>
+      <div class="mission-stats">
+        <div class="mission-stat"><div class="mv">15</div><div class="ml">Patent Claims</div></div>
+        <div class="mission-stat"><div class="mv">7 294</div><div class="ml">Automated Tests</div></div>
+        <div class="mission-stat"><div class="mv">18 ns</div><div class="ml">Oracle Latency</div></div>
+        <div class="mission-stat"><div class="mv">$5</div><div class="ml">Chip Cost</div></div>
+      </div>
+      <a href="https://savelife.in.ua" class="btn btn-ua" target="_blank" rel="noopener" style="font-size:1rem;padding:0.7rem 2rem;">
+        &#x1F1FA;&#x1F1E6; Donate to Come Back Alive &rarr;
+      </a>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ LICENSE ══════════════════════ -->
+<section id="license">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-label">Licensing</div>
+      <h2>Free for Ukraine. Fair for everyone else.</h2>
+      <p class="sec-sub">Dual-license model. Ukrainian Armed Forces and defense use is permanently free, forever.</p>
+    </div>
+    <div class="lic-grid">
+      <div class="lic-card">
+        <div class="lic-name">Personal / Hobby</div>
+        <div class="lic-price free">Free</div>
+        <ul class="lic-list">
+          <li>Hobbyists, makers, students</li>
+          <li>Non-commercial projects</li>
+          <li>Academic research</li>
+        </ul>
+      </div>
+      <div class="lic-card ua">
+        <div class="lic-name" style="color:var(--ua-gold);">&#x1F1FA;&#x1F1E6; Ukrainian Defense</div>
+        <div class="lic-price free">Free &bull; Forever</div>
+        <ul class="lic-list" style="color:#b0ccec;">
+          <li>&#x1047;&#x1057;&#x1059; &mdash; Armed Forces of Ukraine</li>
+          <li>&#x1053;&#x1043;&#x1059; &mdash; National Guard</li>
+          <li>&#x1058;&#x1077;&#x1088;&#x1086;&#x1073;&#x1086;&#x1088;&#x1086;&#x1085;&#x1072; &mdash; Territorial Defense</li>
+          <li>Drone operators &amp; volunteers</li>
+          <li>Ukrainian defense manufacturers</li>
+        </ul>
+        <div style="font-size:0.72rem;color:#7090aa;margin-top:0.25rem;">Permanent. Irrevocable. No conditions.</div>
+      </div>
+      <div class="lic-card featured">
+        <div class="lic-name">Studio</div>
+        <div class="lic-price amber">&euro;299<span style="font-size:1rem;font-weight:400;">/yr</span></div>
+        <ul class="lic-list">
+          <li>&le; 3 seats, &le; 50K units/yr</li>
+          <li>Internal production use</li>
+          <li>Email support 5-day SLA</li>
+          <li>All updates included</li>
+        </ul>
+      </div>
+      <div class="lic-card featured">
+        <div class="lic-name">Production</div>
+        <div class="lic-price amber">&euro;1 490<span style="font-size:1rem;font-weight:400;">/yr</span></div>
+        <ul class="lic-list">
+          <li>&le; 10 seats, &le; 500K units/yr</li>
+          <li>Batch &amp; CLI mode</li>
+          <li>Priority support 2-day SLA</li>
+          <li>Integration assistance</li>
+        </ul>
+      </div>
+      <div class="lic-card featured">
+        <div class="lic-name">Enterprise / OEM</div>
+        <div class="lic-price amber">&euro;4 900<span style="font-size:1rem;font-weight:400;">/yr+</span></div>
+        <ul class="lic-list">
+          <li>Unlimited seats &amp; volume</li>
+          <li>White-label option</li>
+          <li>4-hour support SLA</li>
+          <li>Patent sublicense included</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ FOOTER ═══════════════════════ -->
+<footer>
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">AQPU Flasher v2.2.0</strong>
+      &nbsp;&middot;&nbsp; Part of the <a href="#ecosystem" style="color:var(--muted);">A.B.S.O.L.U.T.E. ecosystem</a>
+      &nbsp;&middot;&nbsp; Patent Pending &mdash; UkrPatent 2026 &bull; 15 Claims
+    </div>
+    <div>
+      Mironov Mykhailo Viktorovych
+      &nbsp;&middot;&nbsp; <a href="mailto:obukhivua@gmail.com" style="color:var(--muted);">obukhivua@gmail.com</a>
+    </div>
+    <div style="font-size:0.75rem;color:var(--dim);">
+      License inquiry: subject <code style="font-size:0.72em;">AQPU Flasher &mdash; License</code>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+# AQPU Flasher — runtime requirements
+#
+# Minimal (STM32 UART + RP2040 UF2 + AVR via avrdude):
+pyserial>=3.5
+
+# For SWD flashing (ST-Link / CMSIS-DAP / J-Link):
+#   pip install pyocd
+# pyocd>=0.36
+
+# For ESP8266 / ESP32 family:
+#   pip install esptool
+# esptool>=4.7

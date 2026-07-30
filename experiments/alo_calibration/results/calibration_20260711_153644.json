@@ -1,0 +1,510 @@
+{
+  "timestamp": "20260711_153644",
+  "n_runs_per_config": 1,
+  "experiments": [
+    {
+      "problem_name": "random_qubo_small",
+      "n_variables": 20,
+      "enhanced_runs": [
+        {
+          "problem": "random_qubo_small",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 20,
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 29,
+          "elapsed_ms": 15.147,
+          "n_starts": 5,
+          "best_start_idx": 0,
+          "perturbations": 0,
+          "n_effective_dim": 388,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            -13.698783846998063
+          ],
+          "solution_sum": 14,
+          "solution_density": 0.7
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "random_qubo_small",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 20,
+          "energy": -36.742793,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 5,
+          "elapsed_ms": 2.434,
+          "n_effective_dim": 388,
+          "solution_sum": 14,
+          "solution_density": 0.7
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -36.742793,
+        "avg_baseline_energy": -36.742793,
+        "energy_improvement_pct": 0.0,
+        "avg_enhanced_time_ms": 15.147,
+        "avg_baseline_time_ms": 2.434,
+        "time_ratio": 6.223089564502875
+      }
+    },
+    {
+      "problem_name": "random_qubo_medium",
+      "n_variables": 50,
+      "enhanced_runs": [
+        {
+          "problem": "random_qubo_medium",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 50,
+          "energy": -111.435539,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 35,
+          "elapsed_ms": 391.345,
+          "n_starts": 5,
+          "best_start_idx": 2,
+          "perturbations": 0,
+          "n_effective_dim": 1165,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            11.395194824811988
+          ],
+          "solution_sum": 34,
+          "solution_density": 0.68
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "random_qubo_medium",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 50,
+          "energy": -110.654726,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 5,
+          "elapsed_ms": 108.196,
+          "n_effective_dim": 1157,
+          "solution_sum": 32,
+          "solution_density": 0.64
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -111.435539,
+        "avg_baseline_energy": -110.654726,
+        "energy_improvement_pct": 0.7056300514448963,
+        "avg_enhanced_time_ms": 391.345,
+        "avg_baseline_time_ms": 108.196,
+        "time_ratio": 3.6170006284890386
+      }
+    },
+    {
+      "problem_name": "random_qubo_large",
+      "n_variables": 100,
+      "enhanced_runs": [
+        {
+          "problem": "random_qubo_large",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 100,
+          "energy": -329.800606,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 42,
+          "elapsed_ms": 3327.459,
+          "n_starts": 5,
+          "best_start_idx": 2,
+          "perturbations": 0,
+          "n_effective_dim": 3399,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            -27.4421573686314
+          ],
+          "solution_sum": 58,
+          "solution_density": 0.58
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "random_qubo_large",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 100,
+          "energy": -329.656039,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 6,
+          "elapsed_ms": 610.696,
+          "n_effective_dim": 3397,
+          "solution_sum": 60,
+          "solution_density": 0.6
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -329.800606,
+        "avg_baseline_energy": -329.656039,
+        "energy_improvement_pct": 0.04385389099454507,
+        "avg_enhanced_time_ms": 3327.459,
+        "avg_baseline_time_ms": 610.696,
+        "time_ratio": 5.448634017579941
+      }
+    },
+    {
+      "problem_name": "maxcut_small",
+      "n_variables": 20,
+      "enhanced_runs": [
+        {
+          "problem": "maxcut_small",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 20,
+          "energy": -196.0,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 20,
+          "elapsed_ms": 9.897,
+          "n_starts": 5,
+          "best_start_idx": 1,
+          "perturbations": 0,
+          "n_effective_dim": 1980,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            -7.0
+          ],
+          "solution_sum": 20,
+          "solution_density": 1.0
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "maxcut_small",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 20,
+          "energy": 0.0,
+          "amplitude": 0.999999757,
+          "regime": "coarse",
+          "certificate": 1.0,
+          "iterations": 2,
+          "elapsed_ms": 0.348,
+          "n_effective_dim": 20,
+          "solution_sum": 0,
+          "solution_density": 0.0
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -196.0,
+        "avg_baseline_energy": 0.0,
+        "energy_improvement_pct": 0.0,
+        "avg_enhanced_time_ms": 9.897,
+        "avg_baseline_time_ms": 0.348,
+        "time_ratio": 28.439655172413797
+      }
+    },
+    {
+      "problem_name": "maxcut_medium",
+      "n_variables": 50,
+      "enhanced_runs": [
+        {
+          "problem": "maxcut_medium",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 50,
+          "energy": -1192.0,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 19,
+          "elapsed_ms": 63.697,
+          "n_starts": 5,
+          "best_start_idx": 1,
+          "perturbations": 0,
+          "n_effective_dim": 11970,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            4.0
+          ],
+          "solution_sum": 50,
+          "solution_density": 1.0
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "maxcut_medium",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 50,
+          "energy": 0.0,
+          "amplitude": 1.0,
+          "regime": "coarse",
+          "certificate": 1.0,
+          "iterations": 2,
+          "elapsed_ms": 1.048,
+          "n_effective_dim": 50,
+          "solution_sum": 0,
+          "solution_density": 0.0
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -1192.0,
+        "avg_baseline_energy": 0.0,
+        "energy_improvement_pct": 0.0,
+        "avg_enhanced_time_ms": 63.697,
+        "avg_baseline_time_ms": 1.048,
+        "time_ratio": 60.779580152671755
+      }
+    },
+    {
+      "problem_name": "maxcut_large",
+      "n_variables": 100,
+      "enhanced_runs": [
+        {
+          "problem": "maxcut_large",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 100,
+          "energy": -4898.0,
+          "amplitude": 1.0,
+          "regime": "certified",
+          "certificate": 1.0,
+          "iterations": 19,
+          "elapsed_ms": 148.044,
+          "n_starts": 5,
+          "best_start_idx": 1,
+          "perturbations": 0,
+          "n_effective_dim": 49080,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            -193.0
+          ],
+          "solution_sum": 100,
+          "solution_density": 1.0
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "maxcut_large",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 100,
+          "energy": 0.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 2,
+          "elapsed_ms": 9.227,
+          "n_effective_dim": 100,
+          "solution_sum": 0,
+          "solution_density": 0.0
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -4898.0,
+        "avg_baseline_energy": 0.0,
+        "energy_improvement_pct": 0.0,
+        "avg_enhanced_time_ms": 148.044,
+        "avg_baseline_time_ms": 9.227,
+        "time_ratio": 16.04465156605614
+      }
+    },
+    {
+      "problem_name": "mis_small",
+      "n_variables": 20,
+      "enhanced_runs": [
+        {
+          "problem": "mis_small",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 20,
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 20,
+          "elapsed_ms": 11.331,
+          "n_starts": 5,
+          "best_start_idx": 0,
+          "perturbations": 0,
+          "n_effective_dim": 90,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            -7.0
+          ],
+          "solution_sum": 7,
+          "solution_density": 0.35
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "mis_small",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 20,
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 2,
+          "elapsed_ms": 1.658,
+          "n_effective_dim": 90,
+          "solution_sum": 7,
+          "solution_density": 0.35
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -7.0,
+        "avg_baseline_energy": -7.0,
+        "energy_improvement_pct": 0.0,
+        "avg_enhanced_time_ms": 11.331,
+        "avg_baseline_time_ms": 1.658,
+        "time_ratio": 6.834137515078408
+      }
+    },
+    {
+      "problem_name": "mis_medium",
+      "n_variables": 50,
+      "enhanced_runs": [
+        {
+          "problem": "mis_medium",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 50,
+          "energy": -10.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 22,
+          "elapsed_ms": 73.039,
+          "n_starts": 5,
+          "best_start_idx": 1,
+          "perturbations": 0,
+          "n_effective_dim": 150,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            8848.0
+          ],
+          "solution_sum": 10,
+          "solution_density": 0.2
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "mis_medium",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 50,
+          "energy": -7.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 2,
+          "elapsed_ms": 7.275,
+          "n_effective_dim": 120,
+          "solution_sum": 7,
+          "solution_density": 0.14
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -10.0,
+        "avg_baseline_energy": -7.0,
+        "energy_improvement_pct": 42.857142857142854,
+        "avg_enhanced_time_ms": 73.039,
+        "avg_baseline_time_ms": 7.275,
+        "time_ratio": 10.039725085910653
+      }
+    },
+    {
+      "problem_name": "mis_large",
+      "n_variables": 100,
+      "enhanced_runs": [
+        {
+          "problem": "mis_large",
+          "run_id": 0,
+          "solver": "enhanced_alo",
+          "n_variables": 100,
+          "energy": -11.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 23,
+          "elapsed_ms": 403.943,
+          "n_starts": 5,
+          "best_start_idx": 0,
+          "perturbations": 0,
+          "n_effective_dim": 210,
+          "amplitude_history": [
+            1.0
+          ],
+          "energy_history": [
+            -11.0
+          ],
+          "solution_sum": 11,
+          "solution_density": 0.11
+        }
+      ],
+      "baseline_runs": [
+        {
+          "problem": "mis_large",
+          "run_id": 0,
+          "solver": "baseline_alo",
+          "n_variables": 100,
+          "energy": -11.0,
+          "amplitude": 1.0,
+          "regime": "fine",
+          "certificate": 1.0,
+          "iterations": 2,
+          "elapsed_ms": 26.384,
+          "n_effective_dim": 210,
+          "solution_sum": 11,
+          "solution_density": 0.11
+        }
+      ],
+      "comparison": {
+        "avg_enhanced_energy": -11.0,
+        "avg_baseline_energy": -11.0,
+        "energy_improvement_pct": 0.0,
+        "avg_enhanced_time_ms": 403.943,
+        "avg_baseline_time_ms": 26.384,
+        "time_ratio": 15.31015009096422
+      }
+    }
+  ],
+  "summary": {
+    "total_problems": 9,
+    "total_experiments": 18,
+    "avg_improvement_pct": 4.845180755509144,
+    "max_improvement_pct": 42.857142857142854,
+    "min_improvement_pct": 0.0,
+    "avg_time_ratio": 16.970735977074092,
+    "enhanced_faster_count": 0
+  }
+}

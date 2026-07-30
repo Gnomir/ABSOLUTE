@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- aqoe_pharma_screen.xml — AQOE Galaxy Tool: Pharma Screening -->
+<!-- Author: Mironov Mykhailo Viktorovych | RealityForge Ω-7 MAXIMA -->
+<tool id="aqoe_pharma_screen" name="AQOE Pharma Screen" version="1.0.0" profile="22.01">
+
+  <description>Virtual screening of compounds against a protein target (SMILES input)</description>
+
+  <requirements>
+    <requirement type="package" version="3.8">python</requirement>
+    <requirement type="package">requests</requirement>
+  </requirements>
+
+  <command detect_errors="exit_code"><![CDATA[
+    python '$__tool_directory__/aqoe_wrapper.py'
+      --mode pharma_screen
+      --base_url '$base_url'
+      --api_key '$api_key'
+      --input '$input'
+      --target_protein '$target_protein'
+      --top_hits '$top_hits'
+      --output '$output'
+  ]]></command>
+
+  <inputs>
+    <param name="base_url" type="text"
+           value="http://localhost:8000"
+           label="AQOE API Base URL"/>
+
+    <param name="api_key" type="text"
+           value=""
+           label="API Key"
+           help="aqoe_live_* or aqoe_test_* key"/>
+
+    <param name="input" type="data" format="tabular,csv,tsv"
+           label="Compounds file"
+           help="Tabular file with at minimum a 'smiles' column. Optional 'name' column."/>
+
+    <param name="target_protein" type="text"
+           value="EGFR"
+           label="Target protein"
+           help="e.g. EGFR, BCR-ABL, VEGFR2, CDK4, HIV-PR, COX-2"/>
+
+    <param name="top_hits" type="integer"
+           value="10" min="1" max="1000"
+           label="Top hits to return"/>
+  </inputs>
+
+  <outputs>
+    <data name="output" format="tabular" label="AQOE Screening Results — $target_protein"/>
+  </outputs>
+
+  <help><![CDATA[
+**AQOE Pharma Screen**
+
+Virtual screens a library of compounds against a selected protein target using the
+A.B.S.O.L.U.T.E. O(1) amplitude engine + pharmacophore scoring.
+
+**Input format:** tab-separated or CSV with columns:
+- ``smiles`` — SMILES string (required)
+- ``name``   — compound name (optional)
+
+**Output columns:** ``rank``, ``name``, ``smiles``, ``aqoe_score``, ``probability``, ``engine``
+
+**Validated targets (AUC ≥ 0.80):**
+
++----------+-----------------------+-------+
+| Target   | Class                 | AUC   |
++==========+=======================+=======+
+| EGFR     | RTK                   | 0.913 |
++----------+-----------------------+-------+
+| BCR-ABL  | Non-receptor TK       | 0.898 |
++----------+-----------------------+-------+
+| VEGFR2   | RTK                   | 0.911 |
++----------+-----------------------+-------+
+| CDK4/6   | Ser/Thr kinase        | 0.803 |
++----------+-----------------------+-------+
+| HIV-PR   | Aspartyl protease     | 0.816 |
++----------+-----------------------+-------+
+| COX-2    | Cyclooxygenase        | 0.848 |
++----------+-----------------------+-------+
+
+**Citation:**
+Mironov, M. V. (2026). A.B.S.O.L.U.T.E. AQOE — O(1) Amplitude Amplification Engine.
+  ]]></help>
+
+  <citations>
+    <citation type="bibtex">
+@misc{mironov2026absolute,
+  author = {Mironov, Mykhailo Viktorovych},
+  title  = {A.B.S.O.L.U.T.E. AQOE -- O(1) Amplitude Amplification Engine},
+  year   = {2026}
+}
+    </citation>
+  </citations>
+
+</tool>

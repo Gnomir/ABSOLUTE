@@ -1,0 +1,67 @@
+{
+  "functions": [
+    {
+      "id": "COMPUTE",
+      "name": "COMPUTE",
+      "description": "O(1) quantum amplitude computation. Returns probability (0–1).",
+      "parameters": [
+        { "name": "qubits", "description": "Mathematical dimensionality (1 – 5B)", "type": "number" },
+        { "name": "target", "description": "Target amplitude (default 1.0)", "type": "number", "optional": true }
+      ],
+      "result": { "type": "number" }
+    },
+    {
+      "id": "SCREEN",
+      "name": "SCREEN",
+      "description": "Virtual drug screening. Returns estimated IC50 in nanomolar (nM).",
+      "parameters": [
+        { "name": "smiles",  "description": "SMILES string", "type": "string" },
+        { "name": "target",  "description": "Target protein name (e.g. EGFR)", "type": "string", "optional": true }
+      ],
+      "result": { "type": "number" }
+    },
+    {
+      "id": "QED",
+      "name": "QED",
+      "description": "Drug-likeness score (0–1, higher = more drug-like). Based on Bickerton QED.",
+      "parameters": [
+        { "name": "smiles", "description": "SMILES string", "type": "string" }
+      ],
+      "result": { "type": "number" }
+    },
+    {
+      "id": "ADMET",
+      "name": "ADMET",
+      "description": "Predict ADMET property: qed | bbb | caco2_class | bcs_class | ppb_pct | half_life_h | hepatotoxicity_risk | overall_risk",
+      "parameters": [
+        { "name": "smiles",   "description": "SMILES string", "type": "string" },
+        { "name": "property", "description": "Property name (default: overall_risk)", "type": "string", "optional": true }
+      ],
+      "result": { "type": "string" }
+    },
+    {
+      "id": "IC50",
+      "name": "IC50",
+      "description": "Estimated IC50 in nanomolar. Shorthand for AQOE.SCREEN.",
+      "parameters": [
+        { "name": "smiles",  "description": "SMILES string", "type": "string" },
+        { "name": "target",  "description": "Target protein", "type": "string", "optional": true }
+      ],
+      "result": { "type": "number" }
+    },
+    {
+      "id": "HEALTH",
+      "name": "HEALTH",
+      "description": "Check if the AQOE API is reachable. Returns 'ok' or error message.",
+      "parameters": [],
+      "result": { "type": "string" }
+    },
+    {
+      "id": "SDKVERSION",
+      "name": "SDKVERSION",
+      "description": "Returns the AQOE Excel Add-in version.",
+      "parameters": [],
+      "result": { "type": "string" }
+    }
+  ]
+}

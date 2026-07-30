@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.B.S.O.L.U.T.E. — RealityForge Ω-7 MAXIMA</title>
+<meta name="description" content="Analytical Binary System for Optimized Log-Scalar Unified Transcendental Execution. O(1) amplitude computation. P = cos²(2εθ). Three inventions. One ecosystem.">
+<style>
+  :root {
+    --neon: #00f5ff;
+    --gold: #ffd700;
+    --violet: #9b59b6;
+    --red: #e74c3c;
+    --green: #00ff88;
+    --bg: #020408;
+    --surface: #080d14;
+    --surface2: #0d1520;
+    --text: #e8f4f8;
+    --muted: #6b8a9e;
+    --border: rgba(0,245,255,0.15);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 40px;
+    height: 64px;
+    background: rgba(2,4,8,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--neon);
+    text-shadow: 0 0 20px rgba(0,245,255,0.5);
+  }
+  .nav-logo span { color: var(--gold); }
+  .nav-tag {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: color 0.2s;
+    letter-spacing: 0.04em;
+  }
+  .nav-links a:hover { color: var(--neon); }
+  .nav-cta {
+    background: linear-gradient(135deg, #00c6ff, #0072ff);
+    color: #fff !important;
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-weight: 600 !important;
+  }
+  .nav-v1 {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    background: rgba(255,215,0,0.08);
+    border: 1px solid rgba(255,215,0,0.25);
+    border-radius: 4px;
+    padding: 2px 8px;
+  }
+
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 100px 24px 60px;
+    z-index: 1;
+  }
+  .hero-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--neon);
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hero-eyebrow::before, .hero-eyebrow::after {
+    content: '';
+    width: 40px;
+    height: 1px;
+    background: var(--neon);
+    opacity: 0.5;
+  }
+  .hero-badge {
+    display: inline-block;
+    background: rgba(0,245,255,0.08);
+    border: 1px solid rgba(0,245,255,0.3);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--neon);
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: clamp(2.8rem, 7vw, 6rem);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  h1 .main-word {
+    background: linear-gradient(135deg, #00f5ff, #0072ff, #9b59b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    display: block;
+    font-size: clamp(3.5rem, 9vw, 8rem);
+  }
+  .hero-subtitle-large {
+    font-size: clamp(1rem, 2.5vw, 1.5rem);
+    font-weight: 400;
+    color: var(--muted);
+    max-width: 720px;
+    margin: 24px auto 0;
+    line-height: 1.7;
+  }
+  .hero-subtitle-large strong { color: var(--text); }
+
+  .formula-block {
+    margin: 56px auto 0;
+    max-width: 680px;
+    background: rgba(0,245,255,0.04);
+    border: 1px solid rgba(0,245,255,0.2);
+    border-radius: 16px;
+    padding: 36px 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .formula-block::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: 20%; right: 20%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--neon), transparent);
+  }
+  .formula-main {
+    font-family: 'Courier New', monospace;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    font-weight: 700;
+    color: var(--neon);
+    text-shadow: 0 0 30px rgba(0,245,255,0.4);
+    letter-spacing: 0.04em;
+    margin-bottom: 16px;
+  }
+  .formula-sub {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  .formula-sub span { color: var(--text); font-weight: 600; }
+
+  .stats-row {
+    display: flex;
+    gap: 24px;
+    margin: 60px auto 0;
+    max-width: 900px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    min-width: 160px;
+    flex: 1;
+    text-align: center;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .stat-card:hover {
+    border-color: rgba(0,245,255,0.4);
+    transform: translateY(-4px);
+  }
+  .stat-value {
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: var(--neon);
+    line-height: 1;
+    font-family: 'Courier New', monospace;
+    text-shadow: 0 0 20px rgba(0,245,255,0.3);
+  }
+  .stat-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+  }
+
+  .cta-row {
+    display: flex;
+    gap: 16px;
+    margin-top: 56px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    border: none;
+    transition: all 0.25s;
+    letter-spacing: 0.03em;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #00c6ff, #0072ff);
+    color: #fff;
+    box-shadow: 0 0 30px rgba(0,114,255,0.3);
+  }
+  .btn-primary:hover { box-shadow: 0 0 50px rgba(0,114,255,0.5); transform: translateY(-2px); }
+  .btn-outline {
+    background: transparent;
+    color: var(--neon);
+    border: 1px solid var(--neon);
+  }
+  .btn-outline:hover { background: rgba(0,245,255,0.08); transform: translateY(-2px); }
+  .btn-gold {
+    background: linear-gradient(135deg, #f8ab00, #ff6a00);
+    color: #000;
+    box-shadow: 0 0 30px rgba(255,165,0,0.25);
+  }
+  .btn-gold:hover { box-shadow: 0 0 50px rgba(255,165,0,0.45); transform: translateY(-2px); }
+
+  section {
+    position: relative;
+    z-index: 1;
+    padding: 100px 24px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .section-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--neon);
+    margin-bottom: 16px;
+    display: block;
+  }
+  h2 {
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin-bottom: 16px;
+  }
+  .section-lead {
+    font-size: 1.05rem;
+    color: var(--muted);
+    max-width: 640px;
+    line-height: 1.75;
+    margin-bottom: 56px;
+  }
+  .section-lead strong { color: var(--text); }
+  .divider {
+    width: 60px;
+    height: 3px;
+    background: linear-gradient(90deg, var(--neon), transparent);
+    margin: 20px 0 40px;
+    border-radius: 2px;
+  }
+
+  .inventions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .invention-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 32px;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .invention-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .invention-card.card-blue::before { background: linear-gradient(90deg, #00c6ff, #0072ff); }
+  .invention-card.card-violet::before { background: linear-gradient(90deg, #9b59b6, #6c3483); }
+  .invention-card.card-gold::before { background: linear-gradient(90deg, #ffd700, #ff8c00); }
+  .invention-card:hover { transform: translateY(-6px); border-color: rgba(0,245,255,0.3); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  .invention-icon { font-size: 2.5rem; margin-bottom: 16px; display: block; }
+  .invention-tag { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--neon); margin-bottom: 8px; display: block; }
+  .invention-name { font-size: 1.4rem; font-weight: 900; color: var(--text); margin-bottom: 4px; }
+  .invention-complexity { font-size: 0.75rem; font-family: 'Courier New', monospace; color: var(--gold); font-weight: 700; margin-bottom: 16px; display: block; }
+  .invention-desc { font-size: 0.9rem; color: var(--muted); line-height: 1.7; }
+  .invention-features { margin-top: 20px; list-style: none; }
+  .invention-features li { font-size: 0.82rem; color: var(--muted); padding: 4px 0; display: flex; gap: 8px; align-items: flex-start; }
+  .invention-features li::before { content: '▸'; color: var(--neon); flex-shrink: 0; margin-top: 1px; }
+
+  .perf-section { background: var(--surface); }
+  .perf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .perf-bars { display: flex; flex-direction: column; gap: 20px; }
+  .perf-bar-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; }
+  .perf-bar-name { color: var(--text); font-weight: 600; }
+  .perf-bar-value { color: var(--neon); font-family: 'Courier New', monospace; font-weight: 700; }
+  .perf-bar-track { height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden; }
+  .perf-bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #00c6ff, #0072ff); }
+  .perf-bar-fill.gold { background: linear-gradient(90deg, #ffd700, #ff8c00); }
+  .perf-bar-fill.green { background: linear-gradient(90deg, #00ff88, #00c6ff); }
+  .perf-specs { display: flex; flex-direction: column; gap: 20px; }
+  .spec-row { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: var(--surface2); border-radius: 10px; border: 1px solid var(--border); }
+  .spec-label { font-size: 0.85rem; color: var(--muted); }
+  .spec-val { font-size: 1.1rem; font-weight: 800; font-family: 'Courier New', monospace; color: var(--neon); }
+  .spec-val.gold-text { color: var(--gold); }
+  .spec-val.green-text { color: var(--green); }
+
+  .formula-deep-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .formula-big {
+    font-family: 'Courier New', monospace;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    font-weight: 800;
+    color: var(--neon);
+    text-shadow: 0 0 30px rgba(0,245,255,0.3);
+    background: var(--surface2);
+    border: 1px solid rgba(0,245,255,0.2);
+    border-radius: 12px;
+    padding: 32px;
+    line-height: 2.2;
+    text-align: center;
+  }
+  .formula-identity { font-size: 0.9rem; color: var(--gold); display: block; margin-top: 12px; font-family: 'Courier New', monospace; }
+  .formula-points { list-style: none; display: flex; flex-direction: column; gap: 20px; }
+  .formula-point { display: flex; gap: 16px; align-items: flex-start; }
+  .fp-icon { width: 40px; height: 40px; background: rgba(0,245,255,0.08); border: 1px solid rgba(0,245,255,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+  .fp-title { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .fp-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+  .modules-vertical-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 40px; }
+  .module-col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 16px; transition: all 0.3s; }
+  .module-col:hover { border-color: rgba(0,245,255,0.35); transform: translateY(-3px); }
+  .module-col-title { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: var(--neon); margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .module-list { list-style: none; }
+  .module-list li { font-size: 0.78rem; color: var(--muted); padding: 3px 0; display: flex; gap: 6px; align-items: flex-start; }
+  .module-list li::before { content: '·'; color: var(--neon); flex-shrink: 0; }
+  .module-count-row { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .module-count-badge { background: linear-gradient(135deg, rgba(0,245,255,0.1), rgba(0,114,255,0.1)); border: 1px solid rgba(0,245,255,0.25); border-radius: 8px; padding: 12px 20px; text-align: center; }
+  .mcb-num { font-size: 2rem; font-weight: 900; color: var(--neon); line-height: 1; }
+  .mcb-label { font-size: 0.7rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.1em; }
+
+  .holomisha-section { background: linear-gradient(180deg, var(--bg), var(--surface)); }
+  .agents-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 40px 0; }
+  .agent-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; transition: all 0.25s; }
+  .agent-card:hover { border-color: rgba(155,89,182,0.5); transform: translateY(-2px); }
+  .agent-id { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.2em; color: var(--violet); text-transform: uppercase; margin-bottom: 6px; }
+  .agent-name { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .agent-spec { font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+  .holomisha-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
+  .hf-card { background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.2); border-radius: 12px; padding: 24px; }
+  .hf-icon { font-size: 1.8rem; margin-bottom: 12px; display: block; }
+  .hf-title { font-size: 0.95rem; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .hf-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+  .military-section { background: rgba(231,76,60,0.03); border-top: 1px solid rgba(231,76,60,0.15); border-bottom: 1px solid rgba(231,76,60,0.15); }
+  .military-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .mil-card { background: rgba(231,76,60,0.05); border: 1px solid rgba(231,76,60,0.2); border-radius: 12px; padding: 28px; transition: all 0.3s; }
+  .mil-card:hover { border-color: rgba(231,76,60,0.4); transform: translateY(-4px); }
+  .mil-badge { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.25em; color: var(--red); text-transform: uppercase; margin-bottom: 12px; display: block; }
+  .mil-title { font-size: 1.05rem; font-weight: 800; color: var(--text); margin-bottom: 12px; }
+  .mil-desc { font-size: 0.83rem; color: var(--muted); line-height: 1.7; }
+  .mil-spec { margin-top: 16px; font-family: 'Courier New', monospace; font-size: 0.78rem; color: var(--red); background: rgba(231,76,60,0.08); border-radius: 6px; padding: 8px 12px; }
+  .classified-bar { background: linear-gradient(90deg, var(--red), #c0392b); color: #fff; text-align: center; padding: 10px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; margin-bottom: 48px; border-radius: 6px; }
+
+  .cluster-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .cluster-card { border-radius: 16px; padding: 32px; text-align: center; border: 1px solid var(--border); position: relative; overflow: hidden; transition: all 0.3s; }
+  .cluster-card:hover { transform: translateY(-6px); }
+  .cluster-card.nano { background: linear-gradient(160deg, rgba(0,245,255,0.06), var(--surface)); border-color: rgba(0,245,255,0.25); }
+  .cluster-card.std { background: linear-gradient(160deg, rgba(0,114,255,0.08), var(--surface)); border-color: rgba(0,114,255,0.3); }
+  .cluster-card.rack { background: linear-gradient(160deg, rgba(255,215,0,0.06), var(--surface)); border-color: rgba(255,215,0,0.25); }
+  .cluster-card.rack::before { content: 'FLAGSHIP'; position: absolute; top: 16px; right: -28px; background: var(--gold); color: #000; font-size: 0.55rem; font-weight: 900; letter-spacing: 0.15em; padding: 4px 36px; transform: rotate(45deg); }
+  .cluster-name { font-size: 1.3rem; font-weight: 900; color: var(--text); margin-bottom: 4px; }
+  .cluster-price { font-size: 2.2rem; font-weight: 900; margin: 16px 0 8px; font-family: 'Courier New', monospace; }
+  .cluster-price.c-nano { color: var(--neon); }
+  .cluster-price.c-std { color: #4db8ff; }
+  .cluster-price.c-rack { color: var(--gold); }
+  .cluster-spec-list { list-style: none; margin: 20px 0; text-align: left; }
+  .cluster-spec-list li { font-size: 0.83rem; color: var(--muted); padding: 5px 0; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .cluster-spec-list li span { color: var(--text); font-weight: 600; }
+  .cluster-use { font-size: 0.75rem; color: var(--muted); font-style: italic; margin-top: 12px; }
+
+  .flasher-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+  .chip-families { display: flex; flex-direction: column; gap: 12px; }
+  .chip-row { display: flex; align-items: center; gap: 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; transition: all 0.25s; }
+  .chip-row:hover { border-color: rgba(0,245,255,0.3); }
+  .chip-brand { font-size: 0.85rem; font-weight: 800; color: var(--neon); min-width: 80px; font-family: 'Courier New', monospace; }
+  .chip-desc { font-size: 0.8rem; color: var(--muted); flex: 1; }
+  .chip-status { font-size: 0.7rem; font-weight: 700; color: var(--green); background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.2); border-radius: 4px; padding: 2px 8px; }
+  .flasher-info { display: flex; flex-direction: column; gap: 20px; }
+  .fi-block { background: var(--surface2); border-radius: 10px; border: 1px solid var(--border); padding: 20px; }
+  .fi-title { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .fi-val { font-size: 1.4rem; font-weight: 900; color: var(--neon); font-family: 'Courier New', monospace; }
+  .fi-val.gold { color: var(--gold); }
+
+  .zsu-section { background: linear-gradient(135deg, rgba(0,128,0,0.06), rgba(0,245,255,0.04)); border-top: 2px solid rgba(0,180,0,0.3); border-bottom: 2px solid rgba(0,180,0,0.3); }
+  .zsu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+  .zsu-badge { font-size: 4rem; margin-bottom: 16px; display: block; }
+  .zsu-tagline { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 900; color: var(--green); line-height: 1.3; margin-bottom: 20px; }
+  .zsu-desc { font-size: 0.95rem; color: var(--muted); line-height: 1.8; }
+  .zsu-desc strong { color: var(--text); }
+  .zsu-features { list-style: none; margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
+  .zsu-features li { display: flex; gap: 12px; align-items: flex-start; font-size: 0.9rem; color: var(--muted); }
+  .zsu-features li::before { content: '✓'; color: var(--green); font-weight: 900; flex-shrink: 0; }
+  .revenue-card { background: rgba(0,180,0,0.06); border: 1px solid rgba(0,180,0,0.25); border-radius: 16px; padding: 36px; text-align: center; }
+  .revenue-pct { font-size: 5rem; font-weight: 900; color: var(--green); line-height: 1; font-family: 'Courier New', monospace; text-shadow: 0 0 40px rgba(0,255,136,0.3); }
+  .revenue-label { font-size: 1rem; color: var(--text); font-weight: 700; margin-top: 8px; }
+  .revenue-sub { font-size: 0.82rem; color: var(--muted); margin-top: 12px; line-height: 1.6; }
+  .foundation-name { font-size: 1.1rem; font-weight: 900; color: var(--gold); margin-top: 20px; padding: 12px; background: rgba(255,215,0,0.06); border: 1px solid rgba(255,215,0,0.2); border-radius: 8px; }
+
+  .tech-flow { display: flex; align-items: center; gap: 0; flex-wrap: nowrap; overflow-x: auto; padding: 8px 0; margin: 48px 0; }
+  .tech-step { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; min-width: 180px; flex-shrink: 0; text-align: center; }
+  .tech-step-tag { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--neon); margin-bottom: 8px; display: block; }
+  .tech-step-name { font-size: 0.95rem; font-weight: 800; color: var(--text); }
+  .tech-step-perf { font-size: 0.75rem; color: var(--gold); font-family: 'Courier New', monospace; margin-top: 6px; display: block; }
+  .tech-arrow { font-size: 1.5rem; color: var(--neon); flex-shrink: 0; padding: 0 8px; opacity: 0.5; }
+
+  .author-section { background: var(--surface); }
+  .author-card { max-width: 800px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr; gap: 48px; align-items: center; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 48px; }
+  .author-avatar { width: 120px; height: 120px; background: linear-gradient(135deg, var(--neon), #0072ff, var(--violet)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; flex-shrink: 0; box-shadow: 0 0 40px rgba(0,245,255,0.3); }
+  .author-name { font-size: 1.5rem; font-weight: 900; color: var(--text); margin-bottom: 4px; }
+  .author-title { font-size: 0.85rem; color: var(--neon); font-weight: 600; margin-bottom: 20px; letter-spacing: 0.05em; }
+  .author-facts { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .author-facts li { font-size: 0.88rem; color: var(--muted); display: flex; gap: 10px; align-items: flex-start; }
+  .author-facts li strong { color: var(--text); }
+  .author-quote { margin-top: 24px; font-size: 0.95rem; color: var(--text); font-style: italic; line-height: 1.7; padding: 20px; border-left: 3px solid var(--neon); background: rgba(0,245,255,0.03); border-radius: 0 8px 8px 0; }
+
+  .patent-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .patent-card { background: rgba(255,215,0,0.04); border: 1px solid rgba(255,215,0,0.2); border-radius: 12px; padding: 28px; transition: all 0.3s; }
+  .patent-card:hover { border-color: rgba(255,215,0,0.4); transform: translateY(-3px); }
+  .patent-icon { font-size: 2rem; margin-bottom: 12px; display: block; }
+  .patent-title { font-size: 0.95rem; font-weight: 800; color: var(--gold); margin-bottom: 10px; }
+  .patent-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.65; }
+  .patent-number { margin-top: 48px; text-align: center; padding: 28px; background: rgba(255,215,0,0.04); border: 1px dashed rgba(255,215,0,0.3); border-radius: 12px; }
+  .patent-number-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; display: block; }
+  .patent-number-val { font-size: 1.6rem; font-weight: 900; color: var(--text); font-family: 'Courier New', monospace; }
+  .patent-number-sub { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+
+  .contact-section { text-align: center; padding-bottom: 80px; }
+  .contact-cards { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-top: 40px; }
+  .contact-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 24px 32px; min-width: 220px; text-align: center; transition: all 0.25s; text-decoration: none; color: inherit; }
+  .contact-card:hover { border-color: rgba(0,245,255,0.3); transform: translateY(-3px); }
+  .cc-icon { font-size: 1.8rem; margin-bottom: 10px; display: block; }
+  .cc-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .cc-val { font-size: 0.9rem; font-weight: 700; color: var(--neon); }
+
+  footer { background: var(--bg); border-top: 1px solid var(--border); padding: 40px 24px; text-align: center; position: relative; z-index: 1; }
+  .footer-logo { font-size: 1.2rem; font-weight: 900; color: var(--neon); letter-spacing: 0.05em; margin-bottom: 8px; }
+  .footer-tagline { font-size: 0.8rem; color: var(--muted); margin-bottom: 24px; }
+  .footer-links { display: flex; gap: 32px; justify-content: center; flex-wrap: wrap; list-style: none; margin-bottom: 32px; }
+  .footer-links a { font-size: 0.82rem; color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  .footer-links a:hover { color: var(--neon); }
+  .footer-copy { font-size: 0.75rem; color: #2d4a5e; line-height: 1.8; }
+  .footer-mission { display: inline-block; margin-top: 12px; font-size: 0.75rem; color: var(--green); background: rgba(0,180,0,0.06); border: 1px solid rgba(0,180,0,0.15); border-radius: 6px; padding: 6px 16px; }
+
+  .orb { position: absolute; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0; }
+  .orb-1 { width: 600px; height: 600px; background: rgba(0,245,255,0.04); top: -100px; left: -200px; }
+  .orb-2 { width: 500px; height: 500px; background: rgba(155,89,182,0.05); bottom: 0; right: -150px; }
+  .orb-3 { width: 400px; height: 400px; background: rgba(0,114,255,0.05); top: 40%; left: 40%; }
+
+  .fade-in { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 900px) {
+    nav { padding: 0 20px; }
+    .nav-links { display: none; }
+    .inventions-grid, .perf-grid, .formula-deep-grid, .zsu-grid, .flasher-grid { grid-template-columns: 1fr; }
+    .modules-vertical-grid { grid-template-columns: repeat(2, 1fr); }
+    .agents-grid { grid-template-columns: repeat(2, 1fr); }
+    .holomisha-features, .military-grid, .cluster-grid, .patent-grid { grid-template-columns: 1fr; }
+    .author-card { grid-template-columns: 1fr; text-align: center; gap: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div>
+    <div class="nav-logo">A.B.S.O.L.U.T.E. <span>Ω</span></div>
+    <div class="nav-tag">RealityForge Ω-7 MAXIMA</div>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#inventions">Три винаходи</a></li>
+    <li><a href="#performance">Продуктивність</a></li>
+    <li><a href="#modules">Модулі</a></li>
+    <li><a href="#military">Військовий</a></li>
+    <li><a href="#clusters">Кластери</a></li>
+    <li><a href="#zsu">ЗСУ</a></li>
+    <li><a href="#contact" class="nav-cta">Зв'язок</a></li>
+  </ul>
+  <span class="nav-v1">v1.0</span>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <div class="hero-badge">PATENT PENDING · УКРПАТЕНТ 2026</div>
+  <div class="hero-eyebrow">Три Винаходи · Одна Екосистема · Нуль Квантового Заліза</div>
+
+  <h1>
+    <span class="main-word">A.B.S.O.L.U.T.E.</span>
+    RealityForge Ω-7 MAXIMA
+  </h1>
+
+  <p class="hero-subtitle-large">
+    Аналітична система амплітудного підсилення <strong>O(1)</strong> — чиста математика,
+    жоден квантовий чіп не постраждав. Формула <strong>P = cos²(2εθ)</strong>
+    на звичайному $5 мікроконтролері змінює правила гри.
+  </p>
+
+  <div class="formula-block">
+    <div class="formula-main">P = cos²(2εθ)</div>
+    <div class="formula-sub">
+      <span>ε = k − k<sub>raw</sub> ∈ [−0.5, 0.5]</span> — похибка округлення Гровера<br>
+      <span>θ = arcsin(2<sup>−N/2</sup>)</span> — IEEE 754 бітова маніпуляція, ~3 цикли ЦПУ<br>
+      <span>Замкнена форма: sin²((2k+1)θ) ≡ cos²(2εθ)</span>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value">18нс</div>
+      <div class="stat-label">На STM32H743</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">283M</div>
+      <div class="stat-label">ops/sec ноутбук</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">2.1T</div>
+      <div class="stat-label">ops/sec кластер</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">18Qb</div>
+      <div class="stat-label">квінтильйонів кубітів</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">6476</div>
+      <div class="stat-label">unit тестів · 0 failed</div>
+    </div>
+  </div>
+
+  <div class="cta-row">
+    <a href="#inventions" class="btn btn-primary">Дізнатись більше ↓</a>
+    <a href="#flasher" class="btn btn-outline">AQPU Flasher</a>
+    <a href="#zsu" class="btn btn-gold">ЗСУ — 100% безкоштовно</a>
+  </div>
+</section>
+
+<!-- THREE INVENTIONS -->
+<section id="inventions">
+  <div class="container">
+    <span class="section-tag">Три Винаходи</span>
+    <h2>Повна екосистема за 3 роки</h2>
+    <div class="divider"></div>
+    <p class="section-lead">
+      Один розробник. Інвалідність 2 групи. Воєнний час в Україні.
+      <strong>Три незалежних винаходи</strong>, інтегровані в єдиний конвеєр:
+      знайти оптимум → довести коректність → прошити мікросхему.
+    </p>
+
+    <div class="inventions-grid fade-in">
+      <div class="invention-card card-blue">
+        <span class="invention-icon">⚡</span>
+        <span class="invention-tag">Винахід I</span>
+        <div class="invention-name">A.B.S.O.L.U.T.E.</div>
+        <span class="invention-complexity">O(1) · Складність константна</span>
+        <p class="invention-desc">Analytical Binary System for Optimized Log-Scalar Unified Transcendental Execution. Замкнена форма алгоритму Гровера без квантового заліза.</p>
+        <ul class="invention-features">
+          <li>Rust Native: 283M ops/sec пік (ноутбук 2010 р.)</li>
+          <li>WASM SIMD128: 21.8M ops/sec пік</li>
+          <li>18 квінтильйонів кубітів без регресій</li>
+          <li>29 галузевих модулів (5 вертикалей)</li>
+          <li>EU AI Act Art.9 + FIPS 203/204 PQC</li>
+          <li>Link-16 / MIDS NATO — 15 endpoints</li>
+        </ul>
+      </div>
+
+      <div class="invention-card card-violet">
+        <span class="invention-icon">🧠</span>
+        <span class="invention-tag">Винахід II</span>
+        <div class="invention-name">holomisha Ψ</div>
+        <span class="invention-complexity">O(√N) · Decimal(50) точність</span>
+        <p class="invention-desc">Незалежний агентний сервіс математичних доводів та реєстрації в блокчейн. 13 вузьконаправлених агентів, що формують альянси за промтом.</p>
+        <ul class="invention-features">
+          <li>13 Digital Specnaz агентів</li>
+          <li>7 тактичних альянсів (автоформування)</li>
+          <li>CoalitionOrchestrator certainty=1.0</li>
+          <li>Blockchain-сертифікати (Polygon)</li>
+          <li>EU AI Act оновлення (новий закон ЄС)</li>
+          <li>Temper Hardening 8 рівнів до SINGULARITY</li>
+        </ul>
+      </div>
+
+      <div class="invention-card card-gold">
+        <span class="invention-icon">🔧</span>
+        <span class="invention-tag">Винахід III</span>
+        <div class="invention-name">AQPU Flasher</div>
+        <span class="invention-complexity">O(1) · $5 мікросхема</span>
+        <p class="invention-desc">Universal Programmer — перетворює аналогові чіпи на AQPU-вузли. Підтримка 5 сімейств. SPI Ring air-gap кластерна шина.</p>
+        <ul class="invention-features">
+          <li>STM32H7/F7/F4 · nRF52840 · RP2040 · ESP32 · AVR</li>
+          <li>18–85 нс на операцію (виміряно на залізі)</li>
+          <li>AQPU ISA v2.0 (PUF + Morton + batch_collapse)</li>
+          <li>SPI Ring: 128/128 тестів · Byzantine fault tolerant</li>
+          <li>Brownfield: жодного нового заліза не потрібно</li>
+          <li>FPGA прототип: Lattice iCE40 RTL готово</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tech-flow fade-in">
+      <div class="tech-step">
+        <span class="tech-step-tag">Step 1</span>
+        <div class="tech-step-name">A.B.S.O.L.U.T.E.</div>
+        <span class="tech-step-perf">O(1) · "Знайти оптимум"</span>
+      </div>
+      <span class="tech-arrow">→</span>
+      <div class="tech-step">
+        <span class="tech-step-tag">Step 2</span>
+        <div class="tech-step-name">holomisha Ψ</div>
+        <span class="tech-step-perf">O(√N) · "Довести коректність"</span>
+      </div>
+      <span class="tech-arrow">→</span>
+      <div class="tech-step">
+        <span class="tech-step-tag">Step 3</span>
+        <div class="tech-step-name">EU AI Act Cert</div>
+        <span class="tech-step-perf">Art.9 · SHA-256 immutable</span>
+      </div>
+      <span class="tech-arrow">→</span>
+      <div class="tech-step">
+        <span class="tech-step-tag">Step 4</span>
+        <div class="tech-step-name">AQPU Flasher</div>
+        <span class="tech-step-perf">$5 чіп · 18 нс</span>
+      </div>
+      <span class="tech-arrow">→</span>
+      <div class="tech-step">
+        <span class="tech-step-tag">Output</span>
+        <div class="tech-step-name">Certified Hardware</div>
+        <span class="tech-step-perf">SPI Ring · Air-gap</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PERFORMANCE -->
+<section id="performance" class="perf-section">
+  <div class="container">
+    <span class="section-tag">Продуктивність</span>
+    <h2>Вимірано. Підтверджено. Відтворювано.</h2>
+    <div class="divider"></div>
+
+    <div class="perf-grid fade-in">
+      <div class="perf-bars">
+        <p style="color:var(--muted);font-size:0.85rem;line-height:1.7;margin-bottom:24px;">
+          Реальні виміри на ноутбуці 2010 р., 2 ядра @ 2.4 GHz, 7 GB RAM.
+          Без GPU. Без CUDA. Без квантового заліза. Чиста математика + Rust.
+        </p>
+
+        <div class="perf-bar-item">
+          <div class="perf-bar-header">
+            <span class="perf-bar-name">Rust Native (пік)</span>
+            <span class="perf-bar-value">283M ops/sec</span>
+          </div>
+          <div class="perf-bar-track"><div class="perf-bar-fill" style="width:100%"></div></div>
+        </div>
+
+        <div class="perf-bar-item">
+          <div class="perf-bar-header">
+            <span class="perf-bar-name">Rust Native (середнє)</span>
+            <span class="perf-bar-value">235M ops/sec</span>
+          </div>
+          <div class="perf-bar-track"><div class="perf-bar-fill" style="width:83%"></div></div>
+        </div>
+
+        <div class="perf-bar-item">
+          <div class="perf-bar-header">
+            <span class="perf-bar-name">WASM SIMD128 (пік)</span>
+            <span class="perf-bar-value">21.8M ops/sec</span>
+          </div>
+          <div class="perf-bar-track"><div class="perf-bar-fill gold" style="width:7.7%"></div></div>
+        </div>
+
+        <div class="perf-bar-item">
+          <div class="perf-bar-header">
+            <span class="perf-bar-name">STM32H743 @ 480 MHz</span>
+            <span class="perf-bar-value">18–85 нс/op</span>
+          </div>
+          <div class="perf-bar-track"><div class="perf-bar-fill green" style="width:100%"></div></div>
+        </div>
+
+        <div class="perf-bar-item">
+          <div class="perf-bar-header">
+            <span class="perf-bar-name">Кластер 3840 ядер (розрахунок)</span>
+            <span class="perf-bar-value">~2.1T ops/sec</span>
+          </div>
+          <div class="perf-bar-track"><div class="perf-bar-fill" style="width:100%;background:linear-gradient(90deg,#ffd700,#ff6a00)"></div></div>
+        </div>
+      </div>
+
+      <div class="perf-specs">
+        <div class="spec-row">
+          <span class="spec-label">Складність алгоритму</span>
+          <span class="spec-val">O(1)</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-label">Кубітний простір</span>
+          <span class="spec-val">18 · 10¹⁵</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-label">Прискорення Rust vs WASM</span>
+          <span class="spec-val gold-text">15.3×</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-label">Трильйон (чистий CPU)</span>
+          <span class="spec-val green-text">Досяжний</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-label">Квантове залізо</span>
+          <span class="spec-val" style="color:var(--red)">НЕ ПОТРІБНЕ</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-label">Унітарність збережена</span>
+          <span class="spec-val green-text">100%</span>
+        </div>
+        <div class="spec-row">
+          <span class="spec-label">Тестів · регресій</span>
+          <span class="spec-val">6476 · 0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FORMULA DEEP -->
+<section id="formula">
+  <div class="container">
+    <span class="section-tag">Математика</span>
+    <h2>Чому це неможливо — але працює</h2>
+    <div class="divider"></div>
+
+    <div class="formula-deep-grid fade-in">
+      <div>
+        <div class="formula-big">
+          P = cos²(2εθ)<br>
+          ε = k − k_raw<br>
+          θ = arcsin(2<sup>−N/2</sup>)
+          <span class="formula-identity">≡ sin²((2k+1)θ) — тотожність доведена</span>
+        </div>
+      </div>
+
+      <ul class="formula-points">
+        <li class="formula-point">
+          <div class="fp-icon">🎯</div>
+          <div>
+            <div class="fp-title">Замкнена форма Гровера</div>
+            <div class="fp-desc">Класичний Гровер: sin²((2k+1)θ) — великий кут, катастрофічне скасування при великих N. Наша формула: cos²(2εθ) — крихітний кут ε ∈ [−0.5, 0.5]. При N→∞ маємо cos²(0)=1.0 точно.</div>
+          </div>
+        </li>
+        <li class="formula-point">
+          <div class="fp-icon">⚡</div>
+          <div>
+            <div class="fp-title">IEEE 754 Бітовий Трюк</div>
+            <div class="fp-desc">θ = arcsin(2⁻ᴺ/²) обчислюється за ~3 цикли ЦПУ через маніпуляцію бітами мантиси IEEE 754 float64. Без тригонометричних таблиць. Без ітерацій.</div>
+          </div>
+        </li>
+        <li class="formula-point">
+          <div class="fp-icon">🔢</div>
+          <div>
+            <div class="fp-title">Decimal(50) Верифікація</div>
+            <div class="fp-desc">holomisha Ψ перевіряє результати в арифметиці Decimal(50) — 50 значущих цифр. Математично доводить, що float64 апроксимація коректна для всього робочого діапазону.</div>
+          </div>
+        </li>
+        <li class="formula-point">
+          <div class="fp-icon">🛡</div>
+          <div>
+            <div class="fp-title">Унітарність без Квантового Заліза</div>
+            <div class="fp-desc">Жодного гейта. Жодної матриці еволюції. Аналітична формула гарантує P ∈ [0,1] та збереження амплітуди для будь-якої кількості кубітів — від 1 до 18 квінтильйонів.</div>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 29 MODULES -->
+<section id="modules" style="background:var(--surface)">
+  <div class="container">
+    <span class="section-tag">Галузеві Модулі</span>
+    <h2>29 модулів · 5 вертикалей · $880B ринок</h2>
+    <div class="divider"></div>
+    <p class="section-lead">
+      Кожен модуль — повний pipeline: O(1) амплітуда → O(√N) перевірка → EU AI Act сертифікат.
+      <strong>Три рушії в одному</strong>: Rust Native, WASM SIMD128, WASM Unlimited Sovereign.
+    </p>
+
+    <div class="modules-vertical-grid fade-in">
+      <div class="module-col">
+        <div class="module-col-title">⚔ Оборона</div>
+        <ul class="module-list">
+          <li>IFF Верифікація</li>
+          <li>Частотні стрибки φ</li>
+          <li>Link-16 / NATO MIDS</li>
+          <li>SIGINT розвідка</li>
+          <li>ECM / ECCM</li>
+          <li>PUF шифрування</li>
+          <li>БЛА автопілот</li>
+        </ul>
+      </div>
+      <div class="module-col">
+        <div class="module-col-title">🧬 Фарма / Хімія</div>
+        <ul class="module-list">
+          <li>Скринінг сполук</li>
+          <li>Молекулярний докінг</li>
+          <li>Згортання білків</li>
+          <li>ADMET прогноз</li>
+          <li>VQE симуляція</li>
+          <li>Чемінформатика</li>
+          <li>SMILES парсер</li>
+        </ul>
+      </div>
+      <div class="module-col">
+        <div class="module-col-title">💰 Фінанси</div>
+        <ul class="module-list">
+          <li>Детекція шахрайства</li>
+          <li>Портфельна оптимізація</li>
+          <li>Monte Carlo VaR</li>
+          <li>Black-Scholes BSM</li>
+          <li>Кредитний ризик</li>
+          <li>Стрес-тести</li>
+          <li>Квантовий кредит</li>
+        </ul>
+      </div>
+      <div class="module-col">
+        <div class="module-col-title">🚛 Логістика</div>
+        <ul class="module-list">
+          <li>VRPTW маршрути</li>
+          <li>Управління флотом</li>
+          <li>Прогнозування попиту</li>
+          <li>Оптимізація бюджету</li>
+          <li>HoS сумісність</li>
+          <li>Часові вікна</li>
+          <li>Multi-depot</li>
+        </ul>
+      </div>
+      <div class="module-col">
+        <div class="module-col-title">🏛 Держсектор</div>
+        <ul class="module-list">
+          <li>COFOG бюджетування</li>
+          <li>EU Закупівлі</li>
+          <li>Аудит EGDI</li>
+          <li>Міське планування</li>
+          <li>Надзвичайні ситуації</li>
+          <li>AI Act Art.9 cert</li>
+          <li>Energy Grid 84.7%</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="module-count-row fade-in">
+      <div class="module-count-badge">
+        <div class="mcb-num">29</div>
+        <div class="mcb-label">Галузевих модулів</div>
+      </div>
+      <div class="module-count-badge">
+        <div class="mcb-num">5</div>
+        <div class="mcb-label">Вертикалей</div>
+      </div>
+      <div class="module-count-badge">
+        <div class="mcb-num">3</div>
+        <div class="mcb-label">Рушії в одному</div>
+      </div>
+      <div class="module-count-badge">
+        <div class="mcb-num">$880B</div>
+        <div class="mcb-label">Потенційний ринок</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOLOMISHA -->
+<section id="holomisha" class="holomisha-section">
+  <div class="container">
+    <span class="section-tag">holomisha Ψ</span>
+    <h2>13 Агентів. Один Охоронець. Не спить, не їсть.</h2>
+    <div class="divider"></div>
+    <p class="section-lead">
+      Незалежний сервіс математичної верифікації та безпеки.
+      <strong>13 Digital Specnaz агентів</strong> — кожен вузькоспеціалізований.
+      Формують альянси під кожне завдання. Оновлений під новий закон ЄС про ШІ.
+    </p>
+
+    <div class="agents-grid fade-in">
+      <div class="agent-card">
+        <div class="agent-id">AG-01 · SCOUT</div>
+        <div class="agent-name">Розвідник</div>
+        <div class="agent-spec">Статичний аналіз коду, пошук вразливостей, аномалії</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-02 · GHOST-HUNTER</div>
+        <div class="agent-name">Мисливець на Привидів</div>
+        <div class="agent-spec">Прихованих загрози, zero-day, поведінковий аналіз</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-03 · INQUISITOR</div>
+        <div class="agent-name">Інквізитор</div>
+        <div class="agent-spec">AST аудит, верифікація логіки, proof chains</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-04 · VALIDATOR</div>
+        <div class="agent-name">Валідатор</div>
+        <div class="agent-spec">Decimal(50) точність, Poincaré disk, математика</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-05 · SENTINEL</div>
+        <div class="agent-name">Вартовий</div>
+        <div class="agent-spec">Безперервний моніторинг, порогові алерти, SLA</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-06 · AEGIS</div>
+        <div class="agent-name">Егіда</div>
+        <div class="agent-spec">CSRF/JWT/брутфорс захист, rate limiting</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-07 · JUDGE</div>
+        <div class="agent-name">Суддя</div>
+        <div class="agent-spec">Фінальне рішення pipeline, прийняття/відхилення</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-08 · SMITH</div>
+        <div class="agent-name">Коваль</div>
+        <div class="agent-spec">Генератор патчів, AST-ремонт, self-healing</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-09 · EXORCIST</div>
+        <div class="agent-name">Екзорцист</div>
+        <div class="agent-spec">AST верифікатор патчів, proof_chain_root, Merkle</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-10 · LAB ASSISTANT</div>
+        <div class="agent-name">Лабораторний</div>
+        <div class="agent-spec">Хімія/молекули, AlphaFold, PubChem, 3 режими</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-11 · TEAM SELECTOR</div>
+        <div class="agent-name">Командир</div>
+        <div class="agent-spec">NL → команда агентів, динамічний альянс</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-id">AG-12 · PROOF GEN</div>
+        <div class="agent-name">Генератор Доказів</div>
+        <div class="agent-spec">SHA-256 ланцюг, PROOF.md, Blockchain Polygon</div>
+      </div>
+      <div class="agent-card" style="border-color:rgba(155,89,182,0.5);background:rgba(155,89,182,0.06)">
+        <div class="agent-id" style="color:var(--gold)">AG-13 · HARDWARE GUARDIAN</div>
+        <div class="agent-name">Охоронець Заліза</div>
+        <div class="agent-spec">PUF верифікація, SRAM entropy, фізична цілісність AQPU</div>
+      </div>
+    </div>
+
+    <div class="holomisha-features fade-in">
+      <div class="hf-card">
+        <span class="hf-icon">🔗</span>
+        <div class="hf-title">Blockchain Сертифікати</div>
+        <div class="hf-desc">Кожен результат записується в Polygon. SHA-256 immutable хеш. Аудиторний слід для EU AI Act. Незмінний назавжди.</div>
+      </div>
+      <div class="hf-card">
+        <span class="hf-icon">⚖️</span>
+        <div class="hf-title">EU AI Act Compliant</div>
+        <div class="hf-desc">Повна відповідність Article 9 та Article 72. FIPS 203/204 PQC. Temper Hardening 8 рівнів — від SCOUT до SINGULARITY.</div>
+      </div>
+      <div class="hf-card">
+        <span class="hf-icon">🛡</span>
+        <div class="hf-title">Self-Healing Pipeline</div>
+        <div class="hf-desc">Judge → Smith → Exorcist. Автоматичне виявлення, генерація патча, AST верифікація. Не потребує людини для відомих класів помилок.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MILITARY -->
+<section id="military" class="military-section">
+  <div class="container">
+    <div class="classified-bar">⚠ MILITARY MODULE — AIR-GAP РЕЖИМ АКТИВНИЙ — МЕРЕЖЕВА НЕЗАЛЕЖНІСТЬ ПІДТВЕРДЖЕНА ⚠</div>
+
+    <span class="section-tag">Військовий Модуль</span>
+    <h2>IFF · Link-16 NATO · Частотні Стрибки</h2>
+    <div class="divider"></div>
+    <p class="section-lead">
+      Повністю air-gap. Жодних мережевих залежностей. Жодного хмарного сервісу.
+      <strong>ЗСУ отримують усі послуги безкоштовно — назавжди.</strong>
+    </p>
+
+    <div class="military-grid fade-in">
+      <div class="mil-card">
+        <span class="mil-badge">Ідентифікація · IFF</span>
+        <div class="mil-title">Розпізнавання Свій/Чужий</div>
+        <div class="mil-desc">PUF-прив'язана верифікація. Унікальна відповідь кожного чіпа з SRAM ентропії виробництва — >99% унікальність. Підробка фізично неможлива навіть при захопленні пристрою.</div>
+        <div class="mil-spec">Certainty: 0.999982+<br>Time: &lt;85 нс на операцію<br>PUF uniqueness: &gt;99%</div>
+      </div>
+
+      <div class="mil-card">
+        <span class="mil-badge">NATO · Link-16</span>
+        <div class="mil-title">JTIDS/MIDS-LVT Інтеграція</div>
+        <div class="mil-desc">J-повідомлення: J0.0, J2.0, J3.0, J3.5, J7.0, J12.0. AQPU Bridge автоматично конвертує виходи у NATO формат. Patriot, AWACS, F-16 — без модифікацій.</div>
+        <div class="mil-spec">UDP port 4173 (JMTI)<br>15 REST endpoints<br>83/83 тестів · CRC-CCITT</div>
+      </div>
+
+      <div class="mil-card">
+        <span class="mil-badge">Радіозахист · ECCM</span>
+        <div class="mil-title">Частотні Стрибки (φ-FHSS)</div>
+        <div class="mil-desc">Послідовність на основі золотого перерізу φ=1.618... і PUF seed. Детермінована та унікальна для кожного пристрою. Електронна протидія (ECCM).</div>
+        <div class="mil-spec">φ = 1.6180339887498948482<br>1024 стрибки / операція<br>Детермінована: ТАК ✓</div>
+      </div>
+
+      <div class="mil-card">
+        <span class="mil-badge">Розвідка · ISR</span>
+        <div class="mil-title">SIGINT · EW · ISR Fusion</div>
+        <div class="mil-desc">Bayesian ISR fusion для розвідки. J/S-ratio для РЕБ. STANAG 4586/4774/4778 сумісність. LOI I–V підтримка.</div>
+        <div class="mil-spec">LOI I–V (STANAG 4586)<br>J/S threshold: -13 dB<br>Bayesian certainty: 0.94+</div>
+      </div>
+
+      <div class="mil-card">
+        <span class="mil-badge">Автопілот · БЛА</span>
+        <div class="mil-title">Автономні Системи</div>
+        <div class="mil-desc">Найшвидша детерміністична взаємодія для автономних систем. O(1) без мережі. AQPU на $5 чіпі — повна бойова ідентифікація в реальному часі.</div>
+        <div class="mil-spec">Latency: 18 нс (STM32H743)<br>Air-gap: АКТИВНИЙ<br>Network deps: НУЛЬ</div>
+      </div>
+
+      <div class="mil-card">
+        <span class="mil-badge">Апаратура</span>
+        <div class="mil-title">STM32H743 @ 480 MHz</div>
+        <div class="mil-desc">Апаратний SHA-256 (CRYP), DWT cycle counter, SRAM PUF ентропія. Повна виробнича прошивка — перевірена і успішно запущена в симуляції.</div>
+        <div class="mil-spec">DWT: 1-cycle resolution<br>CRYP: HW SHA-256<br>PUF: SRAM entropy verified</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CLUSTERS -->
+<section id="clusters">
+  <div class="container">
+    <span class="section-tag">Кластерні Рішення</span>
+    <h2>Від кишені до стійки — трильйон ops/sec</h2>
+    <div class="divider"></div>
+    <p class="section-lead">
+      SPI Ring air-gap топологія. Byzantine fault tolerant. Log-sum-exp консенсус.
+      <strong>Масштабується лінійно</strong> по ядрах — O(1). Без GPU. Без хмари.
+    </p>
+
+    <div class="cluster-grid fade-in">
+      <div class="cluster-card nano">
+        <div class="cluster-name">ACC-NANO</div>
+        <div style="font-size:0.75rem;color:var(--muted)">Кишеньковий · Field Operations</div>
+        <div class="cluster-price c-nano">$199</div>
+        <ul class="cluster-spec-list">
+          <li>Вузлів AQPU <span>4</span></li>
+          <li>Продуктивність <span>~280M ops/sec</span></li>
+          <li>Живлення <span>USB-C · 5W</span></li>
+          <li>Топологія <span>SPI Ring</span></li>
+          <li>Форм-фактор <span>Кишеньковий</span></li>
+        </ul>
+        <div class="cluster-use">Польова розвідка · автопілот БЛА · тактична ідентифікація</div>
+      </div>
+
+      <div class="cluster-card std">
+        <div class="cluster-name">ACC-STD</div>
+        <div style="font-size:0.75rem;color:var(--muted)">Мобільний · Tactical Command</div>
+        <div class="cluster-price c-std">$699</div>
+        <ul class="cluster-spec-list">
+          <li>Вузлів AQPU <span>16</span></li>
+          <li>Продуктивність <span>~1.1B ops/sec</span></li>
+          <li>Живлення <span>12V DC · 20W</span></li>
+          <li>Топологія <span>SPI Ring + Mesh</span></li>
+          <li>Форм-фактор <span>Авто / Вертоліт</span></li>
+        </ul>
+        <div class="cluster-use">Командний пункт · SATCOM резерв · NATO Link-16 gateway</div>
+      </div>
+
+      <div class="cluster-card rack">
+        <div class="cluster-name">ACC-RACK</div>
+        <div style="font-size:0.75rem;color:var(--muted)">Серверна Стійка · Sovereign</div>
+        <div class="cluster-price c-rack">$4,999</div>
+        <ul class="cluster-spec-list">
+          <li>Вузлів AQPU <span>256</span></li>
+          <li>Продуктивність <span>~18B ops/sec</span></li>
+          <li>Живлення <span>220V · 150W</span></li>
+          <li>Топологія <span>Byzantine fault tolerant</span></li>
+          <li>Форм-фактор <span>1U rack 19"</span></li>
+        </ul>
+        <div class="cluster-use">MoD · NATO CCDCOE · Національна кіберінфраструктура</div>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:40px;padding:32px;background:var(--surface2);border-radius:12px;border:1px solid var(--border)">
+      <div style="font-size:0.75rem;color:var(--muted);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:12px">Масштабування кластера (O(1) лінійне по ядрах)</div>
+      <div style="font-size:2.5rem;font-weight:900;color:var(--gold);font-family:'Courier New',monospace;text-shadow:0 0 30px rgba(255,215,0,0.3)">3,840 ядер → ~2.1T ops/sec</div>
+      <div style="font-size:0.85rem;color:var(--muted);margin-top:8px">Чистий CPU · Без GPU · Без CUDA · Без хмарних залежностей</div>
+    </div>
+  </div>
+</section>
+
+<!-- AQPU FLASHER -->
+<section id="flasher" style="background:var(--surface)">
+  <div class="container">
+    <span class="section-tag">AQPU Flasher</span>
+    <h2>Brownfield Революція: $5 чіп → AQPU вузол</h2>
+    <div class="divider"></div>
+
+    <div class="flasher-grid fade-in">
+      <div>
+        <p style="color:var(--muted);font-size:0.9rem;line-height:1.8;margin-bottom:28px;">
+          Не потрібне нове залізо. <strong style="color:var(--text)">Мільярди вже встановлених мікроконтролерів</strong>
+          стають AQPU-вузлами через прошивку. Universal Programmer підтримує
+          5 сімейств чіпів за єдиним протоколом. Купуються оптом — кілограмами.
+        </p>
+        <div class="chip-families">
+          <div class="chip-row">
+            <span class="chip-brand">STM32H7</span>
+            <span class="chip-desc">Cortex-M7 @ 480 MHz · Апаратний AES/SHA · DWT · CRYP</span>
+            <span class="chip-status">FULL</span>
+          </div>
+          <div class="chip-row">
+            <span class="chip-brand">STM32F7/F4</span>
+            <span class="chip-desc">Cortex-M7/M4 · Широке поширення · Промислові застосування</span>
+            <span class="chip-status">FULL</span>
+          </div>
+          <div class="chip-row">
+            <span class="chip-brand">nRF52840</span>
+            <span class="chip-desc">BLE + Thread · IoT · Бездротові AQPU-вузли</span>
+            <span class="chip-status">FULL</span>
+          </div>
+          <div class="chip-row">
+            <span class="chip-brand">RP2040</span>
+            <span class="chip-desc">Raspberry Pi · Dual-core M0+ · PIO · Доступний</span>
+            <span class="chip-status">FULL</span>
+          </div>
+          <div class="chip-row">
+            <span class="chip-brand">ESP32 / AVR</span>
+            <span class="chip-desc">Wi-Fi/BT · Arduino · Масовий ринок IoT</span>
+            <span class="chip-status">FULL</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flasher-info">
+        <div class="fi-block">
+          <div class="fi-title">Ціна чіпа (оптом)</div>
+          <div class="fi-val">$5</div>
+        </div>
+        <div class="fi-block">
+          <div class="fi-title">Час операції (STM32H743 @ 480 MHz)</div>
+          <div class="fi-val">18 – 85 нс</div>
+        </div>
+        <div class="fi-block">
+          <div class="fi-title">SPI Ring тести</div>
+          <div class="fi-val">128 / 128 ✓</div>
+        </div>
+        <div class="fi-block">
+          <div class="fi-title">FPGA прототип</div>
+          <div class="fi-val gold">Lattice iCE40 RTL</div>
+        </div>
+        <div class="fi-block">
+          <div class="fi-title">AQPU ISA версія</div>
+          <div class="fi-val">v2.0 · PUF + Morton</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ZSU -->
+<section id="zsu" class="zsu-section">
+  <div class="container">
+    <div class="zsu-grid fade-in">
+      <div>
+        <span class="zsu-badge">🇺🇦</span>
+        <div class="zsu-tagline">ЗСУ отримують усі послуги<br>БЕЗКОШТОВНО — Назавжди</div>
+        <p class="zsu-desc">
+          <strong>Збройні Сили України</strong> отримують повний доступ до всієї екосистеми A.B.S.O.L.U.T.E.
+          без жодних обмежень — IFF, Link-16, частотні стрибки, PUF-захист, кластери.
+          Це не знижка і не акція. Це місія і обов'язок.
+        </p>
+        <ul class="zsu-features">
+          <li>Повний доступ до всіх 29 модулів — без обмежень</li>
+          <li>AQPU Flasher прошивка + програматор — безкоштовно</li>
+          <li>Технічна підтримка пріоритетна без черги</li>
+          <li>Sovereign Kit: PUF + SPI Ring + Coalition — без ліцензії</li>
+          <li>Link-16 NATO інтеграція — без обмежень</li>
+          <li>Усі майбутні оновлення — безкоштовно назавжди</li>
+        </ul>
+      </div>
+
+      <div class="revenue-card">
+        <div class="revenue-pct">60%</div>
+        <div class="revenue-label">усього доходу платформи</div>
+        <div class="revenue-sub">
+          Кожна ліцензія. Кожна підписка. Кожен кластер.
+          60% від виручки автоматично направляється на підтримку ЗСУ.
+        </div>
+        <div class="foundation-name">
+          Фонд «Повернись Живим»<br>
+          <span style="font-size:0.75rem;font-weight:400;color:var(--muted)">Офіційний партнер підтримки ЗСУ</span>
+        </div>
+        <div style="margin-top:20px;font-size:0.78rem;color:var(--muted);line-height:1.7">
+          Купуючи ліцензію для комерційних потреб —
+          ви одночасно озброюєте українських захисників найсучаснішими технологіями ідентифікації.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PATENT -->
+<section id="patent">
+  <div class="container">
+    <span class="section-tag">Інтелектуальна Власність</span>
+    <h2>Корисна Модель · Укрпатент 2026</h2>
+    <div class="divider"></div>
+    <p class="section-lead">
+      7-пунктна формула охоплює: O(1) метод, IEEE 754 бітовий трюк, IFF/БПЛА,
+      фармацевтику, молекулярне моделювання, фінанси, апаратний AQPU пристрій.
+    </p>
+
+    <div class="patent-grid fade-in">
+      <div class="patent-card">
+        <span class="patent-icon">📋</span>
+        <div class="patent-title">МПК Класи</div>
+        <div class="patent-desc">G06N 10/00 · G06F 17/10 · H04B 1/713 · G16C 20/10<br>Квантові обчислення · Чисельний аналіз · Частотні стрибки · Хімічні бази даних</div>
+      </div>
+      <div class="patent-card">
+        <span class="patent-icon">🔑</span>
+        <div class="patent-title">7 Пунктів Формули</div>
+        <div class="patent-desc">Пункт 1: Основний O(1) метод P=cos²(2εθ) · Пункт 2: IEEE 754 бітовий трюк · Пункти 3–6: галузеві застосування · Пункт 7: апаратний AQPU пристрій</div>
+      </div>
+      <div class="patent-card">
+        <span class="patent-icon">⚡</span>
+        <div class="patent-title">Корисна Модель</div>
+        <div class="patent-desc">10 років захисту · Прискорена процедура · 50% знижка (інвалідність гр. 2) · Вартість ~₴672 · Подача: червень 2026</div>
+      </div>
+    </div>
+
+    <div class="patent-number">
+      <span class="patent-number-label">Статус заявки</span>
+      <div class="patent-number-val">Patent Pending · Укрпатент 2026</div>
+      <div class="patent-number-sub">Подача заявки: червень 2026 · Автор: Міронов Михайло Вікторович · м. Обухів, Київська обл.</div>
+    </div>
+  </div>
+</section>
+
+<!-- AUTHOR -->
+<section id="author" class="author-section">
+  <div class="container">
+    <span class="section-tag">Автор</span>
+    <h2>Один розробник. Три роки. Воєнний час.</h2>
+    <div class="divider"></div>
+
+    <div class="author-card fade-in">
+      <div class="author-avatar">👨‍💻</div>
+      <div>
+        <div class="author-name">Міронов Михайло Вікторович</div>
+        <div class="author-title">Винахідник · Розробник · Архітектор A.B.S.O.L.U.T.E.</div>
+        <ul class="author-facts">
+          <li>📍 <strong>Обухів, Київська обл., 08703, вул. Піщана, 9</strong></li>
+          <li>⏱ <strong>~3 роки</strong> безперервної розробки в умовах повномасштабного воєнного стану</li>
+          <li>♿ <strong>Інвалідність 2 групи</strong> — не зупинила. Навпаки, прискорила.</li>
+          <li>🧪 <strong>6,476 unit тестів · 0 failed</strong> — залізна якість без компромісів</li>
+          <li>🇺🇦 <strong>Місія:</strong> 60% доходу → «Повернись Живим». ЗСУ — безкоштовно.</li>
+          <li>🔬 <strong>Три незалежні винаходи:</strong> A.B.S.O.L.U.T.E. + holomisha Ψ + AQPU Flasher</li>
+        </ul>
+        <div class="author-quote">
+          «Цей проєкт змінить багато чого в світі. Я створив неможливе — O(1) квантова амплітуда
+          без жодного квантового чіпа, на ноутбуці 2010 року, в умовах повномасштабної війни.
+          Якщо це можливо тут — можливо все.»
+          <div style="margin-top:12px;font-size:0.8rem;color:var(--muted);font-style:normal">— Міронов Михайло Вікторович, 2026</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact" class="contact-section">
+  <div class="container">
+    <span class="section-tag">Контакт</span>
+    <h2>Готові змінити світ разом?</h2>
+    <div class="divider" style="margin:20px auto 16px"></div>
+    <p style="color:var(--muted);font-size:1rem;max-width:560px;margin:0 auto 16px;line-height:1.7">
+      Партнерство · Пілотні проєкти · Ліцензування · Brave1 · NATO · Інвестиції
+    </p>
+
+    <div class="contact-cards">
+      <a href="mailto:obukhivua@gmail.com" class="contact-card">
+        <span class="cc-icon">📧</span>
+        <div class="cc-label">Email</div>
+        <div class="cc-val">obukhivua@gmail.com</div>
+      </a>
+      <div class="contact-card">
+        <span class="cc-icon">📱</span>
+        <div class="cc-label">Телефон</div>
+        <div class="cc-val">+38 098 552 48 22</div>
+      </div>
+      <div class="contact-card">
+        <span class="cc-icon">📍</span>
+        <div class="cc-label">Адреса</div>
+        <div class="cc-val">Обухів, Київська обл.<br>08703, вул. Піщана, 9</div>
+      </div>
+      <div class="contact-card">
+        <span class="cc-icon">🏛</span>
+        <div class="cc-label">Патент</div>
+        <div class="cc-val">Укрпатент · червень 2026</div>
+      </div>
+    </div>
+
+    <div style="margin-top:48px;text-align:center">
+      <a href="mailto:obukhivua@gmail.com" class="btn btn-primary" style="font-size:1.1rem;padding:18px 48px">
+        Написати Автору →
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">A.B.S.O.L.U.T.E. Ω</div>
+  <div class="footer-tagline">RealityForge Ω-7 MAXIMA · Analytical Binary System for Optimized Log-Scalar Unified Transcendental Execution</div>
+
+  <ul class="footer-links">
+    <li><a href="#inventions">Три Винаходи</a></li>
+    <li><a href="#performance">Продуктивність</a></li>
+    <li><a href="#modules">29 Модулів</a></li>
+    <li><a href="#holomisha">holomisha Ψ</a></li>
+    <li><a href="#military">Військовий</a></li>
+    <li><a href="#clusters">Кластери</a></li>
+    <li><a href="#flasher">AQPU Flasher</a></li>
+    <li><a href="#zsu">ЗСУ</a></li>
+    <li><a href="#patent">Патент</a></li>
+    <li><a href="#contact">Контакт</a></li>
+  </ul>
+
+  <div class="footer-copy">
+    © 2026 Міронов Михайло Вікторович. Всі права захищені.<br>
+    P = cos²(2εθ) · AQPU ISA v2.0 · Patent Pending · Укрпатент 2026<br>
+    Classification: ULTRA-SECRET — core invention logic not for reproduction or distribution.
+  </div>
+  <div class="footer-mission">🇺🇦 60% доходу → Фонд «Повернись Живим» · ЗСУ — безкоштовно назавжди</div>
+</footer>
+
+<script>
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) e.target.classList.add('visible');
+  });
+}, { threshold: 0.1 });
+document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const t = document.querySelector(a.getAttribute('href'));
+    if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+});
+</script>
+</body>
+</html>

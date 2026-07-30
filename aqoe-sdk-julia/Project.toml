@@ -1,0 +1,14 @@
+name = "Aqoe"
+uuid = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+version = "1.0.0"
+
+[compat]
+julia = "1.9"
+
+[extras]
+# HTTP.jl is optional — only needed for the default transport.
+# Pass a custom http_fn to new_client() to avoid any external dependency.
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

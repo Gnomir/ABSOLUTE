@@ -1,0 +1,231 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realityforge-quantum-engine
+  labels:
+    app: realityforge
+    component: quantum-engine
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: realityforge
+      component: quantum-engine
+  template:
+    metadata:
+      labels:
+        app: realityforge
+        component: quantum-engine
+    spec:
+      containers:
+      - name: quantum-engine
+        image: holomisha-linear:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8001
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: DEBUG
+          value: "False"
+        - name: LINEAR_MATHEMATICS_ENABLED
+          value: "True"
+        - name: DETERMINISTIC_VERIFICATION
+          value: "True"
+        - name: NIST_PQC_COMPLIANT
+          value: "True"
+        - name: UKRAINIAN_LOCALIZATION
+          value: "True"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8001
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realityforge-security-manager
+  labels:
+    app: realityforge
+    component: security-manager
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: realityforge
+      component: security-manager
+  template:
+    metadata:
+      labels:
+        app: realityforge
+        component: security-manager
+    spec:
+      containers:
+      - name: security-manager
+        image: holomisha-security-manager:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8001
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: NIST_PQC_FIPS_203
+          value: "True"
+        - name: NIST_PQC_FIPS_204
+          value: "True"
+        - name: NIST_PQC_FIPS_205
+          value: "True"
+        - name: WASM_READY
+          value: "True"
+        - name: LINEAR_MATHEMATICS_ENABLED
+          value: "True"
+        - name: DETERMINISTIC_VERIFICATION
+          value: "True"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8001
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realityforge-agent-coordinator
+  labels:
+    app: realityforge
+    component: agent-coordinator
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: realityforge
+      component: agent-coordinator
+  template:
+    metadata:
+      labels:
+        app: realityforge
+        component: agent-coordinator
+    spec:
+      containers:
+      - name: agent-coordinator
+        image: holomisha-agent-coordinator:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8003
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: SYNERGY_MATRIX_ENABLED
+          value: "True"
+        - name: LINEAR_MATHEMATICS_ENABLED
+          value: "True"
+        - name: DETERMINISTIC_COORDINATION
+          value: "True"
+        - name: UKRAINIAN_LOCALIZATION
+          value: "True"
+        - name: CONSTITUTIONAL_COMPLIANCE
+          value: "True"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8003
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8003
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: realityforge-quantum-engine-service
+spec:
+  selector:
+    app: realityforge
+    component: quantum-engine
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8001
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: realityforge-security-manager-service
+spec:
+  selector:
+    app: realityforge
+    component: security-manager
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8001
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: realityforge-agent-coordinator-service
+spec:
+  selector:
+    app: realityforge
+    component: agent-coordinator
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8003
+  type: ClusterIP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: realityforge-config
+data:
+  LINEAR_MATHEMATICS_COMPLEXITY: "O_sqrt_N"
+  SECURITY_LEVEL_DEFAULT: "BASIC"
+  AGENT_COUNT: "12"
+  UKRAINIAN_LOCALIZATION_ACTIVE: "True"
+  CONSTITUTIONAL_TIERS_ACTIVE: "4"
+  NIST_PQC_STANDARD: "FIPS_203_204_205"
+  WASM_COMPATIBILITY: "True"
+  DETERMINISTIC_VERIFICATION_DEFAULT: "True"

@@ -1,0 +1,112 @@
+AQPU Flasher — Dual License
+Copyright (c) 2026 Mironov Mykhailo Viktorovych
+All rights reserved.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART I — NON-COMMERCIAL USE LICENSE (Free of Charge)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, and distribute the Software solely for NON-COMMERCIAL purposes,
+subject to the following conditions:
+
+1. NON-COMMERCIAL USE means any use that does not involve direct or indirect
+   monetary compensation, revenue generation, or commercial advantage.
+   This includes, but is not limited to:
+     - Personal hobby projects and individual makers
+     - Academic research and educational institutions
+     - Open-source non-commercial projects
+     - Non-profit organizations
+     - Government research laboratories (non-production)
+
+2. The above copyright notice, this license notice, and the patent notice
+   (Part IV) must be included in all copies or substantial portions of
+   the Software.
+
+3. The Software is provided "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, including but not limited to the warranties of
+   merchantability, fitness for a particular purpose, and non-infringement.
+   In no event shall the author be liable for any claim, damages, or other
+   liability arising from the use of the Software.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART II — UKRAINIAN DEFENSE EXCEPTION (Free, Permanent, Irrevocable)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The following organizations are granted a permanent, irrevocable, royalty-free
+license to use, copy, modify, distribute, and deploy the Software for ANY
+purpose, including commercial-scale production flashing, free of charge:
+
+  - Armed Forces of Ukraine (Збройні Сили України, ЗСУ)
+  - National Guard of Ukraine (Національна гвардія України)
+  - Territorial Defense Forces of Ukraine (Тероборона)
+  - State Border Guard Service of Ukraine
+  - Security Service of Ukraine (СБУ) — defensive operations only
+  - Registered Ukrainian volunteer organizations engaged in defense,
+    drone production, or electronic warfare countermeasures
+  - Ukrainian defense industry enterprises producing equipment
+    for the above organizations
+
+This exception is granted permanently and shall not be revoked under any
+circumstances, regardless of changes to the commercial licensing terms.
+
+Цей виняток надається назавжди і є невідкличним.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART III — COMMERCIAL USE (Requires Separate License Agreement)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Any use of the Software that does not qualify as Non-Commercial Use (Part I)
+or Ukrainian Defense Exception (Part II) requires a separate written
+Commercial License Agreement with the author.
+
+Commercial use includes, but is not limited to:
+  - EMS (Electronics Manufacturing Services) companies using the Software
+    in production flashing workflows
+  - Product companies embedding the Software in commercial products or services
+  - Contract manufacturers flashing devices on behalf of paying clients
+  - Companies selling hardware that is programmed using this Software
+  - Integration of the Software into paid commercial tools or platforms
+  - Any use where the Software contributes to revenue generation
+
+To obtain a Commercial License, contact:
+  Email:   obukhivua@gmail.com
+  Subject: AQPU Flasher — Commercial License Inquiry
+
+See COMMERCIAL_LICENSE.md for available license tiers and pricing.
+
+UNAUTHORIZED COMMERCIAL USE IS A VIOLATION OF THIS LICENSE AND MAY INFRINGE
+UPON PENDING PATENT RIGHTS. THE AUTHOR RESERVES THE RIGHT TO PURSUE ALL
+AVAILABLE LEGAL REMEDIES.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART IV — PATENT NOTICE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+One or more methods, systems, or processes implemented by or associated with
+this Software may be subject to pending patent applications filed by
+Mironov Mykhailo Viktorovych.
+
+PATENT PENDING.
+
+The Non-Commercial Use License (Part I) and the Ukrainian Defense Exception
+(Part II) include a royalty-free license under any such patents solely for
+the permitted uses described therein.
+
+Commercial use of any patented methods requires a Commercial License
+Agreement (Part III).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SOCIAL MISSION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+60% of all commercial licensing revenue is donated to the
+Come Back Alive Foundation (Повернись живим) — supporting the
+Ukrainian Armed Forces.  https://savelife.in.ua
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Author:   Mironov Mykhailo Viktorovych
+Part of the A.B.S.O.L.U.T.E. / AQPU ecosystem.
+Made in Ukraine 🇺🇦
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

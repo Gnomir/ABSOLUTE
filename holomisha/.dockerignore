@@ -1,0 +1,52 @@
+# Large directories not needed in production container
+realityforge/
+unified-website/
+website/
+skills/
+holomisha_psi_rust/
+
+# Test files
+linear_math_lib/test_*.py
+
+# Virtual environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+.venv/
+.venv_new/
+.venv*/
+venv/
+venv.*/
+
+# Git and IDE
+*/.git/
+.git/
+.vscode/
+.idea/
+
+# Logs and temp
+*.log
+*.swp
+*.swo
+*.tmp
+*.temp
+
+# OS
+.DS_Store
+node_modules/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.pyre/
+.mypy_cache/
+__pypackages__/
+.holmisha/
+uploads/
+upload/
+.pyre_configuration

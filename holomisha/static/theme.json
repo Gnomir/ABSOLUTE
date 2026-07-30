@@ -1,0 +1,171 @@
+{
+  "name": "Cyber-Minimalist Theme",
+  "version": "1.0",
+  "description": "Military-grade cyber-minimalist design aesthetic",
+  "colors": {
+    "primary": "#00FF41",
+    "secondary": "#00FFFF", 
+    "accent": "#FF003C",
+    "cyber_pink": "#FF006E",
+    "matrix_green": "#00FF41",
+    "cyber_cyan": "#00FFFF",
+    "emergency_red": "#FF003C",
+    "background": {
+      "primary": "#0A0A0A",
+      "secondary": "#121212",
+      "terminal": "#0D1B0F"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#CCCCCC",
+      "muted": "#888888",
+      "success": "#00FF41",
+      "warning": "#FFAA00",
+      "error": "#FF003C"
+    },
+    "border": {
+      "primary": "#00FF41",
+      "secondary": "#00FFFF",
+      "accent": "#FF003C"
+    }
+  },
+  "fonts": {
+    "primary": "'Courier New', 'Consolas', 'Monaco', monospace",
+    "secondary": "'Arial', sans-serif",
+    "sizes": {
+      "xs": "10px",
+      "sm": "12px", 
+      "base": "14px",
+      "lg": "16px",
+      "xl": "18px",
+      "2xl": "20px",
+      "3xl": "24px"
+    }
+  },
+  "effects": {
+    "glow": {
+      "intensity": "10px",
+      "duration": "2s",
+      "pulse_rate": "2s"
+    },
+    "border_radius": {
+      "none": "0",
+      "sm": "2px",
+      "md": "4px", 
+      "lg": "6px",
+      "full": "9999px"
+    },
+    "transitions": {
+      "fast": "0.15s",
+      "normal": "0.3s",
+      "slow": "0.5s"
+    }
+  },
+  "components": {
+    "button": {
+      "background": "transparent",
+      "border_width": "1px",
+      "border_style": "solid",
+      "hover_effect": "transform scale-105",
+      "active_effect": "transform scale-95",
+      "transition": "all 0.2s ease-in-out"
+    },
+    "card": {
+      "background": "#0A0A0A",
+      "border_width": "1px",
+      "border_style": "solid",
+      "shadow": "0 4px 6px rgba(0, 0, 0, 0.1)",
+      "padding": "1rem",
+      "margin": "0.5rem"
+    },
+    "input": {
+      "background": "#121212",
+      "border_width": "1px",
+      "border_style": "solid",
+      "focus_ring": "outline-none ring-2 ring-cyan-500",
+      "transition": "all 0.2s ease-in-out"
+    },
+    "terminal": {
+      "background": "#0D1B0F",
+      "font_family": "'Courier New', monospace",
+      "color": "#00FF41",
+      "border": "1px solid #00FF41",
+      "padding": "1rem",
+      "font_size": "14px",
+      "line_height": "1.5"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "xs": "0.25rem",
+      "sm": "0.5rem",
+      "md": "1rem",
+      "lg": "1.5rem",
+      "xl": "2rem",
+      "2xl": "3rem"
+    },
+    "container": {
+      "max_width": "1200px",
+      "padding": "1rem"
+    }
+  },
+  "animations": {
+    "fractal_success": {
+      "name": "fractal-pulse-success",
+      "duration": "1.5s",
+      "timing_function": "ease-in-out",
+      "iteration_count": "1",
+      "keyframes": {
+        "0%": {
+          "opacity": "0.5",
+          "transform": "scale(0.8) rotate(0deg)"
+        },
+        "50%": {
+          "opacity": "1",
+          "transform": "scale(1.1) rotate(180deg)"
+        },
+        "100%": {
+          "opacity": "0.5", 
+          "transform": "scale(0.8) rotate(360deg)"
+        }
+      }
+    },
+    "fractal_error": {
+      "name": "fractal-shake",
+      "duration": "0.5s",
+      "timing_function": "ease-in-out",
+      "iteration_count": "1",
+      "keyframes": {
+        "0%, 100%": {
+          "transform": "translateX(0)"
+        },
+        "25%": {
+          "transform": "translateX(-5px)"
+        },
+        "75%": {
+          "transform": "translateX(5px)"
+        }
+      }
+    },
+    "fractal_pending": {
+      "name": "fractal-spin",
+      "duration": "2s",
+      "timing_function": "linear",
+      "iteration_count": "infinite",
+      "keyframes": {
+        "0%": {
+          "transform": "rotate(0deg)"
+        },
+        "100%": {
+          "transform": "rotate(360deg)"
+        }
+      }
+    }
+  },
+  "breakpoints": {
+    "sm": "640px",
+    "md": "768px", 
+    "lg": "1024px",
+    "xl": "1280px"
+  }
+}

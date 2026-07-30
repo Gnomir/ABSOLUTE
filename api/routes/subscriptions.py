@@ -1,0 +1,1257 @@
+"""A.B.S.O.L.U.T.E. - Subscription & Billing API
+
+Enterprise-grade subscription management with Stripe integration.
+Handles plan upgrades/downgrades, billing cycles, webhooks, and invoices.
+
+Author: Chief Architect
+Date: 18 квітня 2026
+Status: PRODUCTION READY
+"""
+
+import asyncio
+import os
+import hashlib
+import logging
+import secrets
+import sqlite3
+import time
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+from typing import Optional, List
+
+import stripe
+from fastapi import APIRouter, Request, HTTPException, Header
+from pydantic import BaseModel, Field, field_validator
+
+from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+from api.db.async_repo import AsyncComputeRepository
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+# Initialize async PostgreSQL repository
+repo = AsyncComputeRepository()
+
+# Stripe configuration
+stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
+
+# Plan definitions (aligned with license tiers)
+PLANS = {
+    "starter": {
+        "stripe_price_id_monthly": os.getenv(
+            "STRIPE_PRICE_STARTER_MONTHLY", ""
+        ),
+        "stripe_price_id_annual": os.getenv(
+            "STRIPE_PRICE_STARTER_ANNUAL", ""
+        ),
+        "qubit_limit": 50_000,           # WASM ceiling for this plan
+        "rust_native_limit": 1_023,      # always 1023 — hardware max
+        "wasm_limit": 50_000,
+        "session_limit": 1,
+        "module_limit": 1,
+        "price_monthly": 100000,  # $1,000.00 in cents
+        "price_annual": 1000000,  # $10,000.00 in cents
+    },
+    "professional": {
+        "stripe_price_id_monthly": os.getenv(
+            "STRIPE_PRICE_PROFESSIONAL_MONTHLY", ""
+        ),
+        "stripe_price_id_annual": os.getenv(
+            "STRIPE_PRICE_PROFESSIONAL_ANNUAL", ""
+        ),
+        "qubit_limit": 500_000,
+        "rust_native_limit": 1_023,
+        "wasm_limit": 500_000,
+        "session_limit": 3,
+        "module_limit": 2,
+        "price_monthly": 500000,  # $5,000.00 in cents
+        "price_annual": 5000000,  # $50,000.00 in cents
+    },
+    "enterprise": {
+        "stripe_price_id_monthly": os.getenv(
+            "STRIPE_PRICE_ENTERPRISE_MONTHLY", ""
+        ),
+        "stripe_price_id_annual": os.getenv(
+            "STRIPE_PRICE_ENTERPRISE_ANNUAL", ""
+        ),
+        "qubit_limit": 1_000_000_000,
+        "rust_native_limit": 1_023,
+        "wasm_limit": 1_000_000_000,
+        "session_limit": 10,
+        "module_limit": 999,
+        "price_monthly": 2500000,  # $25,000.00 in cents
+        "price_annual": 25000000,  # $250,000.00 in cents
+    },
+    # Unlimited is a private contract — NOT exposed via public API
+    "unlimited": {
+        "stripe_price_id_monthly": os.getenv(
+            "STRIPE_PRICE_UNLIMITED_MONTHLY", ""
+        ),
+        "stripe_price_id_annual": os.getenv(
+            "STRIPE_PRICE_UNLIMITED_ANNUAL", ""
+        ),
+        "qubit_limit": 5_000_000_000,
+        "rust_native_limit": 1_023,
+        "wasm_limit": 5_000_000_000,
+        "session_limit": 999,
+        "module_limit": 999,
+        "price_monthly": 10000000,  # $100,000.00 in cents
+        "price_annual": 100000000,  # $1,000,000.00 in cents
+    },
+}
+
+
+# ============================================================================
+# License Key Generation
+# ============================================================================
+
+_PLAN_PREFIX = {
+    "starter":      "STR",
+    "professional": "PRO",
+    "enterprise":   "ENT",
+    "unlimited":    "UNL",
+}
+
+_PLAN_VALIDITY_DAYS = {
+    "starter":      365,
+    "professional": 365,
+    "enterprise":   365,
+    "unlimited":    3650,
+}
+
+_PLAN_MAX_QUBITS = {
+    "free":         100,
+    "starter":      20_000,
+    "professional": 200_000,
+    "enterprise":   1_000_000,
+    "unlimited":    5_000_000_000,
+}
+
+
+def _license_db_path() -> str:
+    return str(Path(os.getenv("DATA_DIR", "data")) / "license_server.db")
+
+
+def _generate_license_key(plan: str) -> str:
+    """Generate a unique license key: PRO-XXXX-XXXX-XXXX-XXXX."""
+    prefix = _PLAN_PREFIX.get(plan, "LIC")
+    token = secrets.token_hex(8).upper()  # 16 hex chars
+    parts = [token[i:i+4] for i in range(0, 16, 4)]
+    return f"{prefix}-{'-'.join(parts)}"
+
+
+def _provision_license(
+    user_id: str,
+    user_email: str,
+    plan: str,
+    stripe_subscription_id: Optional[str] = None,
+) -> str:
+    """
+    Create a license record in license_server.db for a paying customer.
+    Returns the generated license key.
+
+    Called from the Stripe webhook when checkout.session.completed fires.
+    """
+    db_path = _license_db_path()
+    validity_days = _PLAN_VALIDITY_DAYS.get(plan, 365)
+    max_qubits = _PLAN_MAX_QUBITS.get(plan, 1_023) or 0
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(days=validity_days)
+    ).isoformat()
+
+    license_key = _generate_license_key(plan)
+
+    try:
+        conn = sqlite3.connect(db_path)
+        # Ensure licenses table exists (schema may not have been run yet)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS licenses (
+                id TEXT PRIMARY KEY,
+                license_key TEXT UNIQUE NOT NULL,
+                customer_email TEXT,
+                user_id TEXT,
+                tier TEXT NOT NULL DEFAULT 'starter',
+                status TEXT NOT NULL DEFAULT 'active',
+                expires_at TEXT,
+                validation_count INTEGER DEFAULT 0,
+                max_validations_per_month INTEGER,
+                hardware_id TEXT,
+                modules TEXT DEFAULT '[]',
+                fraud_score REAL DEFAULT 0.0,
+                hardware_tolerance_score INTEGER DEFAULT 100,
+                stripe_subscription_id TEXT
+            )
+        """)
+        import uuid as _uuid
+        conn.execute(
+            """
+            INSERT INTO licenses
+                (id, license_key, customer_email, user_id, tier, status,
+                 expires_at, max_validations_per_month, stripe_subscription_id)
+            VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)
+            """,
+            (
+                str(_uuid.uuid4()),
+                license_key,
+                user_email,
+                str(user_id),
+                plan,
+                expires_at,
+                PLANS.get(plan, {}).get("session_limit", 1) * 10_000,
+                stripe_subscription_id,
+            ),
+        )
+        conn.commit()
+        conn.close()
+        logger.info(
+            f"License provisioned: key={license_key[:8]}… "
+            f"plan={plan} user={user_id} expires={expires_at[:10]}"
+        )
+    except Exception as e:
+        logger.error(f"License provisioning failed for user {user_id}: {e}")
+        raise
+
+    return license_key
+
+
+# ============================================================================
+# Pydantic Models
+# ============================================================================
+
+
+class SubscribeRequest(BaseModel):
+    plan: str = Field(..., min_length=3, max_length=20)
+    billing_cycle: str = Field(default="monthly")
+    success_url: str = Field(..., min_length=10)
+    cancel_url: str = Field(..., min_length=10)
+
+    @field_validator("plan")
+    @classmethod
+    def validate_plan(cls, v):
+        valid_plans = ["starter", "professional", "enterprise", "unlimited"]
+        if v not in valid_plans:
+            raise ValueError(
+                f"Invalid plan: {v}. Must be one of {valid_plans}"
+            )
+        return v
+
+    @field_validator("billing_cycle")
+    @classmethod
+    def validate_billing_cycle(cls, v):
+        if v not in ["monthly", "annual"]:
+            raise ValueError(
+                f"Invalid billing cycle: {v}. Must be 'monthly' or 'annual'"
+            )
+        return v
+
+
+class UpgradeRequest(BaseModel):
+    new_plan: str = Field(..., min_length=3, max_length=20)
+    billing_cycle: Optional[str] = Field(default=None)
+
+    @field_validator("new_plan")
+    @classmethod
+    def validate_new_plan(cls, v):
+        valid_plans = ["starter", "professional", "enterprise", "unlimited"]
+        if v not in valid_plans:
+            raise ValueError(
+                f"Invalid plan: {v}. Must be one of {valid_plans}"
+            )
+        return v
+
+
+class CancelSubscriptionResponse(BaseModel):
+    message: str
+    subscription_id: str
+    cancel_at: str
+    access_until: str
+
+
+class SubscriptionStatus(BaseModel):
+    subscription_id: str
+    plan: str
+    status: str
+    billing_cycle: str
+    current_period_start: str
+    current_period_end: str
+    cancel_at_period_end: bool
+    qubit_limit: int
+    session_limit: int
+    amount: int
+    currency: str
+
+
+class CheckoutSession(BaseModel):
+    checkout_url: str
+    session_id: str
+    plan: str
+    amount: int
+
+
+class InvoiceItem(BaseModel):
+    invoice_id: str
+    amount: int
+    currency: str
+    status: str
+    created_at: str
+    pdf_url: Optional[str] = None
+
+
+# ============================================================================
+# Helper Functions
+# ============================================================================
+
+
+def _get_plan_details(plan: str, billing_cycle: str) -> dict:
+    """Get plan details including Stripe price ID."""
+    plan_data = PLANS.get(plan)
+    if not plan_data:
+        raise ValueError(f"Invalid plan: {plan}")
+
+    price_id = (
+        plan_data[f"stripe_price_id_{billing_cycle}"]
+        if billing_cycle == "monthly"
+        else plan_data[f"stripe_price_id_{billing_cycle}"]
+    )
+
+    return {
+        "plan": plan,
+        "price_id": price_id,
+        "billing_cycle": billing_cycle,
+        "amount": (
+            plan_data["price_monthly"]
+            if billing_cycle == "monthly"
+            else plan_data["price_annual"]
+        ),
+        "qubit_limit": plan_data["qubit_limit"],
+        "session_limit": plan_data["session_limit"],
+    }
+
+
+async def _get_user_subscription(user_id: str) -> Optional[dict]:
+    """Get user's subscription from database."""
+    return await repo.get_subscription(user_id)
+
+
+async def _update_user_subscription(
+    user_id: str, subscription_data: dict
+):
+    """Update user's subscription in database (async)."""
+    existing = await repo.get_subscription(user_id)
+
+    if existing:
+        await repo.update_subscription(
+            subscription_id=existing["id"],
+            **{k: v for k, v in subscription_data.items()
+               if k in ['status', 'stripe_subscription_id',
+                        'current_period_start', 'current_period_end']}
+        )
+    else:
+        await repo.create_subscription(
+            user_id=user_id,
+            plan=subscription_data.get("plan", "starter"),
+            stripe_subscription_id=subscription_data.get(
+                "stripe_subscription_id"
+            ),
+            billing_cycle=subscription_data.get("billing_cycle", "monthly"),
+            amount_cents=subscription_data.get("amount_cents", 0)
+        )
+
+
+# ============================================================================
+# API Endpoints
+# ============================================================================
+
+
+@router.post(
+    "/billing/subscribe",
+    response_model=CheckoutSession,
+    summary="Create Stripe Checkout session for new subscription",
+)
+async def subscribe(
+    body: SubscribeRequest,
+    request: Request,
+):
+    """
+    Create a new Stripe Checkout session for subscription.
+
+    Redirects user to hosted Stripe payment page.
+    """
+    if not stripe.api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe not configured. Contact support.",
+        )
+
+    try:
+        # Get current user
+        current_user = await get_current_user(request)
+        user_id = current_user.get("user_id")
+        user_email = current_user.get("email")
+
+        # Check if user already has active subscription
+        existing_sub = await repo.get_subscription(user_id)
+        if existing_sub and existing_sub.get("status") == "active":
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "You already have an active subscription. "
+                    "Use /billing/upgrade to change plans."
+                ),
+            )
+
+        # Get plan details
+        plan_details = _get_plan_details(body.plan, body.billing_cycle)
+
+        if not plan_details["price_id"]:
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    f"Price ID not configured for "
+                    f"{body.plan}/{body.billing_cycle}"
+                ),
+            )
+
+        # Create or retrieve Stripe customer
+        customer_id = existing_sub.get(
+            "stripe_customer_id") if existing_sub else None
+
+        if not customer_id:
+            customer = stripe.Customer.create(
+                email=user_email,
+                metadata={"user_id": user_id},
+            )
+            customer_id = customer.id
+
+        # Create Checkout Session
+        session = stripe.checkout.Session.create(
+            customer=customer_id,
+            payment_method_types=["card"],
+            line_items=[
+                {
+                    "price": plan_details["price_id"],
+                    "quantity": 1,
+                }
+            ],
+            mode="subscription",
+            success_url=body.success_url,
+            cancel_url=body.cancel_url,
+            metadata={
+                "user_id": user_id,
+                "plan": body.plan,
+                "billing_cycle": body.billing_cycle,
+            },
+            subscription_data={
+                "metadata": {
+                    "user_id": user_id,
+                    "plan": body.plan,
+                }
+            },
+        )
+
+        logger.info(
+            f"Checkout session created: {session.id} "
+            f"for user {user_id}, plan {body.plan}"
+        )
+
+        return CheckoutSession(
+            checkout_url=session.url,
+            session_id=session.id,
+            plan=body.plan,
+            amount=plan_details["amount"],
+        )
+
+    except HTTPException:
+        raise
+    except stripe.StripeError as e:
+        logger.error(f"Stripe error: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Payment processing failed",
+        )
+    except Exception as e:
+        logger.error(f"Unexpected error in subscribe: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error",
+        )
+
+
+@router.post(
+    "/billing/upgrade",
+    response_model=CheckoutSession,
+    summary="Upgrade or downgrade subscription plan",
+)
+async def upgrade_subscription(
+    body: UpgradeRequest,
+    request: Request,
+):
+    """
+    Upgrade or downgrade subscription plan.
+
+    Stripe handles proration automatically.
+    """
+    if not stripe.api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe not configured. Contact support.",
+        )
+
+    try:
+        # Get current user
+        current_user = await get_current_user(request)
+        user_id = current_user.get("user_id")
+
+        # Get current subscription
+        current_sub = _get_user_subscription(user_id)
+        if not current_sub or current_sub.get("status") != "active":
+            raise HTTPException(
+                status_code=400,
+                detail="No active subscription found. Use /billing/subscribe first.",
+            )
+
+        current_plan = current_sub.get("plan")
+        if body.new_plan == current_plan:
+            raise HTTPException(
+                status_code=400,
+                detail="New plan is the same as current plan.",
+            )
+
+        # Get new plan details
+        billing_cycle = body.billing_cycle or current_sub.get(
+            "billing_cycle", "monthly"
+        )
+        plan_details = _get_plan_details(body.new_plan, billing_cycle)
+
+        # Update subscription in Stripe
+        stripe_subscription_id = current_sub.get("stripe_subscription_id")
+        if not stripe_subscription_id:
+            raise HTTPException(
+                status_code=500,
+                detail="Stripe subscription ID not found.",
+            )
+
+        # Update subscription with new price (Stripe handles proration)
+        stripe.Subscription.modify(
+            stripe_subscription_id,
+            items=[
+                {
+                    "id": current_sub.get("stripe_item_id"),
+                    "price": plan_details["price_id"],
+                }
+            ],
+            proration_behavior="create_prorations",
+            metadata={
+                "plan": body.new_plan,
+                "upgraded_from": current_plan,
+            },
+        )
+
+        # Update local subscription record (async)
+        await _update_user_subscription(
+            user_id,
+            {
+                "plan": body.new_plan,
+                "billing_cycle": billing_cycle,
+                "qubit_limit": plan_details["qubit_limit"],
+                "session_limit": plan_details["session_limit"],
+                "amount": plan_details["amount"],
+            },
+        )
+
+        logger.info(
+            f"Subscription upgraded: {user_id} "
+            f"{current_plan} -> {body.new_plan}"
+        )
+
+        return CheckoutSession(
+            checkout_url="",  # No redirect needed for upgrade
+            session_id="",
+            plan=body.new_plan,
+            amount=plan_details["amount"],
+        )
+
+    except HTTPException:
+        raise
+    except stripe.StripeError as e:
+        logger.error(f"Stripe error during upgrade: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Plan upgrade failed",
+        )
+    except Exception as e:
+        logger.error(f"Unexpected error in upgrade: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error",
+        )
+
+
+@router.post(
+    "/billing/cancel",
+    response_model=CancelSubscriptionResponse,
+    summary="Cancel subscription (end of billing period)",
+)
+async def cancel_subscription(request: Request):
+    """
+    Cancel subscription at end of current billing period.
+
+    User retains access until period ends.
+    """
+    if not stripe.api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe not configured. Contact support.",
+        )
+
+    try:
+        # Get current user
+        current_user = await get_current_user(request)
+        user_id = current_user.get("user_id")
+
+        # Get current subscription
+        current_sub = _get_user_subscription(user_id)
+        if not current_sub or current_sub.get("status") != "active":
+            raise HTTPException(
+                status_code=400,
+                detail="No active subscription found.",
+            )
+
+        stripe_subscription_id = current_sub.get("stripe_subscription_id")
+        if not stripe_subscription_id:
+            raise HTTPException(
+                status_code=500,
+                detail="Stripe subscription ID not found.",
+            )
+
+        # Cancel at period end
+        stripe.Subscription.modify(
+            stripe_subscription_id,
+            cancel_at_period_end=True,
+        )
+
+        # Update local record (async)
+        await _update_user_subscription(
+            user_id,
+            {"cancel_at_period_end": True},
+        )
+
+        period_end = current_sub.get("current_period_end", "unknown")
+
+        logger.info(
+            f"Subscription cancelled: {user_id}, "
+            f"access until {period_end}"
+        )
+
+        return CancelSubscriptionResponse(
+            message="Subscription will cancel at end of billing period",
+            subscription_id=stripe_subscription_id,
+            cancel_at=period_end,
+            access_until=period_end,
+        )
+
+    except HTTPException:
+        raise
+    except stripe.StripeError as e:
+        logger.error(f"Stripe error during cancellation: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Subscription cancellation failed",
+        )
+    except Exception as e:
+        logger.error(f"Unexpected error in cancel: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error",
+        )
+
+
+@router.get(
+    "/billing/subscription",
+    response_model=SubscriptionStatus,
+    summary="Get current subscription details",
+)
+async def get_subscription(request: Request):
+    """
+    Get current user's subscription status and limits.
+
+    Falls back to license-based tier info if no Stripe subscription exists.
+    """
+    try:
+        current_user = await get_current_user(request)
+        user_id = current_user.get("user_id", current_user.get("sub", ""))
+
+        subscription = await _get_user_subscription(user_id)
+        if subscription:
+            plan_info = PLANS.get(subscription.get("plan", "starter"), {})
+            return SubscriptionStatus(
+                subscription_id=subscription.get(
+                    "stripe_subscription_id") or f"db-{subscription.get('id', '')}",
+                plan=subscription.get("plan", "starter"),
+                status=subscription.get("status", "active"),
+                billing_cycle=subscription.get("billing_cycle", "monthly"),
+                current_period_start=subscription.get(
+                    "current_period_start") or datetime.now(timezone.utc).isoformat(),
+                current_period_end=subscription.get(
+                    "current_period_end") or "",
+                cancel_at_period_end=False,
+                qubit_limit=plan_info.get("qubit_limit", 1023),
+                session_limit=plan_info.get("session_limit", 1),
+                amount=subscription.get("amount_cents", 0),
+                currency="usd",
+            )
+
+        # No subscription in DB — check X-License-Key for fallback tier info
+        license_key = request.headers.get("X-License-Key", "")
+        if license_key:
+            from api.routes.license import _get_license
+            lic = _get_license(license_key)
+            if lic:
+                tier = dict(lic).get("tier", "starter")
+                plan_info = PLANS.get(tier, PLANS["starter"])
+                return SubscriptionStatus(
+                    subscription_id=f"license-{license_key[:8]}",
+                    plan=tier,
+                    status="active",
+                    billing_cycle="monthly",
+                    current_period_start=datetime.now(
+                        timezone.utc).isoformat(),
+                    current_period_end=dict(lic).get("expires_at", ""),
+                    cancel_at_period_end=False,
+                    qubit_limit=plan_info.get("qubit_limit", 1023),
+                    session_limit=plan_info.get("session_limit", 1),
+                    amount=0,
+                    currency="usd",
+                )
+
+        # No subscription and no license — return default starter plan status
+        # This allows the API to work in development without Stripe
+        plan_info = PLANS.get("starter", {})
+        return SubscriptionStatus(
+            subscription_id="none",
+            plan="starter",
+            status="none",
+            billing_cycle="none",
+            current_period_start="",
+            current_period_end="",
+            cancel_at_period_end=False,
+            qubit_limit=plan_info.get("qubit_limit", 1023),
+            session_limit=plan_info.get("session_limit", 1),
+            amount=0,
+            currency="usd",
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting subscription: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get(
+    "/billing/invoices",
+    response_model=List[InvoiceItem],
+    summary="Get user's invoice history",
+)
+async def get_invoices(request: Request):
+    """Get list of all invoices for current user."""
+    if not stripe.api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe not configured. Contact support.",
+        )
+
+    try:
+        # Get current user
+        current_user = await get_current_user(request)
+        user_id = current_user.get("user_id")
+
+        # Get subscription to find customer ID (async)
+        subscription = await repo.get_subscription(user_id)
+        if not subscription:
+            raise HTTPException(
+                status_code=404,
+                detail="No subscription found.",
+            )
+
+        customer_id = subscription.get("stripe_customer_id")
+        if not customer_id:
+            raise HTTPException(
+                status_code=404,
+                detail="Stripe customer ID not found.",
+            )
+
+        # Retrieve invoices from Stripe
+        invoices = stripe.Invoice.list(
+            customer=customer_id,
+            limit=50,
+        )
+
+        invoice_list = []
+        for inv in invoices.data:
+            invoice_list.append(
+                InvoiceItem(
+                    invoice_id=inv.id,
+                    amount=inv.amount_due,
+                    currency=inv.currency,
+                    status=inv.status,
+                    created_at=datetime.fromtimestamp(
+                        inv.created, tz=timezone.utc
+                    ).isoformat(),
+                    pdf_url=inv.invoice_pdf,
+                )
+            )
+
+        return invoice_list
+
+    except HTTPException:
+        raise
+    except stripe.StripeError as e:
+        logger.error(f"Stripe error getting invoices: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to retrieve invoices",
+        )
+    except Exception as e:
+        logger.error(f"Error getting invoices: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error",
+        )
+
+
+@router.post(
+    "/billing/webhook",
+    summary="Handle Stripe webhook events",
+)
+async def stripe_webhook(
+    request: Request,
+    stripe_signature: str = Header(None, alias="stripe-signature"),
+):
+    """
+    Handle Stripe webhook events.
+
+    Updates local subscription database based on Stripe events.
+    """
+    if not stripe.api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe not configured.",
+        )
+
+    if not STRIPE_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=500,
+            detail="Webhook secret not configured.",
+        )
+
+    try:
+        # Get raw body
+        body = await request.body()
+
+        # Verify webhook signature
+        try:
+            event = stripe.Webhook.construct_event(
+                body, stripe_signature, STRIPE_WEBHOOK_SECRET
+            )
+        except ValueError as e:
+            logger.error(f"Invalid webhook payload: {str(e)}")
+            raise HTTPException(status_code=400, detail="Invalid payload")
+        except stripe.error.SignatureVerificationError as e:
+            logger.error(f"Webhook signature verification failed: {str(e)}")
+            raise HTTPException(status_code=401, detail="Invalid signature")
+
+        # Handle specific event types
+        event_type = event.type
+
+        if event_type == "checkout.session.completed":
+            session = event.data.object
+            user_id = session.metadata.get("user_id")
+            plan = session.metadata.get("plan")
+            billing_cycle = session.metadata.get("billing_cycle", "monthly")
+            subscription_id = session.get("subscription")
+
+            if user_id:
+                await _update_user_subscription(
+                    user_id,
+                    {
+                        "status": "active",
+                        "plan": plan,
+                        "billing_cycle": billing_cycle,
+                        "stripe_subscription_id": subscription_id,
+                        "stripe_customer_id": session.customer,
+                    },
+                )
+
+                # Provision license key for the new subscriber
+                try:
+                    # Retrieve customer email from Stripe
+                    customer_email = ""
+                    if session.customer:
+                        try:
+                            cust = stripe.Customer.retrieve(session.customer)
+                            customer_email = cust.get("email", "")
+                        except Exception:
+                            pass
+                    _provision_license(
+                        user_id=user_id,
+                        user_email=customer_email,
+                        plan=plan or "starter",
+                        stripe_subscription_id=subscription_id,
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"License provisioning failed after checkout "
+                        f"for user {user_id}: {e}"
+                    )
+
+                logger.info(
+                    f"Subscription activated + license provisioned: "
+                    f"user={user_id} plan={plan}"
+                )
+
+        elif event_type == "invoice.payment_succeeded":
+            invoice = event.data.object
+            subscription_id = invoice.subscription
+
+            sub = await repo.get_subscription_by_stripe_id(subscription_id)
+            if sub:
+                await repo.create_invoice(
+                    subscription_id=sub["id"],
+                    user_id=sub["user_id"],
+                    stripe_invoice_id=invoice.id,
+                    stripe_payment_intent_id=invoice.get("payment_intent") or "",
+                    amount=invoice.get("amount_paid", 0),
+                    currency=invoice.get("currency", "usd"),
+                    status="paid",
+                    paid_at=datetime.now(timezone.utc).isoformat(),
+                    invoice_url=invoice.get("hosted_invoice_url") or "",
+                )
+                try:
+                    from utils.email_service import email_service
+                    asyncio.create_task(email_service.send_invoice(
+                        to_email=sub["user_id"],
+                        invoice_id=invoice.id,
+                        amount_cents=invoice.get("amount_paid", 0),
+                        pdf_url=invoice.get("invoice_pdf"),
+                        currency=invoice.get("currency", "usd"),
+                    ))
+                except Exception:
+                    pass
+            logger.info(f"Payment succeeded for invoice {invoice.id}")
+
+        elif event_type == "invoice.payment_failed":
+            invoice = event.data.object
+            subscription_id = invoice.subscription
+
+            sub = await repo.get_subscription_by_stripe_id(subscription_id)
+            if sub:
+                await repo.update_subscription(
+                    subscription_id=sub["id"],
+                    status="past_due",
+                )
+                try:
+                    from utils.email_service import email_service
+                    asyncio.create_task(email_service.send_payment_failed(
+                        to_email=sub["user_id"],
+                        invoice_id=invoice.id,
+                        amount_cents=invoice.get("amount_due", 0),
+                        currency=invoice.get("currency", "usd"),
+                    ))
+                except Exception:
+                    pass
+            logger.warning(
+                f"Payment failed for invoice {invoice.id}, "
+                f"subscription {subscription_id}"
+            )
+
+        elif event_type == "customer.subscription.updated":
+            subscription = event.data.object
+            user_id = subscription.metadata.get("user_id")
+
+            if user_id:
+                await _update_user_subscription(
+                    user_id,
+                    {
+                        "plan": subscription.metadata.get("plan"),
+                        "status": subscription.status,
+                        "current_period_start": datetime.fromtimestamp(
+                            subscription.current_period_start,
+                            tz=timezone.utc,
+                        ).isoformat(),
+                        "current_period_end": datetime.fromtimestamp(
+                            subscription.current_period_end,
+                            tz=timezone.utc,
+                        ).isoformat(),
+                    },
+                )
+                logger.info(
+                    f"Subscription updated for user {user_id}: "
+                    f"{subscription.status}"
+                )
+
+        elif event_type == "customer.subscription.deleted":
+            subscription = event.data.object
+            user_id = subscription.metadata.get("user_id")
+
+            if user_id:
+                await _update_user_subscription(
+                    user_id,
+                    {"status": "cancelled"},
+                )
+                logger.info(f"Subscription cancelled for user {user_id}")
+
+        else:
+            logger.info(f"Unhandled webhook event: {event_type}")
+
+        return {"received": True}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Webhook processing error: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail="Webhook processing failed",
+        )
+
+
+@router.get(
+    "/billing/my-license",
+    summary="Get license key for the authenticated user",
+)
+async def get_my_license(request: Request):
+    """
+    Returns the license key associated with the authenticated user's account.
+    Called from the onboarding page immediately after Stripe checkout redirect.
+
+    Polls with retry until the webhook has provisioned the license.
+    """
+    current_user = await get_current_user(request)
+    user_id = str(current_user.get("user_id", current_user.get("sub", "")))
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    db_path = _license_db_path()
+    if not Path(db_path).exists():
+        return {"license_key": None, "status": "pending"}
+
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            """
+            SELECT license_key, tier, status, expires_at
+            FROM licenses
+            WHERE user_id = ? AND status = 'active'
+            ORDER BY rowid DESC LIMIT 1
+            """,
+            (user_id,),
+        ).fetchone()
+        conn.close()
+    except Exception as e:
+        logger.warning(f"my-license lookup failed: {e}")
+        return {"license_key": None, "status": "pending"}
+
+    if not row:
+        return {"license_key": None, "status": "pending"}
+
+    return {
+        "license_key": row["license_key"],
+        "tier": row["tier"],
+        "status": row["status"],
+        "expires_at": row["expires_at"],
+    }
+
+
+@router.get(
+    "/billing/plans",
+    summary="Get available subscription plans",
+)
+async def get_plans():
+    """Get publicly available subscription plans with pricing.
+
+    Unlimited tier is a private contract — excluded from this response.
+    """
+    PUBLIC_PLANS = ("starter", "professional", "enterprise")
+    TRIAL_DAYS = 14
+    plans_list = []
+    for plan_name, plan_data in PLANS.items():
+        if plan_name not in PUBLIC_PLANS:
+            continue
+        plans_list.append(
+            {
+                "plan": plan_name,
+                "price_monthly": plan_data["price_monthly"] / 100,
+                "price_annual": plan_data["price_annual"] / 100,
+                # Dual-engine limits
+                "rust_native_limit": plan_data.get("rust_native_limit", 1_023),
+                "wasm_limit": plan_data.get("wasm_limit", plan_data["qubit_limit"]),
+                "qubit_limit": plan_data["qubit_limit"],
+                "session_limit": plan_data["session_limit"],
+                "module_limit": plan_data["module_limit"],
+                "billing_cycles": ["monthly", "annual"],
+                "trial_days": 14,
+            }
+        )
+
+    return {"plans": plans_list, "trial_days": 14}
+
+
+# ============================================================================
+# Admin: Manual Subscription Management (no Stripe required)
+# ============================================================================
+
+class AdminGrantSubscriptionRequest(BaseModel):
+    user_id: str = Field(..., min_length=3, max_length=255)
+    plan: str = Field(...,
+                      description="starter | professional | enterprise | unlimited")
+    billing_cycle: str = Field(default="monthly")
+    duration_days: int = Field(default=365, gt=0, le=3650)
+
+    @field_validator("plan")
+    @classmethod
+    def validate_plan(cls, v: str) -> str:
+        if v not in PLANS:
+            raise ValueError(
+                f"Invalid plan. Choose from: {list(PLANS.keys())}")
+        return v
+
+
+@router.post(
+    "/billing/admin/grant",
+    summary="Admin: manually grant a subscription (no Stripe required)",
+)
+async def admin_grant_subscription(
+    body: AdminGrantSubscriptionRequest,
+    request: Request,
+):
+    """
+    Grant a subscription directly from the admin panel without Stripe.
+    Useful for enterprise clients who pay via invoice/wire transfer,
+    government contracts, and pilot programs.
+
+    Requires: JWT with role=admin.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request
+    from datetime import timedelta
+
+    try:
+        admin_user = await get_current_user_from_request(request)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    if admin_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=403, detail="Admin privileges required")
+
+    plan_info = PLANS[body.plan]
+    now = datetime.now(timezone.utc)
+    period_end = now + timedelta(days=body.duration_days)
+
+    existing = await repo.get_subscription(body.user_id)
+    if existing:
+        await repo.update_subscription(
+            subscription_id=existing["id"],
+            status="active",
+            current_period_start=now.isoformat(),
+            current_period_end=period_end.isoformat(),
+        )
+        sub_id = existing["id"]
+    else:
+        amount_key = "price_monthly" if body.billing_cycle == "monthly" else "price_annual"
+        sub_id = await repo.create_subscription(
+            user_id=body.user_id,
+            plan=body.plan,
+            billing_cycle=body.billing_cycle,
+            amount_cents=plan_info.get(amount_key, 0),
+            current_period_start=now.isoformat(),
+            current_period_end=period_end.isoformat(),
+        )
+
+    logger.info(
+        f"Admin {admin_user.get('user_id')} granted {body.plan} subscription "
+        f"to {body.user_id} for {body.duration_days} days"
+    )
+
+    # Send confirmation email (non-blocking)
+    try:
+
+        from utils.email_service import email_service
+        asyncio.create_task(email_service.send_subscription_confirmed(
+            to_email=body.user_id,
+            plan=body.plan,
+            amount_cents=0,
+            valid_until=period_end.strftime("%Y-%m-%d"),
+        ))
+    except Exception:
+        pass
+
+    return {
+        "message": "Subscription granted successfully",
+        "user_id": body.user_id,
+        "plan": body.plan,
+        "billing_cycle": body.billing_cycle,
+        "valid_until": period_end.isoformat(),
+        "subscription_id": sub_id,
+        "qubit_limit": plan_info.get("qubit_limit"),
+    }
+
+
+@router.get(
+    "/billing/admin/subscriptions",
+    summary="Admin: list all subscriptions",
+)
+async def admin_list_all_subscriptions(
+    request: Request,
+    limit: int = 100,
+    offset: int = 0,
+    status_filter: Optional[str] = None,
+):
+    """List all subscriptions (admin only)."""
+    from api.middleware.jwt_auth import get_current_user_from_request
+
+    try:
+        admin_user = await get_current_user_from_request(request)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    if admin_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=403, detail="Admin privileges required")
+
+    try:
+        from api.db.database import get_db_context
+        from sqlalchemy import text
+        async with get_db_context() as session:
+            if status_filter:
+                query = text(
+                    "SELECT * FROM subscriptions "
+                    "WHERE status = :status "
+                    "ORDER BY created_at DESC "
+                    "LIMIT :limit OFFSET :offset"
+                )
+                result = await session.execute(
+                    query,
+                    {"status": status_filter,
+                     "limit": limit, "offset": offset}
+                )
+            else:
+                query = text(
+                    "SELECT * FROM subscriptions "
+                    "ORDER BY created_at DESC "
+                    "LIMIT :limit OFFSET :offset"
+                )
+                result = await session.execute(
+                    query,
+                    {"limit": limit, "offset": offset}
+                )
+            rows = result.mappings().all()
+        return [dict(r) for r in rows]
+    except Exception as e:
+        logger.error(f"Failed to list subscriptions: {e}")
+        raise HTTPException(
+            status_code=500, detail="Failed to retrieve subscriptions")

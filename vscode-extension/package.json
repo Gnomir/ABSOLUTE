@@ -1,0 +1,413 @@
+{
+  "name": "absolute-quantum",
+  "displayName": "A.B.S.O.L.U.T.E. Quantum Engine v3.2",
+  "description": "O(1) Quantum Amplitude Amplification + Pharma v3.0 (6 submodules) + P0+P1+P2 Math Tools",
+  "version": "3.2.0",
+  "publisher": "realityforge",
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Snippets",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "quantum",
+    "optimization",
+    "logistics",
+    "pharma",
+    "finance",
+    "climate",
+    "amplitude",
+    "grover",
+    "absolute",
+    "realityforge",
+    "poincare",
+    "ricci-flow",
+    "riemann-sphere",
+    "topological-ai",
+    "geometric-optimization",
+    "mathematical-rigor",
+    "disaster-prediction",
+    "ocean-turbulence",
+    "urban-heat"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/realityforge/absolute-vscode"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "absolute.computeSelection",
+        "title": "A.B.S.O.L.U.T.E.: Compute Amplitude for Selection",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.runBenchmark",
+        "title": "A.B.S.O.L.U.T.E.: Run Engine Benchmark",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.showHealth",
+        "title": "A.B.S.O.L.U.T.E.: Show System Health",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.openDocs",
+        "title": "A.B.S.O.L.U.T.E.: Open API Documentation",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.setApiUrl",
+        "title": "A.B.S.O.L.U.T.E.: Set API Server URL",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.setLicenseKey",
+        "title": "A.B.S.O.L.U.T.E.: Set License Key",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeLogistics",
+        "title": "A.B.S.O.L.U.T.E.: Optimize Route (Logistics)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeFinance",
+        "title": "A.B.S.O.L.U.T.E.: Optimize Portfolio (Finance)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computePoincare",
+        "title": "A.B.S.O.L.U.T.E.: Geometric Engine Selection (Poincaré)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeRicci",
+        "title": "A.B.S.O.L.U.T.E.: Ricci Flow Smoothing (P2)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeRiemann",
+        "title": "A.B.S.O.L.U.T.E.: VQE Gradient Stability (Riemann)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeClimatePrediction",
+        "title": "A.B.S.O.L.U.T.E.: Climate Disaster Prediction",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeOceanTurbulence",
+        "title": "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeUrbanHeat",
+        "title": "A.B.S.O.L.U.T.E.: Urban Heat Island Analysis",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computePharmaScreen",
+        "title": "A.B.S.O.L.U.T.E.: Drug Screening v3.0 (Pharma)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeProteinFold",
+        "title": "A.B.S.O.L.U.T.E.: Protein Folding v3.0 (Pharma)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeVQE",
+        "title": "A.B.S.O.L.U.T.E.: VQE Electronic Structure v3.0 (Pharma)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.optimizeBudget",
+        "title": "A.B.S.O.L.U.T.E.: Budget Optimization (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.detectFraud",
+        "title": "A.B.S.O.L.U.T.E.: Fraud Detection (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.optimizeUrban",
+        "title": "A.B.S.O.L.U.T.E.: Urban Planning (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.dispatchEmergency",
+        "title": "A.B.S.O.L.U.T.E.: Emergency Dispatch (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.detectThreats",
+        "title": "A.B.S.O.L.U.T.E.: Threat Detection (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.analyzeIntelligence",
+        "title": "A.B.S.O.L.U.T.E.: Intelligence Analysis (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.assessCrypto",
+        "title": "A.B.S.O.L.U.T.E.: Crypto Vulnerability (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.optimizeEnergyGrid",
+        "title": "A.B.S.O.L.U.T.E.: Energy Grid Optimization",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.benchmarkEnergyGrid",
+        "title": "A.B.S.O.L.U.T.E.: Energy Grid Benchmark",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.synthesizeUIT",
+        "title": "A.B.S.O.L.U.T.E.: UIT Synthesis",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.benchmarkUIT",
+        "title": "A.B.S.O.L.U.T.E.: UIT Benchmark",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.setEngineMode",
+        "title": "A.B.S.O.L.U.T.E.: Set Compute Engine Mode",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.setDeveloperKey",
+        "title": "A.B.S.O.L.U.T.E.: Set Developer API Key",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeFinanceVaR",
+        "title": "A.B.S.O.L.U.T.E.: Monte Carlo VaR (Finance)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeFinanceBSM",
+        "title": "A.B.S.O.L.U.T.E.: Black-Scholes Options (Finance)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeFinanceFixedIncome",
+        "title": "A.B.S.O.L.U.T.E.: Fixed Income Analyzer (Finance)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeFinanceCreditRisk",
+        "title": "A.B.S.O.L.U.T.E.: Credit Risk / Basel III (Finance)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeGovTaxGap",
+        "title": "A.B.S.O.L.U.T.E.: Tax Revenue Gap Analysis (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeGovCompliance",
+        "title": "A.B.S.O.L.U.T.E.: Regulatory Compliance (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeGovDebt",
+        "title": "A.B.S.O.L.U.T.E.: Sovereign Debt Portfolio (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeGovRIA",
+        "title": "A.B.S.O.L.U.T.E.: Regulatory Impact Assessment (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeGovKPI",
+        "title": "A.B.S.O.L.U.T.E.: e-Government KPI Dashboard (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeGovProcurement",
+        "title": "A.B.S.O.L.U.T.E.: EU Procurement Analytics (Government)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computePharmaADMET",
+        "title": "A.B.S.O.L.U.T.E.: ADMET Profiling v3.0 (Pharma)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computePharmaPhysChem",
+        "title": "A.B.S.O.L.U.T.E.: PhysChem Profiling v3.0 (Pharma)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computePharmaExport",
+        "title": "A.B.S.O.L.U.T.E.: Export Screening Hits v3.0 (Pharma)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.showPharmaHelp",
+        "title": "A.B.S.O.L.U.T.E.: Pharma v3.0 Help & Documentation",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeDefensePUF",
+        "title": "A.B.S.O.L.U.T.E.: PUF Authentication (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeDefenseSitRep",
+        "title": "A.B.S.O.L.U.T.E.: Force SitRep / Readiness (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeDefenseSTANAG",
+        "title": "A.B.S.O.L.U.T.E.: STANAG 4586 UCS Compliance (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeDefenseISR",
+        "title": "A.B.S.O.L.U.T.E.: ISR Bayesian Sensor Fusion (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeDefenseEW",
+        "title": "A.B.S.O.L.U.T.E.: EW Spectrum Analysis (Defense)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeSecurityAudit",
+        "title": "A.B.S.O.L.U.T.E.: Security Audit (holomisha)",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.checkCreditsBalance",
+        "title": "A.B.S.O.L.U.T.E.: Check Quantum Credits Balance",
+        "category": "Quantum"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "absolute.computeSelection",
+        "key": "ctrl+shift+q",
+        "mac": "cmd+shift+q",
+        "when": "editorHasSelection"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "absolute.computeSelection",
+          "when": "editorHasSelection",
+          "group": "quantum@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "absolute.computeSelection",
+          "when": "editorHasSelection"
+        }
+      ]
+    },
+    "snippets": [
+      {
+        "language": "python",
+        "path": "./snippets/python.json"
+      },
+      {
+        "language": "typescript",
+        "path": "./snippets/typescript.json"
+      },
+      {
+        "language": "javascript",
+        "path": "./snippets/javascript.json"
+      }
+    ],
+    "configuration": {
+      "title": "A.B.S.O.L.U.T.E.",
+      "properties": {
+        "absolute.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "A.B.S.O.L.U.T.E. API server base URL"
+        },
+        "absolute.licenseKey": {
+          "type": "string",
+          "default": "",
+          "description": "Your A.B.S.O.L.U.T.E. license key (X-License-Key header)"
+        },
+        "absolute.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show engine status in the status bar"
+        },
+        "absolute.statusBarInterval": {
+          "type": "number",
+          "default": 30,
+          "description": "Status bar refresh interval in seconds"
+        },
+        "absolute.defaultQubits": {
+          "type": "number",
+          "default": 1000,
+          "description": "Default qubit count for inline compute"
+        },
+        "absolute.inlineDecorationsEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inline amplitude results as editor decorations"
+        },
+        "absolute.developerKey": {
+          "type": "string",
+          "default": "",
+          "description": "Developer API key (aqoe_live_* or aqoe_test_*). Takes priority over licenseKey."
+        },
+        "absolute.engineMode": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "rust_native",
+            "wasm",
+            "python"
+          ],
+          "description": "Compute engine mode override (X-AQOE-Engine-Mode header)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "lint": "eslint src --ext ts",
+    "test": "node ./out/test/runTest.js",
+    "package": "vsce package",
+    "publish": "vsce publish",
+    "audit:fix": "npm audit fix"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0",
+    "typescript": "^5.3.0",
+    "@vscode/test-electron": "^2.3.0",
+    "@vscode/vsce": "^2.22.0"
+  }
+}

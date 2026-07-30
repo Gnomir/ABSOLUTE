@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta:build"
+
+[project]
+name = "absolute-sdk"
+version = "3.0.0"
+description = "Official Python SDK for A.B.S.O.L.U.T.E. Quantum Engine v3.0 — O(1) Amplitude Amplification, 18 Industrial Modules"
+readme = "README.md"
+license = { text = "Proprietary" }
+authors = [
+  { name = "Mironov Mykhailo Viktorovych", email = "obukhivua@gmail.com" },
+]
+keywords = [
+  "quantum",
+  "optimization",
+  "logistics",
+  "pharma",
+  "finance",
+  "amplitude",
+  "grover",
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+requires-python = ">=3.11"
+dependencies = [] # zero required deps — stdlib only
+
+[project.optional-dependencies]
+async = ["aiohttp>=3.9"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "aiohttp>=3.9", "responses>=0.25"]
+
+[project.urls]
+Homepage = "https://realityforge.io"
+Repository = "https://github.com/realityforge/absolute-python-sdk"
+"API Docs" = "https://absolute-quantum.com/docs"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["absolute_sdk*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

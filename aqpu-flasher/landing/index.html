@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AQPU Flasher — Universal Chip Programmer for Companies & Startups</title>
+<meta name="description" content="Open-source chip programming tool covering 80% of real-world MCUs. STM32, ESP32, AVR, nRF52840, RP2040. Zero cloud. 3 clicks. Built for manufacturing scale." />
+<style>
+/* ── Reset & base ──────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #080c10;
+  color: #e6edf3;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; }
+
+/* ── Colour tokens ─────────────────────────────────────────────────────────── */
+:root {
+  --bg:      #080c10;
+  --bg2:     #0d1117;
+  --bg3:     #161b22;
+  --bg4:     #21262d;
+  --cyan:    #00d4ff;
+  --cyan2:   #00a8cc;
+  --green:   #3fb950;
+  --orange:  #e67e00;
+  --red:     #f85149;
+  --yellow:  #d29922;
+  --fg:      #e6edf3;
+  --fg2:     #8b949e;
+  --fg3:     #58636d;
+  --border:  #30363d;
+  --grad:    linear-gradient(135deg, #00d4ff22 0%, #0088ff11 100%);
+}
+
+/* ── Typography ────────────────────────────────────────────────────────────── */
+h1 { font-size: clamp(2rem, 5vw, 3.6rem); font-weight: 800; line-height: 1.1; }
+h2 { font-size: clamp(1.5rem, 3.5vw, 2.4rem); font-weight: 700; }
+h3 { font-size: 1.25rem; font-weight: 600; }
+.mono { font-family: 'Consolas', 'JetBrains Mono', monospace; }
+.cyan  { color: var(--cyan); }
+.green { color: var(--green); }
+.dim   { color: var(--fg2); }
+
+/* ── Layout ────────────────────────────────────────────────────────────────── */
+.container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+section { padding: 96px 0; }
+.section-tag {
+  display: inline-block;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  background: #00d4ff18;
+  border: 1px solid #00d4ff30;
+  border-radius: 4px;
+  padding: 4px 12px;
+  margin-bottom: 18px;
+}
+.section-sub {
+  color: var(--fg2);
+  font-size: 1.125rem;
+  max-width: 620px;
+  margin: 14px auto 0;
+}
+
+/* ── NAV ───────────────────────────────────────────────────────────────────── */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: #080c10ee;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 64px;
+}
+.nav-logo {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 700; font-size: 1.05rem;
+}
+.nav-logo .bolt { color: var(--cyan); font-size: 1.3rem; }
+.nav-links { display: flex; gap: 28px; }
+.nav-links a { color: var(--fg2); font-size: .9rem; transition: color .2s; }
+.nav-links a:hover { color: var(--fg); }
+.nav-actions { display: flex; gap: 10px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 20px; border-radius: 6px; font-size: .9rem;
+  font-weight: 600; cursor: pointer; transition: all .2s; border: none; }
+.btn-outline {
+  background: transparent; color: var(--fg2);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover { border-color: var(--fg2); color: var(--fg); }
+.btn-cyan {
+  background: var(--cyan); color: #000;
+}
+.btn-cyan:hover { background: var(--cyan2); }
+.btn-large {
+  padding: 14px 32px; font-size: 1rem; border-radius: 8px;
+}
+.badge-ua {
+  font-size: .7rem; background: #3fb95022; color: var(--green);
+  border: 1px solid #3fb95040; border-radius: 4px;
+  padding: 2px 8px; font-weight: 700;
+}
+
+/* ── HERO ──────────────────────────────────────────────────────────────────── */
+.hero {
+  padding: 100px 0 80px;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% -10%, #00d4ff14 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-body { text-align: center; position: relative; }
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .8rem; color: var(--fg2);
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 20px; padding: 6px 16px; margin-bottom: 28px;
+}
+.hero-eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.hero h1 { margin-bottom: 20px; }
+.hero h1 em { color: var(--cyan); font-style: normal; }
+.hero-lead {
+  font-size: 1.2rem; color: var(--fg2); max-width: 640px;
+  margin: 0 auto 36px;
+}
+.hero-actions { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+
+/* stat bar */
+.hero-stats {
+  display: flex; justify-content: center; flex-wrap: wrap;
+  gap: 0; margin-top: 64px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg2); overflow: hidden;
+}
+.hero-stat {
+  flex: 1; min-width: 160px;
+  padding: 20px 24px; text-align: center;
+  border-right: 1px solid var(--border);
+}
+.hero-stat:last-child { border-right: none; }
+.stat-num { font-size: 1.9rem; font-weight: 800; color: var(--cyan); }
+.stat-lbl { font-size: .8rem; color: var(--fg2); margin-top: 2px; }
+
+/* ── PROBLEM ───────────────────────────────────────────────────────────────── */
+#problem { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.problem-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center;
+}
+.problem-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.problem-list li {
+  display: flex; gap: 14px; align-items: flex-start;
+  padding: 16px 20px; background: var(--bg3);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.problem-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
+.problem-list li h4 { font-size: .95rem; margin-bottom: 3px; }
+.problem-list li p  { font-size: .85rem; color: var(--fg2); }
+.problem-visual {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 12px; padding: 28px;
+}
+.tool-chaos { display: flex; flex-direction: column; gap: 10px; }
+.tool-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 16px; background: var(--bg4); border-radius: 6px;
+  font-family: monospace; font-size: .82rem;
+}
+.tool-row .chip { color: var(--fg2); }
+.tool-row .tool { color: var(--yellow); }
+.tool-row .cost { color: var(--red); font-weight: 600; }
+.vs-arrow { text-align: center; color: var(--cyan); font-size: 1.4rem; padding: 4px 0; }
+.tool-unified {
+  padding: 14px 20px; background: #00d4ff12;
+  border: 1px solid #00d4ff30; border-radius: 8px;
+  font-family: monospace; font-size: .88rem;
+  text-align: center; color: var(--cyan);
+}
+
+/* ── FEATURES ──────────────────────────────────────────────────────────────── */
+.features-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px; margin-top: 52px;
+}
+.feature-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 28px;
+  transition: border-color .25s, transform .25s;
+}
+.feature-card:hover { border-color: var(--cyan); transform: translateY(-3px); }
+.feat-icon { font-size: 2rem; margin-bottom: 14px; }
+.feat-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+.feat-text { font-size: .88rem; color: var(--fg2); line-height: 1.65; }
+.feat-badge {
+  display: inline-block; margin-top: 12px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+  padding: 3px 10px; border-radius: 4px;
+  background: #00d4ff18; color: var(--cyan);
+  border: 1px solid #00d4ff30;
+}
+
+/* ── CHIPS TABLE ───────────────────────────────────────────────────────────── */
+#chips { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.chips-table { width: 100%; border-collapse: collapse; margin-top: 44px; }
+.chips-table th {
+  text-align: left; padding: 12px 16px;
+  font-size: .78rem; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--fg2);
+  border-bottom: 1px solid var(--border);
+}
+.chips-table td {
+  padding: 14px 16px; border-bottom: 1px solid #21262d;
+  font-size: .9rem;
+}
+.chips-table tr:last-child td { border-bottom: none; }
+.chips-table tr:hover td { background: #161b2260; }
+.chip-name { font-weight: 600; }
+.chip-color { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.bar-wrap { width: 120px; background: var(--bg4); border-radius: 4px; height: 7px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; background: var(--cyan); }
+.coverage-pct { font-size: .85rem; color: var(--cyan); font-weight: 700; margin-left: 10px; }
+.tag-pill {
+  display: inline-block; font-size: .72rem; padding: 2px 9px;
+  border-radius: 10px; margin: 2px 2px 2px 0; font-family: monospace;
+}
+.tag-blue   { background:#0078d722; color:#58a6ff; border:1px solid #0078d740; }
+.tag-orange { background:#e67e0022; color:#ffa657; border:1px solid #e67e0040; }
+.tag-teal   { background:#00979d22; color:#39d353; border:1px solid #00979d40; }
+.tag-pink   { background:#e6498022; color:#f778ba; border:1px solid #e6498040; }
+
+/* ── FOR WHOM ──────────────────────────────────────────────────────────────── */
+.whom-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px; margin-top: 52px;
+}
+.whom-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 28px 24px;
+  position: relative; overflow: hidden;
+}
+.whom-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.whom-card.startup::before { background: var(--cyan); }
+.whom-card.iot::before     { background: var(--green); }
+.whom-card.defense::before { background: var(--orange); }
+.whom-card.research::before{ background: #a371f7; }
+.whom-icon { font-size: 2.2rem; margin-bottom: 16px; }
+.whom-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 10px; }
+.whom-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.whom-list li { font-size: .86rem; color: var(--fg2); padding-left: 18px; position: relative; }
+.whom-list li::before { content: '→'; position: absolute; left: 0; color: var(--cyan); }
+.whom-cta { margin-top: 18px; font-size: .82rem; color: var(--cyan); font-weight: 600; }
+
+/* ── AQPU EDGE ─────────────────────────────────────────────────────────────── */
+#aqpu-edge {
+  background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.edge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.edge-steps { display: flex; flex-direction: column; gap: 0; }
+.edge-step {
+  display: flex; gap: 18px; position: relative;
+  padding-bottom: 28px;
+}
+.edge-step:last-child { padding-bottom: 0; }
+.edge-step:not(:last-child)::after {
+  content: '';
+  position: absolute; left: 18px; top: 40px; bottom: 0;
+  width: 2px; background: var(--border);
+}
+.step-num {
+  width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: .9rem; position: relative; z-index: 1;
+}
+.step-num.cyan   { background: #00d4ff22; color: var(--cyan); border: 2px solid var(--cyan); }
+.step-num.green  { background: #3fb95022; color: var(--green); border: 2px solid var(--green); }
+.step-num.orange { background: #e67e0022; color: var(--orange); border: 2px solid var(--orange); }
+.step-num.purple { background: #a371f722; color: #a371f7; border: 2px solid #a371f7; }
+.step-body h4 { font-size: .95rem; font-weight: 700; margin-bottom: 5px; }
+.step-body p  { font-size: .84rem; color: var(--fg2); }
+.edge-terminal {
+  background: #0d1117; border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden; font-family: monospace; font-size: .84rem;
+}
+.terminal-bar {
+  padding: 10px 16px; background: var(--bg3); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.dot-r { width:10px; height:10px; border-radius:50%; background:#f85149; }
+.dot-y { width:10px; height:10px; border-radius:50%; background:#d29922; }
+.dot-g { width:10px; height:10px; border-radius:50%; background:#3fb950; }
+.terminal-bar span { font-size: .78rem; color: var(--fg2); margin-left: auto; }
+.terminal-body { padding: 20px; display: flex; flex-direction: column; gap: 9px; }
+.t-line { display: flex; gap: 10px; }
+.t-prompt { color: #58636d; }
+.t-cmd    { color: var(--cyan); }
+.t-comment{ color: #58636d; }
+.t-out    { color: var(--green); }
+.t-out2   { color: var(--fg2); }
+.t-warn   { color: var(--yellow); }
+.t-section{ color: #a371f7; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+.t-blank  { height: 8px; }
+
+/* ── PRICING ───────────────────────────────────────────────────────────────── */
+.pricing-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 20px; margin-top: 52px; align-items: start;
+}
+.price-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 32px 28px;
+  position: relative; transition: border-color .25s;
+}
+.price-card:hover { border-color: var(--fg3); }
+.price-card.featured {
+  border-color: var(--cyan);
+  background: linear-gradient(180deg, #00d4ff08 0%, var(--bg2) 40%);
+}
+.price-badge {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  background: var(--cyan); color: #000; font-size: .72rem;
+  font-weight: 800; padding: 4px 14px; border-radius: 10px;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.price-tier { font-size: .8rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--fg2); margin-bottom: 10px; }
+.price-name { font-size: 1.3rem; font-weight: 800; margin-bottom: 14px; }
+.price-amount { margin-bottom: 6px; }
+.price-amount .num { font-size: 2.8rem; font-weight: 800; color: var(--fg); }
+.price-amount .period { font-size: .85rem; color: var(--fg2); }
+.price-desc { font-size: .83rem; color: var(--fg2); margin-bottom: 24px; }
+.price-features { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+.price-features li { font-size: .87rem; display: flex; gap: 10px; align-items: flex-start; }
+.price-features li .check { color: var(--green); flex-shrink: 0; }
+.price-features li .x    { color: var(--fg3); flex-shrink: 0; }
+.price-btn {
+  width: 100%; padding: 12px; border-radius: 7px; font-size: .95rem;
+  font-weight: 700; cursor: pointer; border: none; transition: all .2s;
+  text-align: center; display: block;
+}
+.price-btn-outline {
+  background: transparent; color: var(--fg2);
+  border: 1px solid var(--border);
+}
+.price-btn-outline:hover { border-color: var(--fg2); color: var(--fg); }
+.price-btn-cyan {
+  background: var(--cyan); color: #000;
+}
+.price-btn-cyan:hover { background: var(--cyan2); }
+.price-btn-ghost {
+  background: transparent; color: var(--fg2);
+  border: 1px solid var(--border);
+}
+.price-btn-ghost:hover { border-color: #a371f7; color: #a371f7; }
+
+/* ── ROADMAP ────────────────────────────────────────────────────────────────── */
+.roadmap-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px; margin-top: 44px;
+}
+.roadmap-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 20px 18px;
+}
+.roadmap-quarter { font-size: .75rem; color: var(--fg3); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 8px; }
+.roadmap-title { font-size: .95rem; font-weight: 700; margin-bottom: 10px; }
+.roadmap-items { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.roadmap-items li { font-size: .82rem; color: var(--fg2); display: flex; gap: 8px; }
+.roadmap-items li .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
+.dot-done   { background: var(--green); }
+.dot-wip    { background: var(--cyan); }
+.dot-plan   { background: var(--fg3); }
+
+/* ── GET STARTED ───────────────────────────────────────────────────────────── */
+.start-steps {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 20px; margin-top: 52px;
+}
+.start-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 28px 24px;
+}
+.start-num {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #00d4ff18; color: var(--cyan); border: 2px solid #00d4ff40;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.1rem; margin-bottom: 18px;
+}
+.start-title { font-weight: 700; margin-bottom: 8px; }
+.start-code {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 6px; padding: 12px 14px;
+  font-family: monospace; font-size: .82rem; color: var(--cyan);
+  margin-top: 12px;
+}
+
+/* ── METRICS MARQUEE ────────────────────────────────────────────────────────── */
+.marquee-wrap {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2); overflow: hidden;
+  padding: 14px 0;
+}
+.marquee-inner {
+  display: flex; gap: 48px; white-space: nowrap;
+  animation: scroll 30s linear infinite;
+}
+@keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-item {
+  display: flex; align-items: center; gap: 8px;
+  font-size: .82rem; color: var(--fg2); flex-shrink: 0;
+}
+.marquee-item strong { color: var(--cyan); }
+
+/* ── COMMERCIAL PROPOSAL ────────────────────────────────────────────────────── */
+#proposal { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.proposal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 44px; }
+.proposal-block {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 10px; padding: 28px;
+}
+.proposal-block h3 { margin-bottom: 14px; font-size: 1.05rem; }
+.proposal-block ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.proposal-block ul li { font-size: .87rem; color: var(--fg2); display: flex; gap: 10px; }
+.market-numbers {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px;
+}
+.mnum {
+  background: var(--bg4); border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px;
+  text-align: center;
+}
+.mnum .big { font-size: 1.5rem; font-weight: 800; color: var(--cyan); }
+.mnum .lbl { font-size: .75rem; color: var(--fg2); margin-top: 3px; }
+
+/* ── FOOTER ────────────────────────────────────────────────────────────────── */
+footer {
+  padding: 48px 0 32px;
+  border-top: 1px solid var(--border);
+}
+.footer-inner {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  flex-wrap: wrap; gap: 32px;
+}
+.footer-brand { max-width: 280px; }
+.footer-brand h4 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+.footer-brand p { font-size: .82rem; color: var(--fg2); }
+.footer-cause {
+  margin-top: 14px; padding: 10px 14px;
+  background: #3fb95018; border: 1px solid #3fb95030;
+  border-radius: 6px; font-size: .78rem; color: var(--green);
+}
+.footer-links h5 { font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--fg3); margin-bottom: 14px; }
+.footer-links ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.footer-links li a { font-size: .85rem; color: var(--fg2); transition: color .2s; }
+.footer-links li a:hover { color: var(--fg); }
+.footer-bottom {
+  margin-top: 40px; padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  font-size: .78rem; color: var(--fg3);
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .problem-grid, .edge-grid, .pricing-grid, .start-steps, .proposal-grid { grid-template-columns: 1fr; }
+  .nav-links { display: none; }
+  .hero { padding: 60px 0 48px; }
+  section { padding: 60px 0; }
+  .hero-stats { flex-direction: column; }
+  .hero-stat { border-right: none; border-bottom: 1px solid var(--border); }
+  .hero-stat:last-child { border-bottom: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── NAV ────────────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="container nav-inner">
+    <div class="nav-logo">
+      <span class="bolt">⚡</span>
+      AQPU Flasher <span style="color:var(--cyan);font-size:.75rem;font-weight:600;margin-left:4px">v1.0</span>
+      <span class="badge-ua">Dual License</span>
+    </div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#chips">Chips</a>
+      <a href="#whom">For Whom</a>
+      <a href="#aqpu-edge">AQPU Edge</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#roadmap">Roadmap</a>
+    </div>
+    <div class="nav-actions">
+      <a href="#proposal" class="btn btn-outline">Commercial Offer</a>
+      <a href="#start" class="btn btn-cyan">Download Free</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ── HERO ───────────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="container hero-body">
+    <div class="hero-eyebrow">
+      <span class="dot"></span>
+      <strong style="color:var(--cyan)">v1.0</strong> &nbsp;·&nbsp; Dual License · Zero Cloud · Production Ready · Made in Ukraine 🇺🇦
+    </div>
+
+    <h1>Program <em>any chip</em><br>in 3 clicks</h1>
+    <p class="hero-lead">
+      One unified tool for STM32, ESP32, AVR&nbsp;/ Arduino, nRF52840 and RP2040.
+      No cloud subscriptions. No $500 debug probes. No vendor lock-in.
+      From prototype to mass production — same tool.
+    </p>
+
+    <div class="hero-actions">
+      <a href="#start" class="btn btn-cyan btn-large">⬇ Download Free</a>
+      <a href="#pricing" class="btn btn-outline btn-large">View Plans</a>
+      <a href="#proposal" class="btn btn-outline btn-large">Commercial Proposal</a>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="stat-num">5</div>
+        <div class="stat-lbl">Chip Families Supported</div>
+      </div>
+      <div class="hero-stat">
+        <div class="stat-num">~80%</div>
+        <div class="stat-lbl">Real-World MCU Coverage</div>
+      </div>
+      <div class="hero-stat">
+        <div class="stat-num">&lt;$1</div>
+        <div class="stat-lbl">Minimum Adapter Cost</div>
+      </div>
+      <div class="hero-stat">
+        <div class="stat-num">3</div>
+        <div class="stat-lbl">Clicks to Flash</div>
+      </div>
+      <div class="hero-stat">
+        <div class="stat-num">Dual</div>
+        <div class="stat-lbl">Non-Commercial Free + Commercial</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── MARQUEE ─────────────────────────────────────────────────────────────── -->
+<div class="marquee-wrap">
+  <div class="marquee-inner">
+    <!-- repeated twice for seamless loop -->
+    <span class="marquee-item">🔵 STM32 UART Bootloader — <strong>zero external hardware</strong></span>
+    <span class="marquee-item">🟠 ESP32 esptool — <strong>auto chip detection</strong></span>
+    <span class="marquee-item">🟢 Arduino UNO · Nano · Mega · ATtiny — <strong>full preset library</strong></span>
+    <span class="marquee-item">🟣 RP2040 UF2 — <strong>drag &amp; drop fast</strong></span>
+    <span class="marquee-item">🔷 nRF52840 SWD — <strong>pyocd + OpenOCD</strong></span>
+    <span class="marquee-item">⚡ AQPU PUF Burn — <strong>identity in one manufacturing step</strong></span>
+    <span class="marquee-item">🇺🇦 60% of revenue → <strong>Come Back Alive Foundation</strong></span>
+    <span class="marquee-item">🔵 STM32 UART Bootloader — <strong>zero external hardware</strong></span>
+    <span class="marquee-item">🟠 ESP32 esptool — <strong>auto chip detection</strong></span>
+    <span class="marquee-item">🟢 Arduino UNO · Nano · Mega · ATtiny — <strong>full preset library</strong></span>
+    <span class="marquee-item">🟣 RP2040 UF2 — <strong>drag &amp; drop fast</strong></span>
+    <span class="marquee-item">🔷 nRF52840 SWD — <strong>pyocd + OpenOCD</strong></span>
+    <span class="marquee-item">⚡ AQPU PUF Burn — <strong>identity in one manufacturing step</strong></span>
+    <span class="marquee-item">🇺🇦 60% of revenue → <strong>Come Back Alive Foundation</strong></span>
+  </div>
+</div>
+
+<!-- ── PROBLEM ─────────────────────────────────────────────────────────────── -->
+<section id="problem">
+  <div class="container">
+    <div class="problem-grid">
+      <div>
+        <div class="section-tag">The Problem</div>
+        <h2>Chip programming<br>is <span class="cyan">still fragmented</span></h2>
+        <p style="color:var(--fg2);margin:16px 0 28px;font-size:.95rem;">
+          Every chip family demands its own toolchain, its own hardware adapter,
+          its own license. Hardware startups waste days setting up infrastructure
+          before writing a single line of firmware.
+        </p>
+        <ul class="problem-list">
+          <li>
+            <div class="problem-icon">🔧</div>
+            <div>
+              <h4>5 tools for 5 chip families</h4>
+              <p>STM32CubeProgrammer, esptool, avrdude, nRFgo, OpenOCD — each with own quirks and update cycles.</p>
+            </div>
+          </li>
+          <li>
+            <div class="problem-icon">💸</div>
+            <div>
+              <h4>Hardware probes cost $350 – $1,000+</h4>
+              <p>SEGGER J-Link PRO, ST-LINK V3 — mandatory for professional SWD flashing. Not an option for small teams.</p>
+            </div>
+          </li>
+          <li>
+            <div class="problem-icon">☁️</div>
+            <div>
+              <h4>Cloud-dependent workflows</h4>
+              <p>OTA-first toolchains require internet on the factory floor. Impossible for defense, medical, or secure environments.</p>
+            </div>
+          </li>
+          <li>
+            <div class="problem-icon">🔐</div>
+            <div>
+              <h4>No built-in device identity</h4>
+              <p>Burning PUF keys + firmware + license requires a custom manufacturing jig — expensive and error-prone.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="problem-visual">
+        <p style="font-size:.78rem;color:var(--fg2);letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;">Without AQPU Flasher</p>
+        <div class="tool-chaos">
+          <div class="tool-row"><span class="chip">STM32</span><span class="tool">STM32CubeProgrammer</span><span class="cost">+ST-LINK</span></div>
+          <div class="tool-row"><span class="chip">ESP32</span><span class="tool">esptool CLI</span><span class="cost">+config</span></div>
+          <div class="tool-row"><span class="chip">Arduino</span><span class="tool">avrdude</span><span class="cost">+IDE</span></div>
+          <div class="tool-row"><span class="chip">nRF52840</span><span class="tool">nRFgo Studio</span><span class="cost">+J-Link $350</span></div>
+          <div class="tool-row"><span class="chip">RP2040</span><span class="tool">UF2 manual</span><span class="cost">custom script</span></div>
+        </div>
+        <div class="vs-arrow">↓</div>
+        <p style="font-size:.78rem;color:var(--fg2);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px;">With AQPU Flasher</p>
+        <div class="tool-unified">⚡ SELECT CHIP → SELECT PORT → FLASH</div>
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:center;">
+          <span style="font-size:.78rem;color:var(--green);">✓ One tool</span>
+          <span style="font-size:.78rem;color:var(--green);">✓ Zero cloud</span>
+          <span style="font-size:.78rem;color:var(--green);">✓ $1 adapter</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES ────────────────────────────────────────────────────────────── -->
+<section id="features">
+  <div class="container">
+    <div class="section-tag">Features</div>
+    <h2 style="text-align:center;">Everything your team needs<br>from prototype to <span class="cyan">production</span></h2>
+
+    <div class="features-grid">
+
+      <div class="feature-card">
+        <div class="feat-icon">🗂️</div>
+        <div class="feat-title">Unified GUI — All Chips, One Window</div>
+        <div class="feat-text">
+          Select chip family, select port, select firmware — done. No CLI flags to memorise.
+          Dark-mode interface built in tkinter, zero dependencies.
+        </div>
+        <div class="feat-badge">WORKS OFFLINE</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">🔌</div>
+        <div class="feat-title">Auto Port Detection</div>
+        <div class="feat-text">
+          Scans all COM/tty ports in a background thread. Identifies chip signature
+          where possible (STM32 chip ID, RP2040 UF2 drive). No manual port hunting.
+        </div>
+        <div class="feat-badge">BACKGROUND SCAN</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">⚡</div>
+        <div class="feat-title">STM32 UART — $1 Adapter</div>
+        <div class="feat-text">
+          Full AN3155 UART bootloader protocol: sync, erase, write, verify, go.
+          Works with any CH340/CP2102/FT232 USB-UART adapter. No ST-LINK required.
+        </div>
+        <div class="feat-badge">NO HARDWARE PROBE</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">📡</div>
+        <div class="feat-title">ESP32 Full Family — esptool</div>
+        <div class="feat-text">
+          ESP8266, ESP32, ESP32-S3, C3, C6, H2 via official Espressif esptool.
+          Auto chip detection, 460 800 baud transfer. Single binary or ESP-IDF 3-part layout.
+        </div>
+        <div class="feat-badge">AUTO DETECT</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">🟢</div>
+        <div class="feat-title">AVR / Arduino — Board Presets</div>
+        <div class="feat-text">
+          UNO, Nano (old/new bootloader), Mega 2560, Leonardo, ATtiny85 —
+          all preconfigured with correct part ID, programmer, and baud.
+          Supports .hex and .bin. Fuse byte writing via avrdude.
+        </div>
+        <div class="feat-badge">6 PRESETS</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">🟣</div>
+        <div class="feat-title">RP2040 UF2 — Drag & Flash</div>
+        <div class="feat-text">
+          Auto-detects the "RPI-RP2" mass-storage drive. Copies .uf2 with
+          progress tracking. Board resets automatically.
+          No scripts, no drivers.
+        </div>
+        <div class="feat-badge">MASS STORAGE</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">🛡️</div>
+        <div class="feat-title">nRF52840 SWD — pyocd + OpenOCD</div>
+        <div class="feat-text">
+          Full pyocd integration with probe auto-selection.
+          Mass erase → flash → verify → reset pipeline.
+          Falls back to OpenOCD subprocess for J-Link compatibility.
+        </div>
+        <div class="feat-badge">DUAL BACKEND</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">📋</div>
+        <div class="feat-title">Live Log Console</div>
+        <div class="feat-text">
+          Timestamped, colour-coded log stream in real time.
+          Green for success, red for errors, cyan for key events.
+          Non-blocking — UI stays responsive during 10-minute flash jobs.
+        </div>
+        <div class="feat-badge">NON-BLOCKING</div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feat-icon">🏭</div>
+        <div class="feat-title">AQPU Manufacturing Integration</div>
+        <div class="feat-text">
+          Flash firmware + burn PUF hardware identity + embed AQPU license key
+          in a single manufacturing step. No custom jigs required.
+          Unique to the AQPU Flasher ecosystem.
+        </div>
+        <div class="feat-badge">PRO / ENTERPRISE</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── CHIPS TABLE ─────────────────────────────────────────────────────────── -->
+<section id="chips">
+  <div class="container">
+    <div class="section-tag">Coverage Matrix</div>
+    <h2 style="text-align:center;">80% of real-world MCUs<br><span class="cyan">covered out of the box</span></h2>
+    <p class="section-sub" style="text-align:center;">
+      Based on IC Insights MCU shipment statistics 2024. Coverage = share of total hobbyist + industrial MCU units shipped.
+    </p>
+
+    <table class="chips-table">
+      <thead>
+        <tr>
+          <th>Chip Family</th>
+          <th>Protocol</th>
+          <th>Supported Parts</th>
+          <th>Market Coverage</th>
+          <th>Adapter Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="chip-name">
+            <span class="chip-color" style="background:#0078d7;"></span>STM32
+          </td>
+          <td class="mono">UART Bootloader (AN3155)</td>
+          <td>
+            <span class="tag-pill tag-blue">H743</span>
+            <span class="tag-pill tag-blue">H7B0</span>
+            <span class="tag-pill tag-blue">F103</span>
+            <span class="tag-pill tag-blue">F429</span>
+            <span class="tag-pill tag-blue">F767</span>
+            <span class="tag-pill tag-blue">+40 more</span>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;">
+              <div class="bar-wrap"><div class="bar-fill" style="width:85%;background:#0078d7;"></div></div>
+              <span class="coverage-pct">22%</span>
+            </div>
+          </td>
+          <td style="color:var(--green);">$0.80</td>
+        </tr>
+        <tr>
+          <td class="chip-name">
+            <span class="chip-color" style="background:#e67e00;"></span>ESP32 Family
+          </td>
+          <td class="mono">esptool (UART)</td>
+          <td>
+            <span class="tag-pill tag-orange">ESP8266</span>
+            <span class="tag-pill tag-orange">ESP32</span>
+            <span class="tag-pill tag-orange">S3</span>
+            <span class="tag-pill tag-orange">C3</span>
+            <span class="tag-pill tag-orange">C6</span>
+            <span class="tag-pill tag-orange">H2</span>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;">
+              <div class="bar-wrap"><div class="bar-fill" style="width:97%;background:#e67e00;"></div></div>
+              <span class="coverage-pct" style="color:#e67e00;">31%</span>
+            </div>
+          </td>
+          <td style="color:var(--green);">$0 (USB native)</td>
+        </tr>
+        <tr>
+          <td class="chip-name">
+            <span class="chip-color" style="background:#00979d;"></span>AVR / Arduino
+          </td>
+          <td class="mono">avrdude</td>
+          <td>
+            <span class="tag-pill tag-teal">ATmega328P</span>
+            <span class="tag-pill tag-teal">ATmega2560</span>
+            <span class="tag-pill tag-teal">ATmega32U4</span>
+            <span class="tag-pill tag-teal">ATtiny85</span>
+            <span class="tag-pill tag-teal">+10 more</span>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;">
+              <div class="bar-wrap"><div class="bar-fill" style="width:70%;background:#00979d;"></div></div>
+              <span class="coverage-pct" style="color:#00979d;">14%</span>
+            </div>
+          </td>
+          <td style="color:var(--green);">$1.50 (USBasp)</td>
+        </tr>
+        <tr>
+          <td class="chip-name">
+            <span class="chip-color" style="background:#e64980;"></span>RP2040
+          </td>
+          <td class="mono">UF2 (USB drive)</td>
+          <td>
+            <span class="tag-pill tag-pink">Pico</span>
+            <span class="tag-pill tag-pink">Pico W</span>
+            <span class="tag-pill tag-pink">custom boards</span>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;">
+              <div class="bar-wrap"><div class="bar-fill" style="width:55%;background:#e64980;"></div></div>
+              <span class="coverage-pct" style="color:#e64980;">11%</span>
+            </div>
+          </td>
+          <td style="color:var(--green);">$0 (USB native)</td>
+        </tr>
+        <tr>
+          <td class="chip-name">
+            <span class="chip-color" style="background:#0088cc;"></span>nRF52840
+          </td>
+          <td class="mono">SWD — pyocd / OpenOCD</td>
+          <td>
+            <span class="tag-pill tag-blue">nRF52840-DK</span>
+            <span class="tag-pill tag-blue">Dongle</span>
+            <span class="tag-pill tag-blue">custom</span>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;">
+              <div class="bar-wrap"><div class="bar-fill" style="width:70%;background:#0088cc;"></div></div>
+              <span class="coverage-pct">14%</span>
+            </div>
+          </td>
+          <td style="color:var(--yellow);">$35+ (CMSIS-DAP)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── FOR WHOM ─────────────────────────────────────────────────────────────── -->
+<section id="whom">
+  <div class="container">
+    <div class="section-tag">Target Segments</div>
+    <h2 style="text-align:center;">Who uses AQPU Flasher</h2>
+    <p class="section-sub" style="text-align:center;">
+      From a student's first prototype to a defense contractor's sovereign production line.
+    </p>
+
+    <div class="whom-grid">
+
+      <div class="whom-card startup">
+        <div class="whom-icon">🚀</div>
+        <div class="whom-title">Hardware Startups</div>
+        <ul class="whom-list">
+          <li>Ship MVP without $500 debug probes</li>
+          <li>Switch chip families without retooling</li>
+          <li>Embed AQPU license at manufacturing time</li>
+          <li>Open-source — no vendor lock-in risk</li>
+          <li>One tool for the full stack: STM32 + ESP32 + AVR</li>
+        </ul>
+        <div class="whom-cta">→ Community edition is free forever</div>
+      </div>
+
+      <div class="whom-card iot">
+        <div class="whom-icon">🏭</div>
+        <div class="whom-title">IoT Manufacturers</div>
+        <ul class="whom-list">
+          <li>Batch flash hundreds of units per day</li>
+          <li>CLI mode for integration into assembly lines</li>
+          <li>PUF device identity burned at first power-on</li>
+          <li>Offline — works on air-gapped factory floors</li>
+          <li>Log every flash job with timestamp + chip ID</li>
+        </ul>
+        <div class="whom-cta">→ Pro plan includes batch CLI + audit logs</div>
+      </div>
+
+      <div class="whom-card defense">
+        <div class="whom-icon">🛡️</div>
+        <div class="whom-title">Defense &amp; Security Labs</div>
+        <ul class="whom-list">
+          <li>Sovereign mode — zero internet, zero cloud</li>
+          <li>AQPU PUF hardware authentication on each unit</li>
+          <li>Air-gapped SPI ring topology support</li>
+          <li>Compatible with NATO STANAG 4774 PUF spec</li>
+          <li>Full audit trail per device</li>
+        </ul>
+        <div class="whom-cta">→ Enterprise plan includes sovereign kit</div>
+      </div>
+
+      <div class="whom-card research">
+        <div class="whom-icon">🔬</div>
+        <div class="whom-title">R&amp;D Labs &amp; Universities</div>
+        <ul class="whom-list">
+          <li>Teach embedded programming without expensive tools</li>
+          <li>Single tool covers entire course curriculum</li>
+          <li>Open source — fork and extend freely</li>
+          <li>Python-native — easy to script and automate</li>
+          <li>Works on Windows, Linux, macOS</li>
+        </ul>
+        <div class="whom-cta">→ Free for academic use, always</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── AQPU EDGE ────────────────────────────────────────────────────────────── -->
+<section id="aqpu-edge">
+  <div class="container">
+    <div class="section-tag">AQPU Integration</div>
+    <h2>The manufacturing pipeline<br>no competitor offers</h2>
+    <p style="color:var(--fg2);margin:14px 0 0;max-width:580px;font-size:.95rem;">
+      Traditional tools flash firmware. AQPU Flasher can flash firmware,
+      burn a hardware PUF identity, and embed a tamper-proof AQPU license —
+      all in one automated step.
+    </p>
+
+    <div class="edge-grid" style="margin-top:52px;">
+      <div class="edge-steps">
+        <div class="edge-step">
+          <div class="step-num cyan">1</div>
+          <div class="step-body">
+            <h4>Flash AQPU Firmware</h4>
+            <p>Write the compiled AQPU kernel (.bin/.hex) to flash memory via UART, SWD, or UF2. Verified byte-by-byte.</p>
+          </div>
+        </div>
+        <div class="edge-step">
+          <div class="step-num green">2</div>
+          <div class="step-body">
+            <h4>Burn PUF Device Identity</h4>
+            <p>Derive a unique hardware fingerprint from SRAM power-up state. Store in OTP. Each chip gets a cryptographic identity that cannot be cloned.</p>
+          </div>
+        </div>
+        <div class="edge-step">
+          <div class="step-num orange">3</div>
+          <div class="step-body">
+            <h4>Embed AQPU License Key</h4>
+            <p>Write the licence key tied to this PUF identity into flash or OTP. The chip can only run with a matching key — prevents counterfeiting.</p>
+          </div>
+        </div>
+        <div class="edge-step">
+          <div class="step-num purple">4</div>
+          <div class="step-body">
+            <h4>Log to Audit Ledger</h4>
+            <p>SHA-256 chain entry written for every flashed unit: chip ID, PUF hash, licence key, timestamp. Tamper-evident record from day zero.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="edge-terminal">
+        <div class="terminal-bar">
+          <div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>
+          <span>aqpu_flasher — manufacturing pipeline</span>
+        </div>
+        <div class="terminal-body">
+          <div class="t-line"><span class="t-prompt">$</span><span class="t-cmd">python flasher.py --batch board_list.csv</span></div>
+          <div class="t-blank"></div>
+          <div class="t-line"><span class="t-section">► Unit #0001  COM3  STM32H743</span></div>
+          <div class="t-line"><span class="t-out2">[09:01:02] Connecting… chip_id=0x0450</span></div>
+          <div class="t-line"><span class="t-out2">[09:01:03] Erasing 2048 KB…</span></div>
+          <div class="t-line"><span class="t-out2">[09:01:07] Writing 198,432 bytes…</span></div>
+          <div class="t-line"><span class="t-out">[09:01:12] ✓ Firmware verified</span></div>
+          <div class="t-line"><span class="t-out">[09:01:12] ✓ PUF burned  id=a3f8d2c1b4e7f09a</span></div>
+          <div class="t-line"><span class="t-out">[09:01:13] ✓ License key embedded  ABS-H7-2026-A1B2</span></div>
+          <div class="t-line"><span class="t-out">[09:01:13] ✓ Audit entry  sha256=e7f3a1…</span></div>
+          <div class="t-blank"></div>
+          <div class="t-line"><span class="t-section">► Unit #0002  COM3  STM32H743</span></div>
+          <div class="t-line"><span class="t-out2">[09:01:15] Connecting…</span></div>
+          <div class="t-line"><span class="t-out">…</span></div>
+          <div class="t-blank"></div>
+          <div class="t-line"><span class="t-section">Summary</span></div>
+          <div class="t-line"><span class="t-out">Flashed: 47/47  Failed: 0  Avg: 11.3s/unit</span></div>
+          <div class="t-line"><span class="t-out">Audit ledger: manufacturing_2026-05-25.ndjson</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PRICING ──────────────────────────────────────────────────────────────── -->
+<section id="pricing">
+  <div class="container">
+    <div class="section-tag">Pricing</div>
+    <h2 style="text-align:center;">Simple, transparent pricing</h2>
+    <p class="section-sub" style="text-align:center;">
+      Start free. Scale when you need batch manufacturing, PUF burning, or sovereign deployment.
+    </p>
+
+    <div class="pricing-grid">
+
+      <!-- Community -->
+      <div class="price-card">
+        <div class="price-tier">Community</div>
+        <div class="price-name">Non-Commercial</div>
+        <div class="price-amount">
+          <span class="num">$0</span>
+          <span class="period"> / forever</span>
+        </div>
+        <div class="price-desc">For makers, students, and small teams prototyping hardware.</div>
+        <ul class="price-features">
+          <li><span class="check">✓</span> GUI: 5 chip families</li>
+          <li><span class="check">✓</span> Auto port detection</li>
+          <li><span class="check">✓</span> STM32 UART bootloader</li>
+          <li><span class="check">✓</span> ESP32 / AVR / RP2040 / nRF52840</li>
+          <li><span class="check">✓</span> Live log console</li>
+          <li><span class="check">✓</span> Free for non-commercial use</li>
+          <li><span class="x">✗</span> Batch / CLI mode</li>
+          <li><span class="x">✗</span> PUF burning</li>
+          <li><span class="x">✗</span> Audit ledger</li>
+        </ul>
+        <a href="#start" class="price-btn price-btn-outline">Download Now</a>
+      </div>
+
+      <!-- Pro -->
+      <div class="price-card featured">
+        <div class="price-badge">MOST POPULAR</div>
+        <div class="price-tier">Professional</div>
+        <div class="price-name">Pro Studio</div>
+        <div class="price-amount">
+          <span class="num">€299</span>
+          <span class="period"> / year</span>
+        </div>
+        <div class="price-desc">For startups and small manufacturers flashing batches of 10–500 units/day.</div>
+        <ul class="price-features">
+          <li><span class="check">✓</span> Everything in Community</li>
+          <li><span class="check">✓</span> Batch CLI mode (CSV input)</li>
+          <li><span class="check">✓</span> AQPU PUF burning</li>
+          <li><span class="check">✓</span> License key embedding</li>
+          <li><span class="check">✓</span> Audit log (NDJSON + SHA-256)</li>
+          <li><span class="check">✓</span> GD32 clone chip support</li>
+          <li><span class="check">✓</span> USB DFU flashing</li>
+          <li><span class="check">✓</span> Priority email support</li>
+          <li><span class="x">✗</span> White-label / OEM branding</li>
+        </ul>
+        <a href="mailto:obukhivua@gmail.com?subject=AQPU%20Flasher%20%E2%80%94%20Commercial%20License%20Inquiry" class="price-btn price-btn-cyan">Get Pro</a>
+      </div>
+
+      <!-- Enterprise -->
+      <div class="price-card">
+        <div class="price-tier">Enterprise</div>
+        <div class="price-name">Sovereign Kit</div>
+        <div class="price-amount">
+          <span class="num" style="font-size:2rem;">Custom</span>
+        </div>
+        <div class="price-desc">For defense, medical, and high-volume OEM manufacturers requiring air-gapped sovereign deployment.</div>
+        <ul class="price-features">
+          <li><span class="check">✓</span> Everything in Pro</li>
+          <li><span class="check">✓</span> White-label &amp; OEM branding</li>
+          <li><span class="check">✓</span> SPI Ring air-gapped topology</li>
+          <li><span class="check">✓</span> STANAG 4774 PUF compliance</li>
+          <li><span class="check">✓</span> Custom chip profile development</li>
+          <li><span class="check">✓</span> On-site deployment &amp; training</li>
+          <li><span class="check">✓</span> Dedicated Slack / Signal channel</li>
+          <li><span class="check">✓</span> SLA: 4h response / 24h fix</li>
+          <li><span class="check">✓</span> Annual security audit report</li>
+        </ul>
+        <a href="mailto:obukhivua@gmail.com?subject=AQPU%20Flasher%20%E2%80%94%20Commercial%20License%20Inquiry" class="price-btn price-btn-ghost">Contact Sales</a>
+      </div>
+
+    </div>
+
+    <p style="text-align:center;margin-top:28px;font-size:.82rem;color:var(--fg2);">
+      All plans include: Free for non-commercial use · Windows / Linux / macOS · Python 3.10+ · No telemetry · No cloud call-home
+    </p>
+  </div>
+</section>
+
+<!-- ── COMMERCIAL PROPOSAL ─────────────────────────────────────────────────── -->
+<section id="proposal">
+  <div class="container">
+    <div class="section-tag">Commercial Proposal</div>
+    <h2>Market opportunity &amp;<br><span class="cyan">business case</span></h2>
+    <p class="section-sub">
+      AQPU Flasher targets a fragmented $2.4 B global MCU programming tools market
+      with a unique open-core + sovereign manufacturing angle.
+    </p>
+
+    <div class="market-numbers" style="margin-top:36px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+      <div class="mnum">
+        <div class="big">$2.4B</div>
+        <div class="lbl">MCU Tools Market 2024</div>
+      </div>
+      <div class="mnum">
+        <div class="big">38B</div>
+        <div class="lbl">MCUs Shipped / Year</div>
+      </div>
+      <div class="mnum">
+        <div class="big">14%</div>
+        <div class="lbl">CAGR 2024–2030</div>
+      </div>
+      <div class="mnum">
+        <div class="big">$0</div>
+        <div class="lbl">Unified tool today</div>
+      </div>
+    </div>
+
+    <div class="proposal-grid">
+
+      <div class="proposal-block">
+        <h3>🎯 Why companies choose AQPU Flasher</h3>
+        <ul>
+          <li><span style="color:var(--green);">✓</span>&nbsp; Replace 4–5 separate tools with one — reduces onboarding time 80%</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; $1 USB-UART adapter vs $350 J-Link — 350× hardware cost reduction</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; PUF + firmware + license in one step — eliminates custom manufacturing jig</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; Air-gapped offline operation — compliant with defense &amp; medical regulations</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; Open-source core — no single-vendor dependency risk</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; Audit ledger — GDPR, ISO 13485, NATO STANAG ready</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; Open-source core — community edition free for non-commercial use forever</li>
+        </ul>
+      </div>
+
+      <div class="proposal-block">
+        <h3>📊 Revenue model</h3>
+        <ul>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Open Core:</strong> community edition drives adoption at zero CAC</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Pro SaaS:</strong> €299/yr per company — target 1,000 companies by 2027 = €299K ARR</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Enterprise:</strong> $5K–$50K/yr per contract — 20 contracts = $1M ARR</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>OEM licensing:</strong> per-chip royalty for embedded AQPU identity — $0.05/unit at scale</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Services:</strong> custom chip profiles, on-site deployment, security audits</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Hardware kits:</strong> AQPU Flasher Box — pre-configured Pi + adapters + license</li>
+        </ul>
+      </div>
+
+      <div class="proposal-block">
+        <h3>🏆 Competitive landscape</h3>
+        <ul>
+          <li><span style="color:var(--red);">✗</span>&nbsp; <strong>SEGGER J-Link:</strong> $350+ hardware, closed source, one vendor</li>
+          <li><span style="color:var(--red);">✗</span>&nbsp; <strong>STM32CubeProgrammer:</strong> STM32 only, no AVR/ESP/nRF</li>
+          <li><span style="color:var(--red);">✗</span>&nbsp; <strong>Keil MDK / IAR:</strong> $3,000–$5,000/seat, IDE-locked</li>
+          <li><span style="color:var(--red);">✗</span>&nbsp; <strong>esptool / avrdude:</strong> CLI only, single chip family each</li>
+          <li><span style="color:var(--green);">✓</span>&nbsp; <strong>AQPU Flasher:</strong> unified, open, $0 hardware min, sovereign, PUF-capable</li>
+        </ul>
+      </div>
+
+      <div class="proposal-block">
+        <h3>🤝 Partnership opportunities</h3>
+        <ul>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Electronics distributors</strong> (Mouser, DigiKey) — bundle with MCU orders</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>EMS manufacturers</strong> — integrate into SMT line programming stations</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Defence primes</strong> (NATO supply chain) — sovereign kit OEM licensing</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>University labs</strong> — curriculum licensing, research collaborations</li>
+          <li><span style="color:var(--cyan);">→</span>&nbsp; <strong>Hardware accelerators</strong> — YCombinator, hardware.co — startup tooling partnerships</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <div style="margin-top:32px;padding:28px;background:linear-gradient(135deg,#00d4ff10,#0088ff08);border:1px solid #00d4ff30;border-radius:12px;text-align:center;">
+      <h3 style="margin-bottom:10px;">Ready to discuss a commercial partnership?</h3>
+      <p style="color:var(--fg2);font-size:.92rem;margin-bottom:20px;">
+        We offer OEM licensing, white-label enterprise deployment,
+        and custom chip profile development for hardware companies of all sizes.
+      </p>
+      <a href="mailto:obukhivua@gmail.com?subject=AQPU%20Flasher%20%E2%80%94%20Commercial%20License%20Inquiry" class="btn btn-cyan btn-large">
+        📩 Request Commercial Proposal
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ── ROADMAP ──────────────────────────────────────────────────────────────── -->
+<section id="roadmap">
+  <div class="container">
+    <div class="section-tag">Product Roadmap</div>
+    <h2 style="text-align:center;">Where we're going</h2>
+
+    <div class="roadmap-grid">
+
+      <div class="roadmap-card">
+        <div class="roadmap-quarter">Q2 2026 — Current</div>
+        <div class="roadmap-title">Foundation</div>
+        <ul class="roadmap-items">
+          <li><div class="dot dot-done"></div> GUI: 5 chip families</li>
+          <li><div class="dot dot-done"></div> STM32 UART AN3155</li>
+          <li><div class="dot dot-done"></div> ESP32 esptool integration</li>
+          <li><div class="dot dot-done"></div> AVR/Arduino 6 presets</li>
+          <li><div class="dot dot-done"></div> RP2040 UF2 auto-detect</li>
+          <li><div class="dot dot-done"></div> nRF52840 pyocd/OpenOCD</li>
+        </ul>
+      </div>
+
+      <div class="roadmap-card">
+        <div class="roadmap-quarter">Q3 2026</div>
+        <div class="roadmap-title">Production Scale</div>
+        <ul class="roadmap-items">
+          <li><div class="dot dot-done"></div> Batch CLI mode (CSV)</li>
+          <li><div class="dot dot-wip"></div> AQPU PUF burning</li>
+          <li><div class="dot dot-wip"></div> License key embedding</li>
+          <li><div class="dot dot-plan"></div> USB DFU (SAMD21/STM32)</li>
+          <li><div class="dot dot-plan"></div> GD32 clone chip IDs</li>
+          <li><div class="dot dot-plan"></div> Audit ledger (NDJSON)</li>
+        </ul>
+      </div>
+
+      <div class="roadmap-card">
+        <div class="roadmap-quarter">Q4 2026</div>
+        <div class="roadmap-title">Sovereign &amp; OEM</div>
+        <ul class="roadmap-items">
+          <li><div class="dot dot-plan"></div> SPI Ring air-gap mode</li>
+          <li><div class="dot dot-plan"></div> White-label UI branding</li>
+          <li><div class="dot dot-plan"></div> STANAG 4774 compliance</li>
+          <li><div class="dot dot-plan"></div> REST API server mode</li>
+          <li><div class="dot dot-plan"></div> Raspberry Pi headless</li>
+          <li><div class="dot dot-plan"></div> Docker container image</li>
+        </ul>
+      </div>
+
+      <div class="roadmap-card">
+        <div class="roadmap-quarter">2027</div>
+        <div class="roadmap-title">Platform</div>
+        <ul class="roadmap-items">
+          <li><div class="dot dot-plan"></div> RP2350 (Pico 2) support</li>
+          <li><div class="dot dot-plan"></div> RISC-V JTAG (ESP32-P4)</li>
+          <li><div class="dot dot-plan"></div> Nordic nRF54 family</li>
+          <li><div class="dot dot-plan"></div> Cloud dashboard (opt-in)</li>
+          <li><div class="dot dot-plan"></div> AQPU Flasher Box hardware</li>
+          <li><div class="dot dot-plan"></div> ISO 13485 medical mode</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <div style="display:flex;gap:20px;margin-top:24px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--fg2);">
+        <div class="dot dot-done" style="flex-shrink:0;"></div> Shipped
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--fg2);">
+        <div class="dot dot-wip" style="flex-shrink:0;"></div> In progress
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--fg2);">
+        <div class="dot dot-plan" style="flex-shrink:0;"></div> Planned
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── GET STARTED ─────────────────────────────────────────────────────────── -->
+<section id="start" style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+  <div class="container">
+    <div class="section-tag">Get Started</div>
+    <h2 style="text-align:center;">Up and running<br>in <span class="cyan">under 60 seconds</span></h2>
+
+    <div class="start-steps">
+
+      <div class="start-card">
+        <div class="start-num">1</div>
+        <div class="start-title">Install prerequisites</div>
+        <p style="font-size:.86rem;color:var(--fg2);">
+          Python 3.10+ and pyserial are all you need.
+          esptool and avrdude are auto-detected if installed.
+        </p>
+        <div class="start-code">pip install pyserial</div>
+        <div class="start-code" style="margin-top:6px;">pip install esptool   <span style="color:var(--fg3);"># for ESP32</span></div>
+      </div>
+
+      <div class="start-card">
+        <div class="start-num">2</div>
+        <div class="start-title">Launch the flasher</div>
+        <p style="font-size:.86rem;color:var(--fg2);">
+          Clone the repo and launch. The GUI opens immediately.
+          No build step, no virtual environment required.
+        </p>
+        <div class="start-code">git clone https://github.com/mironov-mykhailo/aqpu-flasher</div>
+        <div class="start-code" style="margin-top:6px;">python flasher.py</div>
+      </div>
+
+      <div class="start-card">
+        <div class="start-num">3</div>
+        <div class="start-title">Select chip → Flash</div>
+        <p style="font-size:.86rem;color:var(--fg2);">
+          Click your chip family. Port is auto-detected.
+          Browse to your firmware file. Click ⚡ FLASH.
+          Done.
+        </p>
+        <div class="start-code" style="color:var(--green);">✓ SELECT CHIP</div>
+        <div class="start-code" style="margin-top:6px;color:var(--green);">✓ SELECT PORT (auto)</div>
+        <div class="start-code" style="margin-top:6px;color:var(--cyan);">⚡ FLASH</div>
+      </div>
+
+    </div>
+
+    <div style="text-align:center;margin-top:48px;">
+      <a href="https://github.com/mironov-mykhailo/aqpu-flasher/releases/latest/download/AQPU_Flasher.exe"
+         class="btn btn-cyan btn-large" style="margin-right:12px;">
+        ⬇ Download .exe (Windows)
+      </a>
+      <a href="https://github.com/mironov-mykhailo/aqpu-flasher" target="_blank" rel="noopener"
+         class="btn btn-outline btn-large" style="margin-right:12px;">
+        GitHub ↗
+      </a>
+      <a href="mailto:obukhivua@gmail.com?subject=AQPU%20Flasher%20%E2%80%94%20Commercial%20License%20Inquiry"
+         class="btn btn-outline btn-large">
+        📩 Enterprise
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ───────────────────────────────────────────────────────────────── -->
+<footer>
+  <div class="container">
+    <div class="footer-inner">
+
+      <div class="footer-brand">
+        <h4>⚡ AQPU Flasher</h4>
+        <p>Universal chip programming tool — 5 families, one GUI. Part of the A.B.S.O.L.U.T.E. ecosystem — Analytical Binary System for Optimized Log-Scalar Unified Transcendental Execution.</p>
+        <div class="footer-cause">
+          🇺🇦 60% of all commercial revenue → <strong>Come Back Alive Foundation</strong> (Ukrainian Armed Forces support)
+        </div>
+      </div>
+
+      <div class="footer-links">
+        <h5>Product</h5>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#chips">Supported Chips</a></li>
+          <li><a href="#pricing">Pricing</a></li>
+          <li><a href="#roadmap">Roadmap</a></li>
+          <li><a href="#start">Get Started</a></li>
+          <li><a href="https://github.com/mironov-mykhailo/aqpu-flasher" target="_blank" rel="noopener">GitHub ↗</a></li>
+          <li><a href="https://github.com/mironov-mykhailo/aqpu-flasher/releases" target="_blank" rel="noopener">Releases ↗</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-links">
+        <h5>Company</h5>
+        <ul>
+          <li><a href="#proposal">Commercial Proposal</a></li>
+          <li><a href="#whom">Target Segments</a></li>
+          <li><a href="#aqpu-edge">AQPU Integration</a></li>
+          <li><a href="mailto:obukhivua@gmail.com?subject=AQPU%20Flasher%20%E2%80%94%20Commercial%20License%20Inquiry">Contact Sales</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-links">
+        <h5>Legal</h5>
+        <ul>
+          <li><a href="https://github.com/mironov-mykhailo/aqpu-flasher/blob/main/LICENSE" target="_blank" rel="noopener">Dual License ↗</a></li>
+          <li><a href="https://github.com/mironov-mykhailo/aqpu-flasher/blob/main/COMMERCIAL_LICENSE.md" target="_blank" rel="noopener">Commercial License ↗</a></li>
+        </ul>
+        <div style="margin-top:20px;">
+          <p style="font-size:.78rem;color:var(--fg3);">Author</p>
+          <p style="font-size:.85rem;color:var(--fg2);margin-top:4px;">Mironov Mykhailo Viktorovych</p>
+          <p style="font-size:.78rem;color:var(--fg3);margin-top:2px;">Inventor · A.B.S.O.L.U.T.E.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footer-bottom">
+      <span>© 2026 AQPU Flasher · Dual License (Non-Commercial + Commercial) · A.B.S.O.L.U.T.E. Ecosystem</span>
+      <span>No telemetry · No cloud call-home · Works offline · Made in Ukraine 🇺🇦</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+// Smooth active-state for nav links on scroll
+const sections = document.querySelectorAll('section[id], div[id]');
+const navLinks  = document.querySelectorAll('.nav-links a');
+const observer  = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(a => {
+        a.style.color = a.getAttribute('href') === '#' + e.target.id
+          ? 'var(--fg)' : '';
+      });
+    }
+  });
+}, { threshold: 0.4 });
+sections.forEach(s => observer.observe(s));
+
+// Animate stat numbers on first view
+const stats = document.querySelectorAll('.stat-num');
+const statObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.style.transition = 'opacity .6s ease, transform .6s ease';
+      e.target.style.opacity = '1';
+      e.target.style.transform = 'translateY(0)';
+      statObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.5 });
+stats.forEach(s => {
+  s.style.opacity = '0';
+  s.style.transform = 'translateY(12px)';
+  statObs.observe(s);
+});
+
+// Feature card subtle glow on hover via JS (fallback CSS handles colour)
+document.querySelectorAll('.feature-card').forEach(card => {
+  card.addEventListener('mouseenter', () => {
+    card.style.boxShadow = '0 0 24px #00d4ff18';
+  });
+  card.addEventListener('mouseleave', () => {
+    card.style.boxShadow = '';
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+[package]
+name = "aqoe"
+version = "1.0.0"
+edition = "2021"
+description = "AQOE Developer Platform SDK — O(1) analytical amplitude amplification as a service"
+license = "MIT"
+authors = ["Mironov Mykhailo Viktorovych <obukhivua@gmail.com>"]
+
+[dependencies]
+serde_json = "1"
+ureq = "2"

@@ -1,0 +1,13 @@
+id: com.aqoe.knime_extension
+author: Mironov Mykhailo Viktorovych / RealityForge
+description: >
+  AQOE quantum optimization nodes for KNIME Analytics Platform.
+  Provides pharma screening, ADMET prediction, and O(1) quantum amplitude
+  computation directly inside KNIME workflows — no format conversion required.
+version: 1.0.0
+compatibility_version: 1
+language: python3
+extension_module: knime_extension
+feature_title: AQOE Quantum Optimization Nodes
+feature_category: Cheminformatics
+env_yml_path: environment.yml

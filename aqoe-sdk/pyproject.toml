@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "aqoe"
+version = "1.0.0"
+description = "AQOE — O(1) Molecular Intelligence Engine. Screen 1M compounds in 42ms."
+readme = "README.md"
+license = { text = "Proprietary" }
+authors = [
+  { name = "Mironov Mykhailo Viktorovych", email = "obukhivua@gmail.com" },
+]
+keywords = [
+  "drug-discovery",
+  "virtual-screening",
+  "cheminformatics",
+  "ADMET",
+  "computational-chemistry",
+  "quantum",
+  "optimization",
+  "molecular-dynamics",
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Chemistry",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+requires-python = ">=3.11"
+dependencies = []   # zero required deps — stdlib only
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+jupyter = ["pandas>=2.0", "tqdm>=4.0", "ipywidgets>=8.0"]
+rdkit = ["rdkit>=2023.3"]
+all = ["pandas>=2.0", "tqdm>=4.0", "ipywidgets>=8.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "responses>=0.25", "pandas>=2.0"]
+
+[project.urls]
+Homepage = "https://realityforge.io"
+Documentation = "https://realityforge.io/docs"
+"API Reference" = "https://app.realityforge.io/docs"
+"Get API Key" = "https://app.realityforge.io/developer"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aqoe*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

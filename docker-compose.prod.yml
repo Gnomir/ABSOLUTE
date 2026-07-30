@@ -1,0 +1,380 @@
+# A.B.S.O.L.U.T.E. Production Docker Compose
+# Full production stack with all services
+# Author: Chief Architect (for Inventor Mironov Mykhailo Viktorovych)
+
+services:
+  # ============================================
+  # Main API Gateway
+  # ============================================
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: absolute-api-gateway
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - ABSOLUTE_ENV=production
+      - APP_ENV=production
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - API_RATE_LIMIT=100/minute
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://your-domain.com}
+      - DATABASE_URL=postgresql+asyncpg://absolute_user:${DB_PASSWORD}@postgres:5432/absolute_production
+      - DB_USER=absolute_user
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=absolute_production
+      - LICENSE_SERVER_URL=http://license-server:8001
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - CSRF_SECRET_KEY=${CSRF_SECRET_KEY}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - ENABLE_LICENSE_VALIDATION=true
+      - LOG_LEVEL=INFO
+      - PYTHONIOENCODING=utf-8
+      # Blockchain registry (REQUIRED for license validation)
+      # Without these, ALL quantum API calls return 403
+      - POLYGON_RPC_URL=${POLYGON_RPC_URL}
+      - POLYGON_PRIVATE_KEY=${POLYGON_PRIVATE_KEY}
+      - LICENSE_REGISTRY_CONTRACT=${LICENSE_REGISTRY_CONTRACT}
+      # INT-03 / INT-05
+      - INTER_SERVICE_SECRET=${INTER_SERVICE_SECRET}
+      # INT-05: holomisha internal service (Docker network, no public access)
+      - HOLOMISHA_URL=http://holomisha:8001
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      - redis
+      - license-server
+      - holomisha
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '2'
+          memory: 4G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================
+  # License Server
+  # ============================================
+  license-server:
+    build:
+      context: .                 # Full project root — needed for utils/, kernel/ etc.
+      dockerfile: Dockerfile.prod
+    container_name: absolute-license-server
+    command: ["uvicorn", "license_server.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      - LICENSE_HOST=0.0.0.0
+      - LICENSE_PORT=8001
+      - DATABASE_URL=postgresql://absolute_user:${DB_PASSWORD}@postgres:5432/absolute_licenses
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - LICENSE_ENV=production
+      - PYTHONIOENCODING=utf-8
+    volumes:
+      - license-db-data:/var/lib/postgresql/data
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================
+  # PostgreSQL Database (Production + License)
+  # ============================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: absolute-postgres
+    environment:
+      - POSTGRES_DB=absolute_licenses
+      - POSTGRES_USER=absolute_user
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      # Also create the production database on first init
+      # (POSTGRES_DB only creates one DB; this creates the second)
+      - POSTGRES_MULTIPLE_DATABASES=absolute_production
+    volumes:
+      - license-db-data:/var/lib/postgresql/data
+      - ./license_server/init_db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "127.0.0.1:5432:5432"   # localhost only — migration script access
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U absolute_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # Redis Cache
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: absolute-redis
+    command: redis-server --appendonly yes --appendfsync everysec --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"   # localhost only — internal service
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # Monitoring (Prometheus)
+  # ============================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: absolute-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"   # localhost only — access via SSH tunnel
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    profiles:
+      - monitoring
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+
+  # ============================================
+  # Alertmanager
+  # ============================================
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: absolute-alertmanager
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"   # localhost only
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--cluster.listen-address='
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_ALERT_CHAT_ID=${TELEGRAM_ALERT_CHAT_ID}
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    profiles:
+      - monitoring
+    depends_on:
+      - prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9093/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ============================================
+  # Grafana Dashboards
+  # ============================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: absolute-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?GRAFANA_PASSWORD must be set}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+    ports:
+      - "127.0.0.1:3001:3000"   # localhost:3001 — access via SSH tunnel
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    profiles:
+      - monitoring
+
+  # ============================================
+  # holomisha Ψ Service (INT-05)
+  # O(√N) formal verification — internal only
+  # ============================================
+  holomisha:
+    build:
+      context: .
+      dockerfile: holomisha/Dockerfile.service
+    container_name: absolute-holomisha
+    environment:
+      - INTER_SERVICE_SECRET=${INTER_SERVICE_SECRET}
+      - LOG_LEVEL=WARNING
+      - PYTHONIOENCODING=utf-8
+      - PYTHONUTF8=1
+    # NO published ports — internal Docker network only
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ============================================
+  # Nginx Reverse Proxy + SSL Termination
+  # ============================================
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: absolute-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - nginx-logs:/var/log/nginx
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    profiles:
+      - ssl
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+# ============================================
+# Volumes
+# ============================================
+volumes:
+  license-db-data:
+    driver: local
+  redis-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+  alertmanager-data:
+    driver: local
+  nginx-logs:
+    driver: local
+
+# ============================================
+# Networks
+# ============================================
+networks:
+  absolute-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

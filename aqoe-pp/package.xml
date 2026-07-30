@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://www.accelrys.com/components/2018" Version="2.0">
+
+  <Metadata>
+    <Name>AQOE Quantum</Name>
+    <Description>A.B.S.O.L.U.T.E. Quantum Optimization Engine — drug screening, ADMET prediction, and quantum amplitude computation for Pipeline Pilot.</Description>
+    <Author>RealityForge / AQOE</Author>
+    <Version>1.0.0</Version>
+    <Category>AQOE</Category>
+    <SupportUrl>https://aqoe.realityforge.io/support</SupportUrl>
+  </Metadata>
+
+  <Components>
+    <Component Path="AQOE_Health.py"   Descriptor="AQOE_Health.xml"/>
+    <Component Path="AQOE_Screen.py"   Descriptor="AQOE_Screen.xml"/>
+    <Component Path="AQOE_ADMET.py"    Descriptor="AQOE_ADMET.xml"/>
+    <Component Path="AQOE_Compute.py"  Descriptor="AQOE_Compute.xml"/>
+  </Components>
+
+  <SharedFiles>
+    <File Path="aqoe_http.py"/>
+  </SharedFiles>
+
+</Package>

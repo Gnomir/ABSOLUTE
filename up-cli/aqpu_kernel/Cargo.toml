@@ -1,0 +1,39 @@
+[package]
+name        = "aqpu_kernel"
+version     = "1.0.0"
+edition     = "2021"
+description = "AQPU Kernel — Rust no_std bare-metal runtime (RealityForge Ω-7 MAXIMA)"
+authors     = ["Mironov Mykhailo Viktorovych"]
+license     = "ULTRA-SECRET"
+repository  = ""
+
+[lib]
+name       = "aqpu_kernel"
+# rlib for host tests; add staticlib/cdylib only when cross-compiling to embedded:
+#   cargo build --release --target thumbv7em-none-eabihf --crate-type staticlib
+crate-type = ["rlib"]
+
+[dependencies]
+libm = { version = "0.2", default-features = false }
+
+[features]
+default  = []
+std      = []           # enable for host-side tests only
+no_std   = []           # bare-metal target (libm always linked)
+
+[profile.release]
+opt-level      = 3
+lto            = true
+panic          = "abort"
+codegen-units  = 1
+overflow-checks = false   # speed on embedded
+
+[profile.dev]
+opt-level = 0
+panic     = "abort"
+
+# ── Target aliases ────────────────────────────────────────────────────────────
+# cargo build --target thumbv7em-none-eabihf   # STM32H7, F4, nRF52840
+# cargo build --target thumbv7m-none-eabi      # STM32F103 (no FPU)
+# cargo build --target thumbv6m-none-eabi      # RP2040 (Cortex-M0+)
+# cargo build --target xtensa-esp32s3-none-elf # ESP32-S3 (requires espup)

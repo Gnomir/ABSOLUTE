@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ComponentDescriptor xmlns="http://www.accelrys.com/components/2018" Version="2.0">
+
+  <Metadata>
+    <Name>AQOE Screen</Name>
+    <Description>Virtual drug screening using the AQOE O(1) quantum engine. Appends IC50, QED, ADMET risk, and quantum probability to each molecule record.</Description>
+    <Author>RealityForge / AQOE</Author>
+    <Version>1.0.0</Version>
+    <Category>AQOE</Category>
+    <Keywords>quantum, screening, IC50, QED, ADMET, drug discovery</Keywords>
+  </Metadata>
+
+  <Ports>
+    <Port Name="Input"  DisplayName="Molecules In"         Type="Molecules" Direction="In"/>
+    <Port Name="Output" DisplayName="Screened Molecules"   Type="Molecules" Direction="Out"/>
+    <Port Name="Failed" DisplayName="No SMILES / Errors"   Type="Molecules" Direction="Out" Optional="true"/>
+  </Ports>
+
+  <Properties>
+    <Property Name="BaseURL" DisplayName="AQOE Base URL" Type="String"
+              DefaultValue="http://localhost:8000">
+      <Description>Base URL of the AQOE API server (e.g. https://api.your-aqoe.com)</Description>
+    </Property>
+    <Property Name="APIKey" DisplayName="API Key" Type="String"
+              DefaultValue="" IsPassword="true">
+      <Description>aqoe_live_... key uses Bearer auth; enterprise keys use X-License-Key header</Description>
+    </Property>
+    <Property Name="SmilesProperty" DisplayName="SMILES Property" Type="String"
+              DefaultValue="SMILES">
+      <Description>Name of the molecule property containing the SMILES string</Description>
+    </Property>
+    <Property Name="TargetProtein" DisplayName="Target Protein" Type="String"
+              DefaultValue="">
+      <Description>Target protein name or PDB ID (e.g. EGFR, ACE2, 1HVR). Leave empty for target-agnostic screening.</Description>
+    </Property>
+    <Property Name="TopHits" DisplayName="Top Hits" Type="Integer"
+              DefaultValue="500" MinValue="1" MaxValue="100000">
+      <Description>Maximum number of hits returned per API call</Description>
+    </Property>
+    <Property Name="BatchSize" DisplayName="Batch Size" Type="Integer"
+              DefaultValue="100" MinValue="1" MaxValue="1000">
+      <Description>Number of molecules sent per API request. Larger batches are more efficient.</Description>
+    </Property>
+    <Property Name="ApplyLipinski" DisplayName="Apply Lipinski Filter" Type="Boolean"
+              DefaultValue="false">
+      <Description>Pre-filter molecules using Lipinski's Rule of Five before screening</Description>
+    </Property>
+  </Properties>
+
+  <Script Language="Python" Path="AQOE_Screen.py"/>
+
+</ComponentDescriptor>
