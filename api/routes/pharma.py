@@ -1360,7 +1360,7 @@ class ScreenSmilesRequest(BaseModel):
 
 
 @router.post("/pharma/screen-smiles")
-async def screen_smiles(request: Request, body: ScreenSmilesRequest):
+async def screen_smiles(request: Request, response: Response, body: ScreenSmilesRequest):
     """Screen a list of SMILES strings against a protein target.
 
     Descriptors are estimated server-side; no cheminformatics library needed on
@@ -1391,7 +1391,7 @@ async def screen_smiles(request: Request, body: ScreenSmilesRequest):
         binding_threshold_kcal=body.binding_threshold_kcal,
         include_pains=True,
     )
-    screen_resp = await virtual_screening(request, screen_body)
+    screen_resp = await virtual_screening(request, response, screen_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
     # Attach the original SMILES string to each hit entry
@@ -1413,6 +1413,7 @@ async def screen_smiles(request: Request, body: ScreenSmilesRequest):
         "potent_hits_count": screen_resp.potent_hits_count,
         "computation_time_ms": round(elapsed_ms, 3),
         "target_protein": body.target_protein,
+        "entanglement_analysis": screen_resp.entanglement_analysis,
     }
 
 

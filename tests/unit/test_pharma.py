@@ -239,6 +239,55 @@ class TestVirtualScreening:
         assert r.json()["compounds_screened"] == 1
 
 
+class TestScreenSmiles:
+    """POST /pharma/screen-smiles — SDK-facing SMILES-native variant of
+    /pharma/screen. Had zero test coverage before this class: it called
+    virtual_screening(request, screen_body) with only 2 positional args
+    against a 3-parameter (request, response, body) signature, so every
+    request unconditionally raised TypeError -> HTTP 500. Fixed by adding
+    the missing `response: Response` parameter/pass-through."""
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_screen_smiles_basic(self, client):
+        r = client.post("/api/v1/pharma/screen-smiles", json={
+            "compounds": ["CC(=O)OC1=CC=CC=C1C(=O)O"],
+            "target_protein": "COX-2",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "success"
+        assert body["compounds_screened"] == 1
+        assert body["hits"][0]["smiles"] == "CC(=O)OC1=CC=CC=C1C(=O)O" if body["hits"] else True
+
+    def test_screen_smiles_entanglement_analysis(self, client):
+        """The underlying virtual_screening() call computes
+        entanglement_analysis; this endpoint must forward it, not drop it
+        from its hand-built response dict."""
+        r = client.post("/api/v1/pharma/screen-smiles", json={
+            "compounds": ["CC(=O)OC1=CC=CC=C1C(=O)O"],
+            "target_protein": "COX-2",
+        })
+        assert r.status_code == 200
+        ea = r.json()["entanglement_analysis"]
+        assert ea["domain"] == "deterministic"
+        assert "Grover archetype" in ea["source"]
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # TEST SUITE 2: Protein Folding (POST /pharma/fold)
 # ─────────────────────────────────────────────────────────────────────────────
