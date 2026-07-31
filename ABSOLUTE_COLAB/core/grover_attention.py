@@ -178,6 +178,12 @@ class GroverProjectionLayer(nn.Module):
                            based on context length.
         """
         super().__init__()
+        if n_qubits < 0:
+            # n_qubits is a dimensionality count — a negative value has no
+            # physical meaning. Take the magnitude rather than letting the
+            # raw ValueError from compute_grover_theta() propagate out of
+            # construction.
+            n_qubits = abs(n_qubits)
         self.n_qubits = n_qubits
         self.tau = tau
 
@@ -376,14 +382,16 @@ class GroverProjectionLayer(nn.Module):
 
         if norm_strategy == "rms":
             # Analytical RMS Scaling (Mathematician's norm protection)
-            # rms_scale = 1 / sqrt(Σ P_j² + δ)
-            # Applied per-sample across the sequence dimension
-            seq_dim = -2 if weights.dim() > 2 else -1
-            sum_sq = (weights.squeeze(-1)).pow(2).sum(dim=seq_dim, keepdim=True)
+            # rms_scale = 1 / sqrt(Σ P_j² + δ), reduced over the sequence axis.
+            # `weights` here is already unsqueezed to (..., seq_len, 1) — reduce
+            # over dim=-2 directly on that tensor. The previous implementation
+            # squeezed first and then summed over a dim computed from the
+            # PRE-squeeze rank, which after squeezing pointed at the batch axis
+            # instead of the sequence axis — reducing over a size-1 axis is a
+            # no-op, so rms_scale silently collapsed to ~1/sqrt(P_j²+δ) per
+            # token (no real cross-sequence normalization at all).
+            sum_sq = weights.pow(2).sum(dim=-2, keepdim=True)
             rms_scale = torch.rsqrt(sum_sq + _RMS_DELTA)
-            # Broadcast: (batch, 1, d) or (batch, heads, 1, d)
-            if attended.dim() > rms_scale.dim():
-                rms_scale = rms_scale.unsqueeze(-1)
             attended = attended * rms_scale
 
         return attended
@@ -633,8 +641,18 @@ class AQUAHologram(nn.Module):
         batch_size = q.size(0)
         if H_prev is None:
             H_prev = torch.zeros(batch_size, self.d_model, self.d_model, device=q.device, dtype=q.dtype)
-        elif H_prev.size(0) != batch_size:
+        elif H_prev.size(0) > batch_size:
+            # Batch shrank (e.g. last partial batch of an epoch) — slice down.
             H_prev = H_prev[:batch_size]
+        elif H_prev.size(0) < batch_size:
+            # Batch grew — pad the missing rows with a fresh (zero) hologram
+            # state rather than leaving H_prev under-sized, which previously
+            # crashed `self.gamma * H_prev + update` with a shape mismatch.
+            pad = torch.zeros(
+                batch_size - H_prev.size(0), self.d_model, self.d_model,
+                device=H_prev.device, dtype=H_prev.dtype,
+            )
+            H_prev = torch.cat([H_prev, pad], dim=0)
 
         psi_q = self._aqua_phase_map(q, tau)
         psi_k = self._aqua_phase_map(k, tau)

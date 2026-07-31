@@ -114,13 +114,16 @@ class GroverKVCache:
     @property
     def utilization(self) -> float:
         """Fraction of physical slots currently occupied."""
+        if self.max_size == 0:
+            return 0.0
         return self.active_count / self.max_size
 
     @property
     def eviction_rate(self) -> float:
         """Fraction of tokens that have been evicted (0 = no evictions yet)."""
-        total_seen = max(1, self.write_ptr)
-        return 1.0 - self.active_count / total_seen
+        if self.write_ptr == 0:
+            return 0.0
+        return 1.0 - self.active_count / self.write_ptr
 
     def insert(
         self,
