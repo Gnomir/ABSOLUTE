@@ -112,7 +112,7 @@ def run(n, d_model, heads, tau, n_qubits, device, iters):
 
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("--n-qubits", type=float, default=32.0)
     p.add_argument("--tau", type=float, default=1.0)
     p.add_argument("--d-model", type=int, default=256)

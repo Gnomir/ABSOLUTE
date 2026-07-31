@@ -325,7 +325,7 @@ def run_variant(name, attn_backend, X, y, cfg, device):
 # ── main ─────────────────────────────────────────────────────────────────────
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("--n-qubits", type=float, default=32.0)
     p.add_argument("--tau",      type=float, default=1.0)
     p.add_argument("--epochs",   type=int,   default=5)

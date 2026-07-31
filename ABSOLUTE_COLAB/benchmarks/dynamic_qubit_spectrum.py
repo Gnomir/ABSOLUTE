@@ -12,8 +12,13 @@ import time
 import warnings
 from pathlib import Path
 
-# Ensure E:\A.B.S.O.L.U.T.E is in path for imports
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+# Insert ABSOLUTE_COLAB/ itself (parent.parent, not parent.parent.parent) so
+# `core.*` and `benchmarks.*` resolve inside this self-contained package.
+# The old 3-parent version only worked inside the full monorepo, where an
+# (unrelated, staler) top-level benchmarks/tox21_aqua_benchmark.py happened
+# to exist three levels up — it breaks in any standalone deployment
+# (Colab, this archive) with a bare ImportError.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import torch
 from torch.utils.data import DataLoader, random_split

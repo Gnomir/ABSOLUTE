@@ -229,7 +229,7 @@ def run_benchmark(args: argparse.Namespace):
         print(f"Total time: {time.time() - start_t:.1f}s")
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("--epochs", type=int, default=5)
     p.add_argument("--d-model", type=int, default=128)
     p.add_argument("--n-heads", type=int, default=4)
