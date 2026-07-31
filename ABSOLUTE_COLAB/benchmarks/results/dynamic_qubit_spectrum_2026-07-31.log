@@ -1,0 +1,45 @@
+Dynamic Qubit Spectrum Test — Live Re-verification
+====================================================
+Date: 2026-07-31 (сесія 223)
+Command: python ABSOLUTE_COLAB/benchmarks/dynamic_qubit_spectrum.py
+Hardware: CPU-only (torch 2.13.0+cpu, torch.cuda.is_available()==False)
+Dataset: Tox21 (cached locally at ABSOLUTE_COLAB/data/tox21/tox21.csv, 12 tasks)
+Model: AQUAClassifier (d_model=64, n_heads=4, n_layers=1, d_ff=256) via
+       AQUAEncoderLayer -> GroverMultiHeadAttention (the RMS-normalization
+       bug fixed this session in GroverProjectionLayer.apply_attention()
+       does NOT affect this path -- confirmed by reading tox21_aqua_benchmark.py).
+Purpose: reproduce a prior Google Colab run (user-reported) that changed
+         n_qubits mid-training (50 -> 51 -> 52) on an already-trained model
+         (in-place theta/n_qubits mutation, no layer re-creation) and observed
+         no crash and continued improvement. This is a first-time on-disk,
+         reproducible record of that result -- the original Colab session
+         printed to notebook output only, nothing was persisted to the repo.
+
+Loading Tox21 dataset...
+Initializing AQUA Classifier (start with 50 qubits)...
+============================================================
+  Dynamic Qubit Spectrum Test: 50 -> 51 -> 52
+============================================================
+
+--- Epoch 1: Transitioning architecture to 50 qubits ---
+  Epoch 1  loss=0.2603  t=19.8s
+  Evaluating...
+  Macro ROC-AUC : 0.6967
+
+--- Epoch 2: Transitioning architecture to 51 qubits ---
+  Epoch 2  loss=0.2329  t=21.0s
+  Evaluating...
+  Macro ROC-AUC : 0.7061
+
+--- Epoch 3: Transitioning architecture to 52 qubits ---
+  Epoch 3  loss=0.2277  t=21.3s
+  Evaluating...
+  Macro ROC-AUC : 0.7137
+
+[SUCCESS] Dynamic spectrum test finished without Shape Mismatch or crashes!
+
+Result: loss monotonically decreasing (0.2603 -> 0.2329 -> 0.2277), Macro
+ROC-AUC monotonically increasing (0.6967 -> 0.7061 -> 0.7137) across two
+mid-training dimensionality changes, zero crashes, zero shape mismatches.
+Confirms the user's recalled Colab finding on this machine, saved to disk
+for the first time.
