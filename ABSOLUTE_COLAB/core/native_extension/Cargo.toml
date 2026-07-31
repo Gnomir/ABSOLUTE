@@ -1,0 +1,41 @@
+[package]
+name = "omega_core_native"
+version = "1.0.0"
+edition = "2021"
+description = "Native Rust Extension for A.B.S.O.L.U.T.E. - Phase 1 Implementation"
+
+[lib]
+name = "omega_core_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.20", features = ["extension-module"] }
+numpy = "0.20"
+libm = "0.2.8"
+
+# AQOE shared math (eliminates duplicate Horner polynomials)
+aqoe_math = { path = "../aqoe_math" }
+
+# C1 FIX: High-precision decimal arithmetic for >5B qubits
+bigdecimal = { version = "0.4.2", features = ["serde"] }
+num-bigint = "0.4.4"
+num-traits = "0.2.17"
+
+# MULTI-THREADING: Rayon parallel processing
+rayon = "1.8"
+
+# MULTI-THREADING: CPU core count detection
+num_cpus = "1.16"
+
+# PHASE 1: Maximum optimization profile
+# NOTE: target-cpu is NOT a valid [profile] key -- Cargo silently ignores it
+# ("warning: unused manifest key: profile.release.target-cpu", confirmed via
+# `cargo check`). The actual mechanism is RUSTFLAGS via .cargo/config.toml
+# (see that file, sibling to this one).
+[profile.release]
+opt-level = 3
+lto = true            # Link-time optimization
+codegen-units = 1     # Single compilation unit
+panic = "abort"       # No panic unwinding
+debug = false         # No debug symbols
+strip = true          # Strip symbols from binary

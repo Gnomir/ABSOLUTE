@@ -1,0 +1,10 @@
+# Host toolchain drifted from GNU (documented in docs/ENVIRONMENT.md) to MSVC
+# at some point -- `rustc -vV` currently reports host: x86_64-pc-windows-msvc,
+# and only wasm32-unknown-unknown + x86_64-pc-windows-msvc are installed via
+# `rustup target list --installed` (x86_64-pc-windows-gnu is NOT installed).
+# Cover both so this keeps working whichever toolchain is actually present.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "target-cpu=native"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-cpu=native"]

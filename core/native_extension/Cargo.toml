@@ -28,9 +28,13 @@ rayon = "1.8"
 num_cpus = "1.16"
 
 # PHASE 1: Maximum optimization profile
+# NOTE: target-cpu is NOT a valid [profile] key -- Cargo silently ignores it
+# ("warning: unused manifest key: profile.release.target-cpu", confirmed via
+# `cargo check`). The actual mechanism is RUSTFLAGS via .cargo/config.toml
+# (see that file, sibling to this one) -- same pattern already used correctly
+# by core/omega_core_src/.cargo/config.toml for the WASM target's simd128.
 [profile.release]
 opt-level = 3
-target-cpu = "native" # Use all CPU features
 lto = true            # Link-time optimization
 codegen-units = 1     # Single compilation unit
 panic = "abort"       # No panic unwinding
