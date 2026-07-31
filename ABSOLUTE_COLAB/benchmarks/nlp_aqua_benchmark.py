@@ -207,10 +207,16 @@ def run_benchmark(args: argparse.Namespace):
     print(f"\nDevice: {args.device} | Epochs: {args.epochs}")
     print(f"Model config: d={args.d_model}, h={args.n_heads}, n_qubits={args.n_qubits}")
     
-    models = {
-        "Softmax Baseline": BaselineCausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.n_layers, args.d_ff, args.max_len).to(args.device),
-        "AQUA O(1)": AQUACausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.d_ff, args.n_layers, args.n_qubits, args.max_len, args.learnable_tau, args.learnable_eta).to(args.device)
+    all_models = {
+        "Softmax Baseline": lambda: BaselineCausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.n_layers, args.d_ff, args.max_len).to(args.device),
+        "AQUA O(1)": lambda: AQUACausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.d_ff, args.n_layers, args.n_qubits, args.max_len, args.learnable_tau, args.learnable_eta).to(args.device),
     }
+    selected = {
+        "softmax": ["Softmax Baseline"],
+        "aqua": ["AQUA O(1)"],
+        "both": ["Softmax Baseline", "AQUA O(1)"],
+    }[args.model]
+    models = {name: all_models[name]() for name in selected}
     
     for name, model in models.items():
         print(f"\n--- {name} ---")
@@ -224,8 +230,19 @@ def run_benchmark(args: argparse.Namespace):
             ep_start = time.time()
             loss = train_epoch(model, loader, optimizer, args.device)
             ppl = math.exp(loss) if loss < 20 else float('inf')
-            print(f"  Epoch {ep:>2}/{args.epochs} | Loss: {loss:.4f} | PPL: {ppl:.2f} | Time: {time.time() - ep_start:.1f}s")
-            
+            tau_str = ""
+            if hasattr(model, "layers"):
+                stats = []
+                for layer in model.layers:
+                    grover = getattr(getattr(layer, "attn", None), "grover", None)
+                    if grover is not None:
+                        tau = 1.0 / float(grover.current_inv_tau.item())
+                        eta = float(grover.current_eta.item())
+                        stats.append(f"tau={tau:.4f},eta={eta:.4f}")
+                if stats:
+                    tau_str = f" | [{'; '.join(stats)}]"
+            print(f"  Epoch {ep:>2}/{args.epochs} | Loss: {loss:.4f} | PPL: {ppl:.2f} | Time: {time.time() - ep_start:.1f}s{tau_str}")
+
         print(f"Total time: {time.time() - start_t:.1f}s")
 
 if __name__ == "__main__":
@@ -241,6 +258,9 @@ if __name__ == "__main__":
     p.add_argument("--n-qubits", type=int, default=32)
     p.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--fast", action="store_true")
+    p.add_argument("--model", type=str, choices=["both", "softmax", "aqua"], default="both",
+                    help="Which model(s) to train -- 'aqua' alone lets you extend training past a "
+                         "plateaued softmax baseline without re-paying its cost.")
     p.add_argument("--learnable-tau", action="store_true", default=True, help="Enable learnable Quantum Temperature in AQUA")
     p.add_argument("--learnable-eta", action="store_true", default=True, help="Enable Context-Aware Adaptive Temperature (AQUA-Evolution Phase III)")
     
