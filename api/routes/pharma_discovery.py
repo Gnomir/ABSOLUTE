@@ -3,6 +3,22 @@
 Pharma Drug Discovery Pipeline — RealityForge Ω-7 MAXIMA
 Author: Mironov Mykhailo Viktorovych | Classification: ULTRA-SECRET
 
+>>> АУДИТ 2026-08-01 — FIXED (same day): real-library mode added.               <<<
+>>> Full history: docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md             <<<
+Originally, _generate_compound_library() synthesized exactly sqrt(n_compounds)
+candidates from a closed-form sin/cos formula, with n_compounds used ONLY for
+display text — "Precognition sampled sqrt(M) from M" described a selection that
+never happened, since M candidates never existed in any form.
+FIX: DiscoveryRequest.use_real_library=True now samples sqrt(N) from the caller's
+REAL compound_library rows (uploaded via POST /pharma/library/upload) — N is then
+a genuine COUNT(*), not a caller-chosen number, and every returned "compound" is a
+real uploaded row (see _fetch_real_library_sample()). Every DiscoveryResult now
+carries data_source ("real_compound_library" | "synthetic_demonstration") so
+callers can tell which mode produced a given response. use_real_library=False
+(the default, for backward compatibility) keeps the original synthetic
+demonstration path — still honestly labeled as such in breakthrough_note, never
+silently presented as real screening.
+
 THE BREAKTHROUGH:
   Traditional:   Screen 10,000,000 compounds × lab assay → 18 months
   RealityForge:  One O(1) oracle call sets chemical-space direction → 0.014ms
@@ -44,17 +60,79 @@ import math
 import time
 import uuid
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import text as _sql_text
 
 from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
 from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.db.database import AsyncSessionLocal
 
 router = APIRouter()
+
+
+def _get_user_id(request: Request) -> str:
+    jwt = getattr(request.state, "jwt_payload", None)
+    if jwt and jwt.get("sub"):
+        return jwt["sub"]
+    return request.headers.get("X-License-Key", "anonymous")
+
+
+async def _fetch_real_library_sample(
+    user_id: str, library_id: Optional[str]
+) -> Tuple[int, List[Dict]]:
+    """Sample sqrt(N) real compounds from the user's uploaded compound_library.
+
+    Returns (real_total_count, sampled_compounds) where sampled_compounds is
+    already in the internal shape _score_compound_library/_admet_score expect
+    (mw/logp/hbd/hba/rot_bonds/tpsa). Unlike _generate_compound_library, every
+    row here is a real, previously-uploaded compound (see api/routes/pharma_library.py)
+    — real_total_count is a genuine COUNT(*), and the sample is a genuine random
+    subset of it, not a synthesized stand-in.
+    """
+    conditions = ["user_id = :user_id"]
+    params: dict = {"user_id": user_id}
+    if library_id:
+        conditions.append("library_id = :library_id")
+        params["library_id"] = library_id
+    where = " AND ".join(conditions)
+
+    async with AsyncSessionLocal() as session:
+        count_row = await session.execute(
+            _sql_text(f"SELECT COUNT(*) FROM compound_library WHERE {where}"), params
+        )
+        real_total = int(count_row.scalar() or 0)
+        if real_total == 0:
+            return 0, []
+
+        n_sample = max(1, int(math.sqrt(real_total)))
+        rows = await session.execute(
+            _sql_text(f"""
+                SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, tpsa
+                FROM compound_library
+                WHERE {where}
+                ORDER BY RANDOM()
+                LIMIT :n_sample
+            """), {**params, "n_sample": n_sample}
+        )
+        compounds = [
+            {
+                "compound_id": r.name or f"REAL_{r.id}",
+                "smiles": r.smiles,
+                "mw": float(r.mw) if r.mw is not None else 300.0,
+                "logp": float(r.logp) if r.logp is not None else 2.5,
+                "hbd": int(r.hbd) if r.hbd is not None else 0,
+                "hba": int(r.hba) if r.hba is not None else 0,
+                "rot_bonds": int(r.rotatable_bonds) if r.rotatable_bonds is not None else 0,
+                "tpsa": float(r.tpsa) if r.tpsa is not None else 60.0,
+            }
+            for r in rows
+        ]
+        return real_total, compounds
 
 _PHI = 1.6180339887498948482
 
@@ -238,9 +316,10 @@ class DiscoveryResult:
     stage_times_ms: Dict[str, float]
     total_time_ms: float
     breakthrough_note: str
+    data_source: str  # "real_compound_library" | "synthetic_demonstration"
 
 
-def run_discovery_pipeline(
+async def run_discovery_pipeline(
     target: str,
     n_compounds: int,
     qubits: int,
@@ -248,6 +327,8 @@ def run_discovery_pipeline(
     system_id: str,
     seed_smiles: Optional[str] = None,
     top_k: int = 10,
+    user_id: Optional[str] = None,
+    library_id: Optional[str] = None,
 ) -> DiscoveryResult:
     """
     Full Drug Discovery Pipeline — O(√M·D) total complexity.
@@ -261,6 +342,16 @@ def run_discovery_pipeline(
 
     The O(1) label applies to Stage 1 only (the amplitude oracle).
     Total pipeline is O(√M · D) — sub-linear in compound count M.
+
+    DATA SOURCE (audit fix, 2026-08-01 — see docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md):
+    When `user_id` is provided, Stage 2 samples √N REAL compounds from the
+    caller's uploaded compound_library table (api/routes/pharma_library.py) —
+    `n_compounds` is then OVERRIDDEN by the real COUNT(*), never a caller-chosen
+    fiction. Without `user_id`, Stage 2 falls back to _generate_compound_library(),
+    a closed-form synthetic demonstration of the same O(√M) math — n_compounds
+    in that path is a target library size that is never actually materialized
+    beyond its √N sample, and the result is honestly labeled data_source=
+    "synthetic_demonstration".
     """
     pipeline_id = f"PD_{uuid.uuid4().hex[:8].upper()}"
     stage_times: Dict[str, float] = {}
@@ -274,9 +365,23 @@ def run_discovery_pipeline(
 
     # ── Stage 2: Precognition sample √N ─────────────────────────────────────
     t0 = time.perf_counter()
-    n_sample = _precognition_sample(n_compounds, amp)
-    savings_pct = round((1 - n_sample / n_compounds) * 100, 2)
-    compounds = _generate_compound_library(n_sample, amp, seed_smiles)
+    data_source = "synthetic_demonstration"
+    if user_id:
+        real_total, real_compounds = await _fetch_real_library_sample(user_id, library_id)
+        if real_total > 0:
+            n_compounds = real_total          # honest: real count, not the request's guess
+            compounds = real_compounds
+            n_sample = len(real_compounds)
+            data_source = "real_compound_library"
+        else:
+            raise HTTPException(
+                404, "No compounds found in your compound_library — "
+                     "upload one via POST /pharma/library/upload first, "
+                     "or omit user_id/library_id for the synthetic demonstration mode.")
+    else:
+        n_sample = _precognition_sample(n_compounds, amp)
+        compounds = _generate_compound_library(n_sample, amp, seed_smiles)
+    savings_pct = round((1 - n_sample / n_compounds) * 100, 2) if n_compounds else 0.0
     stage_times["precognition_ms"] = round(
         (time.perf_counter() - t0) * 1000, 3)
 
@@ -372,15 +477,33 @@ def run_discovery_pipeline(
 
     total_ms = round((time.perf_counter() - t_total) * 1000, 3)
 
-    note = (
-        f"Screened {n_compounds:,} compounds in {total_ms:.1f}ms via O(√M·D) pipeline. "
-        f"O(1) oracle: {stage_times['amplitude_ms']:.3f}ms (1 amplitude call sets direction). "
-        f"Precognition sampled √M={n_sample:,} from {n_compounds:,} ({savings_pct:.1f}% pruned). "
-        f"Scored only {n_sample:,} compounds [O(√M·D)], not all {n_compounds:,} [O(M·D)]. "
-        f"Best: binding={lead_compounds[0]['binding_affinity_kcal_mol']} kcal/mol, "
-        f"ADMET={best_admet['overall']:.3f}. "
-        f"holomisha Ψ certainty={certainty:.4f}."
-    )
+    if data_source == "real_compound_library":
+        note = (
+            f"Targeted your real compound_library ({n_compounds:,} compounds you uploaded) "
+            f"in {total_ms:.1f}ms via O(√M·D) pipeline. "
+            f"O(1) oracle: {stage_times['amplitude_ms']:.3f}ms (1 amplitude call sets direction). "
+            f"Precognition randomly sampled √M={n_sample:,} of your {n_compounds:,} real compounds "
+            f"({savings_pct:.1f}% not scored this run). "
+            f"Scored {n_sample:,} real compounds [O(√M·D)], not all {n_compounds:,} [O(M·D)]. "
+            f"Best: binding={lead_compounds[0]['binding_affinity_kcal_mol']} kcal/mol, "
+            f"ADMET={best_admet['overall']:.3f}. "
+            f"holomisha Ψ certainty={certainty:.4f}."
+        )
+    else:
+        note = (
+            f"SYNTHETIC DEMONSTRATION (no user_id/library_id given — see "
+            f"docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md): targeted a "
+            f"{n_compounds:,}-compound chemical space; {n_compounds:,} real candidates "
+            f"were never generated or evaluated — only {n_sample:,} representative "
+            f"points were synthesized analytically and scored, in {total_ms:.1f}ms. "
+            f"O(1) oracle: {stage_times['amplitude_ms']:.3f}ms (1 amplitude call sets direction). "
+            f"Scored {n_sample:,} synthetic compounds [O(√M·D)] as a stand-in for {n_compounds:,} "
+            f"[O(M·D)]. To screen REAL compounds instead, upload via POST /pharma/library/upload "
+            f"and pass your library_id here. "
+            f"Best: binding={lead_compounds[0]['binding_affinity_kcal_mol']} kcal/mol, "
+            f"ADMET={best_admet['overall']:.3f}. "
+            f"holomisha Ψ certainty={certainty:.4f}."
+        )
 
     return DiscoveryResult(
         pipeline_id=pipeline_id,
@@ -398,6 +521,7 @@ def run_discovery_pipeline(
         stage_times_ms=stage_times,
         total_time_ms=total_ms,
         breakthrough_note=note,
+        data_source=data_source,
     )
 
 
@@ -407,7 +531,9 @@ class DiscoveryRequest(BaseModel):
     target: str = Field(..., min_length=2, max_length=128,
                         description="Drug target (e.g. EGFR, BCL-2, SARS-CoV-2 main protease)")
     n_compounds: int = Field(1_000_000, ge=100, le=100_000_000,
-                             description="Virtual library size")
+                             description="Synthetic demo library size — IGNORED when "
+                                         "use_real_library=True, where the real "
+                                         "COUNT(*) of your compound_library is used instead")
     qubits: int = Field(1023, ge=1, le=5_000_000_000)
     certify: bool = Field(
         True, description="Issue EU AI Act / FDA/EMA certificate")
@@ -415,24 +541,34 @@ class DiscoveryRequest(BaseModel):
     top_k: int = Field(10, ge=1, le=100,
                        description="Number of lead compounds to return")
     seed_smiles: Optional[str] = Field(
-        None, description="Optional seed scaffold SMILES")
+        None, description="Optional seed scaffold SMILES (synthetic mode only)")
+    use_real_library: bool = Field(
+        False, description="If True, sample √N from YOUR real compounds uploaded via "
+                            "POST /pharma/library/upload instead of synthesizing a "
+                            "demonstration library. Requires at least one uploaded compound.")
+    library_id: Optional[str] = Field(
+        None, description="Restrict to one uploaded library_id (optional, real-library mode only)")
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 @router.post("/pharma/discovery/screen", tags=["pharma_discovery"])
-async def virtual_screening(body: DiscoveryRequest) -> Dict[str, Any]:
+async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[str, Any]:
     """
     Virtual High-Throughput Screening — Drug Discovery Breakthrough.
 
-    **The claim:** 10,000,000 compounds screened in minutes on a consumer laptop.
-    **The math:** O(1) amplitude scores direction → Precognition samples √N
-                  → Score √N with Lipinski/Veber/binding → ADMET on top-K
-                  → EU AI Act cert automatically.
+    **Two modes:**
+    - `use_real_library=True` — samples √N from YOUR real uploaded compounds
+      (`POST /pharma/library/upload`). n_screened is the real COUNT(*), not a
+      caller-chosen number.
+    - `use_real_library=False` (default) — SYNTHETIC DEMONSTRATION of the same
+      O(√M) math on analytically-generated stand-in compounds. n_compounds here
+      is a target chemical-space size that is never actually materialized beyond
+      its √N sample — see docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md.
 
-    **Why this matters:**
-    Traditional HTS: robots, 18 months, $10M+ lab setup.
-    RealityForge:    mathematics, minutes, any laptop, certified.
+    **The math (both modes):** O(1) amplitude scores direction → Precognition
+    samples √N → Score √N with Lipinski/Veber/binding → ADMET on top-K →
+    EU AI Act cert automatically.
 
     **Scientific basis:**
     - Lipinski Rule of Five (oral bioavailability)
@@ -440,7 +576,8 @@ async def virtual_screening(body: DiscoveryRequest) -> Dict[str, Any]:
     - ADMET multi-dimensional Pareto scoring
     - Binding affinity proxy: amplitude × MW × logP scoring
     """
-    result = run_discovery_pipeline(
+    user_id = _get_user_id(request) if body.use_real_library else None
+    result = await run_discovery_pipeline(
         target=body.target,
         n_compounds=body.n_compounds,
         qubits=body.qubits,
@@ -448,12 +585,15 @@ async def virtual_screening(body: DiscoveryRequest) -> Dict[str, Any]:
         system_id=body.system_id,
         seed_smiles=body.seed_smiles,
         top_k=body.top_k,
+        user_id=user_id,
+        library_id=body.library_id,
     )
 
     return {
         "pipeline_id": result.pipeline_id,
         "target": result.target,
         "status": "CERTIFIED" if result.certificate else "VERIFIED",
+        "data_source": result.data_source,
         "n_screened": result.n_screened,
         "n_evaluated": result.n_precognition,
         "savings_pct": result.savings_pct,
@@ -470,14 +610,27 @@ async def virtual_screening(body: DiscoveryRequest) -> Dict[str, Any]:
 
 
 @router.post("/pharma/discovery/benchmark", tags=["pharma_discovery"])
-async def discovery_benchmark() -> Dict[str, Any]:
+async def discovery_benchmark(
+    request: Request,
+    use_real_library: bool = False,
+    library_id: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Benchmark: demonstrate 18 months → minutes claim.
     Shows O(1) amplitude is constant across all library sizes.
+
+    All sizes in `benchmark_results` are SYNTHETIC (see
+    docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md) — they demonstrate the
+    O(1)/O(√M) math at scales where no real compound data exists in this
+    deployment. Pass `use_real_library=true` (+ optional `library_id`) to add
+    a `real_library_comparison` entry alongside the synthetic sweep, run on
+    your actual uploaded compounds (POST /pharma/library/upload) — so the
+    same report shows both the theoretical scaling curve and one real,
+    honestly-labeled data point next to it.
     """
     results = []
     for n in [10_000, 100_000, 1_000_000, 10_000_000, 100_000_000]:
-        r = run_discovery_pipeline(
+        r = await run_discovery_pipeline(
             target="BENCHMARK-TARGET", n_compounds=n,
             qubits=1023, certify=False,
             system_id="benchmark", top_k=3,
@@ -490,6 +643,34 @@ async def discovery_benchmark() -> Dict[str, Any]:
             "total_ms": r.total_time_ms,
             "best_binding_kcal": r.best_compound["binding_affinity_kcal_mol"],
         })
+
+    real_library_comparison = None
+    if use_real_library:
+        user_id = _get_user_id(request)
+        try:
+            r_real = await run_discovery_pipeline(
+                target="BENCHMARK-TARGET", n_compounds=0, qubits=1023, certify=False,
+                system_id="benchmark", top_k=3,
+                user_id=user_id, library_id=library_id,
+            )
+            real_library_comparison = {
+                "data_source": r_real.data_source,
+                "library_size": r_real.n_screened,
+                "sqrt_n_evaluated": r_real.n_precognition,
+                "savings_pct": r_real.savings_pct,
+                "amplitude_ms": r_real.stage_times_ms.get("amplitude_ms", 0),
+                "total_ms": r_real.total_time_ms,
+                "best_binding_kcal": r_real.best_compound["binding_affinity_kcal_mol"],
+                "best_compound_id": r_real.best_compound.get("compound_id"),
+                "note": (
+                    "Same O(√M) pipeline as benchmark_results above, run on your REAL "
+                    "uploaded compounds instead of synthesized stand-ins — compare "
+                    "amplitude_ms directly against the synthetic rows: it should be "
+                    "just as constant, since the oracle step doesn't depend on data source."
+                ),
+            }
+        except HTTPException as e:
+            real_library_comparison = {"error": e.detail}
 
     scan_times = [r["amplitude_ms"] for r in results]
     ratio = round(scan_times[-1] / max(scan_times[0], 0.001), 2)
@@ -507,6 +688,7 @@ async def discovery_benchmark() -> Dict[str, Any]:
 
     return {
         "benchmark_results": results,
+        "real_library_comparison": real_library_comparison,
         "o1_proof": {
             "amplitude_scan_10k": f"{scan_times[0]:.3f} ms",
             "amplitude_scan_100M": f"{scan_times[-1]:.3f} ms",

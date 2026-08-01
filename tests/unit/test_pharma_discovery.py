@@ -72,59 +72,110 @@ class TestPrecognition:
 
 
 class TestPipeline:
-    def test_basic_run(self):
-        r = run_discovery_pipeline("EGFR", 10_000, 512, False, "test", top_k=5)
+    """run_discovery_pipeline() is async (2026-08-01: real-library mode added,
+    see docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md) — every direct call
+    must be awaited. All calls below omit user_id, so they exercise the
+    synthetic_demonstration path (unchanged behavior, regression-safe)."""
+
+    async def test_basic_run(self):
+        r = await run_discovery_pipeline("EGFR", 10_000, 512, False, "test", top_k=5)
         assert r.pipeline_id.startswith("PD_")
         assert r.n_screened == 10_000
         assert r.n_precognition == 100   # √10000
         assert r.savings_pct == pytest.approx(99.0, abs=0.1)
+        assert r.data_source == "synthetic_demonstration"
 
-    def test_certainty_high(self):
-        r = run_discovery_pipeline("BCL-2", 1_000, 512, False, "test")
+    async def test_certainty_high(self):
+        r = await run_discovery_pipeline("BCL-2", 1_000, 512, False, "test")
         assert r.holomisha_certainty >= 0.999
 
-    def test_lead_compounds_returned(self):
-        r = run_discovery_pipeline("KRAS", 1_000, 512, False, "test", top_k=5)
+    async def test_lead_compounds_returned(self):
+        r = await run_discovery_pipeline("KRAS", 1_000, 512, False, "test", top_k=5)
         assert len(r.lead_compounds) == 5
         assert all("admet" in c for c in r.lead_compounds)
         assert all("binding_affinity_kcal_mol" in c for c in r.lead_compounds)
 
-    def test_leads_sorted_by_score(self):
-        r = run_discovery_pipeline("CDK4", 1_000, 512, False, "test", top_k=5)
+    async def test_leads_sorted_by_score(self):
+        r = await run_discovery_pipeline("CDK4", 1_000, 512, False, "test", top_k=5)
         scores = [c["score"] for c in r.lead_compounds]
         assert scores == sorted(scores, reverse=True)
 
-    def test_binding_negative_kcal(self):
-        r = run_discovery_pipeline("HIV", 1_000, 512, False, "test")
+    async def test_binding_negative_kcal(self):
+        r = await run_discovery_pipeline("HIV", 1_000, 512, False, "test")
         assert r.best_compound["binding_affinity_kcal_mol"] < 0
 
-    def test_with_certification(self):
-        r = run_discovery_pipeline("EGFR", 1_000, 512, True, "pharma-sys")
+    async def test_with_certification(self):
+        r = await run_discovery_pipeline("EGFR", 1_000, 512, True, "pharma-sys")
         assert r.certificate is not None
         assert "EU_AI_ACT_2026_ART_9" in r.certificate["compliance_standards"]
 
-    def test_o1_amplitude_under_1ms(self):
-        r = run_discovery_pipeline("TB", 10_000_000, 1023, False, "bench")
+    async def test_o1_amplitude_under_1ms(self):
+        r = await run_discovery_pipeline("TB", 10_000_000, 1023, False, "bench")
         assert r.stage_times_ms["amplitude_ms"] < 1.0
 
-    def test_1m_compounds_under_200ms(self):
-        r = run_discovery_pipeline("SARS", 1_000_000, 1023, False, "bench")
+    async def test_1m_compounds_under_200ms(self):
+        r = await run_discovery_pipeline("SARS", 1_000_000, 1023, False, "bench")
         assert r.total_time_ms < 200.0
 
-    def test_precision_proof_decimal(self):
-        r = run_discovery_pipeline("target", 1_000, 512, False, "test")
+    async def test_precision_proof_decimal(self):
+        r = await run_discovery_pipeline("target", 1_000, 512, False, "test")
         assert r.precision_proof["deterministic"] is True
         assert len(r.precision_proof["proof_hash"]) == 64
 
-    def test_savings_grow_with_n(self):
-        r1 = run_discovery_pipeline("t", 1_000, 512, False, "t")
-        r2 = run_discovery_pipeline("t", 10_000_000, 512, False, "t")
+    async def test_savings_grow_with_n(self):
+        r1 = await run_discovery_pipeline("t", 1_000, 512, False, "t")
+        r2 = await run_discovery_pipeline("t", 10_000_000, 512, False, "t")
         assert r2.savings_pct > r1.savings_pct
 
-    def test_all_oncology_targets(self):
+    async def test_all_oncology_targets(self):
         for target in ["EGFR", "BCL-2", "KRAS_G12C", "CDK4"]:
-            r = run_discovery_pipeline(target, 1_000, 512, False, "test")
+            r = await run_discovery_pipeline(target, 1_000, 512, False, "test")
             assert r.best_compound is not None
+
+
+class TestRealLibraryMode:
+    """use_real_library=True path (2026-08-01 fix) — samples from a REAL
+    compound_library row set instead of synthesizing placeholder compounds."""
+
+    @pytest.fixture(autouse=True)
+    async def _seed_real_library(self):
+        """Seed a small real library for user 'pytest-user' via the actual
+        DB-backed insert path (async fixture — pytest-asyncio mode=auto)."""
+        from api.db.database import AsyncSessionLocal
+        from sqlalchemy import text as sql_text
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM compound_library WHERE user_id = 'pytest-user'"))
+            for i in range(20):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      ('pytest-user', 'test-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
+                """), {"name": f"REAL_CPD_{i}", "mw": 300.0 + i})
+            await session.commit()
+
+    async def test_real_library_uses_actual_count(self):
+        r = await run_discovery_pipeline(
+            "EGFR", 999_999_999, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert r.data_source == "real_compound_library"
+        assert r.n_screened == 20          # real COUNT(*), NOT the requested 999,999,999
+        assert r.n_precognition == 4       # floor(sqrt(20)) == 4
+        assert "your real compound_library" in r.breakthrough_note.lower() \
+            or "real" in r.breakthrough_note.lower()
+
+    async def test_no_library_raises_404(self):
+        from fastapi import HTTPException
+        with pytest.raises(HTTPException) as exc_info:
+            await run_discovery_pipeline(
+                "EGFR", 1000, 512, False, "test",
+                user_id="nobody-has-uploaded-anything",
+            )
+        assert exc_info.value.status_code == 404
 
 
 class TestEndpoints:
