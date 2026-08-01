@@ -868,6 +868,40 @@ class TestVQE:
         assert body["molecule"] == "C6H12O6"
         assert body["ground_state_energy_hartree"] < 0
 
+    def test_vqe_gradient_descent_trace_present_and_real(self, client):
+        """iterations_to_converge must come from a real gradient-descent loop
+        (core/gradient_branchless.py), not a fabricated formula — verify the
+        trace is internally consistent (2*final_epsilon*theta -> near zero)."""
+        r = client.post("/api/v1/pharma/vqe", json={"molecule": "H2"})
+        assert r.status_code == 200
+        body = r.json()
+        trace = body["gradient_descent_trace"]
+        assert trace is not None
+        assert trace["theta"] > 0
+        assert trace["gradient_source"] == "core.gradient_branchless.compute_gradient_branchless"
+        # If converged, the final angle must actually be near zero -- not just claimed.
+        if body["converged"]:
+            final_angle = abs(2.0 * trace["final_epsilon"] * trace["theta"])
+            assert final_angle < 1e-3
+
+    def test_vqe_gradient_descent_consistent_across_molecules(self, client):
+        """Different molecules (different qubit counts) must produce different
+        theta/k_raw in the trace -- proof it's computed per-request, not cached."""
+        r1 = client.post("/api/v1/pharma/vqe", json={"molecule": "H2"})
+        r2 = client.post("/api/v1/pharma/vqe", json={"molecule": "H2O"})
+        t1 = r1.json()["gradient_descent_trace"]["theta"]
+        t2 = r2.json()["gradient_descent_trace"]["theta"]
+        assert t1 != t2
+
+    def test_vqe_iterations_never_exceed_budget(self, client):
+        """Real loop must respect max_iterations even when it fails to converge."""
+        r = client.post("/api/v1/pharma/vqe", json={
+            "molecule": "H2", "max_iterations": 3,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["iterations_to_converge"] <= 3
+
     def test_vqe_precision_proof(self, client):
         """Response should include precision_proof"""
         r = client.post("/api/v1/pharma/vqe", json={

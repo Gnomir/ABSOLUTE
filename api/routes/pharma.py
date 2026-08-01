@@ -59,6 +59,8 @@ from core.compound_anomaly_sentinel import detect_anomalies as _detect_anomalies
 from core.pareto_hit_selector import pareto_front as _pareto_front
 from core.budget_hit_selector import select_budget_subset as _select_budget_subset
 from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
+from core.utils.grover_math import compute_grover_theta, compute_k_raw
+from core.gradient_branchless import compute_gradient_branchless
 from config.constants import PHARMA_CONSTANTS
 
 # Backward-compatible alias (pharma historically used _dom instead of _dominant)
@@ -926,6 +928,7 @@ class VQEResponse(BaseModel):
     computation_time_ms: float
     precision_proof: Optional[Dict] = None
     entanglement_analysis: Optional[Dict] = None
+    gradient_descent_trace: Optional[Dict] = None
     regulatory: Optional[Dict] = None
 
 
@@ -1001,14 +1004,49 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     # VQE energy: amplitude-refined ground state
     energy_hartree = round(ref_e * bf * (0.95 + amp * 0.05), 8)
     energy_ev = round(energy_hartree * 27.2114, 6)   # 1 Hartree = 27.2114 eV
-
-    # Convergence simulation
     error = abs(energy_hartree - ref_e * bf)
-    converged = error < body.convergence_threshold * 1000  # scaled threshold
-    iters = min(
-        body.max_iterations,
-        max(5, int(20 * (1.0 - amp) * 10))
-    )
+
+    # Real iterative gradient descent (not a fabricated iteration-count formula):
+    # walks a scalar "circuit parameter" epsilon toward the analytically-known
+    # optimum epsilon=0 using the actual tested gradient dP_fail/d_epsilon =
+    # 2*theta*sin(4*epsilon*theta) (core/gradient_branchless.py, Paper: Riemann
+    # Sphere / Branchless Gradient). The starting displacement is expressed as
+    # a fixed ANGLE (phi = 2*epsilon*theta), not a fixed epsilon, so behaviour
+    # is consistent across qubit scales where theta itself varies by orders of
+    # magnitude. d(epsilon)/d(omega) — the classical electronic-integral term
+    # this system does NOT compute (see docstring above) — is exactly 1.0 here
+    # since epsilon IS the optimized parameter directly, not a proxy for it.
+    theta = compute_grover_theta(qubits)
+    iters = 0
+    converged = False
+    gd_trace: Optional[Dict] = None
+    if theta is not None and theta > 0:
+        k_raw = compute_k_raw(theta)
+        phi_start = 0.4 + (1.0 - amp) * 0.3   # data-dependent, deterministic start
+        eps = phi_start / (2.0 * theta)
+        lr = 0.5 / (8.0 * theta * theta)      # damped-Newton step for the linearized regime
+        angle_tol = max(body.convergence_threshold, 1e-8)
+        for iters in range(1, body.max_iterations + 1):
+            grad = compute_gradient_branchless(eps, theta)
+            eps -= lr * grad
+            if abs(2.0 * eps * theta) < angle_tol:
+                converged = True
+                break
+        gd_trace = {
+            "theta": theta,  # full precision -- can be ~1e-300 for large qubit counts
+            "k_raw_optimal_iterations": round(k_raw, 4),
+            "initial_phase_angle_rad": round(phi_start, 6),
+            "final_epsilon": eps,
+            "gradient_source": "core.gradient_branchless.compute_gradient_branchless",
+            "note": "Simulates the classical VQE optimizer loop on A.B.S.O.L.U.T.E.'s "
+                    "own O(1) analytical gradient. Does NOT include the classical "
+                    "electronic-integral term d(epsilon)/d(omega) (O(M^4), requires "
+                    "external quantum-chemistry packages) — see endpoint docstring.",
+        }
+    else:
+        # Certainty regime (qubits > Mantissa Horizon): P -> 1.0 analytically,
+        # epsilon-based descent is moot — no fabricated iteration count either.
+        converged = True
 
     elapsed_ms = (time.perf_counter() - t0) * 1000
     logger.info(f"VQE: {mol}, E={energy_hartree:.4f} Ha, engine={eng}")
@@ -1040,6 +1078,7 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
         precision_proof=_precision_proof(
             energy_hartree, f"vqe_ground_state_{mol}"),
         entanglement_analysis=entanglement_analysis,
+        gradient_descent_trace=gd_trace,
         regulatory=_reg_meta("pharma_vqe"),
     )
 
