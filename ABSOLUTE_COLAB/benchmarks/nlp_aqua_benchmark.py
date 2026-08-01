@@ -325,6 +325,28 @@ def train_epoch(model: nn.Module, loader: DataLoader, optimizer: torch.optim.Opt
         total_loss += loss.item()
     return total_loss / max(len(loader), 1)
 
+
+@torch.no_grad()
+def evaluate_epoch(model: nn.Module, loader: DataLoader, device: str) -> float:
+    """Held-out validation loss -- no gradient, no dropout (model.eval()).
+
+    Added because the 90/10 train/val split was already being computed
+    (run_benchmark's train_size) but the val 10% was never actually loaded
+    or evaluated -- every epoch printed only training loss, so a plateau or
+    a sudden drop (e.g. a tau-collapse phase transition) couldn't be told
+    apart from overfitting without this.
+    """
+    model.eval()
+    total_loss = 0.0
+    for x, y in loader:
+        x, y = x.to(device), y.to(device)
+        logits = model(x)
+        loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
+        total_loss += loss.item()
+    model.train()
+    return total_loss / max(len(loader), 1)
+
+
 @torch.no_grad()
 def generate_sample(model: nn.Module, tokenizer: "CharTokenizer", device: str,
                      prompt: str = "ROMEO:", max_new_tokens: int = 200,
@@ -386,9 +408,12 @@ def run_benchmark(args: argparse.Namespace):
     data_tensor = torch.tensor(tokenizer.encode(text), dtype=torch.long)
     train_size = int(0.9 * len(data_tensor))
     train_data = data_tensor[:train_size]
-    
+    val_data = data_tensor[train_size:]   # was computed but never used -- now it is
+
     dataset = TextChunkDataset(train_data, args.max_len)
     loader = DataLoader(dataset, batch_size=args.batch, shuffle=True)
+    val_dataset = TextChunkDataset(val_data, args.max_len)
+    val_loader = DataLoader(val_dataset, batch_size=args.batch, shuffle=False)
     
     print(f"\nDevice: {args.device} | Epochs: {args.epochs}")
     print(f"Model config: d={args.d_model}, h={args.n_heads}, n_qubits={args.n_qubits}")
@@ -410,6 +435,10 @@ def run_benchmark(args: argparse.Namespace):
         print(f"Params: {params:,}")
 
         optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+        scheduler = (
+            torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+            if args.lr_schedule else None
+        )
 
         history: List[Dict] = []
         growth_log: List[Dict] = []
@@ -426,6 +455,9 @@ def run_benchmark(args: argparse.Namespace):
                 last_growth_epoch = [ckpt["last_growth_epoch"]]
                 print(f"  [RESUME] loaded checkpoint at epoch {ckpt['epoch']}, "
                       f"continuing from epoch {epoch_start}")
+                if scheduler is not None:
+                    for _ in range(ckpt["epoch"]):
+                        scheduler.step()
             elif args.generate_only:
                 print(f"  [GENERATE-ONLY] no checkpoint found for {name} — nothing to sample, skipping")
                 continue
@@ -447,6 +479,11 @@ def run_benchmark(args: argparse.Namespace):
             # decrement pull countdowns
             pending = {idx: (target, remaining - 1) for idx, (target, remaining) in pending.items()
                        if remaining - 1 > 0}
+            if scheduler is not None:
+                scheduler.step()
+
+            val_loss = evaluate_epoch(model, val_loader, args.device)
+            val_ppl = math.exp(val_loss) if val_loss < 20 else float('inf')
 
             ppl = math.exp(loss) if loss < 20 else float('inf')
             loss_history.append(loss)
@@ -468,9 +505,13 @@ def run_benchmark(args: argparse.Namespace):
                 if stats:
                     tau_str = f" | [{'; '.join(stats)}]"
             elapsed_ep = time.time() - ep_start
-            print(f"  Epoch {ep:>2}/{args.epochs} | Loss: {loss:.4f} | PPL: {ppl:.2f} | Time: {elapsed_ep:.1f}s{tau_str}")
+            lr_now = optimizer.param_groups[0]["lr"]
+            print(f"  Epoch {ep:>2}/{args.epochs} | Loss: {loss:.4f} | PPL: {ppl:.2f} | "
+                  f"Val Loss: {val_loss:.4f} | Val PPL: {val_ppl:.2f} | LR: {lr_now:.2e} | "
+                  f"Time: {elapsed_ep:.1f}s{tau_str}")
 
-            history.append({"epoch": ep, "loss": loss, "ppl": ppl, "time_s": elapsed_ep})
+            history.append({"epoch": ep, "loss": loss, "ppl": ppl, "val_loss": val_loss,
+                             "val_ppl": val_ppl, "lr": lr_now, "time_s": elapsed_ep})
             _save_checkpoint(name, model, optimizer, ep, history, pending, last_growth_epoch[0])
             _save_history_json(name, history, growth_log)
 
@@ -493,6 +534,11 @@ if __name__ == "__main__":
     p.add_argument("--max-len", type=int, default=128)
     p.add_argument("--batch", type=int, default=64)
     p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--lr-schedule", action="store_true", default=True,
+                    help="Cosine-anneal LR over --epochs. Default on: the "
+                         "previous run showed loss improvement flattening "
+                         "hard after epoch ~30 with a fixed LR.")
+    p.add_argument("--no-lr-schedule", dest="lr_schedule", action="store_false")
     p.add_argument("--n-qubits", type=int, default=32)
     p.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--fast", action="store_true")
