@@ -335,7 +335,7 @@ export class PharmaModule {
    *   includePains: true,
    *   referenceCompound: { name: "Celecoxib", ic50_nm: 40.0, binding_energy_kcal: -10.5 }
    * });
-   * console.log(`Found ${result.hits_count} hits`);
+   * console.log(`Found ${result.hits.length} hits (${result.hit_rate_pct}% hit rate)`);
    * if (result.hits.length > 0) {
    *   const best = result.hits.reduce((a, b) =>
    *     a.binding_energy_kcal_mol < b.binding_energy_kcal_mol ? a : b
@@ -382,9 +382,10 @@ export class PharmaModule {
   /**
    * Predict ADMET profile with categorical risk panels for multiple compounds.
    *
-   * Returns Absorption, Distribution, Metabolism, Excretion, Toxicity panels
-   * with HIGH/MEDIUM/LOW risk levels, overall verdict (GOOD/FAIR/POOR),
-   * and actionable improvement suggestions.
+   * Returns Absorption (Caco-2, BCS, bioavailability), Distribution (BBB, PPB, Vd),
+   * Metabolism (CYP3A4, half-life), Excretion (route), and Toxicity (hERG, AMES,
+   * hepatotoxicity) per compound, with HIGH/MEDIUM/LOW risk levels, an overall
+   * verdict (PROMISING/BORDERLINE/POOR), and actionable improvement suggestions.
    *
    * @example
    * ```ts
@@ -400,7 +401,7 @@ export class PharmaModule {
    *   acc[r.verdict] = (acc[r.verdict] || 0) + 1;
    *   return acc;
    * }, {} as Record<string, number>);
-   * console.log(verdicts); // { GOOD: 1, FAIR: 1, POOR: 0 }
+   * console.log(verdicts); // { PROMISING: 1, BORDERLINE: 1, POOR: 0 }
    * ```
    */
   admet(options: {

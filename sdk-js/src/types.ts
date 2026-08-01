@@ -200,40 +200,61 @@ export interface PharmaReferenceComparison {
 }
 
 export interface PharmaScreenResult {
-  target_protein: string;
-  total_compounds: number;
-  hits_count: number;
-  binding_threshold_kcal: number;
+  status: string;
+  quantum_engine: string;
+  compounds_screened: number;
+  qubits_used: number;
   hits: PharmaHit[];
-  reference_comparison: PharmaReferenceComparison | null;
-  engine: string;
-  execution_time_ms: number;
+  hit_rate_pct: number;
+  best_binding_energy: number;
+  best_ic50_nm: number;
+  best_pic50: number;
+  potent_hits_count: number;
+  pains_flagged_count: number;
+  reference_compound_name: string | null;
+  avg_screening_time_us: number;
+  computation_time_ms: number;
+  precision_proof: Record<string, unknown> | null;
+  entanglement_analysis: Record<string, unknown> | null;
+  regulatory: Record<string, unknown> | null;
   [key: string]: unknown;
 }
 
-export interface PharmaADMETPanel {
-  absorption: { metric: string; risk: string; value: string }[];
-  distribution: { metric: string; risk: string; value: string }[];
-  metabolism: { metric: string; risk: string; value: string }[];
-  excretion: { metric: string; risk: string; value: string }[];
-  toxicity: { metric: string; risk: string; value: string }[];
+export interface PharmaADMETEntry {
+  id: string;
+  // Absorption
+  caco2_class: 'HIGH' | 'MEDIUM' | 'LOW';
+  estimated_bioavailability_pct: number;
+  bcs_class: 'I' | 'II' | 'III' | 'IV';
+  // Distribution
+  bbb_class: 'CNS+' | 'CNS-';
+  plasma_protein_binding_pct: number;
+  vd_l_kg: number;
+  // Metabolism
+  cyp3a4_risk: 'HIGH' | 'MEDIUM' | 'LOW';
+  metabolic_stability: 'HIGH' | 'MEDIUM' | 'LOW';
+  estimated_half_life_h: number;
+  // Excretion
+  excretion_route: 'RENAL' | 'HEPATIC' | 'MIXED';
+  // Toxicity
+  herg_risk: 'HIGH' | 'MEDIUM' | 'LOW';
+  ames_mutagenicity_risk: 'HIGH' | 'MEDIUM' | 'LOW';
+  hepatotoxicity_risk: 'HIGH' | 'MEDIUM' | 'LOW';
+  // Overall
+  overall_drug_likeness: number;
+  verdict: 'PROMISING' | 'BORDERLINE' | 'POOR';
+  improvement_suggestions: string[];
   [key: string]: unknown;
 }
 
 export interface PharmaADMETResult {
+  status: string;
+  quantum_engine: string;
   compounds_analyzed: number;
-  results: {
-    id: string;
-    absorption: PharmaADMETPanel['absorption'];
-    distribution: PharmaADMETPanel['distribution'];
-    metabolism: PharmaADMETPanel['metabolism'];
-    excretion: PharmaADMETPanel['excretion'];
-    toxicity: PharmaADMETPanel['toxicity'];
-    verdict: 'GOOD' | 'FAIR' | 'POOR';
-    suggestions: string[];
-  }[];
-  engine: string;
-  execution_time_ms: number;
+  qubits_used: number;
+  results: PharmaADMETEntry[];
+  computation_time_ms: number;
+  regulatory: Record<string, unknown> | null;
   [key: string]: unknown;
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "absolute-sdk",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Official JavaScript/TypeScript SDK for A.B.S.O.L.U.T.E. Quantum Engine v3.0 — O(1) Amplitude Amplification, 18 Industrial Modules",
   "author": "Mironov Mykhailo Viktorovych <obukhivua@gmail.com>",
   "license": "UNLICENSED",
@@ -27,6 +27,7 @@
   "scripts": {
     "build":   "tsup src/index.ts --format cjs,esm --dts --clean",
     "test":    "npx --no-install jest",
+    "test:live": "npx --no-install jest --testPathIgnorePatterns=/node_modules/ --testPathPattern=tests/live",
     "lint":    "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
@@ -42,6 +43,7 @@
     "preset":             "ts-jest",
     "testEnvironment":    "node",
     "testMatch":          ["**/tests/**/*.test.ts"],
+    "testPathIgnorePatterns": ["<rootDir>/tests/live/"],
     "moduleNameMapper":   { "^(\\.{1,2}/.*)\\.js$": "$1" }
   },
   "engines": {

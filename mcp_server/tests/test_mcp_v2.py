@@ -7,6 +7,7 @@ All network calls are mocked — no live AQOE server or PubChem required.
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import sys
 import types as py_types
@@ -19,11 +20,39 @@ import pytest
 MCP_DIR = "D:/A.B.S.O.L.U.T.E/mcp_server"
 sys.path.insert(0, MCP_DIR)
 
+# `import server` (bare) collides with holomisha/server/__init__.py, which is
+# ALSO importable as bare `server` — whichever loads first wins the
+# sys.modules['server'] cache slot for the rest of the pytest process. If
+# anything that imports holomisha (e.g. api.gateway.create_app(), used by
+# tests/unit/test_pharma.py and others) runs before this file in the same
+# pytest invocation, every `import server` below silently returns the WRONG
+# module (holomisha's), and every test here fails with AttributeError.
+# Fixed 2026-08-01 by loading mcp_server/server.py under a private
+# sys.modules key that can never collide with the real package name.
+_MCP_SERVER_PATH = f"{MCP_DIR}/server.py"
+
+
+def _load_mcp_server():
+    """Load mcp_server/server.py under a private key, immune to sys.modules
+    pollution from holomisha's own `server` package. Cached after first call."""
+    if "_mcp_server_under_test" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("_mcp_server_under_test", _MCP_SERVER_PATH)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["_mcp_server_under_test"] = module
+        spec.loader.exec_module(module)
+    return sys.modules["_mcp_server_under_test"]
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def run(coro):
-    return asyncio.get_event_loop().run_until_complete(coro)
+    """asyncio.run() (not get_event_loop().run_until_complete()) — the latter
+    depends on an ambient event loop that pytest-asyncio's function-scoped
+    loops can leave closed/absent when async test modules (e.g.
+    tests/unit/test_pharma_discovery.py, converted to async 2026-08-01) run
+    earlier in the same pytest process. asyncio.run() always creates and
+    cleanly tears down its own fresh loop, immune to that ordering."""
+    return asyncio.run(coro)
 
 
 _COMPOUND = {
@@ -39,10 +68,10 @@ _SCREEN_RESULT = {
         {
             "id": "cpd_0",
             "smiles": "CC(=O)Oc1ccccc1C(=O)O",
-            "binding_energy_kcal": -9.2,
+            "binding_energy_kcal_mol": -9.2,
             "probability": 0.93,
             "qed_score": 0.81,
-            "lipinski_violations": 0,
+            "lipinski_compliant": True,
             "drug_potency_class": "high",
             "herg_risk": "low",
             "cyp3a4_risk": "medium",
@@ -58,7 +87,7 @@ _SCREEN_RESULT = {
 
 class TestNewToolsInList:
     def setup_method(self):
-        import server
+        server = _load_mcp_server()
         self.tool_names = [t.name for t in run(server.list_tools())]
 
     def test_structure_search_listed(self):
@@ -235,7 +264,7 @@ class TestSearchByInchikey:
 
 class TestStructureSearchDispatch:
     def _dispatch(self, args):
-        import server
+        server = _load_mcp_server()
         compounds = [{"cid": 2244, "name": "aspirin", "smiles": "CC(=O)O", "formula": "C2H4O2", "mw": 60.0}]
         with patch.object(server.pubchem, "substructure_search", new=AsyncMock(return_value=compounds)):
             return run(server._dispatch("structure_search", args))
@@ -265,7 +294,7 @@ class TestStructureSearchDispatch:
         assert "PubChem" in r.get("source", "")
 
     def test_default_search_type_substructure(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_sub(smiles, search_type="substructure", limit=20):
             calls.append(search_type)
@@ -279,7 +308,7 @@ class TestStructureSearchDispatch:
 
 class TestAdmetBatchDispatch:
     def _dispatch(self, args, screen_result=None):
-        import server
+        server = _load_mcp_server()
         if screen_result is None:
             screen_result = _SCREEN_RESULT
         with patch.object(server.api, "post", new=AsyncMock(return_value=screen_result)):
@@ -304,28 +333,34 @@ class TestAdmetBatchDispatch:
             assert "qed_score" in profiles[0] or "probability" in profiles[0]
 
     def test_sort_by_binding(self):
+        # binding_energy_kcal_mol is the real /pharma/screen(-smiles) hit field
+        # (2026-08-01 fix — the old fixture used a field name, `binding_energy_kcal`,
+        # that has never existed in the real response).
         multi_result = {
             "hits": [
-                {"smiles": "CC", "binding_energy_kcal": -7.0, "qed_score": 0.5},
-                {"smiles": "CCC", "binding_energy_kcal": -9.0, "qed_score": 0.8},
+                {"smiles": "CC", "binding_energy_kcal_mol": -7.0, "qed_score": 0.5},
+                {"smiles": "CCC", "binding_energy_kcal_mol": -9.0, "qed_score": 0.8},
             ]
         }
         r = self._dispatch({"smiles_list": ["CC", "CCC"], "sort_by": "binding"}, multi_result)
         profiles = r.get("admet_profiles", [])
         if len(profiles) >= 2:
-            assert profiles[0]["binding_energy_kcal"] <= profiles[1]["binding_energy_kcal"]
+            assert profiles[0]["binding_energy_kcal_mol"] <= profiles[1]["binding_energy_kcal_mol"]
 
     def test_empty_smiles_list_raises(self):
-        import server
+        server = _load_mcp_server()
         with patch.object(server.api, "post", new=AsyncMock(return_value={"hits": []})):
             with pytest.raises(ValueError):
                 run(server._dispatch("admet_batch", {"smiles_list": []}))
 
     def test_filter_drug_like_param(self):
+        # lipinski_compliant (bool) is the real hit field — 2026-08-01 fix — the
+        # old fixture used `lipinski_violations`, which has never existed in the
+        # real response, so the old filter was a silent no-op.
         multi_result = {
             "hits": [
-                {"smiles": "CC", "qed_score": 0.8, "lipinski_violations": 0},
-                {"smiles": "bad", "qed_score": 0.1, "lipinski_violations": 3},
+                {"smiles": "CC", "qed_score": 0.8, "lipinski_compliant": True},
+                {"smiles": "bad", "qed_score": 0.1, "lipinski_compliant": False},
             ]
         }
         r = self._dispatch(
@@ -333,8 +368,8 @@ class TestAdmetBatchDispatch:
             multi_result,
         )
         profiles = r.get("admet_profiles", [])
-        for p in profiles:
-            assert (p.get("lipinski_violations") or 0) <= 1
+        assert len(profiles) == 1
+        assert profiles[0]["lipinski_compliant"] is True
 
     def test_sort_by_echoed(self):
         r = self._dispatch({"smiles_list": ["CC"], "sort_by": "lipinski"})
@@ -345,7 +380,7 @@ class TestAdmetBatchDispatch:
 
 class TestSimilarityScreenDispatch:
     def _dispatch(self, args, similar=None, screen=None):
-        import server
+        server = _load_mcp_server()
         if similar is None:
             similar = ["CC(=O)Oc1ccccc1C(=O)O", "CC(=O)Oc1ccccc1"]
         if screen is None:
@@ -391,7 +426,7 @@ class TestSimilarityScreenDispatch:
             assert hit.get("source") == "pubchem_similarity"
 
     def test_threshold_passed_to_pubchem(self):
-        import server
+        server = _load_mcp_server()
         calls = {}
         async def _mock_get_similar(smiles, threshold=85, limit=20):
             calls["threshold"] = threshold
@@ -411,7 +446,7 @@ _MISSING = object()   # sentinel: "not found" case for registry_lookup tests
 
 class TestRegistryLookupDispatch:
     def _dispatch(self, args, pubchem_result=_MISSING):
-        import server
+        server = _load_mcp_server()
         # _MISSING → use default compound; None → simulate "not found"
         effective = _COMPOUND if pubchem_result is _MISSING else pubchem_result
 
@@ -451,7 +486,7 @@ class TestRegistryLookupDispatch:
         assert r.get("identifier_type") == "inchikey"
 
     def test_cas_uses_name_lookup(self):
-        import server
+        server = _load_mcp_server()
         calls = {}
         async def _mock_by_name(q, limit=1):
             calls["query"] = q
@@ -473,7 +508,7 @@ class TestRegistryLookupDispatch:
 
 class TestAqoeComputeDispatch:
     def _dispatch(self, args, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {"amplitude": 0.998, "engine": "rust_native", "computation_ms": 0}
         with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
             return run(server._dispatch("aqoe_compute", args))
@@ -491,7 +526,7 @@ class TestAqoeComputeDispatch:
         assert r.get("engine") == "rust_native"
 
     def test_default_targets_used(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -501,7 +536,7 @@ class TestAqoeComputeDispatch:
         assert calls[0]["qubit_count"] == 100
 
     def test_custom_targets_forwarded(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -515,7 +550,7 @@ class TestAqoeComputeDispatch:
 
 class TestPharmaScreenDispatch:
     def _dispatch(self, args, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {"hits": [{"id": "cpd_0", "smiles": "CC", "binding_energy_kcal": -9.0}]}
         with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
             return run(server._dispatch("pharma_screen", args))
@@ -536,7 +571,7 @@ class TestPharmaScreenDispatch:
             assert "qed_score" in hits[0]
 
     def test_default_protein_ace2(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -550,7 +585,7 @@ class TestPharmaScreenDispatch:
 
 class TestVqeCalculateDispatch:
     def _dispatch(self, args, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {"result": {"energy": -74.9, "converged": True}}
         with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
             return run(server._dispatch("vqe_calculate", args))
@@ -564,7 +599,7 @@ class TestVqeCalculateDispatch:
         assert "energy" in r
 
     def test_vqe_compute_operation(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -575,7 +610,7 @@ class TestVqeCalculateDispatch:
         assert calls[0]["molecule"] == "H2"
 
     def test_reaction_kinetics_operation(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -589,7 +624,7 @@ class TestVqeCalculateDispatch:
 
 class TestPubchemSearchDispatch:
     def _dispatch(self, args, molecules=None):
-        import server
+        server = _load_mcp_server()
         mols = molecules if molecules is not None else [_COMPOUND]
         with patch.object(server.pubchem, "search_by_name", new=AsyncMock(return_value=mols)):
             return run(server._dispatch("pubchem_search", args))
@@ -619,7 +654,7 @@ class TestPubchemSearchDispatch:
 
 class TestPubchemSimilarDispatch:
     def _dispatch(self, args, similar=None):
-        import server
+        server = _load_mcp_server()
         sim = similar if similar is not None else ["CC(=O)Oc1ccccc1C(=O)O"]
         with patch.object(server.pubchem, "get_similar", new=AsyncMock(return_value=sim)):
             return run(server._dispatch("pubchem_similar", args))
@@ -645,7 +680,7 @@ class TestPubchemSimilarDispatch:
 
 class TestOptimizeLogisticsDispatch:
     def _dispatch(self, args, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {"route": ["A", "B", "C"], "total_distance_km": 120.0}
         with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
             return run(server._dispatch("optimize_logistics", args))
@@ -655,7 +690,7 @@ class TestOptimizeLogisticsDispatch:
         assert isinstance(r, dict)
 
     def test_default_operation_route(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(path)
@@ -665,7 +700,7 @@ class TestOptimizeLogisticsDispatch:
         assert "/logistics/route" in calls[0]
 
     def test_fleet_operation(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(path)
@@ -679,7 +714,7 @@ class TestOptimizeLogisticsDispatch:
 
 class TestOptimizeFinanceDispatch:
     def _dispatch(self, args, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {"expected_return": 0.12, "risk_score": 0.08, "engine": "rust_native"}
         with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
             return run(server._dispatch("optimize_finance", args))
@@ -689,7 +724,7 @@ class TestOptimizeFinanceDispatch:
         assert isinstance(r, dict)
 
     def test_portfolio_optimize_operation(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(path)
@@ -703,7 +738,7 @@ class TestOptimizeFinanceDispatch:
 
 class TestCertifyResultDispatch:
     def _dispatch(self, args, assess_result=None, cert_result=None):
-        import server
+        server = _load_mcp_server()
         assess = assess_result or {"assessment_id": "A-001", "compliant": True}
         cert   = cert_result   or {"certificate_id": "C-001", "status": "certified"}
 
@@ -739,7 +774,7 @@ class TestCertifyResultDispatch:
 
 class TestHolomishaVerifyDispatch:
     def _dispatch(self, args, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {"verified": True, "certainty": 0.9998, "complexity": "O(sqrt(N))"}
         with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
             return run(server._dispatch("holomisha_verify", args))
@@ -757,7 +792,7 @@ class TestHolomishaVerifyDispatch:
         assert "certainty" in r
 
     def test_default_task_type(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -767,7 +802,7 @@ class TestHolomishaVerifyDispatch:
         assert calls[0]["task_type"] == "optimization"
 
     def test_custom_task_type(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -782,7 +817,7 @@ class TestHolomishaVerifyDispatch:
 
 class TestAqoeBenchmarkDispatch:
     def _dispatch(self, api_result=None, history_result=None):
-        import server
+        server = _load_mcp_server()
         specs  = api_result    or {"rust_ops_sec": 197_800_000, "wasm_ops_sec": 7_800_000}
         hist   = history_result or {"runs": [{"id": 1, "ops_sec": 197_800_000}]}
 
@@ -807,7 +842,7 @@ class TestAqoeBenchmarkDispatch:
         assert r.get("rust_ops_sec") == 197_800_000
 
     def test_history_failure_graceful(self):
-        import server
+        server = _load_mcp_server()
         async def _mock_get(path, params=None):
             if "history" in path:
                 raise RuntimeError("DB unavailable")
@@ -821,7 +856,7 @@ class TestAqoeBenchmarkDispatch:
 
 class TestSecurityAuditDispatch:
     def _dispatch(self, args=None, api_result=None):
-        import server
+        server = _load_mcp_server()
         result = api_result or {
             "audit_id": "AUD-001",
             "security_verdict": "PASS",
@@ -855,7 +890,7 @@ class TestSecurityAuditDispatch:
         assert "holomisha_certainty" in r
 
     def test_default_audit_depth_full(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)
@@ -865,7 +900,7 @@ class TestSecurityAuditDispatch:
         assert calls[0].get("audit_depth") == "full"
 
     def test_custom_audit_depth(self):
-        import server
+        server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
             calls.append(body)

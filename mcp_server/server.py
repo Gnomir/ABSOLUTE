@@ -681,12 +681,15 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
     # ── pharma_screen ─────────────────────────────────────────────────────────
     if name == "pharma_screen":
         raw = args.get("smiles_list", [])
-        compounds = [
-            {"id": f"cpd_{i}", "smiles": s, "molecular_weight": 300.0}
-            for i, s in enumerate(raw)
-        ]
-        result = await api.post("/pharma/screen", {
-            "compounds": compounds,
+        # Uses /pharma/screen-smiles (not /pharma/screen with hand-built Compound
+        # dicts) so real descriptors are estimated server-side from each SMILES
+        # (_descriptors_from_smiles) instead of every compound sharing a fake
+        # molecular_weight=300.0 placeholder — found 2026-08-01: the old code
+        # here made every compound in a batch score identically regardless of
+        # its actual structure, since MW/logP/HBD/HBA/RotB all came from the
+        # same hardcoded stand-in rather than the real SMILES.
+        result = await api.post("/pharma/screen-smiles", {
+            "compounds": raw,
             "target_protein": args.get("target_protein", "ACE2"),
             "binding_threshold_kcal": args.get("binding_threshold_kcal", -8.0),
         })
@@ -1006,40 +1009,47 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
             "source": "PubChem fast structural search",
         }
 
-    # ── admet_batch — Batch ADMET for up to 50 SMILES ────────────────────────
+    # ── admet_batch — Batch drug-likeness/ADMET-flavored screen for up to 50 SMILES ──
     if name == "admet_batch":
-        raw = args.get("smiles_list", [])[:50]
+        # Tool description promises Lipinski/QED/hERG/CYP3A4/oral-bioavailability/pIC50
+        # — those are all real /pharma/screen hit fields, so this correctly targets
+        # screen-smiles (not /pharma/admet, whose fields are a different panel
+        # entirely — caco2_class/bbb_class/ames_mutagenicity_risk/etc). Two real bugs
+        # fixed 2026-08-01 (docs/reports/AUDIT_..., same audit as pharma_screen/
+        # similarity_screen): (1) every compound previously got an identical
+        # hardcoded molecular_weight=300.0 — now routes through /pharma/screen-smiles
+        # so real per-SMILES descriptors are estimated server-side; (2) sort_by=
+        # "lipinski"/filter_drug_like read `lipinski_violations`, a field that has
+        # never existed in the real response (the real field is the boolean
+        # `lipinski_compliant`) — both were silent no-ops.
+        raw = [s for s in args.get("smiles_list", [])[:50] if s.strip()]
         if not raw:
             raise ValueError("smiles_list must contain at least one SMILES")
-        compounds = [
-            {"id": f"cpd_{i}", "smiles": s, "molecular_weight": 300.0}
-            for i, s in enumerate(raw)
-            if s.strip()
-        ]
-        result = await api.post("/pharma/screen", {
-            "compounds": compounds,
+        result = await api.post("/pharma/screen-smiles", {
+            "compounds": raw,
             "target_protein": args.get("target_protein", "ACE2") or "ACE2",
             "binding_threshold_kcal": -1.0,
-            "top_n": len(compounds),
+            "top_hits": len(raw),
         })
 
         hits = result.get("hits", [])
         for h in hits:
             for field in ("ic50_nm", "pic50", "qed_score", "drug_potency_class",
                           "herg_risk", "cyp3a4_risk", "oral_bioavailability_class",
-                          "lipinski_violations"):
+                          "lipinski_compliant"):
                 h.setdefault(field, None)
 
         sort_by = args.get("sort_by", "qed")
         if sort_by == "binding":
-            hits.sort(key=lambda h: h.get("binding_energy_kcal", 0) or 0)
+            hits.sort(key=lambda h: h.get("binding_energy_kcal_mol", 0) or 0)
         elif sort_by == "lipinski":
-            hits.sort(key=lambda h: h.get("lipinski_violations", 99) or 99)
+            # Compliant (True) first, non-compliant/unknown last.
+            hits.sort(key=lambda h: 0 if h.get("lipinski_compliant") else 1)
         else:
             hits.sort(key=lambda h: -(h.get("qed_score") or h.get("probability", 0) or 0))
 
         if args.get("filter_drug_like"):
-            hits = [h for h in hits if (h.get("lipinski_violations") or 0) <= 1]
+            hits = [h for h in hits if h.get("lipinski_compliant")]
 
         return {
             "input_count": len(raw),
@@ -1068,15 +1078,15 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
                 "source": "PubChem 2D similarity + AQOE pharma screen",
             }
 
-        compounds = [
-            {"id": f"sim_{i}", "smiles": s, "molecular_weight": 300.0}
-            for i, s in enumerate(similar_smiles)
-        ]
-        screen_result = await api.post("/pharma/screen", {
-            "compounds": compounds,
+        # /pharma/screen-smiles estimates real descriptors per SMILES server-side
+        # (see pharma_screen fix above, 2026-08-01) — previously every similar
+        # compound got an identical hardcoded molecular_weight=300.0, so the
+        # "AQOE ranking" step could not actually distinguish between them.
+        screen_result = await api.post("/pharma/screen-smiles", {
+            "compounds": similar_smiles,
             "target_protein": target,
             "binding_threshold_kcal": -1.0,
-            "top_n": top_n,
+            "top_hits": top_n,
         })
 
         hits = screen_result.get("hits", [])

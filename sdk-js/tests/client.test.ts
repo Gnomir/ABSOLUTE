@@ -156,7 +156,7 @@ describe("developer key auth", () => {
 
     const [, init] = spy.mock.calls[0] as [string, RequestInit];
     const headers = init.headers as Record<string, string>;
-    expect(headers["User-Agent"]).toBe("absolute-sdk-js/3.0.0");
+    expect(headers["User-Agent"]).toBe("absolute-sdk-js/4.0.0");
   });
 });
 
@@ -433,29 +433,82 @@ describe("finance.var()", () => {
 
 // ─── Pharma modules ───────────────────────────────────────────────────────────
 
+// Fixture shapes below match the REAL server response (api/routes/pharma.py
+// ScreenResponse/ADMETResponse), confirmed via a live (non-mocked) call
+// 2026-08-01 — see tests/live/pharma.live.test.ts. The previous fixtures here
+// (`compounds`, `top_candidates`, `engine`, `execution_time_ms`, a singular
+// `compound` field) did not correspond to anything the real server returns.
+const IBUPROFEN = { id: "Ibuprofen", molecular_weight: 206.3, logp: 3.97, hbd: 1, hba: 2, rotatable_bonds: 4 };
+
+const SCREEN_RESP = {
+  status: "success",
+  quantum_engine: "rust_native",
+  compounds_screened: 1,
+  qubits_used: 5,
+  hits: [{
+    id: "Ibuprofen", binding_energy_kcal_mol: -11.4, ic50_nm: 120, pic50: 6.9,
+    drug_potency_class: "POTENT", qed_score: 0.73, lipinski_compliant: true,
+    drug_size_class: "LEAD_LIKE", oral_bioavailability_class: "CLASS_I_HIGH",
+    selectivity_index: 8.5, herg_risk: "LOW", cyp3a4_risk: "MEDIUM",
+    tpsa_estimate_A2: 37.3, pains_alert: { type: "NONE", count: 0, details: [] },
+  }],
+  hit_rate_pct: 100.0,
+  best_binding_energy: -11.4,
+  best_ic50_nm: 120,
+  best_pic50: 6.9,
+  potent_hits_count: 1,
+  pains_flagged_count: 0,
+  reference_compound_name: null,
+  avg_screening_time_us: 40.0,
+  computation_time_ms: 0.04,
+  precision_proof: null,
+  entanglement_analysis: null,
+  regulatory: null,
+};
+
+const ADMET_RESP = {
+  status: "success",
+  quantum_engine: "rust_native",
+  compounds_analyzed: 1,
+  qubits_used: 4,
+  results: [{
+    id: "Ibuprofen",
+    caco2_class: "HIGH", estimated_bioavailability_pct: 85.0, bcs_class: "II",
+    bbb_class: "CNS+", plasma_protein_binding_pct: 99.0, vd_l_kg: 1.2,
+    cyp3a4_risk: "MEDIUM", metabolic_stability: "MEDIUM", estimated_half_life_h: 2.5,
+    excretion_route: "HEPATIC", herg_risk: "LOW", ames_mutagenicity_risk: "LOW",
+    hepatotoxicity_risk: "LOW", overall_drug_likeness: 0.73, verdict: "PROMISING",
+    improvement_suggestions: [],
+  }],
+  computation_time_ms: 0.01,
+  regulatory: null,
+};
+
 describe("pharma.screenCompounds()", () => {
   it("sends screen request", async () => {
-    const spy = mockFetch(200, { compounds: 1000, top_candidates: 50, best_binding_score: -11.4, selectivity_index: 8.5, engine: "rust_native", execution_time_ms: 0.04 });
+    const spy = mockFetch(200, SCREEN_RESP);
     const client = new AbsoluteClient();
-    const r = await client.pharma.screenCompounds({ compounds: 1000, targetProtein: "ACE2" });
-    expect(r.compounds).toBe(1000);
+    const r = await client.pharma.screenCompounds({ compounds: [IBUPROFEN], targetProtein: "ACE2" });
+    expect(r.compounds_screened).toBe(1);
+    expect(r.hits[0].id).toBe("Ibuprofen");
     const [, init] = spy.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string);
     expect(body.target_protein).toBe("ACE2");
+    expect(body.compounds[0].id).toBe("Ibuprofen");
   });
 });
 
 describe("pharma.admet()", () => {
   it("sends ADMET request with snake_case fields", async () => {
-    const spy = mockFetch(200, { compound: "Ibuprofen", ic50_nm: 120, pic50: 6.9, qed_score: 0.73, drug_potency_class: "POTENT", bcs_class: "II", herg_risk: "LOW", cyp3a4_risk: "MEDIUM", oral_bioavailability_class: "HIGH", metabolic_stability: "MEDIUM", excretion_route: "HEPATIC", engine: "rust_native", execution_time_ms: 0.01 });
+    const spy = mockFetch(200, ADMET_RESP);
     const client = new AbsoluteClient();
-    const r = await client.pharma.admet({ compound: "Ibuprofen", molecularWeight: 206 });
-    expect(r.compound).toBe("Ibuprofen");
-    expect(r.qed_score).toBe(0.73);
+    const r = await client.pharma.admet({ compounds: [IBUPROFEN] });
+    expect(r.compounds_analyzed).toBe(1);
+    expect(r.results[0].verdict).toBe("PROMISING");
+    expect(r.results[0].overall_drug_likeness).toBe(0.73);
     const [, init] = spy.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string);
-    expect(body.compound).toBe("Ibuprofen");
-    expect(body.molecular_weight).toBe(206);
+    expect(body.compounds[0].molecular_weight).toBe(206.3);
   });
 });
 
