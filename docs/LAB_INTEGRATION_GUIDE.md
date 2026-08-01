@@ -10839,3 +10839,261 @@ curl -H "Authorization: Bearer $ADMIN_JWT" http://localhost:8000/health | jq .cr
 - **Симптом:** `cross_engine_consensus` містить `{"error": "..."}` замість звичайного результату.
   - **Причина:** Проба захищена try/except (як і Redis/kernel_stats у тому ж ендпоінті) — не повинна ламати `/health` навіть якщо сама впала.
   - **Рішення:** Дивитись повідомлення помилки; сам `/health` продовжує повертати 200 з рештою полів справним.
+
+## §43 — Compound Anomaly Sentinel: Isolation Forest над пакетом хітів скринінгу (Сесія 224, 01.08.2026)
+
+**Для кого:** дослідники, що використовують `/pharma/screen` на власних бібліотеках сполук і хочуть знати, які з хітів, що пройшли поріг зв'язування, статистично відхиляються від решти пакету — ознака або зіпсованого SMILES/помилки парсингу, або справді незвичайної сполуки, вартої окремої уваги.
+
+**Що ви отримуєте:** фіксований поріг `binding_threshold_kcal` каже, ЩО пройшло, але нічого не каже про те, чи ця сполука схожа на решту хітів за MW/logP/HBD/HBA/RotBonds. Прапорець `detect_anomalies=true` додає до кожного хіта `is_anomalous`/`anomaly_score` через Isolation Forest, що навчається ЗАНОВО на кожному запиті лише на сполуках ЦЬОГО пакету — без персистентної крос-тенантної моделі (медичні дані можуть бути конфіденційними).
+
+### Системні вимоги
+
+| Компонент | Версія |
+|-----------|--------|
+| `scikit-learn` | ≥1.4.0 |
+| Python | 3.11+ |
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `core/compound_anomaly_sentinel.py` | `detect_anomalies()` — Isolation Forest, `MIN_SAMPLES_FOR_DETECTION=10` |
+| `api/routes/pharma.py` | `ScreenRequest.detect_anomalies`, `ScreenResponse.anomalous_hits_count` |
+| `tests/unit/test_compound_anomaly_sentinel.py` | 7 тестів |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/screen \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"compounds": [...], "detect_anomalies": true}'
+```
+
+**Реальний вихід** (30 сполук ZINC15 + 1 синтетичний викид MW=2500/logP=15):
+```json
+{"anomalous_hits_count": 3, "hits": [
+  {"id": "ZINC000005818818", "is_anomalous": true, "anomaly_score": -0.0255},
+  {"id": "SYNTHETIC_OUTLIER", "is_anomalous": true, "anomaly_score": -0.3485}
+]}
+```
+
+### Таблиця інтерпретації
+
+| `anomaly_score` | Значення |
+|-------------------|----------|
+| ближче до 0 (напр. -0.02 до -0.05) | м'який викид — можливо, справді незвична, але правдоподібна сполука |
+| набагато негативніший (напр. < -0.2) | сильний викид — перевірити SMILES на помилку парсингу |
+| `anomalous_hits_count == 0`, менше 10 хітів у пакеті | недостатньо даних для вердикту, НЕ "жодних аномалій" |
+
+### Troubleshooting
+
+- **Симптом:** `anomalous_hits_count` завжди `0`.
+  - **Причина:** пакет має < `MIN_SAMPLES_FOR_DETECTION=10` хітів.
+  - **Рішення:** надіслати більший пакет; нижче порогу вердикт чесно `insufficient_data`, не вигаданий результат.
+
+## §44 — Compound Similarity Search: косинусна подібність над стандартизованими дескрипторами (Сесія 224, 01.08.2026)
+
+**Для кого:** дослідники, що шукають найближчі структурні аналоги відомої сполуки у власній завантаженій бібліотеці (напр. "що ще в моїй бібліотеці схоже на аспірин").
+
+**Що ви отримуєте:** `POST /pharma/library/similar` — прямий (brute-force) пошук найближчих сусідів у 5D-просторі стандартизованих дескрипторів (MW/logP/HBD/HBA/RotBonds), запит або через `compound_id` (існуючий запис бібліотеки), або напряму через дескриптори. Z-score стандартизація обов'язкова — без неї MW (масштаб ~100-1000) домінує над HBD/HBA/RotBonds (масштаб 0-20).
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `core/compound_similarity.py` | `cosine_similarity()`, `find_similar_compounds()` |
+| `api/routes/pharma_library.py` | `POST /pharma/library/similar` |
+| `tests/unit/test_compound_similarity.py` | 11 тестів |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/library/similar \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"library_id": "4a9a459f", "descriptors": {"molecular_weight": 180.16, "logp": 1.19, "hbd": 1, "hba": 4, "rotatable_bonds": 3}, "top_k": 3}'
+```
+
+**Реальний вихід** (9542 сполуки ZINC15, запит = аспірин):
+```json
+{"candidates_searched": 9542, "computation_time_ms": 183.0, "results": [
+  {"id": "ZINC000074941810", "similarity": 0.9406},
+  {"id": "ZINC001772700979", "similarity": 0.9377}
+]}
+```
+
+### Емпірична таблиця продуктивності
+
+| Розмір бібліотеки | Час | Апаратура |
+|--------------------|-----|-----------|
+| 9542 (реальна ZINC15) | 183 ms | 8-ядерний споживчий ноутбук, без GPU, без ML-навчання |
+
+### Troubleshooting
+
+- **Симптом:** сполука з однаковою MW, але зовсім іншими HBD/HBA/RotBonds, ранжується вище за сполуку з іншою MW, але ідентичними HBD/HBA/RotBonds.
+  - **Причина:** пропущена z-score стандартизація — той самий баг, що й у зламаному Fibonacci Hypersphere пруннінгу (`AUDIT_FIBONACCI_HYPERSPHERE_2026-07-31.md`).
+  - **Рішення:** `find_similar_compounds()` стандартизує весь пул (запит+кандидати) разом ПЕРЕД обчисленням косинусної подібності — перевірено регресійним тестом `test_mw_does_not_dominate_thanks_to_standardization`.
+
+## §45 — Pareto-оптимальний відбір хітів: multi-parameter optimization (Сесія 224, 01.08.2026)
+
+**Для кого:** медичні хіміки, що працюють з результатами `/pharma/screen` і хочуть знати, які хіти НІХТО ІНШИЙ у пакеті не перевершує одночасно за зв'язуванням, подібністю до ліків і токсичним ризиком — замість зваженої суми, яка ховає компроміс.
+
+**Що ви отримуєте:** прапорець `pareto_select=true` позначає кожен хіт `is_pareto_optimal` — Парето-домінування (не зважена сума) над трьома осями: `binding_energy_kcal_mol` (сильніше зв'язування краще), `qed_score` (вища подібність до ліків краще), сумарний ординальний ризик hERG+CYP3A4 (LOW=0/MEDIUM=1/HIGH=2, нижче безпечніше).
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `core/pareto_hit_selector.py` | `pareto_front()` — O(n²) попарна перевірка домінування |
+| `api/routes/pharma.py` | `ScreenRequest.pareto_select`, `ScreenResponse.pareto_optimal_hits_count` |
+| `tests/unit/test_pareto_hit_selector.py` | 8 тестів |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/screen \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"compounds": [...], "binding_threshold_kcal": 100.0, "pareto_select": true}'
+```
+
+**Реальний вихід** (15 сполук зі свідомо закладеним компромісом MW/logP):
+```json
+{"pareto_optimal_hits_count": 6, "hits": [
+  {"id": "c5", "binding_energy_kcal_mol": -9.2426, "qed_score": 0.847, "is_pareto_optimal": true},
+  {"id": "c7", "binding_energy_kcal_mol": -6.3058, "qed_score": 0.724, "is_pareto_optimal": false}
+]}
+```
+`c7` виключений, бо `c6` (E=-7.74, QED=0.875, той самий ризик) перевершує його на всіх трьох осях одночасно.
+
+### Таблиця інтерпретації
+
+| `is_pareto_optimal` | Значення |
+|----------------------|----------|
+| `true` | жоден інший хіт у ЦЬОМУ пакеті не кращий одночасно за зв'язуванням, QED і ризиком — кандидат вартий подальшого розгляду незалежно від того, наскільки ви зважуєте кожен критерій |
+| `false` | існує принаймні один хіт, що строго кращий на всіх трьох осях — можна відкинути без втрати інформації про компроміс |
+
+### Обмеження
+
+Відхилено на користь цієї реалізації два інших кандидати з `docs/papers/`: Ricci Flow (Paper #6) — реальний алгоритм, але немає явної сітки конформацій у `fold_protein()` для застосування; Manifold Geometric Optimizer — той самий ризик оверклейму, що й уже викритий `AmplitudeBooster` (розділ `AUDIT_AMPLITUDE_BOOSTER_2026-07-31.md`). Деталі — `docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md` §3.5d.
+
+## §46 — Бюджетний відбір K-з-N хітів: diversity-penalized QUBO (Сесія 224, 01.08.2026)
+
+**Для кого:** медичні хіміки з обмеженим бюджетом на wet-lab синтез/тестування (наприклад, K=20 сполук з пулу N хітів `/pharma/screen`), яким потрібна не просто топ-K за одним критерієм (ризик отримати K майже ідентичних сполук того самого каркасу), а справді різноманітна підмножина.
+
+**Що ви отримуєте:** `POST /pharma/screen/select-budget` формулює відбір як QUBO (бажаність на діагоналі, штраф косинусної подібності поза діагоналлю) і розв'язує через уже емпірично звірений з OR-Tools CP-SAT `CardinalitySwapSolver` (сесія 221) — структурна гарантія, що обрано РІВНО K сполук, без штрафної "ями" навколо допустимої області.
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `core/budget_hit_selector.py` | `select_budget_subset()` — будує QUBO, викликає солвер |
+| `core/compound_similarity.py` | перевикористано для стандартизованої косинусної подібності (§44) |
+| `core/cardinality_swap_solver.py` | перевикористано для Σx=K розв'язання (сесія 221) |
+| `api/routes/pharma.py` | `POST /pharma/screen/select-budget` |
+| `tests/unit/test_budget_hit_selector.py` | 8 тестів |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/screen/select-budget \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"hits": [...], "k_select": 3, "diversity_weight": 3.0}'
+```
+
+**Реальний вихід** (5 майже ідентичних сильних зв'язувачів + 1 структурно відмінна сполука + 1 слабка/ризикована, K=3):
+```json
+{"selected_ids": ["strong3", "strong4", "diverse_scaffold"],
+ "mean_pairwise_similarity": -0.320185, "is_feasible": true, "elapsed_ms": 7.097}
+```
+Солвер узяв лише 2 з 5 майже-дублікатів (не всі 5 найсильніших), додав структурно відмінну сполуку, повністю виключив слабку/ризиковану.
+
+### Таблиця інтерпретації
+
+| `diversity_weight` | Поведінка |
+|---------------------|-----------|
+| `0.0` | чистий top-K за бажаністю (зв'язування+QED-ризик) — може повернути K майже-дублікатів |
+| `1.0`–`5.0` (типово) | балансує бажаність і структурну різноманітність |
+| `mean_pairwise_similarity` близька до `1.0` | обрана підмножина структурно однорідна — розгляньте вищий `diversity_weight` |
+| `mean_pairwise_similarity` від'ємна/близька до `0` | обрана підмножина справді різноманітна |
+
+### Обмеження
+
+QUBO формулювання, не точний алгоритм — для K чи N у тисячі варто збільшити `n_restarts`/`sa_rounds` (параметри `CardinalitySwapSolver`, не виставлені в REST API цю сесію — лише через прямий виклик `core.budget_hit_selector.select_budget_subset()`).
+
+## §47 — AQUA Toxicity Predictor: перша навчена модель у медичному пайплайні (Сесія 224, 01.08.2026)
+
+**Для кого:** дослідники, яким потрібен реальний, навчений на даних сигнал токсичності — не евристичну формулу над MW/logP, а модель, що бачила 6656 реальних молекул з відомими результатами 12 токсикологічних асеїв (Tox21/MoleculeNet) і виміряла свою власну точність на 1175 молекулах, яких не бачила під час тренування.
+
+**Що ви отримуєте:** `POST /pharma/toxicity-predict` — перший ендпоінт у всій медичній підсистемі, де відповідь походить від НАВЧЕНОЇ моделі (AQUA-трансформер з `GroverMultiHeadAttention`, cos²(2εθ) замість Softmax), а не з закритої формули. Кожна відповідь несе чесно виміряний `validation_macro_roc_auc` — не теоретичну заяву.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|-----------|--------|
+| `torch` | ≥2.0.0 (уже задекларовано в `requirements.txt`) |
+| `scikit-learn` | ≥1.4.0 (для ROC-AUC при тренуванні) |
+| CPU | достатньо — модель 105K параметрів, GPU не потрібен |
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `scripts/train_aqua_toxicity_model.py` | Тренує `AQUAClassifier` на `data/tox21/tox21.csv`, зберігає чекпоінт |
+| `core/aqua_toxicity_predictor.py` | `get_predictor()` — singleton inference, `predict(smiles)` |
+| `core/checkpoints/aqua_tox21_classifier.pt` | Навчена вага (86 КБ), НЕ закомічена в git цю сесію — відтворювана |
+| `benchmarks/tox21_aqua_benchmark.py` | Джерело `AQUAClassifier`/`SmilesTokenizer` — перевикористано, не передубльовано |
+| `api/routes/pharma.py` | `POST /pharma/toxicity-predict` |
+| `tests/unit/test_aqua_toxicity_predictor.py` | 7 тестів |
+
+### Швидкий старт
+
+```bash
+# Одноразове тренування (~13 хв на CPU, 15 епох):
+python scripts/train_aqua_toxicity_model.py
+
+# Виклик:
+curl -X POST http://localhost:8000/api/v1/pharma/toxicity-predict \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"smiles": "CC(=O)Oc1ccccc1C(=O)O"}'
+```
+
+**Реальний вихід тренування:**
+```
+Training AQUAClassifier (105,422 params) for 15 epochs...
+  Epoch  1/15  loss=0.2590  t=33.7s
+  ...
+  Epoch 15/15  loss=0.2092  t=59.5s
+Evaluating on held-out test split...
+  Macro ROC-AUC: 0.7360 (12/12 tasks)
+```
+
+**Реальний вихід запиту** (аспірин):
+```json
+{"predictions": {"NR-AhR": 0.054318, "SR-ARE": 0.060877, "SR-p53": 0.024912, "...": "..."},
+ "model_info": {"validation_macro_roc_auc": 0.736, "n_train_molecules": 6656, "n_test_molecules_held_out": 1175}}
+```
+
+### Емпірична таблиця продуктивності
+
+| Задача | Час | Апаратура |
+|--------|-----|-----------|
+| Тренування (15 епох, 6656 молекул) | ~13 хв | 8-ядерний споживчий ноутбук, CPU, без GPU |
+| Одне передбачення (inference) | 2-100 мс (перший виклик прогріває модель) | той самий ноутбук |
+
+### Таблиця інтерпретації
+
+| `validation_macro_roc_auc` | Значення |
+|-------------------------------|----------|
+| `0.5` | не краще за випадкове вгадування |
+| `0.70`–`0.75` (поточна модель: `0.736`) | слабкий/помірний, але реальний сигнал — придатний як допоміжний research-скринінг, НЕ як заміна експериментальних асеїв |
+| `> 0.85` | сильний сигнал (потребує більшої моделі/довшого тренування/GPU — не досягнуто цю сесію, чесно позначено) |
+
+Розкид по 12 задачах реальний, не рівномірний: найкраща `SR-MMP=0.8219`, найслабша `SR-ATAD5=0.6180` — очікувано для 105K-параметрової моделі на CPU, а не штучно згенероване число.
+
+### Troubleshooting
+
+- **Симптом:** `POST /pharma/toxicity-predict` повертає `503`.
+  - **Причина:** чекпоінт `core/checkpoints/aqua_tox21_classifier.pt` відсутній (не закомічений, або видалений).
+  - **Рішення:** `python scripts/train_aqua_toxicity_model.py` — відтворює чекпоінт з нуля за ~13 хв на CPU.
+- **Симптом:** хочу вищий `validation_macro_roc_auc`.
+  - **Причина:** поточний прогін — 105K параметрів, 15 епох, CPU — свідомо демонстраційний масштаб.
+  - **Рішення:** `python scripts/train_aqua_toxicity_model.py --epochs 30 --d-model 128 --n-layers 3 --d-ff 512` (довше на CPU) або перенести тренування на GPU (Colab, вже використовується для AQUA-навчання цю сесію) — див. `docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md` §11 п.15.
