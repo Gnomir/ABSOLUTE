@@ -504,6 +504,118 @@ class TestScreenEndpoint:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Section 7b — Similar Compounds Endpoint (2026-08-01, core/compound_similarity.py)
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestSimilarEndpoint:
+    def _candidates(self, n=15):
+        return [
+            {
+                "id": i, "name": f"Compound_{i}", "smiles": "CC",
+                "mw": 200.0 + i * 5, "logp": 2.0 + i * 0.1, "hbd": 1, "hba": 2,
+                "rotatable_bonds": 3,
+            }
+            for i in range(n)
+        ]
+
+    def _rows_mock(self, dicts):
+        m = MagicMock()
+        m.__iter__ = MagicMock(return_value=iter([MagicMock(_mapping=d) for d in dicts]))
+        return m
+
+    def test_raw_descriptors_returns_results(self, client):
+        candidates = self._candidates(15)
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            session.execute = AsyncMock(return_value=self._rows_mock(candidates))
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = client.post(
+                "/api/v1/pharma/library/similar",
+                json={"molecular_weight": 300.0, "logp": 2.5, "hbd": 1, "hba": 2,
+                      "rotatable_bonds": 3, "top_k": 5},
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["candidates_searched"] == 15
+        assert len(data["results"]) == 5
+        sims = [r["similarity"] for r in data["results"]]
+        assert sims == sorted(sims, reverse=True)
+
+    def test_compound_id_excludes_itself_from_results(self, client):
+        query_row = MagicMock()
+        query_row.id = 7
+        query_row.mw, query_row.logp = 300.0, 2.5
+        query_row.hbd, query_row.hba, query_row.rotatable_bonds = 1, 2, 3
+        fetchone_result = MagicMock()
+        fetchone_result.fetchone.return_value = query_row
+
+        candidates = self._candidates(10)  # includes id=7
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            session.execute = AsyncMock(side_effect=[fetchone_result, self._rows_mock(candidates)])
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = client.post(
+                "/api/v1/pharma/library/similar",
+                json={"compound_id": 7, "top_k": 20},
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["candidates_searched"] == 9  # 10 candidates minus the query itself
+        assert all(r["compound_id"] != 7 for r in data["results"])
+
+    def test_compound_id_not_found_404(self, client):
+        fetchone_result = MagicMock()
+        fetchone_result.fetchone.return_value = None
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            session.execute = AsyncMock(return_value=fetchone_result)
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = client.post(
+                "/api/v1/pharma/library/similar",
+                json={"compound_id": 999},
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 404
+
+    def test_neither_compound_id_nor_descriptors_400(self, client):
+        resp = client.post(
+            "/api/v1/pharma/library/similar",
+            json={"top_k": 5},
+            headers={"X-License-Key": "test-key"},
+        )
+        assert resp.status_code == 400
+
+    def test_empty_library_returns_empty_results(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            session.execute = AsyncMock(return_value=self._rows_mock([]))
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = client.post(
+                "/api/v1/pharma/library/similar",
+                json={"molecular_weight": 300.0, "top_k": 5},
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["candidates_searched"] == 0
+        assert data["results"] == []
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Section 8 — Stats Endpoint
 # ══════════════════════════════════════════════════════════════════════════════
 

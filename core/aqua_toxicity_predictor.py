@@ -1,0 +1,97 @@
+# -*- coding: utf-8 -*-
+"""Real trained-model toxicity prediction — AQUA (GroverMultiHeadAttention)
+transformer trained on Tox21 (MoleculeNet, ~7831 molecules, 12 binary assay
+endpoints), loaded once and reused for inference.
+
+This is the first LEARNED model in the pharma pipeline — every other
+prediction in api/routes/pharma.py (ADMET risk levels, PAINS alerts, QED,
+Lipinski) is a closed-form heuristic formula over MW/logP/HBD/HBA/RotBonds.
+This module instead predicts each Tox21 endpoint from the SMILES sequence
+itself via a real trained classifier, with an honestly-reported held-out
+validation ROC-AUC baked into the checkpoint at training time — not a
+theoretical claim, a measured one (see scripts/train_aqua_toxicity_model.py).
+
+Architecture and training pipeline (SmilesTokenizer, AQUAClassifier,
+Tox21Dataset) are NOT redefined here — reused as-is from
+benchmarks/tox21_aqua_benchmark.py, the same code already benchmarked
+against a Softmax baseline transformer on the same task.
+"""
+import sys
+from pathlib import Path
+from typing import Dict, Optional
+
+import torch
+
+_ROOT = Path(__file__).parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from benchmarks.tox21_aqua_benchmark import (  # noqa: E402
+    SmilesTokenizer, AQUAClassifier, _PAD_IDX,
+)
+
+CHECKPOINT_PATH = _ROOT / "core" / "checkpoints" / "aqua_tox21_classifier.pt"
+
+
+class AQUAToxicityPredictor:
+    """Loads the trained checkpoint once; `predict()` is pure inference (no grad)."""
+
+    def __init__(self, checkpoint_path: Path = CHECKPOINT_PATH):
+        if not checkpoint_path.exists():
+            raise FileNotFoundError(
+                f"No trained checkpoint at {checkpoint_path}. Run "
+                f"scripts/train_aqua_toxicity_model.py first."
+            )
+        ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+
+        self.tokenizer = SmilesTokenizer()
+        self.tokenizer._tok2id = ckpt["tokenizer_vocab"]
+        self.tokenizer._id2tok = {v: k for k, v in ckpt["tokenizer_vocab"].items()}
+
+        self.max_len: int = ckpt["max_len"]
+        self.tasks = ckpt["tasks"]
+        self.metrics: Dict = ckpt["metrics"]
+        self.n_train: int = ckpt["n_train"]
+        self.n_test: int = ckpt["n_test"]
+        self.dataset_source: str = ckpt["dataset"]
+
+        self.model = AQUAClassifier(**ckpt["model_config"])
+        self.model.load_state_dict(ckpt["model_state_dict"])
+        self.model.eval()
+
+    def predict(self, smiles: str) -> Dict[str, float]:
+        """Return {task_name: probability} for all 12 Tox21 endpoints."""
+        ids = self.tokenizer.encode(smiles, self.max_len)
+        x = torch.tensor([ids], dtype=torch.long)
+        pad_mask = (x == _PAD_IDX)
+        with torch.no_grad():
+            logits = self.model(x, pad_mask)
+        probs = torch.sigmoid(logits)[0].tolist()
+        return {task: round(float(p), 6) for task, p in zip(self.tasks, probs)}
+
+    @property
+    def model_info(self) -> Dict:
+        return {
+            "architecture": "AQUA transformer (GroverMultiHeadAttention, cos²(2εθ) attention)",
+            "trained_on": self.dataset_source,
+            "n_train_molecules": self.n_train,
+            "n_test_molecules_held_out": self.n_test,
+            "validation_macro_roc_auc": round(self.metrics.get("macro_auc", 0.0), 4),
+            "validation_tasks_with_valid_auc": self.metrics.get("valid_tasks", 0),
+            "n_tasks": len(self.tasks),
+            "note": "Real learned model, not a heuristic formula — distinct from "
+                    "the rule-based ADMET/toxicity fields elsewhere in this API. "
+                    "Per-endpoint AUC varies (see validation_task_aucs); treat as "
+                    "a research-stage screening signal, not a clinical assay result.",
+        }
+
+
+_predictor: Optional[AQUAToxicityPredictor] = None
+
+
+def get_predictor() -> AQUAToxicityPredictor:
+    """Process-wide singleton — checkpoint loaded once, reused across requests."""
+    global _predictor
+    if _predictor is None:
+        _predictor = AQUAToxicityPredictor()
+    return _predictor

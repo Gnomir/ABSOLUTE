@@ -9,6 +9,7 @@ Endpoints:
   DELETE /api/v1/pharma/library/{id}     — delete one compound
   DELETE /api/v1/pharma/library/batch    — delete entire library_id
   POST   /api/v1/pharma/library/screen   — AQOE screen against personal library
+  POST   /api/v1/pharma/library/similar  — find compounds similar to a reference (2026-08-01)
   GET    /api/v1/pharma/library/stats    — library statistics
   GET    /api/v1/pharma/library/export   — export as CSV
 
@@ -31,6 +32,7 @@ from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
 from api.routes._engine_shared import _amplitude
+from core.compound_similarity import find_similar_compounds
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -395,6 +397,118 @@ async def screen_library(payload: ScreenLibraryRequest, request: Request):
         "hits": hits[:50],
         "best_binding_energy": best,
         "hit_rate_pct": round(len(hits) / max(1, len(compounds)) * 100, 1),
+        "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
+    }
+
+
+# ── Similar ───────────────────────────────────────────────────────────────────
+# Rescues the intent of the Fibonacci Hypersphere sector-pruning work (proven
+# broken on real data, docs/reports/AUDIT_FIBONACCI_HYPERSPHERE_2026-07-31.md)
+# with a mathematically clean brute-force alternative: cosine similarity over
+# standardized MW/logP/HBD/HBA/RotBonds, no pruning shortcut to get wrong.
+# See core/compound_similarity.py for the full rationale.
+
+class SimilarCompoundsRequest(BaseModel):
+    compound_id: Optional[int] = Field(
+        None, description="Use an existing library entry as the query "
+                           "(mutually exclusive with the raw descriptor fields below)")
+    molecular_weight: Optional[float] = None
+    logp: Optional[float] = None
+    hbd: Optional[int] = None
+    hba: Optional[int] = None
+    rotatable_bonds: Optional[int] = None
+    library_id: Optional[str] = Field(
+        None, description="Restrict the candidate pool to one uploaded library_id")
+    top_k: int = Field(10, ge=1, le=100)
+
+
+@router.post("/pharma/library/similar")
+async def similar_compounds(payload: SimilarCompoundsRequest, request: Request):
+    """Find the compounds in your library most similar to a reference compound.
+
+    The reference is either an existing library entry (`compound_id`) or raw
+    descriptors you provide directly. Similarity is cosine similarity over
+    standardized MW/logP/HBD/HBA/RotBonds — see core/compound_similarity.py.
+    """
+    t0 = time.perf_counter()
+    user_id = _get_user_id(request)
+
+    if payload.compound_id is None and payload.molecular_weight is None:
+        raise HTTPException(
+            400, "Provide either compound_id or at least molecular_weight/logp/"
+                 "hbd/hba/rotatable_bonds to define the query compound.")
+
+    conditions = ["user_id = :user_id"]
+    params: dict = {"user_id": user_id}
+    if payload.library_id:
+        conditions.append("library_id = :library_id")
+        params["library_id"] = payload.library_id
+    where = " AND ".join(conditions)
+
+    async with AsyncSessionLocal() as session:
+        query_compound: dict
+        exclude_id: Optional[int] = None
+
+        if payload.compound_id is not None:
+            row = await session.execute(text(f"""
+                SELECT id, name, mw, logp, hbd, hba, rotatable_bonds
+                FROM compound_library
+                WHERE id = :cid AND {where}
+            """), {**params, "cid": payload.compound_id})
+            record = row.fetchone()
+            if not record:
+                raise HTTPException(404, "compound_id not found in your library")
+            query_compound = {
+                "molecular_weight": record.mw, "logp": record.logp,
+                "hbd": record.hbd, "hba": record.hba,
+                "rotatable_bonds": record.rotatable_bonds,
+            }
+            exclude_id = record.id
+        else:
+            query_compound = {
+                "molecular_weight": payload.molecular_weight,
+                "logp": payload.logp, "hbd": payload.hbd,
+                "hba": payload.hba, "rotatable_bonds": payload.rotatable_bonds,
+            }
+
+        rows = await session.execute(text(f"""
+            SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds
+            FROM compound_library
+            WHERE {where}
+        """), params)
+        candidates = [dict(r._mapping) for r in rows]
+
+    if exclude_id is not None:
+        candidates = [c for c in candidates if c["id"] != exclude_id]
+
+    if not candidates:
+        return {
+            "status": "ok", "query": query_compound, "candidates_searched": 0,
+            "results": [], "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
+        }
+
+    candidate_descriptors = [
+        {"molecular_weight": c["mw"], "logp": c["logp"], "hbd": c["hbd"],
+         "hba": c["hba"], "rotatable_bonds": c["rotatable_bonds"]}
+        for c in candidates
+    ]
+    hits = find_similar_compounds(query_compound, candidate_descriptors, top_k=payload.top_k)
+
+    results = []
+    for hit in hits:
+        c = candidates[hit.index]
+        results.append({
+            "compound_id": c["id"], "name": c["name"], "smiles": c["smiles"],
+            "mw": c["mw"], "logp": c["logp"], "hbd": c["hbd"], "hba": c["hba"],
+            "rotatable_bonds": c["rotatable_bonds"],
+            "similarity": hit.similarity, "angular_distance": hit.angular_distance,
+        })
+
+    return {
+        "status": "ok",
+        "query": query_compound,
+        "candidates_searched": len(candidates),
+        "results": results,
         "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
     }
 

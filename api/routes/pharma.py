@@ -55,6 +55,10 @@ from core.entanglement_necessity_oracle import (
 )
 from core.molecular_simulation_sentinel import run_sentinel as _run_mol_sim_sentinel
 from core.molecular_screening_sentinel import run_sentinel as _run_mol_screen_sentinel
+from core.compound_anomaly_sentinel import detect_anomalies as _detect_anomalies
+from core.pareto_hit_selector import pareto_front as _pareto_front
+from core.budget_hit_selector import select_budget_subset as _select_budget_subset
+from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
 from config.constants import PHARMA_CONSTANTS
 
 # Backward-compatible alias (pharma historically used _dom instead of _dominant)
@@ -375,6 +379,21 @@ class ScreenRequest(BaseModel):
     reference_compound: Optional[ReferenceCompound] = Field(
         None, description="Reference inhibitor for relative potency comparison"
     )
+    detect_anomalies: bool = Field(
+        False, description="Flag hits whose MW/logP/HBD/HBA/RotBonds are "
+                            "statistical outliers relative to the rest of THIS "
+                            "batch (Isolation Forest, core/compound_anomaly_sentinel.py). "
+                            "Adds anomaly_score/is_anomalous to each hit. Needs "
+                            "≥10 hits to produce a meaningful verdict."
+    )
+    pareto_select: bool = Field(
+        False, description="Flag hits that are Pareto-optimal across "
+                            "(binding_energy_kcal_mol, qed_score, hERG/CYP3A4 risk) — "
+                            "no other hit in this batch beats them on all three at "
+                            "once (core/pareto_hit_selector.py). Standard medicinal "
+                            "chemistry multi-parameter optimization (MPO), not a "
+                            "weighted-sum score."
+    )
 
 
 class ScreenResponse(BaseModel):
@@ -389,6 +408,8 @@ class ScreenResponse(BaseModel):
     best_pic50: float
     potent_hits_count: int          # hits with pIC50 ≥ 7.0 (IC50 ≤ 100 nM)
     pains_flagged_count: int = 0    # hits with PAINS alert != NONE
+    anomalous_hits_count: Optional[int] = None  # set only when detect_anomalies=True
+    pareto_optimal_hits_count: Optional[int] = None  # set only when pareto_select=True
     reference_compound_name: Optional[str] = None
     avg_screening_time_us: float
     computation_time_ms: float
@@ -517,6 +538,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
 
     # Compute laboratory-grade metrics for hits only
     hits = []
+    hit_descriptors = []  # parallel to `hits`, only populated if detect_anomalies=True
     for idx in hit_indices:
         binding_e = float(binding_energies[idx])
         ic50_nm = _ic50_from_dg(binding_e)
@@ -575,6 +597,27 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             )
 
         hits.append(hit_entry)
+        if body.detect_anomalies:
+            hit_descriptors.append({
+                "molecular_weight": float(mw_array[idx]), "logp": float(logp_array[idx]),
+                "hbd": float(hbd_array[idx]), "hba": float(hba_array[idx]),
+                "rotatable_bonds": float(rb_array[idx]),
+            })
+
+    anomalous_count: Optional[int] = None
+    if body.detect_anomalies and hits:
+        anomaly_results = _detect_anomalies(hit_descriptors)
+        for hit, result in zip(hits, anomaly_results):
+            hit["is_anomalous"] = result.is_anomalous
+            hit["anomaly_score"] = result.anomaly_score
+        anomalous_count = sum(1 for r in anomaly_results if r.is_anomalous)
+
+    pareto_count: Optional[int] = None
+    if body.pareto_select and hits:
+        pareto_mask = _pareto_front(hits)
+        for hit, is_optimal in zip(hits, pareto_mask):
+            hit["is_pareto_optimal"] = is_optimal
+        pareto_count = sum(1 for m in pareto_mask if m)
 
     hits.sort(key=lambda h: h["binding_energy_kcal_mol"])
     best_e = hits[0]["binding_energy_kcal_mol"] if hits else 0.0
@@ -615,6 +658,8 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         best_pic50=best_pic50,
         potent_hits_count=potent_count,
         pains_flagged_count=pains_count,
+        anomalous_hits_count=anomalous_count,
+        pareto_optimal_hits_count=pareto_count,
         reference_compound_name=body.reference_compound.name if body.reference_compound else None,
         avg_screening_time_us=avg_us,
         computation_time_ms=round(elapsed_ms, 3),
@@ -622,6 +667,74 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             best_e, "best_binding_energy_kcal_mol"),
         entanglement_analysis=entanglement_analysis,
         regulatory=_reg_meta("pharma_screen"),
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# POST /pharma/screen/select-budget  — Diversity-penalized K-of-N hit selection
+# ─────────────────────────────────────────────────────────────────────────────
+
+class BudgetSelectRequest(BaseModel):
+    hits: List[Dict] = Field(
+        ..., min_length=1, max_length=10_000,
+        description="Hit list from POST /pharma/screen"
+    )
+    k_select: int = Field(
+        ..., ge=0, description="Synthesis/testing budget: exactly this many "
+                                "hits will be selected"
+    )
+    diversity_weight: float = Field(
+        1.0, ge=0.0, le=100.0,
+        description="Weight on the pairwise-similarity penalty. 0 = pure "
+                     "top-K-by-desirability (may return near-duplicates); "
+                     "higher values push toward a more structurally diverse "
+                     "selection at some desirability cost."
+    )
+
+
+class BudgetSelectResponse(BaseModel):
+    status: str
+    k_select: int
+    compounds_considered: int
+    selected_ids: List[str]
+    energy: float
+    is_feasible: bool
+    mean_pairwise_similarity: float
+    elapsed_ms: float
+
+
+@router.post("/pharma/screen/select-budget", response_model=BudgetSelectResponse)
+async def select_budget(body: BudgetSelectRequest):
+    """Select exactly `k_select` hits out of `body.hits` maximizing combined
+    desirability (binding energy + QED − hERG/CYP3A4 risk) while penalizing
+    structural redundancy (cosine similarity over standardized descriptors).
+
+    Standard medicinal-chemistry multi-parameter compound selection under a
+    synthesis/testing budget — reformulated as a QUBO and solved via
+    CardinalitySwapSolver (structurally guaranteed Σx=K feasibility,
+    core/cardinality_swap_solver.py, empirically matched OR-Tools CP-SAT on
+    real portfolio-selection instances, session 221).
+    """
+    if body.k_select > len(body.hits):
+        raise HTTPException(
+            status_code=422,
+            detail=f"k_select={body.k_select} exceeds compounds_considered={len(body.hits)}",
+        )
+
+    result = _select_budget_subset(
+        body.hits, k_select=body.k_select, diversity_weight=body.diversity_weight,
+    )
+    selected_ids = [str(body.hits[i].get("id", i)) for i in result.selected_indices]
+
+    return BudgetSelectResponse(
+        status="success",
+        k_select=body.k_select,
+        compounds_considered=len(body.hits),
+        selected_ids=selected_ids,
+        energy=result.energy,
+        is_feasible=result.is_feasible,
+        mean_pairwise_similarity=result.mean_pairwise_similarity,
+        elapsed_ms=result.elapsed_ms,
     )
 
 
@@ -928,6 +1041,52 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
             energy_hartree, f"vqe_ground_state_{mol}"),
         entanglement_analysis=entanglement_analysis,
         regulatory=_reg_meta("pharma_vqe"),
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# POST /pharma/toxicity-predict  — Real learned AQUA model (Tox21), not a heuristic
+# ─────────────────────────────────────────────────────────────────────────────
+
+class ToxicityPredictRequest(BaseModel):
+    smiles: str = Field(..., min_length=1, max_length=500,
+                        description="SMILES string of the query compound")
+
+
+class ToxicityPredictResponse(BaseModel):
+    status: str
+    smiles: str
+    predictions: Dict[str, float]   # {Tox21 task name: predicted probability}
+    model_info: Dict
+    computation_time_ms: float
+    regulatory: Optional[Dict] = None
+
+
+@router.post("/pharma/toxicity-predict", response_model=ToxicityPredictResponse)
+async def toxicity_predict(body: ToxicityPredictRequest):
+    """Predict all 12 Tox21 toxicity endpoints for a SMILES string using a
+    REAL trained AQUA (GroverMultiHeadAttention) transformer classifier —
+    distinct from every other prediction in this API, which is a closed-form
+    heuristic formula over MW/logP/HBD/HBA/RotBonds. See model_info for the
+    checkpoint's measured held-out validation ROC-AUC
+    (core/aqua_toxicity_predictor.py, scripts/train_aqua_toxicity_model.py).
+    """
+    t0 = time.perf_counter()
+    try:
+        predictor = _get_toxicity_predictor()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+    predictions = predictor.predict(body.smiles)
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+
+    return ToxicityPredictResponse(
+        status="success",
+        smiles=body.smiles,
+        predictions=predictions,
+        model_info=predictor.model_info,
+        computation_time_ms=round(elapsed_ms, 3),
+        regulatory=_reg_meta("pharma_toxicity_predict"),
     )
 
 
@@ -1357,6 +1516,11 @@ class ScreenSmilesRequest(BaseModel):
     apply_lipinski_filter: bool = Field(
         True, description="Pre-filter by Lipinski Ro5")
     binding_threshold_kcal: float = Field(-7.0)
+    detect_anomalies: bool = Field(
+        False, description="Flag hits that are statistical outliers relative to "
+                            "the rest of this batch — see ScreenRequest.detect_anomalies")
+    pareto_select: bool = Field(
+        False, description="Flag Pareto-optimal hits — see ScreenRequest.pareto_select")
 
 
 @router.post("/pharma/screen-smiles")
@@ -1390,6 +1554,8 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         target_protein=body.target_protein,
         binding_threshold_kcal=body.binding_threshold_kcal,
         include_pains=True,
+        detect_anomalies=body.detect_anomalies,
+        pareto_select=body.pareto_select,
     )
     screen_resp = await virtual_screening(request, response, screen_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -1411,6 +1577,8 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         "best_ic50_nm": screen_resp.best_ic50_nm,
         "best_pic50": screen_resp.best_pic50,
         "potent_hits_count": screen_resp.potent_hits_count,
+        "anomalous_hits_count": screen_resp.anomalous_hits_count,
+        "pareto_optimal_hits_count": screen_resp.pareto_optimal_hits_count,
         "computation_time_ms": round(elapsed_ms, 3),
         "target_protein": body.target_protein,
         "entanglement_analysis": screen_resp.entanglement_analysis,

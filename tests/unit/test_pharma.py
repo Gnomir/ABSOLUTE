@@ -239,6 +239,244 @@ class TestVirtualScreening:
         assert r.json()["compounds_screened"] == 1
 
 
+class TestAnomalyDetection:
+    """POST /pharma/screen with detect_anomalies=True (core/compound_anomaly_sentinel.py,
+    2026-08-01 — Isolation Forest over the batch's own MW/logP/HBD/HBA/RotBonds)."""
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_default_off_no_anomaly_fields(self, client):
+        """Without detect_anomalies, hits must NOT gain new fields (backward compat)."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(i) for i in range(1, 15)],
+            "binding_threshold_kcal": 100.0,  # everything is a "hit"
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["anomalous_hits_count"] is None
+        for h in body["hits"]:
+            assert "is_anomalous" not in h
+            assert "anomaly_score" not in h
+
+    def test_detects_outlier_in_batch(self, client):
+        """19 near-identical compounds + 1 wild outlier -> the outlier is flagged."""
+        compounds = [_make_good_compound(i) for i in range(1, 20)]
+        compounds.append({
+            "id": "OUTLIER", "smiles": "weird",
+            "molecular_weight": 1200.0, "logp": 9.5,
+            "hbd": 12, "hba": 18, "rotatable_bonds": 25,
+        })
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": compounds,
+            "binding_threshold_kcal": 100.0,  # everything is a "hit" -- isolates the sentinel
+            "detect_anomalies": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["anomalous_hits_count"] is not None
+        assert body["anomalous_hits_count"] >= 1
+        outlier_hit = next(h for h in body["hits"] if h["id"] == "OUTLIER")
+        assert outlier_hit["is_anomalous"] is True
+
+    def test_too_few_compounds_no_false_anomalies(self, client):
+        """Below MIN_SAMPLES_FOR_DETECTION, every hit must come back is_anomalous=False."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(i) for i in range(1, 5)],
+            "binding_threshold_kcal": 100.0,
+            "detect_anomalies": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["anomalous_hits_count"] == 0
+        for h in body["hits"]:
+            assert h["is_anomalous"] is False
+
+
+class TestParetoSelection:
+    """POST /pharma/screen with pareto_select=True (core/pareto_hit_selector.py,
+    2026-08-01 — non-dominated filtering over binding_energy/qed_score/toxicity risk)."""
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_default_off_no_pareto_fields(self, client):
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(i) for i in range(1, 5)],
+            "binding_threshold_kcal": 100.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["pareto_optimal_hits_count"] is None
+        for h in body["hits"]:
+            assert "is_pareto_optimal" not in h
+
+    def test_marks_pareto_optimal_hits(self, client):
+        """A batch with real trade-off structure (varying MW/logP) must produce
+        a front that is neither empty nor the whole batch."""
+        compounds = [
+            _make_compound(i, mw=200.0 + i * 40, logp=1.0 + i * 0.7,
+                           hbd=1, hba=3, rot_bonds=2)
+            for i in range(1, 12)
+        ]
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": compounds,
+            "binding_threshold_kcal": 100.0,
+            "pareto_select": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["pareto_optimal_hits_count"] is not None
+        assert 0 < body["pareto_optimal_hits_count"] <= len(body["hits"])
+        for h in body["hits"]:
+            assert isinstance(h["is_pareto_optimal"], bool)
+
+    def test_single_hit_is_always_pareto_optimal(self, client):
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(1)],
+            "binding_threshold_kcal": 100.0,
+            "pareto_select": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["pareto_optimal_hits_count"] == 1
+        assert body["hits"][0]["is_pareto_optimal"] is True
+
+
+class TestBudgetSelection:
+    """POST /pharma/screen/select-budget (core/budget_hit_selector.py, 2026-08-01
+    — diversity-penalized K-of-N QUBO selection via CardinalitySwapSolver)."""
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def _hit(self, id_, binding, qed, herg="LOW", cyp3a4="LOW",
+             mw=300.0, logp=2.5, hbd=2, hba=4, rotb=4):
+        return {
+            "id": id_, "binding_energy_kcal_mol": binding, "qed_score": qed,
+            "herg_risk": herg, "cyp3a4_risk": cyp3a4,
+            "molecular_weight": mw, "logp": logp, "hbd": hbd, "hba": hba,
+            "rotatable_bonds": rotb,
+        }
+
+    def test_selects_exactly_k(self, client):
+        hits = [self._hit(f"h{i}", -6.0 - i * 0.4, 0.4 + i * 0.03,
+                          mw=200.0 + i * 20, logp=1.0 + i * 0.3) for i in range(10)]
+        r = client.post("/api/v1/pharma/screen/select-budget", json={
+            "hits": hits, "k_select": 4,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["k_select"] == 4
+        assert len(body["selected_ids"]) == 4
+        assert body["is_feasible"] is True
+
+    def test_k_exceeds_pool_returns_422(self, client):
+        hits = [self._hit("h1", -8.0, 0.7)]
+        r = client.post("/api/v1/pharma/screen/select-budget", json={
+            "hits": hits, "k_select": 5,
+        })
+        assert r.status_code == 422
+
+    def test_diversity_pulls_in_the_outlier(self, client):
+        near_dup = [self._hit(f"dup{i}", -9.0, 0.85, mw=300.0 + i * 0.5) for i in range(5)]
+        diverse = self._hit("diverse", -7.5, 0.80, mw=550.0, logp=5.5, hbd=5, hba=9, rotb=9)
+        hits = near_dup + [diverse]
+        r = client.post("/api/v1/pharma/screen/select-budget", json={
+            "hits": hits, "k_select": 2, "diversity_weight": 5.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert len(body["selected_ids"]) == 2
+        assert "diverse" in body["selected_ids"]
+
+
+class TestToxicityPredict:
+    """POST /pharma/toxicity-predict (core/aqua_toxicity_predictor.py, 2026-08-01
+    — real trained AQUA/GroverMultiHeadAttention classifier over Tox21, NOT a
+    heuristic formula like every other ADMET field in this API)."""
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_predicts_all_12_tox21_tasks(self, client):
+        from core.aqua_toxicity_predictor import CHECKPOINT_PATH
+        if not CHECKPOINT_PATH.exists():
+            pytest.skip("no trained checkpoint present")
+        r = client.post("/api/v1/pharma/toxicity-predict", json={
+            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert len(body["predictions"]) == 12
+        assert 0.0 <= body["model_info"]["validation_macro_roc_auc"] <= 1.0
+        for prob in body["predictions"].values():
+            assert 0.0 <= prob <= 1.0
+
+    def test_missing_checkpoint_returns_503(self, client, monkeypatch):
+        import core.aqua_toxicity_predictor as mod
+        monkeypatch.setattr(mod, "_predictor", None)
+        monkeypatch.setattr(mod, "CHECKPOINT_PATH", Path("/nonexistent/checkpoint.pt"))
+
+        def _raise():
+            raise FileNotFoundError("no checkpoint")
+        monkeypatch.setattr("api.routes.pharma._get_toxicity_predictor", _raise)
+        r = client.post("/api/v1/pharma/toxicity-predict", json={"smiles": "CCO"})
+        assert r.status_code == 503
+
+
 class TestScreenSmiles:
     """POST /pharma/screen-smiles — SDK-facing SMILES-native variant of
     /pharma/screen. Had zero test coverage before this class: it called
