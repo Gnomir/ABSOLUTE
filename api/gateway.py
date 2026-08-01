@@ -690,6 +690,30 @@ def create_app() -> FastAPI:
         except Exception as e:
             health_data["cross_engine_consensus"] = {"error": str(e)}
 
+        # Mathematical Invariant Sentinel (MIS, core/math_invariant_sentinel.py)
+        # — found orphaned 2026-08-01 alongside 7 other tested-but-unwired
+        # sentinels (o1/temperature_convention/poincare_metric/shor_period/
+        # substrate_independence/amplitude_crypto/two_stage_amplitude_crypto).
+        # Verifies 7 core amplitude-engine invariants (unitarity, mantissa
+        # horizon, gradient symmetry/bound, regime boundaries, formula
+        # identity, amplitude range) on THIS process — same fleet-deployment
+        # rationale as Cross-Engine Consensus above, and ~200x cheaper
+        # (<1ms measured) since it probes one engine analytically rather than
+        # comparing three. Never blocks health: a probe failure is reported,
+        # not raised. The other 7 orphaned sentinels are a separate, larger
+        # decision (which ones belong here vs a lower-frequency endpoint) —
+        # not wired in this pass.
+        try:
+            from core.math_invariant_sentinel import compute_fingerprint
+            mis = compute_fingerprint()
+            health_data["math_invariant_sentinel"] = {
+                "all_passed": mis.all_passed,
+                "fingerprint": mis.fingerprint[:16],
+                "n_probes": len(mis.probes),
+            }
+        except Exception as e:
+            health_data["math_invariant_sentinel"] = {"error": str(e)}
+
         return JSONResponse(content=health_data)
 
     # AQOE System Info Endpoint (Step 4 Roadmap)
