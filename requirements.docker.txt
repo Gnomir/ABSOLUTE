@@ -44,6 +44,9 @@ requests>=2.31.0
 # Anthropic Claude API (Lab Assistant + Claude Admin Assistant)
 anthropic>=0.30.0
 
+# ML (Isolation Forest — core/compound_anomaly_sentinel.py, /pharma/screen anomaly detection)
+scikit-learn>=1.4.0
+
 # Testing (needed for healthcheck scripts)
 pytest>=8.3.0
 pytest-asyncio>=0.24.0

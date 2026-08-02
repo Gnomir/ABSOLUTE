@@ -102,7 +102,7 @@ async def estimate_credits(
 
 @router.get("/billing/credits/balance")
 async def credits_balance(current_user: dict = Depends(get_current_user)):
-    user_id = current_user["user_id"]
+    user_id = current_user["sub"]
     balance = await get_balance(user_id)
     packages = await get_packages()
     last_pkg_credits = packages[0]["credits"] if packages else 10_000
@@ -120,7 +120,7 @@ async def credits_history(
     page_size: int = Query(default=20, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
 ):
-    user_id = current_user["user_id"]
+    user_id = current_user["sub"]
     return await get_history(user_id, page=page, page_size=page_size)
 
 
@@ -133,7 +133,7 @@ async def purchase_credits(
     Purchase a credit package via Stripe.
     If STRIPE_SECRET_KEY is not configured, adds credits directly (dev mode).
     """
-    user_id = current_user["user_id"]
+    user_id = current_user["sub"]
 
     # Load package
     packages = await get_packages()
@@ -210,7 +210,7 @@ async def redeem_promo_code(
     body: PromoRequest,
     current_user: dict = Depends(get_current_user),
 ):
-    user_id = current_user["user_id"]
+    user_id = current_user["sub"]
     try:
         result = await redeem_promo(user_id, body.code)
         return result

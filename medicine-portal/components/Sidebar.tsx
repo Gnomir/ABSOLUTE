@@ -1,0 +1,151 @@
+'use client';
+
+import apiClient from '@/lib/api-client';
+import { useAuth } from '@/lib/context/auth-context';
+import {
+    Award,
+    Beaker,
+    BookMarked,
+    Code2,
+    FlaskConical,
+    Gauge,
+    LayoutDashboard,
+    LogOut,
+    MessageSquare,
+    Puzzle,
+    Search,
+    Settings,
+    Target,
+    X,
+    Zap,
+} from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+// Ordered by frequency-of-use in a real research workflow, not by API structure.
+const navItems = [
+    { href: '/',                label: 'КАБІНЕТ',      icon: LayoutDashboard, tag: 'HOME' },
+    { href: '/ask',             label: 'ЗАПИТАТИ',     icon: Search,          tag: 'ASK'  },
+    { href: '/screen',          label: 'ДОСЛІДИТИ',    icon: Target,          tag: 'RUN'  },
+    { href: '/discover',        label: 'DISCOVERY',    icon: Gauge,           tag: 'O(1)' },
+    { href: '/library',         label: 'БІБЛІОТЕКА',   icon: BookMarked,      tag: 'LIB'  },
+    { href: '/chem',            label: 'ХІМІЯ',         icon: Beaker,          tag: 'VQE'  },
+    { href: '/reports',         label: 'СЕРТИФІКАТИ',  icon: Award,           tag: 'CERT' },
+    { href: '/assistant',       label: 'AI-ПОМІЧНИК',  icon: MessageSquare,   tag: 'AI'   },
+    { href: '/integrations',    label: 'ІНТЕГРАЦІЇ',   icon: Puzzle,          tag: 'LAB'  },
+    { href: '/developer',       label: 'РОЗРОБНИКАМ',  icon: Code2,           tag: 'API'  },
+    { href: '/billing/credits', label: 'ПАКЕТИ',        icon: Zap,             tag: 'PAY'  },
+    { href: '/settings',        label: 'НАЛАШТУВАННЯ', icon: Settings,        tag: 'CFG'  },
+];
+
+function CreditsGlance() {
+    const [balance, setBalance] = useState<number | null>(null);
+
+    useEffect(() => {
+        apiClient.get('/billing/credits/balance')
+            .then(res => setBalance(res.data?.balance ?? 0))
+            .catch(() => setBalance(null));
+    }, []);
+
+    if (balance === null) return null;
+
+    return (
+        <Link href="/billing/credits" style={{ display: 'block', borderTop: '1px solid var(--border)', padding: '0.75rem 1rem', textDecoration: 'none' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span className="section-label">ЗАЛИШОК</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1rem', fontWeight: 700, color: 'var(--mint)' }}>
+                    {balance.toLocaleString()}
+                </span>
+            </div>
+            <div style={{ marginTop: '0.3rem', fontSize: '0.58rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
+                ОПЕРАЦІЙ ДОСТУПНО
+            </div>
+        </Link>
+    );
+}
+
+export default function Sidebar({ onClose }: { onClose?: () => void }) {
+    const pathname = usePathname();
+    const { user, logout: authLogout } = useAuth();
+
+    const handleLogout = async () => {
+        await authLogout();
+        window.location.href = '/login';
+    };
+
+    const userName = user?.user_id || user?.email || 'USER';
+    const userInitial = userName.charAt(0).toUpperCase();
+
+    return (
+        <aside style={{
+            width: '210px',
+            background: 'var(--bg-panel)',
+            borderRight: '1px solid var(--border)',
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100vh',
+            flexShrink: 0,
+        }}>
+            <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <FlaskConical size={16} style={{ color: 'var(--mint)' }} />
+                    <div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.78rem', letterSpacing: '0.06em', color: 'var(--mint)', textShadow: 'var(--mint-glow)' }}>
+                            МЕДИЦИНА
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', letterSpacing: '0.05em' }}>
+                            A.B.S.O.L.U.T.E.
+                        </div>
+                    </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
+                    <span className="dot-online" />
+                    {onClose && (
+                        <button onClick={onClose} className="lg:hidden" style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '0.2rem', marginLeft: '0.25rem' }} aria-label="Close menu">
+                            <X size={14} />
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            <nav style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0' }}>
+                {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href + '/'));
+                    return (
+                        <Link key={item.href} href={item.href} className={`nav-item${isActive ? ' active' : ''}`} title={item.label}>
+                            <Icon size={13} style={{ flexShrink: 0 }} />
+                            <span style={{ flex: 1, fontSize: '0.72rem', fontFamily: 'var(--font-mono)', letterSpacing: '0.05em' }}>{item.label}</span>
+                            <span style={{ fontSize: '0.55rem', fontFamily: 'var(--font-mono)', color: isActive ? 'var(--cyan)' : 'var(--border)', letterSpacing: '0.06em' }}>{item.tag}</span>
+                        </Link>
+                    );
+                })}
+            </nav>
+
+            <CreditsGlance />
+
+            <div style={{ borderTop: '1px solid var(--border)' }}>
+                {user && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.65rem 1rem' }}>
+                        <div style={{ width: '1.75rem', height: '1.75rem', border: '1px solid var(--mint)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--mint)', flexShrink: 0 }}>
+                            {userInitial}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {userName.toUpperCase()}
+                        </div>
+                    </div>
+                )}
+                <button
+                    onClick={handleLogout}
+                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.55rem 1rem', background: 'none', border: 'none', borderTop: '1px solid var(--border-dim)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, letterSpacing: '0.1em', color: 'var(--text-dim)', textAlign: 'left' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--red)'; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-dim)'; }}
+                >
+                    <LogOut size={13} />
+                    ВИЙТИ
+                </button>
+            </div>
+        </aside>
+    );
+}

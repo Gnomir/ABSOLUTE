@@ -30,7 +30,7 @@ async def get_balance(user_id: str) -> int:
     cache = get_cache()
     key = f"qc:balance:{user_id}"
 
-    cached = await cache.get(key)
+    cached = cache.get(key)
     if cached is not None:
         try:
             return int(cached)
@@ -45,13 +45,13 @@ async def get_balance(user_id: str) -> int:
         result = row.fetchone()
         balance = result[0] if result else 0
 
-    await cache.set(key, str(balance), ttl=_REDIS_TTL)
+    cache.set(key, str(balance), ttl=_REDIS_TTL)
     return balance
 
 
 async def _invalidate_cache(user_id: str) -> None:
     cache = get_cache()
-    await cache.delete(f"qc:balance:{user_id}")
+    cache.delete(f"qc:balance:{user_id}")
 
 
 # ─── Deduction ───────────────────────────────────────────────────────────────

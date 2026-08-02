@@ -465,6 +465,16 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     compounds with binding energy below the threshold.
 
     Qubits = compounds × molecular_features (5 features per compound).
+
+    EFFECTIVE PAYLOAD CEILING (documented, not yet auto-batched):
+    The global DoS-protection limit (`MAX_PAYLOAD_SIZE = 10MB`, `api/gateway.py:348`)
+    is enforced BEFORE license/tier validation, so it applies uniformly regardless
+    of your license tier. In practice this caps a single request around
+    ~100,000-150,000 compounds (JSON payload size, not qubit count) — well below
+    what `enterprise`/`unlimited` tiers are licensed for. If your license tier
+    allows more than this per your quota (see `GET /pharma/capabilities`), split
+    large libraries into batches of ~50,000 compounds per request and aggregate
+    results client-side; each batch is independently billed against your quota.
     """
     # Regulatory headers — FOR RESEARCH USE ONLY
     for k, v in _RES_HEADERS.items():
@@ -1113,7 +1123,7 @@ async def toxicity_predict(body: ToxicityPredictRequest):
     t0 = time.perf_counter()
     try:
         predictor = _get_toxicity_predictor()
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
     predictions = predictor.predict(body.smiles)
@@ -1569,6 +1579,9 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
     Descriptors are estimated server-side; no cheminformatics library needed on
     the client. Each SMILES gets an auto-generated compound ID (c0, c1, …).
     Response preserves the ScreenResponse format so AqoeResult works identically.
+
+    Same effective payload ceiling as `/pharma/screen` (~100,000-150,000 compounds
+    per request, `MAX_PAYLOAD_SIZE=10MB`) — batch larger libraries client-side.
     """
     t0 = time.perf_counter()
 

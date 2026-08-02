@@ -1,0 +1,426 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Award, Beaker, Gauge, Loader2, Target, Zap,
+} from 'lucide-react';
+import apiClient from '@/lib/api-client';
+
+// ─── Types (matching api/routes/pharma_discovery.py exactly) ───
+
+interface TargetsResponse {
+  oncology: Array<{ target: string; disease: string; n_known_inhibitors: number }>;
+  infectious: Array<{ target: string; disease: string; n_known_inhibitors: number }>;
+}
+
+interface LeadCompound {
+  compound_id: string;
+  smiles?: string;
+  mw: number;
+  logp: number;
+  score: number;
+  binding_affinity_kcal_mol: number;
+  lipinski_compliant: boolean;
+  admet: { absorption: number; distribution: number; metabolism: number; excretion: number; toxicity: number; overall: number };
+}
+
+interface DiscoveryResponse {
+  pipeline_id: string;
+  target: string;
+  status: string;
+  data_source: 'real_compound_library' | 'synthetic_demonstration';
+  n_screened: number;
+  n_evaluated: number;
+  savings_pct: number;
+  lead_compounds: LeadCompound[];
+  best_compound: LeadCompound;
+  admet_best: LeadCompound['admet'];
+  holomisha_certainty: number;
+  certificate: { certificate_id: string; compliance_standards: string[]; immutable_hash: string; issued_at: string } | null;
+  stage_times_ms: Record<string, number>;
+  total_time_ms: number;
+  breakthrough_note: string;
+}
+
+interface BenchmarkResponse {
+  benchmark_results: Array<{ library_size: number; sqrt_n_evaluated: number; savings_pct: number; amplitude_ms: number; total_ms: number; best_binding_kcal: number }>;
+  real_library_comparison: { data_source: string; library_size: number; sqrt_n_evaluated: number; total_ms: number; note: string } | { error: string } | null;
+  o1_proof: { amplitude_scan_10k: string; amplitude_scan_100M: string; ratio: number; verdict: string };
+  breakthrough_comparison: { traditional: Record<string, string>; realityforge: Record<string, string> };
+}
+
+const panelStyle: React.CSSProperties = {
+  background: 'var(--bg-panel)',
+  border: '1px solid var(--border)',
+  padding: '1.25rem',
+};
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  background: 'var(--bg-panel)',
+  border: '1px solid var(--border)',
+  color: 'var(--text-primary)',
+  fontFamily: 'var(--font-mono)',
+  fontSize: '0.75rem',
+  padding: '0.45rem 0.6rem',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+type Tab = 'screen' | 'benchmark';
+
+export default function DiscoverPage() {
+  const [tab, setTab] = useState<Tab>('screen');
+  const [targets, setTargets] = useState<TargetsResponse | null>(null);
+
+  // Screen form state
+  const [target, setTarget] = useState('EGFR');
+  const [useRealLibrary, setUseRealLibrary] = useState(false);
+  const [nCompounds, setNCompounds] = useState(1_000_000);
+  const [topK, setTopK] = useState(10);
+  const [certify, setCertify] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<DiscoveryResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Benchmark state
+  const [benchRunning, setBenchRunning] = useState(false);
+  const [bench, setBench] = useState<BenchmarkResponse | null>(null);
+  const [benchError, setBenchError] = useState<string | null>(null);
+
+  const loadTargets = useCallback(async () => {
+    try {
+      const r = await apiClient.get('/pharma/discovery/targets');
+      setTargets(r.data);
+    } catch { setTargets(null); }
+  }, []);
+
+  useEffect(() => { loadTargets(); }, [loadTargets]);
+
+  async function runScreen() {
+    setRunning(true);
+    setError(null);
+    setResult(null);
+    try {
+      const r = await apiClient.post('/pharma/discovery/screen', {
+        target,
+        n_compounds: nCompounds,
+        qubits: 1023,
+        certify,
+        system_id: `discover-${target.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+        top_k: topK,
+        use_real_library: useRealLibrary,
+      });
+      setResult(r.data);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } }; message?: string };
+      setError(e?.response?.data?.detail ?? e?.message ?? 'не вдалось запустити пайплайн');
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runBenchmark() {
+    setBenchRunning(true);
+    setBenchError(null);
+    setBench(null);
+    try {
+      const r = await apiClient.post('/pharma/discovery/benchmark', null, {
+        params: { use_real_library: useRealLibrary },
+      });
+      setBench(r.data);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } }; message?: string };
+      setBenchError(e?.response?.data?.detail ?? e?.message ?? 'не вдалось запустити бенчмарк');
+    } finally {
+      setBenchRunning(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+        <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, marginBottom: '0.4rem' }}>
+          DISCOVERY PIPELINE
+        </h1>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          Оберіть мішень (напр. EGFR) — пайплайн запускає O(1) амплітудний оракул, Precognition-семплінг √N кандидатів,
+          скоринг (Lipinski/Veber/binding), ADMET на топ-K та автоматичну EU AI Act сертифікацію.
+          Перемикач нижче чесно розділяє <b>реальні сполуки з вашої бібліотеки</b> та <b>синтетичну демонстрацію</b> тієї ж математики.
+        </p>
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: '0.4rem' }}>
+        {([['screen', 'СКРИНІНГ ЗА МІШЕННЮ', Target], ['benchmark', 'O(1) БЕНЧМАРК', Gauge]] as const).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem',
+              background: tab === id ? 'var(--mint)' : 'var(--bg-panel)',
+              color: tab === id ? 'var(--bg-void)' : 'var(--text-dim)',
+              border: `1px solid ${tab === id ? 'var(--mint)' : 'var(--border)'}`,
+              fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer',
+            }}
+          >
+            <Icon size={13} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Shared data-source toggle */}
+      <div style={panelStyle}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+          <input type="checkbox" checked={useRealLibrary} onChange={e => setUseRealLibrary(e.target.checked)} />
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+            Використати мою реальну бібліотеку (замість синтетичної демонстрації)
+          </span>
+        </label>
+        <div style={{ marginTop: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+          {useRealLibrary
+            ? 'Семпл √N буде взято з реальних сполук, завантажених на сторінці «БІБЛІОТЕКА». Потрібна хоча б 1 завантажена сполука.'
+            : 'Без цього — сполуки генеруються аналітично як чесно позначена демонстрація тієї ж O(√M)-математики, не реальний скринінг.'}
+        </div>
+      </div>
+
+      {tab === 'screen' ? (
+        <>
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.6rem' }}>МІШЕНЬ</div>
+            <input value={target} onChange={e => setTarget(e.target.value)} placeholder="EGFR, BCL-2, SARS-CoV-2 Mpro…" style={{ ...inputStyle, marginBottom: '0.6rem' }} />
+
+            {targets && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                {[['ОНКОЛОГІЯ', targets.oncology], ['ІНФЕКЦІЙНІ', targets.infectious]].map(([label, list]) => (
+                  <div key={label as string}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>{label as string}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                      {(list as TargetsResponse['oncology']).map(t => (
+                        <button
+                          key={t.target}
+                          onClick={() => setTarget(t.target)}
+                          title={`${t.disease} · ${t.n_known_inhibitors.toLocaleString()} відомих інгібіторів`}
+                          style={{
+                            padding: '0.3rem 0.55rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                            background: target === t.target ? 'var(--cyan)' : 'transparent',
+                            color: target === t.target ? 'var(--bg-void)' : 'var(--text-secondary)',
+                            border: `1px solid ${target === t.target ? 'var(--cyan)' : 'var(--border)'}`, cursor: 'pointer',
+                          }}
+                        >
+                          {t.target}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem' }}>
+              {!useRealLibrary && (
+                <div>
+                  <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>РОЗМІР БІБЛІОТЕКИ (СИНТЕТ.)</label>
+                  <input type="number" min={100} max={100_000_000} value={nCompounds} onChange={e => setNCompounds(Number(e.target.value))} style={inputStyle} />
+                </div>
+              )}
+              <div>
+                <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>TOP-K ЛІДЕРІВ</label>
+                <input type="number" min={1} max={100} value={topK} onChange={e => setTopK(Number(e.target.value))} style={inputStyle} />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer', alignSelf: 'end', paddingBottom: '0.3rem' }}>
+                <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} />
+                EU AI ACT СЕРТИФІКАТ
+              </label>
+            </div>
+
+            <button
+              onClick={runScreen}
+              disabled={running || target.length < 2}
+              style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', background: 'var(--mint)', border: 'none', color: 'var(--bg-void)', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', opacity: (running || target.length < 2) ? 0.5 : 1 }}
+            >
+              {running ? <Loader2 size={13} /> : <Target size={13} />}
+              ЗАПУСТИТИ СКРИНІНГ
+            </button>
+            {error && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{error}</div>}
+          </div>
+
+          {result && (
+            <>
+              <div style={{ ...panelStyle, borderLeft: `3px solid ${result.data_source === 'real_compound_library' ? 'var(--mint)' : 'var(--amber)'}` }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                  <span style={{
+                    fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, padding: '0.15rem 0.5rem',
+                    color: result.data_source === 'real_compound_library' ? 'var(--mint)' : 'var(--amber)',
+                    border: `1px solid ${result.data_source === 'real_compound_library' ? 'var(--mint)' : 'var(--amber)'}`,
+                  }}>
+                    {result.data_source === 'real_compound_library' ? 'РЕАЛЬНІ ДАНІ' : 'СИНТЕТИЧНА ДЕМОНСТРАЦІЯ'}
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {result.target} · {result.status}
+                  </span>
+                  <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                    {result.pipeline_id}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                  {[
+                    ['ПРОСКАНОВАНО', result.n_screened.toLocaleString()],
+                    ['ОЦІНЕНО (√N)', result.n_evaluated.toLocaleString()],
+                    ['ЕКОНОМІЯ', `${result.savings_pct}%`],
+                    ['ЧАС', `${result.total_time_ms.toFixed(1)} мс`],
+                    ['ВПЕВНЕНІСТЬ', `${(result.holomisha_certainty * 100).toFixed(2)}%`],
+                  ].map(([label, value]) => (
+                    <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                      <div className="section-label" style={{ marginBottom: '0.25rem', fontSize: '0.5rem' }}>{label}</div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, padding: '0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>
+                  {result.breakthrough_note}
+                </p>
+              </div>
+
+              <div style={panelStyle}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>ТОП-{result.lead_compounds.length} КАНДИДАТІВ</div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        {['ID', 'MW', 'LOGP', 'BINDING (KCAL/MOL)', 'LIPINSKI', 'ADMET'].map(h => (
+                          <th key={h} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.lead_compounds.map((c, i) => (
+                        <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>{c.compound_id}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{c.mw}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{c.logp}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', fontWeight: 700 }}>{c.binding_affinity_kcal_mol}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: c.lipinski_compliant ? 'var(--mint)' : 'var(--red)' }}>{c.lipinski_compliant ? '✓' : '✗'}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{(c.admet.overall * 100).toFixed(1)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {result.certificate && (
+                <div style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <Award size={16} style={{ color: 'var(--mint)', flexShrink: 0 }} />
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
+                    Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
+                  </div>
+                  <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <div style={panelStyle}>
+            <button
+              onClick={runBenchmark}
+              disabled={benchRunning}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', background: 'var(--mint)', border: 'none', color: 'var(--bg-void)', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', opacity: benchRunning ? 0.5 : 1 }}
+            >
+              {benchRunning ? <Loader2 size={13} /> : <Zap size={13} />}
+              ЗАПУСТИТИ БЕНЧМАРК (10К → 100М)
+            </button>
+            {benchError && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{benchError}</div>}
+          </div>
+
+          {bench && (
+            <>
+              <div style={{ ...panelStyle, borderLeft: `3px solid ${bench.o1_proof.verdict.includes('CONFIRMED') ? 'var(--mint)' : 'var(--amber)'}` }}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>ДОКАЗ O(1)</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+                  {[
+                    ['СКАН 10К', bench.o1_proof.amplitude_scan_10k],
+                    ['СКАН 100М', bench.o1_proof.amplitude_scan_100M],
+                    ['СПІВВІДНОШЕННЯ', `${bench.o1_proof.ratio}×`],
+                    ['ВЕРДИКТ', bench.o1_proof.verdict],
+                  ].map(([label, value]) => (
+                    <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                      <div className="section-label" style={{ marginBottom: '0.25rem', fontSize: '0.5rem' }}>{label}</div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={panelStyle}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>МАСШТАБУВАННЯ (СИНТЕТИЧНЕ)</div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        {['РОЗМІР БІБЛІОТЕКИ', '√N ОЦІНЕНО', 'ЕКОНОМІЯ', 'ЧАС ОРАКУЛА', 'ЗАГАЛЬНИЙ ЧАС'].map(h => (
+                          <th key={h} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bench.benchmark_results.map((r, i) => (
+                        <tr key={r.library_size} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>{r.library_size.toLocaleString()}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{r.sqrt_n_evaluated.toLocaleString()}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{r.savings_pct}%</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--cyan)' }}>{r.amplitude_ms.toFixed(3)} мс</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', fontWeight: 700 }}>{r.total_ms.toFixed(1)} мс</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {bench.real_library_comparison && (
+                  <div style={{ marginTop: '0.75rem', padding: '0.6rem', background: 'var(--bg-void)', border: '1px solid var(--mint)' }}>
+                    {'error' in bench.real_library_comparison ? (
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{bench.real_library_comparison.error}</div>
+                    ) : (
+                      <>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, color: 'var(--mint)', marginBottom: '0.3rem' }}>
+                          РЕАЛЬНА БІБЛІОТЕКА: {bench.real_library_comparison.library_size.toLocaleString()} сполук, оцінено {bench.real_library_comparison.sqrt_n_evaluated.toLocaleString()}, {bench.real_library_comparison.total_ms.toFixed(1)} мс
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>{bench.real_library_comparison.note}</div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div style={panelStyle}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>ТРАДИЦІЙНИЙ ПІДХІД VS REALITYFORGE</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem' }}>
+                  {Object.entries(bench.breakthrough_comparison.traditional).map(([key, trad]) => (
+                    <div key={key} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                      <div className="section-label" style={{ marginBottom: '0.3rem', fontSize: '0.5rem' }}>{key.replace('library_', '').toUpperCase()}</div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)', marginBottom: '0.2rem' }}>Традиційно: {trad}</div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)' }}>RealityForge: {bench.breakthrough_comparison.realityforge[key]}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      <div style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+        <Beaker size={14} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          O(1) стосується лише кроку амплітудного оракула (один виклик, незалежний від розміру бібліотеки).
+          Повний пайплайн — O(√M·D): Precognition скорочує кількість оцінюваних сполук з M до √M, а не виконує весь скринінг за O(1).
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -20,28 +20,47 @@ import sys
 from pathlib import Path
 from typing import Dict, Optional
 
-import torch
-
 _ROOT = Path(__file__).parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-
-from benchmarks.tox21_aqua_benchmark import (  # noqa: E402
-    SmilesTokenizer, AQUAClassifier, _PAD_IDX,
-)
 
 CHECKPOINT_PATH = _ROOT / "core" / "checkpoints" / "aqua_tox21_classifier.pt"
 
 
 class AQUAToxicityPredictor:
-    """Loads the trained checkpoint once; `predict()` is pure inference (no grad)."""
+    """Loads the trained checkpoint once; `predict()` is pure inference (no grad).
+
+    torch (and the benchmarks.tox21_aqua_benchmark module that depends on it)
+    are imported lazily here, not at module level — the Docker API image
+    deliberately excludes torch (~5GB CUDA, see requirements.docker.txt), and
+    api/routes/pharma.py imports this module unconditionally at startup. A
+    module-level `import torch` would crash the whole API when torch isn't
+    installed, even for requests that never touch this predictor.
+    """
 
     def __init__(self, checkpoint_path: Path = CHECKPOINT_PATH):
+        try:
+            import torch
+        except ImportError as exc:
+            raise RuntimeError(
+                "AQUA toxicity predictor requires PyTorch, which is not "
+                "installed in this environment (deliberately excluded from "
+                "the Docker API image). Install torch to use "
+                "/pharma/toxicity-predict."
+            ) from exc
+
         if not checkpoint_path.exists():
             raise FileNotFoundError(
                 f"No trained checkpoint at {checkpoint_path}. Run "
                 f"scripts/train_aqua_toxicity_model.py first."
             )
+
+        from benchmarks.tox21_aqua_benchmark import (
+            SmilesTokenizer, AQUAClassifier, _PAD_IDX,
+        )
+
+        self._torch = torch
+        self._pad_idx = _PAD_IDX
         ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
 
         self.tokenizer = SmilesTokenizer()
@@ -61,9 +80,10 @@ class AQUAToxicityPredictor:
 
     def predict(self, smiles: str) -> Dict[str, float]:
         """Return {task_name: probability} for all 12 Tox21 endpoints."""
+        torch = self._torch
         ids = self.tokenizer.encode(smiles, self.max_len)
         x = torch.tensor([ids], dtype=torch.long)
-        pad_mask = (x == _PAD_IDX)
+        pad_mask = (x == self._pad_idx)
         with torch.no_grad():
             logits = self.model(x, pad_mask)
         probs = torch.sigmoid(logits)[0].tolist()

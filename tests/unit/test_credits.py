@@ -63,7 +63,7 @@ class TestCreditManagerGetBalance:
     @pytest.mark.asyncio
     async def test_returns_cached_value(self):
         cache = MagicMock()
-        cache.get = AsyncMock(return_value="750")
+        cache.get = MagicMock(return_value="750")
         with patch("api.utils.credit_manager.get_cache", return_value=cache):
             from api.utils.credit_manager import get_balance
             result = await get_balance("user123")
@@ -72,8 +72,8 @@ class TestCreditManagerGetBalance:
     @pytest.mark.asyncio
     async def test_falls_back_to_db_on_cache_miss(self):
         cache = MagicMock()
-        cache.get = AsyncMock(return_value=None)
-        cache.set = AsyncMock()
+        cache.get = MagicMock(return_value=None)
+        cache.set = MagicMock()
         mock_session = AsyncMock()
         mock_session.execute = AsyncMock(return_value=MagicMock(fetchone=MagicMock(return_value=[300])))
         mock_ctx = MagicMock()
@@ -89,8 +89,8 @@ class TestCreditManagerGetBalance:
     @pytest.mark.asyncio
     async def test_returns_zero_for_new_user(self):
         cache = MagicMock()
-        cache.get = AsyncMock(return_value=None)
-        cache.set = AsyncMock()
+        cache.get = MagicMock(return_value=None)
+        cache.set = MagicMock()
         mock_session = AsyncMock()
         mock_session.execute = AsyncMock(return_value=MagicMock(fetchone=MagicMock(return_value=None)))
         mock_ctx = MagicMock()
@@ -117,7 +117,7 @@ class TestCreditManagerDeduct:
         )
         mock_ctx = _build_session_ctx(mock_session)
         cache = MagicMock()
-        cache.delete = AsyncMock()
+        cache.delete = MagicMock()
         with patch("api.utils.credit_manager.AsyncSessionLocal", return_value=mock_ctx), \
              patch("api.utils.credit_manager.get_cache", return_value=cache):
             from api.utils.credit_manager import deduct_credit
@@ -137,7 +137,7 @@ class TestCreditManagerDeduct:
         )
         mock_ctx = _build_session_ctx(mock_session)
         cache = MagicMock()
-        cache.delete = AsyncMock()
+        cache.delete = MagicMock()
         with patch("api.utils.credit_manager.AsyncSessionLocal", return_value=mock_ctx), \
              patch("api.utils.credit_manager.get_cache", return_value=cache):
             from api.utils.credit_manager import deduct_credit
@@ -156,7 +156,7 @@ class TestCreditManagerDeduct:
         )
         mock_ctx = _build_session_ctx(mock_session)
         cache = MagicMock()
-        cache.delete = AsyncMock()
+        cache.delete = MagicMock()
         with patch("api.utils.credit_manager.AsyncSessionLocal", return_value=mock_ctx), \
              patch("api.utils.credit_manager.get_cache", return_value=cache):
             from api.utils.credit_manager import deduct_credit
@@ -178,7 +178,7 @@ class TestCreditManagerAddCredits:
         )
         mock_ctx = _build_session_ctx(mock_session)
         cache = MagicMock()
-        cache.delete = AsyncMock()
+        cache.delete = MagicMock()
         with patch("api.utils.credit_manager.AsyncSessionLocal", return_value=mock_ctx), \
              patch("api.utils.credit_manager.get_cache", return_value=cache):
             from api.utils.credit_manager import add_credits
@@ -273,7 +273,7 @@ class TestCreditsBalanceEndpoint:
         with patch("api.routes.credits.get_balance", AsyncMock(return_value=500)), \
              patch("api.routes.credits.get_packages", AsyncMock(return_value=PACKAGES_DATA)), \
              patch("api.middleware.jwt_auth.get_current_user",
-                   AsyncMock(return_value={"user_id": "u1", "role": "user"})):
+                   AsyncMock(return_value={"sub": "u1", "role": "user"})):
             r = app_client.get("/api/v1/billing/credits/balance", headers=auth_headers)
         assert r.status_code in (200, 401)  # 401 in test env without real JWT
 
@@ -283,7 +283,7 @@ class TestCreditsBalanceEndpoint:
         import asyncio
         with patch("api.routes.credits.get_balance", AsyncMock(return_value=500)), \
              patch("api.routes.credits.get_packages", AsyncMock(return_value=PACKAGES_DATA)):
-            result = asyncio.run(credits_balance({"user_id": "u1", "role": "user"}))
+            result = asyncio.run(credits_balance({"sub": "u1", "role": "user"}))
         assert result["balance"] == 500
         assert "estimated_calls_remaining" in result
         assert "low_balance_warning" in result
@@ -293,7 +293,7 @@ class TestCreditsBalanceEndpoint:
         import asyncio
         with patch("api.routes.credits.get_balance", AsyncMock(return_value=50)), \
              patch("api.routes.credits.get_packages", AsyncMock(return_value=PACKAGES_DATA)):
-            result = asyncio.run(credits_balance({"user_id": "u1", "role": "user"}))
+            result = asyncio.run(credits_balance({"sub": "u1", "role": "user"}))
         assert result["low_balance_warning"] is True
 
 
@@ -309,7 +309,7 @@ class TestCreditsHistoryEndpoint:
         with patch("api.routes.credits.get_history", AsyncMock(return_value=history)):
             result = asyncio.run(credits_history(
                 page=0, page_size=20,
-                current_user={"user_id": "u1", "role": "user"}
+                current_user={"sub": "u1", "role": "user"}
             ))
         assert result["total"] == 1
         tx = result["transactions"][0]
@@ -326,7 +326,7 @@ class TestCreditsPurchaseEndpoint:
              patch.dict("os.environ", {"STRIPE_SECRET_KEY": "sk_test_placeholder"}):
             result = asyncio.run(purchase_credits(
                 PurchaseRequest(package_id="starter"),
-                {"user_id": "u1", "role": "user"},
+                {"sub": "u1", "role": "user"},
             ))
         assert result["credits_added"] == 10_000
         assert "license_key" in result
@@ -340,7 +340,7 @@ class TestCreditsPurchaseEndpoint:
             with pytest.raises(HTTPException) as exc_info:
                 asyncio.run(purchase_credits(
                     PurchaseRequest(package_id="nonexistent"),
-                    {"user_id": "u1", "role": "user"},
+                    {"sub": "u1", "role": "user"},
                 ))
         assert exc_info.value.status_code == 404
 
@@ -353,7 +353,7 @@ class TestCreditsPromoEndpoint:
                    AsyncMock(return_value={"credits_added": 200, "new_balance": 700})):
             result = asyncio.run(redeem_promo_code(
                 PromoRequest(code="TEST200"),
-                {"user_id": "u1", "role": "user"},
+                {"sub": "u1", "role": "user"},
             ))
         assert result["credits_added"] == 200
 
@@ -366,7 +366,7 @@ class TestCreditsPromoEndpoint:
             with pytest.raises(HTTPException) as exc_info:
                 asyncio.run(redeem_promo_code(
                     PromoRequest(code="BAD"),
-                    {"user_id": "u1", "role": "user"},
+                    {"sub": "u1", "role": "user"},
                 ))
         assert exc_info.value.status_code == 400
         assert "Invalid promo code" in str(exc_info.value.detail)
