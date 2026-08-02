@@ -101,12 +101,22 @@ class AQUAEncoderLayer(nn.Module):
     def __init__(self, d_model: int, n_heads: int, d_ff: int, n_qubits: int = 4,
         learnable_tau: bool = False,
         learnable_eta: bool = False,
+        tau_init: float = 1.0,
     ):
         super().__init__()
         self.attn = GroverMultiHeadAttention(
-            d_model, n_heads, n_qubits, 
+            d_model, n_heads, n_qubits,
             learnable_tau=learnable_tau, learnable_eta=learnable_eta
         )
+        # GroverMultiHeadAttention doesn't expose a tau= constructor arg (only
+        # GroverProjectionLayer, its internal .grover submodule, does) -- set
+        # the initial value the same post-construction way _maybe_trigger_growth
+        # already does for log_theta, instead of touching core/grover_attention.py.
+        if learnable_tau and tau_init != 1.0:
+            grover = self.attn.grover
+            inv_tau_init = 1.0 / max(tau_init, 1e-12)
+            with torch.no_grad():
+                grover.log_inv_tau.fill_(math.log(max(inv_tau_init, 1e-300)))
         self.linear1 = nn.Linear(d_model, d_ff)
         self.linear2 = nn.Linear(d_ff, d_model)
         self.norm1 = nn.LayerNorm(d_model)
@@ -154,15 +164,16 @@ class AQUACausalLM(nn.Module):
         max_seq_len: int = 256,
         learnable_tau: bool = False,
         learnable_eta: bool = False,
+        tau_init: float = 1.0,
     ):
         super().__init__()
         self.d_model = d_model
-        
+
         self.token_emb = nn.Embedding(vocab_size, d_model)
         self.pos_emb = nn.Embedding(max_seq_len, d_model)
-        
+
         self.layers = nn.ModuleList([
-            AQUAEncoderLayer(d_model, n_heads, d_ff, n_qubits, learnable_tau, learnable_eta)
+            AQUAEncoderLayer(d_model, n_heads, d_ff, n_qubits, learnable_tau, learnable_eta, tau_init)
             for _ in range(n_layers)
         ])
         self.fc_out = nn.Linear(d_model, vocab_size)
@@ -420,7 +431,7 @@ def run_benchmark(args: argparse.Namespace):
     
     all_models = {
         "Softmax Baseline": lambda: BaselineCausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.n_layers, args.d_ff, args.max_len).to(args.device),
-        "AQUA O(1)": lambda: AQUACausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.d_ff, args.n_layers, args.n_qubits, args.max_len, args.learnable_tau, args.learnable_eta).to(args.device),
+        "AQUA O(1)": lambda: AQUACausalLM(tokenizer.vocab_size, args.d_model, args.n_heads, args.d_ff, args.n_layers, args.n_qubits, args.max_len, args.learnable_tau, args.learnable_eta, args.tau_init).to(args.device),
     }
     selected = {
         "softmax": ["Softmax Baseline"],
@@ -546,6 +557,15 @@ if __name__ == "__main__":
                     help="Which model(s) to train -- 'aqua' alone lets you extend training past a "
                          "plateaued softmax baseline without re-paying its cost.")
     p.add_argument("--learnable-tau", action="store_true", default=True, help="Enable learnable Quantum Temperature in AQUA")
+    p.add_argument("--tau-init", type=float, default=1.0,
+                    help="Initial tau (Quantum Temperature). Run #4 (60-epoch, "
+                         "see AQUA_TRAINING_JOURNAL.md) started at tau=1.0 and "
+                         "took 23-44 epochs of learnable drift before each layer "
+                         "collapsed to tau~0.01-0.02, which is exactly when the "
+                         "biggest loss improvements happened. This experiment "
+                         "tests whether starting already near that collapsed "
+                         "value reaches the same regime -- and its loss benefit "
+                         "-- much faster, e.g. --tau-init 0.02.")
     p.add_argument("--learnable-eta", action="store_true", default=True, help="Enable Context-Aware Adaptive Temperature (AQUA-Evolution Phase III)")
     p.add_argument("--dynamic-growth", action="store_true", default=False,
                     help="Grow n_qubits by 1 whenever loss has been stable for "
