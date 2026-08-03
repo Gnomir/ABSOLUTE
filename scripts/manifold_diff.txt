@@ -1,0 +1,89 @@
+diff --git a/core/manifold_geometric_optimizer.py b/core/manifold_geometric_optimizer.py
+index d6ccec9..51af115 100644
+--- a/core/manifold_geometric_optimizer.py
++++ b/core/manifold_geometric_optimizer.py
+@@ -358,7 +358,8 @@ class ManifoldGeometricOptimizer:
+             }
+ 
+         # Geometric parameters
+-        threshold = self.curvature_adaptive_threshold(embedding, base_threshold)
++        threshold = self.curvature_adaptive_threshold(
++            embedding, base_threshold)
+         predicted_passes = self.predict_optimal_passes(embedding, max_passes)
+ 
+         # Use predicted passes (bounded by max_passes)
+@@ -466,7 +467,8 @@ class ManifoldGeometricOptimizer:
+         # Improvement percentage
+         improvement_pct = 0.0
+         if abs(initial_energy) > 1e-12:
+-            improvement_pct = (initial_energy - energy) / abs(initial_energy) * 100
++            improvement_pct = (initial_energy - energy) / \
++                abs(initial_energy) * 100
+ 
+         return GeometricCertificate(
+             energy=energy,
+@@ -561,42 +563,41 @@ class ManifoldGeometricOptimizer:
+ 
+     @staticmethod
+     def _compute_energy(Q: List[List[float]], x: List[int], n: int) -> float:
+-        """Compute QUBO energy: x^T Q x."""
++        """Compute QUBO energy: x^T Q x.
++
++        Optimized: only iterate over active (x[i]=1) variables.
++        """
+         energy = 0.0
+-        for i in range(n):
+-            if x[i]:
+-                energy += Q[i][i]
+-                for j in range(i + 1, n):
+-                    if x[j]:
+-                        energy += Q[i][j] + Q[j][i]
++        active = [i for i in range(n) if x[i]]
++        for idx_a, i in enumerate(active):
++            energy += Q[i][i]
++            for j in active[idx_a + 1:]:
++                energy += Q[i][j] + Q[j][i]
+         return energy
+ 
+     @staticmethod
+     def _flip_delta(Q: List[List[float]], x: List[int], n: int, i: int) -> float:
+-        """Compute ╬ФE for flipping x[i]."""
+-        delta = Q[i][i] * (1 - 2 * x[i])
++        """Compute ╬ФE for flipping x[i]. O(n) scan."""
++        sign = 1 - 2 * x[i]  # +1 if flipping 0тЖТ1, -1 if 1тЖТ0
++        delta = Q[i][i] * sign
+         for j in range(n):
+-            if j == i:
+-                continue
+-            if x[j]:
+-                delta += (Q[i][j] + Q[j][i]) * (1 - 2 * x[i])
++            if j != i and x[j]:
++                delta += (Q[i][j] + Q[j][i]) * sign
+         return delta
+ 
+     @staticmethod
+     def _swap_delta(Q: List[List[float]], x: List[int], n: int,
+                     i: int, j: int) -> float:
+-        """Compute ╬ФE for swapping x[i] and x[j]."""
+-        di = Q[i][i] * (1 - 2 * x[i])
+-        dj = Q[j][j] * (1 - 2 * x[j])
++        """Compute ╬ФE for swapping x[i] and x[j]. O(n) scan."""
++        si = 1 - 2 * x[i]
++        sj = 1 - 2 * x[j]
++        di = Q[i][i] * si
++        dj = Q[j][j] * sj
+         cross = 0.0
+         for k in range(n):
+-            if k == i or k == j:
+-                continue
+-            if x[k]:
+-                cross += ((Q[i][k] + Q[k][i]) * (1 - 2 * x[i]) +
+-                          (Q[j][k] + Q[k][j]) * (1 - 2 * x[j]))
+-        interaction = ((Q[i][j] + Q[j][i]) *
+-                       (1 - 2 * x[i]) * (1 - 2 * x[j]))
++            if k != i and k != j and x[k]:
++                cross += (Q[i][k] + Q[k][i]) * si + (Q[j][k] + Q[k][j]) * sj
++        interaction = (Q[i][j] + Q[j][i]) * si * sj
+         return di + dj + cross + interaction
+ 
+ 

@@ -1,0 +1,186 @@
+[
+  {
+    "n_compounds": 18,
+    "k_select": 5,
+    "brute_force_optimum": -54.85298146733673,
+    "ortools": {
+      "status": "OPTIMAL",
+      "selection": [
+        2,
+        5,
+        7,
+        9,
+        13
+      ],
+      "true_objective": -54.85298146733673,
+      "elapsed_s": 0.0284933000075398
+    },
+    "cardinality_swap": {
+      "status": "OK",
+      "selection": [
+        2,
+        5,
+        7,
+        9,
+        13
+      ],
+      "true_objective": -54.85298146733673,
+      "elapsed_s": 0.26749919999565464,
+      "feasible": true
+    },
+    "arena": {
+      "status": "OK",
+      "selection": [
+        2,
+        5,
+        7,
+        9,
+        13
+      ],
+      "true_objective": -54.85298146733673,
+      "best_solver": "OmegaSolver"
+    }
+  },
+  {
+    "n_compounds": 50,
+    "k_select": 10,
+    "ortools": {
+      "status": "OPTIMAL",
+      "selection": [
+        2,
+        5,
+        7,
+        9,
+        13,
+        19,
+        25,
+        30,
+        40,
+        48
+      ],
+      "true_objective": -109.14005072501335,
+      "elapsed_s": 0.0861806000029901
+    },
+    "cardinality_swap": {
+      "status": "OK",
+      "selection": [
+        2,
+        5,
+        7,
+        9,
+        13,
+        19,
+        25,
+        30,
+        40,
+        48
+      ],
+      "true_objective": -109.14005072501335,
+      "elapsed_s": 0.4806958000117447,
+      "feasible": true
+    },
+    "arena": {
+      "status": "OK",
+      "selection": [
+        2,
+        5,
+        7,
+        9,
+        13,
+        19,
+        25,
+        30,
+        40,
+        48
+      ],
+      "true_objective": -109.14005072501335,
+      "best_solver": "OmegaSolver"
+    }
+  },
+  {
+    "n_compounds": 100,
+    "k_select": 20,
+    "ortools": {
+      "status": "OPTIMAL",
+      "selection": [
+        2,
+        5,
+        7,
+        13,
+        19,
+        25,
+        30,
+        40,
+        51,
+        56,
+        64,
+        67,
+        81,
+        83,
+        87,
+        88,
+        91,
+        95,
+        96,
+        98
+      ],
+      "true_objective": -214.2040026575868,
+      "elapsed_s": 0.3891790000052424
+    },
+    "cardinality_swap": {
+      "status": "OK",
+      "selection": [
+        2,
+        5,
+        7,
+        13,
+        19,
+        25,
+        30,
+        40,
+        51,
+        56,
+        64,
+        67,
+        81,
+        83,
+        87,
+        88,
+        91,
+        95,
+        96,
+        98
+      ],
+      "true_objective": -214.2040026575868,
+      "elapsed_s": 0.9065356000064639,
+      "feasible": true
+    },
+    "arena": {
+      "status": "OK",
+      "selection": [
+        2,
+        5,
+        7,
+        13,
+        19,
+        25,
+        30,
+        40,
+        51,
+        56,
+        64,
+        67,
+        81,
+        83,
+        87,
+        88,
+        91,
+        95,
+        96,
+        98
+      ],
+      "true_objective": -214.2040026575868,
+      "best_solver": "OmegaSolver"
+    }
+  }
+]

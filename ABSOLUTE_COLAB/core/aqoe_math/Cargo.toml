@@ -1,0 +1,20 @@
+[package]
+name = "aqoe_math"
+version = "1.0.0"
+edition = "2021"
+description = "Shared mathematical primitives for AQOE engines (Analytical Quantum Oracle Emulator)"
+authors = ["Mironov Mykhailo Viktorovych"]
+license = "ULTRA-SECRET"
+
+[lib]
+name = "aqoe_math"
+crate-type = ["rlib"]
+
+[dependencies]
+# No external dependencies - pure mathematical primitives
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

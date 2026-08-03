@@ -29,6 +29,16 @@ from utils.validators import get_real_client_ip
 
 logger = logging.getLogger(__name__)
 
+# Paths where a missing X-License-Key does NOT 401 — the route handler owns
+# what "no license" means for its own domain (2026-08-03: Lab Assistant's
+# free tier, api/routes/lab_assistant.py — credit-gated, manual-mode-only
+# access with no license key at all). A key that IS present is still fully
+# validated exactly like any other quantum path (see _is_quantum_endpoint —
+# /api/v1/lab stays listed there too), so paid-tier behavior is unchanged.
+_OPTIONAL_LICENSE_PATHS = frozenset({
+    "/api/v1/lab",
+})
+
 
 def _get_config():
     """Lazy import to avoid circular imports at module load time."""
@@ -197,14 +207,22 @@ class LicenseValidator:
                 }
             )
 
-        # Skip non-quantum endpoints
-        if not self._is_quantum_endpoint(request.url.path):
+        path = request.url.path
+        is_optional = any(path.startswith(p) for p in _OPTIONAL_LICENSE_PATHS)
+
+        # Skip non-quantum, non-optional endpoints
+        if not self._is_quantum_endpoint(path) and not is_optional:
             return await call_next(request)
 
         # Extract license key from header
         license_key = request.headers.get("X-License-Key")
 
         if not license_key:
+            if is_optional:
+                # No request.state.license set — route handler decides
+                # (e.g. lab_assistant.py falls back to its credit-gated
+                # free tier when request.state.license is absent).
+                return await call_next(request)
             return JSONResponse(
                 status_code=401,
                 content={
@@ -382,6 +400,22 @@ class LicenseValidator:
             "/api/v1/universal-cascade",
             "/api/v1/genomics",
             "/api/v1/crypto",
+            # Found live 2026-08-03 via sdk-js live tests: these five domains
+            # all have route handlers calling _check_domain_license()/
+            # _check_license() (api/routes/_engine_shared.py), but were never
+            # added here. Since this list gates whether the middleware even
+            # attempts license validation, every call to a handler on these
+            # paths that reaches its license check unconditionally 401'd
+            # with "License validation required" — regardless of a valid
+            # X-License-Key — because request.state.license was never set
+            # (the `if not self._is_quantum_endpoint(path): return await
+            # call_next(request)` passthrough above skips validation
+            # entirely for unlisted paths).
+            "/api/v1/climate",
+            "/api/v1/math",
+            "/api/v1/energy",
+            "/api/v1/sovereign",
+            "/api/v1/coalition",
         ]
 
         return any(path.startswith(p) for p in quantum_paths)

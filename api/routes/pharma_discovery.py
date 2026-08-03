@@ -70,16 +70,10 @@ from sqlalchemy import text as _sql_text
 
 from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
 from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
 
 router = APIRouter()
-
-
-def _get_user_id(request: Request) -> str:
-    jwt = getattr(request.state, "jwt_payload", None)
-    if jwt and jwt.get("sub"):
-        return jwt["sub"]
-    return request.headers.get("X-License-Key", "anonymous")
 
 
 async def _fetch_real_library_sample(
@@ -576,7 +570,11 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
     - ADMET multi-dimensional Pareto scoring
     - Binding affinity proxy: amplitude × MW × logP scoring
     """
-    user_id = _get_user_id(request) if body.use_real_library else None
+    # 2026-08-03 fix: was request.state.jwt_payload (never set anywhere in
+    # jwt_auth.py) falling through to a shared "anonymous" bucket -- same bug
+    # already fixed this session in pharma_chem.py/pharma_library.py. Real
+    # library access now requires a real, resolved JWT/org identity.
+    user_id = await resolve_account_id(request) if body.use_real_library else None
     result = await run_discovery_pipeline(
         target=body.target,
         n_compounds=body.n_compounds,
@@ -646,7 +644,7 @@ async def discovery_benchmark(
 
     real_library_comparison = None
     if use_real_library:
-        user_id = _get_user_id(request)
+        user_id = await resolve_account_id(request)
         try:
             r_real = await run_discovery_pipeline(
                 target="BENCHMARK-TARGET", n_compounds=0, qubits=1023, certify=False,

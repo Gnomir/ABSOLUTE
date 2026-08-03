@@ -10,6 +10,9 @@ Covers:
   - Error detection (semi_auto)
   - Rule-based fallback (no API key)
   - All /lab/* endpoints
+  - Session ownership (IDOR guard, 2026-08-03)
+  - Tier-gated agent modes (2026-08-03)
+  - Opt-in-only training consent (2026-08-03)
 """
 
 import os
@@ -21,11 +24,25 @@ os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
 from fastapi.testclient import TestClient
 
+_TEST_USER_A = "labtest_a@example.com"
+_TEST_USER_B = "labtest_b@example.com"
+
+
+async def _fake_user_a(request):
+    return {"user_id": _TEST_USER_A, "sub": _TEST_USER_A}
+
+
+async def _fake_user_b(request):
+    return {"user_id": _TEST_USER_B, "sub": _TEST_USER_B}
+
 
 # ─── Minimal app fixture ──────────────────────────────────────────────────────
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def client():
+    """TestClient authenticated as _TEST_USER_A on an 'unlimited' tier
+    (all three agent modes unlocked) — matches the fixture's previous
+    behavior before auth/tier gating existed."""
     from fastapi import FastAPI, Request
     from api.routes.lab_assistant import router
 
@@ -35,11 +52,50 @@ def client():
     async def inject_state(request: Request, call_next):
         request.state.license = {"valid": True, "tier": "unlimited"}
         request.state.license_key = "UNLIMITED-TEST-KEY-DEV"
-        request.state.jwt_payload = {"sub": "test_user"}
         return await call_next(request)
 
     app.include_router(router, prefix="/api/v1")
-    return TestClient(app)
+
+    with patch("api.middleware.jwt_auth.get_current_user_from_request",
+               side_effect=_fake_user_a):
+        yield TestClient(app)
+
+
+@pytest.fixture
+def starter_client():
+    """Same app, but on a 'starter' tier (manual-only)."""
+    from fastapi import FastAPI, Request
+    from api.routes.lab_assistant import router
+
+    app = FastAPI()
+
+    @app.middleware("http")
+    async def inject_state(request: Request, call_next):
+        request.state.license = {"valid": True, "tier": "starter"}
+        request.state.license_key = "STARTER-TEST-KEY-001"
+        return await call_next(request)
+
+    app.include_router(router, prefix="/api/v1")
+
+    with patch("api.middleware.jwt_auth.get_current_user_from_request",
+               side_effect=_fake_user_a):
+        yield TestClient(app)
+
+
+@pytest.fixture
+def free_client():
+    """No middleware sets request.state.license at all — matches a real
+    caller with no X-License-Key on api/middleware/license_checker.py's
+    optional-license path (/api/v1/lab)."""
+    from fastapi import FastAPI
+    from api.routes.lab_assistant import router
+
+    app = FastAPI()
+    app.include_router(router, prefix="/api/v1")
+
+    with patch("api.middleware.jwt_auth.get_current_user_from_request",
+               side_effect=_fake_user_a):
+        yield TestClient(app)
 
 
 # ─── AgentSession tests ───────────────────────────────────────────────────────
@@ -47,8 +103,9 @@ def client():
 class TestAgentSession:
     def test_create_session(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
         assert session.session_id is not None
+        assert session.user_id == _TEST_USER_A
         assert session.mode == AgentMode.MANUAL
         assert session.user_level == UserLevel.PROFESSIONAL
         assert session.total_turns == 0
@@ -56,7 +113,7 @@ class TestAgentSession:
 
     def test_add_message_increments_turns(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
         session.add_message("user", "Hello")
         assert session.total_turns == 1
         session.add_message("assistant", "Response")
@@ -64,7 +121,7 @@ class TestAgentSession:
 
     def test_last_user_message(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel
-        session = create_session(AgentMode.SEMI_AUTO, UserLevel.BEGINNER)
+        session = create_session(AgentMode.SEMI_AUTO, UserLevel.BEGINNER, _TEST_USER_A)
         session.add_message("user", "First question")
         session.add_message("assistant", "First answer")
         session.add_message("user", "Second question")
@@ -72,12 +129,12 @@ class TestAgentSession:
 
     def test_last_user_message_empty_history(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel
-        session = create_session(AgentMode.AUTO, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
         assert session.last_user_message() is None
 
     def test_to_dict_keys(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER)
+        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
         d = session.to_dict()
         assert "session_id" in d
         assert "mode" in d
@@ -86,7 +143,7 @@ class TestAgentSession:
 
     def test_get_session_returns_stored(self):
         from api.utils.lab_agent import create_session, get_session, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
         retrieved = get_session(session.session_id)
         assert retrieved is session
 
@@ -222,7 +279,7 @@ class TestRuleBasedFallback:
     async def test_molecule_query_aspirin(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel, _rule_based_response
         from api.utils.molecule_resolver import MoleculeInfo
-        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
         mol = MoleculeInfo(cid=2244, name="Aspirin", smiles="CC(=O)Oc1ccccc1C(=O)O",
                            formula="C9H8O4", mw=180.16, source="pubchem")
         with patch("api.utils.lab_agent._execute_tool",
@@ -235,7 +292,7 @@ class TestRuleBasedFallback:
     @pytest.mark.asyncio
     async def test_protein_query_insulin(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel, _rule_based_response
-        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER)
+        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
         with patch("api.utils.lab_agent._execute_tool",
                    AsyncMock(return_value={
                        "found": True, "uniprot_id": "P01308", "protein_name": "Insulin",
@@ -249,7 +306,7 @@ class TestRuleBasedFallback:
     @pytest.mark.asyncio
     async def test_help_response_contains_tools(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel, _rule_based_response
-        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER)
+        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
         text, tools = await _rule_based_response("hello, what can you do?", session)
         assert len(text) > 30
 
@@ -260,7 +317,7 @@ class TestAgentRespond:
     @pytest.mark.asyncio
     async def test_manual_mode_responds(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
         with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
             result = await agent_respond(session, "What is the formula of water?")
         assert "response" in result
@@ -270,7 +327,7 @@ class TestAgentRespond:
     @pytest.mark.asyncio
     async def test_semi_auto_detects_error(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
-        session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
         with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
             result = await agent_respond(session, "compute qubits=2000000000")
         assert result["mode"] == "semi_auto"
@@ -281,7 +338,7 @@ class TestAgentRespond:
     @pytest.mark.asyncio
     async def test_semi_auto_no_errors_on_valid(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
-        session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
         with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
             result = await agent_respond(session, "Find Ibuprofen molecular weight")
         assert result["errors_detected"] == []
@@ -289,7 +346,7 @@ class TestAgentRespond:
     @pytest.mark.asyncio
     async def test_auto_mode_returns_response(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
-        session = create_session(AgentMode.AUTO, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
         with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
             result = await agent_respond(session, "Analyze Aspirin as drug candidate")
         assert result["mode"] == "auto"
@@ -298,7 +355,7 @@ class TestAgentRespond:
     @pytest.mark.asyncio
     async def test_history_grows_with_turns(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL)
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
         with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
             await agent_respond(session, "Question one")
             await agent_respond(session, "Question two")
@@ -308,7 +365,7 @@ class TestAgentRespond:
     @pytest.mark.asyncio
     async def test_beginner_response_has_emoji(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
-        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER)
+        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
         with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
             result = await agent_respond(session, "find Aspirin")
         # Beginner responses use emojis and friendly language
@@ -330,7 +387,7 @@ class TestAutoPipeline:
                        "standard": "EU AI Act Article 9",
                        "computations": [{"amplitude": 0.99, "engine": "rust"}],
                    })):
-            result = await auto_pipeline("Analyze Aspirin", UserLevel.PROFESSIONAL)
+            result = await auto_pipeline("Analyze Aspirin", _TEST_USER_A, UserLevel.PROFESSIONAL)
         assert result["status"] == "completed"
         assert "report" in result
         assert "pipeline_steps" in result
@@ -339,13 +396,13 @@ class TestAutoPipeline:
     @pytest.mark.asyncio
     async def test_auto_pipeline_has_certificate(self):
         from api.utils.lab_agent import auto_pipeline, UserLevel
-        result = await auto_pipeline("Analyze Aspirin", UserLevel.PROFESSIONAL)
+        result = await auto_pipeline("Analyze Aspirin", _TEST_USER_A, UserLevel.PROFESSIONAL)
         assert "certificate" in result
 
     @pytest.mark.asyncio
     async def test_auto_pipeline_beginner_report_has_plain_language(self):
         from api.utils.lab_agent import auto_pipeline, UserLevel
-        result = await auto_pipeline("Analyze Aspirin", UserLevel.BEGINNER)
+        result = await auto_pipeline("Analyze Aspirin", _TEST_USER_A, UserLevel.BEGINNER)
         report = result.get("report", "")
         assert "research" in report.lower() or "next" in report.lower()
 
@@ -463,6 +520,304 @@ class TestLabSessionAPI:
     def test_delete_nonexistent_404(self, client):
         r = client.delete("/api/v1/lab/session/nonexistent-abc")
         assert r.status_code == 404
+
+
+# ─── Ownership guard (IDOR fix, 2026-08-03) ───────────────────────────────────
+
+class TestSessionOwnership:
+    """A session created by user A must be inaccessible to user B, even
+    though session_id is a bare UUID with no per-user secrecy of its own."""
+
+    def _start_as_a(self, client) -> str:
+        sr = client.post("/api/v1/lab/session/start",
+                         json={"mode": "manual", "user_level": "professional"})
+        return sr.json()["session_id"]
+
+    def test_ask_on_other_users_session_403(self, client):
+        session_id = self._start_as_a(client)
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_b):
+            r = client.post(f"/api/v1/lab/session/{session_id}/ask",
+                            json={"message": "Hello"})
+        assert r.status_code == 403
+
+    def test_get_other_users_session_403(self, client):
+        session_id = self._start_as_a(client)
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_b):
+            r = client.get(f"/api/v1/lab/session/{session_id}")
+        assert r.status_code == 403
+
+    def test_change_mode_on_other_users_session_403(self, client):
+        session_id = self._start_as_a(client)
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_b):
+            r = client.put(f"/api/v1/lab/session/{session_id}/mode",
+                           json={"mode": "auto"})
+        assert r.status_code == 403
+
+    def test_delete_other_users_session_403(self, client):
+        session_id = self._start_as_a(client)
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_b):
+            r = client.delete(f"/api/v1/lab/session/{session_id}")
+        assert r.status_code == 403
+
+    def test_owner_can_still_access_own_session(self, client):
+        session_id = self._start_as_a(client)
+        r = client.get(f"/api/v1/lab/session/{session_id}")
+        assert r.status_code == 200
+
+
+# ─── Tier gating (2026-08-03) ─────────────────────────────────────────────────
+
+class TestTierGating:
+    def test_starter_tier_allows_manual(self, starter_client):
+        r = starter_client.post("/api/v1/lab/session/start",
+                                json={"mode": "manual", "user_level": "professional"})
+        assert r.status_code == 200
+
+    def test_starter_tier_rejects_semi_auto(self, starter_client):
+        r = starter_client.post("/api/v1/lab/session/start",
+                                json={"mode": "semi_auto", "user_level": "professional"})
+        assert r.status_code == 403
+
+    def test_starter_tier_rejects_auto(self, starter_client):
+        r = starter_client.post("/api/v1/lab/session/start",
+                                json={"mode": "auto", "user_level": "professional"})
+        assert r.status_code == 403
+
+    def test_starter_tier_rejects_mode_change_to_auto(self, starter_client):
+        sr = starter_client.post("/api/v1/lab/session/start",
+                                 json={"mode": "manual", "user_level": "professional"})
+        session_id = sr.json()["session_id"]
+        r = starter_client.put(f"/api/v1/lab/session/{session_id}/mode",
+                               json={"mode": "auto"})
+        assert r.status_code == 403
+
+    def test_unlimited_tier_allows_auto(self, client):
+        r = client.post("/api/v1/lab/session/start",
+                        json={"mode": "auto", "user_level": "professional"})
+        assert r.status_code == 200
+
+    def test_starter_tier_rejects_auto_run(self, starter_client):
+        r = starter_client.post("/api/v1/lab/auto/run",
+                                json={"goal": "Analyze Aspirin as drug candidate"})
+        assert r.status_code == 403
+
+    def test_capabilities_lists_tier_access(self, client):
+        r = client.get("/api/v1/lab/capabilities")
+        tier_access = r.json()["tier_access"]
+        assert tier_access["starter"] == ["manual"]
+        assert set(tier_access["unlimited"]) == {"auto", "manual", "semi_auto"}
+
+
+# ─── Free tier: no X-License-Key, credit-gated (2026-08-03) ──────────────────
+
+class TestFreeTierAccess:
+    def test_manual_session_starts_without_license(self, free_client):
+        r = free_client.post("/api/v1/lab/session/start",
+                             json={"mode": "manual", "user_level": "professional"})
+        assert r.status_code == 200
+
+    def test_semi_auto_rejected_without_license(self, free_client):
+        r = free_client.post("/api/v1/lab/session/start",
+                             json={"mode": "semi_auto", "user_level": "professional"})
+        assert r.status_code == 403
+
+    def test_auto_rejected_without_license(self, free_client):
+        r = free_client.post("/api/v1/lab/session/start",
+                             json={"mode": "auto", "user_level": "professional"})
+        assert r.status_code == 403
+
+    def test_auto_run_rejected_without_license(self, free_client):
+        r = free_client.post("/api/v1/lab/auto/run",
+                             json={"goal": "Analyze Aspirin as drug candidate"})
+        assert r.status_code == 403
+
+    def test_ask_deducts_one_credit_and_succeeds(self, free_client):
+        sr = free_client.post("/api/v1/lab/session/start",
+                              json={"mode": "manual", "user_level": "professional"})
+        session_id = sr.json()["session_id"]
+
+        with patch("api.utils.credit_manager.deduct_credit",
+                   AsyncMock(return_value=(True, 19))) as mock_deduct:
+            r = free_client.post(f"/api/v1/lab/session/{session_id}/ask",
+                                 json={"message": "Find Aspirin"})
+        assert r.status_code == 200
+        mock_deduct.assert_called_once()
+        assert mock_deduct.call_args[0][0] == _TEST_USER_A
+
+    def test_ask_returns_402_when_credits_exhausted(self, free_client):
+        sr = free_client.post("/api/v1/lab/session/start",
+                              json={"mode": "manual", "user_level": "professional"})
+        session_id = sr.json()["session_id"]
+
+        with patch("api.utils.credit_manager.deduct_credit",
+                   AsyncMock(return_value=(False, 0))):
+            r = free_client.post(f"/api/v1/lab/session/{session_id}/ask",
+                                 json={"message": "Find Aspirin"})
+        assert r.status_code == 402
+
+    def test_paid_tier_ask_does_not_touch_credits(self, client):
+        """Regression: paid callers (request.state.license present) must
+        never call deduct_credit at all."""
+        sr = client.post("/api/v1/lab/session/start",
+                         json={"mode": "manual", "user_level": "professional"})
+        session_id = sr.json()["session_id"]
+
+        with patch("api.utils.credit_manager.deduct_credit",
+                   AsyncMock(return_value=(True, 19))) as mock_deduct:
+            r = client.post(f"/api/v1/lab/session/{session_id}/ask",
+                            json={"message": "Find Aspirin"})
+        assert r.status_code == 200
+        mock_deduct.assert_not_called()
+
+
+# ─── Training consent gating (2026-08-03) ─────────────────────────────────────
+
+class TestTrainingConsentGating:
+    @pytest.mark.asyncio
+    async def test_no_corpus_write_when_consent_false(self):
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None), \
+             patch("api.utils.lab_agent._check_training_consent",
+                   AsyncMock(return_value=False)), \
+             patch("api.utils.lab_agent._persist_training_turn",
+                   AsyncMock()) as mock_persist:
+            await agent_respond(session, "Find Aspirin")
+        mock_persist.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_corpus_write_when_consent_true(self):
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None), \
+             patch("api.utils.lab_agent._check_training_consent",
+                   AsyncMock(return_value=True)), \
+             patch("api.utils.lab_agent._persist_training_turn",
+                   AsyncMock()) as mock_persist:
+            await agent_respond(session, "Find Aspirin")
+        # One call for the user turn, one for the assistant turn
+        assert mock_persist.call_count == 2
+        roles_written = {call.args[1] for call in mock_persist.call_args_list}
+        assert roles_written == {"user", "assistant"}
+
+    @pytest.mark.asyncio
+    async def test_consent_checked_live_not_cached(self):
+        """Flipping consent mid-session must affect the very next turn."""
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        consent_state = {"value": True}
+
+        async def fake_consent(user_id):
+            return consent_state["value"]
+
+        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None), \
+             patch("api.utils.lab_agent._check_training_consent", side_effect=fake_consent), \
+             patch("api.utils.lab_agent._persist_training_turn", AsyncMock()) as mock_persist:
+            await agent_respond(session, "Turn one")
+            consent_state["value"] = False
+            await agent_respond(session, "Turn two")
+
+        # Turn one: 2 writes (user+assistant). Turn two: consent now False, 0 writes.
+        assert mock_persist.call_count == 2
+
+
+class TestTrainingConsentEndpoints:
+    """GET/PUT /auth/training-consent — same auth.py app pattern as
+    tests/unit/test_auth_endpoints.py's TestVerify2FAEndpoint."""
+
+    @pytest.mark.asyncio
+    async def test_get_defaults_false_for_unknown_row(self):
+        from api.routes.auth import get_training_consent
+        from unittest.mock import AsyncMock as _AsyncMock
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": _TEST_USER_A}
+
+        mock_result = MagicMock()
+        mock_result.first = MagicMock(return_value=None)
+        mock_session = _AsyncMock()
+        mock_session.execute = _AsyncMock(return_value=mock_result)
+
+        ctx = MagicMock()
+        ctx.__aenter__ = _AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = _AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+                result = await get_training_consent(request=mock_request)
+        assert result.training_consent is False
+
+    @pytest.mark.asyncio
+    async def test_put_persists_and_echoes_value(self):
+        from api.routes.auth import set_training_consent, TrainingConsentRequest
+        from unittest.mock import AsyncMock as _AsyncMock
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": _TEST_USER_A}
+
+        mock_update_result = MagicMock()
+        mock_update_result.rowcount = 1
+        mock_session = _AsyncMock()
+        mock_session.execute = _AsyncMock(return_value=mock_update_result)
+        mock_session.commit = _AsyncMock()
+
+        ctx = MagicMock()
+        ctx.__aenter__ = _AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = _AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+                with patch("api.utils.credit_manager.add_credits",
+                           _AsyncMock(return_value=10)) as mock_add_credits:
+                    result = await set_training_consent(
+                        body=TrainingConsentRequest(enabled=True), request=mock_request)
+        assert result.training_consent is True
+        assert result.bonus_credits_granted is True
+        # First execute() call is the consent UPDATE; second is the
+        # one-time bonus-claim UPDATE (both share the mocked session).
+        first_call_params = mock_session.execute.call_args_list[0][0][1]
+        assert first_call_params["v"] is True
+        assert first_call_params["u"] == _TEST_USER_A
+        mock_add_credits.assert_called_once()
+        assert mock_add_credits.call_args[0][0] == _TEST_USER_A
+
+    @pytest.mark.asyncio
+    async def test_put_no_matching_user_raises_404(self):
+        from api.routes.auth import set_training_consent, TrainingConsentRequest
+        from fastapi import HTTPException
+        from unittest.mock import AsyncMock as _AsyncMock
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "ghost@example.com"}
+
+        mock_update_result = MagicMock()
+        mock_update_result.rowcount = 0
+        mock_session = _AsyncMock()
+        mock_session.execute = _AsyncMock(return_value=mock_update_result)
+
+        ctx = MagicMock()
+        ctx.__aenter__ = _AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = _AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+                with pytest.raises(HTTPException) as exc:
+                    await set_training_consent(
+                        body=TrainingConsentRequest(enabled=True), request=mock_request)
+        assert exc.value.status_code == 404
 
 
 class TestAutoRunAPI:

@@ -1003,11 +1003,11 @@ This project runs on **Python 3.11** with numpy. On Windows you may have multipl
 
 ```powershell
 # Verify you have the right interpreter:
-C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe --version
+C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe --version
 # Python 3.11.x
 
 # Verify numpy is available:
-C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe -c "import numpy; print(numpy.__version__)"
+C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe -c "import numpy; print(numpy.__version__)"
 # 1.26.4
 ```
 
@@ -1018,19 +1018,19 @@ C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe -c "import nump
 $env:PYTHONIOENCODING = "utf-8"
 
 # Install dependencies (uses Python 3.11 pip)
-C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe -m pip install -r requirements.txt
+C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe -m pip install -r requirements.txt
 
 # Start civilian API (port 8000)
-C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe -m uvicorn api.gateway:app `
+C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe -m uvicorn api.gateway:app `
   --host 0.0.0.0 --port 8000 --reload
 
 # Start Military Gateway (port 9000) — ULTRA-SECRET, air-gap
-C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe -m uvicorn military.gateway:app `
+C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe -m uvicorn military.gateway:app `
   --host 0.0.0.0 --port 9000
 
 # Or as background process (PowerShell):
 $proc = Start-Process `
-  -FilePath "C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe" `
+  -FilePath "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe" `
   -ArgumentList "-m", "uvicorn", "military.gateway:app", "--host", "0.0.0.0", "--port", "9000" `
   -WorkingDirectory "E:\A.B.S.O.L.U.T.E" `
   -PassThru -WindowStyle Hidden

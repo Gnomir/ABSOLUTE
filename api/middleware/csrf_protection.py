@@ -214,6 +214,21 @@ _EXEMPT_PATHS = frozenset({
     "/api/v1/pharma-chem",
     # Lab Assistant — internal AI agent (session-based, no CSRF)
     "/api/v1/lab",
+    # Math, Climate — X-License-Key auth like every sibling industry module
+    # above; missing here was an oversight (found live 2026-08-03 via
+    # sdk-js live tests — every state-changing call to these two domains
+    # 403'd with "Missing Origin or Referer header" even though neither
+    # ever issues a CSRF token to check against, same as the other
+    # X-License-Key-only domains already exempted).
+    "/api/v1/math",
+    "/api/v1/climate",
+    # api/routes/defense.py doesn't exist in this repo (split into the
+    # private military repo alongside military.py/defense_demo.py,
+    # CLAUDE.md session 214-216) — exempted anyway, matching
+    # "/api/v1/military" below: without exemption this middleware blocks
+    # with a confusing CSRF 403 before routing ever gets to return the
+    # more honest 404 "route doesn't exist".
+    "/api/v1/defense",
     # Engine Settings — authenticated via Bearer JWT; CSRF not applicable
     "/api/v1/engine-settings",
     # Quantum Credits — pay-as-you-go billing; auth via JWT Bearer

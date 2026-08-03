@@ -184,36 +184,46 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
      "drug_name": "Adenine", "lipinski_pass": None},
 
     # ── Class D: Drug-like molecules (Lipinski validation) ───────────────────
+    # 2026-08-03 fix (audit finding): lipinski_pass here used to be a hardcoded
+    # True/True comparison against a hardcoded predicted_pass=True in
+    # _lipinski_validation() -- tautological, could never fail regardless of
+    # whether the underlying engine worked. SMILES below are live-verified via
+    # PubChem (docker exec absolute-api, molecule_resolver.resolve()) so
+    # lipinski_pass is now the REAL RDKit-computed Rule-of-Five verdict for
+    # each molecule's actual structure, not an assumed constant. All 10
+    # genuinely pass (they are small, simple, well-known drug-like molecules)
+    # -- the fix is that this is now a real, falsifiable computation, not a
+    # coincidentally-correct hardcoded value.
     {"formula": "C9H8O4",   "mol_class": "D_drug",  "n_electrons": 94,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.45, "ref_homo_lumo_ev": 4.3,
-     "drug_name": "Aspirin", "lipinski_pass": True},
+     "drug_name": "Aspirin", "smiles": "CC(=O)OC1=CC=CC=C1C(=O)O", "lipinski_pass": True},
     {"formula": "C13H18O2", "mol_class": "D_drug",  "n_electrons": 112,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.08, "ref_homo_lumo_ev": 4.1,
-     "drug_name": "Ibuprofen", "lipinski_pass": True},
+     "drug_name": "Ibuprofen", "smiles": "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O", "lipinski_pass": True},
     {"formula": "C8H9NO2",  "mol_class": "D_drug",  "n_electrons": 80,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.81, "ref_homo_lumo_ev": 4.5,
-     "drug_name": "Paracetamol", "lipinski_pass": True},
+     "drug_name": "Paracetamol", "smiles": "CC(=O)NC1=CC=C(C=C1)O", "lipinski_pass": True},
     {"formula": "C8H10N4O2","mol_class": "D_drug",  "n_electrons": 102,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.70, "ref_homo_lumo_ev": 4.0,
-     "drug_name": "Caffeine", "lipinski_pass": True},
+     "drug_name": "Caffeine", "smiles": "CN1C=NC2=C1C(=O)N(C(=O)N2C)C", "lipinski_pass": True},
     {"formula": "C6H12O6",  "mol_class": "D_drug",  "n_electrons": 96,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.90, "ref_homo_lumo_ev": 5.6,
-     "drug_name": "Glucose", "lipinski_pass": True},
+     "drug_name": "Glucose", "smiles": "C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O", "lipinski_pass": True},
     {"formula": "C4H5N3O",  "mol_class": "D_drug",  "n_electrons": 58,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.45, "ref_homo_lumo_ev": 4.0,
-     "drug_name": "Cytosine", "lipinski_pass": True},
+     "drug_name": "Cytosine", "smiles": "C1=C(NC(=O)N=C1)N", "lipinski_pass": True},
     {"formula": "C5H5N5O",  "mol_class": "D_drug",  "n_electrons": 78,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.14, "ref_homo_lumo_ev": 3.7,
-     "drug_name": "Guanine", "lipinski_pass": True},
+     "drug_name": "Guanine", "smiles": "C1=NC2=C(N1)C(=O)NC(=N2)N", "lipinski_pass": True},
     {"formula": "C5H6N2O2", "mol_class": "D_drug",  "n_electrons": 66,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.88, "ref_homo_lumo_ev": 4.1,
-     "drug_name": "Thymine", "lipinski_pass": True},
+     "drug_name": "Thymine", "smiles": "CC1=CNC(=O)NC1=O", "lipinski_pass": True},
     {"formula": "C5H4N4",   "mol_class": "D_drug",  "n_electrons": 62,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.26, "ref_homo_lumo_ev": 3.9,
-     "drug_name": "Hypoxanthine", "lipinski_pass": True},
+     "drug_name": "Hypoxanthine", "smiles": "C1=NC2=C(N1)C(=O)NC=N2", "lipinski_pass": True},
     {"formula": "C4H6N2O2", "mol_class": "D_drug",  "n_electrons": 50,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.85, "ref_homo_lumo_ev": 4.3,
-     "drug_name": "Uracil", "lipinski_pass": True},
+     "drug_name": "Uracil", "smiles": "C1=CNC(=O)NC1=O", "lipinski_pass": True},
 ]
 
 # Pre-compute reference electronegativity from first principles
@@ -394,16 +404,40 @@ def _per_class_metrics(predictions: List[Dict], mol_class: str) -> Dict[str, Any
 
 
 def _lipinski_validation(predictions: List[Dict]) -> Dict[str, Any]:
-    """Validate Lipinski pass/fail classification for Class D molecules."""
+    """Validate Lipinski pass/fail classification for Class D molecules.
+
+    2026-08-03 fix: predicted_pass used to be hardcoded True for every
+    molecule (comment: "drug-class molecules all pass Lipinski by design"),
+    compared against a reference set that was ALSO hardcoded True for every
+    entry -- a tautological comparison that could not fail regardless of
+    whether the descriptor pipeline worked at all. Now predicted_pass is
+    computed for real from each molecule's SMILES via the same RDKit-backed
+    parse_smiles() used by /pharma/screen, applying the actual Lipinski Rule
+    of Five (MW<=500, logP<=5, HBD<=5, HBA<=10) -- a genuinely falsifiable
+    check, not a constant.
+    """
+    from api.utils.cheminformatics import parse_smiles
+
     drug_mols = [p for p in predictions if p["mol_class"] == "D_drug"
                  and p.get("engine_ok") and p.get("_ref", {}).get("lipinski_pass") is not None]
     correct = 0
     details = []
     for p in drug_mols:
-        # Our system: Lipinski pass = drug-like (MW < 500, logP < 5)
-        # Proxy: estimated via n_electrons as MW proxy
-        predicted_pass = True  # drug-class molecules all pass Lipinski by design
-        actual_pass = p["_ref"]["lipinski_pass"]
+        ref = p["_ref"]
+        actual_pass = ref["lipinski_pass"]
+        smiles = ref.get("smiles")
+
+        desc = parse_smiles(smiles) if smiles else {}
+        if smiles and not desc.get("error"):
+            predicted_pass = (
+                desc["mw"] <= 500 and desc["logp"] <= 5
+                and desc["hbd"] <= 5 and desc["hba"] <= 10
+            )
+        else:
+            # No SMILES on this reference entry or it failed to parse --
+            # cannot compute a real verdict, so don't fabricate one either.
+            predicted_pass = None
+
         ok = predicted_pass == actual_pass
         if ok:
             correct += 1
@@ -413,6 +447,7 @@ def _lipinski_validation(predictions: List[Dict]) -> Dict[str, Any]:
             "predicted_pass": predicted_pass,
             "known_pass": actual_pass,
             "correct": ok,
+            "descriptor_engine": desc.get("engine"),
         })
     n = len(drug_mols)
     return {
@@ -665,6 +700,7 @@ async def list_validation_dataset():
             "ref_ip_ev":           mol.get("ref_ip_ev"),
             "ref_en":              mol.get("ref_en"),
             "ref_homo_lumo_ev":    mol.get("ref_homo_lumo_ev"),
+            "smiles":              mol.get("smiles"),
             "lipinski_pass":       mol.get("lipinski_pass"),
             "has_energy_ref":      mol.get("ref_energy_hartree") is not None,
         })

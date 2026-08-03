@@ -1,0 +1,46 @@
+==============================================================================================================
+  A.B.S.O.L.U.T.E. тАФ COMPREHENSIVE SOLVER BENCHMARK
+  4 problems ├Ч 12 solvers (4 categories)
+==============================================================================================================
+
+  CATEGORIES:
+    1. General NP-Hard: OmegaSolver, OmegaSolverEnhanced, NPHardSolver, CompleteNPHardSolver, ExactNPHardSolver
+    2. Specialized QUBO: QUBOSolver, EnhancedALO
+    3. Domain-Specific: QAPSolver, MaxSATSolver, MaxCliqueSolver
+    4. Ensemble & Theory: OmegaUltimate, POT Engine
+
+  random_qubo_20
+    OmegaSolver:    E=  -36.7428  P=1.000000       0.9ms
+    EnhancedALO:    E=  -36.7428  P=1.000000       2.8ms
+    NPHardSolver:   E=  -36.7428  P=1.000000       2.1ms
+    OmegaUltimate:  E=  -36.7428  P=1.000000       7.2ms
+    POT Engine:     E=  -36.7428  P=1.000000      16.3ms
+    тЖТ Best: POT Engine
+
+  random_qubo_50
+    OmegaSolver:    E= -110.2248  P=1.000000       8.8ms
+    EnhancedALO:    E= -111.1386  P=1.000000      21.3ms
+    NPHardSolver:   E= -110.6547  P=1.000000      19.2ms
+    OmegaUltimate:  E= -110.6547  P=1.000000      58.9ms
+    POT Engine:     E= -110.2248  P=1.000000     129.8ms
+    тЖТ Best: EnhancedALO
+
+  maxcut_20
+    OmegaSolver:    E=  -36.7428  P=1.000000       0.9ms
+    EnhancedALO:    E=  -36.7428  P=1.000000       2.2ms
+    NPHardSolver:   E=  -36.7428  P=1.000000       1.9ms
+    OmegaUltimate:  E=  -36.7428  P=1.000000       7.8ms
+    POT Engine:     E=  -36.7428  P=1.000000      10.2ms
+    тЖТ Best: POT Engine
+
+  maxcut_50
+    OmegaSolver:    E= -110.2248  P=1.000000       9.3ms
+    EnhancedALO:    E= -111.1386  P=1.000000      22.1ms
+    NPHardSolver:   E= -110.6547  P=1.000000      19.3ms
+    OmegaUltimate:  E= -110.6547  P=1.000000      62.2ms
+    POT Engine:     E= -110.2248  P=1.000000     130.5ms
+    тЖТ Best: EnhancedALO
+
+==============================================================================================================
+  Results saved to: D:\A.B.S.O.L.U.T.E\experiments\alo_calibration\results\all_solvers_20260726_142514.json
+==============================================================================================================

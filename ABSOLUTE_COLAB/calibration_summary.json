@@ -1,0 +1,46 @@
+{
+  "best_variant": "aqua_row",
+  "best_auc": 0.8379,
+  "best_params": {
+    "n_qubits": 4,
+    "tau": 0.5
+  },
+  "results": [
+    {
+      "n_qubits": 4,
+      "tau": 0.5,
+      "softmax": 0.8379,
+      "aqua_rms": 0.5887,
+      "aqua_row": 0.8379,
+      "gap_rms": -0.24919999999999998,
+      "gap_row": 0.0
+    },
+    {
+      "n_qubits": 4,
+      "tau": 1.0,
+      "softmax": 0.8379,
+      "aqua_rms": 0.5938,
+      "aqua_row": 0.8369,
+      "gap_rms": -0.24409999999999998,
+      "gap_row": -0.0010000000000000009
+    },
+    {
+      "n_qubits": 8,
+      "tau": 0.5,
+      "softmax": 0.8379,
+      "aqua_rms": 0.5887,
+      "aqua_row": 0.8379,
+      "gap_rms": -0.24919999999999998,
+      "gap_row": 0.0
+    },
+    {
+      "n_qubits": 8,
+      "tau": 1.0,
+      "softmax": 0.8379,
+      "aqua_rms": 0.5938,
+      "aqua_row": 0.8369,
+      "gap_rms": -0.24409999999999998,
+      "gap_row": -0.0010000000000000009
+    }
+  ]
+}

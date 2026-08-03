@@ -5,7 +5,7 @@
 
 import re
 
-file_path = r"C:\Users\mama\AppData\Roaming\Qoder\SharedClientCache\cache\plans\A.B.S.O.L.U.T.E._Master_Roadmap_54f1a732.md"
+file_path = r"C:\Users\Lenovo\AppData\Roaming\Qoder\SharedClientCache\cache\plans\A.B.S.O.L.U.T.E._Master_Roadmap_54f1a732.md"
 
 # Зчитуємо файл
 with open(file_path, 'r', encoding='utf-8') as f:

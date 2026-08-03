@@ -75,7 +75,17 @@ apiClient.interceptors.response.use(
 
                 originalRequest.baseURL = '';
                 return apiClient(originalRequest);
-            } catch {
+            } catch (refreshError) {
+                // A 429 here means the refresh call itself was rate-limited —
+                // NOT that the session is invalid. Wiping tokens and forcing
+                // a login redirect on a transient rate limit logs out users
+                // who did nothing wrong. Let the caller retry later instead.
+                const refreshStatus = (refreshError as { response?: { status?: number } })
+                    ?.response?.status;
+                if (refreshStatus === 429) {
+                    return Promise.reject(error);
+                }
+
                 localStorage.removeItem('auth_token');
                 localStorage.removeItem('refresh_token');
 

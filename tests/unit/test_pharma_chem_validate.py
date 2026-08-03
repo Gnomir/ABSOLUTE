@@ -226,14 +226,29 @@ class TestPerClassMetrics:
 # ── TestLipinskiValidation (3) ───────────────────────────────────────────────
 
 class TestLipinskiValidation:
+    # 2026-08-03 fix: predicted_pass is now REALLY computed from SMILES via
+    # RDKit (parse_smiles), not a hardcoded True -- these fixtures use real,
+    # PubChem-verified SMILES so the tests exercise the actual computation,
+    # including a genuine failing case (Cyclosporine, a real macrocyclic
+    # peptide drug, MW=1201.8/HBA=12, both well over the Ro5 limits -- the
+    # kind of case the old hardcoded-True logic could never have caught).
 
-    def _drug_pred(self, formula="C9H8O4", pass_val=True):
+    _ASPIRIN_SMILES = "CC(=O)OC1=CC=CC=C1C(=O)O"          # MW=180, real Lipinski pass
+    _CYCLOSPORINE_SMILES = (                                # MW=1201.8, real Lipinski FAIL
+        "CC[C@H]1C(=O)N(CC(=O)N([C@H](C(=O)N[C@H](C(=O)N([C@H](C(=O)N[C@H]"
+        "(C(=O)N[C@@H](C(=O)N([C@H](C(=O)N([C@H](C(=O)N([C@H](C(=O)N([C@H]"
+        "(C(=O)N1)[C@@H]([C@H](C)C/C=C/C)O)C)C(C)C)C)CC(C)C)C)CC(C)C)C)C)C"
+        ")CC(C)C)C)C(C)C)CC(C)C)C)C"
+    )
+
+    def _drug_pred(self, formula="C9H8O4", pass_val=True, smiles=None):
         return {
             "mol_class": "D_drug",
             "formula": formula,
             "drug_name": "Aspirin",
             "engine_ok": True,
-            "_ref": {"lipinski_pass": pass_val},
+            "_ref": {"lipinski_pass": pass_val,
+                     "smiles": smiles if smiles is not None else self._ASPIRIN_SMILES},
         }
 
     def test_all_pass_perfect_accuracy(self):
@@ -241,6 +256,31 @@ class TestLipinskiValidation:
         result = _lipinski_validation(preds)
         assert result["accuracy"] == pytest.approx(1.0)
         assert result["correct_predictions"] == 5
+        assert all(d["predicted_pass"] is True for d in result["details"])
+
+    def test_real_violation_correctly_predicted_fail(self):
+        # The case the old hardcoded-True logic structurally could not catch.
+        preds = [self._drug_pred(formula="C62H111N11O12", pass_val=False,
+                                  smiles=self._CYCLOSPORINE_SMILES)]
+        result = _lipinski_validation(preds)
+        assert result["details"][0]["predicted_pass"] is False
+        assert result["accuracy"] == pytest.approx(1.0)
+
+    def test_mismatch_is_scored_incorrect(self):
+        # Reference says pass, but the real structure (Cyclosporine) fails --
+        # the computation must disagree, not rubber-stamp the reference.
+        preds = [self._drug_pred(pass_val=True, smiles=self._CYCLOSPORINE_SMILES)]
+        result = _lipinski_validation(preds)
+        assert result["details"][0]["predicted_pass"] is False
+        assert result["details"][0]["correct"] is False
+        assert result["accuracy"] == pytest.approx(0.0)
+
+    def test_missing_smiles_does_not_fabricate_a_verdict(self):
+        preds = [self._drug_pred(smiles=None)]
+        preds[0]["_ref"].pop("smiles")
+        result = _lipinski_validation(preds)
+        assert result["details"][0]["predicted_pass"] is None
+        assert result["details"][0]["correct"] is False
 
     def test_empty_drug_class(self):
         result = _lipinski_validation([])

@@ -1,0 +1,194 @@
+{
+  "experiment": "AmplitudeBooster_vs_OmegaSolver",
+  "timestamp": "20260727_162700",
+  "description": "Comparison: baseline OmegaSolver vs AmplitudeBooster+Omega (two Grover technologies)",
+  "problems": [
+    {
+      "name": "random_qubo_n20_s1",
+      "n": 20,
+      "baseline": {
+        "energy": -31.525782,
+        "amplitude": 1.0,
+        "elapsed_ms": 1.3115000001562294,
+        "energy_verified": -31.525781563584275
+      },
+      "boosted": {
+        "energy": -31.525782,
+        "amplitude": 1.0,
+        "elapsed_ms": 2.1360999999160413,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": -31.525781563584275
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "random_qubo_n20_s2",
+      "n": 20,
+      "baseline": {
+        "energy": -29.330099,
+        "amplitude": 1.0,
+        "elapsed_ms": 1.332100000581704,
+        "energy_verified": -29.330098511615255
+      },
+      "boosted": {
+        "energy": -29.330099,
+        "amplitude": 1.0,
+        "elapsed_ms": 2.0075000002179877,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": -29.330098511615255
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "random_qubo_n20_s3",
+      "n": 20,
+      "baseline": {
+        "energy": -37.963781,
+        "amplitude": 1.0,
+        "elapsed_ms": 1.125300000239804,
+        "energy_verified": -37.96378134514643
+      },
+      "boosted": {
+        "energy": -37.963781,
+        "amplitude": 1.0,
+        "elapsed_ms": 2.614699999867298,
+        "restarts_used": 1,
+        "escaped_local_minima": 1,
+        "energy_verified": -37.96378134514643
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "maxcut_n20_s1",
+      "n": 20,
+      "baseline": {
+        "energy": -0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 0.9135000000242144,
+        "energy_verified": -3.552713678800501e-15
+      },
+      "boosted": {
+        "energy": -0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 1.634100000046601,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": -3.552713678800501e-15
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "maxcut_n20_s2",
+      "n": 20,
+      "baseline": {
+        "energy": -0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 0.8726000005481183,
+        "energy_verified": -3.552713678800501e-15
+      },
+      "boosted": {
+        "energy": -0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 1.645700000153738,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": -3.552713678800501e-15
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "random_qubo_n50_s1",
+      "n": 50,
+      "baseline": {
+        "energy": -114.511234,
+        "amplitude": 1.0,
+        "elapsed_ms": 11.752500000511645,
+        "energy_verified": -114.51123375035013
+      },
+      "boosted": {
+        "energy": -114.511234,
+        "amplitude": 1.0,
+        "elapsed_ms": 17.127300000538526,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": -114.51123375035013
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "random_qubo_n50_s2",
+      "n": 50,
+      "baseline": {
+        "energy": -140.535625,
+        "amplitude": 1.0,
+        "elapsed_ms": 12.694600000031642,
+        "energy_verified": -140.5356253799546
+      },
+      "boosted": {
+        "energy": -140.535625,
+        "amplitude": 1.0,
+        "elapsed_ms": 19.35629999934463,
+        "restarts_used": 1,
+        "escaped_local_minima": 1,
+        "energy_verified": -140.5356253799546
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "maxcut_n50_s1",
+      "n": 50,
+      "baseline": {
+        "energy": 0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 3.233600000385195,
+        "energy_verified": 0.0
+      },
+      "boosted": {
+        "energy": 0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 6.77200000063749,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": 0.0
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    },
+    {
+      "name": "maxcut_n50_s2",
+      "n": 50,
+      "baseline": {
+        "energy": -0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 6.9474000001719105,
+        "energy_verified": -1.4210854715202004e-14
+      },
+      "boosted": {
+        "energy": -0.0,
+        "amplitude": 1.0,
+        "elapsed_ms": 10.501400000066496,
+        "restarts_used": 1,
+        "escaped_local_minima": 0,
+        "energy_verified": -1.4210854715202004e-14
+      },
+      "verdict": "TIE",
+      "gap_pct": 0.0
+    }
+  ],
+  "summary": {
+    "total_problems": 9,
+    "booster_wins": 0,
+    "baseline_wins": 0,
+    "ties": 9,
+    "booster_win_rate": 0.0
+  }
+}

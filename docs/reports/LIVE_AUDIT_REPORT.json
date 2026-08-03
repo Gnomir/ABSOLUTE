@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-05-12T01:17:15.155611",
+  "components": {
+    "postgresql": "HEALTHY",
+    "redis": "HEALTHY",
+    "api": "HEALTHY",
+    "security": "HEALTHY",
+    "performance": "HEALTHY"
+  },
+  "issues": [],
+  "warnings": [
+    "CORS: None",
+    "No rate limit headers"
+  ],
+  "passed": [
+    "PostgreSQL connection",
+    "PostgreSQL tables: 17",
+    "Users: 9",
+    "Query performance: 79.03ms",
+    "SQL injection protection",
+    "Redis connection",
+    "Redis uptime: 169643s",
+    "Redis perf: 246 ops/sec",
+    "Rate limiter: 2 keys",
+    "API health endpoint",
+    "Health reports Redis: healthy",
+    "Kernel stats available",
+    "404 error handling",
+    "Authentication required",
+    "CSRF protection",
+    "API avg: 150.45ms, max: 195.87ms",
+    "Redis ping: 1.87ms"
+  ]
+}

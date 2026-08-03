@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.B.S.O.L.U.T.E. — Sovereign Control Panel</title>
+    <style>
+        /* ═══════════════════════════════════════════════════════════════════
+   A.B.S.O.L.U.T.E. — Matrix Terminal Design System
+   Sovereign Control Panel — Zero Dependencies
+   Full system control: Sentinels, Engines, Gradient, Benchmark, Industry
+   ═══════════════════════════════════════════════════════════════════ */
+        :root {
+            --bg-void: #070A13;
+            --bg-panel: #0E1322;
+            --bg-elevated: #131929;
+            --border: #1E293B;
+            --cyan: #00F0FF;
+            --cyan-dim: rgba(0, 240, 255, 0.15);
+            --cyan-glow: 0 0 10px #00F0FF, 0 0 20px rgba(0, 240, 255, 0.25);
+            --mint: #00FF85;
+            --mint-dim: rgba(0, 255, 133, 0.12);
+            --mint-glow: 0 0 8px rgba(0, 255, 133, 0.8);
+            --amber: #F59E0B;
+            --amber-dim: rgba(245, 158, 11, 0.12);
+            --red: #EF4444;
+            --red-dim: rgba(239, 68, 68, 0.12);
+            --text-primary: #E2E8F0;
+            --text-secondary: #94A3B8;
+            --text-dim: #475569;
+            --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', ui-monospace, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        html {
+            background: var(--bg-void);
+            color-scheme: dark
+        }
+
+        body {
+            background: var(--bg-void);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            line-height: 1.5;
+            min-height: 100vh;
+            padding: 16px
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto
+        }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            margin-bottom: 16px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 6px
+        }
+
+        .header h1 {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: .5px
+        }
+
+        .header h1 span {
+            color: var(--cyan);
+            text-shadow: var(--cyan-glow)
+        }
+
+        .header .version {
+            color: var(--text-dim);
+            font-size: 11px
+        }
+
+        /* ── Tabs ── */
+        .tabs {
+            display: flex;
+            gap: 2px;
+            margin-bottom: 16px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 4px;
+            overflow-x: auto
+        }
+
+        .tab {
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            transition: all .15s
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+            background: var(--bg-elevated)
+        }
+
+        .tab.active {
+            color: var(--cyan);
+            background: var(--cyan-dim);
+            border: 1px solid rgba(0, 240, 255, 0.3)
+        }
+
+        .tab-content {
+            display: none
+        }
+
+        .tab-content.active {
+            display: block
+        }
+
+        /* ── Panels ── */
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            margin-bottom: 14px;
+            overflow: hidden
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-elevated)
+        }
+
+        .panel-header h2 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--cyan)
+        }
+
+        .panel-body {
+            padding: 14px 16px
+        }
+
+        /* ── Buttons ── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all .15s
+        }
+
+        .btn:hover {
+            border-color: var(--cyan);
+            box-shadow: var(--cyan-glow)
+        }
+
+        .btn:active {
+            transform: scale(.98)
+        }
+
+        .btn-primary {
+            border-color: var(--cyan);
+            color: var(--cyan)
+        }
+
+        .btn-primary:hover {
+            background: var(--cyan-dim)
+        }
+
+        .btn-sm {
+            padding: 4px 10px;
+            font-size: 11px
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed
+        }
+
+        /* ── Forms ── */
+        .input,
+        .select {
+            padding: 7px 12px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--bg-void);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            width: 100%
+        }
+
+        .input:focus,
+        .select:focus {
+            outline: none;
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 2px var(--cyan-dim)
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: .5px
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 12px
+        }
+
+        /* ── Table ── */
+        table {
+            width: 100%;
+            border-collapse: collapse
+        }
+
+        th {
+            text-align: left;
+            padding: 7px 12px;
+            color: var(--text-dim);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        td {
+            padding: 7px 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px
+        }
+
+        tr:last-child td {
+            border-bottom: none
+        }
+
+        tr:hover td {
+            background: var(--bg-elevated)
+        }
+
+        /* ── Badges ── */
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600
+        }
+
+        .badge-pass {
+            background: var(--mint-dim);
+            color: var(--mint)
+        }
+
+        .badge-fail {
+            background: var(--red-dim);
+            color: var(--red)
+        }
+
+        .badge-pending {
+            background: var(--amber-dim);
+            color: var(--amber)
+        }
+
+        .badge-running {
+            background: var(--cyan-dim);
+            color: var(--cyan)
+        }
+
+        /* ── Stats ── */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px
+        }
+
+        .stat-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            text-align: center
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--cyan);
+            text-shadow: var(--cyan-glow)
+        }
+
+        .stat-value.mint {
+            color: var(--mint);
+            text-shadow: var(--mint-glow)
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            margin-top: 3px;
+            letter-spacing: .5px
+        }
+
+        /* ── Log ── */
+        .log {
+            background: var(--bg-void);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 10px;
+            font-size: 11px;
+            max-height: 180px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all
+        }
+
+        .log .ok {
+            color: var(--mint)
+        }
+
+        .log .err {
+            color: var(--red)
+        }
+
+        .log .info {
+            color: var(--cyan)
+        }
+
+        .log .dim {
+            color: var(--text-dim)
+        }
+
+        /* ── Result box ── */
+        .result {
+            background: var(--bg-void);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 12px;
+            font-size: 12px;
+            margin-top: 10px
+        }
+
+        .result pre {
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: var(--text-secondary)
+        }
+
+        /* ── Spinner ── */
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid var(--border);
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin .8s linear infinite
+        }
+
+        .fp {
+            color: var(--text-dim);
+            font-size: 11px
+        }
+
+        @media(max-width:768px) {
+            .stats {
+                grid-template-columns: repeat(2, 1fr)
+            }
+
+            .form-row {
+                grid-template-columns: 1fr
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><span>A.B.S.O.L.U.T.E.</span> — Sovereign Control Panel</h1>
+            <div class="version">RealityForge Ω-7 MAXIMA | O(1) + 259 routes</div>
+        </div>
+
+        <!-- ── Tabs ── -->
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('sentinel')">⬡ Sentinels</div>
+            <div class="tab" onclick="switchTab('poincare')">◎ Poincaré Engine</div>
+            <div class="tab" onclick="switchTab('gradient')">∇ Gradient</div>
+            <div class="tab" onclick="switchTab('benchmark')">⚡ Benchmark</div>
+            <div class="tab" onclick="switchTab('industry')">🏭 Industry</div>
+            <div class="tab" onclick="switchTab('sdk')">📦 SDKs</div>
+            <div class="tab" onclick="switchTab('cloud')">☁ Cloud</div>
+            <div class="tab" onclick="switchTab('system')">⚙ System</div>
+        </div>
+
+        <!-- ═══════════════ TAB: SENTINELS ═══════════════ -->
+        <div id="tab-sentinel" class="tab-content active">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="s-papers">8</div>
+                    <div class="stat-label">Papers</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value mint" id="s-passed">—</div>
+                    <div class="stat-label">Passed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="s-time">—</div>
+                    <div class="stat-label">Time (s)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="s-claims">12/12</div>
+                    <div class="stat-label">Audit Claims</div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>⬡ Sentinel Control — Papers #14–#21</h2>
+                    <div><button class="btn btn-primary" id="btn-run-all" onclick="runAllSentinels()">▶ Run All</button>
+                        <button class="btn" onclick="loadSentinelStatus()">↻</button>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                                <th>Fingerprint</th>
+                                <th>Time</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="sentinel-table">
+                            <tr>
+                                <td colspan="6" style="text-align:center;color:var(--text-dim)">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>⬡ Execution Log</h2><button class="btn btn-sm" onclick="clearLog()">Clear</button>
+                </div>
+                <div class="panel-body">
+                    <div class="log" id="log"><span class="dim">Ready.</span></div>
+                </div>
+            </div>
+            <div class="panel" id="details-panel" style="display:none">
+                <div class="panel-header">
+                    <h2>⬡ Probes — <span id="details-title"></span></h2><button class="btn btn-sm"
+                        onclick="document.getElementById('details-panel').style.display='none'">✕</button>
+                </div>
+                <div class="panel-body">
+                    <div id="details-content"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: POINCARÉ ═══════════════ -->
+        <div id="tab-poincare" class="tab-content">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>◎ Poincaré Disk — Engine Selector</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="form-row">
+                        <div><label>Qubit Count (N)</label><input class="input" id="pc-qubits" type="number"
+                                value="1000" min="1" max="5000000000"></div>
+                        <div style="display:flex;align-items:flex-end"><button class="btn btn-primary"
+                                onclick="computePoincare()">Compute R(N)</button></div>
+                    </div>
+                    <div class="result" id="pc-result" style="display:none"></div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>◎ Engine Tiers</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tier</th>
+                                <th>Engine</th>
+                                <th>Throughput</th>
+                                <th>Range</th>
+                                <th>R(N) Range</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>L1</td>
+                                <td style="color:var(--mint)">Rust Native (AVX2)</td>
+                                <td>363.6M ops/s</td>
+                                <td>1 – 1,023</td>
+                                <td>0 – 0.590</td>
+                            </tr>
+                            <tr>
+                                <td>L2</td>
+                                <td style="color:var(--cyan)">WASM SIMD128</td>
+                                <td>14.6M ops/s</td>
+                                <td>1,024 – 5B</td>
+                                <td>0.590 – 0.762</td>
+                            </tr>
+                            <tr>
+                                <td>L3</td>
+                                <td style="color:var(--amber)">BigDecimal</td>
+                                <td>4M ops/s</td>
+                                <td>5B+</td>
+                                <td>0.762 – 0.9999</td>
+                            </tr>
+                            <tr>
+                                <td>L0</td>
+                                <td style="color:var(--text-dim)">Python Fallback</td>
+                                <td>1,200 ops/s</td>
+                                <td>Any</td>
+                                <td>—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: GRADIENT ═══════════════ -->
+        <div id="tab-gradient" class="tab-content">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>∇ Amplitude Gradient — Riemann Sphere</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="form-row">
+                        <div><label>Epsilon (ε) ∈ [-0.5, 0.5]</label><input class="input" id="gr-eps" type="number"
+                                value="0.05" step="0.01" min="-0.5" max="0.5"></div>
+                        <div><label>Theta (θ) ∈ (0, π/2]</label><input class="input" id="gr-theta" type="number"
+                                value="0.5" step="0.01" min="0.01" max="1.5708"></div>
+                        <div style="display:flex;align-items:flex-end"><button class="btn btn-primary"
+                                onclick="computeGradient()">Compute ∇P</button></div>
+                    </div>
+                    <div class="result" id="gr-result" style="display:none"></div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>∇ Formula Reference</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Property</th>
+                                <th>Formula</th>
+                                <th>Description</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Probability</td>
+                                <td style="color:var(--cyan)">P = cos²(2εθ)</td>
+                                <td>Success probability</td>
+                            </tr>
+                            <tr>
+                                <td>Gradient</td>
+                                <td style="color:var(--cyan)">dP/dε = -2θ·sin(4εθ)</td>
+                                <td>Branchless, C^∞ everywhere</td>
+                            </tr>
+                            <tr>
+                                <td>Theta</td>
+                                <td>θ = arcsin(√(M/2^N))</td>
+                                <td>Grover angle (canonical)</td>
+                            </tr>
+                            <tr>
+                                <td>Phase deviation</td>
+                                <td>ε = k - k_raw ∈ [-0.5, 0.5]</td>
+                                <td>Deviation from optimal</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: BENCHMARK ═══════════════ -->
+        <div id="tab-benchmark" class="tab-content">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="bm-rust">—</div>
+                    <div class="stat-label">Rust (ops/s)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="bm-wasm">—</div>
+                    <div class="stat-label">WASM (ops/s)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="bm-python">—</div>
+                    <div class="stat-label">Python (ops/s)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value mint" id="bm-ratio">—</div>
+                    <div class="stat-label">Rust/Python</div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>⚡ Three-Engine Benchmark</h2>
+                    <button class="btn btn-primary" id="btn-bench" onclick="runBenchmark()">▶ Run Benchmark</button>
+                </div>
+                <div class="panel-body">
+                    <div class="result" id="bm-result"><span class="dim">Click "Run Benchmark" to verify all
+                            engines.</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: INDUSTRY ═══════════════ -->
+        <div id="tab-industry" class="tab-content">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>🏭 Industry Module — Quick Test</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="form-row">
+                        <div><label>Module</label>
+                            <select class="select" id="ind-module">
+                                <option value="logistics/route">Logistics — Route</option>
+                                <option value="finance/fraud">Finance — Fraud</option>
+                                <option value="defense/threat">Defense — Threat</option>
+                                <option value="pharma/screen">Pharma — Screen</option>
+                                <option value="government/budget">Government — Budget</option>
+                                <option value="optimize">Optimize (Core)</option>
+                            </select>
+                        </div>
+                        <div><label>Qubits</label><input class="input" id="ind-qubits" type="number" value="1000"
+                                min="1"></div>
+                        <div style="display:flex;align-items:flex-end"><button class="btn btn-primary"
+                                onclick="runIndustry()">▶ Execute</button></div>
+                    </div>
+                    <div class="result" id="ind-result" style="display:none"></div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>🏭 Available Endpoints</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Domain</th>
+                                <th>Endpoints</th>
+                                <th>Auth</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Logistics</td>
+                                <td>/route, /fleet, /forecast</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td>Finance</td>
+                                <td>/fraud, /portfolio, /risk</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td>Defense</td>
+                                <td>/threat, /intel, /crypto</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td>Pharma</td>
+                                <td>/screen, /fold, /vqe, /admet</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td>Government</td>
+                                <td>/budget, /audit, /urban, /emergency</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td>Chemistry</td>
+                                <td>/protein-fold (VITA Engine)</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td>NP-Hard</td>
+                                <td>35 problem classes (MCP)</td>
+                                <td>License</td>
+                            </tr>
+                            <tr>
+                                <td style="color:var(--cyan)">Sentinel</td>
+                                <td>/status, /run, /report</td>
+                                <td>None (local)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: SDKs ═══════════════ -->
+        <div id="tab-sdk" class="tab-content">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">20</div>
+                    <div class="stat-label">SDK Languages</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value mint">46</div>
+                    <div class="stat-label">SDK Tests</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">2</div>
+                    <div class="stat-label">MCP Servers</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="sdk-cli-ver">1.0</div>
+                    <div class="stat-label">CLI Version</div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📦 SDK Catalog — 20 Languages</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>SDK</th>
+                                <th>Language</th>
+                                <th>Tests</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="color:var(--mint)">aqoe-sdk (Python)</td>
+                                <td>Python</td>
+                                <td>26</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td style="color:var(--cyan)">aqoe-sdk-ts</td>
+                                <td>TypeScript</td>
+                                <td>20</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-js</td>
+                                <td>JavaScript</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-go</td>
+                                <td>Go</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-rs</td>
+                                <td>Rust</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-java</td>
+                                <td>Java</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-cpp</td>
+                                <td>C++</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-c</td>
+                                <td>C</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-swift</td>
+                                <td>Swift</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-kotlin</td>
+                                <td>Kotlin</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-ruby</td>
+                                <td>Ruby</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-scala</td>
+                                <td>Scala</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-dotnet</td>
+                                <td>.NET (C#)</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-php</td>
+                                <td>PHP</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-r</td>
+                                <td>R</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-julia</td>
+                                <td>Julia</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-dart</td>
+                                <td>Dart</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-lua</td>
+                                <td>Lua</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-bash</td>
+                                <td>Bash</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-sdk-ps</td>
+                                <td>PowerShell</td>
+                                <td>—</td>
+                                <td><span class="badge badge-pass">STABLE</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📦 CLI & MCP Interfaces</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Interface</th>
+                                <th>Commands / Tools</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="color:var(--mint)">aqoe-cli</td>
+                                <td>screen, admet, vqe, optimize, sentinel (run/status/report), status, auth, keys,
+                                    credits, certify</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td style="color:var(--cyan)">MCP Server</td>
+                                <td>13 tools: optimize, poincare, benchmark, sentinel, screen, vqe, admet, certify,
+                                    credits, status, docs, keys, help</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>VS Code Extension</td>
+                                <td>Inline optimization, code analysis</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Telegram Bot</td>
+                                <td>Quick queries, status checks</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>OpenAPI Spec</td>
+                                <td>259+ routes, auto-generated from FastAPI</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: CLOUD ═══════════════ -->
+        <div id="tab-cloud" class="tab-content">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">11</div>
+                    <div class="stat-label">Colab Notebooks</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value mint">9</div>
+                    <div class="stat-label">ABSOLUTE Colab</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">3</div>
+                    <div class="stat-label">Deploy Targets</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="cloud-api-status">—</div>
+                    <div class="stat-label">API Health</div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>☁ Cloud & Colab Notebooks</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Notebook</th>
+                                <th>Purpose</th>
+                                <th>Location</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="color:var(--mint)">COLAB_STEP1.ipynb</td>
+                                <td>First-run setup — environment bootstrap</td>
+                                <td>Project root</td>
+                            </tr>
+                            <tr>
+                                <td>COLAB_БЛОКНОТ_ГОТОВИЙ.ipynb</td>
+                                <td>Ready-to-run Ukrainian demo notebook</td>
+                                <td>Project root</td>
+                            </tr>
+                            <tr>
+                                <td>ABSOLUTE_COLAB/</td>
+                                <td>9 notebooks — full pipeline (v5, v11)</td>
+                                <td>ABSOLUTE_COLAB/</td>
+                            </tr>
+                            <tr>
+                                <td>aqoe-jupyter/</td>
+                                <td>Jupyter integration adapter</td>
+                                <td>aqoe-jupyter/</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>☁ Deployment Targets</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Target</th>
+                                <th>Stack</th>
+                                <th>Command</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="color:var(--mint)">Local Dev</td>
+                                <td>FastAPI + uvicorn (port 8000)</td>
+                                <td><code>uvicorn api.gateway:app --reload --port 8000</code></td>
+                            </tr>
+                            <tr>
+                                <td>Docker Dev</td>
+                                <td>docker compose (multi-container)</td>
+                                <td><code>docker compose up --build</code></td>
+                            </tr>
+                            <tr>
+                                <td>Docker Prod</td>
+                                <td>docker compose -f prod + monitoring</td>
+                                <td><code>docker compose -f docker-compose.prod.yml --profile monitoring up -d</code>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>☁ Quick API Health Check</h2><button class="btn btn-primary" onclick="cloudHealthCheck()">▶
+                        Check</button>
+                </div>
+                <div class="panel-body">
+                    <div class="result" id="cloud-result"><span class="dim">Click "Check" to verify API
+                            availability.</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════ TAB: SYSTEM ═══════════════ -->
+        <div id="tab-system" class="tab-content">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="sys-status">—</div>
+                    <div class="stat-label">API Status</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="sys-routes">259+</div>
+                    <div class="stat-label">API Routes</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="sys-tests">4,863</div>
+                    <div class="stat-label">Test Files</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value mint" id="sys-engines">4</div>
+                    <div class="stat-label">Engines</div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>⚙ System Health</h2><button class="btn" onclick="checkHealth()">↻ Refresh</button>
+                </div>
+                <div class="panel-body">
+                    <div class="result" id="sys-result"><span class="dim">Click Refresh to check system health.</span>
+                    </div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>⚙ Architecture</h2>
+                </div>
+                <div class="panel-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Layer</th>
+                                <th>Component</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Mathematical Core</td>
+                                <td>cos²(2εθ), O(1) analytical</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Engines</td>
+                                <td>Rust Native / WASM / BigDecimal / Python</td>
+                                <td><span class="badge badge-pass">4 TIERS</span></td>
+                            </tr>
+                            <tr>
+                                <td>Sentinels</td>
+                                <td>8 papers × 8 probes (Papers #14–#21)</td>
+                                <td><span class="badge badge-pass">366 TESTS</span></td>
+                            </tr>
+                            <tr>
+                                <td>Holomisha</td>
+                                <td>13 agents, PQC (FIPS 203/204/205)</td>
+                                <td><span class="badge badge-pass">86/86</span></td>
+                            </tr>
+                            <tr>
+                                <td>NP-Hard Solver</td>
+                                <td>35 problem classes, P=1.0</td>
+                                <td><span class="badge badge-pass">CERTIFIED</span></td>
+                            </tr>
+                            <tr>
+                                <td>API Gateway</td>
+                                <td>FastAPI, 259 routes, 8 security layers</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>CLI</td>
+                                <td>aqoe sentinel/screen/vqe/optimize</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Dashboard</td>
+                                <td>Sovereign Control Panel (this page)</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>SDKs</td>
+                                <td>20 languages (Python, TS, Go, Rust, Java, C++, C, Swift, Kotlin, Ruby, Scala, .NET,
+                                    PHP, R, Julia, Dart, Lua, Bash, PS, JS)</td>
+                                <td><span class="badge badge-pass">46 TESTS</span></td>
+                            </tr>
+                            <tr>
+                                <td>MCP Server</td>
+                                <td>13 tools for Claude Desktop/Code</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Cloud / Colab</td>
+                                <td>11 notebooks, ABSOLUTE_COLAB v5/v11</td>
+                                <td><span class="badge badge-pass">READY</span></td>
+                            </tr>
+                            <tr>
+                                <td>VS Code Extension</td>
+                                <td>Inline optimization, code analysis</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Telegram Bot</td>
+                                <td>Quick queries, status</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Monitoring</td>
+                                <td>Prometheus + Grafana + Alertmanager</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Auth / Compliance</td>
+                                <td>JWT, 2FA, GDPR, Stripe billing</td>
+                                <td><span class="badge badge-pass">ACTIVE</span></td>
+                            </tr>
+                            <tr>
+                                <td>Patent</td>
+                                <td>UKRPATENT — sovereign IP protection</td>
+                                <td><span class="badge badge-pass">FILED</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ═══════════════════════════════════════════════════════════════════
+           A.B.S.O.L.U.T.E. — Sovereign Control Panel
+           Zero-dependency JS — calls /api/v1/* endpoints
+           ═══════════════════════════════════════════════════════════════════ */
+        const API = window.location.origin + '/api/v1';
+        const PAPERS = { 14: 'Math Invariant', 15: 'Temperature Convention', 16: 'Cross-Engine Consensus', 17: 'Horner Fidelity', 18: 'Poincaré Metric', 19: 'Entanglement Oracle', 20: 'Shor Period-Finding', 21: 'Molecular Simulation' };
+        let sentinelResults = {};
+
+        // ── Tab switching ──
+        function switchTab(name) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // ── Logging ──
+        function log(msg, cls = 'dim') {
+            const el = document.getElementById('log');
+            const ts = new Date().toLocaleTimeString();
+            el.innerHTML += `\n<span class="${cls}">[${ts}] ${msg}</span>`;
+            el.scrollTop = el.scrollHeight;
+        }
+        function clearLog() { document.getElementById('log').innerHTML = '<span class="dim">Log cleared.</span>'; }
+
+        // ═══════════════ SENTINELS ═══════════════
+        async function loadSentinelStatus() {
+            try {
+                log('Fetching sentinel status...', 'info');
+                const r = await fetch(API + '/sentinel/status');
+                const data = await r.json();
+                renderSentinelTable(data.papers);
+                log(`Registry: ${data.count} papers`, 'ok');
+            } catch (e) {
+                log(`Status failed: ${e.message}`, 'err');
+                renderSentinelTable(Object.entries(PAPERS).map(([p, n]) => ({ paper: +p, name: n })));
+            }
+        }
+
+        function renderSentinelTable(papers) {
+            const tbody = document.getElementById('sentinel-table');
+            tbody.innerHTML = papers.map(p => {
+                const res = sentinelResults[p.paper];
+                const status = res ? (res.all_passed ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>') : '<span class="badge badge-pending">IDLE</span>';
+                const fp = res ? `<span class="fp">${res.fingerprint.substring(0, 24)}...</span>` : '<span class="fp">—</span>';
+                const time = res ? `${res.elapsed_s.toFixed(2)}s` : '—';
+                const btn = res ? `<button class="btn btn-sm" onclick="showDetails(${p.paper})">Details</button>` : '';
+                return `<tr><td>#${p.paper}</td><td>${p.name}</td><td>${status}</td><td>${fp}</td><td>${time}</td><td>${btn}</td></tr>`;
+            }).join('');
+        }
+
+        async function runAllSentinels() {
+            const btn = document.getElementById('btn-run-all');
+            btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Running...';
+            log('Starting sentinel execution...', 'info');
+            sentinelResults = {};
+            renderSentinelTable(Object.entries(PAPERS).map(([p, n]) => ({ paper: +p, name: n })));
+            try {
+                const r = await fetch(API + '/sentinel/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                const data = await r.json();
+                data.results.forEach(res => {
+                    sentinelResults[res.paper] = res;
+                    const s = res.all_passed ? 'PASS' : 'FAIL';
+                    log(`  #${res.paper} ${res.name}: [${s}] fp=${res.fingerprint.substring(0, 16)}... (${res.elapsed_s.toFixed(2)}s)`, res.all_passed ? 'ok' : 'err');
+                });
+                document.getElementById('s-passed').textContent = `${data.total_passed}/${data.total_count}`;
+                document.getElementById('s-time').textContent = data.total_elapsed_s.toFixed(1);
+                renderSentinelTable(Object.entries(PAPERS).map(([p, n]) => ({ paper: +p, name: n })));
+                log(`Complete: ${data.total_passed}/${data.total_count} in ${data.total_elapsed_s.toFixed(1)}s`, 'ok');
+            } catch (e) { log(`Failed: ${e.message}`, 'err'); }
+            btn.disabled = false; btn.innerHTML = '▶ Run All';
+        }
+
+        async function showDetails(paper) {
+            const panel = document.getElementById('details-panel');
+            document.getElementById('details-title').textContent = `Paper #${paper}`;
+            const content = document.getElementById('details-content');
+            content.innerHTML = '<span class="dim">Loading...</span>';
+            panel.style.display = 'block';
+            try {
+                const r = await fetch(`${API}/sentinel/report?paper=${paper}`);
+                const data = await r.json();
+                const pd = data.papers[String(paper)];
+                let html = '<table><thead><tr><th>Probe</th><th>Tested</th><th>Passed</th><th>Metric</th></tr></thead><tbody>';
+                for (const [k, v] of Object.entries(pd)) {
+                    if (k.startsWith('p') && k.includes('_') && typeof v === 'object') {
+                        const name = k.replace(/_/g, ' ');
+                        let metric = '—';
+                        for (const [mk, mv] of Object.entries(v)) { if (mk !== 'tested' && mk !== 'passed' && typeof mv === 'number') { metric = `${mk}: ${mv.toExponential(3)}`; break; } }
+                        const st = v.passed === v.tested ? '<span class="badge badge-pass">PASS</span>' : '<span class="badge badge-fail">FAIL</span>';
+                        html += `<tr><td>${name} ${st}</td><td>${v.tested || '—'}</td><td>${v.passed || '—'}</td><td class="fp">${metric}</td></tr>`;
+                    }
+                }
+                html += `</tbody></table><div style="margin-top:10px"><span class="fp">Fingerprint: ${pd.fingerprint || 'N/A'}</span></div>`;
+                content.innerHTML = html;
+            } catch (e) { content.innerHTML = `<span class="err">Error: ${e.message}</span>`; }
+        }
+
+        // ═══════════════ POINCARÉ ═══════════════
+        async function computePoincare() {
+            const n = document.getElementById('pc-qubits').value;
+            const el = document.getElementById('pc-result');
+            el.style.display = 'block'; el.innerHTML = '<span class="dim">Computing...</span>';
+            try {
+                const r = await fetch(`${API}/math/poincare/${n}`);
+                const d = await r.json();
+                el.innerHTML = `<pre>R(${Number(n).toLocaleString()}) = ${d.hyperbolic_radius}
+Regime: ${d.regime}
+Engine: ${d.selected_engine}
+Formula: ${d.formula}</pre>`;
+            } catch (e) { el.innerHTML = `<span class="err">Error: ${e.message}</span>`; }
+        }
+
+        // ═══════════════ GRADIENT ═══════════════
+        async function computeGradient() {
+            const eps = document.getElementById('gr-eps').value;
+            const theta = document.getElementById('gr-theta').value;
+            const el = document.getElementById('gr-result');
+            el.style.display = 'block'; el.innerHTML = '<span class="dim">Computing...</span>';
+            try {
+                const r = await fetch(API + '/math/riemann/gradient', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epsilon: parseFloat(eps), theta: parseFloat(theta) }) });
+                const d = await r.json();
+                el.innerHTML = `<pre>Gradient: ${d.gradient}
+Chart: ${d.chart}
+Continuity: ${d.continuity}
+Amplitude (P): ${d.amplitude}
+Formula: ${d.formula}</pre>`;
+            } catch (e) { el.innerHTML = `<span class="err">Error: ${e.message}</span>`; }
+        }
+
+        // ═══════════════ BENCHMARK ═══════════════
+        async function runBenchmark() {
+            const btn = document.getElementById('btn-bench');
+            btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+            const el = document.getElementById('bm-result');
+            el.innerHTML = '<span class="info">Running three-engine benchmark...</span>';
+            try {
+                const r = await fetch(API + '/benchmark/quick');
+                const d = await r.json();
+                const rust = d.rust_native?.ops_per_sec || d.tier_1_rust_native?.ops_per_sec || '—';
+                const wasm = d.wasm_log_scalar?.ops_per_sec || d.tier_2_wasm_log_tensor?.ops_per_sec || '—';
+                el.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+                document.getElementById('bm-rust').textContent = typeof rust === 'number' ? (rust / 1e6).toFixed(1) + 'M' : rust;
+                document.getElementById('bm-wasm').textContent = typeof wasm === 'number' ? (wasm / 1e6).toFixed(1) + 'M' : wasm;
+                const ratio = (typeof rust === 'number' && typeof wasm === 'number' && wasm > 0) ? (rust / wasm).toFixed(1) + 'x' : '—';
+                document.getElementById('bm-ratio').textContent = ratio;
+            } catch (e) { el.innerHTML = `<span class="err">Benchmark error: ${e.message}\nNote: Benchmark requires running API server.</span>`; }
+            btn.disabled = false; btn.innerHTML = '▶ Run Benchmark';
+        }
+
+        // ═══════════════ INDUSTRY ═══════════════
+        async function runIndustry() {
+            const mod = document.getElementById('ind-module').value;
+            const qubits = document.getElementById('ind-qubits').value;
+            const el = document.getElementById('ind-result');
+            el.style.display = 'block'; el.innerHTML = '<span class="dim">Executing...</span>';
+
+            // Build request body based on module
+            const bodies = {
+                'logistics/route': { locations: [{ lat: 50.45, lon: 30.52, name: "Kyiv" }, { lat: 49.84, lon: 24.03, name: "Lviv" }, { lat: 48.46, lon: 35.05, name: "Dnipro" }], vehicle_count: 1, qubit_count: +qubits },
+                'finance/fraud': { transactions: [{ tx_id: "TX-001", amount: 85000, merchant_category: "electronics", location_country: "UA", hour_of_day: 3, is_online: true }], qubit_count: +qubits },
+                'defense/threat': { events: [{ event_id: "EV-001", event_type: "intrusion", severity: 0.92, source_ip: "10.0.0.1", target_system: "gateway" }], qubit_count: +qubits },
+                'pharma/screen': { compounds: [{ id: "DRUG_001", molecular_weight: 350, logp: 2.5, hbd: 2, hba: 5, rotatable_bonds: 3 }], binding_threshold_kcal: -7.0 },
+                'government/budget': { departments: [{ department: "Healthcare", current_allocation: 3.5e9, priority: 0.35 }, { department: "Defense", current_allocation: 1.2e9, priority: 0.1 }], total_budget: 1e10, qubit_count: +qubits },
+                'optimize': { engine: "general", qubit_count: +qubits, targets: [0.5, 0.3, 0.8], priority: "balanced" }
+            };
+
+            try {
+                const r = await fetch(API + '/' + mod, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-License-Key': 'UNLIMITED-TEST-KEY-DEV' }, body: JSON.stringify(bodies[mod] || {}) });
+                const d = await r.json();
+                el.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+            } catch (e) { el.innerHTML = `<span class="err">Error: ${e.message}\nNote: Requires running API server.</span>`; }
+        }
+
+        // ═══════════════ SYSTEM ═══════════════
+        async function checkHealth() {
+            const el = document.getElementById('sys-result');
+            el.innerHTML = '<span class="info">Checking...</span>';
+            try {
+                const r = await fetch(window.location.origin + '/health');
+                const d = await r.json();
+                document.getElementById('sys-status').textContent = d.status || 'unknown';
+                document.getElementById('sys-status').className = 'stat-value' + (d.status === 'healthy' ? ' mint' : '');
+                el.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+            } catch (e) {
+                document.getElementById('sys-status').textContent = 'offline';
+                el.innerHTML = `<span class="err">API unreachable. Start server:\nuvicorn api.gateway:app --port 8000</span>`;
+            }
+        }
+
+        // ═══════════════ CLOUD ═══════════════
+        async function cloudHealthCheck() {
+            const el = document.getElementById('cloud-result');
+            el.innerHTML = '<span class="info">Checking API health...</span>';
+            try {
+                const r = await fetch(window.location.origin + '/health');
+                const d = await r.json();
+                const status = d.status || 'unknown';
+                document.getElementById('cloud-api-status').textContent = status;
+                document.getElementById('cloud-api-status').className = 'stat-value' + (status === 'healthy' ? ' mint' : '');
+                el.innerHTML = `<pre>Status: ${status}\nVersion: ${d.version || 'N/A'}\nUptime: ${d.uptime_s || 'N/A'}s\nTimestamp: ${new Date().toISOString()}</pre>`;
+            } catch (e) {
+                document.getElementById('cloud-api-status').textContent = 'offline';
+                el.innerHTML = `<span class="err">API unreachable. Start server:\nuvicorn api.gateway:app --port 8000</span>`;
+            }
+        }
+
+        // ── Init ──
+        document.addEventListener('DOMContentLoaded', () => { loadSentinelStatus(); checkHealth(); });
+    </script>
+</body>
+
+</html>

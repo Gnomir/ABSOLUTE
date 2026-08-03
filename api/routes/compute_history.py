@@ -26,6 +26,7 @@ from sqlalchemy import select, delete, update, func as sa_func, Integer, cast
 
 from api.db.database import AsyncSessionLocal
 from api.db.models import ModuleResult
+from api.utils.org_manager import resolve_account_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -45,13 +46,19 @@ _VALID_MODULES = frozenset({
 # ---------------------------------------------------------------------------
 
 async def _get_user_id(request: Request) -> str:
-    """Extract user_id from JWT state set by jwt_auth middleware."""
-    state = getattr(request.state, "jwt_payload", {}) or {}
-    user_id = state.get("sub") or state.get("user_id")
-    if not user_id:
-        # Fallback: try license key as anonymous identity
-        user_id = getattr(request.state, "license_key", None) or "anonymous"
-    return str(user_id)
+    """Resolve the real account id for this request (personal JWT user, or
+    org:{id} when a verified X-Organization-Id context is active).
+
+    2026-08-03 fix: this used to check request.state.jwt_payload, which
+    jwt_auth.py never sets — every call silently fell through to
+    X-License-Key or the literal string "anonymous", so history was never
+    actually scoped per real user (same bug class as
+    pharma_library.py::_get_user_id, fixed earlier this session). Personal
+    history only makes sense for a real identified caller, so — unlike
+    write-side persistence helpers elsewhere, which stay best-effort — this
+    now raises 401 via resolve_account_id() when there's no valid JWT.
+    """
+    return await resolve_account_id(request)
 
 
 def _result_summary(result: Optional[Dict]) -> Optional[Dict]:

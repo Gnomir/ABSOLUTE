@@ -4,14 +4,18 @@ Personal Compound Library — API Routes
 Allows scientists to upload, manage and screen their own compound databases.
 
 Endpoints:
-  POST   /api/v1/pharma/library/upload   — CSV/TSV upload (multipart)
-  GET    /api/v1/pharma/library          — list entries (paginated, filterable)
-  DELETE /api/v1/pharma/library/{id}     — delete one compound
-  DELETE /api/v1/pharma/library/batch    — delete entire library_id
-  POST   /api/v1/pharma/library/screen   — AQOE screen against personal library
-  POST   /api/v1/pharma/library/similar  — find compounds similar to a reference (2026-08-01)
-  GET    /api/v1/pharma/library/stats    — library statistics
-  GET    /api/v1/pharma/library/export   — export as CSV
+  POST   /api/v1/pharma/library/upload        — CSV/TSV upload (multipart)
+  GET    /api/v1/pharma/library               — list entries (paginated, filterable)
+  DELETE /api/v1/pharma/library/{id}          — delete one compound
+  DELETE /api/v1/pharma/library/batch         — delete entire library_id
+  POST   /api/v1/pharma/library/screen        — AQOE screen against personal library (sync)
+  POST   /api/v1/pharma/library/screen/jobs   — same, async (job_id + poll/webhook, 2026-08-03)
+  GET    /api/v1/pharma/library/screen/jobs/{id} — poll a screening job
+  POST   /api/v1/pharma/library/similar       — find compounds similar to a reference (2026-08-01)
+  GET    /api/v1/pharma/library/stats         — library statistics
+  GET    /api/v1/pharma/library/export        — export as CSV
+  GET    /api/v1/pharma/library/{id}/structure — 2D structure image (png/svg, 2026-08-03)
+  POST   /api/v1/pharma/library/structure/preview — 2D image for an arbitrary SMILES
 
 Author: Inventor Mironov Mykhailo Viktorovych
 """
@@ -25,13 +29,19 @@ from typing import List, Optional
 
 import numpy as np
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Query
+from fastapi import (APIRouter, BackgroundTasks, HTTPException, Request,
+                      Response, UploadFile, File, Query)
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
-from api.routes._engine_shared import _amplitude
+from api.routes._engine_shared import _check_domain_license
+from api.utils.cheminformatics import render_structure_2d
+from api.utils.org_manager import resolve_account_id
+from api.utils.screening_jobs import (
+    execute_library_screen, create_job, get_job, run_screen_job,
+)
 from core.compound_similarity import find_similar_compounds
 
 logger = logging.getLogger(__name__)
@@ -51,12 +61,13 @@ _LIPINSKI_LOGP = 5.0
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-
-def _get_user_id(request: Request) -> str:
-    jwt = getattr(request.state, "jwt_payload", None)
-    if jwt and jwt.get("sub"):
-        return jwt["sub"]
-    return request.headers.get("X-License-Key", "anonymous")
+# User/account resolution moved to api.utils.org_manager.resolve_account_id
+# (2026-08-03): the previous _get_user_id() checked request.state.jwt_payload,
+# an attribute jwt_auth.py never sets — every call silently fell through to
+# X-License-Key (shared across everyone holding that key) or "anonymous".
+# resolve_account_id() uses the real verified JWT user, and additionally
+# resolves to a shared org:{id} account when X-Organization-Id is present
+# and the caller is a verified member.
 
 
 def _isoformat(value) -> str:
@@ -116,7 +127,7 @@ async def upload_compound_library(
 ):
     """Upload CSV/TSV with personal compounds. Required columns: name, smiles."""
     t0 = time.perf_counter()
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
 
     if not file.filename or not file.filename.lower().endswith((".csv", ".tsv", ".txt")):
         raise HTTPException(400, "Only CSV/TSV files are supported")
@@ -192,7 +203,7 @@ async def list_compounds(
     offset: int = Query(0, ge=0),
 ):
     """List personal compounds with optional search and filtering."""
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
 
     conditions = ["user_id = :user_id"]
     params: dict = {"user_id": user_id, "limit": limit, "offset": offset}
@@ -236,7 +247,7 @@ async def list_compounds(
 
 @router.delete("/pharma/library/{compound_id}")
 async def delete_compound(compound_id: int, request: Request):
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
     async with AsyncSessionLocal() as session:
         result = await session.execute(text("""
             DELETE FROM compound_library
@@ -254,7 +265,7 @@ async def delete_compound(compound_id: int, request: Request):
 
 @router.delete("/pharma/library/batch/{library_id}")
 async def delete_library(library_id: str, request: Request):
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
     async with AsyncSessionLocal() as session:
         result = await session.execute(text("""
             DELETE FROM compound_library
@@ -282,123 +293,77 @@ class ScreenLibraryRequest(BaseModel):
 
 @router.post("/pharma/library/screen")
 async def screen_library(payload: ScreenLibraryRequest, request: Request):
-    """AQOE screen against personal compound library."""
-    t0 = time.perf_counter()
-    user_id = _get_user_id(request)
+    """AQOE screen against personal (or shared org) compound library.
 
-    conditions = ["user_id = :user_id"]
-    params: dict = {"user_id": user_id}
-    if payload.library_id:
-        conditions.append("library_id = :library_id")
-        params["library_id"] = payload.library_id
-    if payload.lipinski_only:
-        conditions.append("lipinski_pass = TRUE")
+    Synchronous — for large libraries where a single request/response round
+    trip is impractical, use POST /pharma/library/screen/jobs instead (same
+    body, returns a job_id to poll). Both share the identical vectorized
+    core (api/utils/screening_jobs.py::execute_library_screen).
+    """
+    account_id = await resolve_account_id(request)
+    try:
+        return await execute_library_screen(account_id, payload)
+    except ValueError as e:
+        # No compounds at all match this account/library_id — there is
+        # nothing to screen, as opposed to "screened N compounds, 0 passed
+        # the filter" (a legitimate 200/empty result, handled inside
+        # execute_library_screen).
+        raise HTTPException(404, str(e))
+
+
+# ── Screen (async job) ───────────────────────────────────────────────────────
+# Root-cause fix for the documented, physically unreachable enterprise-tier
+# screening ceiling (§14.4 of the referat): job_id + polling (+ optional
+# webhook) so a large library doesn't need to fit in one HTTP round trip.
+# See api/utils/screening_jobs.py for the design rationale.
+
+class ScreenLibraryJobRequest(ScreenLibraryRequest):
+    callback_url: Optional[str] = Field(
+        None, description="Optional HTTPS URL to notify (via the existing "
+                           "developer webhook queue) once the job completes")
+
+
+@router.post("/pharma/library/screen/jobs", status_code=202)
+async def submit_screen_library_job(payload: ScreenLibraryJobRequest,
+                                     request: Request,
+                                     background_tasks: BackgroundTasks):
+    account_id = await resolve_account_id(request)
 
     async with AsyncSessionLocal() as session:
-        rows = await session.execute(text(f"""
-            SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, lipinski_pass
-            FROM compound_library
-            WHERE {" AND ".join(conditions)}
-            LIMIT 5000
+        conditions = ["user_id = :user_id"]
+        params: dict = {"user_id": account_id}
+        if payload.library_id:
+            conditions.append("library_id = :library_id")
+            params["library_id"] = payload.library_id
+        count_row = await session.execute(text(f"""
+            SELECT COUNT(*) FROM compound_library WHERE {" AND ".join(conditions)}
         """), params)
-        compounds = [dict(r._mapping) for r in rows]
+        row_count = count_row.scalar() or 0
 
-    if not compounds:
-        # No compounds at all match this user/library_id — there is nothing
-        # to screen, as opposed to "screened N compounds, 0 passed the
-        # filter" (handled below, which is a legitimate 200/empty result).
+    if row_count == 0:
         raise HTTPException(404, "No compounds found for this library")
 
-    # AQOE O(1) screening amplitude — computed once compounds are known to
-    # exist, used by both the post-Lipinski-filter early return below and
-    # the main scoring path.
-    prob, x, y, engine = _amplitude(payload.qubits)
+    qubits = min(row_count * 5, 1_000_000_000_000_000_000)
+    _check_domain_license(request, qubits)
 
-    # ========================================
-    # NUMPY VECTORIZED SCREENING (Engineer Directive - May 2026)
-    # Replaced O(N) Python loop with NumPy vectorized operations
-    # Expected speedup: 10-300× for personal libraries (1K-10K compounds)
-    # ========================================
+    job_id = await create_job(account_id, payload, payload.callback_url)
+    background_tasks.add_task(run_screen_job, job_id, account_id, payload)
 
-    # Extract to NumPy arrays (Structure of Arrays - SoA)
-    mw_array = np.array([(c.get("mw") or 300)
-                        for c in compounds], dtype=np.float32)
-    logp_array = np.array([(c.get("logp") or 2.5)
-                          for c in compounds], dtype=np.float32)
-    hbd_array = np.array([(c.get("hbd") or 0)
-                         for c in compounds], dtype=np.float32)
-    hba_array = np.array([(c.get("hba") or 0)
-                         for c in compounds], dtype=np.float32)
-    id_array = [c["id"] for c in compounds]
-    name_array = [c["name"] for c in compounds]
-    smiles_array = [c.get("smiles") for c in compounds]
-    lipinski_array = [bool(c.get("lipinski_pass")) for c in compounds]
+    return {"status": "ok", "job_id": job_id, "job_status": "queued",
+            "library_size": row_count}
 
-    # Lipinski filter (vectorized boolean mask)
-    lipinski_mask = (
-        (mw_array <= payload.max_mw) &
-        (logp_array <= payload.max_logp) &
-        (hbd_array <= payload.max_hbd) &
-        (hba_array <= payload.max_hba)
-    )
-    filtered_indices = np.where(lipinski_mask)[0]
 
-    if len(filtered_indices) == 0:
-        return {
-            "status": "ok",
-            "quantum_engine": engine,
-            "qubits_used": payload.qubits,
-            "library_size": len(compounds),
-            "after_lipinski_filter": 0,
-            "hits": [],
-            "best_binding_energy": 0.0,
-            "hit_rate_pct": 0.0,
-            "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
-        }
+@router.get("/pharma/library/screen/jobs/{job_id}")
+async def get_screen_library_job(job_id: str, request: Request):
+    account_id = await resolve_account_id(request)
 
-    # Vectorized scoring for filtered compounds
-    mw_filtered = mw_array[filtered_indices]
-    logp_filtered = logp_array[filtered_indices]
+    job = await get_job(job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    if job["account_id"] != account_id:
+        raise HTTPException(403, "You do not have access to this job")
 
-    mw_scores = 1.0 - np.minimum(1.0, mw_filtered / 600.0)
-    logp_scores = 1.0 - np.abs(logp_filtered - 2.5) / 5.0
-    scores = prob * 0.4 + mw_scores * 0.3 + logp_scores * 0.3
-    binding_energies = -5.0 - scores * 8.0
-
-    # Hit filtering (boolean masking)
-    hit_mask = binding_energies <= payload.binding_threshold_kcal
-    hit_indices = np.where(hit_mask)[0]
-
-    # Build hit list
-    hits = []
-    for idx in hit_indices:
-        orig_idx = filtered_indices[idx]
-        hits.append({
-            "id": name_array[orig_idx],
-            "compound_id": id_array[orig_idx],
-            "smiles": smiles_array[orig_idx],
-            "binding_energy_kcal_mol": round(float(binding_energies[idx]), 3),
-            "drug_likeness_score": round(float(scores[idx]), 4),
-            "lipinski_compliant": lipinski_array[orig_idx],
-            "mw": float(mw_array[orig_idx]),
-            "logp": float(logp_array[orig_idx]),
-        })
-
-    hits.sort(key=lambda h: h["binding_energy_kcal_mol"])
-    best = hits[0]["binding_energy_kcal_mol"] if hits else 0.0
-    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-
-    return {
-        "status": "ok",
-        "quantum_engine": engine,
-        "qubits_used": payload.qubits,
-        "library_size": len(compounds),
-        "after_lipinski_filter": int(np.sum(lipinski_mask)),
-        "hits": hits[:50],
-        "best_binding_energy": best,
-        "hit_rate_pct": round(len(hits) / max(1, len(compounds)) * 100, 1),
-        "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
-    }
+    return {"status": "ok", **job}
 
 
 # ── Similar ───────────────────────────────────────────────────────────────────
@@ -431,7 +396,7 @@ async def similar_compounds(payload: SimilarCompoundsRequest, request: Request):
     standardized MW/logP/HBD/HBA/RotBonds — see core/compound_similarity.py.
     """
     t0 = time.perf_counter()
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
 
     if payload.compound_id is None and payload.molecular_weight is None:
         raise HTTPException(
@@ -517,7 +482,7 @@ async def similar_compounds(payload: SimilarCompoundsRequest, request: Request):
 
 @router.get("/pharma/library/stats")
 async def library_stats(request: Request):
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
     async with AsyncSessionLocal() as session:
         row = await session.execute(text("""
             SELECT
@@ -559,7 +524,7 @@ async def library_stats(request: Request):
 
 @router.get("/pharma/library/export")
 async def export_library(request: Request, library_id: Optional[str] = Query(None)):
-    user_id = _get_user_id(request)
+    user_id = await resolve_account_id(request)
     conditions = ["user_id = :user_id"]
     params: dict = {"user_id": user_id}
     if library_id:
@@ -589,6 +554,69 @@ async def export_library(request: Request, library_id: Optional[str] = Query(Non
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+
+# ── Structure rendering (2D, 2026-08-03) ─────────────────────────────────────
+# Closes the audit finding that RDKit was only ever used for numeric
+# descriptors — researchers could see a SMILES string and numbers, never a
+# drawn structure. See api/utils/cheminformatics.py::render_structure_2d.
+
+_MEDIA_TYPES = {"png": "image/png", "svg": "image/svg+xml"}
+
+
+class StructurePreviewRequest(BaseModel):
+    smiles: str = Field(..., min_length=1, max_length=2000)
+    format: str = Field("png", pattern="^(png|svg)$")
+    width: int = Field(400, ge=100, le=1000)
+    height: int = Field(400, ge=100, le=1000)
+
+
+@router.get("/pharma/library/{compound_id}/structure")
+async def get_compound_structure(
+    compound_id: int,
+    request: Request,
+    format: str = Query("png", pattern="^(png|svg)$"),
+    width: int = Query(400, ge=100, le=1000),
+    height: int = Query(400, ge=100, le=1000),
+):
+    """2D depiction of a stored compound. Owner-only (personal or shared org library)."""
+    user_id = await resolve_account_id(request)
+
+    async with AsyncSessionLocal() as session:
+        row = await session.execute(text("""
+            SELECT smiles FROM compound_library
+            WHERE id = :id AND user_id = :user_id
+        """), {"id": compound_id, "user_id": user_id})
+        rec = row.fetchone()
+
+    if not rec:
+        raise HTTPException(404, "Compound not found or access denied")
+    if not rec.smiles:
+        raise HTTPException(422, "This compound has no SMILES on record")
+
+    try:
+        image_bytes = render_structure_2d(rec.smiles, fmt=format, width=width, height=height)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+
+    return Response(content=image_bytes, media_type=_MEDIA_TYPES[format])
+
+
+@router.post("/pharma/library/structure/preview")
+async def preview_structure(payload: StructurePreviewRequest, request: Request):
+    """2D depiction of an arbitrary SMILES — no stored compound required
+    (e.g. previewing before upload, or a screening hit's SMILES)."""
+    try:
+        image_bytes = render_structure_2d(
+            payload.smiles, fmt=payload.format, width=payload.width, height=payload.height)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+
+    return Response(content=image_bytes, media_type=_MEDIA_TYPES[payload.format])
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

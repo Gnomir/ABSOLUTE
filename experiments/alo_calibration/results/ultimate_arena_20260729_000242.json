@@ -1,0 +1,3112 @@
+{
+  "timestamp": "2026-07-29T00:04:03.703810",
+  "benchmark": "ultimate_solver_arena",
+  "total_problems": 49,
+  "total_runs": 369,
+  "n_solvers": 12,
+  "time_limit_s": 30.0,
+  "leaderboard": [
+    [
+      "OmegaSolver",
+      21
+    ],
+    [
+      "OmegaSolverEnhanced",
+      13
+    ],
+    [
+      "OmegaUltimate",
+      2
+    ],
+    [
+      "CompleteNPHardSolver",
+      2
+    ],
+    [
+      "ExactNPHardSolver",
+      1
+    ],
+    [
+      "EnhancedALO",
+      1
+    ],
+    [
+      "NPHardSolver",
+      0
+    ],
+    [
+      "QUBOSolver",
+      0
+    ],
+    [
+      "POT Engine",
+      0
+    ]
+  ],
+  "category_champions": {
+    "Random QUBO": "OmegaSolver",
+    "MaxCut": "OmegaSolverEnhanced",
+    "Weighted MaxCut": "OmegaSolver",
+    "MIS": "OmegaSolverEnhanced",
+    "Vertex Cover": "OmegaSolver",
+    "Graph Coloring": "OmegaSolver",
+    "Dominating Set": "OmegaSolver",
+    "Knapsack": "OmegaSolver",
+    "Set Cover": "OmegaSolverEnhanced",
+    "Number Partition": "OmegaSolver",
+    "TSP": "CompleteNPHardSolver",
+    "Ising 2D": "OmegaSolverEnhanced",
+    "Ising 3D": "OmegaSolverEnhanced",
+    "3-SAT": "OmegaSolver",
+    "Portfolio": "OmegaSolver",
+    "Job Shop": "OmegaSolver",
+    "Facility Location": "OmegaSolver",
+    "Graph Partition": "OmegaSolver",
+    "Max Acyclic Subgraph": "OmegaSolver",
+    "Network Design": "OmegaSolver",
+    "N-Queens": "OmegaSolverEnhanced"
+  },
+  "domain_champions": {
+    "MAX-SAT": "MaxSATSolver",
+    "Max Clique": "MaxCliqueSolver",
+    "QAP": "QAPSolver"
+  },
+  "problems": [
+    {
+      "problem": "RandomQUBO_n20",
+      "category": "Random QUBO",
+      "n": 20,
+      "champion": "OmegaSolver",
+      "best_energy": -382.2057085463011,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.0193,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -382.2057085463011,
+          "time_s": 0.0102,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -382.2057085463011,
+          "time_s": 0.0364,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.0052,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.0368,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.072,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.0019,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -382.2057085463011,
+          "time_s": 0.0049,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "RandomQUBO_n50",
+      "category": "Random QUBO",
+      "n": 50,
+      "champion": "OmegaSolver",
+      "best_energy": -1125.1247529416573,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -1125.1247529416573,
+          "time_s": 0.1555,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -1125.1247529416573,
+          "time_s": 0.0662,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1125.1247529416573,
+          "time_s": 0.2649,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -1125.1247529416573,
+          "time_s": 0.0403,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1125.1247529416573,
+          "time_s": 0.2746,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -1125.1247529416573,
+          "time_s": 0.2695,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -1125.1247529416573,
+          "time_s": 0.0094,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -1125.1247529416573,
+          "time_s": 0.0399,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "RandomQUBO_n100",
+      "category": "Random QUBO",
+      "n": 100,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -3274.71893856481,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -3268.9393432561155,
+          "time_s": 0.9924,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -3274.71893856481,
+          "time_s": 0.4162,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3274.71893856481,
+          "time_s": 1.6595,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -3274.71893856481,
+          "time_s": 0.2563,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3274.71893856481,
+          "time_s": 1.7271,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -3274.71893856481,
+          "time_s": 1.7967,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -3274.71893856481,
+          "time_s": 0.072,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -3274.71893856481,
+          "time_s": 0.2586,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxCut_n30",
+      "category": "MaxCut",
+      "n": 30,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -106.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -103.0,
+          "time_s": 0.0204,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -106.0,
+          "time_s": 0.014,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -106.0,
+          "time_s": 0.045,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -106.0,
+          "time_s": 0.0083,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -106.0,
+          "time_s": 0.0466,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -106.0,
+          "time_s": 5.0001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -103.0,
+          "time_s": 0.0019,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -106.0,
+          "time_s": 0.0087,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxCut_n60",
+      "category": "MaxCut",
+      "n": 60,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -247.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -240.0,
+          "time_s": 0.2061,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -247.0,
+          "time_s": 0.07,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -247.0,
+          "time_s": 0.3367,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -247.0,
+          "time_s": 0.0545,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -247.0,
+          "time_s": 0.3615,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -247.0,
+          "time_s": 0.3479,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -240.0,
+          "time_s": 0.0163,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -247.0,
+          "time_s": 0.0497,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxCut_n100",
+      "category": "MaxCut",
+      "n": 100,
+      "champion": "OmegaUltimate",
+      "best_energy": -382.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -359.0,
+          "time_s": 0.7485,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -375.0,
+          "time_s": 0.3466,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -382.0,
+          "time_s": 1.3195,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -373.0,
+          "time_s": 0.2129,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -374.0,
+          "time_s": 1.3564,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -379.0,
+          "time_s": 1.3543,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -375.0,
+          "time_s": 0.0658,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -373.0,
+          "time_s": 0.2281,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "WeightedMaxCut_n40",
+      "category": "Weighted MaxCut",
+      "n": 40,
+      "champion": "OmegaSolver",
+      "best_energy": -21298059295826.19,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.0442,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -21298059295826.19,
+          "time_s": 0.0219,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -21298059295826.19,
+          "time_s": 0.0861,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.0131,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.0832,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.0812,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.0036,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -21298059295826.19,
+          "time_s": 0.0133,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "WeightedMaxCut_n70",
+      "category": "Weighted MaxCut",
+      "n": 70,
+      "champion": "OmegaSolver",
+      "best_energy": -87853396297538.02,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.1484,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -87853396297538.02,
+          "time_s": 0.0782,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -87853396297538.02,
+          "time_s": 0.2824,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.051,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.2754,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.368,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.0166,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -87853396297538.02,
+          "time_s": 0.0541,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MIS_n40",
+      "category": "MIS",
+      "n": 40,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -16.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -14.0,
+          "time_s": 0.0379,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -16.0,
+          "time_s": 0.0211,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -16.0,
+          "time_s": 0.1114,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -15.0,
+          "time_s": 0.0119,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -16.0,
+          "time_s": 0.0857,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -16.0,
+          "time_s": 0.0742,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -16.0,
+          "time_s": 0.0036,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -15.0,
+          "time_s": 0.0118,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MIS_n80",
+      "category": "MIS",
+      "n": 80,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -26.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -25.0,
+          "time_s": 0.1909,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -26.0,
+          "time_s": 0.115,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -26.0,
+          "time_s": 0.3776,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -26.0,
+          "time_s": 0.0705,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -26.0,
+          "time_s": 0.3867,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -26.0,
+          "time_s": 0.3894,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -26.0,
+          "time_s": 0.0226,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -26.0,
+          "time_s": 0.068,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MIS_n120",
+      "category": "MIS",
+      "n": 120,
+      "champion": "ExactNPHardSolver",
+      "best_energy": -46.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -44.0,
+          "time_s": 0.6937,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -45.0,
+          "time_s": 0.3725,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -45.0,
+          "time_s": 1.3431,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -45.0,
+          "time_s": 0.2392,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -45.0,
+          "time_s": 1.3108,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -46.0,
+          "time_s": 1.3548,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -45.0,
+          "time_s": 0.0836,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -45.0,
+          "time_s": 0.2302,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "VertexCover_n30",
+      "category": "Vertex Cover",
+      "n": 30,
+      "champion": "OmegaSolver",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": 0.0,
+          "time_s": 0.0031,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": 0.0,
+          "time_s": 0.0069,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.0141,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0041,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0146,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0292,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": 0.0,
+          "time_s": 0.001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": 0.0,
+          "time_s": 0.006,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "VertexCover_n60",
+      "category": "Vertex Cover",
+      "n": 60,
+      "champion": "OmegaSolver",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": 0.0,
+          "time_s": 0.0096,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": 0.0,
+          "time_s": 0.0282,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.0602,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0193,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0632,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.064,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": 0.0,
+          "time_s": 0.0042,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": 0.0,
+          "time_s": 0.0204,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphColor_v15_c3",
+      "category": "Graph Coloring",
+      "n": 45,
+      "champion": "OmegaSolver",
+      "best_energy": -120.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -120.0,
+          "time_s": 0.0383,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -120.0,
+          "time_s": 0.0272,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -120.0,
+          "time_s": 0.0807,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -120.0,
+          "time_s": 0.0139,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -120.0,
+          "time_s": 0.0839,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -120.0,
+          "time_s": 0.0849,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -120.0,
+          "time_s": 0.0043,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -120.0,
+          "time_s": 0.0142,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphColor_v20_c4",
+      "category": "Graph Coloring",
+      "n": 80,
+      "champion": "OmegaUltimate",
+      "best_energy": -190.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -180.0,
+          "time_s": 0.167,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -180.0,
+          "time_s": 0.0983,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -190.0,
+          "time_s": 0.2987,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -180.0,
+          "time_s": 0.0627,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -190.0,
+          "time_s": 0.3073,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -180.0,
+          "time_s": 0.3001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -180.0,
+          "time_s": 0.0207,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -180.0,
+          "time_s": 0.068,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "DomSet_n25",
+      "category": "Dominating Set",
+      "n": 25,
+      "champion": "OmegaSolver",
+      "best_energy": -599.9999999999999,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.0181,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -599.9999999999999,
+          "time_s": 0.0065,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -599.9999999999999,
+          "time_s": 0.0302,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.0051,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.0267,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.0531,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.0014,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -599.9999999999999,
+          "time_s": 0.004,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": -599.9999999999999,
+          "time_s": 0.0262,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "DomSet_n40",
+      "category": "Dominating Set",
+      "n": 40,
+      "champion": "OmegaSolver",
+      "best_energy": -1560.0000000000002,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.035,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0164,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0618,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0113,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0659,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.069,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0042,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0109,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": -1560.0000000000002,
+          "time_s": 0.0949,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Knapsack_n20",
+      "category": "Knapsack",
+      "n": 20,
+      "champion": "OmegaSolver",
+      "best_energy": -4438547.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -4438547.0,
+          "time_s": 0.0074,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -4438547.0,
+          "time_s": 0.008,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -4438547.0,
+          "time_s": 0.0287,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -4438547.0,
+          "time_s": 0.0051,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -4438547.0,
+          "time_s": 0.0275,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -4438547.0,
+          "time_s": 5.0001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -4438547.0,
+          "time_s": 0.0009,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -4438547.0,
+          "time_s": 0.0057,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Knapsack_n40",
+      "category": "Knapsack",
+      "n": 40,
+      "champion": "OmegaSolver",
+      "best_energy": -13446710.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -13446710.0,
+          "time_s": 0.0459,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -13446710.0,
+          "time_s": 0.0244,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -13446710.0,
+          "time_s": 0.0999,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -13370411.0,
+          "time_s": 0.017,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -13446710.0,
+          "time_s": 0.0969,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -13446710.0,
+          "time_s": 0.0925,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -13441700.0,
+          "time_s": 0.0039,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -13441700.0,
+          "time_s": 0.016,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Knapsack_n60",
+      "category": "Knapsack",
+      "n": 60,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -33705838.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -33503023.0,
+          "time_s": 0.1325,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -33705838.0,
+          "time_s": 0.069,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -33705838.0,
+          "time_s": 0.234,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -33441415.0,
+          "time_s": 0.0422,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -33705838.0,
+          "time_s": 0.2234,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -33705838.0,
+          "time_s": 0.2323,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -33452075.0,
+          "time_s": 0.0103,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -33452075.0,
+          "time_s": 0.047,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "SetCover_e15_s25",
+      "category": "Set Cover",
+      "n": 25,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -369.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -319.0,
+          "time_s": 0.01,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -369.0,
+          "time_s": 0.0071,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -369.0,
+          "time_s": 0.0243,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -369.0,
+          "time_s": 0.0046,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -369.0,
+          "time_s": 0.0243,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -369.0,
+          "time_s": 5.0,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -319.0,
+          "time_s": 0.0014,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -369.0,
+          "time_s": 0.0066,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "SetCover_e25_s40",
+      "category": "Set Cover",
+      "n": 40,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -949.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -872.0,
+          "time_s": 0.0315,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -949.0,
+          "time_s": 0.0263,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -949.0,
+          "time_s": 0.0799,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -949.0,
+          "time_s": 0.0166,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -949.0,
+          "time_s": 0.079,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -949.0,
+          "time_s": 0.0775,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -872.0,
+          "time_s": 0.0038,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -949.0,
+          "time_s": 0.0153,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "NumPart_n25",
+      "category": "Number Partition",
+      "n": 25,
+      "champion": "OmegaSolver",
+      "best_energy": -83905600.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -83905600.0,
+          "time_s": 0.0263,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -83905600.0,
+          "time_s": 0.0165,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -83905600.0,
+          "time_s": 0.0597,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -83905600.0,
+          "time_s": 0.01,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -83905600.0,
+          "time_s": 0.0573,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -83905600.0,
+          "time_s": 5.0001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -83905600.0,
+          "time_s": 0.0015,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -83905600.0,
+          "time_s": 0.0109,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "NumPart_n40",
+      "category": "Number Partition",
+      "n": 40,
+      "champion": "OmegaSolver",
+      "best_energy": -293334128.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -293334128.0,
+          "time_s": 0.1485,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -293334128.0,
+          "time_s": 0.0559,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -293334128.0,
+          "time_s": 0.2397,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -293334128.0,
+          "time_s": 0.0287,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -293334128.0,
+          "time_s": 0.2369,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -293334128.0,
+          "time_s": 0.2325,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -293334128.0,
+          "time_s": 0.0074,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -293334128.0,
+          "time_s": 0.0292,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "TSP_n8",
+      "category": "TSP",
+      "n": 64,
+      "champion": "CompleteNPHardSolver",
+      "best_energy": -15671.268172819307,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -15607.100573873357,
+          "time_s": 0.0596,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -15654.580013849427,
+          "time_s": 0.0621,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -15654.695618605632,
+          "time_s": 0.1808,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -15644.886518384716,
+          "time_s": 0.0375,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -15671.268172819307,
+          "time_s": 0.1708,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -15664.817949469967,
+          "time_s": 0.1754,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -15644.886518384716,
+          "time_s": 0.0101,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -15662.44197611684,
+          "time_s": 0.0385,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "TSP_n10",
+      "category": "TSP",
+      "n": 100,
+      "champion": "CompleteNPHardSolver",
+      "best_energy": -19679.426831830075,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -19507.53702845697,
+          "time_s": 0.1287,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -19646.723251635984,
+          "time_s": 0.1776,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -19654.791460295844,
+          "time_s": 0.455,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -19597.459564265508,
+          "time_s": 0.1286,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -19679.426831830075,
+          "time_s": 0.4599,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -19654.791460295844,
+          "time_s": 0.4386,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -19551.32196388302,
+          "time_s": 0.0317,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -19597.459564265508,
+          "time_s": 0.1091,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Ising2D_6x6",
+      "category": "Ising 2D",
+      "n": 36,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -126.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -124.0,
+          "time_s": 0.0925,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -126.0,
+          "time_s": 0.0265,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -126.0,
+          "time_s": 0.1436,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -126.0,
+          "time_s": 0.0194,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -126.0,
+          "time_s": 0.1507,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -126.0,
+          "time_s": 0.1472,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -124.0,
+          "time_s": 0.006,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -126.0,
+          "time_s": 0.0202,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Ising2D_8x8",
+      "category": "Ising 2D",
+      "n": 64,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -204.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -198.0,
+          "time_s": 0.4161,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -204.0,
+          "time_s": 0.1198,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -204.0,
+          "time_s": 0.6031,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -204.0,
+          "time_s": 0.0858,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -204.0,
+          "time_s": 0.689,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -204.0,
+          "time_s": 0.6846,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -198.0,
+          "time_s": 0.0293,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -202.0,
+          "time_s": 0.0773,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Ising3D_3x3x3",
+      "category": "Ising 3D",
+      "n": 27,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -90.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -86.0,
+          "time_s": 0.0454,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -90.0,
+          "time_s": 0.0153,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -90.0,
+          "time_s": 0.0731,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -90.0,
+          "time_s": 0.0093,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -90.0,
+          "time_s": 0.0762,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -90.0,
+          "time_s": 0.1493,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -86.0,
+          "time_s": 0.0032,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -90.0,
+          "time_s": 0.0165,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "3SAT_n30",
+      "category": "3-SAT",
+      "n": 30,
+      "champion": "OmegaSolver",
+      "best_energy": -53.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -53.0,
+          "time_s": 0.0443,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -53.0,
+          "time_s": 0.0206,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -53.0,
+          "time_s": 0.0801,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -53.0,
+          "time_s": 0.0135,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -53.0,
+          "time_s": 0.0779,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -53.0,
+          "time_s": 0.1532,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -53.0,
+          "time_s": 0.0027,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -53.0,
+          "time_s": 0.013,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "3SAT_n50",
+      "category": "3-SAT",
+      "n": 50,
+      "champion": "OmegaSolver",
+      "best_energy": -82.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -82.0,
+          "time_s": 0.1511,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -82.0,
+          "time_s": 0.0619,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -82.0,
+          "time_s": 0.2568,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -82.0,
+          "time_s": 0.0342,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -82.0,
+          "time_s": 0.2463,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -82.0,
+          "time_s": 0.2698,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -82.0,
+          "time_s": 0.0109,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -82.0,
+          "time_s": 0.0363,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Portfolio_n30_K8",
+      "category": "Portfolio",
+      "n": 30,
+      "champion": "OmegaSolver",
+      "best_energy": -278.934776852228,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -278.934776852228,
+          "time_s": 0.0338,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -278.934776852228,
+          "time_s": 0.0201,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -278.934776852228,
+          "time_s": 0.0812,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -278.934776852228,
+          "time_s": 0.013,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -278.934776852228,
+          "time_s": 0.0686,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -278.934776852228,
+          "time_s": 5.0,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -278.934776852228,
+          "time_s": 0.0022,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -278.934776852228,
+          "time_s": 0.0129,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "Portfolio_n60_K12",
+      "category": "Portfolio",
+      "n": 60,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -1269.3926834808083,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -1269.3900806305605,
+          "time_s": 0.165,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -1269.3926834808083,
+          "time_s": 0.0824,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1269.3926834808083,
+          "time_s": 0.315,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -1269.3926834808083,
+          "time_s": 0.0531,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1269.3926834808083,
+          "time_s": 0.304,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -1269.3926834808083,
+          "time_s": 0.3051,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -1269.3900806305605,
+          "time_s": 0.0129,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -1269.3926834808083,
+          "time_s": 0.0537,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "JobShop_5x4",
+      "category": "Job Shop",
+      "n": 20,
+      "champion": "OmegaSolver",
+      "best_energy": -15.401166999579942,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -15.401166999579942,
+          "time_s": 0.0088,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -15.401166999579942,
+          "time_s": 0.0055,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -15.401166999579942,
+          "time_s": 0.0237,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -15.401166999579942,
+          "time_s": 0.0036,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -15.401166999579942,
+          "time_s": 0.0186,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -15.401166999579942,
+          "time_s": 0.0396,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -15.401166999579942,
+          "time_s": 0.001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -15.401166999579942,
+          "time_s": 0.0037,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "FacilityLoc_f15_c30",
+      "category": "Facility Location",
+      "n": 15,
+      "champion": "OmegaSolver",
+      "best_energy": -119.72369936447011,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.0069,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -119.72369936447011,
+          "time_s": 0.0035,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -119.72369936447011,
+          "time_s": 0.0148,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.0021,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.0163,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.0336,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.0008,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -119.72369936447011,
+          "time_s": 0.0028,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": -119.72369936447011,
+          "time_s": 0.0051,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphPart_n30",
+      "category": "Graph Partition",
+      "n": 30,
+      "champion": "OmegaSolver",
+      "best_energy": -6856.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -6856.0,
+          "time_s": 0.0721,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -6856.0,
+          "time_s": 0.0251,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -6856.0,
+          "time_s": 0.1239,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -6856.0,
+          "time_s": 0.0161,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -6856.0,
+          "time_s": 0.1179,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -6856.0,
+          "time_s": 5.0001,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -6856.0,
+          "time_s": 0.0043,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -6856.0,
+          "time_s": 0.0165,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphPart_n50",
+      "category": "Graph Partition",
+      "n": 50,
+      "champion": "EnhancedALO",
+      "best_energy": -31512.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -31506.0,
+          "time_s": 0.3124,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -31508.0,
+          "time_s": 0.0816,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -31510.0,
+          "time_s": 0.447,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -31508.0,
+          "time_s": 0.0523,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -31510.0,
+          "time_s": 0.4601,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -31508.0,
+          "time_s": 0.4693,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -31506.0,
+          "time_s": 0.0156,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -31512.0,
+          "time_s": 0.0541,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxAcyclic_n25",
+      "category": "Max Acyclic Subgraph",
+      "n": 25,
+      "champion": "OmegaSolver",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": 0.0,
+          "time_s": 0.0036,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": 0.0,
+          "time_s": 0.0064,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.0164,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0035,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0149,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.0311,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": 0.0,
+          "time_s": 0.0008,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": 0.0,
+          "time_s": 0.0036,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "NetworkDesign_n10",
+      "category": "Network Design",
+      "n": 45,
+      "champion": "OmegaSolver",
+      "best_energy": -13947.654635278353,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -13947.654635278353,
+          "time_s": 0.2165,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -13947.654635278353,
+          "time_s": 0.0599,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -13947.654635278353,
+          "time_s": 0.299,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -13947.654635278353,
+          "time_s": 0.0393,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -13947.654635278353,
+          "time_s": 0.3054,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -13947.654635278353,
+          "time_s": 0.3015,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -13947.654635278353,
+          "time_s": 0.0107,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -13947.654635278353,
+          "time_s": 0.0399,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "NQueens_6",
+      "category": "N-Queens",
+      "n": 36,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -120.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -100.0,
+          "time_s": 0.0166,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -120.0,
+          "time_s": 0.0204,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -100.0,
+          "time_s": 0.0511,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": -100.0,
+          "time_s": 0.0115,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -120.0,
+          "time_s": 0.0566,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -100.0,
+          "time_s": 0.052,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -100.0,
+          "time_s": 0.0026,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -100.0,
+          "time_s": 0.0111,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR:ValueError:not enough values to unpack (expected 3, got 2)",
+          "amplitude": 0.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxSAT_n20",
+      "category": "MAX-SAT (native)",
+      "n": 20,
+      "champion": "MaxSATSolver",
+      "best_energy": -83.0,
+      "results": [
+        {
+          "solver": "MaxSATSolver",
+          "energy": -83.0,
+          "elapsed_s": 0.004,
+          "amplitude": 0.9999157752494188,
+          "status": "OK",
+          "n_satisfied": 83,
+          "n_clauses": 85
+        }
+      ]
+    },
+    {
+      "problem": "MaxSAT_n40",
+      "category": "MAX-SAT (native)",
+      "n": 40,
+      "champion": "MaxSATSolver",
+      "best_energy": -165.0,
+      "results": [
+        {
+          "solver": "MaxSATSolver",
+          "energy": -165.0,
+          "elapsed_s": 0.0114,
+          "amplitude": 0.9999157752494188,
+          "status": "OK",
+          "n_satisfied": 165,
+          "n_clauses": 170
+        }
+      ]
+    },
+    {
+      "problem": "MaxSAT_n60",
+      "category": "MAX-SAT (native)",
+      "n": 60,
+      "champion": "MaxSATSolver",
+      "best_energy": -249.0,
+      "results": [
+        {
+          "solver": "MaxSATSolver",
+          "energy": -249.0,
+          "elapsed_s": 0.0214,
+          "amplitude": 0.9999157752494188,
+          "status": "OK",
+          "n_satisfied": 249,
+          "n_clauses": 255
+        }
+      ]
+    },
+    {
+      "problem": "MaxClique_n30",
+      "category": "Max Clique (native)",
+      "n": 30,
+      "champion": "MaxCliqueSolver",
+      "best_energy": -5,
+      "results": [
+        {
+          "solver": "MaxCliqueSolver",
+          "energy": -5,
+          "elapsed_s": 0.0006,
+          "amplitude": 0.9999868295,
+          "status": "OK",
+          "clique_size": 5
+        }
+      ]
+    },
+    {
+      "problem": "MaxClique_n50",
+      "category": "Max Clique (native)",
+      "n": 50,
+      "champion": "MaxCliqueSolver",
+      "best_energy": -6,
+      "results": [
+        {
+          "solver": "MaxCliqueSolver",
+          "energy": -6,
+          "elapsed_s": 0.0006,
+          "amplitude": 0.9999999997,
+          "status": "OK",
+          "clique_size": 6
+        }
+      ]
+    },
+    {
+      "problem": "MaxClique_n80",
+      "category": "Max Clique (native)",
+      "n": 80,
+      "champion": "MaxCliqueSolver",
+      "best_energy": -4,
+      "results": [
+        {
+          "solver": "MaxCliqueSolver",
+          "energy": -4,
+          "elapsed_s": 0.0007,
+          "amplitude": 1.0,
+          "status": "OK",
+          "clique_size": 4
+        }
+      ]
+    },
+    {
+      "problem": "QAP_n8",
+      "category": "QAP (native)",
+      "n": 8,
+      "champion": "QAPSolver",
+      "best_energy": 11694.0,
+      "results": [
+        {
+          "solver": "QAPSolver",
+          "energy": 11694.0,
+          "elapsed_s": 0.4656,
+          "amplitude": 0.9999999985,
+          "status": "OK",
+          "cost": 11694.0
+        }
+      ]
+    },
+    {
+      "problem": "QAP_n12",
+      "category": "QAP (native)",
+      "n": 12,
+      "champion": "QAPSolver",
+      "best_energy": 26304.0,
+      "results": [
+        {
+          "solver": "QAPSolver",
+          "energy": 26304.0,
+          "elapsed_s": 2.0709,
+          "amplitude": 1.0,
+          "status": "OK",
+          "cost": 26304.0
+        }
+      ]
+    },
+    {
+      "problem": "QAP_n15",
+      "category": "QAP (native)",
+      "n": 15,
+      "champion": "QAPSolver",
+      "best_energy": 41500.0,
+      "results": [
+        {
+          "solver": "QAPSolver",
+          "energy": 41500.0,
+          "elapsed_s": 4.9139,
+          "amplitude": 1.0,
+          "status": "OK",
+          "cost": 41500.0
+        }
+      ]
+    }
+  ]
+}

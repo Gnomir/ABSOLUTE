@@ -110,7 +110,7 @@
 ✻ Conversation compacted (ctrl+o for history)
 
   ⎿  Read scripts\benchmark_phase10.py (304 lines)
-  ⎿  Read C:\Users\mama\.claude\projects\E--A-B-S-O-L-U-T-E\memory\project_phase_status.md (164 lines)
+  ⎿  Read C:\Users\Lenovo\.claude\projects\E--A-B-S-O-L-U-T-E\memory\project_phase_status.md (164 lines)
   ⎿  Referenced file docs\MATH_AUDIT_ROADMAP.md
   ⎿  Read tests\unit\test_wasm_bridge.py (238 lines)
   ⎿  Referenced file engines\wasm_bridge.py

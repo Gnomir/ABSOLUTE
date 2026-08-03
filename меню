@@ -1,0 +1,31 @@
+Understood — only the recent, actively controlled documents, not 3 years of history. Let me scan what's current and 
+structured.
+
+
+Let me write a helper script to avoid PowerShell escaping issues:
+
+
+112 documents modified in July 2026. Now I have everything needed. Let me build the registry:
+
+
+Created [DOCUMENT_REGISTRY.md](file:///e:/A.B.S.O.L.U.T.E/docs/DOCUMENT_REGISTRY.md) (340 lines) — your document control journal.
+
+**What it contains:**
+
+- **13 sections** covering all 112 actively maintained documents (July 2026)
+- **Each entry:** document name, path, description, status (ACTIVE/DRAFT/ARCHIVE)
+- **57 scientific papers** cataloged across 6 sub-categories (core math, sentinels, domains, AI, benchmarks, AQUA)
+- **69 wiki articles** organized by section
+- **7 overlap warnings** — documents covering the same topic, with canonical source identified
+
+**Key overlaps detected:**
+
+| Topic | Canonical | Duplicate Risk |
+|-------|-----------|----------------|
+| System Architecture | `ABSOLUTE_ARCHITECTURE_ARTICLE.md` | 3 other docs cover same area |
+| POT Framework | `POT_AXIOMATIC_FOUNDATION.md` | 3 papers overlap |
+| AQUA Doctrine | `AQUA_V2_1_MONOGRAPH.md` | 2 root-level duplicates |
+| Military Proposals | `COMMERCIAL_PROPOSAL_MILITARY_FINAL.md` | 3 earlier versions |
+| CLI | `UNIFIED_CLI_TECHNICAL_DOCUMENTATION.md` | 5 audit reports |
+
+**Rules included:** Before creating any new document — check the registry first. After creation — add entry immediately. The overlap register flags topics where consolidation is recommended.

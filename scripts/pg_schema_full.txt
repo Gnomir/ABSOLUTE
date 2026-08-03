@@ -1,0 +1,670 @@
+         table_name         |        column_name        |          data_type          
+----------------------------+---------------------------+-----------------------------
+ agents                     | id                        | integer
+ agents                     | client_id                 | integer
+ agents                     | agent_uuid                | uuid
+ agents                     | agent_name                | character varying
+ agents                     | status                    | character varying
+ agents                     | ip_address                | inet
+ agents                     | last_seen                 | timestamp without time zone
+ agents                     | last_verification         | timestamp without time zone
+ agents                     | verification_results      | jsonb
+ agents                     | threat_level              | smallint
+ agents                     | is_compromised            | boolean
+ agents                     | created_at                | timestamp without time zone
+ agents                     | integrity_monitored       | boolean
+ agents                     | self_protection_enabled   | boolean
+ agents                     | last_self_check           | timestamp without time zone
+ ai_training_jobs           | id                        | integer
+ ai_training_jobs           | task_type                 | character varying
+ ai_training_jobs           | model_name                | character varying
+ ai_training_jobs           | parameters                | bigint
+ ai_training_jobs           | qubits                    | integer
+ ai_training_jobs           | engine_type               | character varying
+ ai_training_jobs           | amplitude                 | double precision
+ ai_training_jobs           | iterations                | integer
+ ai_training_jobs           | execution_time_ms         | double precision
+ ai_training_jobs           | energy_multiplier         | double precision
+ ai_training_jobs           | cost_saved_usd            | double precision
+ ai_training_jobs           | result_json               | json
+ ai_training_jobs           | status                    | character varying
+ ai_training_jobs           | license_key               | character varying
+ ai_training_jobs           | user_id                   | integer
+ ai_training_jobs           | created_at                | timestamp without time zone
+ ai_training_jobs           | updated_at                | timestamp without time zone
+ alembic_version            | version_num               | character varying
+ audit_log                  | id                        | integer
+ audit_log                  | user_id                   | integer
+ audit_log                  | action                    | character varying
+ audit_log                  | resource_type             | character varying
+ audit_log                  | resource_id               | integer
+ audit_log                  | old_values                | jsonb
+ audit_log                  | new_values                | jsonb
+ audit_log                  | ip_address                | inet
+ audit_log                  | user_agent                | text
+ audit_log                  | timestamp                 | timestamp without time zone
+ benchmark_runs             | id                        | uuid
+ benchmark_runs             | run_type                  | character varying
+ benchmark_runs             | triggered_by              | character varying
+ benchmark_runs             | rust_avg_ops              | double precision
+ benchmark_runs             | rust_peak_ops             | double precision
+ benchmark_runs             | rust_avg_ms               | double precision
+ benchmark_runs             | rust_status               | character varying
+ benchmark_runs             | wasm_avg_ops              | double precision
+ benchmark_runs             | wasm_peak_ops             | double precision
+ benchmark_runs             | wasm_avg_ms               | double precision
+ benchmark_runs             | wasm_status               | character varying
+ benchmark_runs             | wasm3_avg_ops             | double precision
+ benchmark_runs             | wasm3_status              | character varying
+ benchmark_runs             | speedup_avg               | double precision
+ benchmark_runs             | speedup_peak              | double precision
+ benchmark_runs             | qubits                    | integer
+ benchmark_runs             | batch_size                | integer
+ benchmark_runs             | iterations                | integer
+ benchmark_runs             | unitarity_rust_pass       | boolean
+ benchmark_runs             | unitarity_wasm_pass       | boolean
+ benchmark_runs             | unitarity_rust_error      | double precision
+ benchmark_runs             | unitarity_wasm_error      | double precision
+ benchmark_runs             | elapsed_s                 | double precision
+ benchmark_runs             | created_at                | timestamp with time zone
+ billing                    | id                        | integer
+ billing                    | customer_id               | character varying
+ billing                    | amount                    | double precision
+ billing                    | currency                  | character varying
+ billing                    | billing_period            | character varying
+ billing                    | paid                      | boolean
+ billing                    | created_at                | timestamp with time zone
+ charity_allocations        | id                        | integer
+ charity_allocations        | total_revenue             | double precision
+ charity_allocations        | charity_amount            | double precision
+ charity_allocations        | charity_percent           | double precision
+ charity_allocations        | charity_fund              | character varying
+ charity_allocations        | allocation_date           | timestamp with time zone
+ clients                    | id                        | integer
+ clients                    | client_uuid               | uuid
+ clients                    | company_name              | character varying
+ clients                    | contact_person            | character varying
+ clients                    | email                     | character varying
+ clients                    | api_key                   | character varying
+ clients                    | max_concurrent_agents     | integer
+ clients                    | subscription_type         | character varying
+ clients                    | subscription_start_date   | timestamp without time zone
+ clients                    | subscription_end_date     | timestamp without time zone
+ clients                    | created_at                | timestamp without time zone
+ clients                    | updated_at                | timestamp without time zone
+ clients                    | last_license_check        | timestamp without time zone
+ clients                    | integrity_checksum        | character varying
+ clients                    | threat_detection_enabled  | boolean
+ compound_library           | id                        | integer
+ compound_library           | user_id                   | character varying
+ compound_library           | library_id                | character varying
+ compound_library           | name                      | character varying
+ compound_library           | smiles                    | text
+ compound_library           | formula                   | character varying
+ compound_library           | mw                        | double precision
+ compound_library           | logp                      | double precision
+ compound_library           | hbd                       | integer
+ compound_library           | hba                       | integer
+ compound_library           | rotatable_bonds           | integer
+ compound_library           | tpsa                      | double precision
+ compound_library           | source                    | character varying
+ compound_library           | notes                     | text
+ compound_library           | tags                      | json
+ compound_library           | lipinski_pass             | boolean
+ compound_library           | created_at                | timestamp with time zone
+ compute_jobs               | id                        | uuid
+ compute_jobs               | user_id                   | character varying
+ compute_jobs               | license_key               | character varying
+ compute_jobs               | problem_type              | character varying
+ compute_jobs               | qubit_count               | integer
+ compute_jobs               | algorithm_params          | json
+ compute_jobs               | engine_used               | character varying
+ compute_jobs               | performance_priority      | character varying
+ compute_jobs               | status                    | character varying
+ compute_jobs               | results                   | json
+ compute_jobs               | execution_time_ms         | double precision
+ compute_jobs               | ops_per_sec               | double precision
+ compute_jobs               | progress                  | integer
+ compute_jobs               | created_at                | timestamp with time zone
+ compute_jobs               | started_at                | timestamp with time zone
+ compute_jobs               | completed_at              | timestamp with time zone
+ compute_jobs               | error_message             | text
+ concurrency_limits         | id                        | integer
+ concurrency_limits         | client_id                 | integer
+ concurrency_limits         | max_concurrent_sessions   | integer
+ concurrency_limits         | current_sessions          | integer
+ concurrency_limits         | session_window_minutes    | integer
+ concurrency_limits         | created_at                | timestamp without time zone
+ concurrency_limits         | updated_at                | timestamp without time zone
+ credit_accounts            | user_id                   | character varying
+ credit_accounts            | balance                   | integer
+ credit_accounts            | lifetime_earned           | integer
+ credit_accounts            | lifetime_spent            | integer
+ credit_accounts            | updated_at                | timestamp with time zone
+ credit_ledger              | id                        | uuid
+ credit_ledger              | user_id                   | character varying
+ credit_ledger              | amount                    | integer
+ credit_ledger              | balance_after             | integer
+ credit_ledger              | operation_type            | character varying
+ credit_ledger              | job_id                    | character varying
+ credit_ledger              | package_id                | character varying
+ credit_ledger              | stripe_payment_id         | character varying
+ credit_ledger              | expires_at                | timestamp with time zone
+ credit_ledger              | endpoint                  | character varying
+ credit_ledger              | metadata_json             | text
+ credit_ledger              | created_at                | timestamp with time zone
+ credit_packages            | id                        | character varying
+ credit_packages            | name                      | character varying
+ credit_packages            | credits_amount            | integer
+ credit_packages            | price_cents               | integer
+ credit_packages            | validity_days             | integer
+ credit_packages            | is_active                 | boolean
+ credit_packages            | stripe_price_id           | character varying
+ credit_packages            | best_for                  | character varying
+ credit_packages            | created_at                | timestamp with time zone
+ customers                  | id                        | integer
+ customers                  | customer_id               | character varying
+ customers                  | company_name              | character varying
+ customers                  | contact_email             | character varying
+ customers                  | plan_type                 | character varying
+ customers                  | monthly_revenue           | double precision
+ customers                  | created_at                | timestamp with time zone
+ customers                  | status                    | character varying
+ developer_api_keys         | id                        | uuid
+ developer_api_keys         | user_id                   | character varying
+ developer_api_keys         | key_prefix                | character varying
+ developer_api_keys         | key_hash                  | character varying
+ developer_api_keys         | name                      | character varying
+ developer_api_keys         | environment               | character varying
+ developer_api_keys         | tier                      | character varying
+ developer_api_keys         | is_active                 | boolean
+ developer_api_keys         | rate_limit_per_min        | integer
+ developer_api_keys         | daily_call_limit          | integer
+ developer_api_keys         | calls_today               | integer
+ developer_api_keys         | calls_total               | bigint
+ developer_api_keys         | calls_today_reset_at      | timestamp with time zone
+ developer_api_keys         | ip_allowlist              | jsonb
+ developer_api_keys         | webhook_url               | character varying
+ developer_api_keys         | webhook_secret            | character varying
+ developer_api_keys         | last_used_at              | timestamp with time zone
+ developer_api_keys         | expires_at                | timestamp with time zone
+ developer_api_keys         | created_at                | timestamp with time zone
+ dialogue_sessions          | id                        | integer
+ dialogue_sessions          | session_id                | character varying
+ dialogue_sessions          | user_id                   | integer
+ dialogue_sessions          | tokens                    | jsonb
+ dialogue_sessions          | token_count               | integer
+ dialogue_sessions          | metadata                  | jsonb
+ dialogue_sessions          | created_at                | timestamp without time zone
+ dialogue_sessions          | updated_at                | timestamp without time zone
+ digital_specnaz_agents     | id                        | integer
+ digital_specnaz_agents     | agent_type                | character varying
+ digital_specnaz_agents     | specialty                 | character varying
+ digital_specnaz_agents     | description               | text
+ digital_specnaz_agents     | is_core                   | boolean
+ digital_specnaz_agents     | status                    | character varying
+ digital_specnaz_agents     | tasks_completed           | integer
+ digital_specnaz_agents     | efficiency                | numeric
+ digital_specnaz_agents     | linear_math_certainty     | numeric
+ digital_specnaz_agents     | last_activity             | timestamp without time zone
+ digital_specnaz_agents     | created_at                | timestamp without time zone
+ engine_preferences         | id                        | uuid
+ engine_preferences         | license_key               | character varying
+ engine_preferences         | mode                      | character varying
+ engine_preferences         | preset                    | character varying
+ engine_preferences         | created_at                | timestamp with time zone
+ engine_preferences         | updated_at                | timestamp with time zone
+ hybrid_pipeline_jobs       | id                        | integer
+ hybrid_pipeline_jobs       | job_id                    | character varying
+ hybrid_pipeline_jobs       | user_id                   | integer
+ hybrid_pipeline_jobs       | monolith_epochs           | integer
+ hybrid_pipeline_jobs       | monolith_K                | integer
+ hybrid_pipeline_jobs       | target_symmetry           | double precision
+ hybrid_pipeline_jobs       | training_epochs           | integer
+ hybrid_pipeline_jobs       | learning_rate             | double precision
+ hybrid_pipeline_jobs       | batch_size                | integer
+ hybrid_pipeline_jobs       | n_samples                 | bigint
+ hybrid_pipeline_jobs       | n_features                | integer
+ hybrid_pipeline_jobs       | status                    | character varying
+ hybrid_pipeline_jobs       | progress                  | double precision
+ hybrid_pipeline_jobs       | current_epoch             | integer
+ hybrid_pipeline_jobs       | symmetry                  | double precision
+ hybrid_pipeline_jobs       | sparsity                  | double precision
+ hybrid_pipeline_jobs       | top_features              | integer
+ hybrid_pipeline_jobs       | final_accuracy            | double precision
+ hybrid_pipeline_jobs       | final_loss                | double precision
+ hybrid_pipeline_jobs       | quality_score             | double precision
+ hybrid_pipeline_jobs       | phase1_time               | double precision
+ hybrid_pipeline_jobs       | phase2_time               | double precision
+ hybrid_pipeline_jobs       | total_time                | double precision
+ hybrid_pipeline_jobs       | energy_kwh                | double precision
+ hybrid_pipeline_jobs       | co2_saved_kg              | double precision
+ hybrid_pipeline_jobs       | model_path                | character varying
+ hybrid_pipeline_jobs       | result_json               | json
+ hybrid_pipeline_jobs       | error_message             | text
+ hybrid_pipeline_jobs       | created_at                | timestamp with time zone
+ hybrid_pipeline_jobs       | started_at                | timestamp with time zone
+ hybrid_pipeline_jobs       | completed_at              | timestamp with time zone
+ identity_certificates      | id                        | uuid
+ identity_certificates      | certificate_id            | character varying
+ identity_certificates      | job_id                    | character varying
+ identity_certificates      | user_id                   | character varying
+ identity_certificates      | license_key               | character varying
+ identity_certificates      | identity_type             | character varying
+ identity_certificates      | pipeline                  | character varying
+ identity_certificates      | endpoint                  | character varying
+ identity_certificates      | verification_result       | json
+ identity_certificates      | certificate_data          | json
+ identity_certificates      | immutable_hash            | character varying
+ identity_certificates      | created_at                | timestamp with time zone
+ identity_certificates      | expires_at                | timestamp with time zone
+ identity_certificates      | revoked                   | boolean
+ identity_certificates      | revocation_reason         | character varying
+ industrial_module_configs  | id                        | integer
+ industrial_module_configs  | user_id                   | integer
+ industrial_module_configs  | module                    | character varying
+ industrial_module_configs  | endpoint                  | character varying
+ industrial_module_configs  | job_id                    | character varying
+ industrial_module_configs  | status                    | character varying
+ industrial_module_configs  | input_parameters          | json
+ industrial_module_configs  | dataset_size              | bigint
+ industrial_module_configs  | engine_type               | character varying
+ industrial_module_configs  | qubits_used               | bigint
+ industrial_module_configs  | precision                 | integer
+ industrial_module_configs  | license_key               | character varying
+ industrial_module_configs  | license_tier              | character varying
+ industrial_module_configs  | license_restrictions      | json
+ industrial_module_configs  | computation_time_ms       | double precision
+ industrial_module_configs  | memory_usage_mb           | double precision
+ industrial_module_configs  | throughput_ops            | double precision
+ industrial_module_configs  | cpu_usage_pct             | double precision
+ industrial_module_configs  | result_summary            | json
+ industrial_module_configs  | output_count              | integer
+ industrial_module_configs  | success                   | boolean
+ industrial_module_configs  | error_message             | text
+ industrial_module_configs  | warning_count             | integer
+ industrial_module_configs  | project_name              | character varying
+ industrial_module_configs  | tags                      | json
+ industrial_module_configs  | notes                     | text
+ industrial_module_configs  | created_at                | timestamp with time zone
+ industrial_module_configs  | updated_at                | timestamp with time zone
+ invoices                   | id                        | integer
+ invoices                   | subscription_id           | integer
+ invoices                   | user_id                   | character varying
+ invoices                   | stripe_invoice_id         | character varying
+ invoices                   | stripe_payment_intent_id  | character varying
+ invoices                   | amount                    | integer
+ invoices                   | currency                  | character varying
+ invoices                   | status                    | character varying
+ invoices                   | paid_at                   | timestamp with time zone
+ invoices                   | created_at                | timestamp with time zone
+ invoices                   | invoice_url               | character varying
+ knowledge_base             | id                        | integer
+ knowledge_base             | title                     | character varying
+ knowledge_base             | content                   | text
+ knowledge_base             | embedding                 | text
+ knowledge_base             | content_type              | character varying
+ knowledge_base             | source_id                 | integer
+ knowledge_base             | metadata                  | jsonb
+ knowledge_base             | tags                      | ARRAY
+ knowledge_base             | created_at                | timestamp without time zone
+ license_checks             | id                        | integer
+ license_checks             | agent_id                  | integer
+ license_checks             | client_id                 | integer
+ license_checks             | api_key_used              | character varying
+ license_checks             | check_status              | character varying
+ license_checks             | project_hash              | character varying
+ license_checks             | agent_fingerprint         | character varying
+ license_checks             | check_timestamp           | timestamp without time zone
+ license_checks             | integrity_passed          | boolean
+ license_checks             | threat_scan_result        | jsonb
+ licenses                   | id                        | uuid
+ licenses                   | license_key               | character varying
+ licenses                   | user_id                   | character varying
+ licenses                   | plan_type                 | character varying
+ licenses                   | status                    | character varying
+ licenses                   | max_qubits                | bigint
+ licenses                   | max_jobs_per_day          | integer
+ licenses                   | created_at                | timestamp with time zone
+ licenses                   | expires_at                | timestamp with time zone
+ licenses                   | last_validated_at         | timestamp with time zone
+ licenses                   | verify_credits            | integer
+ licenses                   | max_n_elements            | bigint
+ licenses                   | coalition_tier            | character varying
+ licenses                   | chip_slots                | integer
+ licenses                   | tier_allowed              | json
+ licenses                   | sovereign_mode            | boolean
+ licenses                   | license_type              | character varying
+ linear_math_operations     | id                        | integer
+ linear_math_operations     | operation_type            | character varying
+ linear_math_operations     | complexity_theoretical    | character varying
+ linear_math_operations     | complexity_actual         | numeric
+ linear_math_operations     | duration_ms               | numeric
+ linear_math_operations     | success                   | boolean
+ linear_math_operations     | mathematical_certainty    | numeric
+ linear_math_operations     | client_id                 | integer
+ linear_math_operations     | agent_id                  | integer
+ linear_math_operations     | metadata                  | jsonb
+ linear_math_operations     | created_at                | timestamp without time zone
+ missions                   | id                        | integer
+ missions                   | mission_id                | character varying
+ missions                   | qubits                    | integer
+ missions                   | target_count              | integer
+ missions                   | timestamp                 | character varying
+ missions                   | status                    | character varying
+ module_parameter_defaults  | id                        | integer
+ module_parameter_defaults  | schema_id                 | integer
+ module_parameter_defaults  | param_key                 | character varying
+ module_parameter_defaults  | value                     | jsonb
+ module_parameter_defaults  | changed_by                | character varying
+ module_parameter_defaults  | changed_at                | timestamp with time zone
+ module_parameter_profiles  | id                        | integer
+ module_parameter_profiles  | user_id                   | integer
+ module_parameter_profiles  | module                    | character varying
+ module_parameter_profiles  | profile_name              | character varying
+ module_parameter_profiles  | description               | text
+ module_parameter_profiles  | is_default                | boolean
+ module_parameter_profiles  | is_shared                 | boolean
+ module_parameter_profiles  | endpoint_scope            | character varying
+ module_parameter_profiles  | license_tier              | character varying
+ module_parameter_profiles  | created_at                | timestamp with time zone
+ module_parameter_profiles  | updated_at                | timestamp with time zone
+ module_parameter_schemas   | id                        | integer
+ module_parameter_schemas   | module                    | character varying
+ module_parameter_schemas   | endpoint                  | character varying
+ module_parameter_schemas   | param_key                 | character varying
+ module_parameter_schemas   | param_name                | character varying
+ module_parameter_schemas   | description               | text
+ module_parameter_schemas   | scientific_ref            | text
+ module_parameter_schemas   | data_type                 | character varying
+ module_parameter_schemas   | default_value             | jsonb
+ module_parameter_schemas   | min_value                 | jsonb
+ module_parameter_schemas   | max_value                 | jsonb
+ module_parameter_schemas   | allowed_values            | jsonb
+ module_parameter_schemas   | unit                      | character varying
+ module_parameter_schemas   | category                  | character varying
+ module_parameter_schemas   | is_fixed                  | boolean
+ module_parameter_schemas   | min_tier                  | character varying
+ module_parameter_schemas   | is_active                 | boolean
+ module_parameter_schemas   | created_at                | timestamp with time zone
+ module_parameter_values    | id                        | integer
+ module_parameter_values    | profile_id                | integer
+ module_parameter_values    | schema_id                 | integer
+ module_parameter_values    | param_key                 | character varying
+ module_parameter_values    | value                     | jsonb
+ module_parameter_values    | validation_ok             | boolean
+ module_parameter_values    | set_at                    | timestamp with time zone
+ module_parameter_values    | set_by                    | character varying
+ module_results             | id                        | uuid
+ module_results             | user_id                   | character varying
+ module_results             | module                    | character varying
+ module_results             | operation                 | character varying
+ module_results             | label                     | character varying
+ module_results             | params                    | json
+ module_results             | result                    | json
+ module_results             | amplitude                 | double precision
+ module_results             | certainty                 | double precision
+ module_results             | engine                    | character varying
+ module_results             | qubits                    | integer
+ module_results             | compute_ms                | double precision
+ module_results             | verified                  | boolean
+ module_results             | cert_id                   | character varying
+ module_results             | starred                   | boolean
+ module_results             | created_at                | timestamp with time zone
+ module_utilization_metrics | id                        | integer
+ module_utilization_metrics | module                    | character varying
+ module_utilization_metrics | endpoint                  | character varying
+ module_utilization_metrics | metric_date               | timestamp with time zone
+ module_utilization_metrics | metric_hour               | integer
+ module_utilization_metrics | total_requests            | integer
+ module_utilization_metrics | successful_requests       | integer
+ module_utilization_metrics | failed_requests           | integer
+ module_utilization_metrics | avg_response_time_ms      | double precision
+ module_utilization_metrics | p95_response_time_ms      | double precision
+ module_utilization_metrics | p99_response_time_ms      | double precision
+ module_utilization_metrics | avg_memory_mb             | double precision
+ module_utilization_metrics | peak_memory_mb            | double precision
+ module_utilization_metrics | avg_cpu_pct               | double precision
+ module_utilization_metrics | peak_cpu_pct              | double precision
+ module_utilization_metrics | total_qubit_hours         | double precision
+ module_utilization_metrics | avg_throughput_ops        | double precision
+ module_utilization_metrics | peak_throughput_ops       | double precision
+ module_utilization_metrics | total_items_processed     | bigint
+ module_utilization_metrics | error_breakdown           | json
+ module_utilization_metrics | tier_distribution         | json
+ module_utilization_metrics | created_at                | timestamp with time zone
+ parameter_history          | id                        | integer
+ parameter_history          | user_id                   | integer
+ parameter_history          | module                    | character varying
+ parameter_history          | endpoint                  | character varying
+ parameter_history          | config_id                 | integer
+ parameter_history          | parameter_name            | character varying
+ parameter_history          | old_value                 | json
+ parameter_history          | new_value                 | json
+ parameter_history          | change_type               | character varying
+ parameter_history          | change_reason             | character varying
+ parameter_history          | changed_by                | character varying
+ parameter_history          | license_tier_at_change    | character varying
+ parameter_history          | changed_at                | timestamp with time zone
+ promo_codes                | code                      | character varying
+ promo_codes                | credits_amount            | integer
+ promo_codes                | max_uses                  | integer
+ promo_codes                | used_count                | integer
+ promo_codes                | valid_until               | timestamp with time zone
+ promo_codes                | created_by                | character varying
+ promo_codes                | created_at                | timestamp with time zone
+ repositories               | id                        | integer
+ repositories               | name                      | character varying
+ repositories               | type                      | character varying
+ repositories               | status                    | character varying
+ repositories               | description               | text
+ repositories               | client_id                 | integer
+ repositories               | last_commit_hash          | character varying
+ repositories               | last_commit_timestamp     | timestamp without time zone
+ repositories               | branch                    | character varying
+ repositories               | url                       | character varying
+ repositories               | is_public                 | boolean
+ repositories               | created_at                | timestamp without time zone
+ repositories               | updated_at                | timestamp without time zone
+ roles                      | id                        | integer
+ roles                      | name                      | character varying
+ roles                      | description               | text
+ roles                      | permissions               | jsonb
+ roles                      | created_at                | timestamp without time zone
+ roles                      | updated_at                | timestamp without time zone
+ scientist_dashboard_stats  | id                        | integer
+ scientist_dashboard_stats  | user_id                   | integer
+ scientist_dashboard_stats  | total_executions          | integer
+ scientist_dashboard_stats  | total_computation_time_ms | double precision
+ scientist_dashboard_stats  | total_items_processed     | bigint
+ scientist_dashboard_stats  | success_rate              | double precision
+ scientist_dashboard_stats  | module_stats              | json
+ scientist_dashboard_stats  | engine_usage              | json
+ scientist_dashboard_stats  | daily_stats               | json
+ scientist_dashboard_stats  | avg_computation_time_ms   | double precision
+ scientist_dashboard_stats  | peak_throughput_ops       | double precision
+ scientist_dashboard_stats  | avg_throughput_ops        | double precision
+ scientist_dashboard_stats  | avg_memory_usage_mb       | double precision
+ scientist_dashboard_stats  | peak_memory_usage_mb      | double precision
+ scientist_dashboard_stats  | avg_qubits_used           | double precision
+ scientist_dashboard_stats  | avg_cpu_usage_pct         | double precision
+ scientist_dashboard_stats  | total_errors              | integer
+ scientist_dashboard_stats  | total_warnings            | integer
+ scientist_dashboard_stats  | license_tier              | character varying
+ scientist_dashboard_stats  | tier_usage_stats          | json
+ scientist_dashboard_stats  | project_stats             | json
+ scientist_dashboard_stats  | most_used_module          | character varying
+ scientist_dashboard_stats  | most_used_engine          | character varying
+ scientist_dashboard_stats  | favorite_parameters       | json
+ scientist_dashboard_stats  | created_at                | timestamp with time zone
+ scientist_dashboard_stats  | updated_at                | timestamp with time zone
+ scientist_dashboard_stats  | last_execution_at         | timestamp with time zone
+ security_audit             | id                        | integer
+ security_audit             | audit_date                | timestamp without time zone
+ security_audit             | temper_level              | integer
+ security_audit             | pqc_compliance            | boolean
+ security_audit             | vulnerabilities_found     | integer
+ security_audit             | security_score            | integer
+ security_audit             | audit_results             | jsonb
+ security_audit             | auditor_user_id           | integer
+ security_audit             | findings_description      | text
+ security_audit_log         | id                        | uuid
+ security_audit_log         | previous_hash             | character varying
+ security_audit_log         | entry_hash                | character varying
+ security_audit_log         | event_type                | character varying
+ security_audit_log         | actor_id                  | character varying
+ security_audit_log         | resource_id               | character varying
+ security_audit_log         | severity                  | character varying
+ security_audit_log         | threat_score              | double precision
+ security_audit_log         | alliance                  | character varying
+ security_audit_log         | verdict                   | character varying
+ security_audit_log         | details                   | jsonb
+ security_audit_log         | ts_ns                     | bigint
+ security_audit_log         | created_at                | timestamp with time zone
+ security_events            | id                        | integer
+ security_events            | agent_id                  | integer
+ security_events            | client_id                 | integer
+ security_events            | event_type                | character varying
+ security_events            | severity                  | character varying
+ security_events            | description               | text
+ security_events            | event_data                | jsonb
+ security_events            | resolved                  | boolean
+ security_events            | resolution_notes          | text
+ security_events            | created_at                | timestamp without time zone
+ security_hardening         | id                        | integer
+ security_hardening         | temper_level              | integer
+ security_hardening         | parameter_name            | character varying
+ security_hardening         | parameter_value           | text
+ security_hardening         | description               | text
+ security_hardening         | is_active                 | boolean
+ security_hardening         | compliance_standard       | character varying
+ security_hardening         | pqc_compliant             | boolean
+ security_hardening         | created_at                | timestamp without time zone
+ security_hardening         | updated_at                | timestamp without time zone
+ subscriptions              | id                        | integer
+ subscriptions              | user_id                   | character varying
+ subscriptions              | stripe_subscription_id    | character varying
+ subscriptions              | stripe_customer_id        | character varying
+ subscriptions              | plan                      | character varying
+ subscriptions              | billing_cycle             | character varying
+ subscriptions              | status                    | character varying
+ subscriptions              | current_period_start      | timestamp with time zone
+ subscriptions              | current_period_end        | timestamp with time zone
+ subscriptions              | cancel_at_period_end      | boolean
+ subscriptions              | created_at                | timestamp with time zone
+ subscriptions              | updated_at                | timestamp with time zone
+ subscriptions              | amount_cents              | integer
+ synergy_certificates       | id                        | uuid
+ synergy_certificates       | certificate_id            | character varying
+ synergy_certificates       | job_id                    | character varying
+ synergy_certificates       | user_id                   | character varying
+ synergy_certificates       | license_key               | character varying
+ synergy_certificates       | task_type                 | character varying
+ synergy_certificates       | pipeline                  | character varying
+ synergy_certificates       | endpoint                  | character varying
+ synergy_certificates       | search_result             | json
+ synergy_certificates       | verification_result       | json
+ synergy_certificates       | certificate_data          | json
+ synergy_certificates       | immutable_hash            | character varying
+ synergy_certificates       | created_at                | timestamp with time zone
+ system_config              | key                       | text
+ system_config              | value                     | jsonb
+ system_config              | category                  | text
+ system_config              | description               | text
+ system_config              | is_editable               | boolean
+ system_config              | updated_at                | timestamp with time zone
+ system_metrics             | id                        | integer
+ system_metrics             | metric_type               | character varying
+ system_metrics             | metric_value              | numeric
+ system_metrics             | unit                      | character varying
+ system_metrics             | client_id                 | integer
+ system_metrics             | agent_id                  | integer
+ system_metrics             | recorded_at               | timestamp without time zone
+ system_users               | id                        | integer
+ system_users               | username                  | character varying
+ system_users               | email                     | character varying
+ system_users               | password_hash             | character varying
+ system_users               | role                      | character varying
+ system_users               | status                    | character varying
+ system_users               | first_name                | character varying
+ system_users               | last_name                 | character varying
+ system_users               | created_at                | timestamp without time zone
+ system_users               | updated_at                | timestamp without time zone
+ system_users               | last_login                | timestamp without time zone
+ system_users               | two_factor_enabled        | boolean
+ system_users               | password_reset_token      | character varying
+ system_users               | password_reset_expires    | timestamp without time zone
+ usage_logs                 | id                        | integer
+ usage_logs                 | customer_id               | character varying
+ usage_logs                 | endpoint                  | character varying
+ usage_logs                 | qubit_count               | integer
+ usage_logs                 | computation_time          | double precision
+ usage_logs                 | timestamp                 | timestamp with time zone
+ user_roles                 | id                        | integer
+ user_roles                 | user_id                   | integer
+ user_roles                 | role_id                   | integer
+ user_roles                 | assigned_at               | timestamp without time zone
+ user_roles                 | assigned_by               | integer
+ user_sessions              | id                        | integer
+ user_sessions              | user_id                   | integer
+ user_sessions              | session_token             | character varying
+ user_sessions              | expires_at                | timestamp without time zone
+ user_sessions              | ip_address                | inet
+ user_sessions              | user_agent                | text
+ user_sessions              | created_at                | timestamp without time zone
+ user_sessions              | last_accessed             | timestamp without time zone
+ users                      | id                        | integer
+ users                      | email                     | character varying
+ users                      | password_hash             | character varying
+ users                      | phone                     | character varying
+ users                      | two_factor_enabled        | boolean
+ users                      | two_factor_secret         | character varying
+ users                      | role                      | character varying
+ users                      | is_active                 | boolean
+ users                      | created_at                | timestamp with time zone
+ users                      | last_login_at             | timestamp with time zone
+ users                      | phone_verified            | boolean
+ users                      | full_name                 | character varying
+ users                      | company                   | character varying
+ verification_logs          | id                        | integer
+ verification_logs          | mission_id                | character varying
+ verification_logs          | agent_name                | character varying
+ verification_logs          | probability               | double precision
+ verification_logs          | shadow_amplitude          | double precision
+ verification_logs          | light_amplitude           | double precision
+ verification_logs          | unitarity_verified        | boolean
+ verification_logs          | created_at                | timestamp with time zone
+ verification_results       | id                        | integer
+ verification_results       | agent_id                  | integer
+ verification_results       | client_id                 | integer
+ verification_results       | project_hash              | character varying
+ verification_results       | verification_status       | character varying
+ verification_results       | proof_metadata            | jsonb
+ verification_results       | complexity_units          | numeric
+ verification_results       | verification_duration_ms  | bigint
+ verification_results       | created_at                | timestamp without time zone
+ verification_results       | anomaly_score             | numeric
+ verification_results       | threat_indicators         | jsonb
+ website_content            | id                        | integer
+ website_content            | content_type              | character varying
+ website_content            | content_key               | character varying
+ website_content            | title                     | character varying
+ website_content            | content                   | text
+ website_content            | metadata                  | jsonb
+ website_content            | is_published              | boolean
+ website_content            | published_at              | timestamp without time zone
+ website_content            | author_id                 | integer
+ website_content            | client_id                 | integer
+ website_content            | created_at                | timestamp without time zone
+ website_content            | updated_at                | timestamp without time zone
+ website_settings           | id                        | integer
+ website_settings           | setting_key               | character varying
+ website_settings           | setting_value             | text
+ website_settings           | setting_type              | character varying
+ website_settings           | description               | text
+ website_settings           | client_id                 | integer
+ website_settings           | is_active                 | boolean
+ website_settings           | created_at                | timestamp without time zone
+ website_settings           | updated_at                | timestamp without time zone
+(666 rows)
+

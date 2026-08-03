@@ -23,7 +23,7 @@ Compact agent guidance for A.B.S.O.L.U.T.E. repository.
 
 ```powershell
 # Always use explicit Python 3.11 path:
-$py = "C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe"
+$py = "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe"
 
 # UTF-8 encoding (REQUIRED before any Python command):
 $env:PYTHONIOENCODING = "utf-8"
@@ -78,7 +78,7 @@ docker compose -f docker-compose.prod.yml --profile monitoring up -d  # Producti
 ```powershell
 # Always set UTF-8 first:
 $env:PYTHONIOENCODING = "utf-8"
-$py = "C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe"
+$py = "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe"
 
 # Single test file (recommended):
 & $py -m pytest tests/unit/test_aqua_longcontext.py -v --tb=short

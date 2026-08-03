@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-06-25T13:12:57.964479",
+  "session": 205,
+  "passed": 1,
+  "failed": 4,
+  "total": 5,
+  "tests": [
+    {
+      "name": "test1_grover_vs_softmax",
+      "passed": false,
+      "error": "No module named 'core.aqua_longcontext'"
+    },
+    {
+      "name": "test2_paged_cache",
+      "passed": false,
+      "error": "No module named 'core.paged_grover_cache'"
+    },
+    {
+      "name": "test3_n_annealing",
+      "passed": false,
+      "error": "NAnnealingModule.__init__() got an unexpected keyword argument 'd_model'"
+    },
+    {
+      "name": "qalf_gradient",
+      "passed": true,
+      "metrics": {
+        "max_relative_error": 0.0,
+        "tolerance": 1e-05,
+        "formula": "dL/deps = 2 / (eps * ln2)"
+      }
+    },
+    {
+      "name": "test5_nano_model_ram",
+      "passed": false,
+      "error": "view size is not compatible with input tensor's size and stride (at least one dimension spans across two contiguous subspaces). Use .reshape(...) instead."
+    }
+  ]
+}

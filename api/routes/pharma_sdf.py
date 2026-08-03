@@ -20,7 +20,7 @@ import time
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 
 logger = logging.getLogger(__name__)
@@ -193,7 +193,9 @@ async def _score_molecules(request: Request, molecules: List[dict],
         top_hits=min(top_hits, len(smiles_list)),
         apply_lipinski_filter=False,  # don't pre-filter — user explicitly uploaded these
     )
-    result = await screen_smiles(request, req_body)
+    # screen_smiles requires (request, response, body) -- the Response object is
+    # only used for setting headers, a throwaway instance is fine here.
+    result = await screen_smiles(request, Response(), req_body)
 
     # Build a smiles → score map from hits
     hits_map: dict = {}
@@ -218,19 +220,24 @@ async def _score_molecules(request: Request, molecules: List[dict],
 
 async def _admet_molecules(request: Request, molecules: List[dict]) -> List[dict]:
     """Run ADMET prediction on a list of parsed molecules."""
-    from api.routes.pharma import admet_prediction, AdmetRequest  # local import
+    # Real names (previously wrong: admet_prediction/AdmetRequest don't exist —
+    # this made /pharma/admet/sdf raise ImportError on every call).
+    from api.routes.pharma import predict_admet_smiles, ADMETSmilesRequest  # local import
 
     scores: List[dict] = []
     for mol in molecules:
         try:
-            admet_body = AdmetRequest(smiles=mol["smiles"])
-            result = await admet_prediction(request, admet_body)
+            admet_body = ADMETSmilesRequest(smiles=mol["smiles"], name=mol["name"])
+            result = await predict_admet_smiles(request, admet_body)
+            # ADMET has no probability/IC50/QED concepts (those are screening
+            # metrics) -- overall_drug_likeness/verdict are the real ADMET
+            # fields, reused here rather than inventing values that don't exist.
             scores.append({
-                "probability": result.get("probability", 0.0),
+                "probability": result.get("overall_drug_likeness", 0.0),
                 "ic50_nm":     0.0,
-                "qed":         result.get("qed_score", 0.0),
-                "engine":      result.get("engine", ""),
-                "admet_risk":  result.get("overall_risk", ""),
+                "qed":         0.0,
+                "engine":      result.get("quantum_engine", ""),
+                "admet_risk":  result.get("verdict", ""),
                 "admet_full":  result,
             })
         except Exception as exc:

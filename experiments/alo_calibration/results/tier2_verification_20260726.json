@@ -1,0 +1,45 @@
+{
+  "benchmark": "Tier 2 Scaling Verification",
+  "date": "2026-07-26",
+  "purpose": "Independent re-run to verify EMPIRICAL_SOLVER_STUDY.md Appendix D data",
+  "problem": {
+    "type": "MIS",
+    "n": 1000,
+    "graph": "G(1000, 0.03)",
+    "seed": 2026,
+    "edges": 14928
+  },
+  "sparse_matrix": {
+    "type": "SparseQMatrix",
+    "hasattr_adj": true,
+    "flip_delta_test": "OK (returned -1.0 for vertex 0→1)"
+  },
+  "results": [
+    {"solver": "OmegaSolver", "mis": 128, "independent": true, "time_s": 1.0, "status": "OK", "deterministic": true},
+    {"solver": "OmegaSolverEnhanced", "mis": 135, "independent": true, "time_s": 8.2, "status": "OK", "deterministic": false},
+    {"solver": "NPHardSolver", "mis": 129, "independent": true, "time_s": 5.8, "status": "OK", "deterministic": false},
+    {"solver": "CompleteNPHardSolver", "mis": 135, "independent": true, "time_s": 17.7, "status": "OK", "deterministic": false},
+    {"solver": "ExactNPHardSolver", "mis": 132, "independent": true, "time_s": 17.3, "status": "OK", "deterministic": false},
+    {"solver": "QUBOSolver", "mis": 128, "independent": true, "time_s": 1.7, "status": "OK", "deterministic": true},
+    {"solver": "EnhancedALO", "mis": 134, "independent": true, "time_s": 5.7, "status": "OK", "deterministic": false},
+    {"solver": "OmegaUltimate", "mis": 131, "independent": true, "time_s": 16.9, "status": "OK", "deterministic": false},
+    {"solver": "POT Engine", "mis": null, "independent": null, "time_s": null, "status": "NOT_RUN (>210s overtime, excluded from verification)", "deterministic": false}
+  ],
+  "comparison_with_empirical_study": {
+    "OmegaSolver": {"documented": 128, "actual": 128, "match": "EXACT"},
+    "OmegaSolverEnhanced": {"documented": 131, "actual": 135, "match": "HEURISTIC_VARIANCE (+4)"},
+    "NPHardSolver": {"documented": 132, "actual": 129, "match": "HEURISTIC_VARIANCE (-3)"},
+    "CompleteNPHardSolver": {"documented": 133, "actual": 135, "match": "HEURISTIC_VARIANCE (+2)"},
+    "ExactNPHardSolver": {"documented": 130, "actual": 132, "match": "HEURISTIC_VARIANCE (+2)"},
+    "QUBOSolver": {"documented": 128, "actual": 128, "match": "EXACT"},
+    "EnhancedALO": {"documented": 133, "actual": 134, "match": "HEURISTIC_VARIANCE (+1)"},
+    "OmegaUltimate": {"documented": 139, "actual": 131, "match": "HEURISTIC_VARIANCE (-8)"}
+  },
+  "conclusion": {
+    "sparse_matrix_accepted": "YES — all 8 solvers accepted SparseQMatrix via dual-dispatch",
+    "deterministic_solvers_verified": "OmegaSolver=128, QUBOSolver=128 (bitwise match)",
+    "heuristic_variance": "±1 to ±8 MIS nodes (expected for non-deterministic local search on n=1000)",
+    "champion_stable": "NO — OmegaUltimate champion (139) not reproducible; varies per run",
+    "invariant_I2": "PASS — 8/8 solvers produced valid independent sets (POT excluded from this run)"
+  }
+}

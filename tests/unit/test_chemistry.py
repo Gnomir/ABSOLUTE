@@ -425,3 +425,9 @@ class TestOperationsListEndpoint:
         assert cert["molecular_screening_sentinel"]["paper"] == 22
         assert cert["molecular_screening_sentinel"]["all_passed"] is True
         assert cert["entanglement_necessity_oracle"]["paper"] == 19
+        # 2026-08-03: Math Invariant Sentinel (Paper #14) added alongside the
+        # two molecular sentinels -- mirrors the same fix in
+        # api/routes/pharma.py::_pharma_math_certification().
+        assert cert["math_invariant_sentinel"]["paper"] == 14
+        assert cert["math_invariant_sentinel"]["all_passed"] is True
+        assert cert["math_invariant_sentinel"]["n_probes"] == 7

@@ -570,6 +570,49 @@ def parse_smiles_batch(smiles_list: List[str]) -> List[Dict[str, Any]]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 2D structure rendering (RDKit only — no pure-Python equivalent exists for
+# molecular layout/depiction, unlike the descriptor dual-core above)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def render_structure_2d(smiles: str, fmt: str = "png",
+                         width: int = 400, height: int = 400) -> bytes:
+    """Render a 2D depiction of a molecule.
+
+    Raises:
+        RuntimeError: RDKit is not installed.
+        ValueError: smiles does not parse to a valid molecule.
+    """
+    if not smiles or not smiles.strip():
+        raise ValueError("Empty SMILES")
+
+    try:
+        from rdkit import Chem, RDLogger
+        from rdkit.Chem import Draw
+    except ImportError as exc:
+        raise RuntimeError("RDKit is not installed — structure rendering unavailable") from exc
+
+    RDLogger.DisableLog("rdApp.*")  # suppress RDKit's C++ stderr parse-error spam
+    mol = Chem.MolFromSmiles(smiles)
+    # RDKit parses "" as a valid zero-atom Mol (not None) — reject explicitly,
+    # a blank image is never a useful response.
+    if mol is None or mol.GetNumAtoms() == 0:
+        raise ValueError(f"Invalid SMILES: '{smiles}'")
+
+    if fmt == "svg":
+        from rdkit.Chem.Draw import rdMolDraw2D
+        drawer = rdMolDraw2D.MolDraw2DSVG(width, height)
+        drawer.DrawMolecule(mol)
+        drawer.FinishDrawing()
+        return drawer.GetDrawingText().encode("utf-8")
+
+    import io
+    img = Draw.MolToImage(mol, size=(width, height))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Quick self-test (python api/utils/cheminformatics.py)
 # ─────────────────────────────────────────────────────────────────────────────
 

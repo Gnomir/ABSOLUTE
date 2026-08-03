@@ -1,0 +1,142 @@
+diff --git a/core/qap_solver.py b/core/qap_solver.py
+index 91ac61f..278963c 100644
+--- a/core/qap_solver.py
++++ b/core/qap_solver.py
+@@ -89,7 +89,8 @@ class QAPInstance:
+     distance: List[List[float]]     # N├ЧN distance matrix D
+     n: int                          # Number of facilities/locations
+     name: str = "unnamed"           # Instance identifier
+-    best_known: Optional[float] = None  # Best known solution (for benchmarking)
++    # Best known solution (for benchmarking)
++    best_known: Optional[float] = None
+ 
+ 
+ # тХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХР
+@@ -136,7 +137,8 @@ def build_qap_qubo(
+ 
+     # Penalty weight: must dominate the objective
+     max_flow = max(max(abs(flow[i][j]) for j in range(N)) for i in range(N))
+-    max_dist = max(max(abs(distance[p][q]) for q in range(N)) for p in range(N))
++    max_dist = max(max(abs(distance[p][q])
++                   for q in range(N)) for p in range(N))
+     A = penalty_weight if penalty_weight is not None else 2.0 * max_flow * max_dist * N
+ 
+     # Build Q matrix (upper triangular for QUBO convention)
+@@ -267,11 +269,55 @@ def compute_qap_cost(
+     N = len(assignment)
+     cost = 0.0
+     for i in range(N):
++        pi = assignment[i]
+         for j in range(N):
+-            cost += flow[i][j] * distance[assignment[i]][assignment[j]]
++            cost += flow[i][j] * distance[pi][assignment[j]]
+     return cost
+ 
+ 
++def swap_delta(
++    assignment: List[int],
++    flow: List[List[float]],
++    distance: List[List[float]],
++    i: int, j: int,
++) -> float:
++    """
++    Compute ╬Фcost for swapping assignments of facilities i and j.
++
++    O(N) instead of O(N┬▓) by exploiting the structure:
++    When ╧А(i)тЖФ╧А(j), only terms involving facility i or j change.
++
++    For each other facility k, the change in cost is:
++      ╬Ф_k = F[i][k]┬╖(D[pj][╧А(k)] - D[pi][╧А(k)])
++          + F[k][i]┬╖(D[╧А(k)][pj] - D[╧А(k)][pi])
++          + F[j][k]┬╖(D[pi][╧А(k)] - D[pj][╧А(k)])
++          + F[k][j]┬╖(D[╧А(k)][pi] - D[╧А(k)][pj])
++
++    Plus the direct i-j interaction change.
++    """
++    N = len(assignment)
++    pi = assignment[i]
++    pj = assignment[j]
++    delta = 0.0
++
++    for k in range(N):
++        if k == i or k == j:
++            continue
++        pk = assignment[k]
++        # Change from facility i's perspective (now at pj instead of pi)
++        delta += flow[i][k] * (distance[pj][pk] - distance[pi][pk])
++        delta += flow[k][i] * (distance[pk][pj] - distance[pk][pi])
++        # Change from facility j's perspective (now at pi instead of pj)
++        delta += flow[j][k] * (distance[pi][pk] - distance[pj][pk])
++        delta += flow[k][j] * (distance[pk][pi] - distance[pk][pj])
++
++    # Direct i-j interaction change
++    delta += flow[i][j] * (distance[pj][pi] - distance[pi][pj])
++    delta += flow[j][i] * (distance[pi][pj] - distance[pj][pi])
++
++    return delta
++
++
+ # тХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХР
+ # MANIFOLD-GUIDED QAP SOLVER
+ # тХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХР
+@@ -326,7 +372,8 @@ class QAPSolver:
+                 max_diag = max(max_diag, d)
+                 min_diag = min(min_diag, d)
+         sparsity = nnz / (n_vars * n_vars) if n_vars > 0 else 0.0
+-        condition_est = max_diag / max(min_diag, 1e-15) if min_diag < float('inf') else 1.0
++        condition_est = max_diag / \
++            max(min_diag, 1e-15) if min_diag < float('inf') else 1.0
+ 
+         # Embed on manifold
+         embedding = self._optimizer.embed(
+@@ -355,15 +402,13 @@ class QAPSolver:
+             improved = False
+             for i in range(N):
+                 for j in range(i + 1, N):
+-                    new_assignment = best_assignment[:]
+-                    new_assignment[i], new_assignment[j] = (
+-                        new_assignment[j], new_assignment[i]
+-                    )
+-                    new_cost = compute_qap_cost(new_assignment, flow, dist)
+-                    delta = new_cost - best_cost
++                    # O(N) incremental delta instead of O(N┬▓) full recompute
++                    delta = swap_delta(best_assignment, flow, dist, i, j)
+                     if delta < -threshold:
+-                        best_assignment = new_assignment
+-                        best_cost = new_cost
++                        best_assignment[i], best_assignment[j] = (
++                            best_assignment[j], best_assignment[i]
++                        )
++                        best_cost += delta
+                         improved = True
+             passes_used += 1
+             if not improved:
+@@ -381,7 +426,8 @@ class QAPSolver:
+                                 best_assignment[j], best_assignment[k],
+                                 best_assignment[i]
+                             )
+-                            new_cost = compute_qap_cost(new_assignment, flow, dist)
++                            new_cost = compute_qap_cost(
++                                new_assignment, flow, dist)
+                             delta = new_cost - best_cost
+                             if delta < -threshold:
+                                 best_assignment = new_assignment
+@@ -395,7 +441,8 @@ class QAPSolver:
+ 
+         improvement_pct = 0.0
+         if abs(initial_cost) > 1e-12:
+-            improvement_pct = (initial_cost - best_cost) / abs(initial_cost) * 100
++            improvement_pct = (initial_cost - best_cost) / \
++                abs(initial_cost) * 100
+ 
+         diff_report = self._optimizer.difficulty_report(
+             n_vars, sparsity, condition_est, problem_type="qap"
+@@ -433,7 +480,7 @@ class QAPSolver:
+         O(N┬│).
+         """
+         assignment = [-1] * N
+-        used: set = set()
++        used: set[int] = set()
+ 
+         total_flow = [sum(abs(flow[i][j]) for j in range(N)) for i in range(N)]
+         facility_order = sorted(range(N), key=lambda i: -total_flow[i])

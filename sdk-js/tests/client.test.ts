@@ -389,8 +389,13 @@ describe("finance.optimizePortfolio()", () => {
 });
 
 describe("finance.blackscholes()", () => {
-  it("sends BSM parameters correctly", async () => {
-    const spy = mockFetch(200, { option_type: "call", price: 12.5, delta: 0.65, gamma: 0.02, vega: 0.18, theta: -0.05, rho: 0.08, moneyness: "ITM", engine: "rust_native", execution_time_ms: 0.001 });
+  it("sends BSM parameters correctly (fixed field names/units, live-verified 2026-08-03)", async () => {
+    const spy = mockFetch(200, {
+      status: "success", quantum_engine: "asymptotic_crossover",
+      option_price: 12.5, call_price: 12.5, put_price: 9.3, d1: -0.08, d2: -0.27,
+      greeks: { delta: 0.65, gamma: 0.02, vega: 0.18, theta: -0.05, rho: 0.08 },
+      moneyness: "ITM", computation_time_ms: 0.001,
+    });
     const client = new AbsoluteClient();
     const r = await client.finance.blackscholes({
       optionType: "call",
@@ -400,12 +405,15 @@ describe("finance.blackscholes()", () => {
       riskFreeRate: 0.05,
       volatility: 0.20,
     });
-    expect(r.option_type).toBe("call");
-    expect(r.delta).toBe(0.65);
+    expect(r.status).toBe("success");
+    expect(r.greeks.delta).toBe(0.65);
     const [, init] = spy.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string);
     expect(body.option_type).toBe("call");
-    expect(body.spot_price).toBe(100);
+    expect(body.underlying_price).toBe(100);
+    expect(body.time_to_expiry_days).toBe(Math.round(0.5 * 365));
+    expect(body.risk_free_rate_pct).toBe(5);
+    expect(body.volatility_pct).toBe(20);
   });
 });
 

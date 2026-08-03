@@ -1,0 +1,46 @@
+================================================================================
+  PROJECTED ENERGY MANIFOLD FRAMEWORK (PEMF)
+  Universal Convergence Across NP-hard Problems
+================================================================================
+
+--- MaxCut (n=20, p=0.3) ---
+  Idempotence:  PASS
+  Monotonicity: PASS
+  Lyapunov:     PASS
+  Converged:    True in 2 iterations
+  Feasible:     True
+
+--- Graph Coloring (n=10, k=3) ---
+  Idempotence:  PASS
+  Monotonicity: FAIL
+  Lyapunov:     FAIL
+  Converged:    True in 2 iterations
+  Feasible:     False
+
+--- Set Cover (20 elements, 15 sets) ---
+  Idempotence:  PASS
+  Monotonicity: PASS
+  Lyapunov:     PASS
+  Converged:    True in 2 iterations
+  Feasible:     True
+
+--- SAT (20 variables, 80 clauses, 3-SAT) ---
+  Idempotence:  PASS
+  Monotonicity: FAIL
+  Lyapunov:     PASS
+  Converged:    True in 2 iterations
+  Feasible:     False
+
+================================================================================
+  UNIVERSAL CONVERGENCE VERIFICATION
+================================================================================
+
+  Problem         Idempotence    Monotonicity   Lyapunov     Converged
+  --------------- -------------- -------------- ------------ ----------
+  MaxCut          PASS           PASS           PASS         YES
+  GraphColoring   PASS           FAIL           FAIL         YES
+  SetCover        PASS           PASS           PASS         YES
+  SAT             PASS           FAIL           PASS         YES
+
+  ALL PROPERTIES HOLD UNIVERSALLY: NO
+

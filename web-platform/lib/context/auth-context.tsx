@@ -12,6 +12,7 @@ interface AuthContextType {
     user: User | null;
     isLoading: boolean;
     isLoggingOut: boolean;
+    isRateLimited: boolean;
     isAuthenticated: boolean;
     refreshUser: () => Promise<void>;
     logout: () => Promise<void>;
@@ -23,6 +24,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [isRateLimited, setIsRateLimited] = useState(false);
 
     const refreshUser = useCallback(async () => {
         // Skip refresh if logging out (prevents race condition)
@@ -43,19 +45,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             };
             if (token) headers['Authorization'] = `Bearer ${token}`;
             const res = await fetch('/api/v1/auth/me', { headers, credentials: 'include' });
+
             if (res.status === 429) {
-                // Rate-limited — do not change auth state; let the UI retry naturally.
+                // Rate-limited — this tells us NOTHING about whether the
+                // session is actually valid. On a fresh mount (page reload)
+                // `user` starts at null regardless, so previously flipping
+                // isLoading to false here made isAuthenticated read as
+                // false — DashboardLayout's guard then force-redirected to
+                // /login even though the session was fine. Fix: keep
+                // isLoading true (so that guard stays parked) and retry
+                // after the server's own advertised window instead of
+                // giving up.
+                setIsRateLimited(true);
+                let retryAfterSeconds = 5;
+                try {
+                    const body = await res.json();
+                    if (typeof body?.retry_after_seconds === 'number') {
+                        retryAfterSeconds = body.retry_after_seconds;
+                    }
+                } catch {
+                    // no JSON body — use the default retry delay
+                }
+                setTimeout(() => { refreshUser(); }, Math.min(retryAfterSeconds, 60) * 1000);
                 return;
             }
+
+            setIsRateLimited(false);
             if (!res.ok) {
                 setUser(null);
+                setIsLoading(false);
                 return;
             }
             const data = await res.json();
             setUser(data);
+            setIsLoading(false);
         } catch {
             setUser(null);
-        } finally {
             setIsLoading(false);
         }
     }, [isLoggingOut]);
@@ -142,6 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 user,
                 isLoading,
                 isLoggingOut,
+                isRateLimited,
                 isAuthenticated: !!user && !isLoggingOut,
                 refreshUser,
                 logout,

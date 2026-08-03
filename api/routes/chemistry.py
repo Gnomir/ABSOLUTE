@@ -397,17 +397,22 @@ async def list_operations():
 
 def _chemistry_math_certification() -> Dict:
     """
-    Live self-verification status of the molecular-simulation math backing
-    vqe_compute/mol_properties — Papers #21 and #22. Runs both sentinels
-    fresh on every call (~100-150ms combined) rather than caching a static
-    claim, so a real regression flips this to failed instead of silently
-    going stale. If either sentinel itself fails to import/run, that is
-    reported as a failure rather than silently omitted.
+    Live self-verification status of the math backing chemistry's endpoints.
+    Runs sentinels fresh on every call rather than caching a static claim, so
+    a real regression flips this to failed instead of silently going stale.
+    If a sentinel itself fails to import/run, that is reported as a failure
+    rather than silently omitted.
+
+    2026-08-03: added math_invariant_sentinel (MIS, Paper #14) alongside the
+    two molecular sentinels, mirroring the same fix in api/routes/pharma.py's
+    _pharma_math_certification() — same underlying _amplitude()/_dominant()
+    dependency, same rationale (already wired into admin-only GET /health
+    since 2026-08-01, but not surfaced at the domain-specific level here).
     """
     try:
         mol_sim = _run_mol_sim_sentinel()
         mol_screen = _run_mol_screen_sentinel()
-        return {
+        result = {
             "molecular_simulation_sentinel": {
                 "paper": 21,
                 "all_passed": mol_sim.all_passed,
@@ -423,5 +428,20 @@ def _chemistry_math_certification() -> Dict:
                 "description": "Classifies whether a given problem needs quantum hardware or not",
             },
         }
+        try:
+            from core.math_invariant_sentinel import compute_fingerprint
+            mis = compute_fingerprint()
+            result["math_invariant_sentinel"] = {
+                "paper": 14,
+                "description": "Verifies the core amplitude-engine invariants "
+                                "(_amplitude()/_dominant()) that every chemistry "
+                                "computation on this page depends on",
+                "all_passed": mis.all_passed,
+                "fingerprint": mis.fingerprint,
+                "n_probes": len(mis.probes),
+            }
+        except Exception as exc:
+            result["math_invariant_sentinel"] = {"error": f"unavailable: {exc}"}
+        return result
     except Exception as exc:
         return {"error": f"sentinel verification unavailable: {exc}"}

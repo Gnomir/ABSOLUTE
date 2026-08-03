@@ -1,0 +1,72 @@
+{
+  "fingerprint": "864c4545cadf30d3f08d5a12308e85480e5c4afc099b74a683fb65070e94a79e",
+  "version": "1.0.0",
+  "timestamp": 1784932116.2021143,
+  "all_passed": true,
+  "total_elapsed_us": 441.100011812523,
+  "probes": [
+    {
+      "invariant_id": "I1_UNITARITY",
+      "name": "Unitarity: cos\u00b2(2\u03b5\u03b8) + sin\u00b2(2\u03b5\u03b8) = 1.0",
+      "passed": true,
+      "value": "2.22e-16",
+      "max_deviation": 2.220446049250313e-16,
+      "n_samples": 100,
+      "elapsed_us": 54.3000060133636
+    },
+    {
+      "invariant_id": "I2_MANTISSA_HORIZON",
+      "name": "Mantissa Horizon: P=1.0 for N>1023",
+      "passed": true,
+      "value": "0.00e+00:4/4",
+      "max_deviation": 0.0,
+      "n_samples": 4,
+      "elapsed_us": 5.200010491535068
+    },
+    {
+      "invariant_id": "I3_GRADIENT_SYMMETRY",
+      "name": "Gradient Odd Symmetry: g(\u03b5) = \u2212g(\u2212\u03b5)",
+      "passed": true,
+      "value": "0.00e+00",
+      "max_deviation": 0.0,
+      "n_samples": 50,
+      "elapsed_us": 24.09997978247702
+    },
+    {
+      "invariant_id": "I4_GRADIENT_BOUND",
+      "name": "Gradient Bound: |g| \u2264 2\u03b8",
+      "passed": true,
+      "value": "ratio=0.9999876930:violations=0",
+      "max_deviation": 0.0,
+      "n_samples": 100,
+      "elapsed_us": 44.49998959898949
+    },
+    {
+      "invariant_id": "I5_REGIME_BOUNDARIES",
+      "name": "Regime Boundaries: EXACT/LOG_SCALAR/ASYMPTOTIC/CERTAINTY",
+      "passed": true,
+      "value": "deviations=0:none",
+      "max_deviation": 0.0,
+      "n_samples": 17,
+      "elapsed_us": 25.19998815841973
+    },
+    {
+      "invariant_id": "I6_FORMULA_IDENTITY",
+      "name": "Formula Identity: sin\u00b2((2k+1)\u03b8) \u2261 cos\u00b2(2\u03b5\u03b8)",
+      "passed": true,
+      "value": "0.00e+00:30tested",
+      "max_deviation": 0.0,
+      "n_samples": 30,
+      "elapsed_us": 49.39999780617654
+    },
+    {
+      "invariant_id": "I7_AMPLITUDE_RANGE",
+      "name": "Amplitude Range: P \u2208 [0, 1]",
+      "passed": true,
+      "value": "violations=0:400checked",
+      "max_deviation": 0.0,
+      "n_samples": 400,
+      "elapsed_us": 162.50001499429345
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+10-DOMAIN ALO BENCHMARK RESULTS
+====================================================================================================
+
+Domain: TSP-10
+  N_vars: 100
+  E_std: -34396.971909
+  E_alo: -34396.971909
+  Improvement: 0.000%
+  t_std: 100.32 ms
+  t_alo: 60.77 ms
+  P_cert: 1.0
+  N_eff: 344069
+  Regime: alo_certified
+
+Domain: MaxCut-100
+  N_vars: 100
+  E_std: -47150.142913
+  E_alo: -47150.142913
+  Improvement: 0.000%
+  t_std: 507.39 ms
+  t_alo: 457.00 ms
+  P_cert: 1.0
+  N_eff: 471601
+  Regime: alo_certified
+
+Domain: SetCover-50x30
+  N_vars: 50
+  E_std: -5994.000000
+  E_alo: -5994.000000
+  Improvement: 0.000%
+  t_std: 10.30 ms
+  t_alo: 14.97 ms
+  P_cert: 1.0
+  N_eff: 59990
+  Regime: alo_certified
+
+Domain: GraphColor-20x4
+  N_vars: 80
+  E_std: -680.000000
+  E_alo: -680.000000
+  Improvement: 0.000%
+  t_std: 39.28 ms
+  t_alo: 43.57 ms
+  P_cert: 1.0
+  N_eff: 6880
+  Regime: alo_certified
+
+Domain: CustomQUBO-200
+  N_vars: 200
+  E_std: -850.085389
+  E_alo: -850.085389
+  Improvement: 0.000%
+  t_std: 1871.98 ms
+  t_alo: 1850.56 ms
+  P_cert: 1.0
+  N_eff: 8700
+  Regime: alo_certified
+
+Domain: QAP-8
+  N_vars: 64
+  E_std: -2418948.677181
+  E_alo: -2418948.677181
+  Improvement: 0.000%
+  t_std: 23.96 ms
+  t_alo: 23.83 ms
+  P_cert: 1.0
+  N_eff: 24189550
+  Regime: alo_certified
+
+Domain: MaxSAT-50x150
+  N_vars: 50
+  E_std: -142016.355416
+  E_alo: -142016.355416
+  Improvement: 0.000%
+  t_std: 36.47 ms
+  t_alo: 38.93 ms
+  P_cert: 1.0
+  N_eff: 1420213
+  Regime: alo_certified
+
+Domain: MaxClique-50
+  N_vars: 50
+  E_std: -4.000000
+  E_alo: -4.000000
+  Improvement: 0.000%
+  t_std: 12.84 ms
+  t_alo: 9.56 ms
+  P_cert: 1.0
+  N_eff: 90
+  Regime: alo_fine
+
+Domain: CVRP-10
+  N_vars: 160
+  E_std: -14339.790997
+  E_alo: -14339.790997
+  Improvement: 0.000%
+  t_std: 284.17 ms
+  t_alo: 287.86 ms
+  P_cert: 1.0
+  N_eff: 143557
+  Regime: alo_certified
+
+Domain: POT-MaxCut-100
+  N_vars: 100
+  E_std: -19633.322053
+  E_alo: -19633.322053
+  Improvement: 0.000%
+  t_std: 1416.94 ms
+  t_alo: 1321.71 ms
+  P_cert: 1.0
+  N_eff: 196433
+  Regime: alo_certified
+
+
+Average Improvement: 0.000%
+Total Runtime: Standard=4303.65ms, ALO=4108.77ms
+Speedup Ratio: 0.955x

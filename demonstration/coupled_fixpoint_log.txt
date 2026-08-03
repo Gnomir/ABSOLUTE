@@ -1,0 +1,135 @@
+==============================================================================
+  PROJECTED ENERGY MANIFOLD HYPOTHESIS (PEMH) тАФ CONVERGENCE TEST
+  x* = Pi(L(x*))  тАФ  fixed point of projection + local descent
+  P(x) = e^{-beta*H(x)} * cos^2(alpha * pi/2 * d_norm)
+==============================================================================
+
+==============================================================================
+  COUPLED FIXPOINT: CVRP-5 тАФ 5 customers
+==============================================================================
+
+  N=5, max_T=4, R=4, vars=80
+  Demands: [15, 20, 10, 25, 12]
+  Capacity: 40.0
+
+  Initial QUBO energy: -38439400.00
+
+  Running x* = Pi(L(x*)) iteration...
+    t |         H(x_t) |   d(x_t) |       P(x_t) | hamming | feasible
+  --------------------------------------------------------------------
+    0 |   -38439400.00 |    52.00 |   0.00000000 |       0 | NO
+    1 |   -10177195.00 |     0.00 |   1.00000000 |      19 | YES
+    2 |   -10177195.00 |     0.00 |   1.00000000 |       0 | YES
+
+  ====================================================================
+  CONVERGENCE ANALYSIS
+  ====================================================================
+  Converged:           True
+  Iterations:          2
+  Energy monotonic:    False
+  Feasibility monotonic: True
+  Fixed point reached: True
+  Local optimum:       True
+  Total time:          16.09 ms
+  Total Hamming:       19
+
+  Final routes:
+    Route 1: Depot -> C2 -> C3 -> Depot  (demand: 30/40, dist: 110 km)
+    Route 2: Depot -> C4 -> C5 -> Depot  (demand: 37/40, dist: 95 km)
+    Route 4: Depot -> C1 -> Depot  (demand: 15/40, dist: 60 km)
+    Total distance: 265 km
+
+==============================================================================
+  COUPLED FIXPOINT: CVRP-8 тАФ 8 customers
+==============================================================================
+
+  N=8, max_T=4, R=4, vars=128
+  Demands: [10, 18, 12, 20, 8, 15, 14, 16]
+  Capacity: 40.0
+
+  Initial QUBO energy: -84632400.00
+
+  Running x* = Pi(L(x*)) iteration...
+    t |         H(x_t) |   d(x_t) |       P(x_t) | hamming | feasible
+  --------------------------------------------------------------------
+    0 |   -84632400.00 |    62.20 |   0.00000000 |       0 | NO
+    1 |   -27354610.00 |     0.00 |   1.00000000 |      22 | YES
+    2 |   -27354610.00 |     0.00 |   1.00000000 |       0 | YES
+
+  ====================================================================
+  CONVERGENCE ANALYSIS
+  ====================================================================
+  Converged:           True
+  Iterations:          2
+  Energy monotonic:    False
+  Feasibility monotonic: True
+  Fixed point reached: True
+  Local optimum:       True
+  Total time:          13.95 ms
+  Total Hamming:       22
+
+  Final routes:
+    Route 1: Depot -> C1 -> C3 -> C5 -> Depot  (demand: 30/40, dist: 155 km)
+    Route 2: Depot -> C4 -> C6 -> Depot  (demand: 35/40, dist: 85 km)
+    Route 3: Depot -> C7 -> C8 -> Depot  (demand: 30/40, dist: 120 km)
+    Route 4: Depot -> C2 -> Depot  (demand: 18/40, dist: 120 km)
+    Total distance: 480 km
+
+==============================================================================
+  COUPLED FIXPOINT: CVRP-10 тАФ 10 customers
+==============================================================================
+
+  N=10, max_T=3, R=5, vars=150
+  Demands: [12, 18, 8, 22, 10, 15, 14, 16, 9, 20]
+  Capacity: 50.0
+
+  Initial QUBO energy: -128654900.00
+
+  Running x* = Pi(L(x*)) iteration...
+    t |         H(x_t) |   d(x_t) |       P(x_t) | hamming | feasible
+  --------------------------------------------------------------------
+    0 |  -128654900.00 |    61.48 |   0.00000000 |       0 | NO
+    1 |   -37096831.00 |     0.00 |   1.00000000 |      32 | YES
+    2 |   -38356323.00 |     0.00 |   1.00000000 |       4 | YES
+
+  ====================================================================
+  CONVERGENCE ANALYSIS
+  ====================================================================
+  Converged:           True
+  Iterations:          2
+  Energy monotonic:    False
+  Feasibility monotonic: True
+  Fixed point reached: False
+  Local optimum:       True
+  Total time:          60.19 ms
+  Total Hamming:       36
+
+  Final routes:
+    Route 1: Depot -> C1 -> C2 -> C3 -> Depot  (demand: 38/50, dist: 110 km)
+    Route 2: Depot -> C5 -> C4 -> C6 -> Depot  (demand: 47/50, dist: 150 km)
+    Route 3: Depot -> C7 -> C8 -> C9 -> Depot  (demand: 39/50, dist: 134 km)
+    Route 4: Depot -> C10 -> Depot  (demand: 20/50, dist: 96 km)
+    Total distance: 490 km
+
+==============================================================================
+  PEMH CONVERGENCE SUMMARY
+==============================================================================
+
+  The coupled system x* = Pi(L(x*)) was tested on 3 CVRP instances.
+
+  Key questions answered:
+  1. Does the system converge?     -> YES (hamming = 0)
+  2. Is feasibility monotonic?     -> Check per instance
+  3. Is energy monotonic?          -> Check per instance
+  4. Is the fixpoint a local opt?  -> Check per instance
+
+  The mathematical bridge:
+      P(x) = e^{-beta*H(x)} * cos^2(alpha * pi/2 * d_norm)
+
+  Where:
+      H(x)    = QUBO energy (optimality)
+      d(x)    = feasibility distance (admissibility)
+      P(x)    = coupled score (balance)
+
+  A.B.S.O.L.U.T.E. = Coupled Energy-Feasibility Manifold Optimizer
+

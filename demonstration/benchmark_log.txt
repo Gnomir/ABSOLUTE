@@ -1,0 +1,74 @@
+================================================================================
+  BENCHMARK SUITE: QUBO+Projection vs Clarke-Wright Savings
+  100 CVRP Instances | Statistical Analysis
+================================================================================
+
+Generated 100 benchmark instances
+  Small (n=5-15): 40 instances
+  Medium (n=16-30): 40 instances
+  Large (n=31-50): 20 instances
+
+  Progress: 20/100 instances
+  Progress: 40/100 instances
+  Progress: 60/100 instances
+  Progress: 80/100 instances
+  Progress: 100/100 instances
+
+================================================================================
+  RESULTS
+================================================================================
+  Clarke-Wright Savings:
+      Instances solved: 100/100
+      Feasible:         100/100
+      Avg distance:     444.09
+      Min distance:     202.12
+      Max distance:     753.18
+      Std deviation:    137.23
+      Avg time (ms):    5.35
+      Max time (ms):    35.94
+
+  QUBO + Projection:
+      Instances solved: 80/80
+      Feasible:         31/80
+      Avg distance:     565.80
+      Min distance:     247.98
+      Max distance:     927.46
+      Std deviation:    151.18
+      Avg time (ms):    2884.01
+      Max time (ms):    42087.53
+
+================================================================================
+  GAP ANALYSIS: QUBO+Projection vs Clarke-Wright
+================================================================================
+
+  GAP Statistics (QUBO vs Clarke-Wright):
+      Instances compared: 80
+      Average GAP:        +45.31%
+      Best GAP:           -23.60%
+      Worst GAP:          +127.70%
+      Std deviation:      26.27%
+
+  Interpretation:
+      GAP > 0: QUBO is WORSE than Clarke-Wright
+      GAP < 0: QUBO is BETTER than Clarke-Wright
+      GAP = 0: Equal performance
+
+  CONCLUSION: Clarke-Wright significantly outperforms QUBO+Projection
+  on average. QUBO approach needs improvement for practical use.
+
+================================================================================
+  SCIENTIFIC STATEMENT
+================================================================================
+
+  We introduce a deterministic optimization framework that combines a QUBO
+  local-search operator with a feasibility projection operator. The resulting
+  discrete dynamical system admits formally established structural properties
+  (projection idempotence, feasibility preservation, and conditional convergence
+  under stated assumptions).
+
+  Preliminary experiments demonstrate feasibility restoration and convergence
+  on small CVRP instances. Further benchmarking against established solvers
+  and large-scale benchmark suites is required to evaluate practical
+  competitiveness and determine whether the approach offers advantages over
+  existing optimization methods.
+

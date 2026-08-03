@@ -1,0 +1,58 @@
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load paged_grover_cache.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load aqua_longcontext.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load aqua_lm_trainer.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load grover_attention.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load qalf_loss.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load n_annealing.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load modality_bridge.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+D:\A.B.S.O.L.U.T.E\tests\unit\conftest.py:49: UserWarning: [AQUA conftest] Failed to load aqua_generator.py: [WinError 1114] ╨Я╤А╨╛╨╕╨╖╨╛╤И╨╡╨╗ ╤Б╨▒╨╛╨╣ ╨▓ ╨┐╤А╨╛╨│╤А╨░╨╝╨╝╨╡ ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨░╤Ж╨╕╨╕ ╨▒╨╕╨▒╨╗╨╕╨╛╤В╨╡╨║╨╕ ╨┤╨╕╨╜╨░╨╝╨╕╤З╨╡╤Б╨║╨╛╨╣ ╨║╨╛╨╝╨┐╨╛╨╜╨╛╨▓╨║╨╕ (DLL). Error loading "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\site-packages\torch\lib\c10.dll" or one of its dependencies.
+  warnings.warn(f"[AQUA conftest] Failed to load {filename}: {exc}")
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.0.2, pluggy-1.6.0 -- D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe
+cachedir: .pytest_cache
+rootdir: e:\A.B.S.O.L.U.T.E
+configfile: pytest.ini
+plugins: anyio-4.13.0, asyncio-1.3.0, cov-7.1.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+timeout: 30.0s
+timeout method: thread
+timeout func_only: False
+collecting ... collected 28 items
+
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_canonical_alpha_value PASSED [  3%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_canonical_beta_value PASSED [  7%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_amplitude_feasible_solution PASSED [ 10%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_amplitude_infeasible_solution PASSED [ 14%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_amplitude_monotonic_in_distance PASSED [ 17%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_amplitude_energy_coupling PASSED [ 21%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_feasibility_weights_positive PASSED [ 25%]
+tests/unit/test_pemf_framework.py::TestPEMFConstants::test_convergence_parameters_positive PASSED [ 28%]
+tests/unit/test_pemf_framework.py::TestPEMFMaxCut::test_idempotence PASSED [ 32%]
+tests/unit/test_pemf_framework.py::TestPEMFMaxCut::test_monotonicity PASSED [ 35%]
+tests/unit/test_pemf_framework.py::TestPEMFMaxCut::test_convergence PASSED [ 39%]
+tests/unit/test_pemf_framework.py::TestPEMFMaxCut::test_all_solutions_feasible PASSED [ 42%]
+tests/unit/test_pemf_framework.py::TestPEMFSetCover::test_idempotence PASSED [ 46%]
+tests/unit/test_pemf_framework.py::TestPEMFSetCover::test_monotonicity PASSED [ 50%]
+tests/unit/test_pemf_framework.py::TestPEMFSetCover::test_projection_produces_feasible PASSED [ 53%]
+tests/unit/test_pemf_framework.py::TestPEMFSAT::test_idempotence PASSED  [ 57%]
+tests/unit/test_pemf_framework.py::TestPEMFSAT::test_convergence PASSED  [ 60%]
+tests/unit/test_pemf_framework.py::TestPEMFPathB::test_maxcut_factory_signature PASSED [ 64%]
+tests/unit/test_pemf_framework.py::TestPEMFPathB::test_maxcut_path_b_convergence PASSED [ 67%]
+tests/unit/test_pemf_framework.py::TestPEMFPathB::test_setcover_factory_signature PASSED [ 71%]
+tests/unit/test_pemf_framework.py::TestPEMFPathB::test_path_b_stays_feasible PASSED [ 75%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_maxcut_acyclic PASSED [ 78%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_setcover_acyclic PASSED [ 82%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_cvrp_acyclic PASSED [ 85%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_graphcoloring_has_cycles PASSED [ 89%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_sat_has_cycles PASSED [ 92%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_acyclic_implies_monotonicity PASSED [ 96%]
+tests/unit/test_pemf_framework.py::TestConditionalMonotonicity::test_cyclic_implies_conditional PASSED [100%]
+
+============================= 28 passed in 14.30s =============================

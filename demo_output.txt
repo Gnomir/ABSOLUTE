@@ -34,7 +34,7 @@ SUCCESS: Circuit remains CLOSED with 0 failures
     demo_failure_threshold()
   File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 68, in demo_failure_threshold
     print("DEMO 2: Failure Threshold Reached (CLOSED \u2192 OPEN)")
-  File "C:\Users\mama\AppData\Local\Programs\Python\Python311\Lib\encodings\cp1251.py", line 19, in encode
+  File "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\encodings\cp1251.py", line 19, in encode
     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 UnicodeEncodeError: 'charmap' codec can't encode character '\u2192' in position 42: character maps to <undefined>

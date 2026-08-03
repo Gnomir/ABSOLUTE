@@ -25,6 +25,8 @@ alembic>=1.13.0
 PyJWT>=2.8.0
 bcrypt>=4.2.0
 passlib[bcrypt]>=1.7.4
+pyotp>=2.9.0
+qrcode[pil]>=7.4.2
 
 # Cache & Async
 redis>=5.2.0
@@ -46,6 +48,12 @@ anthropic>=0.30.0
 
 # ML (Isolation Forest — core/compound_anomaly_sentinel.py, /pharma/screen anomaly detection)
 scikit-learn>=1.4.0
+
+# Cheminformatics (2D structure rendering — api/utils/cheminformatics.py::render_structure_2d;
+# also activates the previously-dormant RDKit "Core A" descriptor path in parse_smiles(),
+# which had been silently falling back to the pure-Python "Core B" engine — rdkit was
+# never actually installed in this image before 2026-08-03)
+rdkit>=2024.3.1
 
 # Testing (needed for healthcheck scripts)
 pytest>=8.3.0

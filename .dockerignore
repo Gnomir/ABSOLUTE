@@ -80,8 +80,17 @@ core/native_extension/target/
 core/omega_core_src/target/
 
 # holomisha service — runs in its own container (INT-05), not needed in API image
-# API uses HTTP transport via HOLOMISHA_URL=http://holomisha:8001 in Docker
+# API uses HTTP transport via HOLOMISHA_URL=http://holomisha:8001 in Docker.
+# EXCEPTION: api/middleware/specnaz_guard.py directly imports
+# holomisha.server.core.{threat_logger,threat_neutralizer} (in-process, not
+# HTTP) — those two files plus their package __init__.py chain (1.8MB, not
+# the full 663MB holomisha/ tree with its own .venv) must ship in the image.
 holomisha/
+!holomisha/__init__.py
+!holomisha/server/__init__.py
+!holomisha/server/core/__init__.py
+!holomisha/server/core/threat_logger.py
+!holomisha/server/core/threat_neutralizer.py
 
 # UP-CLI — Universal Programmer CLI, separate tool, not part of API server
 up-cli/

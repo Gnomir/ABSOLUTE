@@ -8,6 +8,17 @@ Performance: <500ms response time, 100 req/sec
 Author: Inventor Mironov Mykhailo Viktorovych
 """
 
+# CRITICAL: Load .env BEFORE importing anything under api./core./config. —
+# api/db/database.py reads DB_PASSWORD etc. at MODULE IMPORT TIME to decide
+# between PostgreSQL and the SQLite dev fallback. This used to run after
+# those imports (see git history), which silently locked every process to
+# SQLite even when a real .env with DB_PASSWORD was present — jwt_auth.py's
+# _pg_connect() re-reads os.environ per-call so it worked, while every
+# AsyncSessionLocal-based write (verify-phone, change-password, delete-
+# account, /auth/2fa/*) silently landed in the disconnected SQLite file.
+from dotenv import load_dotenv
+load_dotenv()
+
 from config.validate_env import validate_environment
 from kernel import CoreProcessor
 from core.amplitude_engine import AmplitudeEngine
@@ -58,6 +69,7 @@ from api.routes import pharma_chem_validate as pharma_chem_validate_routes
 from api.routes import universal_cascade as universal_cascade_routes
 from api.routes import genomics_pipeline as genomics_pipeline_routes
 from api.routes import lab_assistant as lab_routes
+from api.routes import organizations as organizations_routes
 from api.routes import engine_settings as engine_settings_routes
 from api.routes import industrial_dashboard as industrial_routes
 from api.routes import dashboard_stats as dashboard_routes
@@ -88,13 +100,6 @@ import time
 import json
 from typing import Optional
 from contextlib import asynccontextmanager
-
-# CRITICAL: Load .env BEFORE importing database module.
-# database.py reads env vars at module level to configure
-# PostgreSQL connection. Without this, the engine defaults
-# to SQLite (no DB_PASSWORD, DB_HOST, etc. available).
-from dotenv import load_dotenv
-load_dotenv()
 
 try:
     from api.routes import telemetry as telemetry_routes
@@ -538,6 +543,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         lab_routes.router, prefix="/api/v1", tags=["lab_assistant"]
+    )
+    app.include_router(
+        organizations_routes.router, prefix="/api/v1", tags=["organizations"]
     )
     app.include_router(
         engine_settings_routes.router, prefix="/api/v1", tags=["engine_settings"]

@@ -62,6 +62,19 @@ _DEFAULT_STAGE_CONFIGS = [
 
 _cascade_results: OrderedDict[str, dict] = OrderedDict()
 
+# 2026-08-03 disclosure fix (audit finding): this endpoint has no real-library
+# mode -- every compound scored here always comes from _generate_compound_library
+# (synthetic). Defined once, reused by both the response model default and the
+# result dict so the two can't drift apart.
+_SYNTHETIC_DATA_SOURCE_NOTE = (
+    "All compounds in this response are synthetically generated "
+    "(closed-form sin/cos formula, api/routes/pharma_discovery.py::"
+    "_generate_compound_library) for demonstrating the cascade O(1)/O(√N) "
+    "math at scale -- none are real screened molecules. This endpoint has "
+    "no real-compound-library mode; for real uploaded compounds see "
+    "POST /pharma/discovery/screen with use_real_library=True."
+)
+
 
 def _fifo_set(store: OrderedDict, max_size: int, key: str, val: dict) -> None:
     if key in store:
@@ -113,6 +126,14 @@ class CascadeScreenResponse(BaseModel):
     processing_ms: float
     eu_ai_act_cert: Optional[dict]
     integrity_hash: str
+    # 2026-08-03 disclosure fix: this endpoint has no real-library mode (unlike
+    # its sibling /pharma/discovery/screen, which added use_real_library=True
+    # on 2026-08-01, docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md) --
+    # every top_candidate here is always analytically generated from
+    # _generate_compound_library(), never a real screened molecule. This field
+    # makes that explicit in the response itself, not just in code comments.
+    data_source: str = "synthetic_demonstration"
+    data_source_note: str = _SYNTHETIC_DATA_SOURCE_NOTE
 
 
 class CascadeRetrieveResponse(BaseModel):
@@ -416,6 +437,8 @@ def cascade_screen(body: CascadeScreenRequest):
         "processing_ms": total_ms,
         "eu_ai_act_cert": cert,
         "integrity_hash": integrity_hash,
+        "data_source": "synthetic_demonstration",
+        "data_source_note": _SYNTHETIC_DATA_SOURCE_NOTE,
     }
 
     _fifo_set(_cascade_results, _CASCADE_RESULTS_MAX, cascade_id, {

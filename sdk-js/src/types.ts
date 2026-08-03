@@ -103,17 +103,26 @@ export interface FinancePortfolioResult {
   [key: string]: unknown;
 }
 
+// Found live 2026-08-03: no `option_type`/`engine`/`price` fields exist in
+// the real response, and the Greeks are nested under `greeks`, not
+// top-level. Fixed to match api/routes/finance.py::blackscholes exactly.
 export interface FinanceBSMResult {
-  option_type: string;
-  price: number;
-  delta: number;
-  gamma: number;
-  vega: number;
-  theta: number;
-  rho: number;
+  status: string;
+  quantum_engine: string;
+  option_price: number;
+  call_price: number;
+  put_price: number;
+  d1: number;
+  d2: number;
+  greeks: {
+    delta: number;
+    gamma: number;
+    vega: number;
+    theta: number;
+    rho: number;
+  };
   moneyness: string;
-  engine: string;
-  execution_time_ms: number;
+  computation_time_ms: number;
   [key: string]: unknown;
 }
 
@@ -472,14 +481,17 @@ export interface DefenseEWResult {
 
 // ─── Climate models ───────────────────────────────────────────────────────────
 
+// Found live 2026-08-03: no disaster_types/predictions/confidence_score/
+// engine fields exist in the real response — per-disaster results are
+// under `risk_assessments`, each with its own `confidence`.
 export interface ClimatePredictionResult {
+  request_id: string;
   region: string;
   horizon_hours: number;
-  disaster_types: string[];
-  predictions: Array<Record<string, unknown>>;
-  confidence_score: number;
-  engine: string;
-  execution_time_ms: number;
+  risk_assessments: Array<Record<string, unknown>>;
+  ocean_analysis: Record<string, unknown> | null;
+  urban_analysis: Record<string, unknown> | null;
+  certification_valid: boolean;
   [key: string]: unknown;
 }
 
@@ -509,13 +521,22 @@ export interface UrbanHeatResult {
 
 // ─── Security audit ───────────────────────────────────────────────────────────
 
+// Found live 2026-08-03: every field name here was wrong — the real
+// api/routes/security.py response (7-agent Digital Specnaz audit) uses
+// security_verdict/overall_risk_score/summary/audit_proof, has no `engine`
+// field, and reports elapsed_ms instead of execution_time_ms.
 export interface SecurityAuditResult {
-  verdict: string;
-  aggregate_score: number;
-  agent_findings: Record<string, unknown>[];
-  sha256_proof: string;
-  engine: string;
-  execution_time_ms: number;
+  audit_id: string;
+  timestamp: string;
+  agents_deployed: string[];
+  overall_risk_score: number;
+  holomisha_certainty: number;
+  security_verdict: string;
+  controls_validated: number;
+  controls_total: number;
+  audit_proof: string;
+  summary: Record<string, unknown>[];
+  elapsed_ms: number;
   [key: string]: unknown;
 }
 

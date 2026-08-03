@@ -1,0 +1,29 @@
+[
+  {
+    "context": 512,
+    "softmax_time": 192.1992301940918,
+    "softmax_vram": 0.0,
+    "aqua_py_time": 461.0877275466919,
+    "aqua_py_vram": 0.0,
+    "aqua_triton_time": "N/A",
+    "aqua_triton_vram": "N/A"
+  },
+  {
+    "context": 1024,
+    "softmax_time": 1075.3986597061157,
+    "softmax_vram": 0.0,
+    "aqua_py_time": 1549.3955373764038,
+    "aqua_py_vram": 0.0,
+    "aqua_triton_time": "N/A",
+    "aqua_triton_vram": "N/A"
+  },
+  {
+    "context": 2048,
+    "softmax_time": 3851.29611492157,
+    "softmax_vram": 0.0,
+    "aqua_py_time": 5474.671816825867,
+    "aqua_py_vram": 0.0,
+    "aqua_triton_time": "N/A",
+    "aqua_triton_vram": "N/A"
+  }
+]

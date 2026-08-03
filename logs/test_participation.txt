@@ -1,0 +1,42 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.6, pytest-9.1.1, pluggy-1.6.0 -- D:\A.B.S.O.L.U.T.E\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\A.B.S.O.L.U.T.E
+configfile: pytest.ini
+plugins: anyio-4.14.2, asyncio-1.4.0, cov-7.1.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 31 items
+
+tests/unit/test_all_solvers_participation.py::test_roster_has_exactly_nine_solvers PASSED [  3%]
+tests/unit/test_all_solvers_participation.py::test_roster_names_match_expected PASSED [  6%]
+tests/unit/test_all_solvers_participation.py::test_roster_names_unique PASSED [  9%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[OmegaSolver] PASSED [ 12%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[OmegaSolverEnhanced] PASSED [ 16%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[NPHardSolver] PASSED [ 19%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[CompleteNPHardSolver] PASSED [ 22%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[ExactNPHardSolver] PASSED [ 25%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[QUBOSolver] PASSED [ 29%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[EnhancedALO] PASSED [ 32%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[OmegaUltimate] PASSED [ 35%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_random_qubo[POT Engine] PASSED [ 38%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[OmegaSolver] PASSED [ 41%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[OmegaSolverEnhanced] PASSED [ 45%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[NPHardSolver] PASSED [ 48%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[CompleteNPHardSolver] PASSED [ 51%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[ExactNPHardSolver] PASSED [ 54%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[QUBOSolver] PASSED [ 58%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[EnhancedALO] PASSED [ 61%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[OmegaUltimate] PASSED [ 64%]
+tests/unit/test_all_solvers_participation.py::test_solver_runs_on_maxcut_qubo[POT Engine] PASSED [ 67%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[OmegaSolver] PASSED [ 70%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[OmegaSolverEnhanced] PASSED [ 74%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[NPHardSolver] PASSED [ 77%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[CompleteNPHardSolver] PASSED [ 80%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[ExactNPHardSolver] PASSED [ 83%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[QUBOSolver] PASSED [ 87%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[EnhancedALO] PASSED [ 90%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[OmegaUltimate] PASSED [ 93%]
+tests/unit/test_all_solvers_participation.py::test_solver_deterministic[POT Engine] PASSED [ 96%]
+tests/unit/test_all_solvers_participation.py::test_complete_nphard_solve_qubo_public PASSED [100%]
+
+============================= 31 passed in 1.66s ==============================

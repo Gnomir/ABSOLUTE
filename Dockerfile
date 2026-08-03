@@ -16,6 +16,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
   PYTHONUNBUFFERED=1 \
   PIP_NO_CACHE_DIR=1
 
+# libxrender1 + libxext6: rdkit.Chem.Draw links against X11 render extensions
+# for Cairo-based 2D structure rendering even in this headless container —
+# without them, `from rdkit.Chem import Draw` raises ImportError at runtime
+# despite `rdkit` itself importing fine (confirmed empirically 2026-08-03).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libxrender1 \
+    libxext6 \
+    libexpat1 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy installed dependencies from builder

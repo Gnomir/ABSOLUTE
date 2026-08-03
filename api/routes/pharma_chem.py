@@ -34,6 +34,7 @@ from api.db.database import AsyncSessionLocal
 from api.db.models import ModuleResult
 from api.utils.molecule_resolver import resolve as _resolve_molecule, resolve_batch as _resolve_batch
 from api.utils.alphafold_client import fetch_protein as _fetch_protein, fetch_proteins_batch as _fetch_proteins_batch
+from api.utils.org_manager import resolve_account_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -56,7 +57,7 @@ def _get_engine() -> VITAEngine:
 # ─── DB persistence helper ────────────────────────────────────────────────────
 
 async def _persist(
-    user_id: str,
+    user_id: Optional[str],
     operation: str,
     label: str,
     params: Dict,
@@ -66,7 +67,14 @@ async def _persist(
     qubits: Optional[int],
     compute_ms: Optional[float],
 ) -> None:
-    """Save computation result to module_results table (best-effort, no raise)."""
+    """Save computation result to module_results table (best-effort, no raise).
+
+    user_id is None when the caller has no valid JWT (pure API-key/SDK
+    clients) — skip persistence rather than writing under a meaningless
+    shared "anonymous" bucket (2026-08-03, matches compute_history.py's
+    identity fix)."""
+    if not user_id:
+        return
     try:
         async with AsyncSessionLocal() as session:
             row = ModuleResult(
@@ -90,10 +98,17 @@ async def _persist(
         logger.debug(f"pharma_chem persist skipped: {exc}")
 
 
-def _user_id(request: Request) -> str:
-    state = getattr(request.state, "jwt_payload", {}) or {}
-    uid = state.get("sub") or state.get("user_id")
-    return str(uid) if uid else (getattr(request.state, "license_key", None) or "anonymous")
+async def _user_id(request: Request) -> Optional[str]:
+    """Best-effort account id — None (skip persistence) rather than raising,
+    since these endpoints must stay usable by pure API-key/SDK callers with
+    no JWT session. 2026-08-03: replaces the old request.state.jwt_payload
+    check, which jwt_auth.py never sets — every call used to silently fall
+    through to X-License-Key or the literal "anonymous" (confirmed by the
+    test suite manually injecting jwt_payload to work around it)."""
+    try:
+        return await resolve_account_id(request)
+    except HTTPException:
+        return None
 
 
 # ─── Pydantic models ──────────────────────────────────────────────────────────
@@ -319,7 +334,7 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
         profile["admet"] = admet_result
 
     # Persist to DB
-    uid = _user_id(request)
+    uid = await _user_id(request)
     await _persist(
         user_id=uid,
         operation="analyze",
@@ -411,7 +426,7 @@ async def compare_molecules(request: Request, body: CompareRequest):
         "computation_time_ms": round(elapsed_ms, 3),
     }
 
-    uid = _user_id(request)
+    uid = await _user_id(request)
     await _persist(
         user_id=uid,
         operation="compare",
@@ -478,7 +493,7 @@ async def analyze_reaction(request: Request, body: ReactionRequest):
         "computation_time_ms": round(elapsed_ms, 3),
     }
 
-    uid = _user_id(request)
+    uid = await _user_id(request)
     await _persist(
         user_id=uid,
         operation="reaction",
@@ -525,7 +540,7 @@ async def get_stats(request: Request):
     Aggregate analytics for pharma_chem operations from module_results DB.
     Returns per-operation counts, avg amplitude, avg compute_ms.
     """
-    uid = _user_id(request)
+    uid = await _user_id(request)
 
     try:
         async with AsyncSessionLocal() as session:
@@ -648,7 +663,7 @@ async def lookup_molecule(request: Request, body: LookupRequest):
         "pubchem_url": f"https://pubchem.ncbi.nlm.nih.gov/compound/{mol_info.cid}" if mol_info.cid else None,
     }
 
-    uid = _user_id(request)
+    uid = await _user_id(request)
     await _persist(
         user_id=uid, operation="lookup", label=mol_info.name,
         params={"query": body.molecule}, result=result,
@@ -745,7 +760,7 @@ async def protein_lookup(request: Request, body: ProteinLookupRequest):
         "computation_ms": round(elapsed_ms, 3),
     }
 
-    uid = _user_id(request)
+    uid = await _user_id(request)
     await _persist(
         user_id=uid, operation="protein_lookup", label=info.protein_name or body.protein,
         params={"query": body.protein, "organism": body.organism},

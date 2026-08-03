@@ -1,0 +1,30 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.6, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\A.B.S.O.L.U.T.E
+configfile: pytest.ini
+plugins: anyio-4.14.2, asyncio-1.4.0, cov-7.1.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 422 items
+
+tests\unit\test_amplitude_manifold.py .................................. [  8%]
+...........................                                              [ 14%]
+tests\unit\test_manifold_geometric_optimizer.py ........................ [ 20%]
+......................                                                   [ 25%]
+tests\unit\test_qap_solver.py ..F...................................     [ 34%]
+tests\unit\test_max_clique_solver.py ................................... [ 42%]
+........                                                                 [ 44%]
+tests\unit\test_qubo_solver.py ....................................      [ 53%]
+tests\unit\test_qubo_integration.py ............................         [ 59%]
+tests\unit\test_industrial_benchmarks.py ............................... [ 67%]
+.........................................                                [ 76%]
+tests\unit\test_qubo_parameter_tuner.py ................................ [ 84%]
+................                                                         [ 88%]
+tests\unit\test_qubo_calibration.py .................................... [ 96%]
+..............                                                           [100%]
+
+================================== FAILURES ===================================
+E   assert 140.0 >= (((2.0 * 10.0) * 7.0) * 2)
+D:\A.B.S.O.L.U.T.E\tests\unit\test_qap_solver.py:74: assert 140.0 >= (((2.0 * 10.0) * 7.0) * 2)
+=========================== short test summary info ===========================
+FAILED tests/unit/test_qap_solver.py::TestQUBOConstruction::test_qubo_penalty_dominates
+======================== 1 failed, 421 passed in 9.73s ========================

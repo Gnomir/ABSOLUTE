@@ -1,0 +1,122 @@
+diff --git a/core/amplitude_manifold.py b/core/amplitude_manifold.py
+index 456193c..f1a442a 100644
+--- a/core/amplitude_manifold.py
++++ b/core/amplitude_manifold.py
+@@ -44,6 +44,7 @@ Amplitude Manifold тАФ Unified Analytical Computation on the Poincar├й Disk
+ import math
+ from typing import Tuple, Optional, Dict, List
+ from dataclasses import dataclass, field
++from collections import OrderedDict
+ 
+ 
+ # тХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХР
+@@ -133,6 +134,9 @@ class AmplitudeManifold:
+     EXACT_THRESHOLD = 53
+     LOG_SCALE_THRESHOLD = 1023
+ 
++    # Maximum cache entries to prevent unbounded memory growth
++    _MAX_CACHE = 4096
++
+     def __init__(self) -> None:
+         self._cache: Dict[int, ManifoldPoint] = {}
+ 
+@@ -339,6 +343,13 @@ class AmplitudeManifold:
+             curvature=curvature,
+         )
+ 
++        # LRU eviction: prevent unbounded memory growth
++        if len(self._cache) >= self._MAX_CACHE:
++            # Remove oldest 25% of entries
++            to_remove = len(self._cache) // 4
++            for key in list(self._cache.keys())[:to_remove]:
++                del self._cache[key]
++
+         self._cache[n] = point
+         return point
+ 
+@@ -353,6 +364,8 @@ class AmplitudeManifold:
+         """
+         Compute Gaussian curvature of the amplitude manifold.
+ 
++        ANALYTICAL FORMULA (no finite differences):
++
+         The curvature measures how the amplitude changes as we move
+         on the Poincar├й disk. High |K| = rapid change = computationally
+         difficult. Low |K| = smooth landscape = easy.
+@@ -360,11 +373,13 @@ class AmplitudeManifold:
+         Formula:
+             K = -(1/A┬▓) ┬╖ (dA/dR)┬▓
+ 
+-        Where dA/dR = dA/d╬╕ ┬╖ d╬╕/dR, computed via chain rule.
++        Where dA/dR = dA/d╬╕ ┬╖ d╬╕/dR, computed via analytical chain rule.
+ 
+-        For the Poincar├й disk:
+-            d╬╕/dR = ╬╕ ┬╖ LOG_SCALE ┬╖ (1 - R┬▓) / (R + ╬╡_R)
+-            dA/d╬╕ = -2╬╕┬╖sin(4╬╡╬╕)  (Grover gradient)
++        Analytical derivatives:
++            dA/d╬╕ = -sin(4╬╡╬╕) ┬╖ 2╬╕      (Grover gradient)
++            d╬╕/dN = -(ln2/2) ┬╖ ╬╕         (log-scale, N > 53)
++            dR/dN = sech┬▓(u) ┬╖ 1/(10┬╖(N+1)┬╖ln2)  where u = logтВВ(N+1)/10
++            d╬╕/dR = d╬╕/dN / dR/dN
+ 
+         Returns:
+             K тЙд 0 (always non-positive, as expected for hyperbolic geometry)
+@@ -372,29 +387,44 @@ class AmplitudeManifold:
+         if amplitude < 1e-15 or log_theta < -700:
+             return 0.0  # Flat at horizon
+ 
+-        # dA/d╬╕ = -sin(4╬╡╬╕) ┬╖ 2╬╕ (Grover gradient from riemann_sphere.py)
++        # dA/d╬╕ = -sin(4╬╡╬╕) ┬╖ 2╬╕ (Grover gradient)
+         theta = math.exp2(log_theta) if log_theta > -700 else 0.0
+         if theta <= 0.0:
+             return 0.0
+ 
+         dA_dtheta = -2.0 * theta * math.sin(4.0 * eps * theta)
+ 
+-        # d╬╕/dR: How theta changes with Poincar├й radius
+-        # R = tanh(logтВВ(N+1)/10) тЖТ dR/dN = sech┬▓(...)┬╖1/(10┬╖(N+1)┬╖ln2)
+-        # ╬╕ = 2^(-N/2) тЖТ d╬╕/dN = -ln(2)/2 ┬╖ ╬╕
+-        # d╬╕/dR = d╬╕/dN / dR/dN
+-        #
+-        # For simplicity, use finite difference:
+-        dN = max(1, n // 100) if n > 100 else 1
+-        log_theta_plus = self.compute_log_theta(n + dN)
+-        R_plus = math.tanh(math.log2(n + dN + 1) / self.LOG_SCALE)
++        # Analytical d╬╕/dN:
++        # For N тЙд 53 (exact regime): use finite difference (small correction)
++        # For N > 53 (log-scale): d╬╕/dN = -(ln2/2) ┬╖ ╬╕  (exact)
++        if n > self.EXACT_THRESHOLD:
++            dtheta_dN = -(_LOG2 / 2.0) * theta
++        else:
++            # Exact regime: ╬╕ = arcsin(тИЪ(1/2^N))
++            # d╬╕/dN = -ln2/(4┬╖tan(╬╕)┬╖cos(╬╕))  (derived analytically)
++            if theta > 1e-15 and theta < math.pi / 2 - 1e-15:
++                cos_t = math.cos(theta)
++                if abs(cos_t) > 1e-15:
++                    dtheta_dN = -_LOG2 / (4.0 * math.tan(theta) * cos_t * cos_t)
++                else:
++                    dtheta_dN = -(_LOG2 / 2.0) * theta
++            else:
++                dtheta_dN = -(_LOG2 / 2.0) * theta
++
++        # Analytical dR/dN:
++        # R = tanh(u) where u = logтВВ(N+1)/10
++        # dR/dN = sech┬▓(u) ┬╖ du/dN
++        # du/dN = 1 / (10 ┬╖ (N+1) ┬╖ ln2)
++        u = math.log2(n + 1) / self.LOG_SCALE
++        sech_u = 1.0 / math.cosh(u) if u < 20 else 0.0
++        dR_dN = sech_u * sech_u / (self.LOG_SCALE * (n + 1) * _LOG2)
+ 
++        # Chain rule: d╬╕/dR = d╬╕/dN / dR/dN
+         dtheta_dR = 0.0
+-        if abs(R_plus - R) > 1e-15:
+-            theta_plus = math.exp2(log_theta_plus) if log_theta_plus > -700 else 0.0
+-            dtheta_dR = (theta_plus - theta) / (R_plus - R)
++        if dR_dN > 1e-300:
++            dtheta_dR = dtheta_dN / dR_dN
+ 
+-        # Chain rule: dA/dR = dA/d╬╕ ┬╖ d╬╕/dR
++        # dA/dR = dA/d╬╕ ┬╖ d╬╕/dR
+         dA_dR = dA_dtheta * dtheta_dR
+ 
+         # Gaussian curvature: K = -(dA/dR)┬▓ / A┬▓

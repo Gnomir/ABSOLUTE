@@ -1,0 +1,24 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.6, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\A.B.S.O.L.U.T.E
+configfile: pytest.ini
+plugins: anyio-4.14.2, asyncio-1.4.0, cov-7.1.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 188 items
+
+tests\unit\test_qap_solver.py ..F...................................     [ 20%]
+tests\unit\test_max_clique_solver.py ................................... [ 38%]
+........                                                                 [ 43%]
+tests\unit\test_amplitude_manifold.py .................................. [ 61%]
+...........................                                              [ 75%]
+tests\unit\test_manifold_geometric_optimizer.py ........................ [ 88%]
+......................                                                   [100%]
+
+================================== FAILURES ===================================
+______________ TestQUBOConstruction.test_qubo_penalty_dominates _______________
+tests\unit\test_qap_solver.py:74: in test_qubo_penalty_dominates
+    assert A >= 2.0 * 10.0 * 7.0 * 2
+E   assert 140.0 >= (((2.0 * 10.0) * 7.0) * 2)
+=========================== short test summary info ===========================
+FAILED tests/unit/test_qap_solver.py::TestQUBOConstruction::test_qubo_penalty_dominates
+======================== 1 failed, 187 passed in 6.36s ========================

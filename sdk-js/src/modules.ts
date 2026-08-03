@@ -144,7 +144,17 @@ export class FinanceModule {
     });
   }
 
-  /** Black-Scholes options pricing with Greeks (AQOE vol smile correction). */
+  /**
+   * Black-Scholes options pricing with Greeks (AQOE vol smile correction).
+   *
+   * Options stay in "natural" units (fractions for rates/vol, years for
+   * time) — converted internally to the real server contract
+   * (api/routes/finance.py::BlackScholesRequest), which is
+   * underlying_price/risk_free_rate_pct/volatility_pct/time_to_expiry_days.
+   * Found live 2026-08-03: every field name AND unit here was previously
+   * wrong (spot_price/risk_free_rate/volatility/time_to_expiry as fractions
+   * and years) — every call 422'd, this endpoint never worked.
+   */
   blackscholes(options: {
     optionType: "call" | "put" | "straddle" | "strangle";
     spotPrice: number;
@@ -158,12 +168,12 @@ export class FinanceModule {
     const { dividendYield = 0, performancePriority = "accuracy", ...rest } = options;
     return this.t.post<FinanceBSMResult>("/api/v1/finance/blackscholes", {
       option_type: rest.optionType,
-      spot_price: rest.spotPrice,
+      underlying_price: rest.spotPrice,
       strike_price: rest.strikePrice,
-      time_to_expiry: rest.timeToExpiry,
-      risk_free_rate: rest.riskFreeRate,
-      volatility: rest.volatility,
-      dividend_yield: dividendYield,
+      time_to_expiry_days: Math.round(rest.timeToExpiry * 365),
+      risk_free_rate_pct: rest.riskFreeRate * 100,
+      volatility_pct: rest.volatility * 100,
+      dividend_yield_pct: dividendYield * 100,
       performance_priority: performancePriority,
     });
   }
@@ -1205,19 +1215,31 @@ export class MilitaryModule {
 export class EnergyModule {
   constructor(private readonly t: HttpTransport) { }
 
+  /**
+   * Real server contract is api/routes/energy_grid.py::GridOptRequest —
+   * found live 2026-08-03 that this previously posted to the wrong path
+   * (/energy/optimize, real path is /energy/grid/optimize) with wrong field
+   * names (nodes/renewable_fraction as a 0-1 fraction vs the real
+   * n_nodes/target_renewable_pct as a 0-100 percentage). There is also no
+   * performance_priority field on the real request model.
+   */
   optimizeGrid(options: {
     nodes: number;
     renewableFraction?: number;
-    performancePriority?: PerformancePriority;
   }): Promise<Record<string, unknown>> {
-    return this.t.post("/api/v1/energy/optimize", {
-      nodes: options.nodes,
-      qubits: options.nodes,
-      renewable_fraction: options.renewableFraction ?? 0.5,
-      performance_priority: options.performancePriority ?? "balanced",
+    return this.t.post("/api/v1/energy/grid/optimize", {
+      n_nodes: options.nodes,
+      qubits: Math.min(options.nodes, 1023),
+      target_renewable_pct: (options.renewableFraction ?? 0.5) * 100,
     });
   }
 
+  /**
+   * NOTE (found live 2026-08-03, not fixed): no GET route exists anywhere
+   * in api/routes/energy_grid.py — this always 404s. Left as-is pending a
+   * decision on whether to add a real capabilities endpoint server-side or
+   * remove this SDK method.
+   */
   capabilities(): Promise<Record<string, unknown>> {
     return this.t.get("/api/v1/energy/capabilities");
   }
@@ -1448,14 +1470,22 @@ export class CreditsModule {
     return this.t.get("/api/v1/billing/credits/packages");
   }
 
+  /**
+   * Estimate which credit package fits a usage pattern.
+   *
+   * Real server endpoint (api/routes/credits.py) is a GET with query
+   * params `calls_per_day`/`days` — found live 2026-08-03 that this method
+   * previously POSTed `{operation_type, quantity}`, a shape the server has
+   * never accepted (405 Method Not Allowed on every call).
+   */
   estimate(options: {
-    operationType: string;
-    quantity?: number;
-  }): Promise<Record<string, unknown>> {
-    return this.t.post("/api/v1/billing/credits/estimate", {
-      operation_type: options.operationType,
-      quantity: options.quantity ?? 1,
-    });
+    callsPerDay?: number;
+    days?: number;
+  } = {}): Promise<Record<string, unknown>> {
+    const { callsPerDay = 100, days = 30 } = options;
+    return this.t.get(
+      `/api/v1/billing/credits/estimate?calls_per_day=${callsPerDay}&days=${days}`
+    );
   }
 
   getHistory(options: { limit?: number } = {}): Promise<Record<string, unknown>> {

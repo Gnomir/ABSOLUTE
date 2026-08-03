@@ -4,7 +4,7 @@ Traceback (most recent call last):
          ^^^^^^
   File "E:\A.B.S.O.L.U.T.E\test_e2e_ai_training.py", line 479, in main
     print("""
-  File "C:\Users\mama\AppData\Local\Programs\Python\Python311\Lib\encodings\cp1251.py", line 19, in encode
+  File "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\encodings\cp1251.py", line 19, in encode
     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 UnicodeEncodeError: 'charmap' codec can't encode characters in position 2-61: character maps to <undefined>

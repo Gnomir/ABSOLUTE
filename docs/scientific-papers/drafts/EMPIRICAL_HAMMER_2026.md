@@ -282,7 +282,7 @@ Every claim in this document can be verified by running:
 
 ```powershell
 # Set up environment
-$py = "C:\Users\mama\AppData\Local\Programs\Python\Python311\python.exe"
+$py = "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe"
 $env:PYTHONIOENCODING = "utf-8"
 
 # Run the solver stack tests (188 tests)

@@ -231,3 +231,101 @@ def test_max_sdf_bytes_is_50mb():
 
 def test_max_molecules_is_100k():
     assert _MAX_MOLECULES == 100_000
+
+
+# ── Live endpoint tests (2026-08-03) ───────────────────────────────────────────
+# Regression coverage for two bugs found by audit: /pharma/screen/sdf called
+# screen_smiles() with the wrong number of positional args (TypeError on every
+# real request), and /pharma/admet/sdf imported names that don't exist
+# (admet_prediction/AdmetRequest -- ImportError on every real request). Neither
+# was previously covered end-to-end -- only the pure parsing/formatting helpers
+# were tested, which is exactly why both bugs shipped unnoticed. These tests go
+# through the real FastAPI app (not direct function calls, not mocks of
+# screen_smiles/predict_admet_smiles) so a regression to either signature would
+# fail here again.
+
+@pytest.fixture(scope="module")
+def sdf_client():
+    from fastapi.testclient import TestClient
+    from api.middleware.license_checker import license_validator
+    from api.gateway import create_app
+    app = create_app()
+    original_enabled = license_validator.enabled
+    license_validator.enabled = False
+    try:
+        yield TestClient(app, headers={
+            "Origin": "http://localhost",
+            "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+        })
+    finally:
+        license_validator.enabled = original_enabled
+
+
+class TestScreenSdfEndpoint:
+    def test_screen_sdf_json_returns_200_not_typeerror(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/screen/sdf",
+            files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+            data={"target_protein": "EGFR", "top_hits": "10", "output_format": "json"},
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["molecules_processed"] == 2
+        assert len(body["results"]) == 2
+        assert body["results"][0]["smiles"] == "CC(=O)Oc1ccccc1C(=O)O"
+
+    def test_screen_sdf_csv_output(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/screen/sdf",
+            files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+            data={"output_format": "csv"},
+        )
+        assert r.status_code == 200, r.text
+        assert "smiles" in r.text.lower()
+
+    def test_screen_sdf_default_sdf_output(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/screen/sdf",
+            files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+        )
+        assert r.status_code == 200, r.text
+        assert "$$$$" in r.text
+
+    def test_screen_sdf_no_valid_molecules_returns_422(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/screen/sdf",
+            files={"file": ("empty.sdf", SDF_NO_SMILES, "chemical/x-mdl-sdfile")},
+        )
+        assert r.status_code == 422
+
+
+class TestAdmetSdfEndpoint:
+    def test_admet_sdf_json_returns_200_not_importerror(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/admet/sdf",
+            files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+            data={"output_format": "json"},
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["molecules_processed"] == 2
+        # Real ADMET fields must reach the SDF layer, not the fallback error path
+        assert body["results"][0]["admet_risk"] in ("PROMISING", "BORDERLINE", "POOR")
+
+    def test_admet_sdf_default_sdf_output(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/admet/sdf",
+            files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+        )
+        assert r.status_code == 200, r.text
+        assert "$$$$" in r.text
+        assert "AQOE_ADMET_Risk" in r.text
+
+    def test_admet_sdf_csv_output(self, sdf_client):
+        r = sdf_client.post(
+            "/api/v1/pharma/admet/sdf",
+            files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+            data={"output_format": "csv"},
+        )
+        assert r.status_code == 200, r.text
+        assert "aqoe_admet_risk" in r.text

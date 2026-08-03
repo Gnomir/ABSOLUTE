@@ -1,0 +1,71 @@
+====================================================================================================
+  A.B.S.O.L.U.T.E. тАФ SOLVER BENCHMARK
+  9 problems ├Ч 4 solvers
+====================================================================================================
+
+  random_qubo_20 (n=20)
+    OmegaSolver:    E=  -36.7428  P=1.000000       0.9ms
+    EnhancedALO:    E=  -36.7428  P=1.000000       3.0ms
+    NPHardSolver:   E=  -36.7428  P=1.000000       1.6ms
+    OmegaUltimate:  E=  -36.7428  P=1.000000       5.7ms  (best=OmegaSolver)
+    тЖТ Best: OmegaSolver
+
+  random_qubo_50 (n=50)
+    OmegaSolver:    E= -110.2248  P=1.000000       7.4ms
+    EnhancedALO:    E= -110.6547  P=1.000000      17.5ms
+    NPHardSolver:   E= -110.6547  P=1.000000      17.1ms
+    OmegaUltimate:  E= -110.6547  P=1.000000      62.2ms  (best=EnhancedALO)
+    тЖТ Best: EnhancedALO
+
+  random_qubo_100 (n=100)
+    OmegaSolver:    E= -329.6560  P=1.000000      50.2ms
+    EnhancedALO:    E= -329.6560  P=1.000000     122.8ms
+    NPHardSolver:   E= -329.6560  P=1.000000     119.5ms
+    OmegaUltimate:  E= -329.6560  P=1.000000     318.1ms  (best=OmegaSolver)
+    тЖТ Best: OmegaSolver
+
+  maxcut_20 (n=20)
+    OmegaSolver:    E=  -47.0000  P=1.000000       0.7ms
+    EnhancedALO:    E=  -48.0000  P=1.000000       1.2ms
+    NPHardSolver:   E=  -48.0000  P=1.000000       1.3ms
+    OmegaUltimate:  E=  -48.0000  P=1.000000       4.2ms  (best=EnhancedALO)
+    тЖТ Best: EnhancedALO
+
+  maxcut_50 (n=50)
+    OmegaSolver:    E= -247.0000  P=1.000000       8.3ms
+    EnhancedALO:    E= -255.0000  P=1.000000      10.7ms
+    NPHardSolver:   E= -255.0000  P=1.000000      11.1ms
+    OmegaUltimate:  E= -265.0000  P=1.000000      35.6ms  (best=EnhancedALO)
+    тЖТ Best: OmegaUltimate
+
+  maxcut_100 (n=100)
+    OmegaSolver:    E= -884.0000  P=1.000000      65.1ms
+    EnhancedALO:    E= -880.0000  P=1.000000      77.1ms
+    NPHardSolver:   E= -880.0000  P=1.000000      64.0ms
+    OmegaUltimate:  E= -884.0000  P=1.000000     241.1ms  (best=OmegaSolver)
+    тЖТ Best: OmegaSolver
+
+  mis_20 (n=20)
+    OmegaSolver:    E=   -7.0000  P=1.000000       0.6ms
+    EnhancedALO:    E=   -7.0000  P=1.000000       1.3ms
+    NPHardSolver:   E=   -7.0000  P=1.000000       1.4ms
+    OmegaUltimate:  E=   -7.0000  P=1.000000       4.8ms  (best=OmegaSolver)
+    тЖТ Best: OmegaSolver
+
+  mis_50 (n=50)
+    OmegaSolver:    E=   -9.0000  P=1.000000       3.9ms
+    EnhancedALO:    E=  -10.0000  P=1.000000       4.4ms
+    NPHardSolver:   E=  -10.0000  P=1.000000       4.8ms
+    OmegaUltimate:  E=  -11.0000  P=1.000000      17.4ms  (best=EnhancedALO)
+    тЖТ Best: OmegaUltimate
+
+  mis_100 (n=100)
+    OmegaSolver:    E=  -11.0000  P=1.000000      11.7ms
+    EnhancedALO:    E=  -11.0000  P=1.000000      18.4ms
+    NPHardSolver:   E=  -13.0000  P=1.000000      19.1ms
+    OmegaUltimate:  E=  -11.0000  P=1.000000      62.9ms  (best=OmegaSolver)
+    тЖТ Best: NPHardSolver
+
+==========================================================================================
+  Results saved to: d:\A.B.S.O.L.U.T.E\experiments\alo_calibration\results\benchmark_20260726_143231.json
+==========================================================================================

@@ -13,10 +13,13 @@ Usage:
            --csv=tests/load/results/run
 
 Scenarios:
-    PublicUser        — ROI + health + benchmark specs          (50% of load)
-    AuthenticatedUser — login + license + billing               (25%)
-    SDKUser           — SDK heartbeat + telemetry report        (20%)
-    AdminUser         — admin + metrics                         (5%)
+    PublicUser        — ROI + health + benchmark specs          (~38% of load)
+    AuthenticatedUser — login + license + billing               (~23%)
+    SDKUser           — SDK heartbeat + telemetry report        (~15%)
+    PharmaUser        — screen-smiles + vqe + pharma-chem lookup (~15%, added
+                         2026-08-03 — fresh-VITAEngine-per-call path, never
+                         previously load-tested; see class docstring)
+    AdminUser         — admin + metrics                         (~8%)
 
 Performance Targets (Sprint 7):
     Success rate   >99.9%
@@ -230,6 +233,80 @@ class SDKUser(HttpUser):
             catch_response=True,
         ) as r:
             if r.status_code not in (200, 403):
+                r.failure(f"HTTP {r.status_code}")
+
+
+# ── Pharma User — hits the no-shared-cache VITAEngine path ───────────────────
+#
+# engines/pharma_adapter.py::PharmaEngineAdapter.new_engine() deliberately
+# creates a fresh VITAEngine per call (no shared cache — cross-tenant
+# confidentiality, session 222), unlike chemistry's singleton+LRU(256). This
+# is the worst-case concurrency path in the whole API and had never been
+# load-tested before this file gained this class.
+
+PHARMA_SMILES = [
+    "CC(=O)OC1=CC=CC=C1C(=O)O",       # Aspirin
+    "CC(C)Cc1ccc(cc1)C(C)C(=O)O",     # Ibuprofen
+    "CC(=O)Nc1ccc(O)cc1",             # Paracetamol
+]
+
+PHARMA_VQE_MOLECULES = ["H2", "LiH", "H2O", "BeH2"]
+
+
+class PharmaUser(HttpUser):
+    """
+    Drug-discovery client hitting screen-smiles / vqe / pharma-chem lookup —
+    all three route through a fresh, uncached VITAEngine per request.
+    """
+    weight = 2
+    wait_time = between(2, 6)
+
+    def on_start(self):
+        self._headers = {"X-License-Key": TEST_LICENSE_KEY}
+
+    @task(6)
+    def screen_smiles(self):
+        with self.client.post(
+            f"{API}/pharma/screen-smiles",
+            json={
+                "compounds": PHARMA_SMILES,
+                "target_protein": "COX-2",
+                "top_hits": 10,
+            },
+            headers=self._headers,
+            name=f"{API}/pharma/screen-smiles",
+            catch_response=True,
+        ) as r:
+            if r.status_code != 200:
+                r.failure(f"HTTP {r.status_code}")
+
+    @task(2)
+    def vqe(self):
+        with self.client.post(
+            f"{API}/pharma/vqe",
+            json={
+                "molecule": random.choice(PHARMA_VQE_MOLECULES),
+                "basis_set": "sto-3g",
+                "max_iterations": 50,
+            },
+            headers=self._headers,
+            name=f"{API}/pharma/vqe",
+            timeout=30,
+            catch_response=True,
+        ) as r:
+            if r.status_code != 200:
+                r.failure(f"HTTP {r.status_code}")
+
+    @task(3)
+    def pharma_chem_lookup(self):
+        with self.client.post(
+            f"{API}/pharma-chem/lookup",
+            json={"molecule": random.choice(["Ibuprofen", "Aspirin", "Paracetamol"])},
+            headers=self._headers,
+            name=f"{API}/pharma-chem/lookup",
+            catch_response=True,
+        ) as r:
+            if r.status_code != 200:
                 r.failure(f"HTTP {r.status_code}")
 
 

@@ -1,0 +1,55 @@
+# A.B.S.O.L.U.T.E. — Root project configuration
+# SAST hard gates via Ruff + Bandit (TD-MIL remediation Task 14)
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+# Hard gate rules — CI blocks merge on ANY violation
+[tool.ruff.lint]
+select = [
+    # F: pyflakes — unused imports, unused variables, undefined names
+    "F",
+    # E/W: pycodestyle — PEP 8 style (errors + warnings)
+    "E",
+    "W",
+    # S: flake8-bandit — security checks (injection, hardcoded passwords, etc.)
+    "S",
+    # I: isort — import ordering
+    "I",
+]
+
+ignore = [
+    # S101: assert used in tests — acceptable
+    "S101",
+    # S311: random for crypto — only used in non-security contexts
+    "S311",
+    # S603: subprocess call — check is too noisy for this codebase
+    "S603",
+    # S607: starting a process with partial path — acceptable in dev
+    "S607",
+    # S104: hardcoded bind all interfaces — needed for dev server
+    "S104",
+    # S105/S106: hardcoded password — too many false positives in test fixtures
+    "S105",
+    "S106",
+    # E501: line too long — handled by formatter
+    "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests can use assert, unused imports, etc.
+"tests/**/*.py" = ["S", "F401", "F841"]
+"military/tests/**/*.py" = ["S", "F401", "F841"]
+# Docs/scripts are exempt from security checks
+"docs/**/*.py" = ["S"]
+"scripts/**/*.py" = ["S"]
+
+[tool.bandit]
+# Bandit targets — military/security and core modules get strict scanning
+targets = ["military/security", "military/utils", "core", "api"]
+exclude = ["tests", ".venv", "node_modules"]
+skips = [
+    "B101", # assert used in tests
+    "B311", # random for non-security
+]

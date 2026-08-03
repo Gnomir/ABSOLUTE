@@ -125,3 +125,7 @@ PATENT/Фото/**
 
 # Misc draft response files (Ukrainian working drafts)
 docs/scientific-papers/drafts/відповідь.md
+
+# Local AI-tool working directories (not project code)
+.mimocode/
+.codex/

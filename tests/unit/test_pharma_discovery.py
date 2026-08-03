@@ -2,6 +2,7 @@
 """Unit tests — Pharma Drug Discovery Pipeline"""
 import os, sys, math, pytest
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 os.environ["TEST_MODE"] = "true"
 
@@ -176,6 +177,96 @@ class TestRealLibraryMode:
                 user_id="nobody-has-uploaded-anything",
             )
         assert exc_info.value.status_code == 404
+
+
+class TestRealLibraryIdentityResolution:
+    """2026-08-03 fix: use_real_library's user_id resolution used to read
+    request.state.jwt_payload (never set anywhere), silently falling back to
+    the shared "anonymous"/X-License-Key bucket. Now uses the real, verified
+    JWT via resolve_account_id() -- these tests exercise the actual HTTP
+    endpoints (not run_discovery_pipeline() directly) so the identity layer
+    itself is covered, not just the pipeline logic around it."""
+
+    _JWT_USER = "discovery_test@example.com"
+
+    @staticmethod
+    async def _fake_jwt_user(request):
+        return {"user_id": TestRealLibraryIdentityResolution._JWT_USER,
+                "sub": TestRealLibraryIdentityResolution._JWT_USER}
+
+    @pytest.fixture(autouse=True)
+    async def _seed_real_library_for_jwt_user(self):
+        from api.db.database import AsyncSessionLocal
+        from sqlalchemy import text as sql_text
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM compound_library WHERE user_id = :uid"),
+                {"uid": self._JWT_USER})
+            for i in range(20):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      (:uid, 'jwt-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
+                """), {"uid": self._JWT_USER, "name": f"REAL_CPD_{i}", "mw": 300.0 + i})
+            await session.commit()
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            }, raise_server_exceptions=False)
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_screen_with_real_jwt_uses_real_user_library(self, client):
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=self._fake_jwt_user):
+            r = client.post("/api/v1/pharma/discovery/screen", json={
+                "target": "EGFR", "n_compounds": 100_000_000, "qubits": 512,
+                "certify": False, "system_id": "test-identity",
+                "use_real_library": True, "library_id": "jwt-lib",
+            })
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["data_source"] == "real_compound_library"
+        assert body["n_screened"] == 20  # this JWT user's real 20 rows, not a shared bucket
+
+    def test_screen_real_library_without_jwt_is_401_not_anonymous(self, client):
+        # No JWT patch active -- previously this silently fell through to
+        # X-License-Key/"anonymous" and (if that bucket had rows) could read
+        # another tenant's data. Now it must reject, not silently substitute.
+        r = client.post("/api/v1/pharma/discovery/screen", json={
+            "target": "EGFR", "n_compounds": 1000, "qubits": 512,
+            "certify": False, "system_id": "test-identity-401",
+            "use_real_library": True,
+        })
+        assert r.status_code == 401
+
+    def test_benchmark_with_real_jwt_uses_real_user_library(self, client):
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=self._fake_jwt_user):
+            r = client.post(
+                "/api/v1/pharma/discovery/benchmark"
+                "?use_real_library=true&library_id=jwt-lib")
+        assert r.status_code == 200, r.text
+        comparison = r.json()["real_library_comparison"]
+        assert comparison is not None
+        assert comparison["library_size"] == 20
+
+    def test_benchmark_real_library_without_jwt_is_401(self, client):
+        r = client.post("/api/v1/pharma/discovery/benchmark?use_real_library=true")
+        assert r.status_code == 401
 
 
 class TestEndpoints:

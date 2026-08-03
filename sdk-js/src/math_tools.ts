@@ -17,9 +17,11 @@ export interface PoincareRegimeResult {
     formula: string;
 }
 
+// Found live 2026-08-03: /api/v1/math/ricci/smooth never returns grid_size
+// or iterations at all. variance_reduction is also already a percentage
+// (e.g. 76.25), not a 0-1 fraction — the class docstring's `* 100` example
+// above would show 7625%.
 export interface RicciSmoothResult {
-    grid_size: number[];
-    iterations: number;
     convergence: boolean;
     initial_variance: number;
     final_variance: number;
@@ -33,12 +35,16 @@ export interface RicciCurvatureResult {
     interpretation: string;
 }
 
+// Found live 2026-08-03: /api/v1/math/riemann/gradient never echoes back
+// `theta` (an input param) — real response has `amplitude` and `formula`
+// instead.
 export interface RiemannGradientResult {
     epsilon: number;
-    theta: number;
     gradient: number;
     chart: string;
     continuity: string;
+    amplitude: number;
+    formula: string;
     full_gradient?: number;
 }
 

@@ -16,6 +16,7 @@ Covers:
 Author: Chief Architect (for Inventor Mironov Mykhailo Viktorovych)
 """
 
+import json
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from pydantic import ValidationError
@@ -881,6 +882,579 @@ class TestVerifyPhoneEndpoint:
                     await verify_phone(body=body, request=mock_request)
         assert exc.value.status_code == 400
         assert "No pending" in exc.value.detail
+
+    @pytest.mark.asyncio
+    async def test_success_persists_phone_and_email_column(self):
+        """C2 fix (2026-08-03): the UPDATE must filter on `email`, not the
+        nonexistent `user_id` column — and must persist the phone number
+        itself, not just phone_verified."""
+        from api.routes.auth import verify_phone, VerifyPhoneRequest
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(
+            return_value={"otp": "123456", "phone": "+380991234567"})
+        mock_cache.delete = MagicMock()
+
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock()
+        mock_session.commit = AsyncMock()
+        session_ctx = MagicMock()
+        session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        session_ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                with patch("api.db.database.AsyncSessionLocal", return_value=session_ctx):
+                    with patch("api.routes.auth._grant_free_trial_if_new_phone",
+                               AsyncMock(return_value=False)):
+                        body = VerifyPhoneRequest(code="123456")
+                        result = await verify_phone(body=body, request=mock_request)
+
+        assert result["phone_verified"] is True
+        params = mock_session.execute.call_args[0][1]
+        assert params["p"] == "+380991234567"
+        assert params["u"] == "user@test.com"
+        update_sql = mock_session.execute.call_args[0][0].text
+        assert "WHERE email = :u" in update_sql
+        assert "user_id" not in update_sql
+
+    @pytest.mark.asyncio
+    async def test_success_triggers_free_trial_grant(self):
+        from api.routes.auth import verify_phone, VerifyPhoneRequest
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(
+            return_value={"otp": "123456", "phone": "+380991234567"})
+        mock_cache.delete = MagicMock()
+
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock()
+        mock_session.commit = AsyncMock()
+        session_ctx = MagicMock()
+        session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        session_ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                with patch("api.db.database.AsyncSessionLocal", return_value=session_ctx):
+                    with patch("api.routes.auth._grant_free_trial_if_new_phone",
+                               AsyncMock(return_value=True)) as mock_grant:
+                        body = VerifyPhoneRequest(code="123456")
+                        result = await verify_phone(body=body, request=mock_request)
+
+        assert result["free_trial_credits_granted"] is True
+        mock_grant.assert_called_once_with("user@test.com", "+380991234567")
+
+
+class TestFreeTrialGrant:
+    """api/routes/auth.py::_grant_free_trial_if_new_phone — phone-based
+    dedup, not account-based (the actual anti-abuse mechanism)."""
+
+    @pytest.mark.asyncio
+    async def test_grants_credits_for_new_phone(self):
+        from api.routes.auth import _grant_free_trial_if_new_phone
+
+        mock_select_result = MagicMock()
+        mock_select_result.first = MagicMock(return_value=None)  # not seen before
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(return_value=mock_select_result)
+        mock_session.commit = AsyncMock()
+        ctx = MagicMock()
+        ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.utils.credit_manager.add_credits",
+                       AsyncMock(return_value=20)) as mock_add:
+                granted = await _grant_free_trial_if_new_phone(
+                    "new@example.com", "+380991234567")
+
+        assert granted is True
+        mock_add.assert_called_once()
+        assert mock_add.call_args[0][0] == "new@example.com"
+        assert mock_add.call_args[0][1] == 20
+
+    @pytest.mark.asyncio
+    async def test_no_grant_for_already_seen_phone(self):
+        """Same phone, different (new) account — no second free trial."""
+        from api.routes.auth import _grant_free_trial_if_new_phone
+
+        mock_select_result = MagicMock()
+        mock_select_result.first = MagicMock(return_value=(1,))  # phone already granted
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(return_value=mock_select_result)
+        ctx = MagicMock()
+        ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.utils.credit_manager.add_credits",
+                       AsyncMock()) as mock_add:
+                granted = await _grant_free_trial_if_new_phone(
+                    "second_account@example.com", "+380991234567")
+
+        assert granted is False
+        mock_add.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_concurrent_race_loses_gracefully(self):
+        """A losing INSERT (IntegrityError from the phone_normalized PK)
+        must be treated as 'already granted', not as an error."""
+        from api.routes.auth import _grant_free_trial_if_new_phone
+        from sqlalchemy.exc import IntegrityError
+
+        mock_select_result = MagicMock()
+        mock_select_result.first = MagicMock(return_value=None)
+        mock_session = AsyncMock()
+
+        async def execute_side_effect(stmt, params):
+            sql = str(stmt)
+            if "INSERT" in sql:
+                raise IntegrityError("insert", {}, Exception("dup"))
+            return mock_select_result
+
+        mock_session.execute = AsyncMock(side_effect=execute_side_effect)
+        ctx = MagicMock()
+        ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.utils.credit_manager.add_credits",
+                       AsyncMock()) as mock_add:
+                granted = await _grant_free_trial_if_new_phone(
+                    "racer@example.com", "+380991234567")
+
+        assert granted is False
+        mock_add.assert_not_called()
+
+    def test_normalize_phone_strips_formatting(self):
+        from api.routes.auth import _normalize_phone
+        assert _normalize_phone("+380 99 123-45-67") == _normalize_phone("380991234567")
+
+
+class TestTrainingConsentBonusOnce:
+    @pytest.mark.asyncio
+    async def test_second_enable_does_not_regrant(self):
+        """training_consent_bonus_claimed already TRUE -> rowcount=0 on the
+        conditional claim UPDATE -> add_credits must not be called again."""
+        from api.routes.auth import set_training_consent, TrainingConsentRequest
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        consent_update_result = MagicMock()
+        consent_update_result.rowcount = 1
+        claim_update_result = MagicMock()
+        claim_update_result.rowcount = 0  # already claimed before
+
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(
+            side_effect=[consent_update_result, claim_update_result])
+        mock_session.commit = AsyncMock()
+        ctx = MagicMock()
+        ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+                with patch("api.utils.credit_manager.add_credits",
+                           AsyncMock()) as mock_add:
+                    result = await set_training_consent(
+                        body=TrainingConsentRequest(enabled=True), request=mock_request)
+
+        assert result.bonus_credits_granted is False
+        mock_add.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_disabling_consent_never_grants_bonus(self):
+        from api.routes.auth import set_training_consent, TrainingConsentRequest
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        update_result = MagicMock()
+        update_result.rowcount = 1
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(return_value=update_result)
+        mock_session.commit = AsyncMock()
+        ctx = MagicMock()
+        ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+                with patch("api.utils.credit_manager.add_credits",
+                           AsyncMock()) as mock_add:
+                    result = await set_training_consent(
+                        body=TrainingConsentRequest(enabled=False), request=mock_request)
+
+        assert result.bonus_credits_granted is False
+        mock_add.assert_not_called()
+        # Only the main consent UPDATE ran — no bonus-claim UPDATE attempted.
+        assert mock_session.execute.call_count == 1
+
+
+# ── 2FA / TOTP ──────────────────────────────────────────────────────────────
+
+class TestTwoFactorVerifyRequestModel:
+    def test_six_digit_code_valid(self):
+        from api.routes.auth import TwoFactorVerifyRequest
+        m = TwoFactorVerifyRequest(code="123456")
+        assert m.code == "123456"
+
+    def test_backup_code_format_valid(self):
+        from api.routes.auth import TwoFactorVerifyRequest
+        m = TwoFactorVerifyRequest(code="AB12-34CD")
+        assert m.code == "AB12-34CD"
+
+    def test_too_short_raises(self):
+        from api.routes.auth import TwoFactorVerifyRequest
+        with pytest.raises(ValidationError):
+            TwoFactorVerifyRequest(code="12345")
+
+    def test_too_long_raises(self):
+        from api.routes.auth import TwoFactorVerifyRequest
+        with pytest.raises(ValidationError):
+            TwoFactorVerifyRequest(code="1234567890")
+
+
+def _fake_session_ctx(mock_session):
+    """Build an async-context-manager mock returning mock_session, matching
+    the AsyncSessionLocal() as session pattern used throughout auth.py."""
+    ctx = MagicMock()
+    ctx.__aenter__ = AsyncMock(return_value=mock_session)
+    ctx.__aexit__ = AsyncMock(return_value=False)
+    return ctx
+
+
+class TestSetup2FATotpEndpoint:
+    @pytest.mark.asyncio
+    async def test_requires_auth(self):
+        from api.routes.auth import setup_2fa_totp
+        from fastapi import HTTPException
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with pytest.raises(HTTPException) as exc:
+                await setup_2fa_totp(request=mock_request)
+        assert exc.value.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_returns_secret_qr_and_ten_backup_codes(self):
+        import re
+        import pyotp
+        from api.routes.auth import setup_2fa_totp
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.set = MagicMock(return_value=True)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                result = await setup_2fa_totp(request=mock_request)
+
+        # Secret must be a valid base32 TOTP secret — pyotp must accept it.
+        pyotp.TOTP(result.secret).now()
+        assert result.qr_code_url.startswith("data:image/png;base64,")
+        assert len(result.backup_codes) == 10
+        for code in result.backup_codes:
+            assert re.match(r"^[0-9A-F]{4}-[0-9A-F]{4}$", code)
+        assert len(set(result.backup_codes)) == 10  # all unique
+        # Pending secret was cached, not yet persisted to Postgres.
+        mock_cache.set.assert_called_once()
+        cache_key = mock_cache.set.call_args[0][0]
+        assert cache_key == "totp_pending:user@test.com"
+
+
+class TestVerify2FAEndpoint:
+    @pytest.mark.asyncio
+    async def test_confirms_pending_setup_with_real_totp_code(self):
+        import pyotp
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest
+
+        secret = pyotp.random_base32()
+        real_code = pyotp.TOTP(secret).now()
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(
+            return_value={"secret": secret, "backup_codes_hash": ["h1", "h2"]})
+        mock_cache.delete = MagicMock()
+
+        mock_update_result = MagicMock()
+        mock_update_result.rowcount = 1
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(return_value=mock_update_result)
+        mock_session.commit = AsyncMock()
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                with patch("api.db.database.AsyncSessionLocal",
+                           return_value=_fake_session_ctx(mock_session)):
+                    body = TwoFactorVerifyRequest(code=real_code)
+                    result = await verify_2fa(body=body, request=mock_request)
+
+        assert result.success is True
+        assert result.enabled is True
+        mock_session.commit.assert_called_once()
+        mock_cache.delete.assert_called_once_with("totp_pending:user@test.com")
+        # UPDATE persisted the real secret and enabled flag.
+        params = mock_session.execute.call_args[0][1]
+        assert params["s"] == secret
+        assert params["u"] == "user@test.com"
+
+    @pytest.mark.asyncio
+    async def test_no_matching_user_row_raises_404(self):
+        """
+        Live-verification finding (2026-08-03): register_user() can leave a
+        user existing only in JWTAuthManager's in-memory cache without a
+        mirrored row wherever AsyncSessionLocal points (e.g. the SQLite dev
+        fallback used when PostgreSQL isn't configured). The UPDATE then
+        silently matches 0 rows — this must fail loudly, not report success.
+        """
+        import pyotp
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest
+        from fastapi import HTTPException
+
+        secret = pyotp.random_base32()
+        real_code = pyotp.TOTP(secret).now()
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "ghost@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(
+            return_value={"secret": secret, "backup_codes_hash": []})
+
+        mock_update_result = MagicMock()
+        mock_update_result.rowcount = 0
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(return_value=mock_update_result)
+        mock_session.commit = AsyncMock()
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                with patch("api.db.database.AsyncSessionLocal",
+                           return_value=_fake_session_ctx(mock_session)):
+                    body = TwoFactorVerifyRequest(code=real_code)
+                    with pytest.raises(HTTPException) as exc:
+                        await verify_2fa(body=body, request=mock_request)
+        assert exc.value.status_code == 404
+        mock_session.commit.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_wrong_code_during_setup_raises_400(self):
+        import pyotp
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest
+        from fastapi import HTTPException
+
+        secret = pyotp.random_base32()
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(
+            return_value={"secret": secret, "backup_codes_hash": []})
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                body = TwoFactorVerifyRequest(code="000000")
+                with pytest.raises(HTTPException) as exc:
+                    await verify_2fa(body=body, request=mock_request)
+        assert exc.value.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_not_enabled_raises_400(self):
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest
+        from fastapi import HTTPException
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(return_value=None)  # no pending setup
+
+        mock_session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.first = MagicMock(return_value=None)  # no row / not enabled
+        mock_session.execute = AsyncMock(return_value=mock_result)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                with patch("api.db.database.AsyncSessionLocal",
+                           return_value=_fake_session_ctx(mock_session)):
+                    body = TwoFactorVerifyRequest(code="123456")
+                    with pytest.raises(HTTPException) as exc:
+                        await verify_2fa(body=body, request=mock_request)
+        assert exc.value.status_code == 400
+        assert "not enabled" in exc.value.detail.lower()
+
+    @pytest.mark.asyncio
+    async def test_live_totp_code_accepted_when_already_enabled(self):
+        import pyotp
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest
+
+        secret = pyotp.random_base32()
+        real_code = pyotp.TOTP(secret).now()
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(return_value=None)
+
+        mock_session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.first = MagicMock(return_value=(secret, []))
+        mock_session.execute = AsyncMock(return_value=mock_result)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                with patch("api.db.database.AsyncSessionLocal",
+                           return_value=_fake_session_ctx(mock_session)):
+                    body = TwoFactorVerifyRequest(code=real_code)
+                    result = await verify_2fa(body=body, request=mock_request)
+        assert result.success is True
+        assert result.message == "Code verified."
+
+    @pytest.mark.asyncio
+    async def test_backup_code_is_single_use(self):
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest
+        from fastapi import HTTPException
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_cache = MagicMock()
+        mock_cache.get = MagicMock(return_value=None)
+
+        auth = _get_real_auth_for_hashing()
+        backup_code = "AB12-34CD"
+        hashed = auth.hash_password(backup_code)
+
+        # First attempt: SELECT returns a fake secret (wrong, live code won't
+        # match) + one backup-code hash; verify_2fa falls back to the backup
+        # code, matches it, and issues an UPDATE removing it.
+        import pyotp
+        wrong_secret = pyotp.random_base32()
+        select_result = MagicMock()
+        select_result.first = MagicMock(return_value=(wrong_secret, [hashed]))
+
+        mock_session_1 = AsyncMock()
+        mock_session_1.execute = AsyncMock(return_value=select_result)
+        mock_session_1.commit = AsyncMock()
+
+        mock_update_session = AsyncMock()
+        mock_update_session.execute = AsyncMock()
+        mock_update_session.commit = AsyncMock()
+
+        session_ctxs = [_fake_session_ctx(mock_session_1), _fake_session_ctx(mock_update_session)]
+
+        with patch("api.routes.auth._get_auth", return_value=auth):
+            with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                       side_effect=fake_get_current_user):
+                with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                    with patch("api.db.database.AsyncSessionLocal",
+                               side_effect=session_ctxs):
+                        body = TwoFactorVerifyRequest(code=backup_code)
+                        result = await verify_2fa(body=body, request=mock_request)
+
+        assert result.success is True
+        assert "Backup code" in result.message
+        # The UPDATE removed the used code from the persisted list (bound
+        # as a native list via a typed JSON bindparam, not a JSON string —
+        # see api/routes/auth.py's bindparam("b", type_=JSON) usage).
+        update_params = mock_update_session.execute.call_args[0][1]
+        assert update_params["b"] == []
+
+        # Second attempt against the now-empty list: no match -> 400.
+        select_result_2 = MagicMock()
+        select_result_2.first = MagicMock(return_value=(wrong_secret, []))
+        mock_session_2 = AsyncMock()
+        mock_session_2.execute = AsyncMock(return_value=select_result_2)
+
+        with patch("api.routes.auth._get_auth", return_value=auth):
+            with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                       side_effect=fake_get_current_user):
+                with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                    with patch("api.db.database.AsyncSessionLocal",
+                               return_value=_fake_session_ctx(mock_session_2)):
+                        body = TwoFactorVerifyRequest(code=backup_code)
+                        with pytest.raises(HTTPException) as exc:
+                            await verify_2fa(body=body, request=mock_request)
+        assert exc.value.status_code == 400
+
+
+def _real_hash_password(password: str) -> str:
+    import hashlib
+    import bcrypt
+    sha3_hash = hashlib.sha3_512(password.encode("utf-8")).hexdigest()[:72]
+    return bcrypt.hashpw(sha3_hash.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("utf-8")
+
+
+def _real_verify_password(password: str, hashed: str) -> bool:
+    import hashlib
+    import bcrypt
+    sha3_hash = hashlib.sha3_512(password.encode("utf-8")).hexdigest()[:72]
+    return bcrypt.checkpw(sha3_hash.encode("utf-8"), hashed.encode("utf-8"))
+
+
+def _get_real_auth_for_hashing():
+    """Mock exposing real hash_password/verify_password (mirrors
+    JWTAuthManager's SHA3-512+bcrypt scheme, api/middleware/jwt_auth.py:313-371)
+    without constructing a full JWTAuthManager — avoids live Redis/Postgres
+    side effects from its __init__."""
+    auth = MagicMock()
+    auth.hash_password = MagicMock(side_effect=_real_hash_password)
+    auth.verify_password = MagicMock(side_effect=_real_verify_password)
+    return auth
 
 
 # ── GDPR: Delete Account ──────────────────────────────────────────────────────

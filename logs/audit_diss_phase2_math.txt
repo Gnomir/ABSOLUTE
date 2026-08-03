@@ -1,0 +1,24 @@
+=== 1) log2(P_fail) slope check (eps=0.3, M=1) ===
+    N   code(regime)       manifold    exact(mpmath)  diss 2+2lg|e|-N
+   60         -31.47                          -61.47           -61.47
+   80         -41.47                          -81.47           -81.47
+  100         -51.47                         -101.47          -101.47
+  120         -61.47                         -121.47          -121.47
+  200        -101.47                         -201.47          -201.47
+  400        -201.47                         -401.47          -401.47
+  800        -401.47                         -801.47          -801.47
+
+=== manifold.missing_pi_log2_pfail (auto-eps) vs exact for same eps path ===
+N=  60 eps=-0.032626 manifold=      -67.88 exact=      -67.88
+N= 100 eps=-0.500000 manifold=     -100.00 exact=     -100.00
+N= 200 eps=+0.000000 manifold=     -200.00 exact=        -inf
+N= 400 eps=+0.000000 manifold=     -400.00 exact=        -inf
+
+=== 2) theta forms: pi/(4*floor(sqrt(N))) vs arcsin(1/sqrt(N)) ===
+         N     pi/(4*fsq)         arcsin    ratio
+         4   3.926991e-01   5.235988e-01   0.7500
+        16   1.963495e-01   2.526803e-01   0.7771
+       100   7.853982e-02   1.001674e-01   0.7841
+      1024   2.454369e-02   3.125509e-02   0.7853
+   1000000   7.853982e-04   1.000000e-03   0.7854
+ratio -> pi/4 = 0.7854 (NOT equivalent; proportional only)

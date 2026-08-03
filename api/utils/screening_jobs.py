@@ -1,0 +1,263 @@
+"""
+Async job queue for large compound-library screens.
+
+Root-cause fix for the documented, physically-unreachable enterprise-tier
+screening ceiling: POST /pharma/screen takes compounds inline in the JSON
+body, and MAX_PAYLOAD_SIZE=10MB (api/gateway.py) caps that around
+100-150K compounds regardless of tier. /pharma/library/screen already
+sidesteps this structurally (compounds live in compound_library, not the
+request body) but capped itself at LIMIT 5000 rows for no real reason.
+
+Screening itself is fast vectorized NumPy (~15ms even at ~1M rows per the
+existing code comments) — the bottleneck was payload size and an arbitrary
+cap, not compute time. So this is deliberately NOT a real task-queue/worker
+system (no Celery/RQ, no new Docker service): FastAPI BackgroundTasks
+running the same fast vectorized path is proportionate. See
+docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md §14.4 for the design
+rationale.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from typing import Any, Optional
+
+import numpy as np
+from sqlalchemy import text
+
+from api.db.database import AsyncSessionLocal
+
+logger = logging.getLogger(__name__)
+
+# Matches the enterprise-tier compound ceiling (1M qubits / 5 qubits-per-compound).
+_MAX_SCREEN_LIBRARY_ROWS = 1_000_000
+
+
+def _isoformat(dt) -> Optional[str]:
+    return dt.isoformat() if dt else None
+
+
+# ─── Core screening logic (shared by sync endpoint + async job) ────────────
+
+async def execute_library_screen(account_id: str, payload: Any) -> dict:
+    """Vectorized Lipinski/binding-energy screen against compound_library.
+
+    Single source of truth for both the synchronous /pharma/library/screen
+    endpoint and run_screen_job() below — identical behavior either way.
+    `payload` is a pharma_library.ScreenLibraryRequest, duck-typed here to
+    avoid a circular import between this module and pharma_library.py.
+
+    Raises ValueError (not HTTPException — this also runs with no request
+    context inside a background task) if no compounds match.
+    """
+    t0 = time.perf_counter()
+
+    conditions = ["user_id = :user_id"]
+    params: dict = {"user_id": account_id, "row_limit": _MAX_SCREEN_LIBRARY_ROWS}
+    if payload.library_id:
+        conditions.append("library_id = :library_id")
+        params["library_id"] = payload.library_id
+    if payload.lipinski_only:
+        conditions.append("lipinski_pass = TRUE")
+
+    async with AsyncSessionLocal() as session:
+        rows = await session.execute(text(f"""
+            SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, lipinski_pass
+            FROM compound_library
+            WHERE {" AND ".join(conditions)}
+            LIMIT :row_limit
+        """), params)
+        compounds = [dict(r._mapping) for r in rows]
+
+    if not compounds:
+        raise ValueError("No compounds found for this library")
+
+    from api.routes._engine_shared import _amplitude
+    prob, x, y, engine = _amplitude(payload.qubits)
+
+    # Extract to NumPy arrays (Structure of Arrays - SoA) — same vectorized
+    # path as the sync endpoint (10-300x faster than a per-compound loop).
+    mw_array = np.array([(c.get("mw") or 300) for c in compounds], dtype=np.float32)
+    logp_array = np.array([(c.get("logp") or 2.5) for c in compounds], dtype=np.float32)
+    hbd_array = np.array([(c.get("hbd") or 0) for c in compounds], dtype=np.float32)
+    hba_array = np.array([(c.get("hba") or 0) for c in compounds], dtype=np.float32)
+    id_array = [c["id"] for c in compounds]
+    name_array = [c["name"] for c in compounds]
+    smiles_array = [c.get("smiles") for c in compounds]
+    lipinski_array = [bool(c.get("lipinski_pass")) for c in compounds]
+
+    lipinski_mask = (
+        (mw_array <= payload.max_mw) &
+        (logp_array <= payload.max_logp) &
+        (hbd_array <= payload.max_hbd) &
+        (hba_array <= payload.max_hba)
+    )
+    filtered_indices = np.where(lipinski_mask)[0]
+
+    if len(filtered_indices) == 0:
+        return {
+            "status": "ok",
+            "quantum_engine": engine,
+            "qubits_used": payload.qubits,
+            "library_size": len(compounds),
+            "after_lipinski_filter": 0,
+            "hits": [],
+            "best_binding_energy": 0.0,
+            "hit_rate_pct": 0.0,
+            "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
+        }
+
+    mw_filtered = mw_array[filtered_indices]
+    logp_filtered = logp_array[filtered_indices]
+
+    mw_scores = 1.0 - np.minimum(1.0, mw_filtered / 600.0)
+    logp_scores = 1.0 - np.abs(logp_filtered - 2.5) / 5.0
+    scores = prob * 0.4 + mw_scores * 0.3 + logp_scores * 0.3
+    binding_energies = -5.0 - scores * 8.0
+
+    hit_mask = binding_energies <= payload.binding_threshold_kcal
+    hit_indices = np.where(hit_mask)[0]
+
+    hits = []
+    for idx in hit_indices:
+        orig_idx = filtered_indices[idx]
+        hits.append({
+            "id": name_array[orig_idx],
+            "compound_id": id_array[orig_idx],
+            "smiles": smiles_array[orig_idx],
+            "binding_energy_kcal_mol": round(float(binding_energies[idx]), 3),
+            "drug_likeness_score": round(float(scores[idx]), 4),
+            "lipinski_compliant": lipinski_array[orig_idx],
+            "mw": float(mw_array[orig_idx]),
+            "logp": float(logp_array[orig_idx]),
+        })
+
+    hits.sort(key=lambda h: h["binding_energy_kcal_mol"])
+    best = hits[0]["binding_energy_kcal_mol"] if hits else 0.0
+
+    return {
+        "status": "ok",
+        "quantum_engine": engine,
+        "qubits_used": payload.qubits,
+        "library_size": len(compounds),
+        "after_lipinski_filter": int(np.sum(lipinski_mask)),
+        "hits": hits[:50],
+        "best_binding_energy": best,
+        "hit_rate_pct": round(len(hits) / max(1, len(compounds)) * 100, 1),
+        "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
+    }
+
+
+# ─── Job CRUD ────────────────────────────────────────────────────────────
+
+async def create_job(account_id: str, payload: Any, callback_url: Optional[str]) -> str:
+    job_id = str(uuid.uuid4())
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("""
+            INSERT INTO screening_jobs (id, account_id, status, request_params, callback_url)
+            VALUES (:id, :account_id, 'queued', :params, :callback_url)
+        """), {
+            "id": job_id,
+            "account_id": account_id,
+            "params": json.dumps(payload.model_dump()),
+            "callback_url": callback_url,
+        })
+        await session.commit()
+    return job_id
+
+
+async def get_job(job_id: str) -> Optional[dict]:
+    async with AsyncSessionLocal() as session:
+        row = await session.execute(text("""
+            SELECT id, account_id, status, request_params, result, error,
+                   callback_url, created_at, started_at, completed_at
+            FROM screening_jobs WHERE id = :id
+        """), {"id": job_id})
+        rec = row.fetchone()
+    if not rec:
+        return None
+
+    m = rec._mapping
+    return {
+        "job_id": m["id"],
+        "account_id": m["account_id"],
+        "status": m["status"],
+        "request_params": json.loads(m["request_params"]) if m["request_params"] else None,
+        "result": json.loads(m["result"]) if m["result"] else None,
+        "error": m["error"],
+        "callback_url": m["callback_url"],
+        "created_at": _isoformat(m["created_at"]),
+        "started_at": _isoformat(m["started_at"]),
+        "completed_at": _isoformat(m["completed_at"]),
+    }
+
+
+async def mark_running(job_id: str) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("""
+            UPDATE screening_jobs SET status = 'running', started_at = NOW()
+            WHERE id = :id
+        """), {"id": job_id})
+        await session.commit()
+
+
+async def mark_completed(job_id: str, result: dict) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("""
+            UPDATE screening_jobs
+            SET status = 'completed', result = :result, completed_at = NOW()
+            WHERE id = :id
+        """), {"id": job_id, "result": json.dumps(result)})
+        await session.commit()
+
+
+async def mark_failed(job_id: str, error: str) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("""
+            UPDATE screening_jobs
+            SET status = 'failed', error = :error, completed_at = NOW()
+            WHERE id = :id
+        """), {"id": job_id, "error": error[:2000]})
+        await session.commit()
+
+
+# ─── Background execution ────────────────────────────────────────────────
+
+async def run_screen_job(job_id: str, account_id: str, payload: Any) -> None:
+    """Runs as a FastAPI BackgroundTasks callback, after the 202 response
+    was already sent. Never raises — failures are recorded on the job row,
+    not propagated (there is no request to propagate them to)."""
+    await mark_running(job_id)
+
+    status = "failed"
+    result: Optional[dict] = None
+    try:
+        result = await execute_library_screen(account_id, payload)
+        await mark_completed(job_id, result)
+        status = "completed"
+    except Exception as exc:
+        logger.error("Screening job %s failed: %s", job_id, exc)
+        await mark_failed(job_id, str(exc))
+
+    job = await get_job(job_id)
+    callback_url = job.get("callback_url") if job else None
+    if not callback_url:
+        return
+
+    try:
+        from api.utils.webhook_queue import WebhookQueue
+        WebhookQueue().enqueue(
+            event_type="pharma.screen.completed",
+            key_id=account_id,
+            payload={
+                "job_id": job_id,
+                "status": status,
+                "hit_rate_pct": (result or {}).get("hit_rate_pct"),
+                "library_size": (result or {}).get("library_size"),
+            },
+            webhook_url=callback_url,
+        )
+    except Exception as exc:
+        logger.error("Webhook enqueue failed for job %s: %s", job_id, exc)

@@ -2,7 +2,8 @@
 Pharma Module — A.B.S.O.L.U.T.E. Drug Discovery & Molecular Simulation
 
 Endpoints:
-  POST /pharma/screen      — Virtual drug screening (compound library)
+  POST /pharma/screen              — Virtual drug screening (compound library)
+  POST /pharma/screen/selectivity  — Multi-target selectivity comparison (2026-08-03)
   POST /pharma/fold        — Protein folding (enhanced, VITAEngine)
   POST /pharma/vqe         — Variational Quantum Eigensolver (electronic structure)
   POST /pharma/admet       — ADMET property prediction
@@ -24,9 +25,12 @@ Classification: ULTRA-SECRET
 """
 
 import csv
+import hashlib
 import io
 import math
+import random
 import time
+import uuid
 import logging
 from typing import List, Dict, Optional, Tuple
 
@@ -36,6 +40,9 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
+from api.db.database import AsyncSessionLocal
+from api.db.models import ModuleResult
+from api.utils.org_manager import resolve_account_id
 from api.utils.regulatory import (
     build_metadata as _reg_meta,
     RESEARCH_HEADERS as _RES_HEADERS,
@@ -222,6 +229,57 @@ def _selectivity_index(mw: float, logp: float, hbd: int, rotb: int) -> float:
     ddg = max(0.15, min(4.5, ddg))
     si = math.pow(10.0, ddg / _RT_LN10)
     return round(si, 1)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Multi-target selectivity (2026-08-03)
+# ─────────────────────────────────────────────────────────────────────────────
+# Found while planning this feature: ScreenRequest.target_protein was pure
+# inert metadata — the binding-energy formula in virtual_screening() never
+# read it, so the same compound scored against two different named targets
+# always produced bit-identical numbers. _target_profile() below fixes
+# that: a deterministic, reproducible per-target parameter set, in the
+# same spirit as the rest of this platform's analytical/mathematical-proxy
+# architecture (CLAUDE.md: "pure mathematics... no quantum hardware, no
+# simulators") — NOT real docking-site/crystallographic data. Kept
+# entirely separate from virtual_screening()'s existing formula so
+# /pharma/screen's behavior and tests are unaffected.
+
+def _target_profile(target_protein: str) -> Dict[str, float]:
+    """Deterministic binding-site profile derived from a stable SHA-256
+    hash of the target identifier. Same target string always yields the
+    same profile (reproducible, not random per-call) — different targets
+    yield different profiles, so selectivity comparisons are now real.
+    """
+    key = (target_protein or "unknown").strip().lower()
+    seed = int(hashlib.sha256(key.encode()).hexdigest()[:16], 16)
+    rng = random.Random(seed)
+    return {
+        "optimal_mw":            rng.uniform(250.0, 450.0),
+        "optimal_logp":          rng.uniform(1.0, 4.0),
+        "hbd_sensitivity":       rng.uniform(0.5, 1.5),
+        "flexibility_tolerance": rng.uniform(0.5, 1.5),
+    }
+
+
+def _target_specific_binding_energy(
+    mw_array: np.ndarray, logp_array: np.ndarray,
+    hbd_array: np.ndarray, rotb_array: np.ndarray,
+    amp: float, profile: Dict[str, float],
+) -> np.ndarray:
+    """Same general shape as virtual_screening()'s binding-energy formula,
+    but peaked around the target's own optimal_mw/optimal_logp (from
+    _target_profile) instead of fixed constants — genuinely differs
+    per target, unlike the plain target_protein label."""
+    mw_factor = np.maximum(0.0, 1.0 - np.abs(mw_array - profile["optimal_mw"]) / 400.0)
+    logp_factor = np.maximum(0.0, 1.0 - np.abs(logp_array - profile["optimal_logp"]) / 5.0)
+    hbd_penalty = np.minimum(hbd_array * 0.05 * profile["hbd_sensitivity"], 0.3)
+    flexibility_penalty = np.minimum(rotb_array * 0.05 * profile["flexibility_tolerance"], 0.3)
+    return -(
+        amp * 12.0 * mw_factor * logp_factor
+        * (1.0 - hbd_penalty)
+        * (1.0 - flexibility_penalty)
+    )
 
 
 def _oral_bioavailability_class(mw: float, logp: float, hbd: int,
@@ -421,6 +479,46 @@ class ScreenResponse(BaseModel):
     regulatory: Optional[Dict] = None
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Run history (2026-08-03) — closes the audit finding that a client who ran
+# a real screen had no way to look it back up: compute_history.py already
+# listed "pharma" as a supported module, but nothing in this file ever
+# wrote to it. Same best-effort pattern as pharma_chem.py::_persist().
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def _history_account_id(request: Request) -> Optional[str]:
+    """None (skip recording) rather than raising — /pharma/screen must stay
+    usable by pure API-key/SDK callers with no JWT session at all."""
+    try:
+        return await resolve_account_id(request)
+    except HTTPException:
+        return None
+
+
+async def _persist_pharma_history(
+    request: Request, operation: str, label: str, params: Dict, result: Dict,
+    amplitude: Optional[float], engine: Optional[str],
+    qubits: Optional[int], compute_ms: Optional[float],
+) -> None:
+    """Save a lightweight summary to module_results (best-effort, no raise).
+    `result` should already be a small summary, not raw hit lists — this
+    is a history entry, not a data export."""
+    account_id = await _history_account_id(request)
+    if not account_id:
+        return
+    try:
+        async with AsyncSessionLocal() as session:
+            session.add(ModuleResult(
+                id=uuid.uuid4(), user_id=account_id, module="pharma",
+                operation=operation, label=label, params=params,
+                result=result, amplitude=amplitude, engine=engine,
+                qubits=qubits, compute_ms=compute_ms, verified=False,
+            ))
+            await session.commit()
+    except Exception as exc:
+        logger.debug(f"pharma history persist skipped: {exc}")
+
+
 @router.post("/pharma/screen", response_model=ScreenResponse)
 async def virtual_screening(request: Request, response: Response, body: ScreenRequest):
     """
@@ -495,6 +593,12 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     # Expected speedup: 4000× for N=1M compounds (60s → 15ms)
     # ========================================
     if n == 0:
+        await _persist_pharma_history(
+            request, operation="screen", label=body.target_protein,
+            params={"compounds": 0, "binding_threshold_kcal": body.binding_threshold_kcal},
+            result={"compounds_screened": 0, "hit_rate_pct": 0.0},
+            amplitude=prob, engine=eng, qubits=0,
+            compute_ms=round(elapsed_ms, 3))
         return ScreenResponse(
             status="success",
             quantum_engine=eng,
@@ -658,6 +762,14 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         "source": "core.entanglement_necessity_oracle (Paper #19, Grover archetype)",
     }
 
+    await _persist_pharma_history(
+        request, operation="screen", label=body.target_protein,
+        params={"compounds": n, "binding_threshold_kcal": body.binding_threshold_kcal},
+        result={"compounds_screened": n, "hit_rate_pct": hit_rate,
+                "best_binding_energy": best_e, "potent_hits_count": potent_count},
+        amplitude=amp, engine=eng, qubits=qubits,
+        compute_ms=round(elapsed_ms, 3))
+
     return ScreenResponse(
         status="success",
         quantum_engine=eng,
@@ -679,6 +791,125 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             best_e, "best_binding_energy_kcal_mol"),
         entanglement_analysis=entanglement_analysis,
         regulatory=_reg_meta("pharma_screen"),
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# POST /pharma/screen/selectivity  — Multi-target selectivity comparison
+# ─────────────────────────────────────────────────────────────────────────────
+
+class SelectivityScreenRequest(BaseModel):
+    compounds: List[Compound] = Field(..., min_length=1, max_length=10_000)
+    targets: List[str] = Field(
+        ..., min_length=2, max_length=10,
+        description="≥2 target protein names/PDB IDs to compare selectivity across"
+    )
+    binding_threshold_kcal: float = Field(
+        -7.0, description="Min binding energy (kcal/mol) for a target to count as a hit")
+
+
+class SelectivityScreenResponse(BaseModel):
+    status: str
+    quantum_engine: str
+    targets: List[str]
+    compounds_screened: int
+    results: List[Dict]
+    computation_time_ms: float
+    regulatory: Optional[Dict] = None
+
+
+@router.post("/pharma/screen/selectivity", response_model=SelectivityScreenResponse)
+async def selectivity_screening(request: Request, response: Response,
+                                 body: SelectivityScreenRequest):
+    """
+    Multi-target selectivity comparison — screens the same compound set
+    against several targets and reports which target each compound is
+    most selective for.
+
+    Deterministic target differentiation via _target_profile() — a
+    reproducible mathematical proxy, not real docking/PDB data (see that
+    function's docstring). Deliberately thin: reuses Compound/_amplitude/
+    _ic50_from_dg/_pic50_from_dg from /pharma/screen and does not
+    duplicate its PAINS/anomaly/pareto/toxicity layers — call
+    /pharma/screen directly for those, on a single target.
+    """
+    for k, v in _RES_HEADERS.items():
+        response.headers[k] = v
+
+    t0 = time.perf_counter()
+    n = len(body.compounds)
+    targets = list(dict.fromkeys(body.targets))  # de-dup, preserve order
+    if len(targets) < 2:
+        raise HTTPException(422, "Provide at least 2 distinct targets to compare selectivity")
+
+    qubits = min(n * len(targets) * 5, 1_000_000_000_000_000_000)
+    _check_domain_license(request, qubits)
+    prob, x, y, eng = _amplitude(qubits)
+    amp = _dom(x, y)
+
+    mw_array = np.array([c.molecular_weight for c in body.compounds], dtype=np.float32)
+    logp_array = np.array([c.logp for c in body.compounds], dtype=np.float32)
+    hbd_array = np.array([c.hbd for c in body.compounds], dtype=np.float32)
+    rotb_array = np.array([c.rotatable_bonds for c in body.compounds], dtype=np.float32)
+    id_array = [c.id for c in body.compounds]
+
+    per_target_energies: Dict[str, np.ndarray] = {}
+    for target in targets:
+        profile = _target_profile(target)
+        per_target_energies[target] = _target_specific_binding_energy(
+            mw_array, logp_array, hbd_array, rotb_array, amp, profile)
+
+    results = []
+    for i, cid in enumerate(id_array):
+        energies = {t: float(per_target_energies[t][i]) for t in targets}
+        ranked = sorted(energies.items(), key=lambda kv: kv[1])  # most negative = best
+        best_target, best_e = ranked[0]
+        second_e = ranked[1][1]
+        ddg = max(0.0, second_e - best_e)  # positive = clearly best_target-preferring
+        selectivity_index = round(math.pow(10.0, ddg / _RT_LN10), 1)
+        if selectivity_index > 100:
+            sel_class = "highly_selective"
+        elif selectivity_index >= 10:
+            sel_class = "selective"
+        else:
+            sel_class = "non_selective"
+
+        results.append({
+            "id": cid,
+            "per_target": {
+                t: {
+                    "binding_energy_kcal_mol": round(e, 3),
+                    "ic50_nm": round(_ic50_from_dg(e), 3),
+                    "pic50": _pic50_from_dg(e),
+                    "is_hit": e <= body.binding_threshold_kcal,
+                }
+                for t, e in energies.items()
+            },
+            "most_selective_for": best_target,
+            "selectivity_index": selectivity_index,
+            "selectivity_class": sel_class,
+        })
+
+    results.sort(key=lambda r: r["selectivity_index"], reverse=True)
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+
+    top3 = [{"id": r["id"], "most_selective_for": r["most_selective_for"],
+             "selectivity_index": r["selectivity_index"]} for r in results[:3]]
+    await _persist_pharma_history(
+        request, operation="screen_selectivity", label=", ".join(targets),
+        params={"compounds": n, "targets": targets},
+        result={"targets": targets, "compounds_screened": n, "top_results": top3},
+        amplitude=amp, engine=eng, qubits=qubits,
+        compute_ms=round(elapsed_ms, 3))
+
+    return SelectivityScreenResponse(
+        status="success",
+        quantum_engine=eng,
+        targets=targets,
+        compounds_screened=n,
+        results=results[:500],
+        computation_time_ms=round(elapsed_ms, 3),
+        regulatory=_reg_meta("pharma_screen_selectivity"),
     )
 
 
@@ -940,6 +1171,14 @@ class VQEResponse(BaseModel):
     entanglement_analysis: Optional[Dict] = None
     gradient_descent_trace: Optional[Dict] = None
     regulatory: Optional[Dict] = None
+    # 2026-08-03 disclosure fix (audit finding): reference_energy_hartree used
+    # to silently fall back to an unreferenced linear formula (-electrons
+    # Hartree) for any molecule outside the 8-entry _REFERENCE_ENERGIES table,
+    # with no way for a caller to tell tabulated STO-3G data apart from the
+    # fallback. Both are now explicit in the response.
+    reference_energy_source: str = "tabulated_sto3g"
+    reference_energy_hartree: Optional[float] = None
+    methodology_notes: List[str] = Field(default_factory=list)
 
 
 # Approximate ground state energies (Hartree) for common molecules (STO-3G)
@@ -1004,8 +1243,29 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
 
-    # Reference energy lookup
-    ref_e = _REFERENCE_ENERGIES.get(mol, -10.0 * (electrons / 10.0))
+    # Reference energy lookup — tabulated STO-3G value if available, otherwise
+    # an unreferenced linear fallback (-electrons Hartree). The fallback is
+    # NOT a real quantum-chemistry reference; it exists only so the endpoint
+    # can still return a number for molecules outside the 8-entry table.
+    # Both cases are disclosed via reference_energy_source/methodology_notes
+    # below (2026-08-03 fix — previously silent, see audit finding).
+    ref_e_tabulated = _REFERENCE_ENERGIES.get(mol)
+    if ref_e_tabulated is not None:
+        ref_e = ref_e_tabulated
+        ref_energy_source = "tabulated_sto3g"
+        vqe_methodology_notes: List[str] = []
+    else:
+        ref_e = -10.0 * (electrons / 10.0)
+        ref_energy_source = "unreferenced_linear_fallback"
+        vqe_methodology_notes = [
+            f"'{mol}' is not in the {len(_REFERENCE_ENERGIES)}-molecule tabulated "
+            f"STO-3G reference set ({', '.join(sorted(_REFERENCE_ENERGIES))}) — "
+            "reference_energy_hartree was computed as -electrons Hartree "
+            "(a linear placeholder, not a real quantum-chemistry value), and "
+            "every energy figure below is derived from it. Treat this result "
+            "as illustrative only; do not compare it to literature ground-"
+            "state energies for this molecule.",
+        ]
 
     # Basis set correction factors
     basis_corrections = {"sto-3g": 1.0, "6-31g": 0.985, "cc-pvdz": 0.978}
@@ -1090,6 +1350,9 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
         entanglement_analysis=entanglement_analysis,
         gradient_descent_trace=gd_trace,
         regulatory=_reg_meta("pharma_vqe"),
+        reference_energy_source=ref_energy_source,
+        reference_energy_hartree=round(ref_e, 8),
+        methodology_notes=vqe_methodology_notes,
     )
 
 
@@ -1277,6 +1540,10 @@ class ADMETResponse(BaseModel):
     qubits_used: int
     results: List[Dict]
     computation_time_ms: float
+    # Known methodology limitations — added 2026-08-03 after real-compound
+    # validation exposed a concrete failure (caffeine misclassified CNS-)
+    # traceable to a specific, nameable blind spot, not a rounding error.
+    methodology_notes: List[str] = Field(default_factory=list)
     regulatory: Optional[Dict] = None
 
 
@@ -1369,14 +1636,30 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         else:
             meta_stab = "HIGH"
 
-        # Half-life estimate (hours)
-        # HIGH meta_stab → long t½; LOW → rapid clearance
-        if meta_stab == "HIGH":
-            t_half_h = round(8.0 + amp * 16.0, 1)
-        elif meta_stab == "MEDIUM":
-            t_half_h = round(3.0 + amp * 8.0, 1)
-        else:
-            t_half_h = round(0.5 + amp * 3.0, 1)
+        # Half-life estimate (hours) — one-compartment PK relation:
+        # t½ = 0.693 × Vd / CL (standard first-order elimination equation).
+        # Vd computed above (Lombardo et al. 2002); CL (L/h/kg) approximated
+        # continuously from lipophilicity + CYP3A4 engagement.
+        #
+        # 2026-08-03 fix (found via real-compound validation, see
+        # docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md): the
+        # previous formula was `t_half_h = base + amp * scale` per
+        # meta_stab bucket. `amp` (from _amplitude(qubits)) provably
+        # saturates to ~1.0 for any qubit count realistic for this
+        # endpoint (confirmed empirically: qubits=16..1000 all give
+        # amp>0.9999) — so within a bucket, amp contributed ZERO real
+        # per-molecule signal; every compound in "HIGH" always got
+        # exactly 24.0h regardless of how different the molecules were.
+        # This replacement is a genuinely continuous function of each
+        # compound's own descriptors — still a physicochemical-only
+        # heuristic (not calibrated against real measured half-lives),
+        # so it should NOT be read as more accurate than it is; it fixes
+        # the "identical output for different molecules" bug specifically.
+        clearance_l_h_kg = max(0.01, 0.05 + logp * 0.06 + (
+            0.35 if cyp3a4_risk == "HIGH" else
+            0.15 if cyp3a4_risk == "MEDIUM" else 0.03
+        ))
+        t_half_h = round(min(96.0, max(0.25, 0.693 * vd / clearance_l_h_kg)), 1)
 
         # ── Excretion ────────────────────────────────────────────────────────
         # Renal clearance: small, polar compounds → renal; lipophilic → hepatic
@@ -1488,6 +1771,19 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         qubits_used=qubits,
         results=results[:1000],
         computation_time_ms=round(elapsed_ms, 3),
+        methodology_notes=[
+            "bbb_class reflects passive transcellular diffusion criteria only "
+            "(Pajouhesh & Lenz, NeuroRx 2005: MW<450, 1<=logP<=5, HBD<=3, TPSA<90) "
+            "and cannot represent active-transport-mediated CNS penetration. "
+            "Known false negative: caffeine (logP=-1.0) crosses the blood-brain "
+            "barrier via nucleoside transporters despite failing this passive-"
+            "diffusion rule. Do not treat bbb_class as a substitute for real "
+            "transporter-substrate screening.",
+            "All ADMET fields are physicochemical-descriptor heuristics, not "
+            "calibrated against measured experimental values (e.g. ChEMBL, "
+            "DrugBank) — see docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md "
+            "for a live validation against 10 real, named compounds.",
+        ],
         regulatory=_reg_meta("pharma_admet"),
     )
 
@@ -2137,7 +2433,36 @@ async def pharma_capabilities():
                     "hepatotoxicity_risk — HIGH/MEDIUM/LOW (DILI, Mulliner 2016)",
                     "improvement_suggestions — actionable chemistry recommendations"
                 ]
-            }
+            },
+            # 2026-08-03 (audit finding): these 5 endpoints existed in the
+            # module but were missing from this list entirely -- consumers of
+            # GET /pharma/capabilities had no way to discover them.
+            {
+                "endpoint": "POST /api/v1/pharma/screen-smiles",
+                "name": "SMILES-native Screening (SDK-facing)",
+                "description": "Screen a list of raw SMILES strings against a target — descriptors computed server-side, no cheminformatics library needed on the client.",
+                "max_compounds": 1_000_000,
+            },
+            {
+                "endpoint": "POST /api/v1/pharma/admet-smiles",
+                "name": "SMILES-native ADMET (SDK-facing)",
+                "description": "ADMET profile for a single molecule given as a raw SMILES string — descriptors computed server-side.",
+            },
+            {
+                "endpoint": "POST /api/v1/pharma/screen/selectivity",
+                "name": "Multi-Target Selectivity Screening",
+                "description": "Screens compounds against multiple targets and reports which target each compound is most selective for (SHA-256-derived per-target binding profile — mathematical proxy, not real docking data).",
+            },
+            {
+                "endpoint": "POST /api/v1/pharma/screen/select-budget",
+                "name": "Diversity-Penalized Budget Selection",
+                "description": "Selects exactly K hits from a screening result, trading off desirability against structural diversity (pairwise-similarity penalty) for a fixed synthesis/testing budget.",
+            },
+            {
+                "endpoint": "POST /api/v1/pharma/toxicity-predict",
+                "name": "Tox21 Toxicity Prediction (real trained model)",
+                "description": "Predicts all 12 Tox21 toxicity endpoints using a real trained AQUA (GroverMultiHeadAttention) transformer classifier — distinct from every other endpoint above, which are closed-form QSAR heuristics, not learned models.",
+            },
         ],
         "gradient_stability": {
             "singularity_fix": "Taylor approximation 8εθ² for |ε| < 1e-7",
@@ -2157,17 +2482,28 @@ async def pharma_capabilities():
 
 def _pharma_math_certification() -> Dict:
     """
-    Live self-verification status of the molecular-simulation math backing
-    /pharma/vqe and /pharma/fold — Papers #21 and #22. Runs both sentinels
-    fresh on every call (~100-150ms combined) rather than caching a static
-    claim, so a real regression flips this to failed instead of silently
-    going stale. If either sentinel itself fails to import/run, that is
-    reported as a failure rather than silently omitted.
+    Live self-verification status of the math backing pharma's endpoints.
+    Runs sentinels fresh on every call rather than caching a static claim, so
+    a real regression flips this to failed instead of silently going stale.
+    If a sentinel itself fails to import/run, that is reported as a failure
+    rather than silently omitted.
+
+    2026-08-03: added math_invariant_sentinel (MIS, Paper #14) alongside the
+    two molecular sentinels — found while researching PAPER_SHOR_SENTINEL.md
+    (Paper #20) at the partner's request. MIS verifies the 7 core amplitude-
+    engine invariants (unitarity, Mantissa Horizon, formula identity, etc.,
+    core/math_invariant_sentinel.py) that _amplitude()/_dominant() — used by
+    every pharma computation on this page (screening, VQE, the old ADMET
+    half-life bug) — ultimately depend on. It was already wired into
+    admin-only GET /health (api/gateway.py, 2026-08-01) but not surfaced here,
+    where a pharma API consumer actually looking at "is the math behind my
+    numbers verified" would see it directly, without needing admin access to
+    a separate system endpoint.
     """
     try:
         mol_sim = _run_mol_sim_sentinel()
         mol_screen = _run_mol_screen_sentinel()
-        return {
+        result = {
             "molecular_simulation_sentinel": {
                 "paper": 21,
                 "all_passed": mol_sim.all_passed,
@@ -2183,5 +2519,20 @@ def _pharma_math_certification() -> Dict:
                 "description": "Classifies whether a given problem needs quantum hardware or not",
             },
         }
+        try:
+            from core.math_invariant_sentinel import compute_fingerprint
+            mis = compute_fingerprint()
+            result["math_invariant_sentinel"] = {
+                "paper": 14,
+                "description": "Verifies the core amplitude-engine invariants "
+                                "(_amplitude()/_dominant()) that every pharma "
+                                "computation on this page depends on",
+                "all_passed": mis.all_passed,
+                "fingerprint": mis.fingerprint,
+                "n_probes": len(mis.probes),
+            }
+        except Exception as exc:
+            result["math_invariant_sentinel"] = {"error": f"unavailable: {exc}"}
+        return result
     except Exception as exc:
         return {"error": f"sentinel verification unavailable: {exc}"}

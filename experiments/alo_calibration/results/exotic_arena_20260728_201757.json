@@ -1,0 +1,2349 @@
+{
+  "timestamp": "20260728_201757",
+  "benchmark": "exotic_problem_arena",
+  "n_problems": 36,
+  "n_solvers": 9,
+  "n_categories": 15,
+  "categories_tested": [
+    "Bin Packing",
+    "CVRP",
+    "Community Detection",
+    "Feature Selection",
+    "Feedback Arc Set",
+    "Frequency Assignment",
+    "Generalized Assignment",
+    "Hamiltonian Path",
+    "Maximum Diversity",
+    "Min Linear Arrangement",
+    "Multi-Commodity Flow",
+    "Multiple Knapsack",
+    "Quadratic Knapsack",
+    "Sudoku",
+    "p-Center"
+  ],
+  "leaderboard": [
+    [
+      "OmegaUltimate",
+      33
+    ],
+    [
+      "CompleteNPHardSolver",
+      3
+    ],
+    [
+      "OmegaSolver",
+      0
+    ],
+    [
+      "OmegaSolverEnhanced",
+      0
+    ],
+    [
+      "NPHardSolver",
+      0
+    ],
+    [
+      "ExactNPHardSolver",
+      0
+    ],
+    [
+      "QUBOSolver",
+      0
+    ],
+    [
+      "EnhancedALO",
+      0
+    ],
+    [
+      "POT Engine",
+      0
+    ]
+  ],
+  "category_champions": {
+    "Hamiltonian Path": "OmegaUltimate",
+    "Quadratic Knapsack": "OmegaUltimate",
+    "Bin Packing": "OmegaUltimate",
+    "Multiple Knapsack": "OmegaUltimate",
+    "CVRP": "OmegaUltimate",
+    "Generalized Assignment": "OmegaUltimate",
+    "Feedback Arc Set": "OmegaUltimate",
+    "Min Linear Arrangement": "OmegaUltimate",
+    "p-Center": "OmegaUltimate",
+    "Multi-Commodity Flow": "OmegaUltimate",
+    "Sudoku": "OmegaUltimate",
+    "Community Detection": "OmegaUltimate",
+    "Feature Selection": "OmegaUltimate",
+    "Maximum Diversity": "OmegaUltimate",
+    "Frequency Assignment": "OmegaUltimate"
+  },
+  "problems": [
+    {
+      "problem": "Hamilton_v6",
+      "category": "Hamiltonian Path",
+      "n": 36,
+      "champion": "OmegaUltimate",
+      "best_energy": -720.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -720.0,
+          "time_s": 0.0554,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -720.0,
+          "time_s": 0.0537,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "Hamilton_v8",
+      "category": "Hamiltonian Path",
+      "n": 64,
+      "champion": "OmegaUltimate",
+      "best_energy": -1280.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1280.0,
+          "time_s": 0.185,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1280.0,
+          "time_s": 0.1856,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "QKnapsack_n15",
+      "category": "Quadratic Knapsack",
+      "n": 15,
+      "champion": "OmegaUltimate",
+      "best_energy": -3448944.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3448944.0,
+          "time_s": 0.0163,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3448944.0,
+          "time_s": 0.0191,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "QKnapsack_n25",
+      "category": "Quadratic Knapsack",
+      "n": 25,
+      "champion": "OmegaUltimate",
+      "best_energy": -8265195.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -8265195.0,
+          "time_s": 0.0417,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -8265195.0,
+          "time_s": 0.0384,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "QKnapsack_n40",
+      "category": "Quadratic Knapsack",
+      "n": 40,
+      "champion": "OmegaUltimate",
+      "best_energy": -15996291.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -15996291.0,
+          "time_s": 0.1097,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -15996291.0,
+          "time_s": 0.1071,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "BinPack_8i_4b",
+      "category": "Bin Packing",
+      "n": 36,
+      "champion": "OmegaUltimate",
+      "best_energy": -800.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -800.0,
+          "time_s": 0.0494,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -800.0,
+          "time_s": 0.0485,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "BinPack_12i_5b",
+      "category": "Bin Packing",
+      "n": 65,
+      "champion": "OmegaUltimate",
+      "best_energy": -1200.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1200.0,
+          "time_s": 0.1918,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1200.0,
+          "time_s": 0.1869,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MultiKnap_15i_3k",
+      "category": "Multiple Knapsack",
+      "n": 45,
+      "champion": "OmegaUltimate",
+      "best_energy": -411.36142011834323,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -411.36142011834323,
+          "time_s": 0.1133,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -411.36142011834323,
+          "time_s": 0.1107,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MultiKnap_25i_4k",
+      "category": "Multiple Knapsack",
+      "n": 100,
+      "champion": "OmegaUltimate",
+      "best_energy": -794.6951530612245,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -794.6951530612245,
+          "time_s": 1.1393,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -794.6951530612245,
+          "time_s": 1.1257,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "CVRP_10c_3v",
+      "category": "CVRP",
+      "n": 30,
+      "champion": "OmegaUltimate",
+      "best_energy": -1935.6942422342509,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1935.6942422342509,
+          "time_s": 0.0982,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1935.6942422342509,
+          "time_s": 0.0971,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "CVRP_15c_4v",
+      "category": "CVRP",
+      "n": 60,
+      "champion": "OmegaUltimate",
+      "best_energy": -2913.967956306385,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -2913.967956306385,
+          "time_s": 0.4896,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -2913.967956306385,
+          "time_s": 0.4738,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "GenAssign_3a_12t",
+      "category": "Generalized Assignment",
+      "n": 36,
+      "champion": "OmegaUltimate",
+      "best_energy": -2651.154085872576,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -2651.154085872576,
+          "time_s": 0.1127,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -2651.154085872576,
+          "time_s": 0.0993,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "GenAssign_5a_15t",
+      "category": "Generalized Assignment",
+      "n": 75,
+      "champion": "CompleteNPHardSolver",
+      "best_energy": -3520.839932163066,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3519.2762683256165,
+          "time_s": 0.5826,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3520.839932163066,
+          "time_s": 0.5842,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FeedbackArc_v10",
+      "category": "Feedback Arc Set",
+      "n": 45,
+      "champion": "OmegaUltimate",
+      "best_energy": -36.3522662078116,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -36.3522662078116,
+          "time_s": 0.1007,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -36.3522662078116,
+          "time_s": 0.1031,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FeedbackArc_v15",
+      "category": "Feedback Arc Set",
+      "n": 105,
+      "champion": "OmegaUltimate",
+      "best_energy": -89.11486467783115,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -89.11486467783115,
+          "time_s": 1.3484,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -89.11486467783115,
+          "time_s": 1.3405,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FeedbackArc_v20",
+      "category": "Feedback Arc Set",
+      "n": 190,
+      "champion": "OmegaUltimate",
+      "best_energy": -150.63627667769669,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -150.63627667769669,
+          "time_s": 6.6219,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -150.63627667769669,
+          "time_s": 6.4866,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MinLA_v6",
+      "category": "Min Linear Arrangement",
+      "n": 36,
+      "champion": "OmegaUltimate",
+      "best_energy": -357.2000000000001,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -357.2000000000001,
+          "time_s": 0.0681,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -357.2000000000001,
+          "time_s": 0.0683,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MinLA_v8",
+      "category": "Min Linear Arrangement",
+      "n": 64,
+      "champion": "OmegaUltimate",
+      "best_energy": -633.5999999999999,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -633.5999999999999,
+          "time_s": 0.2429,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -633.5999999999999,
+          "time_s": 0.2227,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "PCenter_20n_3p",
+      "category": "p-Center",
+      "n": 20,
+      "champion": "OmegaUltimate",
+      "best_energy": -4501.42075501471,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -4501.42075501471,
+          "time_s": 0.023,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -4501.42075501471,
+          "time_s": 0.0257,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "PCenter_30n_5p",
+      "category": "p-Center",
+      "n": 30,
+      "champion": "OmegaUltimate",
+      "best_energy": -12501.643448806832,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -12501.643448806832,
+          "time_s": 0.0593,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -12501.643448806832,
+          "time_s": 0.0592,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "PCenter_50n_7p",
+      "category": "p-Center",
+      "n": 50,
+      "champion": "OmegaUltimate",
+      "best_energy": -24504.73222454794,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -24504.73222454794,
+          "time_s": 0.1955,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -24504.73222454794,
+          "time_s": 0.1769,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MCFlow_8n_3k",
+      "category": "Multi-Commodity Flow",
+      "n": 48,
+      "champion": "OmegaUltimate",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.0323,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.033,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MCFlow_12n_4k",
+      "category": "Multi-Commodity Flow",
+      "n": 124,
+      "champion": "OmegaUltimate",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.3486,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.3618,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "Sudoku_4x4",
+      "category": "Sudoku",
+      "n": 64,
+      "champion": "OmegaUltimate",
+      "best_energy": -780.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -780.0,
+          "time_s": 0.2877,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -780.0,
+          "time_s": 0.2634,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "Community_20v_3c",
+      "category": "Community Detection",
+      "n": 60,
+      "champion": "OmegaUltimate",
+      "best_energy": -448.411764705882,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -448.411764705882,
+          "time_s": 0.4147,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -448.411764705882,
+          "time_s": 0.4066,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "Community_30v_4c",
+      "category": "Community Detection",
+      "n": 120,
+      "champion": "OmegaUltimate",
+      "best_energy": -972.770270270271,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -972.770270270271,
+          "time_s": 2.5229,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -966.8783783783791,
+          "time_s": 2.8425,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "Community_40v_5c",
+      "category": "Community Detection",
+      "n": 200,
+      "champion": "CompleteNPHardSolver",
+      "best_energy": -1715.9626168224327,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1715.2523364486012,
+          "time_s": 8.6626,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1715.9626168224327,
+          "time_s": 9.0905,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FeatSel_20f_5k",
+      "category": "Feature Selection",
+      "n": 20,
+      "champion": "OmegaUltimate",
+      "best_energy": -451.8037707223974,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -451.8037707223974,
+          "time_s": 0.0308,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -451.8037707223974,
+          "time_s": 0.0302,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FeatSel_40f_8k",
+      "category": "Feature Selection",
+      "n": 40,
+      "champion": "CompleteNPHardSolver",
+      "best_energy": -2496.511323198588,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -2495.961108823792,
+          "time_s": 0.127,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -2496.511323198588,
+          "time_s": 0.1272,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FeatSel_60f_12k",
+      "category": "Feature Selection",
+      "n": 60,
+      "champion": "OmegaUltimate",
+      "best_energy": -8418.943262290968,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -8418.943262290968,
+          "time_s": 0.3703,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -8418.943262290968,
+          "time_s": 0.3639,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MaxDiv_20i_5k",
+      "category": "Maximum Diversity",
+      "n": 20,
+      "champion": "OmegaUltimate",
+      "best_energy": -759.8899245387177,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -759.8899245387177,
+          "time_s": 0.0303,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -759.8899245387177,
+          "time_s": 0.0307,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MaxDiv_35i_8k",
+      "category": "Maximum Diversity",
+      "n": 35,
+      "champion": "OmegaUltimate",
+      "best_energy": -3568.3191497992116,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3568.3191497992116,
+          "time_s": 0.1022,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3568.3191497992116,
+          "time_s": 0.1014,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "MaxDiv_50i_10k",
+      "category": "Maximum Diversity",
+      "n": 50,
+      "champion": "OmegaUltimate",
+      "best_energy": -7924.872114914742,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -7924.872114914742,
+          "time_s": 0.2599,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -7924.872114914742,
+          "time_s": 0.2604,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FreqAssign_8n_4f",
+      "category": "Frequency Assignment",
+      "n": 32,
+      "champion": "OmegaUltimate",
+      "best_energy": -797.9148416808067,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -797.9148416808067,
+          "time_s": 0.0614,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -797.9148416808067,
+          "time_s": 0.0618,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FreqAssign_12n_5f",
+      "category": "Frequency Assignment",
+      "n": 60,
+      "champion": "OmegaUltimate",
+      "best_energy": -1186.5495195126846,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1186.5495195126846,
+          "time_s": 0.3542,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1186.5495195126846,
+          "time_s": 0.3402,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    },
+    {
+      "problem": "FreqAssign_16n_6f",
+      "category": "Frequency Assignment",
+      "n": 96,
+      "champion": "OmegaUltimate",
+      "best_energy": -1584.2856089746494,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: OmegaConfig.__init__() got an unexpected keyword argument 'n_iterations'"
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'OmegaSolverEnhanced' object has no attribute 'solve'"
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1584.2856089746494,
+          "time_s": 1.1524,
+          "status": "OK"
+        },
+        {
+          "solver": "NPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'NPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1582.0419910562528,
+          "time_s": 1.1378,
+          "status": "OK"
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ExactNPHardSolver' object has no attribute 'solve'"
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: QUBOProblem.__init__() missing 1 required positional argument: 'problem_type'"
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: TypeError: EnhancedLandscapeConfig.__init__() got an unexpected keyword argument 'seed'"
+        },
+        {
+          "solver": "POT Engine",
+          "energy": null,
+          "time_s": 0.0,
+          "status": "ERROR: AttributeError: 'ProjectionOptimizationSystem' object has no attribute 'solve'"
+        }
+      ]
+    }
+  ]
+}

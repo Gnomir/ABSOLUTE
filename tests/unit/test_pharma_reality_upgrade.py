@@ -469,6 +469,42 @@ class TestADMETRealityUpgrade:
         results = resp.json()["results"]
         assert all(r["estimated_half_life_h"] > 0 for r in results)
 
+    def test_admet_half_life_differs_for_different_molecules(self, pharma_client):
+        """Regression test for the 2026-08-03 fix: the previous formula's
+        only source of per-compound variation was `amp` (from
+        _amplitude(qubits)), which provably saturates to ~1.0 for any
+        qubit count realistic at this endpoint's scale — so two
+        structurally very different compounds in the same
+        metabolic_stability bucket got byte-identical half-lives (e.g.
+        every "HIGH" compound got exactly 24.0h). ASPIRIN (small,
+        logP=1.2) and LARGE_LIPOPHILIC (MW=650, logP=6.5) must now differ."""
+        resp = pharma_client.post("/api/v1/pharma/admet", json=self._admet_payload())
+        results = {r["id"]: r for r in resp.json()["results"]}
+        assert results["ASPIRIN"]["estimated_half_life_h"] != \
+            results["LARGE_LIPOPHILIC"]["estimated_half_life_h"]
+
+    def test_admet_half_life_no_longer_depends_on_batch_size(self, pharma_client):
+        """The old bug also meant t½ varied with HOW MANY compounds were in
+        the request (since amp = _amplitude(n_compounds * 4)), not with the
+        molecule itself. Screening the same compound alone vs. in a batch
+        of 5 must now give the same half-life either way."""
+        solo_payload = {"compounds": [self._admet_payload()["compounds"][0]]}
+        batch_payload = {"compounds": [self._admet_payload()["compounds"][0]] * 5}
+
+        solo = pharma_client.post("/api/v1/pharma/admet", json=solo_payload)
+        batch = pharma_client.post("/api/v1/pharma/admet", json=batch_payload)
+
+        solo_half_life = solo.json()["results"][0]["estimated_half_life_h"]
+        batch_half_lives = {r["estimated_half_life_h"] for r in batch.json()["results"]}
+        assert batch_half_lives == {solo_half_life}
+
+    def test_admet_methodology_notes_present(self, pharma_client):
+        resp = pharma_client.post("/api/v1/pharma/admet", json=self._admet_payload())
+        notes = resp.json()["methodology_notes"]
+        assert len(notes) >= 2
+        assert any("caffeine" in n.lower() for n in notes)
+        assert any("bbb_class" in n for n in notes)
+
     def test_admet_excretion_route_valid(self, pharma_client):
         resp = pharma_client.post("/api/v1/pharma/admet", json=self._admet_payload())
         results = resp.json()["results"]

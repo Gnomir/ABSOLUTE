@@ -1,0 +1,57 @@
+# A.B.S.O.L.U.T.E. — SAST Hard Gates (TD-MIL remediation Task 14)
+#
+# Runs Ruff (lint + security) and Bandit on every PR to main/master.
+# Blocks merge if ANY violation is found in security-critical paths.
+#
+# This prevents the class of bugs found in the TD-MIL audit:
+#   - Unused imports (C3)
+#   - Unused function parameters (M3)
+#   - Security anti-patterns (C2)
+#   - Docstring/code contradictions (H1, H4)
+name: sast-gates
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master, develop]
+
+jobs:
+  ruff:
+    name: Ruff — Lint + Security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install Ruff
+        run: pip install ruff
+      - name: Run Ruff (hard gate — blocks on any violation)
+        run: ruff check .
+
+  bandit:
+    name: Bandit — Security SAST
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install Bandit
+        run: pip install bandit
+      - name: Run Bandit on security-critical paths (hard gate)
+        run: |
+          bandit -r military/security/ military/utils/ core/ api/ \
+            --skip B101,B311 \
+            --severity-level medium \
+            --confidence-level medium \
+            --exit-zero=false
+
+  pyflakes-legacy:
+    name: Pyflakes — Legacy core lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyflakes
+      - name: Lint new-generation modules (must stay at zero findings)
+        run: python -m pyflakes core/fdc_scheduler.py core/amt_trainer.py core/amt_aqua_trainer.py

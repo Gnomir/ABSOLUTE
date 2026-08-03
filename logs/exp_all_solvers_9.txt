@@ -1,0 +1,63 @@
+==============================================================================================================
+  A.B.S.O.L.U.T.E. тАФ ALL SOLVERS BENCHMARK (FAIR 9-SOLVER COMPETITION)
+  4 problems ├Ч 9 solvers
+==============================================================================================================
+
+  CATEGORIES:
+    1. General NP-Hard: OmegaSolver, OmegaSolverEnhanced, NPHardSolver,
+                        CompleteNPHardSolver, ExactNPHardSolver
+    2. Specialized QUBO: QUBOSolver, EnhancedALO
+    3. Ensemble & Theory: OmegaUltimate, POT Engine
+
+  random_qubo_20
+    OmegaSolver            E=  -36.7428  P=1.000000       0.9ms
+    OmegaSolverEnhanced    E=  -36.7428  P=1.000000       3.8ms
+    NPHardSolver           E=  -36.7428  P=1.000000       2.5ms
+    CompleteNPHardSolver   E=  -36.7428  P=1.000000       6.9ms
+    ExactNPHardSolver      E=  -36.7428  P=1.000000       9.8ms
+    QUBOSolver             E=  -36.7428  P=1.000000       1.5ms
+    EnhancedALO            E=  -36.7428  P=1.000000       2.3ms
+    OmegaUltimate          E=  -36.7428  P=1.000000       6.6ms
+    POT Engine             E=  -36.7428  P=1.000000      10.2ms
+    тЖТ Best: POT Engine
+
+  random_qubo_50
+    OmegaSolver            E= -110.2248  P=1.000000       8.7ms
+    OmegaSolverEnhanced    E= -110.6547  P=1.000000      30.5ms
+    NPHardSolver           E= -110.6547  P=1.000000      19.3ms
+    CompleteNPHardSolver   E= -110.6547  P=1.000000      71.8ms
+    ExactNPHardSolver      E= -111.2184  P=1.000000      80.7ms
+    QUBOSolver             E= -110.6547  P=1.000000       4.1ms
+    EnhancedALO            E= -110.6547  P=1.000000      26.1ms
+    OmegaUltimate          E= -110.6547  P=1.000000      68.2ms
+    POT Engine             E= -110.2248  P=1.000000     137.5ms
+    тЖТ Best: ExactNPHardSolver
+
+  maxcut_20
+    OmegaSolver            E=  -63.0000  P=1.000000       1.0ms
+    OmegaSolverEnhanced    E=  -63.0000  P=1.000000       3.1ms
+    NPHardSolver           E=  -63.0000  P=1.000000       2.1ms
+    CompleteNPHardSolver   E=  -63.0000  P=1.000000       6.8ms
+    ExactNPHardSolver      E=  -63.0000  P=1.000000       9.0ms
+    QUBOSolver             E=  -63.0000  P=1.000000       0.4ms
+    EnhancedALO            E=  -63.0000  P=1.000000       2.2ms
+    OmegaUltimate          E=  -63.0000  P=1.000000       8.7ms
+    POT Engine             E=  -62.0000  P=1.000000       8.7ms
+    тЖТ Best: OmegaSolver
+
+  maxcut_50
+    OmegaSolver            E= -369.0000  P=1.000000      14.6ms
+    OmegaSolverEnhanced    E= -369.0000  P=1.000000      49.5ms
+    NPHardSolver           E= -364.0000  P=1.000000      27.8ms
+    CompleteNPHardSolver   E= -369.0000  P=1.000000      92.7ms
+    ExactNPHardSolver      E= -369.0000  P=1.000000     137.0ms
+    QUBOSolver             E= -358.0000  P=1.000000       8.5ms
+    EnhancedALO            E= -368.0000  P=1.000000      31.3ms
+    OmegaUltimate          E= -369.0000  P=1.000000     110.1ms
+    POT Engine             E= -357.0000  P=1.000000     122.5ms
+    тЖТ Best: OmegaSolver
+
+==============================================================================================================
+  Participation: 9 solvers | errors: 0
+  Results saved to: D:\A.B.S.O.L.U.T.E\experiments\alo_calibration\results\all_solvers_20260726_150345.json
+==============================================================================================================

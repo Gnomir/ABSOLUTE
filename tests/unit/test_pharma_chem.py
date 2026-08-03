@@ -233,7 +233,6 @@ def pharma_chem_app():
     async def inject_state(request: Request, call_next):
         request.state.license = {"valid": True, "tier": "unlimited"}
         request.state.license_key = "UNLIMITED-TEST-KEY-DEV"
-        request.state.jwt_payload = {"sub": "test_user"}
         return await call_next(request)
 
     app.include_router(router, prefix="/api/v1")
@@ -475,3 +474,47 @@ class TestVITACaching:
         e = vita.calculate_binding_energy("H2O", "CO2")
         e_rev = vita.calculate_binding_energy("CO2", "H2O")
         assert e == e_rev  # symmetric cache key
+
+
+# ─── _user_id identity resolution (2026-08-03) ───────────────────────────────
+# The old implementation checked request.state.jwt_payload, an attribute
+# jwt_auth.py never sets — every call silently fell through to
+# X-License-Key or "anonymous" (same bug class as
+# pharma_library.py::_get_user_id, fixed earlier this session; the old
+# fixture above manually set jwt_payload to paper over exactly this gap).
+
+class TestUserIdIdentity:
+    @pytest.mark.asyncio
+    async def test_resolves_real_jwt_user(self):
+        from api.routes.pharma_chem import _user_id
+        from fastapi import Request
+
+        async def fake_user(req):
+            return {"user_id": "chemtest@example.com", "sub": "chemtest@example.com"}
+
+        request = MagicMock(spec=Request)
+        request.headers = {}
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_user):
+            uid = await _user_id(request)
+        assert uid == "chemtest@example.com"
+
+    @pytest.mark.asyncio
+    async def test_no_jwt_returns_none_not_anonymous(self):
+        from api.routes.pharma_chem import _user_id
+        from fastapi import HTTPException, Request
+
+        request = MagicMock(spec=Request)
+        request.headers = {}
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=HTTPException(401, "Not authenticated")):
+            uid = await _user_id(request)
+        assert uid is None
+
+    @pytest.mark.asyncio
+    async def test_persist_skips_write_when_uid_none(self):
+        from api.routes.pharma_chem import _persist
+
+        with patch("api.routes.pharma_chem.AsyncSessionLocal") as mock_ctx:
+            await _persist(None, "analyze", "H2O", {}, {"a": 1}, 0.9, "rust_native", 5, 1.0)
+        mock_ctx.assert_not_called()

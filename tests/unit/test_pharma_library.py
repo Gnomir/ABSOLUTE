@@ -13,6 +13,19 @@ from fastapi.testclient import TestClient
 from fastapi import FastAPI
 
 # ── App fixture ───────────────────────────────────────────────────────────────
+# 2026-08-03: pharma_library.py now resolves identity via the real JWT
+# (api.utils.org_manager.resolve_account_id), not the old broken
+# request.state.jwt_payload / X-License-Key fallback. All route-level tests
+# below need a patched get_current_user_from_request to authenticate as
+# _DEFAULT_TEST_USER; org-sharing tests further down swap the patch per-call
+# to simulate two distinct members.
+
+_DEFAULT_TEST_USER = "pharmalib_test@example.com"
+
+
+async def _fake_default_user(request):
+    return {"user_id": _DEFAULT_TEST_USER, "sub": _DEFAULT_TEST_USER}
+
 
 @pytest.fixture(scope="module")
 def app():
@@ -24,7 +37,9 @@ def app():
 
 @pytest.fixture(scope="module")
 def client(app):
-    return TestClient(app, raise_server_exceptions=False)
+    with patch("api.middleware.jwt_auth.get_current_user_from_request",
+               side_effect=_fake_default_user):
+        yield TestClient(app, raise_server_exceptions=False)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -410,14 +425,14 @@ class TestScreenEndpoint:
         rows_mock.__iter__ = MagicMock(return_value=iter([
             MagicMock(_mapping=c) for c in comps
         ]))
-        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
             session = AsyncMock()
             session.execute = AsyncMock(return_value=rows_mock)
             session.__aenter__ = AsyncMock(return_value=session)
             session.__aexit__ = AsyncMock(return_value=False)
             mock_ctx.return_value = session
 
-            with patch("api.routes.pharma_library._amplitude", return_value=(0.85, 0.2, 0.9, "rust_native")):
+            with patch("api.routes._engine_shared._amplitude", return_value=(0.85, 0.2, 0.9, "rust_native")):
                 resp = client.post(
                     "/api/v1/pharma/library/screen",
                     json={"target_protein": "ACE2", "qubits": 512},
@@ -436,14 +451,14 @@ class TestScreenEndpoint:
         rows_mock.__iter__ = MagicMock(return_value=iter([
             MagicMock(_mapping=c) for c in comps
         ]))
-        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
             session = AsyncMock()
             session.execute = AsyncMock(return_value=rows_mock)
             session.__aenter__ = AsyncMock(return_value=session)
             session.__aexit__ = AsyncMock(return_value=False)
             mock_ctx.return_value = session
 
-            with patch("api.routes.pharma_library._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
+            with patch("api.routes._engine_shared._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
                 resp = client.post(
                     "/api/v1/pharma/library/screen",
                     json={"target_protein": "ACE2", "qubits": 256},
@@ -456,7 +471,7 @@ class TestScreenEndpoint:
     def test_screen_empty_library(self, client):
         rows_mock = MagicMock()
         rows_mock.__iter__ = MagicMock(return_value=iter([]))
-        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
             session = AsyncMock()
             session.execute = AsyncMock(return_value=rows_mock)
             session.__aenter__ = AsyncMock(return_value=session)
@@ -477,14 +492,14 @@ class TestScreenEndpoint:
         ]
         rows_mock = MagicMock()
         rows_mock.__iter__ = MagicMock(return_value=iter([MagicMock(_mapping=c) for c in comps]))
-        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
             session = AsyncMock()
             session.execute = AsyncMock(return_value=rows_mock)
             session.__aenter__ = AsyncMock(return_value=session)
             session.__aexit__ = AsyncMock(return_value=False)
             mock_ctx.return_value = session
 
-            with patch("api.routes.pharma_library._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
+            with patch("api.routes._engine_shared._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
                 resp = client.post(
                     "/api/v1/pharma/library/screen",
                     json={"target_protein": "ACE2", "qubits": 256, "max_mw": 500},
@@ -501,6 +516,95 @@ class TestScreenEndpoint:
             headers={"X-License-Key": "test-key"},
         )
         assert resp.status_code == 422
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Section 7a — Screen Endpoint (async job, 2026-08-03)
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestScreenJobEndpoints:
+    def _count_session(self, count):
+        result = MagicMock()
+        result.scalar.return_value = count
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+        return session
+
+    def test_submit_no_compounds_404(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._count_session(0)
+            resp = client.post(
+                "/api/v1/pharma/library/screen/jobs",
+                json={"qubits": 256},
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 404
+
+    def test_submit_requires_license(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._count_session(50)
+            resp = client.post(
+                "/api/v1/pharma/library/screen/jobs",
+                json={"qubits": 256},
+                headers={"X-License-Key": "test-key"},
+            )
+        # no request.state.license in this minimal test app -> _check_domain_license 401s
+        assert resp.status_code == 401
+
+    def test_submit_success_returns_202_and_job_id(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._count_session(1234)
+            with patch("api.routes.pharma_library._check_domain_license", return_value="unlimited"):
+                with patch("api.routes.pharma_library.create_job",
+                           AsyncMock(return_value="job-abc-123")) as mock_create:
+                    with patch("api.routes.pharma_library.run_screen_job", AsyncMock()) as mock_run:
+                        resp = client.post(
+                            "/api/v1/pharma/library/screen/jobs",
+                            json={"qubits": 256, "callback_url": "https://example.com/hook"},
+                            headers={"X-License-Key": "test-key"},
+                        )
+        assert resp.status_code == 202
+        data = resp.json()
+        assert data["job_id"] == "job-abc-123"
+        assert data["job_status"] == "queued"
+        assert data["library_size"] == 1234
+        mock_create.assert_awaited_once()
+        mock_run.assert_awaited_once()
+
+    def test_poll_job_not_found(self, client):
+        with patch("api.routes.pharma_library.get_job", AsyncMock(return_value=None)):
+            resp = client.get(
+                "/api/v1/pharma/library/screen/jobs/does-not-exist",
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 404
+
+    def test_poll_job_wrong_owner_403(self, client):
+        job = {"job_id": "job-1", "account_id": "someone-else@example.com",
+               "status": "completed", "result": {}, "error": None,
+               "created_at": None, "started_at": None, "completed_at": None,
+               "callback_url": None, "request_params": {}}
+        with patch("api.routes.pharma_library.get_job", AsyncMock(return_value=job)):
+            resp = client.get(
+                "/api/v1/pharma/library/screen/jobs/job-1",
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 403
+
+    def test_poll_job_owner_sees_result(self, client):
+        job = {"job_id": "job-1", "account_id": _DEFAULT_TEST_USER,
+               "status": "completed", "result": {"hits": []}, "error": None,
+               "created_at": None, "started_at": None, "completed_at": None,
+               "callback_url": None, "request_params": {}}
+        with patch("api.routes.pharma_library.get_job", AsyncMock(return_value=job)):
+            resp = client.get(
+                "/api/v1/pharma/library/screen/jobs/job-1",
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "completed"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -763,27 +867,182 @@ class TestExportEndpoint:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Section 10 — get_user_id Helper
+# Section 10 — Account Resolution (real JWT identity + org sharing, 2026-08-03)
 # ══════════════════════════════════════════════════════════════════════════════
+# resolve_account_id() itself (personal vs org:{id}, membership 403) is
+# covered exhaustively in tests/unit/test_org_manager.py. These tests verify
+# the wiring: pharma_library routes actually use whichever account id it
+# resolves to, both for personal identity (regression — no longer the old
+# broken jwt_payload/X-License-Key/"anonymous" fallback) and for a shared
+# org library.
 
-class TestGetUserId:
-    def test_extracts_from_jwt_payload(self):
-        from api.routes.pharma_library import _get_user_id
-        req = MagicMock()
-        req.state.jwt_payload = {"sub": "user-123"}
-        req.headers = {}
-        assert _get_user_id(req) == "user-123"
+class TestAccountResolutionWiring:
+    def test_list_uses_resolved_personal_user_id(self, client):
+        """No X-Organization-Id header -> scoped to the real JWT user, not
+        X-License-Key or 'anonymous' (the bug fixed 2026-08-03)."""
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            count_result = MagicMock()
+            count_result.scalar.return_value = 0
+            rows_result = MagicMock()
+            rows_result.__iter__ = lambda self: iter([])
+            session.execute = AsyncMock(side_effect=[rows_result, count_result])
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
 
-    def test_falls_back_to_license_key(self):
-        from api.routes.pharma_library import _get_user_id
-        req = MagicMock()
-        req.state.jwt_payload = None
-        req.headers = {"X-License-Key": "LIC-ABC"}
-        assert _get_user_id(req) == "LIC-ABC"
+            resp = client.get("/api/v1/pharma/library")
 
-    def test_anonymous_fallback(self):
-        from api.routes.pharma_library import _get_user_id
-        req = MagicMock()
-        req.state.jwt_payload = None
-        req.headers = {}
-        assert _get_user_id(req) == "anonymous"
+        assert resp.status_code == 200
+        # first execute() call is the SELECT; its bound params carry user_id
+        params = session.execute.call_args_list[0][0][1]
+        assert params["user_id"] == _DEFAULT_TEST_USER
+
+    def test_org_header_without_membership_is_rejected(self, client):
+        with patch("api.utils.org_manager.get_role", AsyncMock(return_value=None)):
+            resp = client.get(
+                "/api/v1/pharma/library",
+                headers={"X-Organization-Id": "some-org-id"},
+            )
+        assert resp.status_code == 403
+
+    def test_two_members_share_the_same_org_library(self, client):
+        """Two different real users, both verified members of the same org,
+        resolve to the identical org:{id} account -> see the same rows."""
+        user_a = "org_member_a@example.com"
+        user_b = "org_member_b@example.com"
+        org_id = "test-org-123"
+        seen_user_ids = []
+
+        async def fake_user_a(request):
+            return {"user_id": user_a, "sub": user_a}
+
+        async def fake_user_b(request):
+            return {"user_id": user_b, "sub": user_b}
+
+        def make_session():
+            session = AsyncMock()
+            count_result = MagicMock()
+            count_result.scalar.return_value = 0
+            rows_result = MagicMock()
+            rows_result.__iter__ = lambda self: iter([])
+            session.execute = AsyncMock(side_effect=[rows_result, count_result])
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            return session
+
+        with patch("api.utils.org_manager.get_role", AsyncMock(return_value="member")):
+            with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+                session_a = make_session()
+                mock_ctx.return_value = session_a
+                with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                           side_effect=fake_user_a):
+                    client.get("/api/v1/pharma/library",
+                               headers={"X-Organization-Id": org_id})
+                seen_user_ids.append(session_a.execute.call_args_list[0][0][1]["user_id"])
+
+                session_b = make_session()
+                mock_ctx.return_value = session_b
+                with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                           side_effect=fake_user_b):
+                    client.get("/api/v1/pharma/library",
+                               headers={"X-Organization-Id": org_id})
+                seen_user_ids.append(session_b.execute.call_args_list[0][0][1]["user_id"])
+
+        assert seen_user_ids[0] == seen_user_ids[1] == f"org:{org_id}"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Section 11 — Structure Rendering Endpoints (2026-08-03, real RDKit)
+# ══════════════════════════════════════════════════════════════════════════════
+# render_structure_2d() itself is covered exhaustively in
+# tests/unit/test_cheminformatics.py — these tests verify the route wiring:
+# ownership, status codes, content-type, against real RDKit output.
+
+_ASPIRIN_SMILES = "CC(=O)Oc1ccccc1C(O)=O"
+
+
+class TestCompoundStructureEndpoint:
+    def _row_session(self, smiles):
+        rec = MagicMock()
+        rec.smiles = smiles
+        result = MagicMock()
+        result.fetchone.return_value = rec if smiles is not None else None
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+        return session
+
+    def test_returns_png_by_default(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._row_session(_ASPIRIN_SMILES)
+            resp = client.get("/api/v1/pharma/library/1/structure",
+                               headers={"X-License-Key": "test-key"})
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/png"
+        assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_svg_format(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._row_session(_ASPIRIN_SMILES)
+            resp = client.get("/api/v1/pharma/library/1/structure?format=svg",
+                               headers={"X-License-Key": "test-key"})
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/svg+xml"
+        assert b"<svg" in resp.content[:200]
+
+    def test_not_found_or_foreign_owner(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._row_session(None)
+            resp = client.get("/api/v1/pharma/library/999/structure",
+                               headers={"X-License-Key": "test-key"})
+        assert resp.status_code == 404
+
+    def test_compound_without_smiles(self, client):
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            mock_ctx.return_value = self._row_session("")
+            resp = client.get("/api/v1/pharma/library/1/structure",
+                               headers={"X-License-Key": "test-key"})
+        assert resp.status_code == 422
+
+    def test_width_height_bounds_enforced(self, client):
+        resp = client.get("/api/v1/pharma/library/1/structure?width=5000",
+                           headers={"X-License-Key": "test-key"})
+        assert resp.status_code == 422
+
+
+class TestStructurePreviewEndpoint:
+    def test_valid_smiles_returns_image(self, client):
+        resp = client.post(
+            "/api/v1/pharma/library/structure/preview",
+            json={"smiles": _ASPIRIN_SMILES},
+            headers={"X-License-Key": "test-key"},
+        )
+        assert resp.status_code == 200
+        assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_svg_format(self, client):
+        resp = client.post(
+            "/api/v1/pharma/library/structure/preview",
+            json={"smiles": _ASPIRIN_SMILES, "format": "svg"},
+            headers={"X-License-Key": "test-key"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/svg+xml"
+
+    def test_invalid_smiles_returns_400(self, client):
+        resp = client.post(
+            "/api/v1/pharma/library/structure/preview",
+            json={"smiles": "not a smiles !!!"},
+            headers={"X-License-Key": "test-key"},
+        )
+        assert resp.status_code == 400
+
+    def test_empty_smiles_rejected_by_model(self, client):
+        resp = client.post(
+            "/api/v1/pharma/library/structure/preview",
+            json={"smiles": ""},
+            headers={"X-License-Key": "test-key"},
+        )
+        assert resp.status_code == 422

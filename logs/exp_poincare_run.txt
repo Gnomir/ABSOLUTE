@@ -1,0 +1,91 @@
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+sqrt_newton: max iterations reached, returning best approximation
+========================================================================================================================
+  POINCAR├Й DISK ROUTING & UNITARITY VERIFICATION
+========================================================================================================================
+
+  2 MAIN ENGINES:
+    1. Rust Native (omega_core_native)
+    2. WASM SIMD128 (WASMBridgeEngine)
+
+  4 REGIMES:
+    EXACT      (N тЙд 53):    Direct arcsin
+    LOG_SCALAR (54-106):    Log-space computation
+    ASYMPTOTIC (107-1023):  Mantissa Horizon (P = 1.0)
+    CERTAINTY  (N > 1023):  Absolute certainty (P = 1.0)
+
+  POINCAR├Й RADIUS:
+    R(N) = tanh(logтВВ(N+1) / logтВВ(1024))
+    R < 0.5 тЖТ Rust Native
+    R тЙе 0.5 тЖТ WASM
+
+========================================================================================================================
+
+тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФА
+       N тФВ       Regime тФВ        R тФВ   Engine тФВ          Rust P тФВ          WASM P тФВ     Status
+  тФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФА
+       1 тФВ        EXACT тФВ   0.0997 тФВ     Rust тФВ    0.5000000000 тФВ    0.5000000000 тФВ          тЬЕ
+      10 тФВ        EXACT тФВ   0.3328 тФВ     Rust тФВ    0.9994612447 тФВ    0.9994612447 тФВ          тЬЕ
+      20 тФВ        EXACT тФВ   0.4130 тФВ     Rust тФВ    0.9999997570 тФВ    0.9999997570 тФВ          тЬЕ
+      30 тФВ        EXACT тФВ   0.4585 тФВ     Rust тФВ    0.9999999993 тФВ    0.9999999993 тФВ          тЬЕ
+      40 тФВ        EXACT тФВ   0.4898 тФВ     Rust тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+      50 тФВ        EXACT тФВ   0.5133 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+      53 тФВ        EXACT тФВ   0.5194 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+      54 тФВ   LOG_SCALAR тФВ   0.5213 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+      60 тФВ   LOG_SCALAR тФВ   0.5321 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+      80 тФВ   LOG_SCALAR тФВ   0.5608 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+     100 тФВ   LOG_SCALAR тФВ   0.5822 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+     106 тФВ   LOG_SCALAR тФВ   0.5877 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+     107 тФВ   ASYMPTOTIC тФВ   0.5886 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+     200 тФВ   ASYMPTOTIC тФВ   0.6441 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+     500 тФВ   ASYMPTOTIC тФВ   0.7148 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+    1000 тФВ   ASYMPTOTIC тФВ   0.7602 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+    1023 тФВ   ASYMPTOTIC тФВ   0.7616 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+    1024 тФВ    CERTAINTY тФВ   0.7617 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+    2000 тФВ    CERTAINTY тФВ   0.7993 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+    5000 тФВ    CERTAINTY тФВ   0.8422 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+   10000 тФВ    CERTAINTY тФВ   0.8690 тФВ     WASM тФВ    1.0000000000 тФВ    1.0000000000 тФВ          тЬЕ
+
+========================================================================================================================
+  VERIFICATION SUMMARY
+========================================================================================================================
+
+  UNITARITY (P тИИ [0, 1]):
+    Rust Native: 21/21 тЬЕ
+    WASM SIMD128: 21/21 тЬЕ
+
+  NO REGRESSIONS:
+    Rust Native: 21/21 тЬЕ
+    WASM SIMD128: 21/21 тЬЕ
+
+  PRECISION (avg significant digits):
+    Rust Native: 15.0 digits тЬЕ
+    WASM SIMD128: 15.0 digits тЬЕ
+
+  POINCAR├Й DISK ROUTING:
+    R(N=1) = 0.0997 тЖТ Rust
+    R(N=53) = 0.5194 тЖТ Rust
+    R(N=54) = 0.5213 тЖТ WASM
+    R(N=106) = 0.5877 тЖТ WASM
+    R(N=107) = 0.5886 тЖТ WASM
+    R(N=1023) = 0.7616 тЖТ WASM
+    R(N=1024) = 0.7617 тЖТ WASM
+    R(N=10000) = 0.8690 тЖТ WASM
+
+========================================================================================================================
+  тЬЕ ALL VERIFICATIONS PASSED
+     - No regressions at regime boundaries
+     - No precision loss
+     - Unitarity preserved (P тИИ [0, 1])
+     - Poincar├й disk routing operational
+========================================================================================================================

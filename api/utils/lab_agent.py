@@ -33,10 +33,22 @@ logger = logging.getLogger(__name__)
 
 # ─── Внутрішній API клієнт ────────────────────────────────────────────────────
 _LAB_API_BASE = os.environ.get("AQOE_API_URL", "http://localhost:8000/api/v1")
-_LAB_LICENSE_KEY = os.environ.get(
-    "LICENSE_KEY",
-    os.environ.get("AQOE_LICENSE_KEY", "UNLIMITED-TEST-KEY-DEV"),
-)
+_LAB_LICENSE_KEY = os.environ.get("LICENSE_KEY") or os.environ.get("AQOE_LICENSE_KEY")
+if not _LAB_LICENSE_KEY:
+    # 2026-08-03 (audit finding): every Lab Assistant tool-call, for every
+    # user's session, authenticates to the internal AQOE API with this one
+    # key. Neither LICENSE_KEY nor AQOE_LICENSE_KEY were set anywhere in
+    # docker-compose.prod.yml/.env.example either -- meaning this fallback
+    # was silently what production would actually run under. Kept as a dev
+    # convenience (so a bare `uvicorn` run still works), but now logged
+    # loudly instead of silently, so a real deployment missing the env var
+    # shows up in logs rather than quietly running under a test-tier key.
+    _LAB_LICENSE_KEY = "UNLIMITED-TEST-KEY-DEV"
+    logger.warning(
+        "LICENSE_KEY / AQOE_LICENSE_KEY not set -- Lab Assistant's internal "
+        "AQOE API calls will use the dev fallback key '%s' for ALL sessions. "
+        "Set LICENSE_KEY in production.", _LAB_LICENSE_KEY,
+    )
 _LAB_API_HEADERS = {"X-License-Key": _LAB_LICENSE_KEY}
 _LAB_HTTP_TIMEOUT = 30.0
 
@@ -58,6 +70,7 @@ class UserLevel(str, Enum):
 @dataclass
 class AgentSession:
     session_id: str
+    user_id: str
     mode: AgentMode
     user_level: UserLevel
     history: List[Dict] = field(default_factory=list)   # {"role": "user"|"assistant", "content": str}
@@ -110,6 +123,7 @@ async def _save_session_redis(session: AgentSession) -> None:
         cache = _get_cache()
         data = {
             "session_id":  session.session_id,
+            "user_id":     session.user_id,
             "mode":        session.mode.value,
             "user_level":  session.user_level.value,
             "history":     session.history[-_HISTORY_KEEP * 2:],  # store last N*2 messages
@@ -137,6 +151,7 @@ async def _load_session_redis(session_id: str) -> Optional[AgentSession]:
         data = json.loads(raw)
         return AgentSession(
             session_id=data["session_id"],
+            user_id=data.get("user_id", ""),
             mode=AgentMode(data["mode"]),
             user_level=UserLevel(data["user_level"]),
             history=data.get("history", []),
@@ -147,6 +162,60 @@ async def _load_session_redis(session_id: str) -> Optional[AgentSession]:
     except Exception as e:
         logger.debug("Redis session load skipped: %s", e)
         return None
+
+
+async def _check_training_consent(user_id: str) -> bool:
+    """Live read of users.training_consent — never cached, so a user
+    revoking consent mid-session is honored starting with their very next
+    turn. Fails closed (returns False) on any DB error."""
+    if not user_id:
+        return False
+    try:
+        from sqlalchemy import text
+        from api.db.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(
+                text("SELECT training_consent FROM users WHERE email = :u"),
+                {"u": user_id},
+            )
+            row = result.first()
+            return bool(row[0]) if row else False
+    except Exception as e:
+        logger.debug("Training consent check skipped: %s", e)
+        return False
+
+
+async def _persist_training_turn(
+    session: AgentSession,
+    turn_role: str,
+    content: str,
+    tool_calls: Optional[list] = None,
+) -> None:
+    """Append one turn to agent_training_examples. Only ever called after a
+    live _check_training_consent(session.user_id) returned True — never
+    call this unconditionally. Non-fatal: a write failure never breaks the
+    user-facing agent response."""
+    try:
+        from sqlalchemy import text, bindparam, JSON
+        from api.db.database import AsyncSessionLocal
+        insert_stmt = text(
+            "INSERT INTO agent_training_examples "
+            "(user_id, session_id, mode, user_level, turn_role, content, tool_calls_json) "
+            "VALUES (:user_id, :session_id, :mode, :user_level, :turn_role, :content, :tool_calls)"
+        ).bindparams(bindparam("tool_calls", type_=JSON))
+        async with AsyncSessionLocal() as db:
+            await db.execute(insert_stmt, {
+                "user_id": session.user_id,
+                "session_id": session.session_id,
+                "mode": session.mode.value,
+                "user_level": session.user_level.value,
+                "turn_role": turn_role,
+                "content": content,
+                "tool_calls": tool_calls,
+            })
+            await db.commit()
+    except Exception as e:
+        logger.debug("Training corpus write skipped: %s", e)
 
 
 async def get_session_async(session_id: str) -> Optional[AgentSession]:
@@ -165,9 +234,10 @@ def get_session(session_id: str) -> Optional[AgentSession]:
     return _SESSIONS.get(session_id)
 
 
-def create_session(mode: AgentMode, user_level: UserLevel) -> AgentSession:
+def create_session(mode: AgentMode, user_level: UserLevel, user_id: str) -> AgentSession:
     session = AgentSession(
         session_id=str(uuid.uuid4()),
+        user_id=user_id,
         mode=mode,
         user_level=user_level,
     )
@@ -965,6 +1035,15 @@ async def agent_respond(session: AgentSession, user_message: str) -> dict:
     # Persist to Redis (async, non-fatal)
     asyncio.ensure_future(_save_session_redis(session))
 
+    # Training corpus — opt-in only, checked LIVE every turn (not cached at
+    # session start) so revoking consent mid-session takes effect
+    # immediately, not just for new sessions.
+    if await _check_training_consent(session.user_id):
+        asyncio.ensure_future(_persist_training_turn(session, "user", user_message))
+        asyncio.ensure_future(
+            _persist_training_turn(session, "assistant", response_text, tools_called)
+        )
+
     return {
         "response": response_text,
         "mode": session.mode.value,
@@ -1039,12 +1118,14 @@ async def _anthropic_respond(client, session: AgentSession, user_message: str) -
 
 # ─── Auto mode: full pipeline ─────────────────────────────────────────────────
 
-async def auto_pipeline(goal: str, user_level: UserLevel = UserLevel.PROFESSIONAL) -> dict:
+async def auto_pipeline(
+    goal: str, user_id: str, user_level: UserLevel = UserLevel.PROFESSIONAL
+) -> dict:
     """
     Fully autonomous pipeline for AUTO mode.
     Parses goal → selects tools → executes → returns complete report.
     """
-    session = create_session(AgentMode.AUTO, user_level)
+    session = create_session(AgentMode.AUTO, user_level, user_id)
     steps = []
     errors = []
 

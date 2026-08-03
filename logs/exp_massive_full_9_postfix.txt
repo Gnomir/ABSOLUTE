@@ -1,0 +1,181 @@
+================================================================================
+  MASSIVE SCALE CHALLENGE тАФ 10 PROBLEM TYPES ├Ч 9 SOLVERS
+  Mode: FULL SCALE
+================================================================================
+
+================================================================================
+  CHALLENGE 1: Dense QUBO n=500
+  2^500 search space | 9 solvers
+================================================================================
+    OmegaSolver            E=      -5490.31  P=1.0000     24070.9ms
+    OmegaSolverEnhanced    E=      -5556.95  P=1.0000      8831.6ms
+    NPHardSolver           E=      -5556.95  P=1.0000       837.8ms
+    CompleteNPHardSolver   E=      -5556.95  P=1.0000     34475.9ms
+    ExactNPHardSolver      E=      -5556.95  P=1.0000     32256.6ms
+    QUBOSolver             E=      -5503.96  P=1.0000      7940.4ms
+    EnhancedALO            E=      -5556.95  P=1.0000       755.7ms
+    OmegaUltimate          E=      -5556.95  P=1.0000     32040.2ms
+    POT Engine             E=      -5375.27  P=1.0000    218768.8ms
+    тЖТ Best: OmegaSolverEnhanced (E=-5556.95)
+
+================================================================================
+  CHALLENGE 2: MaxClique G(200, 0.3)
+  5914 edges | 9 solvers
+================================================================================
+    OmegaSolver            E=          0.00  P=1.0000        41.9ms
+    OmegaSolverEnhanced    E=          0.00  P=1.0000        36.2ms
+    NPHardSolver           E=          0.00  P=1.0000        26.5ms
+    CompleteNPHardSolver   E=          0.00  P=1.0000       107.7ms
+    ExactNPHardSolver      E=          0.00  P=1.0000       120.1ms
+    QUBOSolver             E=          0.00  P=1.0000         5.2ms
+    EnhancedALO            E=          0.00  P=1.0000        27.2ms
+    OmegaUltimate          E=          0.00  P=1.0000       110.9ms
+    POT Engine             E=          0.00  P=1.0000       144.9ms
+    тЖТ Best: OmegaSolver (E=0.00)
+
+================================================================================
+  CHALLENGE 3: QAP n=20
+  20! permutations | 9 solvers
+================================================================================
+    OmegaSolver            E=     -57349.00  P=1.0000       285.5ms
+    OmegaSolverEnhanced    E=     -58127.00  P=1.0000       402.4ms
+    NPHardSolver           E=     -54725.00  P=1.0000       156.9ms
+    CompleteNPHardSolver   E=     -59889.00  P=1.0000       919.9ms
+    ExactNPHardSolver      E=     -57349.00  P=1.0000       868.6ms
+    QUBOSolver             E=     -54366.00  P=1.0000       131.4ms
+    EnhancedALO            E=     -52646.00  P=1.0000       151.8ms
+    OmegaUltimate          E=     -58127.00  P=1.0000       916.9ms
+    POT Engine             E=     -52925.00  P=1.0000      2250.5ms
+    тЖТ Best: CompleteNPHardSolver (E=-59889.00)
+
+================================================================================
+  CHALLENGE 4: Graph Coloring n=200
+  10 colors | 9 solvers
+================================================================================
+    OmegaSolver            E=     -29145.00  P=1.0000      2638.6ms
+    OmegaSolverEnhanced    E=     -28542.00  P=1.0000      5229.4ms
+    NPHardSolver           E=     -28944.00  P=1.0000      3770.0ms
+    CompleteNPHardSolver   E=     -29748.00  P=1.0000     11742.0ms
+    ExactNPHardSolver      E=     -29547.00  P=1.0000     12590.6ms
+    QUBOSolver             E=     -28542.00  P=1.0000       621.2ms
+    EnhancedALO            E=     -28542.00  P=1.0000      3854.7ms
+    OmegaUltimate          E=     -29346.00  P=1.0000     11938.7ms
+    POT Engine             E=     -27939.00  P=1.0000    731418.9ms
+    тЖТ Best: CompleteNPHardSolver (E=-29748.00)
+
+================================================================================
+  CHALLENGE 5: MAX-SAT 200v/800c
+  800 clauses | 9 solvers
+================================================================================
+    OmegaSolver            E=          0.00  P=1.0000        17.6ms
+    OmegaSolverEnhanced    E=          0.00  P=1.0000        30.2ms
+    NPHardSolver           E=          0.00  P=1.0000        23.6ms
+    CompleteNPHardSolver   E=          0.00  P=1.0000        86.4ms
+    ExactNPHardSolver      E=          0.00  P=1.0000        84.9ms
+    QUBOSolver             E=          0.00  P=1.0000         5.1ms
+    EnhancedALO            E=          0.00  P=1.0000        22.9ms
+    OmegaUltimate          E=          0.00  P=1.0000        76.2ms
+    POT Engine             E=          0.00  P=1.0000       105.2ms
+    тЖТ Best: OmegaSolver (E=0.00)
+
+================================================================================
+  CHALLENGE 6: MaxCut n=200
+  30% density | 9 solvers
+================================================================================
+    OmegaSolver            E=     -12568.49  P=1.0000       875.6ms
+    OmegaSolverEnhanced    E=     -12754.73  P=1.0000      1349.4ms
+    NPHardSolver           E=     -12712.54  P=1.0000      1033.5ms
+    CompleteNPHardSolver   E=     -12754.73  P=1.0000      3082.7ms
+    ExactNPHardSolver      E=     -12754.73  P=1.0000      3195.6ms
+    QUBOSolver             E=     -12183.09  P=1.0000       568.7ms
+    EnhancedALO            E=     -12712.54  P=1.0000      1027.2ms
+    OmegaUltimate          E=     -12754.73  P=1.0000      3106.7ms
+    POT Engine             E=     -12449.15  P=1.0000      2617.0ms
+    тЖТ Best: OmegaSolverEnhanced (E=-12754.73)
+
+================================================================================
+  CHALLENGE 7: TSP n=50 cities
+  2500 variables | 9 solvers
+================================================================================
+    OmegaSolver            E=   -4972129.31  P=1.0000      2973.0ms
+    OmegaSolverEnhanced    E=   -4972759.26  P=1.0000      5921.7ms
+    NPHardSolver           E=   -4972180.56  P=1.0000      4566.5ms
+    CompleteNPHardSolver   E=   -4972180.56  P=1.0000     15428.6ms
+    ExactNPHardSolver      E=   -4972180.56  P=1.0000     15917.1ms
+    QUBOSolver             E=   -4971486.37  P=1.0000       730.3ms
+    EnhancedALO            E=   -4972180.56  P=1.0000      4636.0ms
+    OmegaUltimate          E=   -4972180.56  P=1.0000     14136.2ms
+    POT Engine             E=   -4971738.26  P=1.0000    415127.0ms
+    тЖТ Best: OmegaSolverEnhanced (E=-4972759.26)
+
+================================================================================
+  CHALLENGE 8: Set Cover 100 elements
+  30 sets | 9 solvers
+================================================================================
+    OmegaSolver            E=          0.00  P=1.0000         0.7ms
+    OmegaSolverEnhanced    E=          0.00  P=1.0000         1.9ms
+    NPHardSolver           E=          0.00  P=1.0000         1.2ms
+    CompleteNPHardSolver   E=          0.00  P=1.0000         3.7ms
+    ExactNPHardSolver      E=          0.00  P=1.0000         7.1ms
+    QUBOSolver             E=          0.00  P=1.0000         0.2ms
+    EnhancedALO            E=          0.00  P=1.0000         1.0ms
+    OmegaUltimate          E=          0.00  P=1.0000         3.3ms
+    POT Engine             E=          0.00  P=1.0000         2.8ms
+    тЖТ Best: OmegaSolver (E=0.00)
+
+================================================================================
+  CHALLENGE 9: Vertex Cover n=200
+  7999 edges | 9 solvers
+================================================================================
+    OmegaSolver            E=          0.00  P=1.0000        36.2ms
+    OmegaSolverEnhanced    E=          0.00  P=1.0000        38.9ms
+    NPHardSolver           E=          0.00  P=1.0000        30.6ms
+    CompleteNPHardSolver   E=          0.00  P=1.0000       109.8ms
+    ExactNPHardSolver      E=          0.00  P=1.0000       118.3ms
+    QUBOSolver             E=          0.00  P=1.0000         4.4ms
+    EnhancedALO            E=          0.00  P=1.0000        31.4ms
+    OmegaUltimate          E=          0.00  P=1.0000       113.3ms
+    POT Engine             E=          0.00  P=1.0000       116.3ms
+    тЖТ Best: OmegaSolver (E=0.00)
+
+================================================================================
+  CHALLENGE 10: MIS n=100
+  30% density | 9 solvers
+================================================================================
+    OmegaSolver            E=        -12.00  P=1.0000        17.8ms
+    OmegaSolverEnhanced    E=        -12.00  P=1.0000        36.6ms
+    NPHardSolver           E=        -12.00  P=1.0000        19.6ms
+    CompleteNPHardSolver   E=        -12.00  P=1.0000        79.9ms
+    ExactNPHardSolver      E=        -12.00  P=1.0000        75.4ms
+    QUBOSolver             E=        -12.00  P=1.0000         5.9ms
+    EnhancedALO            E=        -12.00  P=1.0000        21.0ms
+    OmegaUltimate          E=        -12.00  P=1.0000        74.3ms
+    POT Engine             E=        -10.00  P=1.0000        90.9ms
+    тЖТ Best: OmegaSolver (E=-12.00)
+
+================================================================================
+  FINAL SUMMARY тАФ 10 NP-HARD PROBLEMS ├Ч 9 SOLVERS
+================================================================================
+  #    Problem                                   Vars            Best solver
+  ----------------------------------------------------------------------------
+  1    CHALLENGE 1: Dense QUBO n=500              500    OmegaSolverEnhanced
+  2    CHALLENGE 2: MaxClique G(200, 0.3)         200            OmegaSolver
+  3    CHALLENGE 3: QAP n=20                      400   CompleteNPHardSolver
+  4    CHALLENGE 4: Graph Coloring n=200         2000   CompleteNPHardSolver
+  5    CHALLENGE 5: MAX-SAT 200v/800c             200            OmegaSolver
+  6    CHALLENGE 6: MaxCut n=200                  200    OmegaSolverEnhanced
+  7    CHALLENGE 7: TSP n=50 cities              2500    OmegaSolverEnhanced
+  8    CHALLENGE 8: Set Cover 100 elements         30            OmegaSolver
+  9    CHALLENGE 9: Vertex Cover n=200            200            OmegaSolver
+  10   CHALLENGE 10: MIS n=100                    100            OmegaSolver
+
+================================================================================
+  PARTICIPATION STATUS
+================================================================================
+  Solvers per problem: 9
+  Total errors:        0
+  Total time:          1649.0s
+  Avg time/problem:    164.9s
+
+  This is not optimization. This is the computation of truth.
+================================================================================

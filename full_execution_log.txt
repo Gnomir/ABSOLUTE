@@ -1,0 +1,390 @@
+=== Клітинка 2: ГОЛОВНЕ — реальний GPU-вимір (12x прискорення) ===
+====================================================================
+  AQUA-3 TRITON PERFORMANCE PROFILER | GPU: Tesla T4
+  Batch=32 | d_model=128 | heads=4 | steps=50
+====================================================================
+
+  seq_len  | Softmax (FA)       | AQUA PyTorch       | AQUA Triton       
+  ---------------------------------------------------------------------------
+  128      | 1.3ms/43M          | 3.4ms/121M         | 3.2ms/46M         
+  256      | 1.3ms/70M          | 9.2ms/390M         | 4.4ms/74M         
+  512      | 3.9ms/122M         | 32.1ms/1418M       | 14.1ms/130M       
+  1024     | 13.6ms/227M        | 120.0ms/5442M      | 49.9ms/242M       
+  2048     | 51.1ms/436M        | OOM                | 188.6ms/466M      
+================================================================================
+      A.B.S.O.L.U.T.E. EXTREME GPU BENCHMARK: SOFTMAX vs AQUA
+================================================================================
+Running on device: cuda
+GPU Name: Tesla T4
+Triton available: True
+
+---> Testing context length: 1024...
+   Softmax:      Time = 1.06ms | VRAM = 82.12MB
+   AQUA PyTorch: Time = 8.96ms | VRAM = 40.14MB
+   AQUA Triton:  Time = 5.31ms | VRAM = 40.14MB
+
+---> Testing context length: 2048...
+   Softmax:      Time = 4.06ms | VRAM = 284.12MB
+   AQUA PyTorch: Time = 14.21ms | VRAM = 70.16MB
+   AQUA Triton:  Time = 12.92ms | VRAM = 70.16MB
+
+---> Testing context length: 4096...
+   Softmax:      Time = 18.79ms | VRAM = 1070.12MB
+   AQUA PyTorch: Time = 50.17ms | VRAM = 130.19MB
+   AQUA Triton:  Time = 50.24ms | VRAM = 130.19MB
+
+---> Testing context length: 8192...
+   Softmax:      Time = 70.42ms | VRAM = 4178.12MB
+   AQUA PyTorch: Time = 196.70ms | VRAM = 250.25MB
+   AQUA Triton:  Time = 197.64ms | VRAM = 250.25MB
+
+---> Testing context length: 16384...
+   [SOFTMAX] CRASHED with Out-Of-Memory (OOM)
+   Softmax:      Time = OOM | VRAM = OOM
+   AQUA PyTorch: Time = 786.13ms | VRAM = 490.38MB
+   AQUA Triton:  Time = 796.74ms | VRAM = 490.38MB
+
+---> Testing context length: 32768...
+   [SOFTMAX] CRASHED with Out-Of-Memory (OOM)
+   Softmax:      Time = OOM | VRAM = OOM
+   AQUA PyTorch: Time = 3255.86ms | VRAM = 970.62MB
+   AQUA Triton:  Time = 3215.71ms | VRAM = 970.62MB
+
+====================================================================================================
+                                   FINAL BENCHMARK SUMMARY TABLE
+====================================================================================================
+Context    | Softmax Time | Softmax VRAM | AQUA Py Time | AQUA Py VRAM | AQUA Tri Time | AQUA Tri VRAM
+----------------------------------------------------------------------------------------------------
+1024       | 1.06         | 82.12        | 8.96         | 40.14        | 5.31         | 40.14       
+2048       | 4.06         | 284.12       | 14.21        | 70.16        | 12.92        | 70.16       
+4096       | 18.79        | 1070.12      | 50.17        | 130.19       | 50.24        | 130.19      
+8192       | 70.42        | 4178.12      | 196.70       | 250.25       | 197.64       | 250.25      
+16384      | OOM          | OOM          | 786.13       | 490.38       | 796.74       | 490.38      
+32768      | OOM          | OOM          | 3255.86      | 970.62       | 3215.71      | 970.62      
+====================================================================================================
+Saved results to extreme_benchmark_results.json
+
+=== Клітинка 3: Близькість AQUA до Softmax ===
+==============================================================================
+  AQUA STEP 1 — HONEST FIDELITY & COST  (n_qubits=32, tau=1, device=cuda)
+==============================================================================
+  SeqLen | rel_err raw  cos raw | rel_err norm  cos norm | softmax ms  aqua ms      ×
+------------------------------------------------------------------------------
+     128 |      76.816    0.656 |        0.768     0.656 |      0.118    0.460  0.26x
+     256 |     148.161    0.622 |        0.800     0.622 |      0.123    0.478  0.26x
+     512 |     310.811    0.644 |        0.774     0.644 |      0.446    1.074  0.41x
+    1024 |     606.319    0.621 |        0.791     0.621 |      1.324    3.522  0.38x
+------------------------------------------------------------------------------
+  READING THE NUMBERS (no spin):
+  * mean cosine(AQUA_raw, softmax)  = 0.636
+  * mean cosine(AQUA_norm, softmax) = 0.636
+  -> Normalization did not help fidelity here; the gap is
+     elsewhere (theta_N scaling / tau / learned params).
+  * speed/memory differences above are MEASURED on this hardware;
+    they are not hardware-native (STM32/DMA) claims.
+==============================================================================
+usage: measure_aqua_step1.py [-h] [--n-qubits N_QUBITS] [--tau TAU]
+                             [--d-model D_MODEL] [--heads HEADS]
+                             [--iters ITERS] [--device DEVICE]
+measure_aqua_step1.py: error: argument --n-qubits: expected one argument
+==============================================================================
+  AQUA STEP 1 — HONEST FIDELITY & COST  (n_qubits=64, tau=1, device=cuda)
+==============================================================================
+  SeqLen | rel_err raw  cos raw | rel_err norm  cos norm | softmax ms  aqua ms      ×
+------------------------------------------------------------------------------
+     128 |      78.032    0.653 |        0.770     0.653 |      0.092    0.549  0.17x
+     256 |     150.492    0.619 |        0.802     0.619 |      0.142    0.357  0.40x
+     512 |     315.686    0.641 |        0.776     0.641 |      0.361    0.964  0.37x
+    1024 |     615.826    0.618 |        0.793     0.618 |      1.126    3.281  0.34x
+------------------------------------------------------------------------------
+  READING THE NUMBERS (no spin):
+  * mean cosine(AQUA_raw, softmax)  = 0.633
+  * mean cosine(AQUA_norm, softmax) = 0.633
+  -> Normalization did not help fidelity here; the gap is
+     elsewhere (theta_N scaling / tau / learned params).
+  * speed/memory differences above are MEASURED on this hardware;
+    they are not hardware-native (STM32/DMA) claims.
+==============================================================================
+usage: measure_aqua_step1.py [-h] [--n-qubits N_QUBITS] [--tau TAU]
+                             [--d-model D_MODEL] [--heads HEADS]
+                             [--iters ITERS] [--device DEVICE]
+measure_aqua_step1.py: error: argument --n-qubits: expected one argument
+
+=== Клітинка 4: Вплив рядкової нормалізації ===
+usage: measure_aqua_step2.py [-h] [--n-qubits N_QUBITS] [--tau TAU]
+                             [--epochs EPOCHS] [--d-model D_MODEL]
+                             [--n-heads N_HEADS] [--batch BATCH] [--lr LR]
+                             [--seed SEED] [--vocab VOCAB] [--max-len MAX_LEN]
+                             [--limit-dataset LIMIT_DATASET]
+measure_aqua_step2.py: error: ambiguous option: --n could match --n-qubits, --n-heads
+
+=== Клітинка 5: NLP-бенчмарк (Tiny Shakespeare) ===
+usage: nlp_aqua_benchmark.py [-h] [--epochs EPOCHS] [--d-model D_MODEL]
+                             [--n-heads N_HEADS] [--n-layers N_LAYERS]
+                             [--d-ff D_FF] [--max-len MAX_LEN] [--batch BATCH]
+                             [--lr LR] [--n-qubits N_QUBITS] [--device DEVICE]
+                             [--fast] [--learnable-tau] [--learnable-eta]
+nlp_aqua_benchmark.py: error: ambiguous option: --n could match --n-heads, --n-layers, --n-qubits
+
+=== Клітинка 6: Dynamic Qubit Spectrum на GPU ===
+Traceback (most recent call last):
+  File "/content/ABSOLUTE_COLAB/benchmarks/dynamic_qubit_spectrum.py", line 21, in <module>
+    from benchmarks.tox21_aqua_benchmark import (
+ModuleNotFoundError: No module named 'benchmarks'
+
+=== Клітинка 7: Engine 3 Моноліт ===
+=== TEST MONOLITHIC AQUA LM TRAINER ===
+[INIT] Trainer initialized. N=32.0, theta_N=0.1571
+
+>>> ЗАПУСК КРОКУ 1: Текстовий Батч
+  step: 1
+  N: 33.0
+  tau: 1.0
+  hot_cache_size: 1
+  phase_voltage: 4.681157112121582
+  expansion_triggered: True
+  compression_ratio_pct: 90.0
+  total_evicted: 9
+
+[АУДИТ КРОКУ 1] Кеш після евікції:
+  - TXT_FACT_10 | ε=0.0000 | P=1.0000
+
+>>> ЗАПУСК КРОКУ 2: Візуальний Батч (Очікується Експансія)
+  step: 2
+  N: 34.0
+  tau: 1.0
+  hot_cache_size: 2
+  phase_voltage: 4.899324893951416
+  expansion_triggered: True
+  compression_ratio_pct: 33.33333333333333
+  total_evicted: 10
+
+[АУДИТ КРОКУ 2] Кеш після експансії та евікції:
+  - TXT_FACT_10 | ε=0.0000 | P=1.0000
+  - IMG_FEATURE_11 | ε=0.0000 | P=1.0000
+
+[ФІНАЛЬНИЙ СТАТУС]
+Токенів пройшло через систему: 12
+Токенів у гарячому кеші (Кристалізовано): 2
+Загалом витіснено шуму: 10
+
+=== Клітинка 8: Юніт-тести цілісності ===
+[1m============================= test session starts ==============================[0m
+platform linux -- Python 3.12.13, pytest-8.4.2, pluggy-1.6.0
+rootdir: /content/ABSOLUTE_COLAB
+configfile: pytest.ini
+plugins: typeguard-4.5.2, anyio-4.14.2, langsmith-0.10.2
+[1mcollecting ... [0m[1mcollecting 9 items                                                             [0m[1mcollected 49 items                                                             [0m
+
+tests/test_tox21_benchmark.py [32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[33m [ 85%]
+[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[33m                                                                  [100%][0m
+
+[33m=============================== warnings summary ===============================[0m
+../../usr/local/lib/python3.12/dist-packages/_pytest/config/__init__.py:1474
+  /usr/local/lib/python3.12/dist-packages/_pytest/config/__init__.py:1474: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+tests/test_tox21_benchmark.py::TestEvaluate::test_returns_macro_auc
+  /usr/local/lib/python3.12/dist-packages/torch/nn/modules/transformer.py:531: UserWarning: The PyTorch API of nested tensors is in prototype stage and will change in the near future. We recommend specifying layout=torch.jagged when constructing a nested tensor, as this layout receives active development, has better operator coverage, and works with torch.compile. (Triggered internally at /pytorch/aten/src/ATen/NestedTensorImpl.cpp:178.)
+    output = torch._nested_tensor_from_mask(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[33m======================== [32m49 passed[0m, [33m[1m2 warnings[0m[33m in 6.19s[0m[33m ========================[0m
+
+✅ УСІ БЕНЧМАРКИ ВИКОНАНО! Логи та результати збережено в Google Drive: /content/drive/MyDrive/AQUA_RESULTS
+/content/ABSOLUTE_COLAB
+======================================================================
+  AQUA STEP 2 — ROW-NORM HYPOTHESIS TEST  (device=cuda)
+  n_qubits=32  tau=1  epochs=5  d_model=64  task=NR-AR
+======================================================================
+Loading Tox21 NR-AR …
+Loading Tox21 NR-AR from local cache: /content/ABSOLUTE_COLAB/data/tox21/tox21.csv ...
+  7265 molecules  |  active=309  inactive=6956
+
+  ── softmax ──
+/content/ABSOLUTE_COLAB/benchmarks/measure_aqua_step2.py:280: DeprecationWarning: `trapz` is deprecated. Use `trapezoid` instead, or one of the numerical integration functions in `scipy.integrate`.
+  auc = float(np.trapz(tpr, fpr))
+    [softmax     ] ep 1/5  loss=0.1756  val_auc=0.7953
+    [softmax     ] ep 2/5  loss=0.1358  val_auc=0.8051
+    [softmax     ] ep 3/5  loss=0.1298  val_auc=0.8074
+    [softmax     ] ep 4/5  loss=0.1267  val_auc=0.8087
+    [softmax     ] ep 5/5  loss=0.1257  val_auc=0.8071
+  → best AUC=0.8087  time=5.2s
+
+  ── aqua_rms ──
+    [aqua_rms    ] ep 1/5  loss=0.1741  val_auc=0.8024
+    [aqua_rms    ] ep 2/5  loss=0.1324  val_auc=0.8094
+    [aqua_rms    ] ep 3/5  loss=0.1264  val_auc=0.8105
+    [aqua_rms    ] ep 4/5  loss=0.1228  val_auc=0.8103
+    [aqua_rms    ] ep 5/5  loss=0.1220  val_auc=0.8094
+  → best AUC=0.8105  time=5.6s
+
+  ── aqua_row ──
+    [aqua_row    ] ep 1/5  loss=0.1756  val_auc=0.7953
+    [aqua_row    ] ep 2/5  loss=0.1358  val_auc=0.8053
+    [aqua_row    ] ep 3/5  loss=0.1298  val_auc=0.8074
+    [aqua_row    ] ep 4/5  loss=0.1266  val_auc=0.8086
+    [aqua_row    ] ep 5/5  loss=0.1256  val_auc=0.8072
+  → best AUC=0.8086  time=6.3s
+
+======================================================================
+  READING THE NUMBERS (no spin):
+    softmax       best_val_AUC = 0.8087  (5.2s)
+    aqua_rms      best_val_AUC = 0.8105  (5.6s)
+    aqua_row      best_val_AUC = 0.8086  (6.3s)
+
+  Gap (softmax − aqua_rms)  = -0.0019
+  Gap (softmax − aqua_row)  = +0.0000
+
+  -> Both AQUA variants match softmax within 1% AUC.
+     Row-normalization likely not the critical factor here.
+
+  * These numbers are from THIS hardware, THIS seed.
+  * 5 epochs is indicative; re-run --epochs 20 for dissertation.
+======================================================================
+======================================================================
+  AQUA STEP 2 — ROW-NORM HYPOTHESIS TEST  (device=cuda)
+  n_qubits=32  tau=1  epochs=5  d_model=64  task=NR-AR
+======================================================================
+Loading Tox21 NR-AR …
+Loading Tox21 NR-AR from local cache: /content/ABSOLUTE_COLAB/data/tox21/tox21.csv ...
+  7265 molecules  |  active=309  inactive=6956
+
+  ── softmax ──
+/content/ABSOLUTE_COLAB/benchmarks/measure_aqua_step2.py:280: DeprecationWarning: `trapz` is deprecated. Use `trapezoid` instead, or one of the numerical integration functions in `scipy.integrate`.
+  auc = float(np.trapz(tpr, fpr))
+    [softmax     ] ep 1/5  loss=0.1756  val_auc=0.7953
+    [softmax     ] ep 2/5  loss=0.1358  val_auc=0.8051
+    [softmax     ] ep 3/5  loss=0.1298  val_auc=0.8074
+    [softmax     ] ep 4/5  loss=0.1267  val_auc=0.8087
+    [softmax     ] ep 5/5  loss=0.1257  val_auc=0.8071
+  → best AUC=0.8087  time=4.4s
+
+  ── aqua_rms ──
+    [aqua_rms    ] ep 1/5  loss=0.1741  val_auc=0.8024
+    [aqua_rms    ] ep 2/5  loss=0.1324  val_auc=0.8094
+    [aqua_rms    ] ep 3/5  loss=0.1264  val_auc=0.8105
+    [aqua_rms    ] ep 4/5  loss=0.1228  val_auc=0.8103
+    [aqua_rms    ] ep 5/5  loss=0.1220  val_auc=0.8094
+  → best AUC=0.8105  time=6.7s
+
+  ── aqua_row ──
+    [aqua_row    ] ep 1/5  loss=0.1756  val_auc=0.7953
+    [aqua_row    ] ep 2/5  loss=0.1358  val_auc=0.8053
+    [aqua_row    ] ep 3/5  loss=0.1298  val_auc=0.8074
+    [aqua_row    ] ep 4/5  loss=0.1266  val_auc=0.8086
+    [aqua_row    ] ep 5/5  loss=0.1256  val_auc=0.8072
+  → best AUC=0.8086  time=5.4s
+
+======================================================================
+  READING THE NUMBERS (no spin):
+    softmax       best_val_AUC = 0.8087  (4.4s)
+    aqua_rms      best_val_AUC = 0.8105  (6.7s)
+    aqua_row      best_val_AUC = 0.8086  (5.4s)
+
+  Gap (softmax − aqua_rms)  = -0.0019
+  Gap (softmax − aqua_row)  = +0.0000
+
+  -> Both AQUA variants match softmax within 1% AUC.
+     Row-normalization likely not the critical factor here.
+
+  * These numbers are from THIS hardware, THIS seed.
+  * 5 epochs is indicative; re-run --epochs 20 for dissertation.
+======================================================================
+======================================================================
+  AQUA STEP 2 — ROW-NORM HYPOTHESIS TEST  (device=cuda)
+  n_qubits=32  tau=1  epochs=5  d_model=64  task=NR-AR
+======================================================================
+Loading Tox21 NR-AR …
+Loading Tox21 NR-AR from local cache: /content/ABSOLUTE_COLAB/data/tox21/tox21.csv ...
+  7265 molecules  |  active=309  inactive=6956
+
+  ── softmax ──
+/content/ABSOLUTE_COLAB/benchmarks/measure_aqua_step2.py:280: DeprecationWarning: `trapz` is deprecated. Use `trapezoid` instead, or one of the numerical integration functions in `scipy.integrate`.
+  auc = float(np.trapz(tpr, fpr))
+    [softmax     ] ep 1/5  loss=0.1756  val_auc=0.7953
+    [softmax     ] ep 2/5  loss=0.1358  val_auc=0.8051
+    [softmax     ] ep 3/5  loss=0.1298  val_auc=0.8074
+    [softmax     ] ep 4/5  loss=0.1267  val_auc=0.8087
+    [softmax     ] ep 5/5  loss=0.1257  val_auc=0.8071
+  → best AUC=0.8087  time=4.9s
+
+  ── aqua_rms ──
+    [aqua_rms    ] ep 1/5  loss=0.1741  val_auc=0.8024
+    [aqua_rms    ] ep 2/5  loss=0.1324  val_auc=0.8094
+    [aqua_rms    ] ep 3/5  loss=0.1264  val_auc=0.8105
+    [aqua_rms    ] ep 4/5  loss=0.1228  val_auc=0.8103
+    [aqua_rms    ] ep 5/5  loss=0.1220  val_auc=0.8094
+  → best AUC=0.8105  time=6.1s
+
+  ── aqua_row ──
+    [aqua_row    ] ep 1/5  loss=0.1756  val_auc=0.7953
+    [aqua_row    ] ep 2/5  loss=0.1358  val_auc=0.8053
+    [aqua_row    ] ep 3/5  loss=0.1298  val_auc=0.8074
+    [aqua_row    ] ep 4/5  loss=0.1266  val_auc=0.8086
+    [aqua_row    ] ep 5/5  loss=0.1256  val_auc=0.8072
+  → best AUC=0.8086  time=5.3s
+
+======================================================================
+  READING THE NUMBERS (no spin):
+    softmax       best_val_AUC = 0.8087  (4.9s)
+    aqua_rms      best_val_AUC = 0.8105  (6.1s)
+    aqua_row      best_val_AUC = 0.8086  (5.3s)
+
+  Gap (softmax − aqua_rms)  = -0.0019
+  Gap (softmax − aqua_row)  = +0.0000
+
+  -> Both AQUA variants match softmax within 1% AUC.
+     Row-normalization likely not the critical factor here.
+
+  * These numbers are from THIS hardware, THIS seed.
+  * 5 epochs is indicative; re-run --epochs 20 for dissertation.
+======================================================================
+============================================================
+ AQUA CAUSAL LANGUAGE MODELING BENCHMARK (Tiny Shakespeare) 
+============================================================
+Vocab size: 65 | Text length: 1115394 chars
+
+Device: cuda | Epochs: 20
+Model config: d=128, h=4, n_qubits=32
+
+--- Softmax Baseline ---
+Params: 429,633
+  Epoch  1/20 | Loss: 1.5217 | PPL: 4.58 | Time: 244.3s
+  Epoch  2/20 | Loss: 1.3824 | PPL: 3.98 | Time: 253.2s
+Traceback (most recent call last):
+  File "/content/ABSOLUTE_COLAB/benchmarks/nlp_aqua_benchmark.py", line 248, in <module>
+    run_benchmark(args)
+  File "/content/ABSOLUTE_COLAB/benchmarks/nlp_aqua_benchmark.py", line 225, in run_benchmark
+    loss = train_epoch(model, loader, optimizer, args.device)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/ABSOLUTE_COLAB/benchmarks/nlp_aqua_benchmark.py", line 174, in train_epoch
+    total_loss += loss.item()
+                  ^^^^^^^^^^^
+KeyboardInterrupt
+Loading Tox21 dataset...
+Initializing AQUA Classifier (start with 50 qubits)...
+============================================================
+  Dynamic Qubit Spectrum Test: 50 -> 51 -> 52 
+============================================================
+
+--- Epoch 1: Transitioning architecture to 50 qubits ---
+Traceback (most recent call last):
+  File "/content/ABSOLUTE_COLAB/benchmarks/dynamic_qubit_spectrum.py", line 103, in <module>
+    sys.exit(main() or 0)
+             ^^^^^^
+  File "/content/ABSOLUTE_COLAB/benchmarks/dynamic_qubit_spectrum.py", line 90, in main
+    loss_val = train_epoch(model, train_loader, optimizer, loss_fn, device)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/ABSOLUTE_COLAB/benchmarks/tox21_aqua_benchmark.py", line 459, in train_epoch
+    loss.backward()
+  File "/usr/local/lib/python3.12/dist-packages/torch/_tensor.py", line 631, in backward
+    torch.autograd.backward(
+  File "/usr/local/lib/python3.12/dist-packages/torch/autograd/__init__.py", line 381, in backward
+    _engine_run_backward(
+  File "/usr/local/lib/python3.12/dist-packages/torch/autograd/graph.py", line 869, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
+^C

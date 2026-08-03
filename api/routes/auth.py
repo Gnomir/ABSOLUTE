@@ -23,6 +23,7 @@ Author: Inventor Mironov Mykhailo Viktorovych
 """
 
 import os
+import json
 import secrets
 import logging
 import threading
@@ -229,6 +230,31 @@ class SendVerificationResponse(BaseModel):
 
 class VerifyPhoneRequest(BaseModel):
     code: str = Field(..., min_length=6, max_length=6)
+
+
+class TwoFactorSetupResponse(BaseModel):
+    secret: str
+    qr_code_url: str
+    backup_codes: list[str]
+
+
+class TwoFactorVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=9)
+
+
+class TwoFactorVerifyResponse(BaseModel):
+    success: bool
+    enabled: bool
+    message: str
+
+
+class TrainingConsentRequest(BaseModel):
+    enabled: bool
+
+
+class TrainingConsentResponse(BaseModel):
+    training_consent: bool
+    bonus_credits_granted: bool = False
 
 
 class DeleteAccountRequest(BaseModel):
@@ -543,7 +569,11 @@ async def send_verification(body: SendVerificationRequest, request: Request) -> 
 
     otp = str(secrets.randbelow(900000) + 100000)
     cache = get_cache()
-    cache.set(f"phone_otp:{user_id}", otp, ttl=600)
+    # Store the phone alongside the OTP — found live 2026-08-03: verify_phone()
+    # previously had no way to know which number was actually verified (its
+    # request body carries only the code), so nothing could ever persist
+    # users.phone or dedupe by phone number.
+    cache.set(f"phone_otp:{user_id}", {"otp": otp, "phone": body.phone}, ttl=600)
 
     twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "")
     twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "")
@@ -566,11 +596,87 @@ async def send_verification(body: SendVerificationRequest, request: Request) -> 
     )
 
 
+def _normalize_phone(phone: str) -> str:
+    """Digits-only canonical form so '+380991234567' and '380991234567'
+    dedupe to the same free_trial_grants row."""
+    import re
+    return re.sub(r"\D", "", phone)
+
+
+_FREE_TRIAL_CREDITS = 20
+_TRAINING_CONSENT_BONUS_CREDITS = 10
+
+
+async def _grant_free_trial_if_new_phone(user_id: str, phone: str) -> bool:
+    """
+    One-time free-trial credit grant, deduped by phone number (not
+    account) — a client can't get a second free trial by registering a new
+    email with the same already-verified number. free_trial_grants.
+    phone_normalized is a primary key: even under a concurrent-request
+    race, only one INSERT can win; the loser's IntegrityError is caught
+    below and treated as "already granted", not an error.
+
+    Returns True iff credits were actually granted on this call.
+    """
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    from api.db.database import AsyncSessionLocal
+
+    phone_normalized = _normalize_phone(phone)
+    if not phone_normalized:
+        return False
+
+    try:
+        async with AsyncSessionLocal() as session:
+            existing = await session.execute(
+                text("SELECT 1 FROM free_trial_grants WHERE phone_normalized = :p"),
+                {"p": phone_normalized},
+            )
+            if existing.first() is not None:
+                return False
+
+            await session.execute(
+                text(
+                    "INSERT INTO free_trial_grants (phone_normalized, user_id) "
+                    "VALUES (:p, :u)"
+                ),
+                {"p": phone_normalized, "u": user_id},
+            )
+            await session.commit()
+    except IntegrityError:
+        # Lost a concurrent race for the same phone number — no grant.
+        return False
+    except Exception as e:
+        logger.error(f"Free trial grant lookup failed: {e}")
+        return False
+
+    try:
+        from api.utils.credit_manager import add_credits
+        await add_credits(
+            user_id, _FREE_TRIAL_CREDITS, operation_type="free_trial_grant",
+            metadata={"phone_normalized": phone_normalized},
+        )
+    except Exception as e:
+        # The grant row is already committed (dedup is preserved even if
+        # this fails) — log loudly so it can be granted manually.
+        logger.error(f"Free trial grant row saved but add_credits failed for {user_id}: {e}")
+        return False
+
+    return True
+
+
 @router.post("/auth/verify-phone", summary="Confirm phone OTP")
 async def verify_phone(body: VerifyPhoneRequest, request: Request):
     """
-    Verify 6-digit OTP. On success, sets phone_verified=True in PostgreSQL.
-    Deletes OTP from Redis after use (one-time use).
+    Verify 6-digit OTP. On success, persists phone_verified=True and the
+    verified number itself in PostgreSQL, then grants a one-time free-trial
+    credit bonus keyed by phone number (not account) — see
+    free_trial_grants (alembic/versions/free_trial_001_...).
+
+    C2 FIX (2026-08-03): previously filtered UPDATE ... WHERE user_id = :u,
+    but the real users table column is `email` (same class of bug already
+    fixed in the 2FA endpoints this session) — the UPDATE always matched 0
+    rows and silently reported success regardless.
     """
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from core.redis_cache import get_cache
@@ -581,11 +687,14 @@ async def verify_phone(body: VerifyPhoneRequest, request: Request):
     user_id = user.get("user_id", user.get("sub", ""))
 
     cache = get_cache()
-    stored_otp = cache.get(f"phone_otp:{user_id}")
+    stored = cache.get(f"phone_otp:{user_id}")
 
-    if stored_otp is None:
+    if stored is None:
         raise HTTPException(
             status_code=400, detail="No pending verification code.")
+
+    stored_otp = stored.get("otp") if isinstance(stored, dict) else stored
+    phone = stored.get("phone") if isinstance(stored, dict) else None
 
     if not secrets.compare_digest(str(stored_otp), str(body.code)):
         raise HTTPException(
@@ -596,14 +705,299 @@ async def verify_phone(body: VerifyPhoneRequest, request: Request):
     try:
         async with AsyncSessionLocal() as session:
             await session.execute(
-                text("UPDATE users SET phone_verified = TRUE WHERE user_id = :u"),
-                {"u": user_id},
+                text(
+                    "UPDATE users SET phone_verified = TRUE, phone = :p "
+                    "WHERE email = :u"
+                ),
+                {"p": phone, "u": user_id},
             )
             await session.commit()
     except Exception as e:
         logger.error(f"Failed to set phone_verified: {e}")
 
-    return {"message": "Phone verified successfully.", "phone_verified": True}
+    free_trial_granted = False
+    if phone:
+        free_trial_granted = await _grant_free_trial_if_new_phone(user_id, phone)
+
+    return {
+        "message": "Phone verified successfully.",
+        "phone_verified": True,
+        "free_trial_credits_granted": free_trial_granted,
+    }
+
+
+@router.post("/auth/2fa/totp/setup", response_model=TwoFactorSetupResponse,
+             summary="Begin TOTP 2FA setup — generates secret + QR + backup codes")
+async def setup_2fa_totp(request: Request) -> TwoFactorSetupResponse:
+    """
+    Generates a new TOTP secret and 10 backup codes. The secret is held
+    pending in Redis (TTL 600s) — it is only written to PostgreSQL once
+    the user proves possession of a working authenticator via
+    POST /auth/2fa/verify. The QR code is rendered server-side (qrcode lib)
+    so the raw secret never leaves this server — unlike license_server's
+    TwoFactorAuthenticator.setup_totp(), which posts the provisioning URI
+    (containing the secret) to the third-party api.qrserver.com.
+    """
+    import base64
+    import io
+    import pyotp
+    import qrcode
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from core.redis_cache import get_cache
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    secret = pyotp.random_base32()
+    provisioning_uri = pyotp.TOTP(secret).provisioning_uri(
+        name=user_id, issuer_name="A.B.S.O.L.U.T.E."
+    )
+
+    img = qrcode.make(provisioning_uri)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    qr_data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+    backup_codes = [
+        f"{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
+        for _ in range(10)
+    ]
+
+    auth = _get_auth()
+    hashed_codes = [auth.hash_password(code) for code in backup_codes]
+
+    cache = get_cache()
+    cache.set(
+        f"totp_pending:{user_id}",
+        {"secret": secret, "backup_codes_hash": hashed_codes},
+        ttl=600,
+    )
+
+    return TwoFactorSetupResponse(
+        secret=secret,
+        qr_code_url=qr_data_url,
+        backup_codes=backup_codes,
+    )
+
+
+@router.post("/auth/2fa/verify", response_model=TwoFactorVerifyResponse,
+             summary="Confirm TOTP setup or verify a 2FA code")
+async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFactorVerifyResponse:
+    """
+    Two modes, distinguished by server-side state (never by client input):
+      1. Pending setup in Redis (totp_pending:{user_id}) — confirms setup,
+         persists two_factor_secret/backup_codes_hash to PostgreSQL,
+         enables 2FA.
+      2. 2FA already enabled — verifies a live TOTP code, falling back to
+         a single-use backup code if the live code does not match.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from core.redis_cache import get_cache
+    from sqlalchemy import text, bindparam, JSON
+    from api.db.database import AsyncSessionLocal
+    import pyotp
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+    auth = _get_auth()
+    cache = get_cache()
+
+    pending = cache.get(f"totp_pending:{user_id}")
+    if pending is not None:
+        secret = pending["secret"]
+        if not pyotp.TOTP(secret).verify(body.code, valid_window=1):
+            raise HTTPException(status_code=400, detail="Invalid verification code.")
+
+        try:
+            async with AsyncSessionLocal() as session:
+                # NOTE: raw CAST(:b AS json) is Postgres-only syntax — on the
+                # SQLite dev fallback it silently mangled the JSON array into
+                # the literal string "0" (found live, 2026-08-03). A typed
+                # bindparam lets SQLAlchemy's JSON type adapt correctly to
+                # whichever dialect AsyncSessionLocal is actually pointed at.
+                update_stmt = text(
+                    "UPDATE users SET two_factor_secret = :s, "
+                    "two_factor_enabled = TRUE, "
+                    "backup_codes_hash = :b "
+                    "WHERE email = :u"
+                ).bindparams(bindparam("b", type_=JSON))
+                update_result = await session.execute(
+                    update_stmt,
+                    {
+                        "s": secret,
+                        "b": pending["backup_codes_hash"],
+                        "u": user_id,
+                    },
+                )
+                if update_result.rowcount == 0:
+                    # No matching row — report the truth instead of a false
+                    # "enabled" (found live: register_user() can leave a user
+                    # existing only in JWTAuthManager's in-memory cache /
+                    # PostgreSQL without a mirrored row in the AsyncSessionLocal
+                    # target, e.g. the SQLite dev fallback).
+                    raise HTTPException(
+                        status_code=404,
+                        detail="User record not found — cannot enable 2FA.")
+                await session.commit()
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Failed to persist 2FA enablement: {e}")
+            raise HTTPException(
+                status_code=500, detail="Failed to enable 2FA. Please try again.")
+
+        cache.delete(f"totp_pending:{user_id}")
+        return TwoFactorVerifyResponse(success=True, enabled=True, message="2FA enabled.")
+
+    # No pending setup — 2FA must already be enabled for this to succeed.
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                text(
+                    "SELECT two_factor_secret, backup_codes_hash FROM users "
+                    "WHERE email = :u"
+                ),
+                {"u": user_id},
+            )
+            row = result.first()
+    except Exception as e:
+        logger.error(f"Failed to load 2FA state: {e}")
+        raise HTTPException(
+            status_code=500, detail="2FA verification failed. Please try again.")
+
+    if row is None or row[0] is None:
+        raise HTTPException(status_code=400, detail="2FA is not enabled for this account.")
+
+    secret = row[0]
+    raw_backup = row[1]
+    # Dialect divergence: asyncpg auto-decodes jsonb to a Python list, but
+    # sqlite3/aiosqlite returns the raw JSON text — normalize both.
+    if isinstance(raw_backup, str):
+        backup_hashes = json.loads(raw_backup) if raw_backup else []
+    else:
+        backup_hashes = list(raw_backup or [])
+
+    if pyotp.TOTP(secret).verify(body.code, valid_window=1):
+        return TwoFactorVerifyResponse(success=True, enabled=True, message="Code verified.")
+
+    for i, hashed in enumerate(backup_hashes):
+        if auth.verify_password(body.code, hashed):
+            del backup_hashes[i]
+            try:
+                async with AsyncSessionLocal() as session:
+                    burn_stmt = text(
+                        "UPDATE users SET backup_codes_hash = :b WHERE email = :u"
+                    ).bindparams(bindparam("b", type_=JSON))
+                    await session.execute(burn_stmt, {"b": backup_hashes, "u": user_id})
+                    await session.commit()
+            except Exception as e:
+                logger.error(f"Failed to burn used backup code: {e}")
+            return TwoFactorVerifyResponse(
+                success=True, enabled=True, message="Backup code accepted.")
+
+    raise HTTPException(status_code=400, detail="Invalid verification code.")
+
+
+@router.get("/auth/training-consent", response_model=TrainingConsentResponse,
+            summary="Check whether Lab Assistant agent sessions may be used for training")
+async def get_training_consent(request: Request) -> TrainingConsentResponse:
+    """
+    Read the caller's current training_consent flag. Defaults to False
+    (opt-in) — a row missing the column value or the column itself never
+    silently reads as True.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from sqlalchemy import text
+    from api.db.database import AsyncSessionLocal
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                text("SELECT training_consent FROM users WHERE email = :u"),
+                {"u": user_id},
+            )
+            row = result.first()
+    except Exception as e:
+        logger.error(f"Failed to load training_consent: {e}")
+        raise HTTPException(
+            status_code=500, detail="Failed to load training consent. Please try again.")
+
+    return TrainingConsentResponse(training_consent=bool(row[0]) if row else False)
+
+
+@router.put("/auth/training-consent", response_model=TrainingConsentResponse,
+            summary="Set whether Lab Assistant agent sessions may be used for training")
+async def set_training_consent(
+    body: TrainingConsentRequest, request: Request
+) -> TrainingConsentResponse:
+    """
+    Client-controlled opt-in/opt-out: does the Lab Assistant agent
+    (api/utils/lab_agent.py) get to copy this user's conversation turns into
+    the agent_training_examples corpus? Checked LIVE per-turn in
+    agent_respond() — flipping this to False takes effect starting with the
+    very next turn, not just new sessions.
+
+    Turning consent ON pays a one-time credit bonus (never on the way back
+    off — this is a reward for a voluntary choice, not something to farm by
+    toggling). training_consent_bonus_claimed guards against a double-pay.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from sqlalchemy import text
+    from api.db.database import AsyncSessionLocal
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    try:
+        async with AsyncSessionLocal() as session:
+            update_result = await session.execute(
+                text("UPDATE users SET training_consent = :v WHERE email = :u"),
+                {"v": body.enabled, "u": user_id},
+            )
+            if update_result.rowcount == 0:
+                raise HTTPException(
+                    status_code=404,
+                    detail="User record not found — cannot set training consent.")
+            await session.commit()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to persist training_consent: {e}")
+        raise HTTPException(
+            status_code=500, detail="Failed to update training consent. Please try again.")
+
+    bonus_granted = False
+    if body.enabled:
+        try:
+            async with AsyncSessionLocal() as session:
+                claim_result = await session.execute(
+                    text(
+                        "UPDATE users SET training_consent_bonus_claimed = TRUE "
+                        "WHERE email = :u AND training_consent_bonus_claimed = FALSE"
+                    ),
+                    {"u": user_id},
+                )
+                await session.commit()
+                bonus_granted = claim_result.rowcount > 0
+        except Exception as e:
+            logger.error(f"Training consent bonus claim check failed: {e}")
+
+        if bonus_granted:
+            try:
+                from api.utils.credit_manager import add_credits
+                await add_credits(
+                    user_id, _TRAINING_CONSENT_BONUS_CREDITS,
+                    operation_type="training_consent_bonus",
+                )
+            except Exception as e:
+                logger.error(
+                    f"Consent bonus claimed but add_credits failed for {user_id}: {e}")
+
+    return TrainingConsentResponse(
+        training_consent=body.enabled, bonus_credits_granted=bonus_granted)
 
 
 @router.delete("/auth/account", summary="GDPR Art.17 account erasure")

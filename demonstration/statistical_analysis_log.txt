@@ -1,0 +1,106 @@
+================================================================================
+  STATISTICAL BENCHMARK FOR DISSERTATION
+  100 CVRP Instances | Full Statistical Analysis
+================================================================================
+
+Generated 100 benchmark instances
+
+  Progress: 20/100
+  Progress: 40/100
+  Progress: 60/100
+  Progress: 80/100
+  Progress: 100/100
+
+  Clarke-Wright: 100 solutions
+  QUBO+Projection: 31 feasible solutions
+  Paired samples: 31
+
+================================================================================
+  DESCRIPTIVE STATISTICS
+================================================================================
+
+  Clarke-Wright:
+      N:              100
+      Mean:           444.09
+      95% CI:         [417.47, 470.71]
+      Median:         428.18
+      Q1 (25th):      347.24
+      Q3 (75th):      534.37
+      IQR:            187.13
+      Min:            202.12
+      Max:            753.18
+      Std Dev:        137.92
+
+
+  QUBO+Projection:
+      N:              31
+      Mean:           446.35
+      95% CI:         [399.10, 496.62]
+      Median:         397.76
+      Q1 (25th):      333.84
+      Q3 (75th):      552.57
+      IQR:            218.73
+      Min:            247.98
+      Max:            760.97
+      Std Dev:        141.75
+
+================================================================================
+  GAP ANALYSIS
+================================================================================
+
+  GAP = (QUBO - CW) / CW * 100%
+
+      N:              31
+      Mean GAP:       +49.83%
+      95% CI:         [+39.77%, +60.61%]
+      Median GAP:     +46.75%
+      Min GAP:        +2.85%
+      Max GAP:        +127.70%
+      QUBO wins:      0/31
+      CW wins:        31/31
+      Ties:           0/31
+
+================================================================================
+  STATISTICAL TESTS
+================================================================================
+
+  Wilcoxon Signed-Rank Test (paired):
+      H0: No difference between CW and QUBO
+      W statistic:      0.0
+      p-value:          0.000001
+      Significant (p<0.05): YES
+      Interpretation:   CW and QUBO are significantly different
+
+
+  Cohen's d Effect Size:
+      d =               -1.437
+      Magnitude:        large
+      Interpretation:   CW is better by 1.437 standard deviations
+
+================================================================================
+  STATISTICAL CONCLUSION
+================================================================================
+
+  SELECTION BIAS WARNING:
+      QUBO+Projection produced feasible solutions for only 31/100 instances.
+      The comparison is biased toward instances where QUBO works.
+      Clarke-Wright solved ALL 100 instances with 100% feasibility.
+
+
+  Result: Clarke-Wright significantly outperforms QUBO+Projection (p < 0.05, QUBO is worse)
+
+  Scientific statement:
+      The QUBO+Projection framework demonstrates formal convergence guarantees
+      (projection idempotence, feasibility preservation, Lyapunov convergence)
+      but does not achieve competitive solution quality compared to Clarke-Wright
+      savings heuristic on standard CVRP instances.
+
+      The statistical analysis reveals:
+        - Feasibility rate: 31/100 (31%)
+        - Mean GAP: +49.83% (95% CI: [+39.77%, +60.61%])
+        - Wilcoxon p = 0.000001 (significant)
+        - Cohen's d = -1.437 (large effect)
+
+      The value of the proposed framework lies not in solution quality but in
+      the formal mathematical guarantees that traditional heuristics lack.
+

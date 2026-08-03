@@ -1,0 +1,239 @@
+# -*- coding: utf-8 -*-
+"""
+Tests for api/utils/screening_jobs.py — async job queue for large screens.
+
+Covers:
+  - execute_library_screen: identical vectorized behavior to the old inline
+    code in pharma_library.py::screen_library (regression), no-compounds ->
+    ValueError (not HTTPException — no request context in a background task)
+  - create_job / get_job / mark_running / mark_completed / mark_failed
+  - run_screen_job: happy path (queued->running->completed) and failure path
+    (queued->running->failed), webhook enqueue only when callback_url is set
+"""
+import os
+import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
+
+os.environ.setdefault("TEST_MODE", "true")
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+
+
+class _Payload:
+    """Duck-typed stand-in for pharma_library.ScreenLibraryRequest."""
+    def __init__(self, library_id=None, qubits=256, max_mw=500.0, max_logp=5.0,
+                 max_hbd=5, max_hba=10, lipinski_only=False,
+                 binding_threshold_kcal=-7.0):
+        self.library_id = library_id
+        self.qubits = qubits
+        self.max_mw = max_mw
+        self.max_logp = max_logp
+        self.max_hbd = max_hbd
+        self.max_hba = max_hba
+        self.lipinski_only = lipinski_only
+        self.binding_threshold_kcal = binding_threshold_kcal
+
+    def model_dump(self):
+        return dict(self.__dict__)
+
+
+def _rows_session(rows):
+    rows_mock = MagicMock()
+    rows_mock.__iter__ = MagicMock(return_value=iter([MagicMock(_mapping=r) for r in rows]))
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=rows_mock)
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=False)
+    return session
+
+
+# ─── execute_library_screen ─────────────────────────────────────────────────
+
+class TestExecuteLibraryScreen:
+    @pytest.mark.asyncio
+    async def test_no_compounds_raises_value_error(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session([])):
+            with pytest.raises(ValueError):
+                await execute_library_screen("user@example.com", _Payload())
+
+    @pytest.mark.asyncio
+    async def test_returns_hits_sorted_by_binding_energy(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [
+            {"id": i, "name": f"C{i}", "smiles": "CC", "mw": 200 + i * 10,
+             "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+             "lipinski_pass": True}
+            for i in range(5)
+        ]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen("user@example.com", _Payload())
+
+        assert result["status"] == "ok"
+        assert result["library_size"] == 5
+        energies = [h["binding_energy_kcal_mol"] for h in result["hits"]]
+        assert energies == sorted(energies)
+
+    @pytest.mark.asyncio
+    async def test_row_limit_bound_param_used_not_old_5000_literal(self):
+        """Regression: the artificial LIMIT 5000 cap is gone — the query
+        binds _MAX_SCREEN_LIBRARY_ROWS (1_000_000) as a parameter."""
+        from api.utils.screening_jobs import execute_library_screen, _MAX_SCREEN_LIBRARY_ROWS
+
+        session = _rows_session([])
+        with patch("api.utils.screening_jobs.AsyncSessionLocal", return_value=session):
+            with pytest.raises(ValueError):
+                await execute_library_screen("user@example.com", _Payload())
+
+        bound_params = session.execute.call_args[0][1]
+        assert bound_params["row_limit"] == _MAX_SCREEN_LIBRARY_ROWS
+        assert _MAX_SCREEN_LIBRARY_ROWS == 1_000_000
+
+
+# ─── Job CRUD ────────────────────────────────────────────────────────────
+
+class TestJobCrud:
+    @pytest.mark.asyncio
+    async def test_create_job_inserts_and_returns_job_id(self):
+        from api.utils import screening_jobs
+
+        session = AsyncMock()
+        session.execute = AsyncMock()
+        session.commit = AsyncMock()
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal", return_value=session):
+            job_id = await screening_jobs.create_job("user@example.com", _Payload(), "https://cb.example.com")
+
+        assert isinstance(job_id, str) and len(job_id) > 0
+        params = session.execute.call_args[0][1]
+        assert params["account_id"] == "user@example.com"
+        assert params["callback_url"] == "https://cb.example.com"
+
+    @pytest.mark.asyncio
+    async def test_get_job_not_found_returns_none(self):
+        from api.utils import screening_jobs
+
+        result = MagicMock()
+        result.fetchone.return_value = None
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal", return_value=session):
+            job = await screening_jobs.get_job("missing")
+        assert job is None
+
+    @pytest.mark.asyncio
+    async def test_get_job_deserializes_json_fields(self):
+        from api.utils import screening_jobs
+        import json
+
+        row = {
+            "id": "job-1", "account_id": "user@example.com", "status": "completed",
+            "request_params": json.dumps({"qubits": 256}),
+            "result": json.dumps({"hits": []}), "error": None,
+            "callback_url": None, "created_at": None, "started_at": None,
+            "completed_at": None,
+        }
+        result = MagicMock()
+        rec = MagicMock()
+        rec._mapping = row
+        result.fetchone.return_value = rec
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal", return_value=session):
+            job = await screening_jobs.get_job("job-1")
+
+        assert job["request_params"] == {"qubits": 256}
+        assert job["result"] == {"hits": []}
+        assert job["status"] == "completed"
+
+
+# ─── run_screen_job ──────────────────────────────────────────────────────
+
+class TestRunScreenJob:
+    @pytest.mark.asyncio
+    async def test_happy_path_marks_completed_no_webhook_without_callback(self):
+        from api.utils import screening_jobs
+
+        with patch("api.utils.screening_jobs.mark_running", AsyncMock()) as mock_running:
+            with patch("api.utils.screening_jobs.execute_library_screen",
+                       AsyncMock(return_value={"hit_rate_pct": 12.5, "library_size": 10})):
+                with patch("api.utils.screening_jobs.mark_completed", AsyncMock()) as mock_completed:
+                    with patch("api.utils.screening_jobs.mark_failed", AsyncMock()) as mock_failed:
+                        with patch("api.utils.screening_jobs.get_job",
+                                   AsyncMock(return_value={"callback_url": None})):
+                            with patch("api.utils.webhook_queue.WebhookQueue") as mock_wq:
+                                await screening_jobs.run_screen_job("job-1", "user@example.com", _Payload())
+
+        mock_running.assert_awaited_once_with("job-1")
+        mock_completed.assert_awaited_once()
+        mock_failed.assert_not_awaited()
+        mock_wq.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_failure_path_marks_failed(self):
+        from api.utils import screening_jobs
+
+        with patch("api.utils.screening_jobs.mark_running", AsyncMock()):
+            with patch("api.utils.screening_jobs.execute_library_screen",
+                       AsyncMock(side_effect=ValueError("No compounds found for this library"))):
+                with patch("api.utils.screening_jobs.mark_completed", AsyncMock()) as mock_completed:
+                    with patch("api.utils.screening_jobs.mark_failed", AsyncMock()) as mock_failed:
+                        with patch("api.utils.screening_jobs.get_job",
+                                   AsyncMock(return_value={"callback_url": None})):
+                            await screening_jobs.run_screen_job("job-1", "user@example.com", _Payload())
+
+        mock_failed.assert_awaited_once()
+        mock_completed.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_callback_url_enqueues_webhook(self):
+        from api.utils import screening_jobs
+
+        mock_queue_instance = MagicMock()
+        with patch("api.utils.screening_jobs.mark_running", AsyncMock()):
+            with patch("api.utils.screening_jobs.execute_library_screen",
+                       AsyncMock(return_value={"hit_rate_pct": 5.0, "library_size": 100})):
+                with patch("api.utils.screening_jobs.mark_completed", AsyncMock()):
+                    with patch("api.utils.screening_jobs.get_job",
+                               AsyncMock(return_value={"callback_url": "https://cb.example.com/hook"})):
+                        with patch("api.utils.webhook_queue.WebhookQueue",
+                                   return_value=mock_queue_instance):
+                            await screening_jobs.run_screen_job("job-1", "user@example.com", _Payload())
+
+        mock_queue_instance.enqueue.assert_called_once()
+        call_kwargs = mock_queue_instance.enqueue.call_args.kwargs
+        assert call_kwargs["event_type"] == "pharma.screen.completed"
+        assert call_kwargs["key_id"] == "user@example.com"
+        assert call_kwargs["webhook_url"] == "https://cb.example.com/hook"
+        assert call_kwargs["payload"]["job_id"] == "job-1"
+        assert call_kwargs["payload"]["status"] == "completed"
+
+    @pytest.mark.asyncio
+    async def test_webhook_enqueue_failure_does_not_raise(self):
+        """A broken webhook queue must not turn a completed job into an
+        unhandled exception in the background task."""
+        from api.utils import screening_jobs
+
+        with patch("api.utils.screening_jobs.mark_running", AsyncMock()):
+            with patch("api.utils.screening_jobs.execute_library_screen",
+                       AsyncMock(return_value={"hit_rate_pct": 5.0, "library_size": 100})):
+                with patch("api.utils.screening_jobs.mark_completed", AsyncMock()):
+                    with patch("api.utils.screening_jobs.get_job",
+                               AsyncMock(return_value={"callback_url": "https://cb.example.com/hook"})):
+                        with patch("api.utils.webhook_queue.WebhookQueue",
+                                   side_effect=RuntimeError("db locked")):
+                            await screening_jobs.run_screen_job("job-1", "user@example.com", _Payload())
+        # no exception raised -> test passes

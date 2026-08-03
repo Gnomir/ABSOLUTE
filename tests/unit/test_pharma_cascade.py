@@ -318,6 +318,16 @@ class TestCascadeEndpoint:
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
         assert "top_candidates" in r.json()
 
+    def test_response_discloses_synthetic_data_source(self):
+        # 2026-08-03 audit fix: this endpoint has no real-library mode --
+        # every compound is always synthetic. Response must say so explicitly,
+        # not leave callers to infer it from code they can't see.
+        r = _client.post("/pharma/cascade-screen", json=self._base_request())
+        data = r.json()
+        assert data["data_source"] == "synthetic_demonstration"
+        assert "synthetically generated" in data["data_source_note"]
+        assert "pharma_discovery.py" in data["data_source_note"]
+
     def test_response_has_cascade_efficiency(self):
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
         eff = r.json()["cascade_efficiency"]

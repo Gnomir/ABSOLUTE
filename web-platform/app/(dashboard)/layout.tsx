@@ -38,7 +38,7 @@ const PAGE_META: Record<string, { title: string; module: string }> = {
 };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-    const { user, isAuthenticated, isLoading, isLoggingOut } = useAuth();
+    const { user, isAuthenticated, isLoading, isLoggingOut, isRateLimited } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -81,7 +81,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         return (
             <div className="loading-screen">
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', letterSpacing: '0.15em' }}>
-                    AUTHENTICATING...
+                    {isRateLimited
+                        ? 'RATE LIMITED — RETRYING SHORTLY...'
+                        : 'AUTHENTICATING...'}
                 </span>
             </div>
         );

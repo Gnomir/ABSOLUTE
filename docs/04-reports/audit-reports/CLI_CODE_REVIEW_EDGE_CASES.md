@@ -393,7 +393,7 @@ if critical_fail:
 **Example:**
 ```python
 # User sees:
-✗ Error: [Errno 2] No such file or directory: 'C:\\Users\\mama\\.realityforge\\absolute.db'
+✗ Error: [Errno 2] No such file or directory: 'C:\\Users\\Lenovo\\.realityforge\\absolute.db'
 
 # Better:
 ✗ Error: Database file not found. Run 'absolute auth register' first.

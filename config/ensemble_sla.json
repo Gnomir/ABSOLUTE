@@ -1,0 +1,22 @@
+{
+  "default_time_budget_ms": 5000,
+  "tier_timeouts_ms": [200, 2000, 30000],
+  "consensus_threshold": 3,
+  "improvement_threshold_pct": 1.0,
+  "max_workers": 9,
+  "enable_final_refinement": true,
+  "enable_energy_verification": true,
+  "graceful_degradation_levels": {
+    "OPTIMAL": 7,
+    "DEGRADED": 5,
+    "MINIMAL": 3,
+    "FALLBACK": 1
+  },
+  "sla_targets": {
+    "p99_latency_ms_n100": 5000,
+    "p99_latency_ms_n200": 30000,
+    "min_solvers_for_result": 1,
+    "min_solvers_for_certification": 3,
+    "max_memory_mb": 2048
+  }
+}

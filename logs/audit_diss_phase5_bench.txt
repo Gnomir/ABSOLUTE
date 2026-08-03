@@ -1,0 +1,8 @@
+=== QAP N=20, seed=42 (claim: < 5 s) ===
+time = 2.805 s | cost = 846773.8 | feasible permutation = True (res.is_feasible=True)
+certificate: convergence_guaranteed = False, passes = 2, amplitude = 1.000000, difficulty = TRIVIAL
+
+=== Max Clique N=100, G(100,0.5), seed=42 (claim: < 10 s) ===
+time = 0.002 s | clique size = 9 | valid clique = True (cres.is_valid_clique=True)
+certificate: convergence_guaranteed = False, passes = 2, difficulty = TRIVIAL, improvement_over_greedy = 0
+reference: E[omega(G(100,0.5))] ~ 13 (exact MC is NP-hard); dissertation says finds >= 5

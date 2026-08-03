@@ -1,0 +1,48 @@
+==============================================================================
+ORACLE FIX #6: Path B Integration into PEMF
+Feasibility-Aware Local Search (L_╬й)
+==============================================================================
+
+PATH A (current PEMF):
+    x_{t+1} = ╬а(L(x_t))
+    Problem: L breaks feasibility, ╬а repairs тЖТ oscillation
+
+PATH B (this module):
+    x_{t+1} = L_╬й(x_t)
+    L_╬й never leaves ╬й_valid тЖТ no ╬а needed!
+
+тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФА
+IMPLEMENTED L_╬й FOR EACH PROBLEM CLASS:
+тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФА
+
+1. MaxCut: L_╬й = 1-opt bit flips (unconstrained)
+   All moves feasible. Standard local search.
+
+2. Set Cover: L_╬й = remove sets while maintaining coverage
+   Accept move only if no element becomes uncovered.
+
+3. Graph Coloring: L_╬й = recolor vertices (feasibility-preserving)
+   Accept move only if proper coloring maintained.
+
+4. SAT: L_╬й = WalkSAT-style flips within satisfying assignments
+   Accept move only if clause count doesn't decrease.
+
+тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФА
+MATHEMATICAL ADVANTAGE OF PATH B:
+тФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФАтФА
+
+  Path A: d(x_t) can oscillate (╬а repairs after L breaks)
+  Path B: d(x_t) = 0 for all t (never leaves ╬й_valid)
+
+  Energy monotonicity:
+    Path A: H(x_t) may increase (╬а can worsen energy)
+    Path B: H(x_t) monotonically decreases on ╬й_valid
+
+  Convergence:
+    Path A: converges to ╬атИШL fixed point (may be suboptimal)
+    Path B: converges to LOCAL OPTIMUM on ╬й_valid (better)
+
+тХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХР
+STATUS: Path B implemented for MaxCut, SetCover, GraphColoring, SAT
+        Ready for integration with pemf_framework.py
+тХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХРтХР

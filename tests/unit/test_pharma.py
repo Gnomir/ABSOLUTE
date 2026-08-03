@@ -803,6 +803,30 @@ class TestVQE:
             assert body["molecule"] == mol.upper()
             assert body["ground_state_energy_hartree"] < 0
 
+    def test_vqe_reference_molecule_discloses_tabulated_source(self, client):
+        # 2026-08-03 audit fix: reference_energy_source must say which of the
+        # two code paths produced reference_energy_hartree.
+        r = client.post("/api/v1/pharma/vqe", json={"molecule": "H2"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["reference_energy_source"] == "tabulated_sto3g"
+        assert body["reference_energy_hartree"] == pytest.approx(-1.1175)
+        assert body["methodology_notes"] == []
+
+    def test_vqe_unlisted_molecule_discloses_fallback(self, client):
+        # A molecule genuinely outside the 8-entry _REFERENCE_ENERGIES table
+        # -- previously silently used an unreferenced linear formula with no
+        # way for the caller to tell. Must now be explicit.
+        r = client.post("/api/v1/pharma/vqe", json={"molecule": "C6H12O6"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["reference_energy_source"] == "unreferenced_linear_fallback"
+        assert len(body["methodology_notes"]) == 1
+        assert "not in the" in body["methodology_notes"][0]
+        assert "illustrative only" in body["methodology_notes"][0]
+        # -electrons Hartree formula, matches the endpoint's own electron count
+        assert body["reference_energy_hartree"] < 0
+
     def test_vqe_basis_sets(self, client):
         """Test all basis sets"""
         for basis in ["sto-3g", "6-31g", "cc-pvdz"]:
@@ -1161,6 +1185,14 @@ class TestCapabilities:
         assert cert["molecular_screening_sentinel"]["paper"] == 22
         assert cert["molecular_screening_sentinel"]["all_passed"] is True
         assert cert["entanglement_necessity_oracle"]["paper"] == 19
+        # 2026-08-03: Math Invariant Sentinel (Paper #14) added alongside the
+        # two molecular sentinels -- verifies the core _amplitude()/_dominant()
+        # engine every pharma computation on this page depends on. Was already
+        # wired into admin-only GET /health; this surfaces it at the
+        # domain-specific level too.
+        assert cert["math_invariant_sentinel"]["paper"] == 14
+        assert cert["math_invariant_sentinel"]["all_passed"] is True
+        assert cert["math_invariant_sentinel"]["n_probes"] == 7
 
     def test_capabilities_lists_all_endpoints(self, client):
         """Should list all 4 endpoints"""
@@ -1172,6 +1204,21 @@ class TestCapabilities:
         assert "POST /api/v1/pharma/fold" in endpoints
         assert "POST /api/v1/pharma/vqe" in endpoints
         assert "POST /api/v1/pharma/admet" in endpoints
+
+    def test_capabilities_lists_previously_missing_endpoints(self, client):
+        # 2026-08-03 audit fix: these 5 real, live endpoints were missing
+        # from the capabilities list entirely.
+        r = client.get("/api/v1/pharma/capabilities")
+        assert r.status_code == 200
+        endpoints = [c["endpoint"] for c in r.json()["capabilities"]]
+        for ep in (
+            "POST /api/v1/pharma/screen-smiles",
+            "POST /api/v1/pharma/admet-smiles",
+            "POST /api/v1/pharma/screen/selectivity",
+            "POST /api/v1/pharma/screen/select-budget",
+            "POST /api/v1/pharma/toxicity-predict",
+        ):
+            assert ep in endpoints, f"{ep} missing from capabilities"
 
     def test_capabilities_module_info(self, client):
         """Module info should be correct (Reality Upgrade v2.0)."""

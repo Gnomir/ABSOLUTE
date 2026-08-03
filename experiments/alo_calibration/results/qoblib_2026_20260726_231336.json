@@ -1,0 +1,381 @@
+{
+  "mis_120": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -43.0,
+      "mis_size": 43,
+      "is_independent": true,
+      "time_ms": 163.94790000049397,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": -46.0,
+      "mis_size": 46,
+      "is_independent": true,
+      "time_ms": 641.1096000229008,
+      "status": "OK"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": -45.0,
+      "mis_size": 45,
+      "is_independent": true,
+      "time_ms": 337.9950000089593,
+      "status": "OK"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -46.0,
+      "mis_size": 46,
+      "is_independent": true,
+      "time_ms": 1276.852900045924,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -46.0,
+      "mis_size": 46,
+      "is_independent": true,
+      "time_ms": 1209.6067999955267,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -43.0,
+      "mis_size": 43,
+      "is_independent": true,
+      "time_ms": 109.98309997376055,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": -45.0,
+      "mis_size": 45,
+      "is_independent": true,
+      "time_ms": 333.77919998019934,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -46.0,
+      "mis_size": 46,
+      "is_independent": true,
+      "time_ms": 1246.7429999960586,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -39.0,
+      "mis_size": 39,
+      "is_independent": true,
+      "time_ms": 1122.2680999781005,
+      "status": "OK"
+    }
+  ],
+  "labs_64": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -43296.0,
+      "merit_factor": 0.024,
+      "time_ms": 27235.248399956618,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 124566.39430002542,
+      "status": "TIMEOUT"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 80316.08730001608,
+      "status": "TIMEOUT"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 288279.7483999748,
+      "status": "TIMEOUT"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 327439.5154999802,
+      "status": "TIMEOUT"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -43296.0,
+      "merit_factor": 0.024,
+      "time_ms": 41226.27070004819,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 105261.1043000361,
+      "status": "TIMEOUT"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 303430.8031999972,
+      "status": "TIMEOUT"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": null,
+      "merit_factor": 0,
+      "time_ms": 547072.0241999952,
+      "status": "TIMEOUT"
+    }
+  ],
+  "portfolio_100": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -69872.98299,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 43.7353000161238,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": -69872.998435,
+      "portfolio_return": 0.985558,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 131.61280000349507,
+      "status": "OK"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": -69872.915756,
+      "portfolio_return": 0.795652,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 83.42209999682382,
+      "status": "OK"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -69873.010628,
+      "portfolio_return": 0.878211,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 300.5921999574639,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -69872.98299,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 305.81300001358613,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -69872.98299,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 40.60319997370243,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": -69872.965012,
+      "portfolio_return": 0.91103,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 107.58159996476024,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -69872.98299,
+      "portfolio_return": 0.893392,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 285.38850002223626,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -69870.83321771977,
+      "portfolio_return": 0.791289,
+      "assets_selected": 8,
+      "feasible": false,
+      "time_ms": 56.48949998430908,
+      "status": "OK"
+    }
+  ],
+  "market_split_80": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -21815450.0,
+      "residual": 157.5,
+      "relative_gap": 7e-06,
+      "time_ms": 84.71129997633398,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": -21815477.0,
+      "residual": 130.5,
+      "relative_gap": 6e-06,
+      "time_ms": 238.76979999477044,
+      "status": "OK"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": -21815497.0,
+      "residual": 110.5,
+      "relative_gap": 5e-06,
+      "time_ms": 165.88990000309423,
+      "status": "OK"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -21815527.0,
+      "residual": 80.5,
+      "relative_gap": 4e-06,
+      "time_ms": 517.7355000050738,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -21815482.0,
+      "residual": 125.5,
+      "relative_gap": 6e-06,
+      "time_ms": 484.2911000014283,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -21815450.0,
+      "residual": 157.5,
+      "relative_gap": 7e-06,
+      "time_ms": 58.16610000329092,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": -21815477.0,
+      "residual": 130.5,
+      "relative_gap": 6e-06,
+      "time_ms": 160.707300005015,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -21815477.0,
+      "residual": 130.5,
+      "relative_gap": 6e-06,
+      "time_ms": 489.79009996401146,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -21812569.0,
+      "residual": 3038.5,
+      "relative_gap": 0.000139,
+      "time_ms": 383.9592000003904,
+      "status": "OK"
+    }
+  ],
+  "network_15": [
+    {
+      "solver": "OmegaSolver",
+      "energy": -27431.199334,
+      "cost": 53.59,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 60.21640001563355,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaSolverEnhanced",
+      "energy": -27432.255012,
+      "cost": 52.53,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 181.3576000276953,
+      "status": "OK"
+    },
+    {
+      "solver": "NPHardSolver",
+      "energy": -27433.49005,
+      "cost": 51.3,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 122.24040000000969,
+      "status": "OK"
+    },
+    {
+      "solver": "CompleteNPHardSolver",
+      "energy": -27436.258097,
+      "cost": 48.53,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 383.925799978897,
+      "status": "OK"
+    },
+    {
+      "solver": "ExactNPHardSolver",
+      "energy": -27440.021481,
+      "cost": 44.76,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 397.0052999793552,
+      "status": "OK"
+    },
+    {
+      "solver": "QUBOSolver",
+      "energy": -27431.199334,
+      "cost": 53.59,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 48.847600002773106,
+      "status": "OK"
+    },
+    {
+      "solver": "EnhancedALO",
+      "energy": -27441.391952,
+      "cost": 43.39,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 121.2906000437215,
+      "status": "OK"
+    },
+    {
+      "solver": "OmegaUltimate",
+      "energy": -27432.255012,
+      "cost": 52.53,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 406.78269998170435,
+      "status": "OK"
+    },
+    {
+      "solver": "POT Engine",
+      "energy": -27062.154271248757,
+      "cost": 93.47,
+      "edges_built": 15,
+      "avg_degree": 2.0,
+      "time_ms": 105.36929999943823,
+      "status": "OK"
+    }
+  ]
+}

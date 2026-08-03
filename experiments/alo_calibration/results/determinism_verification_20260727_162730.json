@@ -1,0 +1,72 @@
+{
+  "timestamp": "2026-07-27T16:27:30.118488",
+  "test": "determinism_verification",
+  "n": 20,
+  "seed": 42,
+  "all_deterministic": true,
+  "solvers": {
+    "OmegaSolver": {
+      "run1_energy": -14.096345,
+      "run2_energy": -14.096345,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "OmegaSolverEnhanced": {
+      "run1_energy": -14.90026,
+      "run2_energy": -14.90026,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "NPHardSolver": {
+      "run1_energy": -14.90026,
+      "run2_energy": -14.90026,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "CompleteNPHardSolver": {
+      "run1_energy": -14.90026,
+      "run2_energy": -14.90026,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "ExactNPHardSolver": {
+      "run1_energy": -14.90026,
+      "run2_energy": -14.90026,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "QUBOSolver": {
+      "run1_energy": -14.096345,
+      "run2_energy": -14.096345,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "EnhancedALO": {
+      "run1_energy": -14.90026,
+      "run2_energy": -14.90026,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "OmegaUltimate": {
+      "run1_energy": -14.90026,
+      "run2_energy": -14.90026,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    },
+    "POT Engine": {
+      "run1_energy": -14.096344660514802,
+      "run2_energy": -14.096344660514802,
+      "energy_match": true,
+      "solution_match": true,
+      "deterministic": true
+    }
+  }
+}

@@ -44,6 +44,11 @@ services:
       - INTER_SERVICE_SECRET=${INTER_SERVICE_SECRET}
       # INT-05: holomisha internal service (Docker network, no public access)
       - HOLOMISHA_URL=http://holomisha:8001
+      # 2026-08-03 (audit finding): api/utils/lab_agent.py's internal AQOE
+      # tool-calls use this for EVERY user's session. Previously unset here,
+      # so it silently fell back to the literal "UNLIMITED-TEST-KEY-DEV" in
+      # this exact production compose file. Must be a real license key.
+      - LICENSE_KEY=${LICENSE_KEY}
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
