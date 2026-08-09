@@ -2,8 +2,7 @@
 
 import SettingsLayout from '@/components/SettingsLayout';
 import TabNavigation from '@/components/TabNavigation';
-import apiClient from '@/lib/api-client';
-import type { AxiosError } from 'axios';
+import apiClient, { extractApiError } from '@/lib/api-client';
 import { Bell, Cpu, Database, Key, Loader2, Moon, Shield, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -30,12 +29,12 @@ const labelStyle: React.CSSProperties = {
 };
 const btnPrimary: React.CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
-    padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--cyan)',
-    color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700,
+    padding: '0.5rem 1rem', background: 'var(--mint)', border: '1px solid var(--mint)',
+    color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700,
     letterSpacing: '0.06em', cursor: 'pointer',
 };
 const btnSecondary: React.CSSProperties = {
-    ...btnPrimary, borderColor: 'var(--border)', color: 'var(--text-secondary)',
+    ...btnPrimary, background: 'transparent', borderColor: 'var(--border)', color: 'var(--text-secondary)',
 };
 
 export default function UserSettingsPage() {
@@ -78,8 +77,7 @@ function ProfileTab() {
             await apiClient.put('/auth/me', { full_name: profile.full_name, phone: profile.phone, company: profile.company });
             setMsg('✓ PROFILE SAVED');
         } catch (err) {
-            const ae = err as AxiosError<{ detail?: string }>;
-            setMsg(`✗ ${ae.response?.data?.detail || 'FAILED TO SAVE'}`);
+            setMsg(`✗ ${extractApiError(err, 'FAILED TO SAVE')}`);
         } finally { setSaving(false); setTimeout(() => setMsg(''), 4000); }
     }
 
@@ -310,8 +308,7 @@ function SecurityTab() {
             setMsg('✓ PASSWORD UPDATED');
             setCurrentPwd(''); setNewPwd(''); setConfirmPwd('');
         } catch (err) {
-            const ae = err as AxiosError<{ detail?: string }>;
-            setError(`✗ ${ae.response?.data?.detail || 'FAILED TO CHANGE PASSWORD'}`);
+            setError(`✗ ${extractApiError(err, 'FAILED TO CHANGE PASSWORD')}`);
         } finally { setSaving(false); setTimeout(() => setMsg(''), 4000); }
     }
 
@@ -386,8 +383,8 @@ const ENGINE_MODE_LABELS: Record<string, string> = {
 };
 const ENGINE_MODE_DESCRIPTIONS: Record<string, string> = {
     auto:        'Automatic routing via Poincaré Disk metric R(N) = tanh(N/1023). Optimal for most workloads.',
-    rust_native: '363M ops/sec. Forces Rust Native. Caps at 1023 qubits — max speed.',
-    wasm:        '14.6M ops/sec. Forces WASM Log-Scalar. Handles N > 1023. Best for large-scale precision.',
+    rust_native: '1.35B ops/sec. Forces Rust Native. Caps at 1023 qubits — max speed.',
+    wasm:        '150M ops/sec. Forces WASM Log-Scalar. Handles N > 1023. Best for large-scale precision.',
     python:      '~1,200 ops/sec. Emergency pure-Python fallback only.',
 };
 const PRESET_ACCENT: Record<string, string> = { max_speed: 'var(--mint)', balanced: 'var(--cyan)', max_precision: 'var(--amber)' };
@@ -432,8 +429,7 @@ function ComputeEngineTab() {
             setSelectedMode(res.data.effective_mode);
             showMsg(`PRESET "${presetName.toUpperCase()}" APPLIED → ${(ENGINE_MODE_LABELS[res.data.effective_mode] || res.data.effective_mode).toUpperCase()}`);
         } catch (err: unknown) {
-            const ae = err as { response?: { data?: { detail?: string } } };
-            showMsg(ae.response?.data?.detail || 'FAILED TO APPLY PRESET', 'error');
+            showMsg(extractApiError(err, 'FAILED TO APPLY PRESET'), 'error');
         } finally { setSaving(false); }
     }
 
@@ -445,8 +441,7 @@ function ComputeEngineTab() {
             setSettings(s => s ? { ...s, mode: selectedMode, preset: null, effective_mode: selectedMode, source: 'redis' } : s);
             showMsg(`ENGINE MODE: ${(ENGINE_MODE_LABELS[selectedMode] || selectedMode).toUpperCase()}`);
         } catch (err: unknown) {
-            const ae = err as { response?: { data?: { detail?: string } } };
-            showMsg(ae.response?.data?.detail || 'FAILED TO SAVE ENGINE MODE', 'error');
+            showMsg(extractApiError(err, 'FAILED TO SAVE ENGINE MODE'), 'error');
         } finally { setSaving(false); }
     }
 

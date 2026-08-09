@@ -96,22 +96,28 @@ const PROVIDER_LABELS: Record<string, string> = {
 type AgentMode = 'manual' | 'semi_auto';
 type UserLevel = 'professional' | 'beginner';
 
-const ACCENT = 'var(--violet)';
+const ACCENT = 'var(--mint)';
 
 // ─── Quick-start templates ────────────────────────────────────────────────────
+// 2026-08-09: was generic OTC-drug examples (Ibuprofen/Aspirin/Paracetamol) that
+// said nothing about what this platform actually does differently — replaced
+// with examples that reflect the real, differentiated capabilities built into
+// this pipeline: target-aware EGFR/kinase screening (core/target_reference_
+// screening.py), CNS-penetration ML (core/cns_penetration_predictor.py), and
+// cascade multi-stage screening (/pharma/cascade-screen).
 
 const CHAT_TEMPLATES: { label: string; message: string; mode: AgentMode }[] = [
-  { label: 'Drug candidate', message: 'Знайди Ibuprofen у PubChem та розрахуй ADMET', mode: 'semi_auto' },
-  { label: 'Protein lookup', message: 'Знайди структуру білка COX-2 у AlphaFold', mode: 'semi_auto' },
-  { label: 'AQOE formula', message: 'Що таке cos²(2εθ) в контексті AQOE?', mode: 'manual' },
-  { label: 'VQE calculation', message: 'Розрахуй ground state energy для H2O', mode: 'manual' },
+  { label: 'Скринінг за мішенню', message: "Перевір спорідненість Gefitinib до EGFR і розрахуй ADMET", mode: 'semi_auto' },
+  { label: 'CNS-проникнення', message: "Чи проникає ця сполука через гематоенцефалічний бар'єр — перевір Caffeine", mode: 'semi_auto' },
+  { label: 'Каскадний скринінг', message: 'Поясни каскадний скринінг Lipinski → ADMET → VQE', mode: 'manual' },
+  { label: 'Формула AQOE', message: 'Що таке cos²(2εθ) в контексті AQOE?', mode: 'manual' },
 ];
 
 const AUTO_TEMPLATES = [
-  'Оціни Aspirin як drug candidate для болю',
-  'Знайди ліки від болю голови та порівняй їх ADMET профілі',
-  'Проаналізуй Ibuprofen: PubChem + AlphaFold + VQE + ADMET + сертифікат',
-  'Evaluate Paracetamol as analgesic candidate — full pipeline',
+  'Оціни Gefitinib як інгібітор EGFR — спорідненість, ADMET, CNS-проникнення',
+  'Знайди кандидатів для NSCLC з високою спорідненістю до EGFR серед моєї бібліотеки',
+  'Проаналізуй Osimertinib: PubChem + AlphaFold + VQE + ADMET + сертифікат',
+  'Порівняй ADMET-профілі Erlotinib та Afatinib для вибору кандидата',
 ];
 
 // ─── Shared styles ────────────────────────────────────────────────────────────
@@ -143,9 +149,9 @@ const modeBadgeStyle: Record<AgentMode, React.CSSProperties> = {
     border: '1px solid rgba(59,130,246,0.4)',
   },
   semi_auto: {
-    background: 'rgba(139,92,246,0.15)',
-    color: 'var(--violet)',
-    border: '1px solid rgba(139,92,246,0.4)',
+    background: 'rgba(28,138,75,0.15)',
+    color: 'var(--mint)',
+    border: '1px solid rgba(28,138,75,0.4)',
   },
 };
 
@@ -279,7 +285,7 @@ function ChatTab() {
                     flex: 1, padding: '0.5rem 0.75rem', borderRadius: '0.5rem',
                     fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 500, cursor: 'pointer',
                     ...(userLevel === l
-                      ? { background: 'rgba(139,92,246,0.15)', color: 'var(--violet)', border: '1px solid rgba(139,92,246,0.4)' }
+                      ? { background: 'rgba(28,138,75,0.15)', color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)' }
                       : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
                   }}>
                     {l.charAt(0).toUpperCase() + l.slice(1)}
@@ -332,8 +338,8 @@ function ChatTab() {
           <button onClick={startSession} disabled={starting} style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
             padding: '0.75rem 1.5rem',
-            background: starting ? 'rgba(139,92,246,0.2)' : ACCENT,
-            color: starting ? 'var(--violet)' : '#fff',
+            background: starting ? 'rgba(28,138,75,0.2)' : ACCENT,
+            color: starting ? 'var(--mint)' : '#fff',
             border: 'none', borderRadius: '0.5rem',
             fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600,
             cursor: starting ? 'not-allowed' : 'pointer',
@@ -404,18 +410,18 @@ function ChatTab() {
                 {msg.role === 'assistant' && (
                   <div style={{
                     width: '1.75rem', height: '1.75rem', borderRadius: '50%',
-                    background: 'rgba(139,92,246,0.2)', border: '1px solid rgba(139,92,246,0.4)',
+                    background: 'rgba(28,138,75,0.2)', border: '1px solid rgba(28,138,75,0.4)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     flexShrink: 0, marginTop: '0.125rem',
                   }}>
-                    <Bot size={14} style={{ color: 'var(--violet)' }} />
+                    <Bot size={14} style={{ color: 'var(--mint)' }} />
                   </div>
                 )}
                 <div style={{
                   maxWidth: '80%', borderRadius: '0.75rem', padding: '0.625rem 1rem',
                   fontSize: '0.8rem', lineHeight: 1.6,
                   ...(msg.role === 'user'
-                    ? { background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.3)', color: 'var(--text-primary)' }
+                    ? { background: 'rgba(28,138,75,0.15)', border: '1px solid rgba(28,138,75,0.3)', color: 'var(--text-primary)' }
                     : { background: 'var(--bg-panel)', border: '1px solid var(--border)', color: 'var(--text-primary)' }),
                 }}>
                   {msg.error_detected && (
@@ -445,13 +451,13 @@ function ChatTab() {
               <div style={{ display: 'flex', gap: '0.75rem' }}>
                 <div style={{
                   width: '1.75rem', height: '1.75rem', borderRadius: '50%',
-                  background: 'rgba(139,92,246,0.2)', border: '1px solid rgba(139,92,246,0.4)',
+                  background: 'rgba(28,138,75,0.2)', border: '1px solid rgba(28,138,75,0.4)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                 }}>
-                  <Bot size={14} style={{ color: 'var(--violet)' }} />
+                  <Bot size={14} style={{ color: 'var(--mint)' }} />
                 </div>
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '0.75rem 1rem' }}>
-                  <Loader2 size={16} style={{ color: 'var(--violet)', animation: 'spin 0.8s linear infinite' }} />
+                  <Loader2 size={16} style={{ color: 'var(--mint)', animation: 'spin 0.8s linear infinite' }} />
                 </div>
               </div>
             )}
@@ -568,7 +574,7 @@ function AutoTab() {
                 padding: '0.375rem 1rem', borderRadius: '0.5rem',
                 fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 500, cursor: 'pointer',
                 ...(userLevel === l
-                  ? { background: 'rgba(139,92,246,0.15)', color: 'var(--violet)', border: '1px solid rgba(139,92,246,0.4)' }
+                  ? { background: 'rgba(28,138,75,0.15)', color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)' }
                   : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
               }}>
                 {l === 'professional' ? 'Professional (JSON + Markdown)' : 'Beginner (Plain language)'}
@@ -580,8 +586,8 @@ function AutoTab() {
         <button onClick={runPipeline} disabled={loading || !goal.trim()} style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
           padding: '0.75rem 1.5rem',
-          background: loading || !goal.trim() ? 'rgba(139,92,246,0.2)' : ACCENT,
-          color: loading || !goal.trim() ? 'var(--violet)' : '#fff',
+          background: loading || !goal.trim() ? 'rgba(28,138,75,0.2)' : ACCENT,
+          color: loading || !goal.trim() ? 'var(--mint)' : '#fff',
           border: 'none', borderRadius: '0.5rem',
           fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600,
           cursor: loading || !goal.trim() ? 'not-allowed' : 'pointer',
@@ -687,7 +693,7 @@ function CapabilitiesTab() {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '2.5rem 0' }}>
-      <Loader2 size={24} style={{ color: 'var(--violet)', animation: 'spin 0.8s linear infinite' }} />
+      <Loader2 size={24} style={{ color: 'var(--mint)', animation: 'spin 0.8s linear infinite' }} />
     </div>
   );
   if (error) return (
@@ -743,7 +749,7 @@ function CapabilitiesTab() {
         </div>
       </div>
 
-      <div style={{ background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.25)', borderRadius: '0.75rem', padding: '1rem' }}>
+      <div style={{ background: 'rgba(28,138,75,0.06)', border: '1px solid rgba(28,138,75,0.25)', borderRadius: '0.75rem', padding: '1rem' }}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: ACCENT, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Zap size={14} />Full Pipeline (Auto Mode)
         </p>
@@ -830,7 +836,7 @@ function SettingsTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{
-        background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.25)',
+        background: 'rgba(28,138,75,0.06)', border: '1px solid rgba(28,138,75,0.25)',
         borderRadius: '0.75rem', padding: '1rem',
         display: 'flex', gap: '0.75rem', alignItems: 'flex-start',
       }}>
@@ -883,8 +889,8 @@ function SettingsTab() {
         <button onClick={saveKey} disabled={saving || !apiKey.trim()} style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
           padding: '0.6rem 1.25rem', alignSelf: 'flex-start',
-          background: saving || !apiKey.trim() ? 'rgba(139,92,246,0.2)' : ACCENT,
-          color: saving || !apiKey.trim() ? 'var(--violet)' : '#fff',
+          background: saving || !apiKey.trim() ? 'rgba(28,138,75,0.2)' : ACCENT,
+          color: saving || !apiKey.trim() ? 'var(--mint)' : '#fff',
           border: 'none', borderRadius: '0.5rem',
           fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 600,
           cursor: saving || !apiKey.trim() ? 'not-allowed' : 'pointer',
@@ -910,7 +916,7 @@ function SettingsTab() {
         <p style={labelStyle}>Налаштовані ключі</p>
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '1.5rem 0' }}>
-            <Loader2 size={20} style={{ color: 'var(--violet)', animation: 'spin 0.8s linear infinite' }} />
+            <Loader2 size={20} style={{ color: 'var(--mint)', animation: 'spin 0.8s linear infinite' }} />
           </div>
         ) : credentials.length === 0 ? (
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-dim)' }}>
@@ -1009,7 +1015,7 @@ export default function LabPage() {
     <ModuleLayout
       title="Lab Assistant"
       subtitle="AI-powered research assistant — 3 modes: Manual · Semi-Auto · Auto pipeline · NLP → PubChem → AlphaFold → AQOE → EU AI Act"
-      accentColor="violet"
+      accentColor="mint"
       icon={<FlaskConical size={20} />}
       badge="LAB BRIDGE"
       stats={[
