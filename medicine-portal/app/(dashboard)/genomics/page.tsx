@@ -1,0 +1,398 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Dna, Loader2, RefreshCw, Scissors, Waves, X,
+} from 'lucide-react';
+import apiClient, { extractApiError } from '@/lib/api-client';
+
+// ─── Types (matching api/routes/genomics_pipeline.py response shapes exactly) ─
+
+interface CodonOptJob {
+  job_id: string;
+  organism: string;
+  engine: string;
+  amplitude: number;
+  original_sequence: string;
+  optimized_sequence: string;
+  n_codons: number;
+  n_swapped: number;
+  swap_rate: number;
+  cai_original: number;
+  cai_optimized: number;
+  cai_improvement: number;
+  final_score: number;
+  gc_original: number;
+  gc_optimized: number;
+}
+
+interface RnaFoldJob {
+  job_id: string;
+  engine: string;
+  amplitude: number;
+  rna_sequence: string;
+  length: number;
+  delta_g_kcal_mol: number;
+  gc_content: number;
+  stacking_energy: number;
+  predicted_stem_loops: number;
+  folding_stability: string;
+  prediction_confidence: number;
+}
+
+interface CrisprGuide {
+  guide_seq: string;
+  gc_content: number;
+  seed_gc: number;
+  on_target_score: number;
+  off_target_risk: number;
+  efficiency_class: 'HIGH' | 'MEDIUM' | 'LOW';
+  position: number;
+  pam_site: string;
+}
+
+interface CrisprJob {
+  job_id: string;
+  pam: string;
+  engine: string;
+  amplitude: number;
+  target_length: number;
+  n_pam_sites: number;
+  n_guides_scored: number;
+  top_guides: CrisprGuide[];
+  best_guide: CrisprGuide | null;
+  high_efficiency_count: number;
+}
+
+const panelStyle: React.CSSProperties = {
+  background: 'var(--bg-panel)',
+  border: '1px solid var(--border)',
+  padding: '1.25rem',
+};
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  background: 'var(--bg-panel)',
+  border: '1px solid var(--border)',
+  color: 'var(--text-primary)',
+  fontFamily: 'var(--font-mono)',
+  fontSize: '0.8rem',
+  padding: '0.5rem 0.75rem',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+const primaryBtnStyle = (loading: boolean): React.CSSProperties => ({
+  padding: '0.65rem 1.5rem', background: 'var(--mint)', border: '1px solid var(--mint)',
+  color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
+  cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
+  display: 'flex', alignItems: 'center', gap: '0.4rem',
+});
+
+const EFFICIENCY_COLOR: Record<string, string> = {
+  HIGH: 'var(--mint)', MEDIUM: 'var(--amber)', LOW: 'var(--red)',
+};
+
+const DEFAULT_DNA = 'ATGGCTAAACGTGAACTGATTGCCAAACTGGAAGATCTGAAAGCCGATTAA';
+
+function ErrBox({ msg }: { msg: string }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'rgba(200,42,42,0.06)', border: '1px solid var(--red)', padding: '0.7rem 0.9rem', color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }}>
+      <X size={15} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+      <span>{msg}</span>
+    </div>
+  );
+}
+
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+      <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{label}</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>{value ?? '—'}</div>
+    </div>
+  );
+}
+
+// ─── Tool 1: Codon Optimization ────────────────────────────────────────────────
+
+const ORGANISMS = [
+  { id: 'ecoli', label: 'E. coli K-12' },
+  { id: 'human', label: 'Homo sapiens' },
+  { id: 'yeast', label: 'S. cerevisiae' },
+] as const;
+
+function CodonOptTab() {
+  const [sequence, setSequence] = useState(DEFAULT_DNA);
+  const [organism, setOrganism] = useState<typeof ORGANISMS[number]['id']>('ecoli');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CodonOptJob | null>(null);
+
+  async function run() {
+    const seq = sequence.trim().toUpperCase();
+    if (seq.length < 3) { setError('Введіть послідовність ДНК (мінімум 1 кодон)'); return; }
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/genomics/optimize-codon', { sequence: seq, organism });
+      setResult(r.data.job);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося оптимізувати кодони'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОСЛІДОВНІСТЬ ДНК (ACGT)</div>
+        <textarea value={sequence} onChange={e => setSequence(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
+        <div style={{ marginTop: '0.75rem' }}>
+          <div className="section-label" style={{ marginBottom: '0.3rem' }}>ОРГАНІЗМ-ХАЗЯЇН (КОДОННА ТАБЛИЦЯ)</div>
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            {ORGANISMS.map(o => (
+              <button key={o.id} onClick={() => setOrganism(o.id)} style={{
+                padding: '0.4rem 0.8rem', background: organism === o.id ? 'var(--cyan-dim)' : 'transparent',
+                border: `1px solid ${organism === o.id ? 'var(--cyan)' : 'var(--border)'}`,
+                color: organism === o.id ? 'var(--cyan)' : 'var(--text-secondary)',
+                fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: 'pointer',
+              }}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button onClick={run} disabled={loading} style={{ ...primaryBtnStyle(loading), marginTop: '0.9rem' }}>
+          {loading ? <Loader2 size={13} /> : <RefreshCw size={13} />} ОПТИМІЗУВАТИ КОДОНИ
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            <Field label="КОДОНІВ" value={result.n_codons} />
+            <Field label="ЗАМІНЕНО" value={`${result.n_swapped} (${(result.swap_rate * 100).toFixed(1)}%)`} />
+            <Field label="CAI ДО" value={result.cai_original} />
+            <Field label="CAI ПІСЛЯ" value={result.cai_optimized} />
+            <Field label="ПОКРАЩЕННЯ CAI" value={`+${result.cai_improvement}`} />
+            <Field label="ФІНАЛЬНИЙ БАЛ" value={result.final_score} />
+            <Field label="GC ДО → ПІСЛЯ" value={`${(result.gc_original * 100).toFixed(1)}% → ${(result.gc_optimized * 100).toFixed(1)}%`} />
+            <Field label="ДВИГУН" value={result.engine} />
+          </div>
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>ОПТИМІЗОВАНА ПОСЛІДОВНІСТЬ</div>
+            <div style={{ fontFamily: 'monospace', fontSize: '0.68rem', color: 'var(--mint)', wordBreak: 'break-all', lineHeight: 1.6 }}>{result.optimized_sequence}</div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Tool 2: RNA Fold ───────────────────────────────────────────────────────────
+
+function RnaFoldTab() {
+  const [sequence, setSequence] = useState(DEFAULT_DNA);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<RnaFoldJob | null>(null);
+
+  async function run() {
+    const seq = sequence.trim().toUpperCase();
+    if (seq.length < 4) { setError('Введіть послідовність (мінімум 4 нуклеотиди)'); return; }
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/genomics/rna-fold', { sequence: seq });
+      setResult(r.data.job);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося згорнути РНК'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОСЛІДОВНІСТЬ (ДНК АБО РНК)</div>
+        <textarea value={sequence} onChange={e => setSequence(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
+        <button onClick={run} disabled={loading} style={{ ...primaryBtnStyle(loading), marginTop: '0.9rem' }}>
+          {loading ? <Loader2 size={13} /> : <Waves size={13} />} ЗГОРНУТИ РНК
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            <Field label="ДОВЖИНА" value={`${result.length} нт`} />
+            <Field label="ΔG (ккал/моль)" value={result.delta_g_kcal_mol} />
+            <Field label="GC-ВМІСТ" value={`${(result.gc_content * 100).toFixed(1)}%`} />
+            <Field label="ЕНЕРГІЯ СТЕКІНГУ" value={result.stacking_energy} />
+            <Field label="STEM-LOOPS" value={result.predicted_stem_loops} />
+            <Field label="СТАБІЛЬНІСТЬ" value={result.folding_stability} />
+            <Field label="ВПЕВНЕНІСТЬ" value={`${(result.prediction_confidence * 100).toFixed(1)}%`} />
+            <Field label="ДВИГУН" value={result.engine} />
+          </div>
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>РНК-ПОСЛІДОВНІСТЬ</div>
+            <div style={{ fontFamily: 'monospace', fontSize: '0.68rem', color: 'var(--cyan)', wordBreak: 'break-all', lineHeight: 1.6 }}>{result.rna_sequence}</div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Tool 3: CRISPR Guide Screening ────────────────────────────────────────────
+
+const PAM_OPTIONS = [
+  { pam: 'NGG', cas: 'SpCas9' },
+  { pam: 'NAG', cas: 'SpCas9' },
+  { pam: 'NGA', cas: 'SpRY' },
+  { pam: 'NNGRRT', cas: 'SaCas9' },
+  { pam: 'TTTN', cas: 'AsCas12a' },
+] as const;
+
+const DEFAULT_TARGET = 'ATGGCTAAACGTGAACTGATTGCCAAACTGGAAGATCTGAAAGCCGATTAACGTGAACTGGAAGATCTGAAA';
+
+function CrisprTab() {
+  const [target, setTarget] = useState(DEFAULT_TARGET);
+  const [pam, setPam] = useState<typeof PAM_OPTIONS[number]['pam']>('NGG');
+  const [topN, setTopN] = useState('5');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CrisprJob | null>(null);
+
+  async function run() {
+    const seq = target.trim().toUpperCase();
+    if (seq.length < 23) { setError('Цільова послідовність має бути щонайменше 23 нт (20 нт протоспейсер + PAM)'); return; }
+    const n = Number(topN);
+    if (!Number.isFinite(n) || n < 1 || n > 20) { setError('Кількість напрямних — від 1 до 20'); return; }
+
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/genomics/crispr-screen', {
+        target_sequence: seq, pam, top_n: n,
+      });
+      setResult(r.data.job);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося виконати CRISPR-скринінг'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>ЦІЛЬОВА ПОСЛІДОВНІСТЬ ДНК (≥23 НТ)</div>
+        <textarea value={target} onChange={e => setTarget(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.3rem' }}>PAM / НУКЛЕАЗА</div>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              {PAM_OPTIONS.map(p => (
+                <button key={p.pam} onClick={() => setPam(p.pam)} style={{
+                  padding: '0.4rem 0.7rem', background: pam === p.pam ? 'var(--cyan-dim)' : 'transparent',
+                  border: `1px solid ${pam === p.pam ? 'var(--cyan)' : 'var(--border)'}`,
+                  color: pam === p.pam ? 'var(--cyan)' : 'var(--text-secondary)',
+                  fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, cursor: 'pointer',
+                }}>
+                  {p.pam} · {p.cas}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.3rem' }}>ТОП-N НАПРЯМНИХ</div>
+            <input type="number" min={1} max={20} value={topN} onChange={e => setTopN(e.target.value)} style={inputStyle} />
+          </div>
+        </div>
+        <button onClick={run} disabled={loading} style={{ ...primaryBtnStyle(loading), marginTop: '0.9rem' }}>
+          {loading ? <Loader2 size={13} /> : <Scissors size={13} />} ЗНАЙТИ НАПРЯМНІ
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            <Field label="ДОВЖИНА МІШЕНІ" value={`${result.target_length} нт`} />
+            <Field label="PAM-САЙТІВ ЗНАЙДЕНО" value={result.n_pam_sites} />
+            <Field label="НАПРЯМНИХ ОЦІНЕНО" value={result.n_guides_scored} />
+            <Field label="ВИСОКОЇ ЕФЕКТИВНОСТІ" value={result.high_efficiency_count} />
+            <Field label="ДВИГУН" value={result.engine} />
+          </div>
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.6rem' }}>НАПРЯМНІ РНК (ТОП {result.top_guides.length})</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                    {['ПОСЛІДОВНІСТЬ (20 НТ)', 'PAM', 'ПОЗ.', 'ON-TARGET', 'OFF-TARGET RISK', 'GC%', 'КЛАС'].map(h => (
+                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.top_guides.map((g, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{g.guide_seq}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{g.pam_site}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{g.position}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{g.on_target_score}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{g.off_target_risk}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{(g.gc_content * 100).toFixed(0)}%</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: EFFICIENCY_COLOR[g.efficiency_class], fontWeight: 700 }}>{g.efficiency_class}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ───────────────────────────────────────────────────────────────────────
+
+export default function GenomicsPage() {
+  const [tab, setTab] = useState<'codon' | 'rnafold' | 'crispr'>('codon');
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <Dna size={16} style={{ color: 'var(--mint)' }} />
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ГЕНОМІКА</h1>
+        </div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          Оптимізація кодонів під організм-хазяїн (CAI), передбачення вторинної структури РНК (ΔG, stem-loops) та скринінг напрямних РНК для CRISPR/Cas редагування генів (Rule Set 2, on-/off-target).
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+        {[
+          { id: 'codon' as const, label: 'ОПТИМІЗАЦІЯ КОДОНІВ', icon: RefreshCw },
+          { id: 'rnafold' as const, label: 'ЗГОРТАННЯ РНК', icon: Waves },
+          { id: 'crispr' as const, label: 'CRISPR-СКРИНІНГ', icon: Scissors },
+        ].map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setTab(id)} style={{
+            padding: '0.55rem 1rem', background: 'transparent',
+            border: 'none', borderBottom: tab === id ? '2px solid var(--cyan)' : '2px solid transparent',
+            color: tab === id ? 'var(--cyan)' : 'var(--text-dim)',
+            fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700,
+            letterSpacing: '0.04em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem',
+          }}>
+            <Icon size={13} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'codon' && <CodonOptTab />}
+      {tab === 'rnafold' && <RnaFoldTab />}
+      {tab === 'crispr' && <CrisprTab />}
+    </div>
+  );
+}

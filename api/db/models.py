@@ -146,6 +146,40 @@ class User(Base):
     )
 
 
+class UserPreferences(Base):
+    """User interface preferences and settings.
+
+    2026-08-09: brought to a working state — previously lived at
+    api/db/models/user_preferences.py, a sibling directory shadowed by this
+    very file (api/db/models.py) under Python's import resolution, so
+    `api.db.models.user_preferences` could never actually be imported, and
+    no migration ever created the table. Moved here, migrated
+    (user_preferences_001_add_table.py), and wired to GET/PUT /preferences
+    (api/routes/preferences.py).
+    """
+    __tablename__ = "user_preferences"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+
+    # Appearance
+    theme = Column(String(20), default="system", nullable=False)  # light, dark, system
+    language = Column(String(10), default="en", nullable=False)  # en, uk, etc.
+
+    # Notifications
+    email_notifications = Column(Boolean, default=True, nullable=False)
+    job_completion_alerts = Column(Boolean, default=True, nullable=False)
+    security_alerts = Column(Boolean, default=True, nullable=False)
+    billing_notifications = Column(Boolean, default=True, nullable=False)
+
+    # UI Customizations (flexible JSON for future features)
+    ui_settings = Column(JSON, nullable=True)
+    # Example: {"sidebar_collapsed": false, "default_module": "pharma", "items_per_page": 50}
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class License(Base):
     """License model."""
     __tablename__ = "licenses"
@@ -282,6 +316,11 @@ class Subscription(Base):
     current_period_start = Column(DateTime(timezone=True), nullable=True)
     current_period_end = Column(DateTime(timezone=True), nullable=True)
     cancel_at_period_end = Column(Boolean, default=False)
+
+    # Stores the current_period_end value api/utils/notification_scheduler.py
+    # already sent an expiry-warning email for. Self-resetting: any renewal
+    # changes current_period_end, so the comparison naturally re-arms.
+    expiry_alerted_for = Column(DateTime(timezone=True), nullable=True)
 
     # Metadata
     created_at = Column(
@@ -1066,6 +1105,9 @@ class CreditAccount(Base):
     updated_at = Column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False,
     )
+    # Cooldown for api/utils/notification_scheduler.py's low-balance email —
+    # re-alerts at most once per 7 days, not every scheduler run.
+    low_balance_alerted_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class CreditLedger(Base):
@@ -1225,6 +1267,33 @@ class CompoundLibrary(Base):
     __table_args__ = (
         Index("idx_clib_user_lib", "user_id", "library_id"),
         Index("idx_clib_name", "name"),
+    )
+
+
+class ClientLLMCredential(Base):
+    """BYOK LLM API key per client, one row per (user_id, provider).
+
+    encrypted_key holds AES-256-GCM ciphertext (api/utils/credential_vault.py)
+    -- the plaintext key is never stored, logged, or returned by any API
+    response after creation. key_last4 exists purely so the UI can show
+    "...ab12" without ever decrypting.
+    """
+    __tablename__ = "client_llm_credentials"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String(128), nullable=False, index=True)
+    provider = Column(String(32), nullable=False)
+    encrypted_key = Column(Text, nullable=False)
+    key_last4 = Column(String(8), nullable=False)
+    model_override = Column(String(128), nullable=True)
+    is_active = Column(Boolean, nullable=False, server_default="true")
+    created_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index("idx_client_llm_cred_user_provider", "user_id", "provider", unique=True),
     )
 
 

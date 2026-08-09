@@ -32,7 +32,7 @@ import random
 import time
 import uuid
 import logging
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional, Tuple, Literal
 
 import numpy as np
 
@@ -49,7 +49,8 @@ from api.utils.regulatory import (
 )
 
 from api.routes._engine_shared import (
-    _amplitude, _dominant, _check_domain_license, _precision_proof,
+    _amplitude, _dominant, _check_domain_license, _check_domain_license_or_credit,
+    _precision_proof,
     build_engine_info, build_license_tiers,
     RUST_MAX_QUBITS as _RUST_MAX,
     WASM_MAX_QUBITS as _WASM_MAX,
@@ -66,6 +67,7 @@ from core.compound_anomaly_sentinel import detect_anomalies as _detect_anomalies
 from core.pareto_hit_selector import pareto_front as _pareto_front
 from core.budget_hit_selector import select_budget_subset as _select_budget_subset
 from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
+from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.utils.grover_math import compute_grover_theta, compute_k_raw
 from core.gradient_branchless import compute_gradient_branchless
 from config.constants import PHARMA_CONSTANTS
@@ -111,6 +113,15 @@ def _qed_score(mw: float, logp: float, hbd: int, hba: int, rotb: int) -> float:
     Reference: Bickerton et al., Nat. Chem. 2012, 4, 90-98.
     Score: 0 = maximally non-drug-like; 1 = maximally drug-like.
     Approved drugs average ~0.67 (range 0.25-0.95).
+
+    2026-08-04 (core/pharma_formula_invariant_sentinel.py, P3): the TRUE
+    unrounded value is always in the open interval (0, 1] -- a weighted
+    geometric mean of desirability terms that are each in (0, 1] can never
+    be exactly zero. At extreme, physically-unrealistic inputs (e.g.
+    MW=1200 with very negative logP) the true value can be small enough
+    (~1e-8) that the round(..., 3) below displays it as exactly 0.000 --
+    this is a rounding artifact of the public 3-decimal contract, not a
+    sign the formula is undefined or broken at that input.
     """
     # MW desirability — Gaussian centered at 335 Da (FDA drug median)
     d_mw = math.exp(-0.5 * ((mw - 335.35) / 145.08) ** 2)
@@ -229,6 +240,162 @@ def _selectivity_index(mw: float, logp: float, hbd: int, rotb: int) -> float:
     ddg = max(0.15, min(4.5, ddg))
     si = math.pow(10.0, ddg / _RT_LN10)
     return round(si, 1)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# H_candidate — composite ranking score (2026-08-04)
+# ─────────────────────────────────────────────────────────────────────────────
+# Found while doing a regression analysis of an early scientific paper against
+# current code: /pharma/screen already computes binding affinity (pIC50),
+# drug-likeness (QED), selectivity_index, and hERG/CYP3A4 risk for every hit,
+# but virtual_screening()'s default ranking (hits.sort()) uses affinity
+# alone — a compound with excellent binding but hERG risk and poor QED ranks
+# above a safer, more drug-like alternative purely because ranking never
+# looks past one number. This closes that gap by combining the four
+# already-computed, already-validated signals into one bounded score, not by
+# inventing new chemistry.
+
+_CANDIDATE_SCORE_TOX_PENALTY = {"LOW": 0.0, "MEDIUM": 0.4, "HIGH": 1.0}
+_CANDIDATE_SCORE_W_EFFICACY = 0.35
+_CANDIDATE_SCORE_W_QED = 0.25
+_CANDIDATE_SCORE_W_SELECTIVITY = 0.15
+_CANDIDATE_SCORE_W_TOXICITY = 0.25
+
+
+def _candidate_score(
+    pic50: float, qed: float, selectivity_index: float,
+    herg_risk: str, cyp3a4_risk: str,
+) -> float:
+    """H_candidate — composite multi-objective ranking score, bounded to [0, 1].
+
+    Combines four already-computed signals via smooth, saturating component
+    functions — the same tanh(log(x)) saturation pattern already used and
+    sentinelled for the Poincare disk metric (core/poincare_disk_metric.py,
+    core/poincare_metric_sentinel.py) — instead of another hard pass/fail
+    threshold:
+
+        H = w_e*f_efficacy(pIC50) + w_q*QED + w_s*f_selectivity(SI)
+            - w_t*f_toxicity(herg, cyp3a4) + w_t
+
+    f_efficacy  = sigmoid((pIC50 - 7.0) / 1.5)          -- centered on the
+                  POTENT threshold (_drug_potency_class), in (0, 1)
+    f_selectivity = tanh(log10(max(SI, 1)) / 2.0)       -- in [0, 1)
+    f_toxicity  = 0.5*penalty(herg) + 0.5*penalty(cyp3a4), penalty:
+                  LOW=0.0, MEDIUM=0.4, HIGH=1.0          -- in [0, 1]
+    QED         -- already computed by _qed_score(), in [0, 1] (see its own
+                  docstring re: the (0, 1] vs [0, 1] rounding-boundary note)
+
+    The "+ w_t" shift re-centers the total onto [0, 1]: the toxicity term
+    alone ranges over [-w_t, 0], so adding w_t back preserves every ordering
+    the subtraction encodes while keeping H itself non-negative. At the
+    extremes (f_efficacy=1, QED=1, f_selectivity=1, f_toxicity=0) H->1.0;
+    at (f_efficacy=0, QED=0, f_selectivity=0, f_toxicity=1) H=0.0 exactly.
+
+    Weights (w_e=0.35, w_q=0.25, w_s=0.15, w_t=0.25; w_e+w_q+w_s=0.75) are a
+    documented, sentinelled default (core/pharma_formula_invariant_sentinel.py,
+    P10) reflecting a reasonable multi-objective emphasis (efficacy weighted
+    highest, since a non-binder is useless regardless of its other
+    properties) -- not an empirically fitted optimum. Recalibrating against a
+    real approved/failed-candidate dataset (e.g. ChEMBL/ZINC15) is tracked as
+    a separate future step, not done here.
+    """
+    f_efficacy = 1.0 / (1.0 + math.exp(-(pic50 - 7.0) / 1.5))
+    f_selectivity = math.tanh(math.log10(max(selectivity_index, 1.0)) / 2.0)
+    penalty = _CANDIDATE_SCORE_TOX_PENALTY
+    f_toxicity = 0.5 * penalty.get(herg_risk, 0.0) + \
+        0.5 * penalty.get(cyp3a4_risk, 0.0)
+
+    h = (
+        _CANDIDATE_SCORE_W_EFFICACY * f_efficacy
+        + _CANDIDATE_SCORE_W_QED * qed
+        + _CANDIDATE_SCORE_W_SELECTIVITY * f_selectivity
+        - _CANDIDATE_SCORE_W_TOXICITY * f_toxicity
+        + _CANDIDATE_SCORE_W_TOXICITY
+    )
+    return round(max(0.0, min(1.0, h)), 3)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# H_bind — ligand binding Hamiltonian, hamiltonian_v1 (2026-08-04)
+# ─────────────────────────────────────────────────────────────────────────────
+# Perekvalifikatsiya of the additive-decomposition pattern from the orphaned
+# military engines/quantum_battlefield_hamiltonian.py (H = H_terrain+H_forces+
+# H_threats+H_logistics+H_weather+H_morale) into a ligand-binding Hamiltonian
+# H_bind = H_conf + H_inter + H_solv + H_entropy + H_env, per a formal ТЗ
+# (see plan history) that tested each term as a falsifiable hypothesis before
+# writing any code:
+#
+#   H_inter (electrostatics/vdW) and H_solv (desolvation/GB-SA) are NOT
+#   implemented here. Real physics for both already exists, unused, in
+#   engines/quantum_hamiltonian_builder.py (_lennard_jones_interactions,
+#   _coulomb_interactions, _implicit_solvent_model) — but that engine
+#   operates on Atom(x,y,z,charge,atom_type) / Residue(phi,psi,atoms) full 3D
+#   structures for BOTH ligand and receptor. /pharma/screen's Compound has
+#   only smiles/mw/logp/hbd/hba/rotatable_bonds — no 3D coordinates, no
+#   receptor structure, ever. Direct wiring is not a "forgot to connect it"
+#   integration gap (unlike most orphaned-code findings this session); it's a
+#   missing capability category (3D conformer generation + a receptor
+#   source), scoped as a separate future initiative. hamiltonian_v1 still
+#   represents that interaction via the existing mw_factor/logp_factor core
+#   below, unchanged from legacy — not new physics.
+#
+#   H_conf (ligand conformational strain): VITA Engine's qubit-per-residue
+#   encoding (engines/vita_engine.py::_QUBITS_PER_RESIDUE=6) models PROTEIN
+#   backbone conformation, not ligand conformers, and fold_protein() never
+#   stores/returns actual phi/psi values (only alpha_helix/beta_sheet/
+#   random_coil fractions) — no steric-strain infrastructure exists for
+#   ligands. Not implemented here (see docs for the "2 qubits/residue"
+#   documentation-drift fix made alongside this change).
+#
+#   H_entropy and H_env ARE implemented below — both hypotheses confirmed
+#   feasible with zero new infrastructure.
+
+def _entropy_penalty_kcal(rotatable_bonds: int) -> float:
+    """H_entropy — rotor-freezing entropic penalty upon binding, additive.
+
+    Replaces legacy's un-cited multiplicative flexibility_penalty (min(rotb*
+    0.05, 0.3), capped at -30% of total energy) with a literature-grounded,
+    additive per-rotor free-energy cost: ~0.7 kcal/mol per rotatable bond
+    frozen on binding (Andrews, Craik & Martin, "Functional Group
+    Contributions to Drug-Receptor Interactions", J. Med. Chem. 1984, 27,
+    1648-1657 — a standard SAR-literature average, in the same family as
+    (but not a reproduction of) AutoDock Vina's additive Nrot term).
+
+    Always >= 0, strictly increasing in rotatable_bonds — proven by
+    construction (linear, positive coefficient), verified empirically by
+    core/pharma_formula_invariant_sentinel.py P11.
+    """
+    return round(0.7 * max(0, rotatable_bonds), 4)
+
+
+def _env_correction_kcal(mw: float, logp: float, hbd: int, hba: int, ph: float) -> float:
+    """H_env — binding-site microenvironment (pH-driven ionization) penalty.
+
+    Reuses the existing, already-tested pKa/ionization pipeline exposed via
+    POST /pharma/physicochemistry (_pka_estimate, _fraction_ionized_hh,
+    _ionization_state below) rather than inventing new pKa math — the
+    classic pattern of this whole audit series: a real, tested module that
+    was simply never wired into /pharma/screen's binding-energy formula.
+
+    A charged (ionized) species pays a binding-energy penalty proportional
+    to its ionized fraction at the given pH -- consistent with the common
+    medicinal-chemistry heuristic that binding pockets are often
+    predominantly nonpolar/hydrophobic, so desolvating and burying a charged
+    group costs free energy. The 0.3 kcal/mol coefficient is a deliberately
+    conservative, documented estimate of the DIRECTION of this effect, not a
+    literature-fitted constant -- it is not claimed to be quantitatively
+    precise for any specific target.
+
+    Always in [0, 0.3], = 0 exactly when ionized_fraction = 0 (neutral
+    species or pH far from both pKa values) -- verified empirically by
+    core/pharma_formula_invariant_sentinel.py P12.
+    """
+    pka_info = _pka_estimate(mw, logp, hbd, hba)
+    ionized_fraction, _state = _ionization_state(
+        pka_info["ionization_type"], pka_info["pka_acid"],
+        pka_info["pka_base"], ph,
+    )
+    return round(0.3 * ionized_fraction, 4)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -454,6 +621,42 @@ class ScreenRequest(BaseModel):
                             "chemistry multi-parameter optimization (MPO), not a "
                             "weighted-sum score."
     )
+    rank_by: Literal["affinity", "composite"] = Field(
+        "affinity", description="Hit ranking key. 'affinity' (default, "
+                            "unchanged behavior) sorts by binding_energy_kcal_mol "
+                            "alone. 'composite' sorts by candidate_score — H_candidate, "
+                            "a bounded [0,1] weighted combination of affinity, QED, "
+                            "selectivity_index, and hERG/CYP3A4 risk (_candidate_score() "
+                            "above) — for callers who want ranking to account for "
+                            "drug-likeness and toxicity, not affinity alone. "
+                            "candidate_score is always present on every hit regardless "
+                            "of this setting; only the sort order changes."
+    )
+    binding_model: Literal["legacy", "hamiltonian_v1"] = Field(
+        "legacy", description="Binding-energy formula. 'legacy' (default, "
+                            "unchanged behavior) uses the original multiplicative "
+                            "flexibility_penalty (min(rotb*0.05, 0.3)) with no "
+                            "environmental correction. 'hamiltonian_v1' replaces it "
+                            "with an additive, literature-cited rotatable-bond entropy "
+                            "penalty (Andrews et al. 1984, ~0.7 kcal/mol per rotor) plus "
+                            "a pH-driven ionization correction (reusing the existing "
+                            "_pka_estimate/_fraction_ionized_hh from /pharma/"
+                            "physicochemistry) — see _entropy_penalty_kcal()/"
+                            "_env_correction_kcal() above. H_inter (electrostatics/vdW) and H_solv "
+                            "(desolvation) are NOT part of hamiltonian_v1: real LJ/"
+                            "Coulomb/GB-SA physics (engines/quantum_hamiltonian_"
+                            "builder.py) requires full 3D atomic structures for both "
+                            "ligand and receptor, which this descriptor-based screening "
+                            "pipeline has never had — hamiltonian_v1 still represents "
+                            "that interaction via the existing mw/logP proxy core, not "
+                            "new physics. Every hit gets a new hamiltonian_breakdown "
+                            "field when this mode is active."
+    )
+    ph: float = Field(
+        7.4, ge=0.0, le=14.0, description="Binding-site microenvironment pH, "
+                            "used only when binding_model='hamiltonian_v1' (ignored "
+                            "under 'legacy'). Default 7.4 = physiological pH."
+    )
 
 
 class ScreenResponse(BaseModel):
@@ -581,7 +784,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     t0 = time.perf_counter()
     n = len(body.compounds)
     qubits = min(n * 5, 1_000_000_000_000_000_000)
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/screen")
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -639,14 +842,32 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     # Molecular descriptors (element-wise vectorized operations)
     mw_factor = np.log1p(mw_array) / np.log1p(500.0)
     logp_factor = np.maximum(0.0, 1.0 - np.abs(logp_array - 2.5) / 5.0)
-    flexibility_penalty = np.minimum(rb_array * 0.05, 0.3)
 
-    # Binding energy computation (vectorized)
-    binding_energies = -(
-        amp * 12.0 * mw_factor * logp_factor
-        * (1.0 - lipinski_penalty)
-        * (1.0 - flexibility_penalty)
-    )
+    use_hamiltonian = body.binding_model == "hamiltonian_v1"
+    if use_hamiltonian:
+        # H_bind hamiltonian_v1 (2026-08-04): H_inter+H_solv role still played
+        # by the same mw_factor/logp_factor core as legacy (real LJ/Coulomb/
+        # GB-SA physics needs 3D structures this pipeline doesn't have — see
+        # _entropy_penalty_kcal/_env_correction_kcal docstrings above).
+        # flexibility_penalty (multiplicative, un-cited) is dropped entirely
+        # in favor of additive H_entropy + H_env terms.
+        core_energies = -(
+            amp * 12.0 * mw_factor * logp_factor * (1.0 - lipinski_penalty)
+        )
+        entropy_penalties = 0.7 * np.maximum(rb_array, 0.0)
+        env_corrections = np.array([
+            _env_correction_kcal(float(mw_array[i]), float(logp_array[i]),
+                                  int(hbd_array[i]), int(hba_array[i]), body.ph)
+            for i in range(len(mw_array))
+        ], dtype=np.float32)
+        binding_energies = core_energies + entropy_penalties + env_corrections
+    else:
+        flexibility_penalty = np.minimum(rb_array * 0.05, 0.3)
+        binding_energies = -(
+            amp * 12.0 * mw_factor * logp_factor
+            * (1.0 - lipinski_penalty)
+            * (1.0 - flexibility_penalty)
+        )
 
     # Hit filtering (boolean masking)
     hit_mask = binding_energies <= body.binding_threshold_kcal
@@ -704,7 +925,16 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             "cyp3a4_risk": cyp,
             "tpsa_estimate_A2": tpsa,
             "pains_alert": pains,
+            "candidate_score": _candidate_score(pic50, qed, si, herg, cyp),
         }
+
+        if use_hamiltonian:
+            hit_entry["hamiltonian_breakdown"] = {
+                "core_kcal": round(float(core_energies[idx]), 4),
+                "entropy_kcal": round(float(entropy_penalties[idx]), 4),
+                "env_correction_kcal": round(float(env_corrections[idx]), 4),
+                "ph": body.ph,
+            }
 
         if body.reference_compound is not None:
             ref = body.reference_compound
@@ -726,6 +956,10 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         for hit, result in zip(hits, anomaly_results):
             hit["is_anomalous"] = result.is_anomalous
             hit["anomaly_score"] = result.anomaly_score
+            # 2026-08-04: which descriptor(s) actually drove the flag, e.g.
+            # ["molecular_weight (z=+3.10, ...)"] — empty for non-anomalous
+            # hits. See core/compound_anomaly_sentinel.py::_explain_anomaly.
+            hit["anomaly_contributing_features"] = result.contributing_features
         anomalous_count = sum(1 for r in anomaly_results if r.is_anomalous)
 
     pareto_count: Optional[int] = None
@@ -735,10 +969,25 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             hit["is_pareto_optimal"] = is_optimal
         pareto_count = sum(1 for m in pareto_mask if m)
 
-    hits.sort(key=lambda h: h["binding_energy_kcal_mol"])
-    best_e = hits[0]["binding_energy_kcal_mol"] if hits else 0.0
-    best_ic50 = hits[0]["ic50_nm"] if hits else 0.0
-    best_pic50 = hits[0]["pic50"] if hits else 0.0
+    if body.rank_by == "composite" and hits:
+        # candidate_score ranking (H_candidate — see _candidate_score() docstring
+        # above): accounts for QED/selectivity/toxicity, not affinity alone.
+        hits.sort(key=lambda h: h["candidate_score"], reverse=True)
+    else:
+        hits.sort(key=lambda h: h["binding_energy_kcal_mol"])
+
+    # best_binding_energy/best_ic50_nm/best_pic50 always report the strongest
+    # BINDER regardless of rank_by/hits[0] — computed independently of sort
+    # order so these fields keep their documented meaning under composite
+    # ranking too (hits[0] is only guaranteed to be the best binder when
+    # rank_by="affinity").
+    if hits:
+        best_hit = min(hits, key=lambda h: h["binding_energy_kcal_mol"])
+        best_e = best_hit["binding_energy_kcal_mol"]
+        best_ic50 = best_hit["ic50_nm"]
+        best_pic50 = best_hit["pic50"]
+    else:
+        best_e = best_ic50 = best_pic50 = 0.0
     potent_count = sum(1 for h in hits if h["pic50"] >= 7.0)
     pains_count = sum(1 for h in hits if h["pains_alert"]["type"] != "NONE")
     hit_rate = round(len(hits) / n * 100, 2)
@@ -843,7 +1092,9 @@ async def selectivity_screening(request: Request, response: Response,
         raise HTTPException(422, "Provide at least 2 distinct targets to compare selectivity")
 
     qubits = min(n * len(targets) * 5, 1_000_000_000_000_000_000)
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(
+        request, qubits, endpoint="/pharma/screen/selectivity"
+    )
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
 
@@ -1040,7 +1291,7 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
     t0 = time.perf_counter()
     n = len(body.sequence)
     qubits = min(n * 6, 1_000_000_000_000_000_000)
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/fold")
 
     # Phase 1 O(1): quantum amplitude first — defines search space context
     # Amplitude modulates confidence of environmental corrections (pH, Tm)
@@ -1238,7 +1489,7 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     mol = body.molecule.upper().replace(" ", "")
     electrons = _count_electrons(mol)
     qubits = min(electrons * 2, 1_023)  # Jordan-Wigner: 2 qubits per electron
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/vqe")
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -1562,7 +1813,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
     t0 = time.perf_counter()
     n = len(body.compounds)
     qubits = min(n * 4, 1_000_000_000_000_000_000)
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/admet")
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -1616,6 +1867,24 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         bbb_ok = (mw < 450 and 1.0 <= logp <= 5.0
                   and hbd <= 3 and tpsa_approx < 90)
         bbb_class = "CNS+" if bbb_ok else "CNS-"
+        bbb_source = "rule"
+        cns_ml = None
+
+        # 2026-08-09: replaces the passive-diffusion-only rule above with a
+        # real, leak-audited ML model (docs/reports/PHARMA_REAL_WORLD_
+        # VALIDATION_2026-08-03.md §10-18) whenever a SMILES is available —
+        # the rule above is provably blind to active transport (confirmed
+        # false negative: caffeine, §7 of that report) and the ML composite
+        # (BBB permeability x P-gp efflux discount) fixes exactly that class
+        # of error on 2 independent leak-free real compounds (Gefitinib,
+        # Indinavir — §16.4/§18.3). Falls back to the rule above when no
+        # SMILES is given or the model artifacts aren't present (dev
+        # checkouts that haven't run scripts/train_cns_penetration_models.py).
+        if c.smiles:
+            cns_ml = _predict_cns_penetration(c.smiles)
+            if cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
+                bbb_class = cns_ml["bbb_class"]
+                bbb_source = "ml"
 
         # Plasma protein binding (PPB%)
         # Warfarin-like: high logP + MW → high PPB
@@ -1742,6 +2011,9 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "bcs_class":                   bcs_class,
             # Distribution
             "bbb_class":                   bbb_class,
+            "bbb_class_source":            bbb_source,  # "ml" | "rule" — see methodology_notes
+            "p_bbb_plus":                  cns_ml["p_bbb_plus"] if cns_ml else None,
+            "p_pgp_substrate":             cns_ml["p_pgp_substrate"] if cns_ml else None,
             "plasma_protein_binding_pct":  ppb_pct,
             "vd_l_kg":                     vd,
             # Metabolism
@@ -1761,8 +2033,34 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         })
 
     results.sort(key=lambda r: r["overall_drug_likeness"], reverse=True)
-    logger.info(f"ADMET: n={n}, engine={eng}, "
+    n_ml = sum(1 for r in results if r["bbb_class_source"] == "ml")
+    logger.info(f"ADMET: n={n}, engine={eng}, bbb_ml={n_ml}/{n}, "
                 f"promising={sum(1 for r in results if r['verdict']=='PROMISING')}")
+
+    bbb_notes = []
+    if n_ml < n:
+        bbb_notes.append(
+            "bbb_class for compounds WITHOUT a smiles field reflects passive "
+            "transcellular diffusion criteria only (Pajouhesh & Lenz, NeuroRx "
+            "2005: MW<450, 1<=logP<=5, HBD<=3, TPSA<90) and cannot represent "
+            "active-transport-mediated CNS penetration. Known false negative: "
+            "caffeine fails this rule despite crossing the blood-brain barrier "
+            "via nucleoside transporters. Submit smiles to get the ML-based "
+            "prediction instead (see bbb_class_source per compound).")
+    if n_ml > 0:
+        bbb_notes.append(
+            "bbb_class for compounds WITH a smiles field (bbb_class_source="
+            "\"ml\") comes from two RandomForest models (B3DB passive-"
+            "permeability + ChEMBL P-gp-efflux-ratio) combined as "
+            "P(BBB+)*(1-P(pgp_substrate)) — see "
+            "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md sections "
+            "10-18 for the full derivation. On real compounds verified absent "
+            "from both training sets before testing, this scored 4/6 (66.7%): "
+            "correct on passive diffusion and P-gp-mediated efflux, but "
+            "SYSTEMATICALLY WRONG on LAT1-mediated active influx transport "
+            "(0/2 — e.g. Methyldopa, Gabapentin) because neither model has any "
+            "training signal for that third mechanism. Do not treat bbb_class "
+            "as a substitute for real transporter-substrate screening.")
 
     return ADMETResponse(
         status="success",
@@ -1771,18 +2069,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         qubits_used=qubits,
         results=results[:1000],
         computation_time_ms=round(elapsed_ms, 3),
-        methodology_notes=[
-            "bbb_class reflects passive transcellular diffusion criteria only "
-            "(Pajouhesh & Lenz, NeuroRx 2005: MW<450, 1<=logP<=5, HBD<=3, TPSA<90) "
-            "and cannot represent active-transport-mediated CNS penetration. "
-            "Known false negative: caffeine (logP=-1.0) crosses the blood-brain "
-            "barrier via nucleoside transporters despite failing this passive-"
-            "diffusion rule. Do not treat bbb_class as a substitute for real "
-            "transporter-substrate screening.",
-            "All ADMET fields are physicochemical-descriptor heuristics, not "
-            "calibrated against measured experimental values (e.g. ChEMBL, "
-            "DrugBank) — see docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md "
-            "for a live validation against 10 real, named compounds.",
+        methodology_notes=bbb_notes + [
+            "All ADMET fields (other than ML-sourced bbb_class) are "
+            "physicochemical-descriptor heuristics, not calibrated against "
+            "measured experimental values (e.g. ChEMBL, DrugBank) — see "
+            "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md for a "
+            "live validation against 10 real, named compounds.",
         ],
         regulatory=_reg_meta("pharma_admet"),
     )
@@ -1931,6 +2223,49 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         "target_protein": body.target_protein,
         "entanglement_analysis": screen_resp.entanglement_analysis,
     }
+
+
+class SelectivitySmilesRequest(BaseModel):
+    compounds: List[str] = Field(
+        ..., min_length=1, max_length=10_000,
+        description="List of SMILES strings to screen for selectivity"
+    )
+    targets: List[str] = Field(
+        ..., min_length=2, max_length=10,
+        description="≥2 target protein names/PDB IDs to compare selectivity across"
+    )
+    binding_threshold_kcal: float = Field(-7.0)
+
+
+@router.post("/pharma/screen/selectivity-smiles", response_model=SelectivityScreenResponse)
+async def selectivity_screening_smiles(request: Request, response: Response,
+                                        body: SelectivitySmilesRequest):
+    """SMILES-friendly wrapper for /pharma/screen/selectivity — same descriptor
+    estimation approach as screen_smiles() (no cheminformatics library needed
+    client-side). Attaches the original SMILES string to each result row."""
+    compounds: List[Compound] = []
+    for i, smi in enumerate(body.compounds):
+        smi = smi.strip()
+        if not smi:
+            continue
+        desc = _descriptors_from_smiles(smi)
+        compounds.append(Compound(
+            id=f"c{i}", smiles=smi,
+            molecular_weight=desc["molecular_weight"], logp=desc["logp"],
+            hbd=desc["hbd"], hba=desc["hba"], rotatable_bonds=desc["rotatable_bonds"],
+        ))
+    if not compounds:
+        raise HTTPException(422, "No valid SMILES provided")
+
+    sel_body = SelectivityScreenRequest(
+        compounds=compounds, targets=body.targets,
+        binding_threshold_kcal=body.binding_threshold_kcal,
+    )
+    resp = await selectivity_screening(request, response, sel_body)
+    smiles_map = {c.id: c.smiles for c in compounds}
+    for r in resp.results:
+        r["smiles"] = smiles_map.get(r["id"], "")
+    return resp
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2176,7 +2511,9 @@ async def physicochemistry_profile(request: Request, body: PhysChemRequest):
     t0 = time.perf_counter()
     n = len(body.compounds)
     qubits = min(n * 3, 1_000_000_000_000_000_000)
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(
+        request, qubits, endpoint="/pharma/physicochemistry"
+    )
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -2272,6 +2609,44 @@ async def physicochemistry_profile(request: Request, body: PhysChemRequest):
         results=results,
         computation_time_ms=round(elapsed_ms, 3),
     )
+
+
+class PhysChemSmilesRequest(BaseModel):
+    compounds: List[str] = Field(
+        ..., min_length=1, max_length=10_000,
+        description="List of SMILES strings to profile"
+    )
+    ph_target: float = Field(
+        7.4, ge=0, le=14,
+        description="Target pH for ionization (default 7.4 physiological)")
+
+
+@router.post("/pharma/physicochemistry-smiles", response_model=PhysChemResponse)
+async def physicochemistry_smiles(request: Request, body: PhysChemSmilesRequest):
+    """SMILES-friendly wrapper for /pharma/physicochemistry — same descriptor
+    estimation approach as screen_smiles(). Attaches the original SMILES string
+    to each result row."""
+    compounds: List[PhysChemCompound] = []
+    smiles_map: Dict[str, str] = {}
+    for i, smi in enumerate(body.compounds):
+        smi = smi.strip()
+        if not smi:
+            continue
+        desc = _descriptors_from_smiles(smi)
+        cid = f"c{i}"
+        compounds.append(PhysChemCompound(
+            id=cid, molecular_weight=desc["molecular_weight"], logp=desc["logp"],
+            hbd=desc["hbd"], hba=desc["hba"], rotatable_bonds=desc["rotatable_bonds"],
+        ))
+        smiles_map[cid] = smi
+    if not compounds:
+        raise HTTPException(422, "No valid SMILES provided")
+
+    physchem_body = PhysChemRequest(compounds=compounds, ph_target=body.ph_target)
+    resp = await physicochemistry_profile(request, physchem_body)
+    for r in resp.results:
+        r["smiles"] = smiles_map.get(r["id"], "")
+    return resp
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2533,6 +2908,73 @@ def _pharma_math_certification() -> Dict:
             }
         except Exception as exc:
             result["math_invariant_sentinel"] = {"error": f"unavailable: {exc}"}
+        try:
+            from core.pharma_formula_invariant_sentinel import run_sentinel as _run_formula_sentinel
+            formula_report = _run_formula_sentinel()
+            result["pharma_formula_invariant_sentinel"] = {
+                "description": "Verifies the QSAR/pharmacology formula layer "
+                                "(Cheng-Prusoff IC50<->pIC50 identity, binding-"
+                                "potency monotonicity, QED bounds, potency-class "
+                                "thresholds) -- a different layer than the "
+                                "amplitude-engine sentinels above; added "
+                                "2026-08-04 after confirming neither existing "
+                                "sentinel covers it",
+                "all_passed": formula_report.all_passed,
+                "fingerprint": formula_report.fingerprint,
+            }
+        except Exception as exc:
+            result["pharma_formula_invariant_sentinel"] = {"error": f"unavailable: {exc}"}
         return result
     except Exception as exc:
         return {"error": f"sentinel verification unavailable: {exc}"}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GET /pharma/health/endpoints — Endpoint Health Sentinel
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# 2026-08-03: built after a manual audit found 2 completely broken production
+# endpoints (/pharma/screen/sdf, /pharma/admet/sdf — signature mismatch and
+# wrong import respectively, both 100% failure rate on every real call, both
+# with zero test coverage) that had gone unnoticed until a human read the
+# code closely enough. Unlike _pharma_math_certification() above (purely
+# analytical, ~100-150ms), this makes REAL calls through the app with real
+# payloads and checks response shape — the only way to catch a wiring bug
+# like those two, as opposed to a math bug. Deliberately its own endpoint,
+# not folded into GET /pharma/capabilities: ~500-700ms (real HTTP round
+# trips through ~17 endpoints) would unexpectedly slow down a page that
+# other code may call frequently expecting the existing fast profile.
+
+@router.get("/pharma/health/endpoints")
+async def pharma_endpoint_health():
+    """
+    Live health check for pharma/chemistry's computational endpoints.
+
+    Makes real calls through this exact running app (not the math/formula
+    layer in isolation) with real payloads, and checks both HTTP status and
+    basic response-shape sanity. Network-dependent endpoints (PubChem/UniProt
+    lookups) and endpoints requiring persisted library/job state are
+    excluded — see core/pharma_endpoint_health_sentinel.py's module
+    docstring for the full rationale.
+    """
+    from core.pharma_endpoint_health_sentinel import run_sentinel
+
+    report = run_sentinel()
+    return {
+        "all_passed": report.all_passed,
+        "n_tested": report.n_tested,
+        "n_passed": report.n_passed,
+        "fingerprint": report.fingerprint,
+        "probes": [
+            {
+                "name": p.name,
+                "method": p.method,
+                "path": p.path,
+                "passed": p.passed,
+                "status_code": p.status_code,
+                "latency_ms": p.latency_ms,
+                "detail": p.detail,
+            }
+            for p in report.probes
+        ],
+    }

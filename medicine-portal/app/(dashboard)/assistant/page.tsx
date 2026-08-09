@@ -5,18 +5,23 @@ import {
   AlertCircle,
   Award,
   Bot,
+  Check,
+  Eye,
+  EyeOff,
   FlaskConical,
+  Key,
   Loader2,
   MessageSquare,
   RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
   User,
   Wrench,
   Zap,
 } from 'lucide-react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
 import { ModuleLayout } from '@/components/module/ModuleLayout';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -52,14 +57,41 @@ interface CapabilityTool {
   description: string;
 }
 
+interface CapabilityMode {
+  description: string;
+  use_case: string;
+  behavior: string;
+}
+
 interface Capabilities {
   module: string;
   version: string;
-  modes: Record<string, string>;
+  // 2026-08-09: was Record<string, string> — GET /lab/capabilities actually
+  // returns a nested object per mode ({description, use_case, behavior}),
+  // not a plain string. Rendering `desc` directly as a React child with the
+  // wrong type crashed the whole tab (React error #31, confirmed live —
+  // clicking "Capabilities" took down the entire page, not just this panel).
+  modes: Record<string, CapabilityMode>;
   tools: CapabilityTool[];
   llm_backend: string;
   user_levels?: Record<string, string>;
 }
+
+interface CredentialInfo {
+  provider: string;
+  key_last4: string;
+  model_override: string | null;
+  is_active: boolean;
+  updated_at: string | null;
+}
+
+const PROVIDER_LABELS: Record<string, string> = {
+  anthropic: 'Claude (Anthropic)',
+  gemini: 'Gemini (Google)',
+  openai: 'GPT (OpenAI)',
+  qwen: 'Qwen (Alibaba)',
+  kimi: 'Kimi (Moonshot)',
+};
 
 type AgentMode = 'manual' | 'semi_auto';
 type UserLevel = 'professional' | 'beginner';
@@ -130,10 +162,17 @@ function ChatTab() {
   const [error, setError] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [hasByokKey, setHasByokKey] = useState<boolean | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(() => {
+    apiClient.get('/lab/credentials')
+      .then(r => setHasByokKey((r.data.credentials ?? []).length > 0))
+      .catch(() => setHasByokKey(null));
+  }, []);
 
   async function startSession() {
     setStarting(true);
@@ -150,8 +189,7 @@ function ChatTab() {
         setMessages([{ role: 'assistant', content: data.greeting, timestamp: Date.now() }]);
       }
     } catch (e: unknown) {
-      const detail = (e as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail ?? 'Failed to start session';
+      const detail = extractApiError(e, 'Failed to start session');
       setError(detail);
     } finally {
       setStarting(false);
@@ -184,8 +222,7 @@ function ChatTab() {
         timestamp: Date.now(),
       }]);
     } catch (e: unknown) {
-      const detail = (e as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail ?? 'Request failed';
+      const detail = extractApiError(e, 'Request failed');
       setError(detail);
       setMessages(prev => [...prev, { role: 'assistant', content: `Error: ${detail}`, timestamp: Date.now() }]);
     } finally {
@@ -254,6 +291,19 @@ function ChatTab() {
               </p>
             </div>
           </div>
+
+          {hasByokKey !== null && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: '0.5rem',
+              fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+              color: hasByokKey ? 'var(--mint)' : 'var(--text-dim)',
+            }}>
+              <Key size={12} />
+              {hasByokKey
+                ? 'Працює на вашому власному API-ключі'
+                : 'Безкоштовний режим (без LLM) — додайте свій ключ у вкладці "API Key"'}
+            </div>
+          )}
 
           {/* Quick templates */}
           <div>
@@ -460,8 +510,7 @@ function AutoTab() {
       const res = await apiClient.post('/lab/auto/run', { goal: goal.trim(), user_level: userLevel });
       setResult(res.data);
     } catch (e: unknown) {
-      const detail = (e as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail ?? 'Pipeline failed';
+      const detail = extractApiError(e, 'Pipeline failed');
       setError(detail);
     } finally {
       setLoading(false);
@@ -668,10 +717,13 @@ function CapabilitiesTab() {
           <MessageSquare size={14} style={{ color: ACCENT }} />Agent Modes
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          {Object.entries(caps.modes).map(([mode, desc]) => (
+          {Object.entries(caps.modes).map(([mode, info]) => (
             <div key={mode} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', background: 'var(--bg-void)', borderRadius: '0.5rem', padding: '0.625rem 0.75rem' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: ACCENT, minWidth: '80px' }}>{mode}</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>{desc}</span>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>{info.description}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', opacity: 0.7, marginTop: '0.15rem' }}>{info.use_case}</div>
+              </div>
             </div>
           ))}
         </div>
@@ -715,9 +767,244 @@ function CapabilitiesTab() {
   );
 }
 
+// ─── API Key (BYOK) Tab ────────────────────────────────────────────────────────
+//
+// Bring-your-own-key: the client's LLM API key (Claude/GPT/Gemini/Qwen/Kimi)
+// is stored encrypted (AES-256-GCM, api/utils/credential_vault.py) and used
+// only server-side, just-in-time, for this client's own Lab Assistant turns.
+// The plaintext key is never returned by any endpoint after creation — this
+// UI only ever shows the last 4 characters of an already-saved key.
+
+function SettingsTab() {
+  const [credentials, setCredentials] = useState<CredentialInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [provider, setProvider] = useState('anthropic');
+  const [apiKey, setApiKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [savedNotice, setSavedNotice] = useState('');
+
+  async function loadCredentials() {
+    setLoading(true);
+    try {
+      const res = await apiClient.get('/lab/credentials');
+      setCredentials(res.data.credentials ?? []);
+    } catch {
+      // Non-fatal — an empty list just means "no BYOK key configured yet"
+      setCredentials([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadCredentials(); }, []);
+
+  async function saveKey() {
+    if (!apiKey.trim()) return;
+    setSaving(true);
+    setError('');
+    setSavedNotice('');
+    try {
+      const res = await apiClient.post('/lab/credentials', { provider, api_key: apiKey.trim() });
+      setApiKey('');
+      setSavedNotice(`Збережено: ${PROVIDER_LABELS[provider] ?? provider} (...${res.data.key_last4})`);
+      await loadCredentials();
+    } catch (e: unknown) {
+      const detail = extractApiError(e, 'Не вдалося зберегти ключ');
+      setError(detail);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteKey(p: string) {
+    try {
+      await apiClient.delete(`/lab/credentials/${p}`);
+      await loadCredentials();
+    } catch {
+      setError(`Не вдалося видалити ключ для ${p}`);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{
+        background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.25)',
+        borderRadius: '0.75rem', padding: '1rem',
+        display: 'flex', gap: '0.75rem', alignItems: 'flex-start',
+      }}>
+        <ShieldCheck size={18} style={{ color: ACCENT, flexShrink: 0, marginTop: '0.1rem' }} />
+        <div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+            Bring Your Own Key (BYOK)
+          </p>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
+            Ваш ключ шифрується (AES-256-GCM) і використовується лише для ваших власних запитів до Lab Assistant.
+            Ми ніколи не показуємо повний ключ після збереження — лише останні 4 символи. Без ключа асистент
+            працює у безкоштовному rule-based режимі (без LLM-міркувань).
+          </p>
+        </div>
+      </div>
+
+      <div style={panelStyle}>
+        <p style={labelStyle}>Додати / оновити ключ</p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem' }}>
+          <select value={provider} onChange={e => setProvider(e.target.value)} style={{
+            fontFamily: 'var(--font-mono)', fontSize: '0.75rem', padding: '0.5rem 0.75rem',
+            borderRadius: '0.5rem', border: '1px solid var(--border)',
+            background: 'var(--bg-void)', color: 'var(--text-primary)',
+          }}>
+            {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+          <div style={{ position: 'relative' }}>
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={apiKey}
+              onChange={e => setApiKey(e.target.value)}
+              placeholder="Ваш API-ключ провайдера"
+              style={{
+                width: '100%', fontFamily: 'var(--font-mono)', fontSize: '0.75rem',
+                padding: '0.5rem 2.25rem 0.5rem 0.75rem', borderRadius: '0.5rem',
+                border: '1px solid var(--border)', background: 'var(--bg-void)', color: 'var(--text-primary)',
+              }}
+            />
+            <button onClick={() => setShowKey(v => !v)} style={{
+              position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)',
+              background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 0,
+            }} aria-label={showKey ? 'Приховати ключ' : 'Показати ключ'}>
+              {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          </div>
+        </div>
+
+        <button onClick={saveKey} disabled={saving || !apiKey.trim()} style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+          padding: '0.6rem 1.25rem', alignSelf: 'flex-start',
+          background: saving || !apiKey.trim() ? 'rgba(139,92,246,0.2)' : ACCENT,
+          color: saving || !apiKey.trim() ? 'var(--violet)' : '#fff',
+          border: 'none', borderRadius: '0.5rem',
+          fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 600,
+          cursor: saving || !apiKey.trim() ? 'not-allowed' : 'pointer',
+        }}>
+          {saving
+            ? <><Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} />Зберігаю…</>
+            : <><Key size={14} />Зберегти ключ</>}
+        </button>
+
+        {savedNotice && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--mint)', fontSize: '0.7rem' }}>
+            <Check size={14} />{savedNotice}
+          </div>
+        )}
+        {error && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--red)', fontSize: '0.7rem' }}>
+            <AlertCircle size={14} />{error}
+          </div>
+        )}
+      </div>
+
+      <div style={panelStyle}>
+        <p style={labelStyle}>Налаштовані ключі</p>
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '1.5rem 0' }}>
+            <Loader2 size={20} style={{ color: 'var(--violet)', animation: 'spin 0.8s linear infinite' }} />
+          </div>
+        ) : credentials.length === 0 ? (
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+            Жодного ключа ще не налаштовано — асистент працює у безкоштовному режимі.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {credentials.map(c => (
+              <div key={c.provider} style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                background: 'var(--bg-void)', border: '1px solid var(--border)',
+                borderRadius: '0.5rem', padding: '0.625rem 0.75rem',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <Key size={14} style={{ color: ACCENT }} />
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-primary)' }}>
+                    {PROVIDER_LABELS[c.provider] ?? c.provider}
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>
+                    ...{c.key_last4}
+                  </span>
+                </div>
+                <button onClick={() => deleteKey(c.provider)} style={{
+                  display: 'flex', alignItems: 'center', gap: '0.375rem',
+                  background: 'none', border: '1px solid rgba(239,68,68,0.4)', color: 'var(--red)',
+                  borderRadius: '0.375rem', padding: '0.3rem 0.6rem', cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+                }}>
+                  <Trash2 size={12} />Видалити
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Live stats (was hardcoded — "Engine Speed 363M ops/sec" never changed
+// regardless of real engine performance) ───────────────────────────────────────
+//
+// Uses GET /benchmark/quick — a fresh, live 100-iteration measurement taken
+// on page load — rather than GET /benchmark/history's last saved row. The
+// history endpoint's only stored row was a week-old, anomalously low
+// reading (~20M ops/sec) because the container it ran in was silently
+// missing the compiled Rust extension and had fallen back to the ~1000x
+// slower Python engine (api/routes/_engine_shared.py's last-resort path,
+// see Dockerfile's new rust-builder stage) — showing that stale number
+// would have been "accurate to a broken deployment," not to the platform's
+// real capability (~1.3B ops/sec, matching docs/ARCHITECTURE.md's own
+// benchmark and core/native_extension's compiled speed).
+
+interface QuickBenchTier {
+  status: string;
+  engine?: string;
+  ops_per_sec?: number;
+  peak_ops_per_sec?: number;
+}
+
+function fmtOps(n: number): string {
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(n >= 10_000_000_000 ? 0 : 1)}B`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K`;
+  return String(Math.round(n));
+}
+
+function useLiveStats() {
+  const [caps, setCaps] = useState<Capabilities | null>(null);
+  const [engineOps, setEngineOps] = useState(0);
+  const [benchLoading, setBenchLoading] = useState(true);
+
+  useEffect(() => {
+    apiClient.get('/lab/capabilities').then(r => setCaps(r.data)).catch(() => {});
+    apiClient.get('/benchmark/quick')
+      .then(r => {
+        const rust: QuickBenchTier = r.data?.rust_native ?? {};
+        const wasm: QuickBenchTier = r.data?.wasm_log_scalar ?? {};
+        setEngineOps(Math.max(rust.peak_ops_per_sec ?? 0, wasm.peak_ops_per_sec ?? 0));
+      })
+      .catch(() => {})
+      .finally(() => setBenchLoading(false));
+  }, []);
+
+  const modeCount = caps ? Object.keys(caps.modes).length : null;
+
+  return { caps, benchLoading, engineOps, modeCount };
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function LabPage() {
+  const { benchLoading, engineOps, modeCount } = useLiveStats();
+
   return (
     <ModuleLayout
       title="Lab Assistant"
@@ -728,13 +1015,18 @@ export default function LabPage() {
       stats={[
         { label: 'PubChem DB', value: '115M', delta: 'compounds' },
         { label: 'AlphaFold DB', value: '200M', delta: 'proteins' },
-        { label: 'Engine Speed', value: '363M', delta: 'ops/sec' },
-        { label: 'Agent Modes', value: '3', delta: 'manual · semi · auto' },
+        {
+          label: 'Engine Speed',
+          value: benchLoading ? '…' : (engineOps > 0 ? fmtOps(engineOps) : '—'),
+          delta: engineOps > 0 ? 'ops/sec (last measured)' : 'not yet benchmarked',
+        },
+        { label: 'Agent Modes', value: modeCount != null ? String(modeCount) : '…', delta: 'manual · semi · auto' },
       ]}
       tabs={[
         { id: 'chat', label: 'Chat Session', icon: <MessageSquare size={14} />, content: <ChatTab /> },
         { id: 'auto', label: 'Auto Pipeline', icon: <Sparkles size={14} />, content: <AutoTab /> },
         { id: 'capabilities', label: 'Capabilities', icon: <Wrench size={14} />, content: <CapabilitiesTab /> },
+        { id: 'settings', label: 'API Key', icon: <Key size={14} />, content: <SettingsTab /> },
       ]}
     >
       <div style={{ marginTop: '0.5rem', borderRadius: '0.75rem', border: '1px solid var(--border)', background: 'var(--bg-panel)', padding: '1rem' }}>

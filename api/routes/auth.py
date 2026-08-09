@@ -30,7 +30,7 @@ import threading
 import time
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Header, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from utils.bounded_collections import BoundedDict
@@ -413,7 +413,7 @@ async def logout(
 
 
 @router.post("/auth/register", response_model=RegisterResponse, summary="Register new user account")
-async def register(body: RegisterRequest, request: Request) -> RegisterResponse:
+async def register(body: RegisterRequest, request: Request, background_tasks: BackgroundTasks) -> RegisterResponse:
     """Register new user. Rate limited. Password: 12+ chars, uppercase, digit, special char."""
     client_ip = request.client.host if request.client else "unknown"
     if not _check_auth_rate_limit(client_ip):
@@ -427,6 +427,24 @@ async def register(body: RegisterRequest, request: Request) -> RegisterResponse:
                 status_code=400, detail="User with this email already exists")
         auth.register_user(body.email, body.password, role="user")
         logger.info(f"New user registered: {body.email}")
+
+        # Send welcome email (non-blocking, best-effort).
+        # 2026-08-09: send_welcome existed since an earlier session but was
+        # never actually called from anywhere — new registrations never got it.
+        # Uses FastAPI's BackgroundTasks, not bare asyncio.create_task(): a
+        # task with no held reference is only weakly tracked by the event
+        # loop and can be garbage-collected before it ever runs — confirmed
+        # live (registered a real user, the coroutine's own log line never
+        # appeared, no exception either — the task was silently dropped).
+        # BackgroundTasks runs the callable after the response is sent, with
+        # a guaranteed reference held by the ASGI framework itself.
+        from utils.email_service import email_service
+        background_tasks.add_task(
+            email_service.send_welcome,
+            to_email=body.email,
+            user_name=body.email.split("@")[0],
+        )
+
         return RegisterResponse(
             message="Registration successful. Please verify your email.",
             user_id=body.email,
@@ -539,7 +557,13 @@ async def change_password(body: ChangePasswordRequest, request: Request):
     try:
         async with AsyncSessionLocal() as session:
             await session.execute(
-                text("UPDATE users SET pw_hash = :h WHERE user_id = :u"),
+                # C2-class fix (2026-08-04): real columns are `password_hash`/
+                # `email`, not `pw_hash`/`user_id` (neither exists on `users` --
+                # confirmed live against Postgres; same bug class already fixed
+                # in verify_phone() the session before). This UPDATE previously
+                # raised on every real call (caught by the except below and
+                # reported as a generic 500), it did not silently no-op.
+                text("UPDATE users SET password_hash = :h WHERE email = :u"),
                 {"h": new_hash, "u": user_id},
             )
             await session.commit()
@@ -1023,28 +1047,45 @@ async def delete_account(body: DeleteAccountRequest, request: Request):
     if not stored_hash or not auth.verify_password(body.password, stored_hash):
         raise HTTPException(status_code=400, detail="Incorrect password")
 
-    # Revoke JWT before DB deletion
+    # GDPR: anonymise + delete in one transaction. Done BEFORE revoking the
+    # JWT / clearing the Redis OTP (2026-08-04 fix, was previously ordered
+    # the other way around): `DELETE FROM users WHERE user_id = :u` referenced
+    # a column that does not exist on `users` (real PK is `id`, real natural
+    # key is `email` -- confirmed live against Postgres, same bug class as
+    # change_password/verify_phone) and raised on every real call. With the
+    # old ordering that meant the token was already revoked and the OTP
+    # already deleted by the time the DB call blew up -- the user was kicked
+    # out believing their data was erased while the row was still live.
+    try:
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                # 2026-08-04 live find: `licenses` has no `customer_email`
+                # column at all (real column is `user_id`, a VARCHAR holding
+                # the account's email string on this table -- confirmed live
+                # against Postgres) -- the GDPR anonymisation step had never
+                # actually run successfully, it always raised.
+                text(
+                    "UPDATE licenses SET user_id = '<deleted>' WHERE user_id = :e"),
+                {"e": user_id},
+            )
+            await session.execute(
+                text("DELETE FROM users WHERE email = :u"),
+                {"u": user_id},
+            )
+            await session.commit()
+    except Exception as e:
+        logger.error(f"Failed to erase account for {user_id}: {e}")
+        raise HTTPException(
+            status_code=500, detail="Failed to delete account. Please try again.")
+
+    # Only revoke the session / clear OTP once the DB erasure actually succeeded.
     authorization = request.headers.get("Authorization", "")
     if authorization.startswith("Bearer "):
         token = authorization.removeprefix("Bearer ").strip()
         auth.revoke_token(token)
 
-    # Delete Redis OTP
     cache = get_cache()
     cache.delete(f"phone_otp:{user_id}")
-
-    # GDPR: anonymise + delete in one transaction
-    async with AsyncSessionLocal() as session:
-        await session.execute(
-            text(
-                "UPDATE licenses SET customer_email = '<deleted>' WHERE customer_email = :e"),
-            {"e": user_id},
-        )
-        await session.execute(
-            text("DELETE FROM users WHERE user_id = :u"),
-            {"u": user_id},
-        )
-        await session.commit()
 
     with auth._users_lock:
         auth._users.pop(user_id, None)

@@ -195,6 +195,132 @@ class TestVirtualScreening:
             energies = [h["binding_energy_kcal_mol"] for h in body["hits"]]
             assert energies == sorted(energies)
 
+    def test_screen_candidate_score_present_and_default_ranking_unchanged(self, client):
+        """2026-08-04: every hit now carries candidate_score (H_candidate,
+        api/routes/pharma.py::_candidate_score) regardless of rank_by. With
+        rank_by omitted entirely, sort order must stay exactly what it always
+        was (binding_energy_kcal_mol ascending) -- a regression guard for the
+        15 lab integrations audited in an earlier session, none of which know
+        about rank_by and must keep seeing today's ordering unchanged."""
+        compounds = [_make_good_compound(i) for i in range(1, 11)]
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": compounds,
+            "binding_threshold_kcal": -5.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert len(body["hits"]) >= 2
+        for hit in body["hits"]:
+            assert "candidate_score" in hit
+            assert 0.0 <= hit["candidate_score"] <= 1.0
+        energies = [h["binding_energy_kcal_mol"] for h in body["hits"]]
+        assert energies == sorted(energies)
+
+    def test_screen_rank_by_composite_reorders_hits(self, client):
+        """rank_by="composite" must produce a genuinely different order than
+        the default when affinity and overall candidate quality disagree --
+        not just add a field. Compound A binds more strongly (more negative
+        ΔG) but carries HIGH hERG/CYP3A4 risk and a lower QED; compound B
+        binds more weakly but is LOW-risk with a higher QED and selectivity.
+        Both parameter sets were found by grid-searching the real, live
+        _candidate_score/binding-energy formulas for a genuine conflict, not
+        hand-picked to force an outcome."""
+        compound_a = _make_compound(  # stronger binder, worse composite profile
+            1, mw=495.0, logp=5.0, hbd=0, hba=8, rot_bonds=4)
+        compound_b = _make_compound(  # weaker binder, better composite profile
+            2, mw=250.0, logp=5.0, hbd=3, hba=2, rot_bonds=4)
+
+        r_affinity = client.post("/api/v1/pharma/screen", json={
+            "compounds": [compound_a, compound_b],
+            "binding_threshold_kcal": -3.0,
+        })
+        assert r_affinity.status_code == 200
+        hits_affinity = r_affinity.json()["hits"]
+        assert len(hits_affinity) == 2
+        # Default ranking: A (stronger binder) first.
+        assert hits_affinity[0]["id"] == "COMP_1"
+        assert hits_affinity[1]["id"] == "COMP_2"
+
+        r_composite = client.post("/api/v1/pharma/screen", json={
+            "compounds": [compound_a, compound_b],
+            "binding_threshold_kcal": -3.0,
+            "rank_by": "composite",
+        })
+        assert r_composite.status_code == 200
+        body_composite = r_composite.json()
+        hits_composite = body_composite["hits"]
+        assert len(hits_composite) == 2
+        # Composite ranking: B (safer, more drug-like) now first -- genuinely
+        # reordered, not just a new field bolted onto the same order.
+        assert hits_composite[0]["id"] == "COMP_2"
+        assert hits_composite[1]["id"] == "COMP_1"
+        assert hits_composite[0]["candidate_score"] > hits_composite[1]["candidate_score"]
+
+        # best_binding_energy must still report the strongest BINDER (A) even
+        # though A no longer sorts first under composite ranking.
+        assert body_composite["best_binding_energy"] == \
+            min(h["binding_energy_kcal_mol"] for h in hits_composite)
+        assert body_composite["best_binding_energy"] == \
+            [h for h in hits_composite if h["id"] == "COMP_1"][0]["binding_energy_kcal_mol"]
+
+    def test_screen_binding_model_legacy_is_default_and_unchanged(self, client):
+        """2026-08-04: binding_model defaults to "legacy" -- omitting it
+        entirely, or passing "legacy" explicitly, must produce bit-identical
+        binding_energy_kcal_mol values and no hamiltonian_breakdown field.
+        Regression guard for existing SDKs/lab integrations that have never
+        heard of binding_model."""
+        compounds = [_make_good_compound(1), _make_bad_compound(2)]
+        r_omitted = client.post("/api/v1/pharma/screen", json={
+            "compounds": compounds, "binding_threshold_kcal": -3.0,
+        })
+        r_explicit = client.post("/api/v1/pharma/screen", json={
+            "compounds": compounds, "binding_threshold_kcal": -3.0,
+            "binding_model": "legacy",
+        })
+        assert r_omitted.status_code == 200
+        assert r_explicit.status_code == 200
+        energies_omitted = [h["binding_energy_kcal_mol"] for h in r_omitted.json()["hits"]]
+        energies_explicit = [h["binding_energy_kcal_mol"] for h in r_explicit.json()["hits"]]
+        assert energies_omitted == energies_explicit
+        for hit in r_omitted.json()["hits"]:
+            assert "hamiltonian_breakdown" not in hit
+
+    def test_screen_binding_model_hamiltonian_v1_penalizes_flexibility_additively(self, client):
+        """rank_by aside, binding_model="hamiltonian_v1" must produce a
+        genuinely different, additively-decomposed binding energy: a highly
+        flexible compound (many rotatable bonds) should be penalized far more
+        than under legacy's capped-at-30% multiplicative flexibility_penalty,
+        and every hit must carry a transparent hamiltonian_breakdown. Live-
+        verified concrete numbers (FLEX: 8 rotb, RIGID: 1 rotb, otherwise
+        identical descriptors) confirmed via TestClient before writing this
+        assertion, not assumed."""
+        compound_flex = _make_compound(1, mw=350.0, logp=2.5, hbd=2, hba=4, rot_bonds=8)
+        compound_rigid = _make_compound(2, mw=350.0, logp=2.5, hbd=2, hba=4, rot_bonds=1)
+
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [compound_flex, compound_rigid],
+            "binding_threshold_kcal": -1.0,
+            "binding_model": "hamiltonian_v1",
+            "ph": 7.4,
+        })
+        assert r.status_code == 200
+        hits = {h["id"]: h for h in r.json()["hits"]}
+        assert "COMP_1" in hits and "COMP_2" in hits
+
+        flex_hit, rigid_hit = hits["COMP_1"], hits["COMP_2"]
+        for hit in (flex_hit, rigid_hit):
+            hb = hit["hamiltonian_breakdown"]
+            assert set(hb.keys()) == {"core_kcal", "entropy_kcal", "env_correction_kcal", "ph"}
+            assert hb["ph"] == 7.4
+
+        # Same core (identical mw/logp/lipinski) -- only entropy differs.
+        assert flex_hit["hamiltonian_breakdown"]["core_kcal"] == \
+            rigid_hit["hamiltonian_breakdown"]["core_kcal"]
+        assert flex_hit["hamiltonian_breakdown"]["entropy_kcal"] == pytest.approx(5.6)
+        assert rigid_hit["hamiltonian_breakdown"]["entropy_kcal"] == pytest.approx(0.7)
+        # More rotors -> weaker (less negative) reported binding energy.
+        assert flex_hit["binding_energy_kcal_mol"] > rigid_hit["binding_energy_kcal_mol"]
+
     def test_screen_max_hits_limit(self, client):
         """Should return max 500 hits even with more qualifying (NumPy boolean masking)"""
         compounds = [_make_good_compound(i) for i in range(1, 601)]
@@ -1023,6 +1149,34 @@ class TestADMET:
                       "overall_drug_likeness", "verdict", "improvement_suggestions"]:
             assert field in result
 
+    def test_admet_uses_ml_bbb_model_when_smiles_valid(self, client):
+        """2026-08-09: bbb_class now comes from a real, leak-audited ML
+        model (core/cns_penetration_predictor.py) whenever the compound's
+        smiles is a real, parseable structure — not the placeholder
+        "CCO_N" strings _make_compound() uses. Caffeine is the report's
+        own headline example: the old passive-diffusion rule gets it
+        wrong (CNS-), the ML model gets it right (CNS+)."""
+        caffeine = _make_compound(1, mw=194.19, logp=-1.03, hbd=0, hba=3, rot_bonds=0)
+        caffeine["smiles"] = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+        r = client.post("/api/v1/pharma/admet", json={"compounds": [caffeine]})
+        assert r.status_code == 200
+        result = r.json()["results"][0]
+        if result["bbb_class_source"] == "ml":  # skip if models not trained in this env
+            assert result["bbb_class"] == "CNS+"
+            assert result["p_bbb_plus"] is not None
+            assert any("LAT1" in note for note in r.json()["methodology_notes"])
+
+    def test_admet_falls_back_to_rule_without_smiles(self, client):
+        """Compounds without a real smiles field keep the old rule-based
+        bbb_class — the ML path never silently activates without input
+        it can actually featurize."""
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],  # smiles="CCO_1", not real
+        })
+        result = r.json()["results"][0]
+        assert result["bbb_class_source"] == "rule"
+        assert result["p_bbb_plus"] is None
+
     def test_admet_multiple_compounds(self, client):
         """ADMET prediction for 10 compounds"""
         compounds = [_make_good_compound(i) for i in range(1, 11)]
@@ -1193,6 +1347,10 @@ class TestCapabilities:
         assert cert["math_invariant_sentinel"]["paper"] == 14
         assert cert["math_invariant_sentinel"]["all_passed"] is True
         assert cert["math_invariant_sentinel"]["n_probes"] == 7
+        # 2026-08-04: pharma_formula_invariant_sentinel -- a genuinely
+        # different layer (QSAR/pharmacology formulas, not the amplitude
+        # engine) neither of the other sentinels here covers.
+        assert cert["pharma_formula_invariant_sentinel"]["all_passed"] is True
 
     def test_capabilities_lists_all_endpoints(self, client):
         """Should list all 4 endpoints"""

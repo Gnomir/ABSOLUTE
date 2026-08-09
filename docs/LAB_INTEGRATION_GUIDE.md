@@ -114,6 +114,26 @@ Elapsed     : 0.003 ms
 
 ---
 
+### 1.1. Free / Credit Tier — medicine-portal Web Tools (без API-ключа)
+
+> **Для кого:** Користувачі `medicine-portal` без ліцензійного ключа (starter/professional/enterprise).
+> **Що ви отримуєте:** Робочі `/ask`, `/screen`, `/discover`, `/library`, `/chem`, `/reports` одразу після реєстрації — 1 Quantum Credit за виклик, той самий пул, що й для AI-помічника.
+
+Ця модель уже давно діяла для `/lab` (AI-асистент); з сесії 233 поширена на весь pharma/chemistry/compliance інструментарій сайту. Логіка не залежить від типу ключа з §1 — вона активується, коли `X-License-Key`/`Authorization` ліцензійного типу взагалі відсутній, і замість жорсткого 401 перевіряє:
+
+1. Розмір задачі (`qubits`, похідний від розміру пакету або поля запиту) не перевищує безкоштовний ліміт **100** (`DOMAIN_LICENSE_LIMITS["free"]`, `api/routes/_engine_shared.py`).
+2. У користувача є хоч 1 Quantum Credit на балансі (`GET /billing/credits/balance`).
+
+| Ситуація | HTTP-код | Що робити |
+|----------|----------|-----------|
+| Розмір задачі > 100 compute units | `403 Problem size requires N compute units but the free tier limit is 100` | Зменшити пакет або додати ліцензійний ключ |
+| Баланс кредитів = 0 | `402 Free tier credit balance is 0` | Поповнити на `/billing/credits` або додати ліцензійний ключ |
+| Успіх | `200`, −1 QC з балансу | — |
+
+Клієнти з дійсним `X-License-Key` (§1) повністю обходять цю гілку — поведінка платного тіру не змінилась ні на йоту.
+
+---
+
 ## 2. KNIME Integration
 
 > **Для кого:** Фармацевтичні дослідники, що використовують KNIME для автоматизації скринінгу або QSAR. AQOE вбудовується як вузол drag-and-drop — без написання коду.
@@ -315,6 +335,8 @@ Paclitaxel,CC1=C2C(C(=O)C3(C(CC4C(C3CCC2(C(=O)O1)OC)OC(=O)c5ccccc5)O)C)OC,0.6459
 > **Для кого:** Усі, чий інструмент (ChemDraw, Schrödinger, MOE, OpenBabel, KNIME) виводить SDF — без потреби встановлювати SDK або писати код.
 > **Що ви отримуєте:** Збагачений SDF або CSV з AQOE-оцінками за **< 30 секунд** для бібліотеки до 1 000 сполук — звичайним `curl`.
 
+> **Веб-портал (сесія 237):** те саме без жодного `curl` — `medicine-portal` → ДОСЛІДИТИ → вкладка "SDF-ФАЙЛ" (`app/(dashboard)/screen/page.tsx`) дає той самий upload-функціонал (режими СКРИНІНГ/ADMET, вивід JSON/CSV/SDF) прямо у веб-кабінеті для науковців і техперсоналу лабораторій, яким не потрібен API-ключ окремо — лише обліковий запис на сайті (безкоштовний тір на кредитах). Той самий `/screen`-екран також отримав вкладки "СЕЛЕКТИВНІСТЬ" (мульти-мішень порівняння) і "ФІЗИКО-ХІМІЯ" (pKa/LogS/BCS/рецептура), раніше доступні лише через прямі API-виклики.
+
 ### Системні вимоги
 
 | Компонент | Вимога |
@@ -445,7 +467,8 @@ CC(C)Cc1ccc(cc1)C(C)C(=O)O,0.921588,187.3,0.74,low,rust_native
 | `413 Request Entity Too Large` | Файл > 50 MB | Розбийте файл: `split -l 20000 library.sdf chunk_` → конвертуйте чанки окремо |
 | `curl: (6) Could not resolve host` | Неправильна URL | Перевірте URL у команді curl; тест: `curl http://your-aqoe-server/health` |
 | `output file is empty (0 bytes)` | API повернув помилку, але curl її проковтнув | Додайте `-v` до curl щоб побачити HTTP status і response body |
-| Всі `aqoe_probability = 0.0` | API ключ відсутній | Переконайтесь що `-H "Authorization: Bearer aqoe_live_..."` є у команді |
+| `aqoe_probability` завжди `0.0` | Це очікувано для `/pharma/screen/sdf` — скринінг не має поняття "ймовірності" (це чиста дескрипторна оцінка зв'язування), полю ніколи не присвоюється значення. Для реальної ймовірності лікоподібності використовуйте режим ADMET (`/pharma/admet/sdf`), де `aqoe_probability` = `overall_drug_likeness` | — |
+| `aqoe_qed`/`aqoe_ic50_nm` = `0.0` для конкретної молекули, а `aqoe_is_hit` = `false` | Молекула не перетнула поріг зв'язування (`binding_threshold_kcal`, дефолт −7.0 ккал/моль) — не є помилкою | Це очікувана поведінка для слабких зв'язувачів. **Виправлений баг (сесія 237):** до фіксу `aqoe_qed` мовчки показував `0.0` для КОЖНОЇ молекули (навіть реальних хітів) через невірну назву поля в бекенді — якщо бачите старі результати з підозріло однаковими нулями, перезапустіть запит |
 
 ---
 
@@ -2419,7 +2442,7 @@ print(f"Registered {count} compounds: {reg_numbers[:3]}")
 
 **For whom:** Scientists and developers who use Claude AI (Claude Desktop or Claude Code) to interact with AQOE directly via natural language — no code needed for ad-hoc screens and lookups.
 
-**What you get:** 15 MCP tools available directly in Claude conversations: quantum optimization, pharma screening, chemistry VQE, PubChem search (name/structure/similarity/substructure), ADMET batch, combined similarity+screen pipeline, compound registry lookup, EU AI Act certification, security audit.
+**What you get:** 19 MCP tools available directly in Claude conversations: quantum optimization, pharma screening, chemistry VQE, PubChem search (name/structure/similarity/substructure), ADMET batch, combined similarity+screen pipeline, compound registry lookup, EU AI Act certification, security audit, universal cascade screening, genomics analysis, holomisha certification/self-heal.
 
 ### System requirements
 
@@ -2439,7 +2462,7 @@ print(f"Registered {count} compounds: {reg_numbers[:3]}")
 | `mcp_server/_api.py` | AQOE API HTTP client |
 | `mcp_server/_pubchem.py` | PubChem REST client (search, similar, substructure, InChIKey) |
 | `mcp_server/claude_desktop_config.json` | Claude Desktop config template |
-| `mcp_server/tests/test_mcp_v2.py` | 49 pytest tests for v2 tools |
+| `mcp_server/tests/test_mcp_v2.py` | 95 pytest tests for v2 tools |
 
 ### Quick start
 
@@ -2456,9 +2479,24 @@ claude mcp add aqoe python D:/A.B.S.O.L.U.T.E/mcp_server/server.py
 
 Expected console output (Claude Desktop connection):
 ```
-[INFO] AQOE MCP Server started — 15 tools registered
+[INFO] AQOE MCP Server started — 19 tools registered
 [INFO] stdio transport ready
 ```
+
+### Persisting agent runs to your account (сесія 238)
+
+By default the MCP server authenticates with a shared `X-License-Key` only — it can compute anything your license tier allows, but the backend has no way to know *which client* is asking, so results from an MCP-driven session are never saved. If you (as a client) want your subscribed AI agent's screening runs to show up in your own web-portal profile — "History" / "КАБІНЕТ" — the same way runs from the website itself do:
+
+1. In the web portal, go to **РОЗРОБНИКАМ** → create a key (`aqoe_live_...` or `aqoe_test_...` for a sandbox tier). This is your personal identity credential, separate from any shared license.
+2. Set it as `AQOE_DEVELOPER_KEY` in the MCP server's env (see `claude_desktop_config.json`):
+   ```json
+   "env": { "AQOE_DEVELOPER_KEY": "aqoe_live_your_personal_key_here" }
+   ```
+3. Restart the MCP server / Claude Desktop. Every tool call now carries `Authorization: Bearer aqoe_live_...` alongside the existing `X-License-Key`.
+4. Tools that persist results (currently `pharma_screen`, which calls `/pharma/screen-smiles`) will now write a `ModuleResult` row under **your** account — visible immediately on the КАБІНЕТ home page's "ОСТАННЯ ДІЯЛЬНІСТЬ" widget and on the full **History** page, including engine/qubits/compute time and a summary of what was found. Next session, the same account keeps accumulating history — nothing is lost between conversations.
+5. This is additive, not a breaking change: omit `AQOE_DEVELOPER_KEY` and the server behaves exactly as before (shared license, no persistence).
+
+**Not yet covered by this:** only `pharma_screen`'s underlying endpoint (`/pharma/screen-smiles`) persists today — other MCP tools (`vqe_calculate`→`/chemistry`, `cascade_screen`→`/universal-cascade/screen`, etc.) don't call the history-save helper yet, so their results still won't appear in your account even with a developer key configured. Also out of scope here: syncing results to physical lab instruments — no such integration exists yet.
 
 ### Available tools (v2 — 15 total)
 
@@ -11097,3 +11135,377 @@ Evaluating on held-out test split...
 - **Симптом:** хочу вищий `validation_macro_roc_auc`.
   - **Причина:** поточний прогін — 105K параметрів, 15 епох, CPU — свідомо демонстраційний масштаб.
   - **Рішення:** `python scripts/train_aqua_toxicity_model.py --epochs 30 --d-model 128 --n-layers 3 --d-ff 512` (довше на CPU) або перенести тренування на GPU (Colab, вже використовується для AQUA-навчання цю сесію) — див. `docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md` §11 п.15.
+
+## §48 — H_candidate: композитне ранжування хітів /pharma/screen (Сесія 230, 04.08.2026)
+
+**Для кого:** лабораторії, які використовують `/pharma/screen` для пріоритизації сполук під синтез/подальше тестування — не лише для отримання чисел, а для відповіді на питання "яку сполуку робити першою". Досі відповідь на це питання давало виключно `binding_energy_kcal_mol` — сполука з відмінною афінністю, але hERG-ризиком і поганим QED, потрапляла в топ хітів лише тому, що сортування дивилось на одне число.
+
+**Що ви отримуєте:** `rank_by="composite"` — опційний параметр `POST /pharma/screen`, що ранжує хіти за `candidate_score` (H_candidate) замість самої афінності. `candidate_score` — обмежений [0,1] зважений композит з уже обчислюваних `pic50`, `qed_score`, `selectivity_index`, `herg_risk`, `cyp3a4_risk`; присутній у кожному хіті незалежно від `rank_by`. За замовчуванням (`rank_by="affinity"` або параметр не переданий) — поведінка й порядок хітів **не змінюються**, повна зворотна сумісність з існуючими SDK/lab-інтеграціями.
+
+### Системні вимоги
+
+Без нових залежностей — чиста функція над уже обчислюваними полями `/pharma/screen`. Ті самі вимоги, що й для базового скринінгу.
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `api/routes/pharma.py::_candidate_score()` | Формула H_candidate |
+| `api/routes/pharma.py::ScreenRequest.rank_by` | Новий опційний параметр запиту |
+| `core/pharma_formula_invariant_sentinel.py` (P6-P10) | Захист меж/монотонності/ваг формули |
+| `tests/unit/test_pharma_formula_invariant_sentinel.py` | 10 тестів на P6-P10 (включно з 2 регресійними — навмисно "зіпсовані" ваги/штраф) |
+| `tests/unit/test_pharma.py` | `test_screen_rank_by_composite_reorders_hits` — живий приклад реального переранжування |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/screen \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{
+    "compounds": [
+      {"id": "COMP_A", "smiles": "...", "molecular_weight": 495.0, "logp": 5.0, "hbd": 0, "hba": 8, "rotatable_bonds": 4},
+      {"id": "COMP_B", "smiles": "...", "molecular_weight": 250.0, "logp": 5.0, "hbd": 3, "hba": 2, "rotatable_bonds": 4}
+    ],
+    "binding_threshold_kcal": -3.0,
+    "rank_by": "composite"
+  }'
+```
+
+**Реальний вихід** (live, `TestClient`, 04.08.2026 — COMP_A і COMP_B підібрані grid-пошуком по реальних формулах саме як приклад конфлікту афінність-vs-безпечність):
+
+```json
+{"id": "COMP_B", "binding_energy_kcal_mol": -4.2652, "pic50": 3.01, "qed_score": 0.728, "selectivity_index": 19.0, "herg_risk": "LOW",  "cyp3a4_risk": "LOW",  "candidate_score": 0.54}
+{"id": "COMP_A", "binding_energy_kcal_mol": -4.791,  "pic50": 3.38, "qed_score": 0.614, "selectivity_index": 3.5,  "herg_risk": "HIGH", "cyp3a4_risk": "HIGH", "candidate_score": 0.222}
+```
+
+COMP_A зв'язується сильніше (-4.791 проти -4.265 ккал/моль) і саме тому йде першим при `rank_by="affinity"` (default). Під `rank_by="composite"` перший — COMP_B: гірша афінність, але LOW/LOW токсичність, вища QED і вища селективність переважують. `best_binding_energy` у відповіді все одно коректно вказує на COMP_A (найсильніший зв'язувач) незалежно від порядку сортування хітів.
+
+### Реальний приклад — фактичні FDA-схвалені препарати (не гіпотетичні дані)
+
+Обчислено `H_candidate` для 4 реальних препаратів при фіксованій помірній афінності (pIC50=7.0, поріг POTENT — ізолює внесок власного фізико-хімічного профілю препарату від конкретної мішені):
+
+| Препарат | MW | logP | QED | SI | hERG | CYP3A4 | H_candidate |
+|---|---|---|---|---|---|---|---|
+| Aspirin | 180.0 | 1.31 | 0.836 | 40.4 | LOW | LOW | **0.734** |
+| Ibuprofen | 206.1 | 3.07 | 0.845 | 11.7 | LOW | LOW | **0.710** |
+| Paracetamol | 151.1 | 1.35 | 0.818 | 68.8 | LOW | LOW | **0.738** |
+| Caffeine | 194.1 | -1.03 | 0.568 | 184.7 | LOW | LOW | **0.689** |
+
+Усі чотири — реальні, десятиліттями вживані препарати — послідовно отримують 0.69-0.74 (верхня середина шкали [0,1]), з коректно відображеним LOW/LOW профілем токсичності. Якісна, не точкова перевірка: ці сполуки за визначенням безпечні, і формула це відображає.
+
+### Таблиця інтерпретації
+
+| `H_candidate` | Зона | Значення |
+|---|---|---|
+| ≥ 0.70 | 🟢 зелена | сильний кандидат за сукупністю афінності/drug-likeness/безпечності — як реальні препарати вище |
+| 0.40–0.70 | 🟡 жовта | прийнятний, потребує оптимізації за одним чи кількома параметрами |
+| < 0.40 | 🔴 червона | серйозний компроміс десь у профілі (типово — токсичність або дуже слабка афінність), навіть якщо один параметр відмінний |
+
+### Troubleshooting
+
+- **Симптом:** `rank_by="composite"` повертає той самий порядок, що й `"affinity"`.
+  - **Причина:** це очікувано, якщо всі хіти в пакеті мають схожий QED/токсикологічний профіль — тоді афінність домінує в обох ранжуваннях, конфлікту немає.
+  - **Рішення:** не є помилкою; переранжування видно лише коли `candidate_score` полів реально розходяться (див. приклад COMP_A/COMP_B вище).
+- **Симптом:** хочу інші ваги (наприклад, менше важити токсичність).
+  - **Причина:** поточні ваги (`w_e=0.35, w_q=0.25, w_s=0.15, w_t=0.25`) — документований дефолт, не емпірично відкалібрований оптимум (див. докстрінг `_candidate_score`).
+  - **Рішення:** перекалібровка на реальному ChEMBL/ZINC15 approved/failed датасеті — задокументований, свідомо відкладений наступний крок, не зроблений цим проходом.
+
+## §49 — H_bind: Гамільтоніан зв'язування ліганда, `binding_model="hamiltonian_v1"` (Сесія 231, 04.08.2026)
+
+**Для кого:** лабораторії, яким потрібне прозоре, фізично-обґрунтоване ранжування за ЕНТРОПІЄЮ ГНУЧКОСТІ й pH-ЗАЛЕЖНОЮ ІОНІЗАЦІЄЮ, а не лише мультиплікативний штраф без пояснення. Побудовано за формальним ТЗ з 5 явними гіпотезами (перекваліфікація Hamiltonian-паттерну з військового `engines/quantum_battlefield_hamiltonian.py`) — **2 з 5 гіпотез спростовано живою перевіркою** (H_inter/H_solv потребують 3D-структур ліганда+рецептора, яких `/pharma/screen` ніколи не мав) і чесно задокументовано як НЕ реалізовані, замість силуваної псевдо-реалізації.
+
+**Що ви отримуєте:** `binding_model="hamiltonian_v1"` — опційний параметр `POST /pharma/screen`. За замовчуванням (`"legacy"`, або параметр не переданий) — **нуль змін** у поведінці/числах. При `"hamiltonian_v1"`: мультиплікативний, нецитований `flexibility_penalty = min(rotb*0.05, 0.3)` замінюється на адитивний, процитований `0.7 ккал/моль на обертовий зв'язок` (Andrews, Craik & Martin, *J. Med. Chem.* 1984, 27, 1648-1657), плюс нова pH-залежна поправка на іонізацію (перевикористовує вже протестований `_pka_estimate`/`_fraction_ionized_hh` з `/pharma/physicochemistry` — не нова хімія). Кожен хіт отримує `hamiltonian_breakdown` — прозорий розклад `{core_kcal, entropy_kcal, env_correction_kcal, ph}`.
+
+### Системні вимоги
+
+Без нових залежностей — чисті функції над уже наявними дескрипторами (`mw, logp, hbd, hba, rotatable_bonds`) плюс новий опційний `ph` параметр запиту.
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `api/routes/pharma.py::_entropy_penalty_kcal()` | H_entropy — адитивний, процитований штраф гнучкості |
+| `api/routes/pharma.py::_env_correction_kcal()` | H_env — pH-залежна поправка на іонізацію (перевикористовує `_pka_estimate`/`_ionization_state`) |
+| `api/routes/pharma.py::ScreenRequest.binding_model/.ph` | Нові опційні параметри запиту |
+| `core/pharma_formula_invariant_sentinel.py` (P11-P13) | Захист невід'ємності/монотонності/констант формули |
+| `tests/unit/test_pharma_formula_invariant_sentinel.py` | 13 тестів на P11-P13 (включно з 2 регресійними) |
+| `tests/unit/test_pharma.py` | `test_screen_binding_model_legacy_is_default_and_unchanged`, `test_screen_binding_model_hamiltonian_v1_penalizes_flexibility_additively` |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/screen \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{
+    "compounds": [
+      {"id": "FLEX", "smiles": "...", "molecular_weight": 350.0, "logp": 2.5, "hbd": 2, "hba": 4, "rotatable_bonds": 8},
+      {"id": "RIGID", "smiles": "...", "molecular_weight": 350.0, "logp": 2.5, "hbd": 2, "hba": 4, "rotatable_bonds": 1}
+    ],
+    "binding_threshold_kcal": -1.0,
+    "binding_model": "hamiltonian_v1",
+    "ph": 7.4
+  }'
+```
+
+**Реальний вихід** (live, `TestClient`, 04.08.2026):
+
+```json
+{"id": "RIGID", "binding_energy_kcal_mol": -10.5903, "hamiltonian_breakdown": {"core_kcal": -11.3101, "entropy_kcal": 0.7, "env_correction_kcal": 0.0198, "ph": 7.4}}
+{"id": "FLEX",  "binding_energy_kcal_mol": -5.6903,  "hamiltonian_breakdown": {"core_kcal": -11.3101, "entropy_kcal": 5.6, "env_correction_kcal": 0.0198, "ph": 7.4}}
+```
+
+Обидві сполуки мають ідентичний `core_kcal` (однакові mw/logP/Lipinski) — уся різниця прозоро пояснюється `entropy_kcal`: RIGID (1 обертовий зв'язок) втрачає лише 0.7 ккал/моль, FLEX (8 зв'язків) — 5.6 ккал/моль (8×0.7). Для порівняння, старий `binding_model="legacy"` на тих самих сполуках дає -10.7446/-7.9171 — той самий якісний висновок (RIGID сильніший), але STARA формула капує штраф гнучкості на -30% незалежно від того, 6 чи 60 обертових зв'язків, тоді як `hamiltonian_v1` масштабується пропорційно й необмежено.
+
+### Таблиця інтерпретації
+
+| `entropy_kcal` (на обертовий зв'язок) | Зона | Значення |
+|---|---|---|
+| ≤ 2.1 (0-3 зв'язки) | 🟢 зелена | компактний скелет, мінімальна ентропійна ціна зв'язування |
+| 2.1–7.0 (4-10 зв'язків) | 🟡 жовта | помірна гнучкість, типово для drug-like сполук |
+| > 7.0 (>10 зв'язків) | 🔴 червона | висока конформаційна свобода — велика ентропійна ціна, кандидат на жорсткіший скелет |
+
+| `env_correction_kcal` | Значення |
+|---|---|
+| `0.0` | нейтральна сполука при даному pH, або поза межами детекції іонізованих груп |
+| `0.0–0.3` | часткова іонізація (Henderson-Hasselbalch), пропорційна до `ionized_fraction` |
+| `0.3` (насичення) | сполука практично повністю іонізована при цьому pH |
+
+### Troubleshooting
+
+- **Симптом:** `binding_model="hamiltonian_v1"` дає значно гірший (менш негативний) `binding_energy_kcal_mol`, ніж `"legacy"`, для сполуки з багатьма обертовими зв'язками.
+  - **Причина:** це очікувано й є основною метою фічі — `legacy` капує штраф гнучкості на -30% від загальної енергії незалежно від фактичної кількості зв'язків; `hamiltonian_v1` масштабується лінійно й необмежено (Andrews 1984).
+  - **Рішення:** не є помилкою; звірте `hamiltonian_breakdown.entropy_kcal` — для N обертових зв'язків очікується рівно `0.7*N`.
+- **Симптом:** хочу справжню електростатику/Ван-дер-Ваальс (H_inter) чи десольватацію (H_solv), не лише mw/logP-проксі.
+  - **Причина:** реальна фізика (`engines/quantum_hamiltonian_builder.py::_lennard_jones_interactions/_coulomb_interactions/_implicit_solvent_model`) вимагає повноатомних 3D-структур ОБОХ ліганда й рецептора — цього немає ніде в `/pharma/screen`'s дескрипторному пайплайні (`smiles`+`mw/logp/hbd/hba/rotb`, без координат, без структури рецептора).
+  - **Рішення:** свідомо поза межами цієї фічі — окрема майбутня ініціатива (3D-конформерний генератор ліганда + джерело структури рецептора), не швидке розширення існуючого ендпоінту.
+
+## §50 — CNS Penetration Predictor: реальна ML-модель BBB+P-gp у `/pharma/admet` (Сесія 242, 09.08.2026)
+
+**Для кого:** дослідники, яким `bbb_class` (CNS+/CNS-) у ADMET-профілі потрібен не як фіксоване правило пасивної дифузії, а як реальний, leak-audited ML-сигнал — з чесно розкритими межами, а не мовчазною впевненістю.
+
+**Що ви отримуєте:** коли у сполуки в `/pharma/admet` заданий реальний `smiles`, `bbb_class` тепер обчислюється двома RandomForest-моделями (BBB-проникність на B3DB + P-gp-субстрат на ChEMBL efflux-ratio даних), об'єднаними у `net_cns_score = P(BBB+) × (1-P(pgp_substrate))`. На реальних сполуках, перевірених на відсутність в обох тренувальних наборах ДО тесту (єдиний чесний тест на узагальнення, не пам'ять), це дало 4/6 (66.7%) — правильно на пасивній дифузії й P-gp-ефлюксі, систематично неправильно на LAT1-активному транспорті (задокументовано, не приховано).
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| `scikit-learn` | ≥1.4.0 (уже в `requirements.txt`/`requirements.docker.txt`) |
+| `rdkit` | ≥2024.3.1 (уже задекларовано) |
+| `joblib` | постачається зі scikit-learn, окремо не декларується |
+| Інтернет (лише для тренування) | `raw.githubusercontent.com` (B3DB) + `www.ebi.ac.uk` (ChEMBL API) |
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `scripts/train_cns_penetration_models.py` | Тренує обидві моделі з нуля, зберігає артефакти |
+| `core/cns_penetration_predictor.py` | `predict(smiles)` — лінива синглтон-загрузка моделей, graceful degradation якщо файлів немає |
+| `core/ml_models/bbb_classifier.joblib` | Навчена BBB-модель (9.99 МБ, стиснуто `joblib compress=3`) |
+| `core/ml_models/pgp_substrate_classifier.joblib` | Навчена P-gp-модель (3.21 МБ) |
+| `core/ml_models/cns_penetration_metadata.json` | Held-out accuracy/AUC + `known_limitations` — те саме, що потрапляє в API-відповідь |
+| `api/routes/pharma.py` (`predict_admet`) | Підключення: ML коли `smiles` реальний і парситься RDKit, інакше — стара евристика Pajouhesh-Lenz |
+| `tests/unit/test_cns_penetration_predictor.py` | 8 тестів — включно з навмисним відтворенням відомого LAT1-промаху (Methyldopa) |
+| `docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md` §10-18 | Повна методологія й обґрунтування кожного рішення (leak-аудит, вибір порогу ER>2, чому Gefitinib/Indinavir — чисті докази) |
+
+### Швидкий старт
+
+```bash
+# Одноразове тренування (~90 сек: B3DB завантаження ~1с, ChEMBL-пагінація ~1хв, тренування ~15с):
+docker cp scripts/train_cns_penetration_models.py absolute-api:/app/scripts/train_cns_penetration_models.py
+docker exec absolute-api python /app/scripts/train_cns_penetration_models.py
+docker cp absolute-api:/app/core/ml_models/. core/ml_models/
+
+# Виклик (кофеїн — головний приклад, де стара евристика помиляється):
+curl -X POST http://localhost:8000/api/v1/pharma/admet \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"compounds":[{"id":"caffeine","smiles":"CN1C=NC2=C1C(=O)N(C(=O)N2C)C","molecular_weight":194.19,"logp":-1.03,"hbd":0,"hba":3,"rotatable_bonds":0}]}'
+```
+
+**Реальний вихід тренування:**
+```
+[17:47:00] BBB: held-out accuracy=0.8917, ROC-AUC=0.9593 (n_test=1561)
+[17:48:16] P-gp substrate: held-out accuracy=0.7383, ROC-AUC=0.8111 (n_test=256)
+```
+
+**Реальний вихід запиту** (кофеїн, живо перевірено в продакшн-контейнері):
+```json
+{"bbb_class": "CNS+", "bbb_class_source": "ml", "p_bbb_plus": 0.9267, "p_pgp_substrate": 0.14}
+```
+
+### Емпірична таблиця продуктивності
+
+| Задача | Час | Апаратура |
+|--------|-----|-----------|
+| Тренування (обидві моделі, повний конвеєр) | ~90 с | 2-ядерний контейнерний ліміт, CPU |
+| Одне передбачення (inference) | <5 мс після прогріву моделі | той самий контейнер |
+
+### Таблиця інтерпретації
+
+| Механізм CNS-проникнення | Надійність моделі |
+|---|---|
+| Пасивна дифузія (BBB-модель) | 🟢 висока — held-out AUC=0.959, кофеїн (класичний false negative старого правила) тепер правильний |
+| P-gp-опосередкований ефлюкс | 🟡 помірна — held-out AUC=0.811, 2 незалежні чисті підтвердження на реальних сполуках (Gefitinib, Indinavir) |
+| LAT1-опосередкований активний транспорт | 🔴 не моделюється — жодна з двох моделей не має сигналу; композитна формула лише занижує вже низьку базову ймовірність, ніколи не піднімає її |
+
+### Troubleshooting
+
+- **Симптом:** `bbb_class_source` завжди `"rule"`, ніколи `"ml"`.
+  - **Причина:** або `smiles` не переданий у запиті, або `core/ml_models/*.joblib` відсутні (свіжий чекаут без тренування).
+  - **Рішення:** передайте реальний `smiles`; за відсутності файлів — `python scripts/train_cns_penetration_models.py` (чи еквівалент через `docker exec`, вище).
+- **Симптом:** передбачення для сполуки з активним транспортом (напр. Metildopa, Baclofen, Levodopa) виглядає невірним.
+  - **Причина:** це не баг — задокументована, відтворена межа (LAT1-сліпота), а не випадкова похибка.
+  - **Рішення:** не покладайтесь на `bbb_class` для сполук з відомим активним-вхідним транспортом; `methodology_notes` у відповіді API прямо про це попереджає.
+
+## Pharma Screening Assistant — BYOK Agent Shell (`agent_shells/`)
+
+Для кого: дослідники/лабораторії, які хочуть LLM-копілота для віртуального
+скринінгу сполук та ADMET-профілювання зі своїм власним LLM-ключем (Claude,
+GPT, Gemini, Qwen, Kimi), без розкриття жодного пропрієтарного алгоритму
+A.B.S.O.L.U.T.E. — ключ ніколи не залишає машини клієнта, оболонка не
+імпортує `core`/`api`/`holomisha`, лише публічний REST API.
+
+Що ви отримуєте: розмовний інтерфейс над двома публічними ендпоінтами
+(`screen_compounds`, `predict_admet`) з доменним словником (QSAR/ADMET,
+цитування Lipinski/Veber/Cheng-Prusoff/Redfern/Gleeson) вбудованим у
+системний промпт — LLM спирається на реальний довідник платформи, а не
+вгадує термінологію.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Python | 3.11+ |
+| LLM SDK (за обраним провайдером) | `anthropic>=0.40` / `openai>=1.50` / `google-generativeai>=0.8` |
+| Мережа | HTTPS до вашого LLM-провайдера + до `api.realityforge.io` (публічний API, опційно з sandbox без ключа) |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `agent_shells/pharma_screening_assistant/shell/agent.py` | Сесія + tool-use цикл (provider-agnostic, до 5 ітерацій) |
+| `shell/llm_providers/{anthropic,openai_compatible,gemini}_provider.py` + `factory.py` | Адаптери провайдерів; `openai_compatible_provider.py` одним класом покриває OpenAI/Qwen(DashScope)/Kimi(Moonshot) |
+| `shell/context/{system_prompts.py,domain_knowledge.md}` | Спеціалізація: mode×level системні промпти + QSAR/ADMET словник |
+| `shell/tools/{http_transport,pharma_screen_tool,admet_tool}.py` | HTTP-обгортки над публічним `/api/v1/pharma/{screen-smiles,admet-smiles}` |
+| `shell/cli.py` | REPL-запуск (`pharma-assistant`) |
+| `tests/test_no_core_imports.py` | Grep-guard: гарантує відсутність `import core`/`import api`/`import holomisha` у всьому `shell/` |
+
+### Покроковий швидкий старт
+
+```bash
+cd agent_shells/pharma_screening_assistant
+pip install -e ".[anthropic]"          # або [openai], [gemini], [all]
+
+export ANTHROPIC_API_KEY="sk-ant-..."  # ВАШ власний ключ — залишається на вашій машині
+pharma-assistant --provider anthropic --mode semi_auto --level professional
+```
+
+Очікуваний консольний вивід:
+```
+Pharma Screening Assistant ready (anthropic, mode=semi_auto). Ctrl-C to exit.
+
+> Screen these 3 EGFR candidates: CCO, c1ccccc1, CC(=O)Oc1ccccc1C(=O)O
+[assistant calls screen_compounds tool, returns ranked hits with IC50/QED/PAINS]
+```
+
+### Реальний приклад вхідних даних
+
+```json
+{"compounds": ["CC(=O)Oc1ccccc1C(=O)O", "CCO"], "target_protein": "EGFR", "top_hits": 10}
+```
+
+### Реальний приклад вихідних даних
+
+```json
+{"hits": [{"smiles": "CC(=O)Oc1ccccc1C(=O)O", "binding_energy": -8.42,
+           "IC50_nM": 142.7, "pIC50": 6.85, "drug_potency_class": "POTENT",
+           "QED": 0.68, "pains_alert": "NONE"}]}
+```
+
+### Емпірична таблиця продуктивності
+
+| N сполук | Час (мережевий round-trip) | Апаратура |
+|---|---|---|
+| 10 | ~200-400ms | Один HTTP-виклик, публічний sandbox ендпоінт |
+| 1 000 | ~1-2s | Той самий ендпоінт; серверна O(1)-обробка домінує над мережею, не клієнтське залізо |
+
+(Оболонка — лише HTTP-клієнт, власного обчислювального шляху не має;
+продуктивність самого AQOE-обчислення — `docs/ARCHITECTURE.md`.)
+
+### Таблиця інтерпретації
+
+| Стан | Зона | Що робити |
+|---|---|---|
+| `pains_alert == "NONE"`, `drug_potency_class` ∈ {POTENT, VERY_POTENT, ULTRA_POTENT} | 🟢 зелена | Кандидат на `predict_admet` |
+| `pains_alert != "NONE"` | 🔴 червона | Ймовірний хибний хіт (colloidal aggregator / reactive electrophile / redox cycler / chelator / promiscuous binder) — відхилити, якщо явно не досліджується сам PAINS-механізм |
+| `hERG_risk == "HIGH"` (з ADMET) | 🔴 червона | Кардіотоксичний ризик — потребує структурної модифікації перед прогресом |
+
+### Troubleshooting
+
+| Помилка | Причина | Рішення |
+|---|---|---|
+| `ValueError: No Anthropic API key found` | Не встановлено `ANTHROPIC_API_KEY` у своєму середовищі | `export ANTHROPIC_API_KEY=...` |
+| `RuntimeError: .../screen-smiles failed: HTTP 429` | Перевищено sandbox rate-limit (без ліцензійного ключа) | Додайте `--license-key`, або зменшіть частоту запитів |
+| `ModuleNotFoundError: No module named 'anthropic'` | Провайдер-SDK не встановлено | `pip install -e ".[anthropic]"` (або відповідний extras: `openai`, `gemini`, `all`) |
+| Тест `test_no_core_imports.py` падає після власних правок | Новий файл під `shell/` імпортує `core`/`api`/`holomisha` | Прибрати імпорт — оболонка НІКОЛИ не звертається до цих модулів напряму, лише через публічний REST |
+
+## Lab Assistant — BYOK у веб-кабінеті (`medicine-portal/assistant`)
+
+Для кого: клієнти medicine-portal, які хочуть використовувати вбудований Lab Assistant (`/assistant`) зі своїм власним LLM-ключем (Claude/GPT/Gemini/Qwen/Kimi) замість безкоштовного rule-based режиму — без необхідності встановлювати щось локально.
+
+Що ви отримуєте: той самий чат-агент, що вже є в кабінеті (`GET/POST /lab/session/*`), тепер зі справжнім LLM-міркуванням на вашому власному ключі, доступом до вашої особистої бібліотеки сполук (`compound_library`) через tool `list_my_compounds`, і етичними рамками (медична безпека, конфіденційність, недискримінація), вбудованими в кожну відповідь.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Обліковий запис | Будь-який зареєстрований акаунт medicine-portal (JWT-автентифікація вже вимагається на `/lab/*`) |
+| Ключ провайдера | Власний ключ Anthropic/OpenAI/Google/DashScope(Qwen)/Moonshot(Kimi) |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `api/db/models.py::ClientLLMCredential` | Таблиця `client_llm_credentials` — зберігає AES-256-GCM шифротекст ключа |
+| `api/utils/credential_vault.py` | Шифрування/розшифрування (`CREDENTIAL_ENCRYPTION_KEY`, 32 байти) |
+| `api/utils/llm_providers.py` | Провайдер-адаптери (Anthropic/Gemini/OpenAI-сумісний) |
+| `api/routes/lab_assistant.py` | `POST/GET/DELETE /lab/credentials` |
+| `medicine-portal/app/(dashboard)/assistant/page.tsx` | Вкладка "API Key" (UI для збереження/видалення ключа) |
+
+### Покроковий швидкий старт
+
+1. Увійдіть у medicine-portal → відкрийте `/assistant` → вкладка "API Key".
+2. Оберіть провайдера, вставте власний ключ, натисніть "Зберегти ключ".
+3. Перейдіть на вкладку "Chat Session" — індикатор має показати "Працює на вашому власному API-ключі".
+
+Очікуваний результат `POST /api/v1/lab/credentials`:
+```json
+{"provider": "anthropic", "key_last4": "9999", "model_override": null, "saved": true}
+```
+
+### Реальний приклад вхідних даних
+
+```json
+{"provider": "anthropic", "api_key": "sk-ant-..."}
+```
+
+### Реальний приклад вихідних даних (`GET /lab/credentials`)
+
+```json
+{"credentials": [{"provider": "anthropic", "key_last4": "9999", "model_override": null, "is_active": true, "updated_at": "2026-08-07T18:31:46Z"}]}
+```
+
+### Таблиця інтерпретації
+
+| Стан | Зона | Що це означає |
+|---|---|---|
+| `credentials: []` | 🟡 жовта | Ключ не налаштовано — асистент працює у безкоштовному rule-based режимі (без LLM) |
+| Ключ збережено, `is_active: true` | 🟢 зелена | Агент використовує ваш ключ для реального LLM-міркування над AQOE-tools |
+| `POST /lab/credentials` → 422 | 🔴 червона | Невідомий `provider` — підтримуються лише `anthropic`/`gemini`/`openai`/`qwen`/`kimi` |
+
+### Troubleshooting
+
+| Помилка | Причина | Рішення |
+|---|---|---|
+| `{"detail": "Internal server error"}` на `POST /lab/credentials` | На сервері відсутня залежність `cryptography` (реальний баг, знайдений і виправлений сесією 231) | Переконайтесь, що образ зібрано з оновленим `requirements.txt`/`requirements.docker.txt` |
+| Ключ збережено, але агент все одно відповідає rule-based фразами | Провайдер-SDK (`anthropic`/`openai`/`google-generativeai`) не встановлено в образі API, або сам виклик до провайдера впав (перевірте логи `absolute-api` — фолбек тихо ковтає помилку) | `docker logs absolute-api` → шукати "BYOK LLM provider error" |
+| `list_my_compounds` повертає порожній список | У вашій `compound_library` ще немає завантажених сполук | Завантажте бібліотеку через `/library` перед використанням tool в чаті |

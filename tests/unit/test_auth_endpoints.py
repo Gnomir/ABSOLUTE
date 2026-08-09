@@ -20,6 +20,7 @@ import json
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from pydantic import ValidationError
+from fastapi import BackgroundTasks
 
 
 # ── Pydantic Model Validation ─────────────────────────────────────────────────
@@ -150,6 +151,85 @@ class TestChangePasswordRequestModel:
         with pytest.raises(ValidationError):
             ChangePasswordRequest(current_password="old",
                                   new_password="NoSpecialChar1")
+
+
+class TestChangePasswordEndpoint:
+    """
+    2026-08-04: this endpoint had ZERO endpoint-level test coverage before
+    this class -- only the request model above was tested. Live testing
+    against a real Docker+Postgres stack found `UPDATE users SET pw_hash =
+    :h WHERE user_id = :u` referenced two columns that don't exist on the
+    real `users` table (real columns: `password_hash`, `email`) -- every
+    real call raised, caught by a bare except and reported as a generic 500.
+    """
+
+    @pytest.mark.asyncio
+    async def test_wrong_current_password_raises_400(self):
+        from api.routes.auth import change_password, ChangePasswordRequest
+        from fastapi import HTTPException
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_auth = MagicMock()
+        mock_auth._get_user_hash.return_value = "some_hash"
+        mock_auth.verify_password.return_value = False
+
+        body = ChangePasswordRequest(current_password="WrongOld1!", new_password="NewStrongPass1!")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.routes.auth._get_auth", return_value=mock_auth):
+                with pytest.raises(HTTPException) as exc:
+                    await change_password(body=body, request=mock_request)
+
+        assert exc.value.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_success_persists_with_correct_columns(self):
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from api.routes.auth import change_password, ChangePasswordRequest
+
+        mock_request = MagicMock()
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_auth = MagicMock()
+        mock_auth._get_user_hash.return_value = "old_hash"
+        mock_auth.verify_password.return_value = True
+        mock_auth.hash_password.return_value = "new_hash"
+        mock_auth._users = {}
+        mock_auth._users_lock = MagicMock()
+        mock_auth._users_lock.__enter__ = MagicMock(return_value=None)
+        mock_auth._users_lock.__exit__ = MagicMock(return_value=False)
+
+        body = ChangePasswordRequest(current_password="OldPass1!", new_password="NewStrongPass1!")
+
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock()
+        mock_session.commit = AsyncMock()
+        mock_session_ctx = MagicMock()
+        mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session_ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.routes.auth._get_auth", return_value=mock_auth):
+                with patch("api.db.database.AsyncSessionLocal",
+                           return_value=mock_session_ctx):
+                    result = await change_password(body=body, request=mock_request)
+
+        assert "successfully" in result["message"].lower()
+        mock_session.commit.assert_called_once()
+
+        sql_text = str(mock_session.execute.call_args.args[0])
+        assert "pw_hash" not in sql_text
+        assert "password_hash" in sql_text
+        assert "WHERE user_id" not in sql_text
+        assert "WHERE email" in sql_text
 
 
 # ── Rate Limit Helper ─────────────────────────────────────────────────────────
@@ -562,12 +642,56 @@ class TestRegisterEndpoint:
         )
 
         with patch("api.routes.auth._get_auth", return_value=mock_auth):
-            result = await register(body=body, request=mock_request)
+            result = await register(body=body, request=mock_request, background_tasks=BackgroundTasks())
 
         assert result.user_id == "newuser@example.com"
         assert result.requires_verification is True
         mock_auth.register_user.assert_called_once_with(
             "newuser@example.com", "StrongPass1!", role="user"
+        )
+
+    @pytest.mark.asyncio
+    async def test_register_success_sends_welcome_email(self):
+        """2026-08-09: send_welcome existed but was never wired to registration.
+
+        Also regression coverage for the fix itself: the first version wired
+        it via bare asyncio.create_task(...) with no held reference — the
+        event loop only weakly tracks such tasks, so they can be (and,
+        confirmed live, were) garbage-collected before ever running. This
+        test executes the real BackgroundTasks queue (not just asserting
+        add_task was called) so a regression back to asyncio.create_task
+        would still show the email as "sent" here even though it silently
+        never fires in production — the queue actually running is the point.
+        """
+        from api.routes.auth import register, RegisterRequest
+
+        mock_request = MagicMock()
+        mock_request.client.host = "127.0.0.1"
+
+        mock_auth = MagicMock()
+        mock_auth._get_user_hash.return_value = None
+        mock_auth.register_user = MagicMock()
+
+        body = RegisterRequest(
+            email="welcome-check@example.com",
+            password="StrongPass1!",
+            phone="+380991234567",
+        )
+
+        mock_email_service = MagicMock()
+        mock_email_service.send_welcome = AsyncMock(return_value=True)
+
+        background_tasks = BackgroundTasks()
+        with patch("api.routes.auth._get_auth", return_value=mock_auth), \
+             patch("utils.email_service.email_service", mock_email_service):
+            await register(body=body, request=mock_request, background_tasks=background_tasks)
+            # Endpoint returns before background tasks run (matches real ASGI
+            # behavior) — run the queue explicitly, like Starlette does after
+            # sending the response.
+            await background_tasks()
+
+        mock_email_service.send_welcome.assert_called_once_with(
+            to_email="welcome-check@example.com", user_name="welcome-check"
         )
 
     @pytest.mark.asyncio
@@ -589,7 +713,7 @@ class TestRegisterEndpoint:
 
         with patch("api.routes.auth._get_auth", return_value=mock_auth):
             with pytest.raises(HTTPException) as exc:
-                await register(body=body, request=mock_request)
+                await register(body=body, request=mock_request, background_tasks=BackgroundTasks())
         assert exc.value.status_code == 400
         assert "already exists" in exc.value.detail
 
@@ -611,7 +735,7 @@ class TestRegisterEndpoint:
         )
 
         with pytest.raises(HTTPException) as exc:
-            await register(body=body, request=mock_request)
+            await register(body=body, request=mock_request, background_tasks=BackgroundTasks())
         assert exc.value.status_code == 429
 
 
@@ -1545,3 +1669,69 @@ class TestDeleteAccountEndpoint:
         # Verify both DB operations were dispatched
         assert mock_session.execute.call_count == 2  # UPDATE licenses + DELETE user
         mock_session.commit.assert_called_once()
+
+        # 2026-08-04 regression test: this endpoint previously referenced
+        # `licenses.customer_email` and `users.user_id`, neither of which
+        # exists on the real Postgres schema (confirmed live: real columns
+        # are `licenses.user_id` and `users.email`) -- every real call raised
+        # AFTER already revoking the JWT and clearing the OTP, so the account
+        # was never actually erased. A plain execute-count check like the one
+        # above would stay green even with the wrong column names (the mock
+        # accepts any SQL text) -- assert on the real SQL sent instead.
+        sql_texts = [str(call.args[0]) for call in mock_session.execute.call_args_list]
+        licenses_sql = next(s for s in sql_texts if "licenses" in s)
+        users_sql = next(s for s in sql_texts if "FROM users" in s or "users " in s)
+        assert "customer_email" not in licenses_sql
+        assert "user_id" in licenses_sql
+        assert "user_id" not in users_sql
+        assert "email" in users_sql
+
+    @pytest.mark.asyncio
+    async def test_db_failure_does_not_revoke_token_or_clear_otp(self):
+        """2026-08-04 regression test: with the old ordering, the JWT was
+        revoked and the OTP cleared BEFORE the (always-failing) DB call --
+        a user hitting a real DB error was logged out and had their OTP
+        state destroyed while their account row was still live. The fix
+        moves DB erasure first; on failure, neither side effect should fire.
+        """
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from api.routes.auth import delete_account, DeleteAccountRequest
+        from fastapi import HTTPException
+
+        mock_request = MagicMock()
+        mock_request.headers.get = MagicMock(return_value="Bearer faketoken")
+
+        async def fake_get_current_user(req):
+            return {"user_id": "user@test.com"}
+
+        mock_auth = MagicMock()
+        mock_auth._get_user_hash.return_value = "hash"
+        mock_auth.verify_password.return_value = True
+        mock_auth._users = {}
+        mock_auth._users_lock = MagicMock()
+        mock_auth._users_lock.__enter__ = MagicMock(return_value=None)
+        mock_auth._users_lock.__exit__ = MagicMock(return_value=False)
+        mock_auth.revoke_token = MagicMock()
+
+        body = DeleteAccountRequest(password="CorrectPassword1!")
+
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(side_effect=RuntimeError("simulated DB failure"))
+        mock_session_ctx = MagicMock()
+        mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session_ctx.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.routes.auth._get_auth", return_value=mock_auth):
+                mock_cache = MagicMock()
+                mock_cache.delete = MagicMock()
+                with patch("core.redis_cache.get_cache", return_value=mock_cache):
+                    with patch("api.db.database.AsyncSessionLocal",
+                               return_value=mock_session_ctx):
+                        with pytest.raises(HTTPException) as exc:
+                            await delete_account(body=body, request=mock_request)
+
+        assert exc.value.status_code == 500
+        mock_auth.revoke_token.assert_not_called()
+        mock_cache.delete.assert_not_called()

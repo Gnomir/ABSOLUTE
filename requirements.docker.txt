@@ -27,10 +27,16 @@ bcrypt>=4.2.0
 passlib[bcrypt]>=1.7.4
 pyotp>=2.9.0
 qrcode[pil]>=7.4.2
+cryptography>=42.0.0
 
 # Cache & Async
 redis>=5.2.0
 websockets>=14.0
+
+# In-process scheduled jobs (api/utils/notification_scheduler.py — low-balance
+# / subscription-expiry email alerts). Redis-locked so multi-worker gunicorn
+# doesn't fire the same job from every worker.
+apscheduler>=3.10.0,<4.0.0
 
 # Billing
 stripe>=11.0.0

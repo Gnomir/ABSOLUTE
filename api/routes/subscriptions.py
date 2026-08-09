@@ -8,7 +8,6 @@ Date: 18 квітня 2026
 Status: PRODUCTION READY
 """
 
-import asyncio
 import os
 import hashlib
 import logging
@@ -21,7 +20,7 @@ from pathlib import Path
 from typing import Optional, List
 
 import stripe
-from fastapi import APIRouter, Request, HTTPException, Header
+from fastapi import APIRouter, BackgroundTasks, Request, HTTPException, Header
 from pydantic import BaseModel, Field, field_validator
 
 from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
@@ -829,6 +828,7 @@ async def get_invoices(request: Request):
 )
 async def stripe_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     stripe_signature: str = Header(None, alias="stripe-signature"),
 ):
     """
@@ -930,17 +930,21 @@ async def stripe_webhook(
                     paid_at=datetime.now(timezone.utc).isoformat(),
                     invoice_url=invoice.get("hosted_invoice_url") or "",
                 )
-                try:
-                    from utils.email_service import email_service
-                    asyncio.create_task(email_service.send_invoice(
-                        to_email=sub["user_id"],
-                        invoice_id=invoice.id,
-                        amount_cents=invoice.get("amount_paid", 0),
-                        pdf_url=invoice.get("invoice_pdf"),
-                        currency=invoice.get("currency", "usd"),
-                    ))
-                except Exception:
-                    pass
+                # 2026-08-09: was asyncio.create_task(...) with no held
+                # reference — the event loop only weakly tracks such tasks,
+                # and they can be garbage-collected before ever running
+                # (confirmed live for the same pattern in api/routes/auth.py).
+                # BackgroundTasks holds a real reference and runs after the
+                # response is sent.
+                from utils.email_service import email_service
+                background_tasks.add_task(
+                    email_service.send_invoice,
+                    to_email=sub["user_id"],
+                    invoice_id=invoice.id,
+                    amount_cents=invoice.get("amount_paid", 0),
+                    pdf_url=invoice.get("invoice_pdf"),
+                    currency=invoice.get("currency", "usd"),
+                )
             logger.info(f"Payment succeeded for invoice {invoice.id}")
 
         elif event_type == "invoice.payment_failed":
@@ -953,16 +957,15 @@ async def stripe_webhook(
                     subscription_id=sub["id"],
                     status="past_due",
                 )
-                try:
-                    from utils.email_service import email_service
-                    asyncio.create_task(email_service.send_payment_failed(
-                        to_email=sub["user_id"],
-                        invoice_id=invoice.id,
-                        amount_cents=invoice.get("amount_due", 0),
-                        currency=invoice.get("currency", "usd"),
-                    ))
-                except Exception:
-                    pass
+                # See send_invoice above — same BackgroundTasks fix.
+                from utils.email_service import email_service
+                background_tasks.add_task(
+                    email_service.send_payment_failed,
+                    to_email=sub["user_id"],
+                    invoice_id=invoice.id,
+                    amount_cents=invoice.get("amount_due", 0),
+                    currency=invoice.get("currency", "usd"),
+                )
             logger.warning(
                 f"Payment failed for invoice {invoice.id}, "
                 f"subscription {subscription_id}"
@@ -1128,6 +1131,7 @@ class AdminGrantSubscriptionRequest(BaseModel):
 async def admin_grant_subscription(
     body: AdminGrantSubscriptionRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
 ):
     """
     Grant a subscription directly from the admin panel without Stripe.
@@ -1177,18 +1181,17 @@ async def admin_grant_subscription(
         f"to {body.user_id} for {body.duration_days} days"
     )
 
-    # Send confirmation email (non-blocking)
-    try:
-
-        from utils.email_service import email_service
-        asyncio.create_task(email_service.send_subscription_confirmed(
-            to_email=body.user_id,
-            plan=body.plan,
-            amount_cents=0,
-            valid_until=period_end.strftime("%Y-%m-%d"),
-        ))
-    except Exception:
-        pass
+    # Send confirmation email (non-blocking). See send_invoice above — same
+    # BackgroundTasks fix (bare asyncio.create_task's task was silently
+    # garbage-collected before running; confirmed live).
+    from utils.email_service import email_service
+    background_tasks.add_task(
+        email_service.send_subscription_confirmed,
+        to_email=body.user_id,
+        plan=body.plan,
+        amount_cents=0,
+        valid_until=period_end.strftime("%Y-%m-%d"),
+    )
 
     return {
         "message": "Subscription granted successfully",

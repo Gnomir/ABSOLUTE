@@ -71,6 +71,7 @@ from api.routes import genomics_pipeline as genomics_pipeline_routes
 from api.routes import lab_assistant as lab_routes
 from api.routes import organizations as organizations_routes
 from api.routes import engine_settings as engine_settings_routes
+from api.routes import preferences as preferences_routes
 from api.routes import industrial_dashboard as industrial_routes
 from api.routes import dashboard_stats as dashboard_routes
 from api.routes import developer as developer_routes
@@ -189,12 +190,31 @@ async def lifespan(app: FastAPI):
         except Exception as _e:
             print(f"⚠️  Parameter schema seed failed (non-fatal): {_e}")
 
+    # Scheduled notifications (low-balance / subscription-expiry emails).
+    # Guarded like _engine_shared.py's WASM pre-warm: create_app() is called
+    # by hundreds of tests via TestClient — without this guard, every one of
+    # them would spin up a real background scheduler with an immediate first
+    # run (next_run_time=now) against the real DB.
+    if os.environ.get("TEST_MODE", "").lower() != "true":
+        try:
+            from api.utils.notification_scheduler import start_scheduler
+            start_scheduler()
+        except Exception as _e:
+            print(f"⚠️  Notification scheduler failed to start (non-fatal): {_e}")
+
     yield
 
     # Shutdown: Cleanup
     print("\n" + "="*60)
     print("🛑 A.B.S.O.L.U.T.E. API Gateway Shutting down...")
     print("="*60)
+
+    if os.environ.get("TEST_MODE", "").lower() != "true":
+        try:
+            from api.utils.notification_scheduler import shutdown_scheduler
+            shutdown_scheduler()
+        except Exception:
+            pass
 
     # Get final KERNEL stats
     if kernel_processor:
@@ -549,6 +569,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         engine_settings_routes.router, prefix="/api/v1", tags=["engine_settings"]
+    )
+    app.include_router(
+        preferences_routes.router, prefix="/api/v1", tags=["preferences"]
     )
     app.include_router(
         industrial_routes.router, prefix="/api/v1", tags=["industrial_dashboard"]

@@ -1,0 +1,29 @@
+{
+  "trained_at": "2026-08-09T17:48:17.720084+00:00",
+  "methodology_source": "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md (sections 10-18)",
+  "bbb_model": {
+    "accuracy": 0.8917,
+    "roc_auc": 0.9593,
+    "n_train": 6242,
+    "n_test": 1561,
+    "n_total": 7803,
+    "dataset": "B3DB (theochem/B3DB, Scientific Data 2021)",
+    "features": "Morgan fingerprint (r=2, 2048 bit) + 8 RDKit descriptors (MW, LogP, HBD, HBA, TPSA, RotBonds, RingCount, AromaticRings)",
+    "algorithm": "RandomForestClassifier(n_estimators=300, class_weight=balanced)"
+  },
+  "pgp_model": {
+    "accuracy": 0.7383,
+    "roc_auc": 0.8111,
+    "n_train": 1021,
+    "n_test": 256,
+    "n_total": 1277,
+    "dataset": "ChEMBL bidirectional efflux-ratio assays, 5 ABCB1-family targets (human/rat/mouse ABCB1 + MDCK-MDR1)",
+    "features": "Morgan fingerprint (r=2, 2048 bit)",
+    "algorithm": "RandomForestClassifier(n_estimators=300, class_weight=balanced)",
+    "label_threshold": "ER > 2 (FDA/ITC transporter-substrate convention)"
+  },
+  "known_limitations": [
+    "LAT1-mediated active influx transport is a systematic, confirmed blind spot for the composite score (0/2 on leak-free real compounds: Methyldopa, Fluorodopa \u2014 see report section 18.3-18.4). Neither model has any training signal for this third CNS-penetration mechanism, distinct from both passive diffusion (BBB model) and P-gp efflux (P-gp model). Composite net_score = P(BBB+) * (1 - P(pgp_substrate)) can only ever multiply an already-low base permeability down for these compounds, never raise it to reflect active transport.",
+    "Held-out accuracy/ROC-AUC above are computed on a stratified 20% split of each model's own training distribution, not on independent real compounds. The leak-free empirical validation (compounds verified absent from both training sets before testing) scored 4/6 (66.7%): 3/3 hydrophilic/polar, 1/1 P-gp substrate, 0/2 LAT1 \u2014 see report section 17-18 for the exact compounds and reasoning."
+  ]
+}

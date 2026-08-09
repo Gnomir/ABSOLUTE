@@ -29,6 +29,23 @@ services:
       - LICENSE_SERVER_URL=http://license-server:8001
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - CSRF_SECRET_KEY=${CSRF_SECRET_KEY}
+      # 2026-08-04 (Docker/DB infra audit): was missing here entirely, even
+      # though ABSOLUTE_ENV=production above puts config/validate_env.py into
+      # strict mode, which requires this var and RAISES on startup if it's
+      # unset -- a deploy with LICENSE_SECRET_KEY correctly set in .env would
+      # still crash-loop, because docker-compose never forwards it into the
+      # container without this line. Confirmed live: api/routes/aqpu.py and
+      # api/utils/cache_security.py both fall back to an insecure literal
+      # ("dev-key" / empty string) if this is ever unset at runtime.
+      - LICENSE_SECRET_KEY=${LICENSE_SECRET_KEY}
+      # 2026-08-07 (BYOK client agent, session 231): same class of bug as
+      # LICENSE_SECRET_KEY above -- config/validate_env.py's REQUIRED_VARS
+      # now includes this, and it RAISES on startup in strict (production)
+      # mode if unset. Without this line, a correctly-configured .env still
+      # crash-loops because docker-compose never forwards it into the
+      # container. api/utils/credential_vault.py has no insecure fallback --
+      # it raises rather than using a default key.
+      - CREDENTIAL_ENCRYPTION_KEY=${CREDENTIAL_ENCRYPTION_KEY}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}
@@ -288,6 +305,48 @@ services:
       - monitoring
 
   # ============================================
+  # Next.js Frontend (medicine-portal — public client portal)
+  # 2026-08-09: this service never existed in prod compose at all, even
+  # though nginx/nginx.conf's `web_frontend` upstream (server web:3000)
+  # was already written to expect it — every request to `/` in a real
+  # prod deploy would 502, since nginx had nothing to proxy to.
+  # ============================================
+  web:
+    build:
+      context: ./medicine-portal
+      dockerfile: Dockerfile
+    container_name: absolute-web
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://your-domain.com}
+      - API_INTERNAL_URL=http://api-gateway:8000
+      - NODE_ENV=production
+    # No published ports — reached only via the nginx `web` profile above
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+    networks:
+      - absolute-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ============================================
   # holomisha Ψ Service (INT-05)
   # O(√N) formal verification — internal only
   # ============================================
@@ -341,6 +400,7 @@ services:
       - nginx-logs:/var/log/nginx
     depends_on:
       - api-gateway
+      - web
     restart: unless-stopped
     networks:
       - absolute-network

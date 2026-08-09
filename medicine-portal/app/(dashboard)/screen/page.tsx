@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Download, FlaskConical, Loader2, Shield, Sparkles, Target, X,
+  Coins, Crosshair, Download, Droplets, FlaskConical, Loader2, Shield, Sparkles, Target, Upload, X,
 } from 'lucide-react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
 
 // ─── Types (matching api/routes/pharma.py response shapes exactly) ───────────
 
@@ -86,6 +86,124 @@ interface AdmetResult {
   improvement_suggestions: string[];
 }
 
+// Off-target selectivity comparison (POST /pharma/screen/selectivity-smiles)
+interface SelectivityPerTarget {
+  binding_energy_kcal_mol: number;
+  ic50_nm: number;
+  pic50: number;
+  is_hit: boolean;
+}
+
+interface SelectivityResultRow {
+  id: string;
+  smiles: string;
+  per_target: Record<string, SelectivityPerTarget>;
+  most_selective_for: string;
+  selectivity_index: number;
+  selectivity_class: 'highly_selective' | 'selective' | 'non_selective';
+}
+
+interface SelectivityResponse {
+  status: string;
+  quantum_engine: string;
+  targets: string[];
+  compounds_screened: number;
+  results: SelectivityResultRow[];
+  computation_time_ms: number;
+}
+
+// Physicochemistry / ADME profiling (POST /pharma/physicochemistry-smiles)
+interface PhysChemResultRow {
+  id: string;
+  smiles: string;
+  pka_acid: number | null;
+  pka_base: number | null;
+  ionization_type: string;
+  pka_confidence: number;
+  ph_target: number;
+  fraction_ionized_pct: number;
+  ionization_state: string;
+  logs_mol_l: number;
+  solubility_mol_l: number;
+  solubility_mg_ml: number;
+  solubility_class: string;
+  bcs_solubility_flag: string;
+  bcs_class: string;
+  lipinski_violations: string[];
+  lipinski_pass: boolean;
+  formulation_recommendation: string[];
+}
+
+interface PhysChemResponse {
+  status: string;
+  quantum_engine: string;
+  compounds_analyzed: number;
+  qubits_used: number;
+  ph_target: number;
+  results: PhysChemResultRow[];
+  computation_time_ms: number;
+}
+
+// SDF upload (multipart) — JSON-mode response shape
+interface SdfJsonResult {
+  molecules_processed: number;
+  elapsed_ms: number;
+  results: Array<Record<string, unknown>>;
+}
+
+// Cascade multi-stage screening — matches api/routes/pharma_cascade.py exactly
+interface CascadeStageResult {
+  stage_index: number;
+  stage_type: string;
+  min_score_threshold: number;
+  top_k_pct_target: number;
+  input_count: number;
+  passed_count: number;
+  rejected_count: number;
+  actual_retention_pct: number;
+  mean_score_of_input: number;
+  top_score: number;
+  rejection_reasons: Record<string, number>;
+  processing_ms: number;
+}
+
+interface CascadeCandidate {
+  rank: number;
+  compound_id: string;
+  cascade_score: number;
+  stage_scores: Record<string, number>;
+  mw: number | null;
+  logp: number | null;
+  hbd: number | null;
+  hba: number | null;
+  rot_bonds: number | null;
+  tpsa: number | null;
+}
+
+interface CascadeResponse {
+  cascade_id: string;
+  target: string;
+  total_input: number;
+  precognition_sample: number;
+  stage_results: CascadeStageResult[];
+  top_candidates: CascadeCandidate[];
+  cascade_efficiency: {
+    total_screened: number;
+    final_candidates: number;
+    final_pct_of_library: number;
+    reduction_factor: string;
+    stage_retention_chain: string;
+    precognition_savings_pct: number;
+    engine_used: string;
+    amplitude: number;
+  };
+  processing_ms: number;
+  eu_ai_act_cert: { certificate_id: string; risk_level: string; overall_score: number } | null;
+  integrity_hash: string;
+  data_source: string;
+  data_source_note: string;
+}
+
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
   border: '1px solid var(--border)',
@@ -104,12 +222,28 @@ const inputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
 };
 
+const primaryBtnStyle = (loading: boolean): React.CSSProperties => ({
+  padding: '0.65rem 1.5rem', background: 'var(--mint)', border: '1px solid var(--mint)',
+  color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
+  cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
+  display: 'flex', alignItems: 'center', gap: '0.4rem',
+});
+
 const RISK_COLOR: Record<string, string> = {
   HIGH: 'var(--red)', LOW: 'var(--mint)', MEDIUM: 'var(--amber)',
 };
 
 const VERDICT_COLOR: Record<string, string> = {
   PROMISING: 'var(--mint)', BORDERLINE: 'var(--amber)', POOR: 'var(--red)',
+};
+
+const SELECTIVITY_COLOR: Record<string, string> = {
+  highly_selective: 'var(--mint)', selective: 'var(--cyan)', non_selective: 'var(--text-dim)',
+};
+
+const SOLUBILITY_COLOR: Record<string, string> = {
+  HIGHLY_SOLUBLE: 'var(--mint)', SOLUBLE: 'var(--mint)', MODERATELY_SOLUBLE: 'var(--cyan)',
+  SLIGHTLY_SOLUBLE: 'var(--amber)', POORLY_SOLUBLE: 'var(--amber)', INSOLUBLE: 'var(--red)',
 };
 
 const DEFAULT_COMPOUNDS = `Ibuprofen
@@ -125,6 +259,18 @@ function ErrBox({ msg }: { msg: string }) {
       <span>{msg}</span>
     </div>
   );
+}
+
+function apiErrMsg(err: unknown, fallback: string): string {
+  return extractApiError(err, fallback);
+}
+
+async function resolveSmiles(names: string[]): Promise<{ resolved: Array<{ query: string; smiles: string }>; notFound: string[] }> {
+  const lookupResp = await apiClient.post('/pharma-chem/batch-lookup', { molecules: names, top_n: names.length });
+  const allResults: Array<{ query: string; smiles: string | null; found: boolean }> = lookupResp.data?.all_results ?? [];
+  const resolved = allResults.filter(r => r.found && r.smiles).map(r => ({ query: r.query, smiles: r.smiles as string }));
+  const notFound = allResults.filter(r => !r.found).map(r => r.query);
+  return { resolved, notFound };
 }
 
 function AdmetPanel({ admet }: { admet: AdmetResult }) {
@@ -245,8 +391,7 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
       const r = await apiClient.post('/pharma/admet-smiles', { smiles: hit.smiles, name: hit.id });
       setAdmet(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setAdmetError(e?.response?.data?.detail ?? e?.message ?? 'Не вдалося отримати ADMET');
+      setAdmetError(apiErrMsg(err, 'Не вдалося отримати ADMET'));
     } finally {
       setAdmetLoading(false);
     }
@@ -262,8 +407,7 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
       const r = await apiClient.post('/pharma/toxicity-predict', { smiles: hit.smiles });
       setTox(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setToxError(e?.response?.data?.detail ?? e?.message ?? 'Не вдалося отримати прогноз токсичності');
+      setToxError(apiErrMsg(err, 'Не вдалося отримати прогноз токсичності'));
     } finally {
       setToxLoading(false);
     }
@@ -339,12 +483,18 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ─── Tab 1: Screening (SMILES/name-based, single target) ─────────────────────
 
-export default function ScreenPage() {
+function ScreeningTab() {
   const [target, setTarget] = useState('ACE2');
   const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
-  const [threshold, setThreshold] = useState(-7.0);
+  // Kept as a raw string (not number) -- a controlled number input whose value is
+  // force-parsed through Number() on every keystroke snaps back to "0" the instant
+  // the user types a lone "-" (Chrome reports e.target.value="" for that invalid
+  // intermediate state), permanently losing the minus sign mid-type. Parse only at
+  // submit time in runScreen() instead. Found 2026-08-04 via live browser testing:
+  // triple-click-select + type "-3" silently produced threshold=+3, not -3.
+  const [threshold, setThreshold] = useState('-7');
   const [paretoSelect, setParetoSelect] = useState(false);
   const [detectAnomalies, setDetectAnomalies] = useState(false);
 
@@ -367,6 +517,12 @@ export default function ScreenPage() {
     const names = compoundsText.split('\n').map(s => s.trim()).filter(Boolean);
     if (names.length === 0) { setError('Введіть хоча б одну сполуку'); return; }
 
+    const parsedThreshold = Number(threshold);
+    if (threshold.trim() === '' || !Number.isFinite(parsedThreshold)) {
+      setError('Поріг зв\'язування має бути дійсним числом');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setResult(null);
@@ -374,10 +530,8 @@ export default function ScreenPage() {
     setBudgetResult(null);
     setBudgetError(null);
     try {
-      const lookupResp = await apiClient.post('/pharma-chem/batch-lookup', { molecules: names, top_n: names.length });
-      const allResults: Array<{ query: string; smiles: string | null; found: boolean }> = lookupResp.data?.all_results ?? [];
-      const resolved = allResults.filter(r => r.found && r.smiles);
-      setNotFound(allResults.filter(r => !r.found).map(r => r.query));
+      const { resolved, notFound: nf } = await resolveSmiles(names);
+      setNotFound(nf);
 
       if (resolved.length === 0) {
         setError('Жодну зі сполук не вдалося знайти в PubChem');
@@ -387,15 +541,14 @@ export default function ScreenPage() {
       const screenResp = await apiClient.post('/pharma/screen-smiles', {
         compounds: resolved.map(r => r.smiles),
         target_protein: target.trim() || 'unknown',
-        binding_threshold_kcal: threshold,
+        binding_threshold_kcal: parsedThreshold,
         apply_lipinski_filter: true,
         detect_anomalies: detectAnomalies,
         pareto_select: paretoSelect,
       });
       setResult(screenResp.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setError(e?.response?.data?.detail ?? e?.message ?? 'Скринінг не вдався');
+      setError(apiErrMsg(err, 'Скринінг не вдався'));
     } finally {
       setLoading(false);
     }
@@ -418,8 +571,7 @@ export default function ScreenPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setExportError(e?.response?.data?.detail ?? e?.message ?? 'Не вдалося експортувати');
+      setExportError(apiErrMsg(err, 'Не вдалося експортувати'));
     } finally {
       setExporting(false);
     }
@@ -436,8 +588,7 @@ export default function ScreenPage() {
       });
       setBudgetResult(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setBudgetError(e?.response?.data?.detail ?? e?.message ?? 'Не вдалося обрати бюджетний набір');
+      setBudgetError(apiErrMsg(err, 'Не вдалося обрати бюджетний набір'));
     } finally {
       setBudgetRunning(false);
     }
@@ -445,16 +596,6 @@ export default function ScreenPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
-          <Target size={16} style={{ color: 'var(--mint)' }} />
-          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ДОСЛІДИТИ</h1>
-        </div>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
-          Скринінг сполук проти білка-мішені: зв'язування, IC50, лікоподібність, ризики токсичності. Для кожного хіта — розгортання повної ADMET-безпеки.
-        </p>
-      </div>
-
       <div style={panelStyle}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
           <div>
@@ -463,7 +604,7 @@ export default function ScreenPage() {
           </div>
           <div>
             <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОРІГ ЗВ&apos;ЯЗУВАННЯ (ККАЛ/МОЛЬ)</div>
-            <input type="number" step="0.5" value={threshold} onChange={e => setThreshold(Number(e.target.value))} style={inputStyle} />
+            <input type="number" step="0.5" value={threshold} onChange={e => setThreshold(e.target.value)} style={inputStyle} />
           </div>
         </div>
         <div style={{ marginBottom: '0.75rem' }}>
@@ -485,16 +626,7 @@ export default function ScreenPage() {
             ВИЯВЛЕННЯ АНОМАЛІЙ (потрібно ≥10 хітів)
           </label>
         </div>
-        <button
-          onClick={runScreen}
-          disabled={loading}
-          style={{
-            padding: '0.65rem 1.5rem', background: 'var(--mint)', border: '1px solid var(--mint)',
-            color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
-            cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1,
-            display: 'flex', alignItems: 'center', gap: '0.4rem',
-          }}
-        >
+        <button onClick={runScreen} disabled={loading} style={primaryBtnStyle(loading)}>
           {loading ? <Loader2 size={14} /> : <Target size={14} />} ЗАПУСТИТИ СКРИНІНГ
         </button>
       </div>
@@ -592,6 +724,614 @@ export default function ScreenPage() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// ─── Tab 2: Selectivity (multi-target comparison) ─────────────────────────────
+
+function SelectivityTab() {
+  const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
+  const [targetsText, setTargetsText] = useState('ACE2\nEGFR\nKRAS_G12C');
+  const [threshold, setThreshold] = useState('-7');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState<string[]>([]);
+  const [result, setResult] = useState<SelectivityResponse | null>(null);
+
+  async function run() {
+    const names = compoundsText.split('\n').map(s => s.trim()).filter(Boolean);
+    const targets = Array.from(new Set(targetsText.split('\n').map(s => s.trim()).filter(Boolean)));
+    if (names.length === 0) { setError('Введіть хоча б одну сполуку'); return; }
+    if (targets.length < 2) { setError('Потрібно щонайменше 2 різні білки-мішені для порівняння селективності'); return; }
+    const parsedThreshold = Number(threshold);
+    if (threshold.trim() === '' || !Number.isFinite(parsedThreshold)) {
+      setError('Поріг зв\'язування має бути дійсним числом'); return;
+    }
+
+    setLoading(true); setError(null); setResult(null); setNotFound([]);
+    try {
+      const { resolved, notFound: nf } = await resolveSmiles(names);
+      setNotFound(nf);
+      if (resolved.length === 0) { setError('Жодну зі сполук не вдалося знайти в PubChem'); return; }
+
+      const r = await apiClient.post('/pharma/screen/selectivity-smiles', {
+        compounds: resolved.map(x => x.smiles),
+        targets,
+        binding_threshold_kcal: parsedThreshold,
+      });
+      setResult(r.data);
+    } catch (err: unknown) {
+      setError(apiErrMsg(err, 'Не вдалося виконати порівняння селективності'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          Скринінг того самого набору сполук проти кількох білків-мішеней одночасно — показує, для якої мішені кожна сполука найбільш селективна, та наскільки (indeks селективності = 10^(ΔΔG / RT·ln10)).
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>СПОЛУКИ (НАЗВИ, ПО ОДНІЙ НА РЯДОК)</div>
+            <textarea value={compoundsText} onChange={e => setCompoundsText(e.target.value)} rows={5} style={{ ...inputStyle, resize: 'vertical' }} />
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>БІЛКИ-МІШЕНІ (≥2, ПО ОДНІЙ НА РЯДОК)</div>
+            <textarea value={targetsText} onChange={e => setTargetsText(e.target.value)} rows={5} style={{ ...inputStyle, resize: 'vertical' }} />
+          </div>
+        </div>
+        <div style={{ marginBottom: '0.9rem', maxWidth: '260px' }}>
+          <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОРІГ ЗВ&apos;ЯЗУВАННЯ (ККАЛ/МОЛЬ)</div>
+          <input type="number" step="0.5" value={threshold} onChange={e => setThreshold(e.target.value)} style={inputStyle} />
+        </div>
+        <button onClick={run} disabled={loading} style={primaryBtnStyle(loading)}>
+          {loading ? <Loader2 size={14} /> : <Crosshair size={14} />} ПОРІВНЯТИ СЕЛЕКТИВНІСТЬ
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+      {notFound.length > 0 && (
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)' }}>
+          Не знайдено в PubChem: {notFound.join(', ')}
+        </div>
+      )}
+
+      {result && (
+        <div style={panelStyle}>
+          <div className="section-label" style={{ marginBottom: '0.6rem' }}>
+            РЕЗУЛЬТАТИ ({result.compounds_screened} сполук × {result.targets.length} мішені)
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                  <th style={{ textAlign: 'left', padding: '0.4rem', color: 'var(--text-dim)' }}>СПОЛУКА</th>
+                  {result.targets.map(t => (
+                    <th key={t} style={{ textAlign: 'right', padding: '0.4rem', color: 'var(--text-dim)' }}>{t} (ккал/моль)</th>
+                  ))}
+                  <th style={{ textAlign: 'left', padding: '0.4rem', color: 'var(--text-dim)' }}>НАЙБІЛЬШ СЕЛЕКТИВНА ДО</th>
+                  <th style={{ textAlign: 'right', padding: '0.4rem', color: 'var(--text-dim)' }}>ІНДЕКС</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.results.map(row => (
+                  <tr key={row.id} style={{ borderBottom: '1px solid var(--border-dim)' }}>
+                    <td style={{ padding: '0.4rem', color: 'var(--text-primary)', fontWeight: 600 }} title={row.smiles}>{row.id}</td>
+                    {result.targets.map(t => {
+                      const pt = row.per_target[t];
+                      return (
+                        <td key={t} style={{ padding: '0.4rem', textAlign: 'right', color: pt?.is_hit ? 'var(--mint)' : 'var(--text-dim)' }}>
+                          {pt ? pt.binding_energy_kcal_mol.toFixed(2) : '—'}
+                        </td>
+                      );
+                    })}
+                    <td style={{ padding: '0.4rem', color: 'var(--cyan)', fontWeight: 700 }}>{row.most_selective_for}</td>
+                    <td style={{ padding: '0.4rem', textAlign: 'right' }}>
+                      <span style={{ color: SELECTIVITY_COLOR[row.selectivity_class], fontWeight: 700 }}>{row.selectivity_index}×</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ marginTop: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
+            Обчислено за {result.computation_time_ms.toFixed(1)} мс · {result.quantum_engine} · &gt;100× високоселективна · 10–100× селективна · &lt;10× неселективна
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Tab 3: Physicochemistry / ADME properties ────────────────────────────────
+
+// ─── Tab: Cascade multi-stage screening ───────────────────────────────────────
+
+const CASCADE_STAGE_LABEL: Record<string, string> = {
+  lipinski: 'LIPINSKI', admet: 'ADMET', vqe: 'VQE',
+};
+
+function CascadeTab() {
+  const [target, setTarget] = useState('');
+  const [nCompounds, setNCompounds] = useState('10000');
+  const [topKFinal, setTopKFinal] = useState('20');
+  const [certify, setCertify] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CascadeResponse | null>(null);
+
+  async function run() {
+    const n = Number(nCompounds);
+    if (!Number.isFinite(n) || n < 100 || n > 1_000_000) {
+      setError('Розмір бібліотеки має бути від 100 до 1 000 000'); return;
+    }
+    const topK = Number(topKFinal);
+    if (!Number.isFinite(topK) || topK < 1 || topK > 500) {
+      setError('Кількість фінальних кандидатів — від 1 до 500'); return;
+    }
+
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/pharma/cascade-screen', {
+        n_compounds: n,
+        target: target.trim() || 'UNKNOWN_TARGET',
+        top_k_final: topK,
+        certify,
+      });
+      setResult(r.data);
+    } catch (err: unknown) {
+      setError(apiErrMsg(err, 'Не вдалося виконати каскадний скринінг'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          Багатоетапний каскад: Lipinski (100%→~50%) → ADMET (~50%→~10%) → VQE (~10%→~3%). Кожен наступний, дорожчий етап рахується лише для тих, хто пройшов попередній — швидкість без втрати якості відбору.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>МІШЕНЬ (НАЗВА, ДОВІЛЬНА)</div>
+            <input value={target} onChange={e => setTarget(e.target.value)} placeholder="напр. EGFR" style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>РОЗМІР БІБЛІОТЕКИ</div>
+            <input type="number" min={100} max={1_000_000} value={nCompounds} onChange={e => setNCompounds(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>ФІНАЛЬНИХ КАНДИДАТІВ</div>
+            <input type="number" min={1} max={500} value={topKFinal} onChange={e => setTopKFinal(e.target.value)} style={inputStyle} />
+          </div>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.9rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} />
+          Додати сертифікат EU AI Act Article 9
+        </label>
+        <button onClick={run} disabled={loading} style={primaryBtnStyle(loading)}>
+          {loading ? <Loader2 size={14} /> : <FlaskConical size={14} />} ЗАПУСТИТИ КАСКАД
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ ...panelStyle, borderLeft: '3px solid var(--amber)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)', lineHeight: 1.5 }}>
+              {result.data_source_note}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            {[
+              { label: 'ID КАСКАДУ', value: result.cascade_id },
+              { label: 'ЗРАЗОК (√N)', value: result.precognition_sample.toLocaleString() },
+              { label: 'ФІНАЛЬНИХ КАНДИДАТІВ', value: result.cascade_efficiency.final_candidates },
+              { label: 'КОЕФІЦІЄНТ СКОРОЧЕННЯ', value: result.cascade_efficiency.reduction_factor },
+              { label: 'ЕКОНОМІЯ PRECOGNITION', value: `${result.cascade_efficiency.precognition_savings_pct}%` },
+              { label: 'ЧАС', value: `${result.processing_ms.toFixed(1)} мс` },
+            ].map(f => (
+              <div key={f.label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{f.label}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.value}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.6rem' }}>ЕТАПИ КАСКАДУ</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {result.stage_results.map(sr => (
+                <div key={sr.stage_index} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--cyan)', minWidth: '90px' }}>
+                    {sr.stage_index}. {CASCADE_STAGE_LABEL[sr.stage_type] ?? sr.stage_type}
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                    {sr.input_count.toLocaleString()} → {sr.passed_count.toLocaleString()} ({sr.actual_retention_pct}%)
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                    сер. бал {sr.mean_score_of_input} · макс {sr.top_score} · {sr.processing_ms} мс
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.6rem' }}>ФІНАЛЬНІ КАНДИДАТИ (ТОП {result.top_candidates.length})</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                    {['#', 'ID', 'БАЛ КАСКАДУ', 'MW', 'LOGP', 'HBD', 'HBA'].map(h => (
+                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.top_candidates.map(c => (
+                    <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{c.rank}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{c.compound_id}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{c.cascade_score}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.mw ?? '—'}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.logp ?? '—'}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.hbd ?? '—'}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.hba ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {result.eu_ai_act_cert && (
+            <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
+                <Award size={14} style={{ color: 'var(--mint)' }} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)' }}>EU AI ACT — {result.eu_ai_act_cert.certificate_id}</span>
+              </div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                Ризик: {result.eu_ai_act_cert.risk_level} · Оцінка: {result.eu_ai_act_cert.overall_score}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PhysChemTab() {
+  const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
+  const [phTarget, setPhTarget] = useState('7.4');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState<string[]>([]);
+  const [result, setResult] = useState<PhysChemResponse | null>(null);
+
+  async function run() {
+    const names = compoundsText.split('\n').map(s => s.trim()).filter(Boolean);
+    if (names.length === 0) { setError('Введіть хоча б одну сполуку'); return; }
+    const ph = Number(phTarget);
+    if (phTarget.trim() === '' || !Number.isFinite(ph) || ph < 0 || ph > 14) {
+      setError('pH має бути числом від 0 до 14'); return;
+    }
+
+    setLoading(true); setError(null); setResult(null); setNotFound([]);
+    try {
+      const { resolved, notFound: nf } = await resolveSmiles(names);
+      setNotFound(nf);
+      if (resolved.length === 0) { setError('Жодну зі сполук не вдалося знайти в PubChem'); return; }
+
+      const r = await apiClient.post('/pharma/physicochemistry-smiles', {
+        compounds: resolved.map(x => x.smiles),
+        ph_target: ph,
+      });
+      setResult(r.data);
+    } catch (err: unknown) {
+      setError(apiErrMsg(err, 'Не вдалося розрахувати фізико-хімічний профіль'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          pKa (Henderson-Hasselbalch), розчинність LogS (ESOL, Delaney 2004), BCS-класифікація (FDA Amidon 1995) та рекомендації щодо рецептури для кожної сполуки при заданому pH.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>СПОЛУКИ (НАЗВИ, ПО ОДНІЙ НА РЯДОК)</div>
+            <textarea value={compoundsText} onChange={e => setCompoundsText(e.target.value)} rows={5} style={{ ...inputStyle, resize: 'vertical' }} />
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>ЦІЛЬОВИЙ pH</div>
+            <input type="number" step="0.1" min={0} max={14} value={phTarget} onChange={e => setPhTarget(e.target.value)} style={inputStyle} />
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginTop: '0.3rem' }}>7.4 = фізіологічний pH плазми</div>
+          </div>
+        </div>
+        <button onClick={run} disabled={loading} style={primaryBtnStyle(loading)}>
+          {loading ? <Loader2 size={14} /> : <Droplets size={14} />} РОЗРАХУВАТИ ФІЗИКО-ХІМІЮ
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+      {notFound.length > 0 && (
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)' }}>
+          Не знайдено в PubChem: {notFound.join(', ')}
+        </div>
+      )}
+
+      {result && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          {result.results.map(row => (
+            <div key={row.id} style={panelStyle}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)' }}>{row.id}</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>{row.ionization_type} · {row.ionization_state} при pH {row.ph_target}</span>
+                <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.3rem', border: `1px solid ${SOLUBILITY_COLOR[row.solubility_class] ?? 'var(--border)'}`, padding: '0.2rem 0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, color: SOLUBILITY_COLOR[row.solubility_class] ?? 'var(--text-primary)' }}>
+                  {row.solubility_class}
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', border: '1px solid var(--border)', padding: '0.2rem 0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  BCS {row.bcs_class}
+                </span>
+                {row.lipinski_pass
+                  ? <CheckCircle2 size={14} style={{ color: 'var(--mint)' }} />
+                  : <span title={row.lipinski_violations.join('; ')}><X size={14} style={{ color: 'var(--red)' }} /></span>}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem', marginBottom: '0.6rem' }}>
+                {[
+                  { label: 'pKa (КИСЛОТА)', value: row.pka_acid ?? '—' },
+                  { label: 'pKa (ОСНОВА)', value: row.pka_base ?? '—' },
+                  { label: 'ІОНІЗОВАНО ПРИ pH', value: `${row.fraction_ionized_pct}%` },
+                  { label: 'LogS', value: row.logs_mol_l },
+                  { label: 'РОЗЧИННІСТЬ', value: `${row.solubility_mg_ml} мг/мл` },
+                  { label: 'ВПЕВНЕНІСТЬ pKa', value: `${(row.pka_confidence * 100).toFixed(0)}%` },
+                ].map(f => (
+                  <div key={f.label}>
+                    <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.15rem' }}>{f.label}</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.value}</div>
+                  </div>
+                ))}
+              </div>
+              {row.formulation_recommendation.length > 0 && (
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.5rem' }}>
+                  <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>РЕЦЕПТУРНІ РЕКОМЕНДАЦІЇ</div>
+                  {row.formulation_recommendation.map((s, i) => (
+                    <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>· {s}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
+            Обчислено за {result.computation_time_ms.toFixed(1)} мс · {result.quantum_engine}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Tab 4: SDF file upload (lab workflow bridge) ─────────────────────────────
+
+type SdfMode = 'screen' | 'admet';
+type SdfFormat = 'sdf' | 'csv' | 'json';
+
+function SdfTab() {
+  const [mode, setMode] = useState<SdfMode>('screen');
+  const [file, setFile] = useState<File | null>(null);
+  const [targetProtein, setTargetProtein] = useState('ACE2');
+  const [topHits, setTopHits] = useState(50);
+  const [format, setFormat] = useState<SdfFormat>('json');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [jsonResult, setJsonResult] = useState<SdfJsonResult | null>(null);
+  const [downloadMsg, setDownloadMsg] = useState<string | null>(null);
+
+  async function run() {
+    if (!file) { setError('Оберіть SDF-файл'); return; }
+    setLoading(true); setError(null); setJsonResult(null); setDownloadMsg(null);
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (mode === 'screen') {
+      formData.append('target_protein', targetProtein.trim() || 'unknown');
+      formData.append('top_hits', String(topHits));
+    }
+    formData.append('output_format', format);
+
+    const endpoint = mode === 'screen' ? '/pharma/screen/sdf' : '/pharma/admet/sdf';
+
+    try {
+      if (format === 'json') {
+        const r = await apiClient.post(endpoint, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        setJsonResult(r.data);
+      } else {
+        const r = await apiClient.post(endpoint, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          responseType: 'blob',
+        });
+        const mime = format === 'csv' ? 'text/csv' : 'chemical/x-mdl-sdfile';
+        const blob = new Blob([r.data], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aqoe_${mode}.${format}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setDownloadMsg(`Файл aqoe_${mode}.${format} завантажено`);
+      }
+    } catch (err: unknown) {
+      setError(apiErrMsg(err, 'Не вдалося обробити SDF-файл'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          Завантажте нативний SDF/SD-файл (Schrödinger, ChemDraw, KNIME, OpenBabel, експорт з PubChem) — без потреби конвертувати формат на боці клієнта. До 50 МБ, до 100 000 молекул за раз.
+        </p>
+
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.9rem' }}>
+          {([
+            { id: 'screen' as const, label: 'СКРИНІНГ' },
+            { id: 'admet' as const, label: 'ADMET' },
+          ]).map(m => (
+            <button key={m.id} onClick={() => setMode(m.id)} style={{
+              padding: '0.4rem 0.9rem', background: mode === m.id ? 'var(--cyan-dim)' : 'transparent',
+              border: `1px solid ${mode === m.id ? 'var(--cyan)' : 'var(--border)'}`,
+              color: mode === m.id ? 'var(--cyan)' : 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, cursor: 'pointer',
+            }}>{m.label}</button>
+          ))}
+        </div>
+
+        <div style={{ marginBottom: '0.9rem' }}>
+          <div className="section-label" style={{ marginBottom: '0.4rem' }}>SDF-ФАЙЛ</div>
+          <input
+            type="file"
+            accept=".sdf,.sd"
+            onChange={e => setFile(e.target.files?.[0] ?? null)}
+            style={{ ...inputStyle, padding: '0.4rem' }}
+          />
+          {file && (
+            <div style={{ marginTop: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+              {file.name} · {(file.size / 1024).toFixed(1)} КБ
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: mode === 'screen' ? '1fr 1fr 1fr' : '1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
+          {mode === 'screen' && (
+            <>
+              <div>
+                <div className="section-label" style={{ marginBottom: '0.4rem' }}>БІЛОК-МІШЕНЬ</div>
+                <input value={targetProtein} onChange={e => setTargetProtein(e.target.value)} style={inputStyle} />
+              </div>
+              <div>
+                <div className="section-label" style={{ marginBottom: '0.4rem' }}>МАКС. ХІТІВ</div>
+                <input type="number" min={1} max={10000} value={topHits} onChange={e => setTopHits(Number(e.target.value))} style={inputStyle} />
+              </div>
+            </>
+          )}
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>ФОРМАТ ВИВОДУ</div>
+            <select value={format} onChange={e => setFormat(e.target.value as SdfFormat)} style={inputStyle}>
+              <option value="json">JSON (переглянути тут)</option>
+              <option value="csv">CSV (завантажити)</option>
+              <option value="sdf">SDF (завантажити, збагачений)</option>
+            </select>
+          </div>
+        </div>
+
+        <button onClick={run} disabled={loading || !file} style={{ ...primaryBtnStyle(loading), opacity: (loading || !file) ? 0.6 : 1 }}>
+          {loading ? <Loader2 size={14} /> : <Upload size={14} />} ОБРОБИТИ SDF
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+      {downloadMsg && (
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+          <CheckCircle2 size={13} /> {downloadMsg}
+        </div>
+      )}
+
+      {jsonResult && (
+        <div style={panelStyle}>
+          <div className="section-label" style={{ marginBottom: '0.6rem' }}>
+            ОБРОБЛЕНО {jsonResult.molecules_processed} МОЛЕКУЛ ЗА {jsonResult.elapsed_ms.toFixed(1)} МС
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                  {jsonResult.results[0] && Object.keys(jsonResult.results[0]).slice(0, 8).map(k => (
+                    <th key={k} style={{ textAlign: 'left', padding: '0.35rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {jsonResult.results.slice(0, 200).map((row, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid var(--border-dim)' }}>
+                    {Object.keys(jsonResult.results[0]).slice(0, 8).map(k => (
+                      <td key={k} style={{ padding: '0.35rem', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{String(row[k] ?? '—')}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {jsonResult.results.length > 200 && (
+            <div style={{ marginTop: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
+              Показано перші 200 з {jsonResult.results.length} — для повного набору оберіть формат CSV або SDF
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade';
+
+export default function ScreenPage() {
+  const [tab, setTab] = useState<TabId>('screen');
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <Target size={16} style={{ color: 'var(--mint)' }} />
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ДОСЛІДИТИ</h1>
+        </div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          Скринінг сполук проти білка-мішені, порівняння селективності між мішенями, фізико-хімічний/ADME профіль та пряме завантаження SDF-файлів з лабораторного обладнання.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+        {[
+          { id: 'screen' as const, label: 'СКРИНІНГ', icon: Target },
+          { id: 'selectivity' as const, label: 'СЕЛЕКТИВНІСТЬ', icon: Crosshair },
+          { id: 'physchem' as const, label: 'ФІЗИКО-ХІМІЯ', icon: Droplets },
+          { id: 'sdf' as const, label: 'SDF-ФАЙЛ', icon: Upload },
+          { id: 'cascade' as const, label: 'КАСКАД', icon: FlaskConical },
+        ].map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setTab(id)} style={{
+            padding: '0.55rem 1rem', background: 'transparent',
+            border: 'none', borderBottom: tab === id ? '2px solid var(--cyan)' : '2px solid transparent',
+            color: tab === id ? 'var(--cyan)' : 'var(--text-dim)',
+            fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700,
+            letterSpacing: '0.04em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem',
+          }}>
+            <Icon size={13} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'screen' && <ScreeningTab />}
+      {tab === 'selectivity' && <SelectivityTab />}
+      {tab === 'physchem' && <PhysChemTab />}
+      {tab === 'sdf' && <SdfTab />}
+      {tab === 'cascade' && <CascadeTab />}
     </div>
   );
 }

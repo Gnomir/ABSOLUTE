@@ -36,6 +36,7 @@ bcrypt>=4.2.0           # Password hashing (latest security)
 passlib>=1.7.4          # CryptContext wrapper (api/auth/jwt_utils.py) — was missing entirely
 pyotp>=2.9.0            # TOTP 2FA (api/routes/auth.py::/auth/2fa/*)
 qrcode[pil]>=7.4.2      # Server-side QR PNG generation for TOTP setup (secret never leaves server); [pil] pulls Pillow, required for PNG output
+cryptography>=42.0.0    # AES-256-GCM for BYOK client LLM credential encryption (api/utils/credential_vault.py)
 websockets>=14.0        # WebSocket support (async safety)
 psutil>=5.9.0           # System resource monitoring (ResourceManager)
 
@@ -51,7 +52,19 @@ xxhash>=3.0.0              # xxh3_64: 30GB/s vs SHA-256 500MB/s; Merkle leaf has
 # Free industrial-grade reference solver for domain research (session 221)
 # Used ONLY in experiments/domain_research/ to honestly benchmark against —
 # Gurobi/CPLEX are commercial ($10k+/year) and not installed/licensed here.
-ortools>=9.15.0             # CP-SAT + routing engine — real comparison baseline
+ortools>=9.11.0,<9.15.0     # CP-SAT + routing engine — real comparison baseline.
+# Pinned <9.15: that release bumped its own numpy requirement to >=2.0.2,
+# which conflicts with numpy<2.0.0 above (pip's resolver reports
+# "ResolutionImpossible" for the pair — confirmed 2026-08-08, this made
+# `docker build -f Dockerfile.prod` fail outright, unrelated to any other
+# change; requirements.docker.txt doesn't list ortools at all, so the dev
+# Dockerfile never hit this). 9.14.6206 (and everything through 9.11.0)
+# only requires numpy>=1.13.3 — fully compatible, verified via wheel
+# METADATA inspection and a full `pip install --dry-run` resolution of
+# this entire file. Bumping the numpy ceiling instead was deliberately
+# avoided: numpy 2.0 is an API-breaking major version, and this project's
+# math-precision-sensitive core (cos²(2εθ), Decimal-precision paths) has
+# never been verified against it.
 
 # Cheminformatics (2D structure rendering — api/utils/cheminformatics.py::render_structure_2d;
 # also activates the previously-dormant RDKit "Core A" descriptor path in parse_smiles(),
@@ -65,3 +78,10 @@ mcp[cli]>=1.0.0,<2.0.0       # MCP SDK — server.py targets the pre-2.0 API
 kyber-py>=1.2.0
 dilithium-py>=1.4.0
 structlog>=23.2.0
+
+# In-process scheduled jobs (api/utils/notification_scheduler.py — low-balance
+# / subscription-expiry email alerts). Dockerfile.prod runs gunicorn with 4
+# workers, each importing the app independently post-fork — an AsyncIOScheduler
+# started per-worker would fire the same job 4x. Guarded with a Redis lock
+# (SET NX) so only one worker's timer actually executes each run.
+apscheduler>=3.10.0,<4.0.0

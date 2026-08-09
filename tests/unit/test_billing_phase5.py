@@ -18,6 +18,7 @@ import sqlite3
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import datetime, timezone, timedelta
+from fastapi import BackgroundTasks
 
 
 # ── Email Service Tests ───────────────────────────────────────────────────────
@@ -217,7 +218,7 @@ class TestAdminGrantSubscription:
             mock_repo.get_subscription = AsyncMock(return_value=None)
             mock_repo.create_subscription = AsyncMock(return_value=42)
 
-            result = await admin_grant_subscription(body=body, request=mock_request)
+            result = await admin_grant_subscription(body=body, request=mock_request, background_tasks=BackgroundTasks())
 
         assert result["user_id"] == "client@test.com"
         assert result["plan"] == "professional"
@@ -245,7 +246,7 @@ class TestAdminGrantSubscription:
                 return_value={"id": 7, "status": "cancelled"})
             mock_repo.update_subscription = AsyncMock(return_value=True)
 
-            result = await admin_grant_subscription(body=body, request=mock_request)
+            result = await admin_grant_subscription(body=body, request=mock_request, background_tasks=BackgroundTasks())
 
         mock_repo.update_subscription.assert_called_once()
         mock_repo.create_subscription.assert_not_called()
@@ -263,7 +264,7 @@ class TestAdminGrantSubscription:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    new=AsyncMock(return_value=regular_user)):
             with pytest.raises(HTTPException) as exc_info:
-                await admin_grant_subscription(body=body, request=mock_request)
+                await admin_grant_subscription(body=body, request=mock_request, background_tasks=BackgroundTasks())
             assert exc_info.value.status_code == 403
 
     @pytest.mark.asyncio
@@ -278,7 +279,7 @@ class TestAdminGrantSubscription:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=Exception("No token")):
             with pytest.raises(HTTPException) as exc_info:
-                await admin_grant_subscription(body=body, request=mock_request)
+                await admin_grant_subscription(body=body, request=mock_request, background_tasks=BackgroundTasks())
             assert exc_info.value.status_code == 401
 
 
