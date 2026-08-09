@@ -8,3 +8,22 @@ rustflags = ["-C", "target-cpu=native"]
 
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-cpu=native"]
+
+# 2026-08-09: this file was never actually copied into the Docker build
+# context at all (Dockerfile/Dockerfile.prod's rust-builder stage only
+# COPYs Cargo.toml/Cargo.lock/src -- confirmed by inspection, not present
+# in either), so the two entries above were always dead weight for the
+# ONE target that's actually built inside Docker (python:3.11-slim-
+# bookworm x86_64 -> x86_64-unknown-linux-gnu). Fixed here (this file is
+# now COPYed) with the entry Docker needs, and deliberately NOT
+# target-cpu=native: unlike the Windows dev-machine case above (build and
+# run are the same machine), a Docker image built once may run on
+# different hardware than it was built on -- target-cpu=native risks an
+# illegal-instruction crash (SIGILL) on an older/different host CPU.
+# x86-64-v3 is a well-defined, portable microarchitecture level (AVX2 +
+# FMA + BMI2), supported by effectively every x86-64 CPU sold since 2013
+# (Haswell/Excavator or later) -- real vectorization gains for the hot
+# numerical path (cos²(2εθ), Horner polynomial evaluation, batch
+# amplitude processing) without betting the whole image on one exact CPU.
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-cpu=x86-64-v3"]

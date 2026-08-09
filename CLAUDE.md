@@ -114,6 +114,21 @@ A.B.S.O.L.U.T.E. O(1) → holomisha O(√N) → EU AI Act Cert
 
 **Тест-результати:** 429/429 (увесь pharma-набір + новий `test_target_reference_screening.py` + 2 нові endpoint-тести в `test_pharma.py`) passed, 0 регресій.
 
+**F3 (партнер: "допоможи зробити екосистему незамінним інструментом" → "доопрацюйте раст в докер", продовження тієї ж сесії): структури в UI, чесна методологія видима на сайті, Jupyter-приклад SDK, і реальний ~7.6× приріст Rust-рушія в Docker.**
+
+| Задача | Файл | Деталі |
+|--------|------|--------|
+| **2D-структури в UI** | `medicine-portal/components/MoleculeStructure.tsx` (NEW) | `render_structure_2d` (RDKit) існував, підключений лише до 1 ендпоінту в бекенді — жодна сторінка фронтенду ніколи не показувала картинку молекули, лише SMILES-текст. Новий переюзабельний компонент, підключено до `/screen` (таблиця хітів) і `/library` (сітка сполук + similarity-пошук) |
+| **Знайдено й виправлено пов'язаний бекенд-баг** | `api/routes/pharma.py` | `/pharma/screen`'s `hit_entry` НІКОЛИ не мав поля `smiles` — фронтендові ADMET/токсичність-lookup на хіті (які передають `hit.smiles`) були тихо зламані ще до цієї сесії. Виправлено |
+| **Живо впіймано бонус-баг у щойно написаному компоненті** | `MoleculeStructure.tsx` | `width/height = size*2` (retina) падало нижче бекендового мінімуму `ge=100` для мініатюр <50px — підтверджено через 422 у мережевій вкладці браузера, не здогадано |
+| **Чесна методологія — з API в UI** | `screen/page.tsx` | `target_match`/`methodology_notes`/`bbb_class_source`/`p_bbb_plus`/`p_pgp_substrate` існували лише в сирому JSON — тепер banner з target-мішенню, бейдж "similarity %" на хіті, бейдж "ML"/"ПРАВИЛО" + розкривна методологія в ADMET-панелі. Другий бекенд-баг: `/pharma/screen-smiles` (ендпоінт, який реально викликає UI) не пропускав `target_match`/`methodology_notes` з `virtual_screening()` — виправлено |
+| **Jupyter-приклад SDK** | `sdk-python/examples/pharma_egfr_screening.ipynb` (NEW) | Реальні EGFR-інгібітори, RDKit-дескриптори, target-aware скринінг, inline `Draw.MolsToGridImage`, ADMET+CNS-проникнення — живо перевірено проти реального API. Чесно позначено, які приклади leak-free, а які — пам'ять reference-набору |
+| **Rust у Docker — реальний ~7.6× приріст, знайдено методом виключення** | `core/native_extension/.cargo/config.toml`, `Dockerfile`, `Dockerfile.prod` | `target-cpu=native` був заданий лише для 2 Windows dev-цілей — Linux-ціль, яку реально збирає Docker (`x86_64-unknown-linux-gnu`), не мала запису, І сам файл `.cargo/config.toml` НІКОЛИ не копіювався в жоден Dockerfile's `rust-builder` stage — підтверджено через `rustc --print cfg` (лише `sse2` до фіксу, `avx2/fma/bmi2` після). Додано `[target.x86_64-unknown-linux-gnu] rustflags=["-C","target-cpu=x86-64-v3"]` (свідомо НЕ `native` — Docker-образ може запускатись на іншому залізі, ніж збирався; `x86-64-v3` — портативна база AVX2+FMA+BMI2, підтримується практично будь-яким x86-64 з 2013) + `COPY .cargo` в обох Dockerfile |
+| **Чесний A/B-бенчмарк — знайдено, ЩО саме прискорилось, а що ні** | — | Стандартний `/benchmark/quick` (qubits=1000) показав ~0 зміни — цей режим (`qubits>53`) вже memory-bandwidth-saturated через `slice::fill()` (O(1) theta + один `memset`), а не compute-bound. Ізольований чистий A/B-білд (однаковий контейнер, лише прапор компілятора різний) для режиму `qubits≤53` (реальний по-елементний Horner-polynomial цикл, який коментарі коду вже прогнозували "LLVM auto-vectorizes via AVX2 VFMADD256" — правда в теорії, ніколи не досяжна на практиці в задеплоєному образі): **21.3M → ~163-188M ops/sec, реальний ~7.6-9× приріст**, підтверджено і на ізольованому тесті, і на реально задеплоєному контейнері. Практичний ефект: прискорює саме інтерактивний малий скринінг (дослідник тестує 5-20 іменованих сполук через сайт), а не синтетичний великий бенчмарк |
+| **Коректність не порушена** | — | `max_unitarity_error: 0.0, pass: true` до і після; `docker build -f Dockerfile.prod` — чистий білд з тим самим фіксом |
+
+**Тест-результати:** 96/97 (`test_wasm_bridge.py`+`test_speed.py`+`test_industry_modules.py`+`test_benchmark.py`) — 1 провал (`test_scaling_is_constant_time`) підтверджено передіснуючим і непов'язаним (використовує Python-fallback `AmplitudeEngine` на хості, не Docker/Rust; вже задокументований як flaky в `docs/TESTING.md`).
+
 ---
 
 ## Reference Modules (читати за потреби)
