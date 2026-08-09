@@ -964,6 +964,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
 
         hit_entry: Dict = {
             "id": id_array[idx],
+            "smiles": body.compounds[idx].smiles,  # None if not supplied — needed for 2D structure rendering
             "binding_energy_kcal_mol": round(binding_e, 4),
             "ic50_nm": round(ic50_nm, 3),
             "pic50": pic50,
@@ -2198,6 +2199,7 @@ async def predict_admet_smiles(request: Request, body: ADMETSmilesRequest):
             "qubits_used": admet_resp.qubits_used,
             "computation_time_ms": round(elapsed_ms, 3),
             "status": "success",
+            "methodology_notes": admet_resp.methodology_notes,
         }
     else:
         flat = {
@@ -2295,6 +2297,8 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         "computation_time_ms": round(elapsed_ms, 3),
         "target_protein": body.target_protein,
         "entanglement_analysis": screen_resp.entanglement_analysis,
+        "target_match": screen_resp.target_match,
+        "methodology_notes": screen_resp.methodology_notes,
     }
 
 

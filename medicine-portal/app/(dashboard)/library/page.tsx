@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, Loader2, Search, Sparkles, Trash2, X,
 } from 'lucide-react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
+import { MoleculeStructure } from '@/components/MoleculeStructure';
 
 // ─── Types (matching api/routes/pharma_library.py response shapes exactly) ───
 
@@ -131,8 +132,7 @@ export default function LibraryPage() {
       loadStats();
       loadList();
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setUploadMsg(`Помилка: ${e?.response?.data?.detail ?? e?.message ?? 'не вдалось завантажити файл'}`);
+      setUploadMsg(`Помилка: ${extractApiError(err, 'не вдалось завантажити файл')}`);
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -248,14 +248,15 @@ export default function LibraryPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                  {['НАЗВА', 'ФОРМУЛА', 'MW', 'LOGP', 'LIPINSKI', ''].map(h => (
-                    <th key={h} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
+                  {['', 'НАЗВА', 'ФОРМУЛА', 'MW', 'LOGP', 'LIPINSKI', ''].map((h, i) => (
+                    <th key={`${h}-${i}`} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {items.map((c, i) => (
                   <tr key={c.id} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
+                    <td style={{ padding: '0.3rem 0.6rem' }}><MoleculeStructure smiles={c.smiles} size={40} title={c.name} /></td>
                     <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 600 }}>{c.name}</td>
                     <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>{c.formula ?? '—'}</td>
                     <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>{c.mw ?? '—'}</td>
@@ -323,6 +324,7 @@ export default function LibraryPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
               {similarResults.map(r => (
                 <div key={r.compound_id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0.75rem', background: 'var(--bg-void)', border: '1px solid var(--border)' }}>
+                  <MoleculeStructure smiles={r.smiles} size={40} title={r.name} />
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)', minWidth: '120px' }}>{r.name}</span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>MW {r.mw ?? '—'} · LogP {r.logp ?? '—'}</span>
                   <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--mint)' }}>

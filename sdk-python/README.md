@@ -25,6 +25,8 @@ pip install absolute-sdk
 pip install "absolute-sdk[async]"   # додає aiohttp
 ```
 
+**Jupyter notebook приклад** (для computational chemists): [`examples/pharma_egfr_screening.ipynb`](examples/pharma_egfr_screening.ipynb) — реальні EGFR-інгібітори, RDKit-дескриптори, target-aware скринінг, inline-візуалізація структур (`Draw.MolsToGridImage`), ADMET+CNS-проникнення. Живо перевірено проти справжнього API.
+
 ---
 
 ## Швидкий старт

@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, FlaskConical, Loader2, Shield, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { MoleculeStructure } from '@/components/MoleculeStructure';
 
 // ─── Types (matching api/routes/pharma.py response shapes exactly) ───────────
 
@@ -17,7 +18,7 @@ interface PainsAlert {
 
 interface ScreenHit {
   id: string;
-  smiles: string;
+  smiles: string | null;
   binding_energy_kcal_mol: number;
   ic50_nm: number;
   pic50: number;
@@ -30,6 +31,15 @@ interface ScreenHit {
   is_anomalous?: boolean;
   anomaly_score?: number;
   is_pareto_optimal?: boolean;
+  target_similarity: number | null; // set only when this compound matched a curated target (see ScreenResult.target_match)
+}
+
+interface TargetMatch {
+  similarity: number;
+  target_key: string;
+  target_name: string;
+  chembl_target_id: string;
+  n_reference_compounds: number;
 }
 
 interface ScreenResult {
@@ -45,6 +55,8 @@ interface ScreenResult {
   anomalous_hits_count: number | null;
   pareto_optimal_hits_count: number | null;
   computation_time_ms: number;
+  target_match: TargetMatch | null;
+  methodology_notes: string[];
 }
 
 interface ToxicityResult {
@@ -72,6 +84,9 @@ interface AdmetResult {
   estimated_bioavailability_pct: number;
   bcs_class: string;
   bbb_class: string;
+  bbb_class_source: 'ml' | 'rule';
+  p_bbb_plus: number | null;
+  p_pgp_substrate: number | null;
   plasma_protein_binding_pct: number;
   vd_l_kg: number;
   cyp3a4_risk: string;
@@ -84,6 +99,7 @@ interface AdmetResult {
   overall_drug_likeness: number;
   verdict: 'PROMISING' | 'BORDERLINE' | 'POOR';
   improvement_suggestions: string[];
+  methodology_notes: string[];
 }
 
 // Off-target selectivity comparison (POST /pharma/screen/selectivity-smiles)
@@ -290,7 +306,6 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
           { label: 'CACO-2', value: admet.caco2_class },
           { label: 'БІОДОСТУПНІСТЬ', value: `${admet.estimated_bioavailability_pct}%` },
           { label: 'BCS КЛАС', value: admet.bcs_class },
-          { label: 'ГЕМАТОЕНЦЕФАЛІЧНИЙ БАР\'ЄР', value: admet.bbb_class },
           { label: "ЗВ'ЯЗУВАННЯ З БІЛКАМИ ПЛАЗМИ", value: `${admet.plasma_protein_binding_pct}%` },
           { label: 'ПЕРІОД НАПІВВИВЕДЕННЯ', value: `${admet.estimated_half_life_h} год` },
           { label: 'ШЛЯХ ВИВЕДЕННЯ', value: admet.excretion_route },
@@ -301,6 +316,26 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.value}</div>
           </div>
         ))}
+        <div>
+          <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.15rem' }}>ГЕМАТОЕНЦЕФАЛІЧНИЙ БАР&#39;ЄР</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)' }}>{admet.bbb_class}</span>
+            <span
+              title={admet.bbb_class_source === 'ml'
+                ? `ML-модель (RandomForest, BBB+P-gp), p(BBB+)=${admet.p_bbb_plus ?? '—'}, p(P-gp субстрат)=${admet.p_pgp_substrate ?? '—'}`
+                : 'Правило пасивної дифузії (Pajouhesh-Lenz) — не бачить активний транспорт'}
+              style={{
+                fontFamily: 'var(--font-mono)', fontSize: '0.5rem', fontWeight: 700,
+                padding: '0.05rem 0.3rem', borderRadius: '3px', cursor: 'help',
+                ...(admet.bbb_class_source === 'ml'
+                  ? { background: 'var(--mint-dim)', color: 'var(--mint)', border: '1px solid var(--mint)' }
+                  : { background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber)' }),
+              }}
+            >
+              {admet.bbb_class_source === 'ml' ? 'ML' : 'ПРАВИЛО'}
+            </span>
+          </div>
+        </div>
       </div>
       <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.7rem', flexWrap: 'wrap' }}>
         {[
@@ -321,6 +356,16 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
             <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>· {s}</div>
           ))}
         </div>
+      )}
+      {admet.methodology_notes?.length > 0 && (
+        <details style={{ borderTop: '1px solid var(--border)', paddingTop: '0.6rem', marginTop: admet.improvement_suggestions.length > 0 ? '0.6rem' : 0 }}>
+          <summary style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', letterSpacing: '0.06em', cursor: 'pointer' }}>
+            МЕТОДОЛОГІЯ ТА МЕЖІ ТОЧНОСТІ
+          </summary>
+          {admet.methodology_notes.map((n, i) => (
+            <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.5, marginTop: '0.4rem' }}>{n}</div>
+          ))}
+        </details>
       )}
     </div>
   );
@@ -416,8 +461,17 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
   return (
     <div style={{ borderBottom: '1px solid var(--border-dim)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.55rem 0.3rem', flexWrap: 'wrap' }}>
+        <MoleculeStructure smiles={hit.smiles} size={48} title={hit.id} />
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)', minWidth: '55px' }}>{hit.id}</span>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', fontWeight: 700 }}>{hit.binding_energy_kcal_mol.toFixed(2)} ккал/моль</span>
+        {hit.target_similarity != null && (
+          <span
+            title="Структурна (Tanimoto) подібність до реальних активних сполук цієї мішені — не докінг"
+            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--mint)', border: '1px solid var(--mint)', borderRadius: '3px', padding: '0.05rem 0.3rem', cursor: 'help' }}
+          >
+            similarity {(hit.target_similarity * 100).toFixed(0)}%
+          </span>
+        )}
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>IC50 {hit.ic50_nm.toFixed(1)} нМ · pIC50 {hit.pic50}</span>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>QED {hit.qed_score}</span>
         {hit.lipinski_compliant
@@ -654,6 +708,24 @@ function ScreeningTab() {
               </div>
             ))}
           </div>
+
+          {result.target_match ? (
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--mint-dim)', border: '1px solid var(--mint)', padding: '0.6rem 0.85rem' }}>
+              <ShieldCheck size={14} style={{ color: 'var(--mint)', flexShrink: 0, marginTop: '0.1rem' }} />
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <strong style={{ color: 'var(--mint)' }}>
+                  Target-aware: {result.target_match.target_name} ({result.target_match.chembl_target_id})
+                </strong>{' '}— binding_energy зважений на структурну (Tanimoto) подібність до {result.target_match.n_reference_compounds} реальних потужних активних сполук ChEMBL цієї мішені, не лише на MW/logP.
+              </div>
+            </div>
+          ) : result.methodology_notes?.length > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--amber-dim)', border: '1px solid var(--amber)', padding: '0.6rem 0.85rem' }}>
+              <AlertTriangle size={14} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: '0.1rem' }} />
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {result.methodology_notes[0]}
+              </div>
+            </div>
+          ) : null}
 
           {result.hits.length > 0 && (
             <div style={panelStyle}>
