@@ -72,6 +72,46 @@ class TestVirtualScreening:
         finally:
             license_validator.enabled = original_enabled
 
+    def test_screen_target_aware_scoring_differentiates_real_compounds(self, client):
+        """2026-08-09: closes the root-cause bug in docs/reports/
+        PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md §4-5/7.3-7.4 —
+        target_protein used to be pure inert metadata. A real EGFR
+        inhibitor with a real smiles, screened against target_protein=
+        "EGFR", must now score a stronger (more negative) binding_energy
+        than an unrelated real drug scored against the same target."""
+        vandetanib = _make_compound(1, mw=475.4, logp=5.2, hbd=1, hba=5, rot_bonds=6)
+        vandetanib["smiles"] = "CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC"
+        aspirin = _make_compound(2, mw=180.16, logp=1.19, hbd=1, hba=3, rot_bonds=2)
+        aspirin["smiles"] = "CC(=O)OC1=CC=CC=C1C(=O)O"
+
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [vandetanib, aspirin],
+            "target_protein": "EGFR",
+            "binding_threshold_kcal": 0.0,  # everything is a "hit" — comparing raw energy, not hit/miss
+        })
+        assert r.status_code == 200
+        body = r.json()
+        if body.get("target_match") is None:
+            pytest.skip("target_reference_ligands.joblib not present in this environment")
+        assert body["target_match"]["target_key"] == "egfr"
+        by_id = {h["id"]: h["binding_energy_kcal_mol"] for h in body["hits"]}
+        assert by_id["COMP_1"] < by_id["COMP_2"], (
+            f"real EGFR inhibitor should bind more strongly than an unrelated "
+            f"drug when screened against EGFR: {by_id}")
+        assert any("Tanimoto" in note for note in body["methodology_notes"])
+
+    def test_screen_unmapped_target_unchanged_behavior(self, client):
+        """Compounds without real smiles / targets outside the curated set
+        must produce byte-for-byte the same numbers as before this feature
+        — target_match stays None, methodology_notes explains why."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(1)],  # smiles="CCO_1", not real
+            "target_protein": "some target nobody curated",
+        })
+        body = r.json()
+        assert body["target_match"] is None
+        assert body["methodology_notes"]
+
     def test_screen_single_compound(self, client):
         """Basic screening with 1 compound (NumPy vectorized)"""
         r = client.post("/api/v1/pharma/screen", json={

@@ -11356,6 +11356,58 @@ curl -X POST http://localhost:8000/api/v1/pharma/admet \
   - **Причина:** це не баг — задокументована, відтворена межа (LAT1-сліпота), а не випадкова похибка.
   - **Рішення:** не покладайтесь на `bbb_class` для сполук з відомим активним-вхідним транспортом; `methodology_notes` у відповіді API прямо про це попереджає.
 
+## §51 — Target-Aware Binding Score: реальний ligand-based screening у `/pharma/screen` (Сесія 242, 09.08.2026)
+
+**Для кого:** дослідники, яким `binding_energy_kcal_mol` у `/pharma/screen` потрібен дійсно чутливим до `target_protein`, а не до фіксованих генеричних MW/logP-констант однаковим для будь-якої мішені.
+
+**Що ви отримуєте:** коли `target_protein` — одна з 8 курованих мішеней (EGFR, HER2, BRAF, ABL1, JAK2, VEGFR2, mTOR, PARP1 — з алісами: erbb1/her1, erbb2/neu, bcr-abl, kdr/vegfr-2, frap1, parp-1) і сполука має реальний `smiles`, `binding_energy_kcal_mol` тепер похідна від 2D Tanimoto-подібності (Morgan fingerprint) до реальних потужних активних сполук з ChEMBL (IC50/Ki≤100нМ) для тієї мішені — ligand-based virtual screening, НЕ фізичний докінг. На leak-free реальних сполуках (перевірено на відсутність у reference-наборі перед тестом): 9 EGFR-інгібіторів дали similarity 0.30–0.76, 5 непов'язаних препаратів — 0.07–0.20, чисте розділення без перетину.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| `scikit-learn`, `rdkit`, `joblib` | ті самі, що в §50 (уже присутні) |
+| Інтернет (лише для побудови reference-набору) | `www.ebi.ac.uk` (ChEMBL API) |
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `scripts/build_target_reference_ligands.py` | Живо будує reference-набір для 8 мішеней |
+| `core/target_reference_screening.py` | `target_similarity_score(smiles, target_protein)` — max Tanimoto, `None` для немапованих мішеней |
+| `core/ml_models/target_reference_ligands.joblib` | 8×150 реальних потужних сполук + Morgan fingerprints (0.14 МБ) |
+| `api/routes/pharma.py` (`virtual_screening`) | Коли `target_match` знайдено — similarity стає ГОЛОВНИМ драйвером binding_energy (вага 0.3-1.0), MW/logP — приглушений вторинний фактор (степінь 0.3) |
+| `tests/unit/test_target_reference_screening.py` | 6 тестів, включно з leak-free EGFR-диференціацією |
+
+### Швидкий старт
+
+```bash
+docker cp scripts/build_target_reference_ligands.py absolute-api:/app/scripts/
+docker exec absolute-api python /app/scripts/build_target_reference_ligands.py
+docker cp absolute-api:/app/core/ml_models/. core/ml_models/
+
+curl -X POST http://localhost:8000/api/v1/pharma/screen \
+  -H "X-License-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"compounds":[{"id":"vandetanib","smiles":"CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC","molecular_weight":475.4,"logp":5.2,"hbd":1,"hba":5,"rotatable_bonds":6}],"target_protein":"EGFR"}'
+```
+
+### Таблиця інтерпретації
+
+| `target_match` у відповіді | Значення |
+|---|---|
+| присутній, `similarity` близько 0.5-0.8 | реальний, target-релевантний структурний сигнал |
+| присутній, `similarity` < 0.2 | сполука структурно далека від відомих активних цієї мішені |
+| `null` | мішень не курована АБО немає реального `smiles` — `binding_energy` не target-специфічний, `methodology_notes` про це прямо попереджає |
+
+### Troubleshooting
+
+- **Симптом:** перша спроба формули (мультиплікативний фактор поверх старої формули) не змінювала ранжування навіть для явно релевантних сполук.
+  - **Причина:** множник `0.4-2.2×` замалий, щоб подолати розрив базових MW/logP-балів — генерично "лікоподібна" (Aspirin-типу), але структурно нерелевантна сполука все одно перемагала.
+  - **Рішення:** вже виправлено — similarity тепер головний, а не вторинний терм (див. код-коментар у `virtual_screening()`).
+- **Симптом:** відома, іменована сполука дає `similarity=1.0` (точний збіг).
+  - **Причина:** НЕ баг — сполука буквально присутня в 150-компонентному reference-наборі (найдокументованіші препарати ChEMBL найімовірніше вже там). Той самий клас просочування, що й у §50/BBB.
+  - **Рішення:** для чесної оцінки узагальнення тестуйте на сполуках, які реально відсутні в reference-наборі (перевірка exact-match на Morgan fingerprint перед тестом).
+
 ## Pharma Screening Assistant — BYOK Agent Shell (`agent_shells/`)
 
 Для кого: дослідники/лабораторії, які хочуть LLM-копілота для віртуального

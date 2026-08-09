@@ -68,6 +68,7 @@ from core.pareto_hit_selector import pareto_front as _pareto_front
 from core.budget_hit_selector import select_budget_subset as _select_budget_subset
 from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
 from core.cns_penetration_predictor import predict as _predict_cns_penetration
+from core.target_reference_screening import target_similarity_score as _target_similarity_score
 from core.utils.grover_math import compute_grover_theta, compute_k_raw
 from core.gradient_branchless import compute_gradient_branchless
 from config.constants import PHARMA_CONSTANTS
@@ -678,6 +679,8 @@ class ScreenResponse(BaseModel):
     computation_time_ms: float
     precision_proof: Optional[Dict] = None
     entanglement_analysis: Optional[Dict] = None
+    target_match: Optional[Dict] = None      # set only when target_protein matched a curated real target
+    methodology_notes: List[str] = Field(default_factory=list)
     # FOR RESEARCH USE ONLY — see regulatory.py
     regulatory: Optional[Dict] = None
 
@@ -869,6 +872,55 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             * (1.0 - flexibility_penalty)
         )
 
+    # ── Target-aware binding score (2026-08-09) ─────────────────────────────
+    # Closes the root-cause bug documented in docs/reports/
+    # PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md §4-5/7.3-7.4: target_protein
+    # was pure inert metadata — mw_factor/logp_factor above are centered on
+    # fixed generic constants regardless of which target was requested, so
+    # two different named targets always scored a compound identically
+    # (empirically confirmed: 0/5 real EGFR inhibitors passed the hit
+    # threshold against their own real target, while Ibuprofen/Paracetamol
+    # did — because a compound merely close to a generic MW~500/logP~2.5
+    # "drug-like" sweet spot always outscored one that actually resembles
+    # known real binders for the requested target).
+    #
+    # For compounds with a real, parseable smiles AND a target_protein
+    # matching one of 8 curated targets (real ChEMBL potent actives,
+    # ligand-based 2D Tanimoto similarity — core/target_reference_screening.py,
+    # NOT physical docking), similarity to those real actives becomes the
+    # PRIMARY driver of binding strength — not a secondary multiplier
+    # layered on the target-blind formula, which live-tested too weak to
+    # ever overcome a compound's baseline MW/logP fit (confirmed empirically:
+    # a first attempt at "multiply by 0.4+1.8*similarity" left a merely
+    # drug-like-shaped but structurally irrelevant compound like Aspirin
+    # still outscoring a genuine, target-relevant EGFR inhibitor like
+    # Vandetanib, because Aspirin's baseline MW/logP fit was too strong for
+    # a moderate multiplier to overcome). Generic descriptors are dampened
+    # (0.3 power) to a secondary drug-likeness role, and the Lipinski/
+    # flexibility penalties are halved — this reflects how real ligand-based
+    # screening actually works: find a target-relevant scaffold first, then
+    # optimize its physicochemical properties, not the reverse.
+    #
+    # Compounds with no target match (unmapped target_protein, or no real
+    # smiles) keep the exact original formula unchanged — byte-for-byte
+    # identical behavior/tests to before this feature existed.
+    target_match_info = None
+    per_compound_similarity = [None] * n  # parallel to body.compounds — surfaced per-hit below
+    for i, c in enumerate(body.compounds):
+        sim = _target_similarity_score(c.smiles, body.target_protein)
+        if sim is None:
+            continue
+        target_match_info = sim  # same chembl_target_id/target_name for every match (one target_protein per request)
+        per_compound_similarity[i] = sim["similarity"]
+        sim_term = 0.3 + 0.7 * sim["similarity"]              # [0.3, 1.0] — dominant term
+        mw_term = float(mw_factor[i]) ** 0.3                  # dampened secondary term
+        logp_term = max(0.0, float(logp_factor[i])) ** 0.3    # dampened secondary term
+        lip_term = 1.0 - float(lipinski_penalty[i]) * 0.5
+        flex_term = 1.0 - min(float(rb_array[i]) * 0.05, 0.3) * 0.5
+        binding_energies[i] = -(
+            amp * 12.0 * sim_term * mw_term * logp_term * lip_term * flex_term
+        )
+
     # Hit filtering (boolean masking)
     hit_mask = binding_energies <= body.binding_threshold_kcal
     hit_indices = np.where(hit_mask)[0]
@@ -926,6 +978,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             "tpsa_estimate_A2": tpsa,
             "pains_alert": pains,
             "candidate_score": _candidate_score(pic50, qed, si, herg, cyp),
+            "target_similarity": per_compound_similarity[idx],  # None unless this compound matched a curated target
         }
 
         if use_hamiltonian:
@@ -1039,6 +1092,26 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         precision_proof=_precision_proof(
             best_e, "best_binding_energy_kcal_mol"),
         entanglement_analysis=entanglement_analysis,
+        target_match=target_match_info,
+        methodology_notes=(
+            [
+                f"binding_energy_kcal_mol is scaled by structural (2D Tanimoto, "
+                f"Morgan fingerprint) similarity to {target_match_info['n_reference_compounds']} "
+                f"real ChEMBL-documented potent actives ({target_match_info['chembl_target_id']}, "
+                f"{target_match_info['target_name']}, IC50/Ki<=100nM) — ligand-based virtual "
+                f"screening, NOT physical docking (no receptor 3D structure used). See "
+                f"docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md sections 4-5, 7.3-7.4 "
+                f"for why this replaces the previous target-blind formula.",
+            ] if target_match_info is not None else
+            [
+                f"target_protein='{body.target_protein}' did not match any of the curated "
+                f"targets with real reference-ligand data (see core/target_reference_screening."
+                f"known_targets()) or no compound had a real, parseable smiles — binding_energy "
+                f"uses the generic MW/logP-proxy formula, which does NOT differentiate between "
+                f"targets. Do not read hits as target-specific unless target_match is present "
+                f"in this response.",
+            ]
+        ),
         regulatory=_reg_meta("pharma_screen"),
     )
 
