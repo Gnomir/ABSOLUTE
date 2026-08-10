@@ -58,8 +58,23 @@ DB_PASSWORD=           # Generate: python -c "import secrets; print(secrets.toke
 
 ### Web Dashboard
 
+**`medicine-portal/` is THE public site (port 3000)** — the actively maintained pharma
+client portal. Confirmed 2026-08-09/10: `docker-compose.yml`'s `web` service builds
+`./medicine-portal`, and `nginx/nginx.conf`'s `web_frontend` upstream points at
+`web:3000` — not `web-platform`.
+
 ```bash
-cd web-platform && npm run dev  # Port 3000
+cd medicine-portal && npm run dev  # Port 3000 — the public site
+```
+
+`web-platform/` (general multi-industry admin dashboard — logistics/finance/defense/
+government, no medicine-portal equivalent) is kept running but **internal-only, on
+port 3001**, not linked from anywhere public, not in nginx. Do not treat it as "the"
+frontend or default to editing it when the user says "the site"/"сайт" without
+qualification — that almost always means medicine-portal.
+
+```bash
+cd web-platform && npx next dev -p 3001  # package.json's "dev" script (plain `next dev`) defaults to 3000 — override explicitly to avoid colliding with medicine-portal
 ```
 
 ### Docker
@@ -112,7 +127,8 @@ tests/performance/
 |-----------|----------|
 | `core/` | Mathematical core: amplitude_engine, grover_attention, aqua_*, paged_grover_cache |
 | `api/` | FastAPI endpoints |
-| `web-platform/` | Next.js frontend (Jest tests) |
+| `medicine-portal/` | **THE public site** — pharma client portal, Next.js, port 3000 (Jest tests) |
+| `web-platform/` | Internal-only admin dashboard (logistics/finance/defense/government), port 3001, not in nginx — do not confuse with the public site |
 | `tests/unit/` | 148+ pytest files (7000+ tests) |
 | `docs/papers/` | Scientific papers (Paper 01 = core math, Paper 09 = numerical analysis) |
 | `docs/scientific-papers/drafts/` | AQUA Doctrine and other drafts |

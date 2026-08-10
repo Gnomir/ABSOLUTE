@@ -130,7 +130,8 @@ $py = "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe"
 |---|---|
 | `core/` | Математичне ядро: amplitude_engine, grover_attention, aqua_*, paged_grover_cache |
 | `api/` | FastAPI endpoints |
-| `web-platform/` | Next.js frontend (Jest тести) |
+| `medicine-portal/` | **ГОЛОВНИЙ публічний сайт** — pharma client portal, Next.js, порт 3000 (Jest тести) |
+| `web-platform/` | Внутрішня admin-панель (logistics/finance/defense/government), порт 3001, не в nginx — не плутати з головним сайтом |
 | `tests/unit/` | 148+ файлів pytest (7000+ тестів) |
 | `docs/papers/` | Наукові paper-и (Paper 01 = core math, Paper 09 = numerical analysis) |
 | `docs/scientific-papers/drafts/` | AQUA Doctrine та інші чернетки |

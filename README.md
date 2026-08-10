@@ -30,7 +30,7 @@ Together: **O(1) + O(√N) = Analytical Quantum Oracle Emulator (AQOE)**
 
 ### The Mathematical Breakthrough
 
-👉 **[Read the Official Whitepaper: Mathematical Breakthrough of AQUA](file:///E:/A.B.S.O.L.U.T.E/docs/whitepapers/AQUA_MATHEMATICAL_BREAKTHROUGH_2026.md)**
+👉 **[Read the Official Whitepaper: Mathematical Breakthrough of AQUA](file:///D:/A.B.S.O.L.U.T.E/docs/whitepapers/AQUA_MATHEMATICAL_BREAKTHROUGH_2026.md)**
 
 **The `cos²(2εθ)` Formula:**
 
@@ -1032,7 +1032,7 @@ C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe -m uvicorn mi
 $proc = Start-Process `
   -FilePath "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe" `
   -ArgumentList "-m", "uvicorn", "military.gateway:app", "--host", "0.0.0.0", "--port", "9000" `
-  -WorkingDirectory "E:\A.B.S.O.L.U.T.E" `
+  -WorkingDirectory "D:\A.B.S.O.L.U.T.E" `
   -PassThru -WindowStyle Hidden
 # Verify: Invoke-RestMethod http://localhost:9000/health
 ```
@@ -1043,7 +1043,8 @@ $proc = Start-Process `
 |---------|------|--------|---------|
 | Civilian API | 8000 | Python 3.11 | `uvicorn api.gateway:app` |
 | Military Gateway | 9000 | Python 3.11 | `uvicorn military.gateway:app` |
-| Web Dashboard | 3000 | Node.js | `npm run dev` (in `web-platform/`) |
+| **Web Dashboard (public site)** | **3000** | Node.js | `npm run dev` (in `medicine-portal/`) |
+| Internal Admin Dashboard | 3001 | Node.js | `npx next dev -p 3001` (in `web-platform/`) — not in nginx, not public |
 
 ```bash
 # Run core tests (use pytest directly — tests stub numpy)
@@ -1251,7 +1252,10 @@ A.B.S.O.L.U.T.E/
 ├── sdk-js/                         ← TypeScript client SDK (20 tests)
 ├── vscode-extension/               ← VS Code integration
 ├── telegram_bot/                   ← Client-facing ROI demo bot
-├── web-platform/                   ← Next.js 16 + React 19 + TypeScript dashboard
+├── medicine-portal/                ← THE public site (port 3000) — pharma client portal, Next.js
+│   └── app/(dashboard)/            ← Screen, library, chem, genomics, assistant, billing, settings...
+├── web-platform/                   ← Internal-only admin dashboard (port 3001, not in nginx) —
+│   │                                  logistics/finance/defense/government, no medicine-portal equivalent
 │   └── src/app/
 │       ├── (public)/               ← Landing, login, register, 2FA
 │       └── dashboard/              ← Compute, license, analytics, billing, admin
@@ -2177,7 +2181,7 @@ GET  /v1/verify-amplitude            → O(√N) amplitude verification
 
 **Run holomisha tests (requires .venv_new):**
 ```bash
-source "E:/A.B.S.O.L.U.T.E/holomisha/.venv_new/Scripts/activate"
+source "D:/A.B.S.O.L.U.T.E/holomisha/.venv_new/Scripts/activate"
 cd holomisha/server
 python -m pytest test_digital_specnaz.py tests/test_linear_coordinator.py -v
 ```
