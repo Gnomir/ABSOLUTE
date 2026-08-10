@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CheckCircle2, Columns3, Loader2, Search, Sparkles, Trash2, X,
+  Award, CheckCircle2, Columns3, Loader2, Search, Sparkles, Trash2, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -57,6 +57,17 @@ interface CompareAdmet {
   overall_drug_likeness: number;
   sa_score: number | null;
   verdict: 'PROMISING' | 'BORDERLINE' | 'POOR';
+}
+
+// EU AI Act Article 9 certificate — proof of determinism, not a prediction.
+// Matches api/routes/pharma.py::_issue_pharma_certificate's return shape.
+interface EuAiActCert {
+  certificate_id: string;
+  issued_at: string;
+  domain: string;
+  risk_level: string;
+  overall_score: number;
+  immutable_hash: string;
 }
 
 const RISK_COLOR: Record<string, string> = {
@@ -115,6 +126,8 @@ export default function LibraryPage() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [compareData, setCompareData] = useState<Record<number, CompareAdmet>>({});
+  const [compareCertify, setCompareCertify] = useState(false);
+  const [compareCert, setCompareCert] = useState<EuAiActCert | null>(null);
   const MAX_COMPARE = 6;
 
   function toggleSelected(id: number) {
@@ -132,6 +145,7 @@ export default function LibraryPage() {
     setCompareOpen(true);
     setCompareLoading(true);
     setCompareError(null);
+    setCompareCert(null);
     try {
       const r = await apiClient.post('/pharma/admet', {
         compounds: compounds.map(c => ({
@@ -143,12 +157,14 @@ export default function LibraryPage() {
           hba: c.hba ?? 0,
           rotatable_bonds: c.rotatable_bonds ?? 0,
         })),
+        certify: compareCertify,
       });
       const byId: Record<number, CompareAdmet> = {};
       for (const row of r.data.results as (CompareAdmet & { id: string })[]) {
         byId[Number(row.id)] = row;
       }
       setCompareData(byId);
+      setCompareCert(r.data.eu_ai_act_cert ?? null);
     } catch (err: unknown) {
       setCompareError(extractApiError(err, 'Не вдалося порівняти сполуки'));
     } finally {
@@ -303,6 +319,13 @@ export default function LibraryPage() {
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
             <input type="checkbox" checked={lipinskiOnly} onChange={e => { setLipinskiOnly(e.target.checked); setOffset(0); }} />
             ЛИШЕ LIPINSKI-СУМІСНІ
+          </label>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            title="Видати EU AI Act сертифікат (holomisha Ψ незмінний хеш) для найкращої сполуки — доводить детермінованість результату, а не лише прогнозує"
+          >
+            <input type="checkbox" checked={compareCertify} onChange={e => setCompareCertify(e.target.checked)} />
+            EU AI ACT СЕРТИФІКАТ
           </label>
           <button
             onClick={runCompare}
@@ -483,6 +506,22 @@ export default function LibraryPage() {
               })}
             </div>
           </div>
+
+          {compareCertify && !compareLoading && (
+            compareCert ? (
+              <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', background: 'var(--bg-void)', border: '1px solid var(--mint)', padding: '0.6rem 0.75rem' }}>
+                <Award size={16} style={{ color: 'var(--mint)', flexShrink: 0 }} />
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
+                  Сертифікат <b>{compareCert.certificate_id}</b> — доведена детермінованість (не прогноз), не лише передбачення
+                </div>
+                <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{compareCert.immutable_hash.slice(0, 24)}…</span>
+              </div>
+            ) : (
+              <div style={{ marginTop: '0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                Сертифікат не видано (assessment не пройшов перевірку відповідності).
+              </div>
+            )
+          )}
         </div>
       )}
 

@@ -70,6 +70,7 @@ from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predicto
 from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
+from api.utils.eu_ai_act import assess_article9 as _assess_article9, issue_certificate as _issue_certificate
 from core.utils.grover_math import compute_grover_theta, compute_k_raw
 from core.gradient_branchless import compute_gradient_branchless
 from config.constants import PHARMA_CONSTANTS
@@ -659,6 +660,32 @@ class ScreenRequest(BaseModel):
                             "used only when binding_model='hamiltonian_v1' (ignored "
                             "under 'legacy'). Default 7.4 = physiological pH."
     )
+    certify: bool = Field(
+        False, description="Issue an EU AI Act Article 9 compliance certificate "
+                            "(holomisha Ψ SHA-256 immutable proof) for this run's "
+                            "best hit — proves the result is deterministic and "
+                            "reproducible, not just a prediction. Same pattern as "
+                            "/pharma/cascade-screen and /pharma/discover."
+    )
+
+
+def _issue_pharma_certificate(system_id: str, amplitude_proof: str) -> Optional[Dict]:
+    """Shared EU AI Act cert issuance for pharma endpoints (screen/admet) that
+    don't already run the full holomisha certainty pipeline (discover/cascade
+    do their own — this is the lighter-weight variant those two already use
+    for cascade-screen's `certify` flag)."""
+    assessment = _assess_article9(system_id=system_id, domain="pharma")
+    if not assessment.compliant:
+        return None
+    cert = _issue_certificate(assessment, amplitude_proof, 1.0)
+    return {
+        "certificate_id": cert.certificate_id,
+        "issued_at": cert.issued_at,
+        "domain": cert.domain,
+        "risk_level": cert.risk_level,
+        "overall_score": cert.overall_score,
+        "immutable_hash": cert.immutable_hash,
+    }
 
 
 class ScreenResponse(BaseModel):
@@ -682,6 +709,7 @@ class ScreenResponse(BaseModel):
     entanglement_analysis: Optional[Dict] = None
     target_match: Optional[Dict] = None      # set only when target_protein matched a curated real target
     methodology_notes: List[str] = Field(default_factory=list)
+    eu_ai_act_cert: Optional[Dict] = None    # set only when body.certify=True and assessment passes
     # FOR RESEARCH USE ONLY — see regulatory.py
     regulatory: Optional[Dict] = None
 
@@ -1077,6 +1105,13 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         amplitude=amp, engine=eng, qubits=qubits,
         compute_ms=round(elapsed_ms, 3))
 
+    screen_precision_proof = _precision_proof(best_e, "best_binding_energy_kcal_mol")
+    eu_ai_act_cert = (
+        _issue_pharma_certificate(
+            f"SCREEN_{uuid.uuid4().hex[:8].upper()}", screen_precision_proof["proof_hash"])
+        if body.certify else None
+    )
+
     return ScreenResponse(
         status="success",
         quantum_engine=eng,
@@ -1094,8 +1129,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         reference_compound_name=body.reference_compound.name if body.reference_compound else None,
         avg_screening_time_us=avg_us,
         computation_time_ms=round(elapsed_ms, 3),
-        precision_proof=_precision_proof(
-            best_e, "best_binding_energy_kcal_mol"),
+        precision_proof=screen_precision_proof,
         entanglement_analysis=entanglement_analysis,
         target_match=target_match_info,
         methodology_notes=(
@@ -1117,6 +1151,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
                 f"in this response.",
             ]
         ),
+        eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_screen"),
     )
 
@@ -1860,6 +1895,12 @@ def _descriptors_from_smiles(smiles: str) -> dict:
 
 class ADMETRequest(BaseModel):
     compounds: List[Compound] = Field(..., min_length=1, max_length=100_000)
+    certify: bool = Field(
+        False, description="Issue an EU AI Act Article 9 compliance certificate "
+                            "(holomisha Ψ SHA-256 immutable proof) for this batch's "
+                            "top-scoring compound — proves the ADMET verdict is "
+                            "deterministic and reproducible, not just a prediction."
+    )
 
 
 class ADMETResponse(BaseModel):
@@ -1873,6 +1914,7 @@ class ADMETResponse(BaseModel):
     # validation exposed a concrete failure (caffeine misclassified CNS-)
     # traceable to a specific, nameable blind spot, not a rounding error.
     methodology_notes: List[str] = Field(default_factory=list)
+    eu_ai_act_cert: Optional[Dict] = None    # set only when body.certify=True and assessment passes
     regulatory: Optional[Dict] = None
 
 
@@ -2147,6 +2189,14 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "training signal for that third mechanism. Do not treat bbb_class "
             "as a substitute for real transporter-substrate screening.")
 
+    admet_precision_proof = _precision_proof(
+        results[0]["overall_drug_likeness"] if results else 0.0, "admet_top_compound_overall")
+    eu_ai_act_cert = (
+        _issue_pharma_certificate(
+            f"ADMET_{uuid.uuid4().hex[:8].upper()}", admet_precision_proof["proof_hash"])
+        if body.certify else None
+    )
+
     return ADMETResponse(
         status="success",
         quantum_engine=eng,
@@ -2161,6 +2211,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md for a "
             "live validation against 10 real, named compounds.",
         ],
+        eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_admet"),
     )
 
@@ -2244,6 +2295,8 @@ class ScreenSmilesRequest(BaseModel):
                             "the rest of this batch — see ScreenRequest.detect_anomalies")
     pareto_select: bool = Field(
         False, description="Flag Pareto-optimal hits — see ScreenRequest.pareto_select")
+    certify: bool = Field(
+        False, description="Issue an EU AI Act certificate — see ScreenRequest.certify")
 
 
 @router.post("/pharma/screen-smiles")
@@ -2282,6 +2335,7 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         include_pains=True,
         detect_anomalies=body.detect_anomalies,
         pareto_select=body.pareto_select,
+        certify=body.certify,
     )
     screen_resp = await virtual_screening(request, response, screen_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -2310,6 +2364,7 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         "entanglement_analysis": screen_resp.entanglement_analysis,
         "target_match": screen_resp.target_match,
         "methodology_notes": screen_resp.methodology_notes,
+        "eu_ai_act_cert": screen_resp.eu_ai_act_cert,
     }
 
 

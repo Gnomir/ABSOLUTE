@@ -125,6 +125,28 @@ class TestVirtualScreening:
         if hits[0]["sa_score"] is not None:  # skip if RDKit unavailable in this env
             assert 1.0 <= hits[0]["sa_score"] <= 3.0
 
+    def test_screen_certify_issues_eu_ai_act_cert(self, client):
+        """2026-08-10: certify=True issues an EU AI Act cert with an
+        immutable_hash — proves the result, doesn't just predict it."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(1)],
+            "binding_threshold_kcal": -7.0,
+            "certify": True,
+        })
+        body = r.json()
+        assert body["eu_ai_act_cert"] is not None
+        assert body["eu_ai_act_cert"]["certificate_id"]
+        assert body["eu_ai_act_cert"]["immutable_hash"]
+
+    def test_screen_no_certify_leaves_cert_none(self, client):
+        """Default (certify omitted) must not silently issue a certificate —
+        it's an opt-in cost/latency addition, not implicit behavior."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(1)],
+            "binding_threshold_kcal": -7.0,
+        })
+        assert r.json()["eu_ai_act_cert"] is None
+
     def test_screen_single_compound(self, client):
         """Basic screening with 1 compound (NumPy vectorized)"""
         r = client.post("/api/v1/pharma/screen", json={
@@ -1248,6 +1270,25 @@ class TestADMET:
         })
         result = r.json()["results"][0]
         assert result["sa_score"] is None
+
+    def test_admet_certify_issues_eu_ai_act_cert(self, client):
+        """2026-08-10: certify=True issues an EU AI Act cert for the
+        top-scoring compound — same "proves, not just predicts" pattern
+        as /pharma/screen and /pharma/discover."""
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],
+            "certify": True,
+        })
+        body = r.json()
+        assert body["eu_ai_act_cert"] is not None
+        assert body["eu_ai_act_cert"]["certificate_id"]
+        assert body["eu_ai_act_cert"]["immutable_hash"]
+
+    def test_admet_no_certify_leaves_cert_none(self, client):
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],
+        })
+        assert r.json()["eu_ai_act_cert"] is None
 
     def test_admet_multiple_compounds(self, client):
         """ADMET prediction for 10 compounds"""

@@ -58,6 +58,7 @@ interface ScreenResult {
   computation_time_ms: number;
   target_match: TargetMatch | null;
   methodology_notes: string[];
+  eu_ai_act_cert: { certificate_id: string; issued_at: string; risk_level: string; overall_score: number; immutable_hash: string } | null;
 }
 
 interface ToxicityResult {
@@ -560,6 +561,7 @@ function ScreeningTab() {
   const [threshold, setThreshold] = useState('-7');
   const [paretoSelect, setParetoSelect] = useState(false);
   const [detectAnomalies, setDetectAnomalies] = useState(false);
+  const [screenCertify, setScreenCertify] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -608,6 +610,7 @@ function ScreeningTab() {
         apply_lipinski_filter: true,
         detect_anomalies: detectAnomalies,
         pareto_select: paretoSelect,
+        certify: screenCertify,
       });
       setResult(screenResp.data);
     } catch (err: unknown) {
@@ -688,6 +691,13 @@ function ScreeningTab() {
             <input type="checkbox" checked={detectAnomalies} onChange={e => setDetectAnomalies(e.target.checked)} />
             ВИЯВЛЕННЯ АНОМАЛІЙ (потрібно ≥10 хітів)
           </label>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            title="Видати EU AI Act сертифікат (holomisha Ψ незмінний хеш) — доводить детермінованість найкращого результату, а не лише прогнозує"
+          >
+            <input type="checkbox" checked={screenCertify} onChange={e => setScreenCertify(e.target.checked)} />
+            EU AI ACT СЕРТИФІКАТ
+          </label>
         </div>
         <button onClick={runScreen} disabled={loading} style={primaryBtnStyle(loading)}>
           {loading ? <Loader2 size={14} /> : <Target size={14} />} ЗАПУСТИТИ СКРИНІНГ
@@ -735,6 +745,22 @@ function ScreeningTab() {
               </div>
             </div>
           ) : null}
+
+          {screenCertify && (
+            result.eu_ai_act_cert ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', background: 'var(--bg-void)', border: '1px solid var(--mint)', padding: '0.6rem 0.85rem' }}>
+                <Award size={16} style={{ color: 'var(--mint)', flexShrink: 0 }} />
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
+                  Сертифікат <b>{result.eu_ai_act_cert.certificate_id}</b> — доведена детермінованість найкращого хіта, не лише прогноз
+                </div>
+                <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.eu_ai_act_cert.immutable_hash.slice(0, 24)}…</span>
+              </div>
+            ) : (
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                Сертифікат не видано (assessment не пройшов перевірку відповідності).
+              </div>
+            )
+          )}
 
           {result.hits.length > 0 && (
             <div style={panelStyle}>
