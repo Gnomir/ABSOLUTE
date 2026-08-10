@@ -24,6 +24,7 @@ interface ScreenHit {
   pic50: number;
   drug_potency_class: string;
   qed_score: number;
+  sa_score: number | null; // 1 (easy) - 10 (hard) synthetic accessibility, RDKit SA_Score
   lipinski_compliant: boolean;
   herg_risk: 'HIGH' | 'MEDIUM' | 'LOW';
   cyp3a4_risk: 'HIGH' | 'MEDIUM' | 'LOW';
@@ -474,6 +475,14 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
         )}
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>IC50 {hit.ic50_nm.toFixed(1)} нМ · pIC50 {hit.pic50}</span>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>QED {hit.qed_score}</span>
+        {hit.sa_score != null && (
+          <span
+            title="Synthetic Accessibility (Ertl & Schuffenhauer 2009): 1=легко синтезувати, 10=дуже важко"
+            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: hit.sa_score <= 4 ? 'var(--mint)' : hit.sa_score <= 6 ? 'var(--amber)' : 'var(--red)' }}
+          >
+            SA {hit.sa_score}
+          </span>
+        )}
         {hit.lipinski_compliant
           ? <CheckCircle2 size={13} style={{ color: 'var(--mint)' }} />
           : <X size={13} style={{ color: 'var(--red)' }} />}

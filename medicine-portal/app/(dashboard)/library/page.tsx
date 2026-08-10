@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CheckCircle2, Loader2, Search, Sparkles, Trash2, X,
+  CheckCircle2, Columns3, Loader2, Search, Sparkles, Trash2, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -46,6 +46,26 @@ interface SimilarResult {
   angular_distance: number;
 }
 
+// ADMET fields actually used in the comparison table — matches
+// api/routes/pharma.py::predict_admet's per-compound result dict.
+interface CompareAdmet {
+  bbb_class: string;
+  bbb_class_source: 'ml' | 'rule';
+  herg_risk: string;
+  ames_mutagenicity_risk: string;
+  hepatotoxicity_risk: string;
+  overall_drug_likeness: number;
+  sa_score: number | null;
+  verdict: 'PROMISING' | 'BORDERLINE' | 'POOR';
+}
+
+const RISK_COLOR: Record<string, string> = {
+  LOW: 'var(--mint)', MEDIUM: 'var(--amber)', HIGH: 'var(--red)',
+};
+const VERDICT_COLOR: Record<string, string> = {
+  PROMISING: 'var(--mint)', BORDERLINE: 'var(--amber)', POOR: 'var(--red)',
+};
+
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
   border: '1px solid var(--border)',
@@ -86,6 +106,55 @@ export default function LibraryPage() {
   const [similarFor, setSimilarFor] = useState<LibraryCompound | null>(null);
   const [similarResults, setSimilarResults] = useState<SimilarResult[] | null>(null);
   const [similarLoading, setSimilarLoading] = useState(false);
+
+  // Compound comparison — the SAR-table workflow: pick 2-6 compounds,
+  // see structures + ADMET side by side. Previously the site had no way
+  // to look at more than one compound at once anywhere.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [compareData, setCompareData] = useState<Record<number, CompareAdmet>>({});
+  const MAX_COMPARE = 6;
+
+  function toggleSelected(id: number) {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_COMPARE) next.add(id);
+      return next;
+    });
+  }
+
+  async function runCompare() {
+    const compounds = items.filter(c => selected.has(c.id));
+    if (compounds.length < 2) return;
+    setCompareOpen(true);
+    setCompareLoading(true);
+    setCompareError(null);
+    try {
+      const r = await apiClient.post('/pharma/admet', {
+        compounds: compounds.map(c => ({
+          id: String(c.id),
+          smiles: c.smiles ?? undefined,
+          molecular_weight: c.mw ?? 0,
+          logp: c.logp ?? 0,
+          hbd: c.hbd ?? 0,
+          hba: c.hba ?? 0,
+          rotatable_bonds: c.rotatable_bonds ?? 0,
+        })),
+      });
+      const byId: Record<number, CompareAdmet> = {};
+      for (const row of r.data.results as (CompareAdmet & { id: string })[]) {
+        byId[Number(row.id)] = row;
+      }
+      setCompareData(byId);
+    } catch (err: unknown) {
+      setCompareError(extractApiError(err, 'Не вдалося порівняти сполуки'));
+    } finally {
+      setCompareLoading(false);
+    }
+  }
 
   const loadStats = useCallback(async () => {
     setLoadingStats(true);
@@ -235,6 +304,20 @@ export default function LibraryPage() {
             <input type="checkbox" checked={lipinskiOnly} onChange={e => { setLipinskiOnly(e.target.checked); setOffset(0); }} />
             ЛИШЕ LIPINSKI-СУМІСНІ
           </label>
+          <button
+            onClick={runCompare}
+            disabled={selected.size < 2}
+            title={selected.size < 2 ? 'Оберіть 2+ сполук у таблиці для порівняння' : `Порівняти ${selected.size} сполук`}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.35rem',
+              padding: '0.4rem 0.7rem', background: selected.size >= 2 ? 'var(--mint)' : 'transparent',
+              border: '1px solid var(--mint)', color: selected.size >= 2 ? '#fff' : 'var(--mint)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700,
+              cursor: selected.size < 2 ? 'not-allowed' : 'pointer', opacity: selected.size < 2 ? 0.5 : 1,
+            }}
+          >
+            <Columns3 size={12} /> ПОРІВНЯТИ {selected.size > 0 ? `(${selected.size})` : ''}
+          </button>
         </div>
 
         {loadingList ? (
@@ -248,14 +331,23 @@ export default function LibraryPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                  {['', 'НАЗВА', 'ФОРМУЛА', 'MW', 'LOGP', 'LIPINSKI', ''].map((h, i) => (
+                  {['', '', 'НАЗВА', 'ФОРМУЛА', 'MW', 'LOGP', 'LIPINSKI', ''].map((h, i) => (
                     <th key={`${h}-${i}`} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {items.map((c, i) => (
-                  <tr key={c.id} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
+                  <tr key={c.id} style={{ borderBottom: '1px solid var(--border-dim)', background: selected.has(c.id) ? 'var(--mint-dim)' : i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
+                    <td style={{ padding: '0.3rem 0.4rem' }}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(c.id)}
+                        onChange={() => toggleSelected(c.id)}
+                        disabled={!selected.has(c.id) && selected.size >= MAX_COMPARE}
+                        title={!selected.has(c.id) && selected.size >= MAX_COMPARE ? `Максимум ${MAX_COMPARE} для порівняння` : 'Обрати для порівняння'}
+                      />
+                    </td>
                     <td style={{ padding: '0.3rem 0.6rem' }}><MoleculeStructure smiles={c.smiles} size={40} title={c.name} /></td>
                     <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 600 }}>{c.name}</td>
                     <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>{c.formula ?? '—'}</td>
@@ -301,6 +393,98 @@ export default function LibraryPage() {
           </div>
         )}
       </div>
+
+      {/* Compound comparison — SAR-table workflow */}
+      {compareOpen && (
+        <div style={panelStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <Columns3 size={14} style={{ color: 'var(--mint)' }} />
+            <span className="section-label">ПОРІВНЯННЯ СПОЛУК ({selected.size})</span>
+            <button
+              onClick={() => { setCompareOpen(false); setSelected(new Set()); setCompareData({}); }}
+              style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: 'var(--text-dim)', cursor: 'pointer' }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          {compareError && (
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--red)', marginBottom: '0.75rem' }}>{compareError}</div>
+          )}
+
+          <div style={{ overflowX: 'auto' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', minWidth: 'min-content' }}>
+              {items.filter(c => selected.has(c.id)).map(c => {
+                const admet = compareData[c.id];
+                return (
+                  <div key={c.id} style={{
+                    flex: '0 0 200px', background: 'var(--bg-void)', border: '1px solid var(--border)',
+                    padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem',
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'center' }}>
+                      <MoleculeStructure smiles={c.smiles} size={100} title={c.name} />
+                    </div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)', textAlign: 'center' }}>
+                      {c.name}
+                    </div>
+
+                    {[
+                      { label: 'MW', value: c.mw != null ? `${c.mw} г/моль` : '—' },
+                      { label: 'LogP', value: c.logp ?? '—' },
+                      { label: 'HBD / HBA', value: `${c.hbd ?? '—'} / ${c.hba ?? '—'}` },
+                      { label: 'Lipinski', value: c.lipinski_pass === true ? '✓' : c.lipinski_pass === false ? '✗' : '—' },
+                    ].map(f => (
+                      <div key={f.label} style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                        <span style={{ color: 'var(--text-dim)' }}>{f.label}</span>
+                        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{f.value}</span>
+                      </div>
+                    ))}
+
+                    <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      {compareLoading ? (
+                        <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem' }}>
+                          <Loader2 size={12} /> ADMET…
+                        </div>
+                      ) : admet ? (
+                        <>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                            <span style={{ color: 'var(--text-dim)' }} title={admet.bbb_class_source === 'ml' ? 'ML-модель (RandomForest)' : 'Правило пасивної дифузії'}>
+                              ГЕБ {admet.bbb_class_source === 'ml' ? '(ML)' : '(правило)'}
+                            </span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{admet.bbb_class}</span>
+                          </div>
+                          {([
+                            ['hERG', admet.herg_risk],
+                            ['AMES', admet.ames_mutagenicity_risk],
+                            ['Гепатотокс.', admet.hepatotoxicity_risk],
+                          ] as const).map(([label, risk]) => (
+                            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                              <span style={{ color: 'var(--text-dim)' }}>{label}</span>
+                              <span style={{ color: RISK_COLOR[risk] ?? 'var(--text-primary)', fontWeight: 700 }}>{risk}</span>
+                            </div>
+                          ))}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                            <span style={{ color: 'var(--text-dim)' }} title="Synthetic Accessibility (Ertl & Schuffenhauer 2009): 1=легко синтезувати, 10=дуже важко">
+                              SA-score
+                            </span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{admet.sa_score ?? '—'}</span>
+                          </div>
+                          <div style={{
+                            marginTop: '0.25rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700,
+                            color: VERDICT_COLOR[admet.verdict], border: `1px solid ${VERDICT_COLOR[admet.verdict]}`, padding: '0.25rem',
+                          }}>
+                            {admet.verdict === 'PROMISING' ? 'ПЕРСПЕКТИВНО' : admet.verdict === 'BORDERLINE' ? 'НА МЕЖІ' : 'СЛАБКО'}
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Similarity results */}
       {similarFor && (

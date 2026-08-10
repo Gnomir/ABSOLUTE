@@ -12,6 +12,7 @@ Author: Inventor Mironov Mykhailo Viktorovych
 """
 from __future__ import annotations
 
+import os
 import re
 import logging
 from typing import Dict, Any, List, Optional
@@ -610,6 +611,51 @@ def render_structure_2d(smiles: str, fmt: str = "png",
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Synthetic Accessibility Score (2026-08-10)
+# Ertl & Schuffenhauer, J. Cheminform. 2009 — standard medchem hit-triage
+# metric (1 = easy to synthesize, 10 = very difficult), estimated from
+# fragment-contribution frequency (rarer fragments -> harder) plus a
+# complexity penalty (ring systems, stereocenters, macrocycles, size).
+# Ships as RDKit's own Contrib/SA_Score module (fpscores.pkl.gz, a
+# precomputed fragment-frequency table from ~1M PubChem structures) — not
+# vendored here, imported from the installed rdkit package at call time.
+# ─────────────────────────────────────────────────────────────────────────────
+
+_sascorer = None  # lazy singleton — the fpscores.pkl.gz load is not free
+
+
+def calculate_sa_score(smiles: str) -> Optional[float]:
+    """Synthetic accessibility score, 1 (easy) - 10 (hard).
+
+    Returns None if RDKit (or its bundled SA_Score contrib module) isn't
+    available, or the SMILES doesn't parse — callers must handle None,
+    this never raises for a routine "can't compute" case.
+    """
+    global _sascorer
+    if not smiles or not smiles.strip():
+        return None
+    try:
+        if _sascorer is None:
+            import sys
+            from rdkit.Chem import RDConfig
+            sa_dir = os.path.join(RDConfig.RDContribDir, "SA_Score")
+            if sa_dir not in sys.path:
+                sys.path.append(sa_dir)
+            import sascorer as _sascorer_module
+            _sascorer = _sascorer_module
+
+        from rdkit import Chem, RDLogger
+        RDLogger.DisableLog("rdApp.*")
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None or mol.GetNumAtoms() == 0:
+            return None
+        return round(_sascorer.calculateScore(mol), 3)
+    except Exception as exc:
+        logger.warning("calculate_sa_score failed for '%s': %s", smiles, exc)
+        return None
 
 
 # ─────────────────────────────────────────────────────────────────────────────

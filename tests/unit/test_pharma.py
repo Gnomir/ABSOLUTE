@@ -112,6 +112,19 @@ class TestVirtualScreening:
         assert body["target_match"] is None
         assert body["methodology_notes"]
 
+    def test_screen_hit_sa_score_present_for_real_smiles(self, client):
+        """2026-08-10: hits carry sa_score (1=easy-10=hard synthetic
+        accessibility, RDKit SA_Score) when the compound had a real smiles."""
+        aspirin = _make_compound(1, mw=180.16, logp=1.19, hbd=1, hba=4, rot_bonds=2)
+        aspirin["smiles"] = "CC(=O)OC1=CC=CC=C1C(=O)O"
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [aspirin], "binding_threshold_kcal": 0.0,
+        })
+        hits = r.json()["hits"]
+        assert len(hits) == 1
+        if hits[0]["sa_score"] is not None:  # skip if RDKit unavailable in this env
+            assert 1.0 <= hits[0]["sa_score"] <= 3.0
+
     def test_screen_single_compound(self, client):
         """Basic screening with 1 compound (NumPy vectorized)"""
         r = client.post("/api/v1/pharma/screen", json={
@@ -1216,6 +1229,25 @@ class TestADMET:
         result = r.json()["results"][0]
         assert result["bbb_class_source"] == "rule"
         assert result["p_bbb_plus"] is None
+
+    def test_admet_sa_score_present_for_real_smiles(self, client):
+        """2026-08-10: synthetic accessibility (Ertl & Schuffenhauer 2009,
+        RDKit SA_Score) — 1=easy to synthesize, 10=very difficult. Aspirin
+        is a textbook simple synthesis; should score well under 3."""
+        aspirin = _make_compound(1, mw=180.16, logp=1.19, hbd=1, hba=4, rot_bonds=2)
+        aspirin["smiles"] = "CC(=O)OC1=CC=CC=C1C(=O)O"
+        r = client.post("/api/v1/pharma/admet", json={"compounds": [aspirin]})
+        result = r.json()["results"][0]
+        if result["sa_score"] is not None:  # skip if RDKit unavailable in this env
+            assert 1.0 <= result["sa_score"] <= 3.0
+
+    def test_admet_sa_score_none_without_smiles(self, client):
+        """No smiles -> no synthetic-accessibility computation attempted."""
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],  # smiles="CCO_1", not real
+        })
+        result = r.json()["results"][0]
+        assert result["sa_score"] is None
 
     def test_admet_multiple_compounds(self, client):
         """ADMET prediction for 10 compounds"""

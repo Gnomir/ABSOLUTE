@@ -69,6 +69,7 @@ from core.budget_hit_selector import select_budget_subset as _select_budget_subs
 from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
 from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
+from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from core.utils.grover_math import compute_grover_theta, compute_k_raw
 from core.gradient_branchless import compute_gradient_branchless
 from config.constants import PHARMA_CONSTANTS
@@ -961,15 +962,18 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             float(mw_array[idx]), float(logp_array[idx]),
             int(hbd_array[idx]), int(hba_array[idx]), int(rb_array[idx])
         ) if body.include_pains else {"type": "NONE", "count": 0, "details": []}
+        hit_smiles = body.compounds[idx].smiles
+        sa_score = _calculate_sa_score(hit_smiles) if hit_smiles else None
 
         hit_entry: Dict = {
             "id": id_array[idx],
-            "smiles": body.compounds[idx].smiles,  # None if not supplied — needed for 2D structure rendering
+            "smiles": hit_smiles,  # None if not supplied — needed for 2D structure rendering
             "binding_energy_kcal_mol": round(binding_e, 4),
             "ic50_nm": round(ic50_nm, 3),
             "pic50": pic50,
             "drug_potency_class": potency,
             "qed_score": qed,
+            "sa_score": sa_score,  # 1 (easy) - 10 (hard) synthetic accessibility, None if no smiles
             "lipinski_compliant": bool(lipinski_mask[idx]),
             "drug_size_class": size_cls,
             "oral_bioavailability_class": bio_cls,
@@ -1960,6 +1964,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
                 bbb_class = cns_ml["bbb_class"]
                 bbb_source = "ml"
 
+        # Synthetic Accessibility Score (Ertl & Schuffenhauer 2009, RDKit
+        # SA_Score contrib) — standard medchem hit-triage metric, 1=easy to
+        # synthesize, 10=very difficult. None when no smiles / RDKit
+        # unavailable — never blocks the rest of the ADMET panel.
+        sa_score = _calculate_sa_score(c.smiles) if c.smiles else None
+
         # Plasma protein binding (PPB%)
         # Warfarin-like: high logP + MW → high PPB
         ppb_pct = round(min(99.9, 40.0 + logp * 10.0 + mw * 0.05), 1)
@@ -2102,6 +2112,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "hepatotoxicity_risk":         hepato_risk,
             # Overall
             "overall_drug_likeness":       overall,
+            "sa_score":                    sa_score,  # 1 (easy) - 10 (hard) synthetic accessibility, None if no smiles
             "verdict":                     verdict,
             "improvement_suggestions":     suggestions,
         })
