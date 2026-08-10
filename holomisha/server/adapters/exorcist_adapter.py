@@ -51,6 +51,11 @@ _VERSION_RE = re.compile(
 # Valid Python import path pattern
 _IMPORT_PATH_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_.]*$")
 
+# threshold_tuning patches may only ever touch keys under this prefix —
+# these are the only ConfigManager values PatchApplicator is allowed to
+# write automatically (api/utils/specnaz_patch_applicator.py).
+_THRESHOLD_TUNING_KEY_PREFIX = "specnaz."
+
 
 # ── Patch content checkers ────────────────────────────────────────────────────
 
@@ -106,6 +111,43 @@ def _check_version_string(version: str) -> List[str]:
 
 
 _DEFAULT_SAFE_VERSION = "latest"
+
+
+def _check_threshold_tuning(patch: Dict[str, Any]) -> List[str]:
+    """
+    Bounds-check a threshold_tuning patch before it's allowed to be
+    auto-applied. This is the ONLY patch type ever auto-applied without a
+    human in the loop, so the checks here are the actual safety boundary —
+    not advisory text like the other patch types.
+    """
+    violations: List[str] = []
+    key       = patch.get("config_key", "")
+    old_value = patch.get("old_value")
+    new_value = patch.get("new_value")
+
+    if not isinstance(key, str) or not key.startswith(_THRESHOLD_TUNING_KEY_PREFIX):
+        violations.append(
+            f"threshold_tuning target '{key}' is not under the allowed "
+            f"'{_THRESHOLD_TUNING_KEY_PREFIX}' prefix"
+        )
+    if not isinstance(new_value, (int, float)) or isinstance(new_value, bool):
+        violations.append(f"threshold_tuning new_value {new_value!r} is not numeric")
+    elif not (0.0 <= float(new_value) <= 1.0):
+        violations.append(f"threshold_tuning new_value {new_value} out of [0,1] bounds")
+
+    if isinstance(old_value, (int, float)) and isinstance(new_value, (int, float)):
+        if float(new_value) >= float(old_value):
+            violations.append(
+                "threshold_tuning must strictly decrease the coefficient "
+                f"(tightening only): old={old_value} new={new_value}"
+            )
+        elif float(old_value) - float(new_value) > 0.5:
+            violations.append(
+                f"threshold_tuning step too large ({old_value} -> {new_value}); "
+                "a single auto-tighten event must not move a coefficient by more than 0.5"
+            )
+
+    return violations
 
 
 def _check_import_path(import_line: str) -> List[str]:
@@ -166,6 +208,10 @@ def _verify_patch(patch: Dict[str, Any]) -> Dict[str, Any]:
         import_line = patch.get("patch_content", "").splitlines()[0] if content else ""
         if import_line.startswith("from ") or import_line.startswith("import "):
             violations += _check_import_path(import_line)
+
+    # 5. threshold_tuning bounds check (the only auto-applied patch type)
+    if patch_type == "threshold_tuning":
+        violations += _check_threshold_tuning(patch)
 
     # ── Verdict ──────────────────────────────────────────────────────────────
     if not violations:

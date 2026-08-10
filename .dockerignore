@@ -91,6 +91,19 @@ holomisha/
 !holomisha/server/core/__init__.py
 !holomisha/server/core/threat_logger.py
 !holomisha/server/core/threat_neutralizer.py
+# 2026-08-10: the Judge->Smith->Exorcist self-healing pipeline
+# (holomisha/server/core/self_healing_pipeline.py) and its adapters/ were
+# never whitelisted here -- POST /v1/security/heal's "direct" transport
+# fallback (api/utils/holomisha_client.py::_heal_via_direct) and
+# api/middleware/specnaz_guard.py's live threshold_tuning auto-patch loop
+# both import these in-process and were silently unreachable in every
+# built api image (self_healing_pipeline.py degrades to a stub via its own
+# try/except when the files are missing, masking the gap).
+!holomisha/server/adapters/__init__.py
+!holomisha/server/adapters/judge_adapter.py
+!holomisha/server/adapters/smith_adapter.py
+!holomisha/server/adapters/exorcist_adapter.py
+!holomisha/server/core/self_healing_pipeline.py
 
 # UP-CLI — Universal Programmer CLI, separate tool, not part of API server
 up-cli/

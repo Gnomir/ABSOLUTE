@@ -565,3 +565,88 @@ class TestGatewayRegistration:
     def test_activate_guard_coalition_importable(self):
         from api.utils.holomisha_client import activate_guard_coalition
         assert callable(activate_guard_coalition)
+
+
+# =============================================================================
+# 7. TestAutoTighten — repeated-attack -> Smith->Exorcist->Apply loop
+# (2026-08-10) — the live wiring behind "агенти... якщо виявлять уязвимість
+# створять латку, і все це на льоту": _maybe_auto_tighten() is what
+# SpecnazGuardMiddleware._dispatch_coalition() actually calls per detected
+# threat. Config-write side effects are mocked (apply_approved_patches) so
+# these tests exercise only the pure trigger/counting logic, not PostgreSQL.
+# =============================================================================
+
+class TestAutoTighten:
+
+    @pytest.fixture(autouse=True)
+    def _reset_tracker(self):
+        """_recent_threats is a module-level BoundedDict — must not leak
+        state between tests."""
+        from api.middleware import specnaz_guard as sg
+        sg._recent_threats.clear()
+        yield
+        sg._recent_threats.clear()
+
+    def test_does_not_fire_below_trigger_count(self):
+        from api.middleware.specnaz_guard import _maybe_auto_tighten
+        with patch("api.utils.specnaz_patch_applicator.apply_approved_patches", new=AsyncMock(return_value=[])):
+            r1 = run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.1", "HIGH"))
+            r2 = run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.1", "HIGH"))
+        assert r1 is None
+        assert r2 is None
+
+    def test_fires_exactly_at_trigger_count(self):
+        from api.middleware.specnaz_guard import _maybe_auto_tighten
+        mock_apply = AsyncMock(return_value=[{"status": "APPLIED"}])
+        with patch("api.utils.specnaz_patch_applicator.apply_approved_patches", mock_apply):
+            run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.2", "HIGH"))
+            run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.2", "HIGH"))
+            r3 = run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.2", "HIGH"))
+        assert r3 is not None
+        assert r3["applied"] == [{"status": "APPLIED"}]
+        mock_apply.assert_awaited_once()
+
+    def test_resets_counter_after_firing(self):
+        from api.middleware.specnaz_guard import _maybe_auto_tighten
+        mock_apply = AsyncMock(return_value=[{"status": "APPLIED"}])
+        with patch("api.utils.specnaz_patch_applicator.apply_approved_patches", mock_apply):
+            run(_maybe_auto_tighten("XSS_ATTACK", "203.0.113.3", "HIGH"))
+            run(_maybe_auto_tighten("XSS_ATTACK", "203.0.113.3", "HIGH"))
+            run(_maybe_auto_tighten("XSS_ATTACK", "203.0.113.3", "HIGH"))  # fires
+            r4 = run(_maybe_auto_tighten("XSS_ATTACK", "203.0.113.3", "HIGH"))  # back to count=1
+        assert r4 is None
+        assert mock_apply.await_count == 1
+
+    def test_disabled_via_config_never_fires(self):
+        from api.middleware.specnaz_guard import _maybe_auto_tighten
+        from api.db.config_manager import config_manager
+        mock_apply = AsyncMock(return_value=[{"status": "APPLIED"}])
+        with patch("api.utils.specnaz_patch_applicator.apply_approved_patches", mock_apply), \
+             patch.object(config_manager, "get_bool", return_value=False):
+            for _ in range(5):
+                r = run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.4", "HIGH"))
+        assert r is None
+        mock_apply.assert_not_awaited()
+
+    def test_critical_severity_targets_singularity_key(self):
+        from api.middleware.specnaz_guard import _maybe_auto_tighten
+        captured: Dict[str, Any] = {}
+
+        async def _capture(smith_result, exorcist_result):
+            captured["target"] = smith_result["patches"][0]["target"] if smith_result["patches"] else None
+            return [{"status": "APPLIED"}]
+
+        with patch("api.utils.specnaz_patch_applicator.apply_approved_patches", new=_capture):
+            for _ in range(3):
+                run(_maybe_auto_tighten("CRITICAL_THREAT", "203.0.113.5", "CRITICAL"))
+        assert captured["target"] == "specnaz.threshold_singularity"
+
+    def test_independent_ips_tracked_separately(self):
+        from api.middleware.specnaz_guard import _maybe_auto_tighten
+        mock_apply = AsyncMock(return_value=[{"status": "APPLIED"}])
+        with patch("api.utils.specnaz_patch_applicator.apply_approved_patches", mock_apply):
+            run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.6", "HIGH"))
+            run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.7", "HIGH"))
+            r = run(_maybe_auto_tighten("SQL_INJECTION", "203.0.113.6", "HIGH"))
+        assert r is None  # only 2 events for .6, not yet at trigger=3
+        mock_apply.assert_not_awaited()

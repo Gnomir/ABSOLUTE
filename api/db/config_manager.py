@@ -72,6 +72,29 @@ _DEFAULTS: Dict[str, Any] = {
     "license.fail_max_attempts":  20,
     "license.fail_block_secs":    300,
 
+    # ── SpecnazGuard live threat detection (agentic defense) ─────────────────
+    # Alliance activation thresholds — score >= these values dispatches a
+    # holomisha coalition alliance (see api/middleware/specnaz_guard.py).
+    "specnaz.threshold_guardian":         0.5,   # -> GUARDIAN_SITE
+    "specnaz.threshold_singularity":      0.8,   # -> SINGULARITY_GUARD
+    # Per-pattern scoring weights (_score_threat additive contributions)
+    "specnaz.weight_traversal":           0.6,
+    "specnaz.weight_sql_injection":       0.5,
+    "specnaz.weight_xss":                 0.5,
+    "specnaz.weight_bad_user_agent":      0.8,
+    "specnaz.weight_missing_accept":      0.1,
+    # Adaptive auto-tighten: when the SAME threat_type from the SAME IP
+    # repeats >= repeat_attack_count_trigger times within
+    # repeat_attack_window_secs, the Smith->Exorcist patch pipeline lowers
+    # the relevant threshold by auto_tighten_step (never below auto_tighten_min).
+    # This is the only class of patch auto-applied without a human in the
+    # loop — see api/utils/specnaz_patch_applicator.py for the safety bounds.
+    "specnaz.auto_tighten_enabled":       True,
+    "specnaz.auto_tighten_step":          0.05,
+    "specnaz.auto_tighten_min":           0.2,
+    "specnaz.repeat_attack_window_secs":  300,
+    "specnaz.repeat_attack_count_trigger": 3,
+
     # ── Cache TTLs (seconds) ─────────────────────────────────────────────────
     "cache.license_ttl_seconds":      3_600,
     "cache.max_license_entries":      100_000,
@@ -84,14 +107,15 @@ _DEFAULTS: Dict[str, Any] = {
     "business.charity_percentage":    0.60,
     "business.charity_foundation":    "Come Back Alive Foundation",
 
-    # ── Benchmark specs (updated from session 25) ────────────────────────────
-    "benchmark.rust_avg_ops_sec":     197_800_000,
-    "benchmark.rust_peak_ops_sec":    363_600_000,
-    "benchmark.wasm_avg_ops_sec":     7_800_000,
-    "benchmark.wasm_peak_ops_sec":    14_600_000,
-    "benchmark.speedup_avg":          25.3,
-    "benchmark.speedup_peak":         24.9,
-    "benchmark.measured_at":          "2026-05-10",
+    # ── Benchmark specs (updated 2026-08-08 — see docs/ARCHITECTURE.md
+    #    2026-07-30 benchmark; also matches config/constants.py::AQOE_PEAK_OPS) ──
+    "benchmark.rust_avg_ops_sec":     1_250_000_000,
+    "benchmark.rust_peak_ops_sec":    1_350_000_000,
+    "benchmark.wasm_avg_ops_sec":     135_000_000,
+    "benchmark.wasm_peak_ops_sec":    150_000_000,
+    "benchmark.speedup_avg":          9.3,
+    "benchmark.speedup_peak":         9.0,
+    "benchmark.measured_at":          "2026-07-30",
 
     # ── Lab tiers pricing ────────────────────────────────────────────────────
     "pricing.lab_trial_days":      90,
@@ -116,7 +140,7 @@ _DEFAULTS: Dict[str, Any] = {
         "engine": "Rust Native (O(1))",
         "support": "Email (48h)",
         "features": [
-            "Rust Native engine (363M ops/sec)",
+            "Rust Native engine (1.35B ops/sec)",
             "5 industry modules",
             "EU AI Act certificates",
             "Personal Compound Library",
@@ -288,7 +312,7 @@ class ConfigManager:
                 return self._pg_available
 
             try:
-                from api.db.session import AsyncSessionLocal
+                from api.db.database import AsyncSessionLocal
                 from sqlalchemy import text
 
                 async with AsyncSessionLocal() as session:
@@ -327,7 +351,7 @@ class ConfigManager:
         Write a config value to PostgreSQL and update in-memory cache immediately.
         Raises if PG is unavailable.
         """
-        from api.db.session import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal
         from sqlalchemy import text
 
         json_value = json.dumps(value)
@@ -351,7 +375,7 @@ class ConfigManager:
 
     async def delete(self, key: str) -> None:
         """Remove a key from PG and revert to default in cache."""
-        from api.db.session import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal
         from sqlalchemy import text
 
         async with AsyncSessionLocal() as session:
@@ -367,7 +391,7 @@ class ConfigManager:
 
     async def get_from_pg(self, key: str) -> Optional[Any]:
         """Direct PG read, bypassing cache. Use sparingly."""
-        from api.db.session import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal
         from sqlalchemy import text
 
         async with AsyncSessionLocal() as session:
@@ -385,7 +409,7 @@ class ConfigManager:
 
     async def bulk_set(self, updates: Dict[str, Any]) -> None:
         """Write multiple keys atomically."""
-        from api.db.session import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal
         from sqlalchemy import text
 
         async with AsyncSessionLocal() as session:

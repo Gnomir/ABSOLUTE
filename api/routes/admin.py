@@ -1522,6 +1522,50 @@ async def admin_reload_config(
         raise HTTPException(status_code=500, detail="Failed to reload configuration")
 
 
+# ============================================================================
+# SpecnazGuard Agentic Defense — auto-applied patch audit trail
+# ============================================================================
+
+@router.get(
+    "/admin/security/auto-patches",
+    summary="List patches the Digital Specnaz agents auto-applied live (admin only)",
+)
+async def admin_list_auto_patches(
+    request: Request,
+    limit: int = Query(default=100, ge=1, le=500),
+    admin: dict = Depends(verify_admin),
+):
+    """
+    Real audit trail of every threshold_tuning patch SmithAdapter generated,
+    ExorcistAdapter approved, and specnaz_patch_applicator actually applied
+    to a live ConfigManager coefficient — the only patch type the Digital
+    Specnaz self-healing pipeline is allowed to auto-apply without a human
+    in the loop (api/utils/specnaz_patch_applicator.py).
+
+    Each entry's config_key is independently visible/revertible any time
+    via GET/PUT /admin/config/{key} — this endpoint answers "what did the
+    agent actually change and why", the config endpoints answer
+    "what is it right now".
+    """
+    import json as _json
+    from pathlib import Path as _Path
+
+    log_path = _Path("data/specnaz_autopatches_log.json")
+    if not log_path.exists():
+        return {"total": 0, "entries": []}
+
+    try:
+        entries = _json.loads(log_path.read_text(encoding="utf-8"))
+        if not isinstance(entries, list):
+            entries = []
+    except (_json.JSONDecodeError, OSError) as e:
+        logger.warning(f"Failed to read auto-patches log: {e}")
+        return {"total": 0, "entries": [], "_error": "log file unreadable"}
+
+    recent = list(reversed(entries))[:limit]
+    return {"total": len(entries), "entries": recent}
+
+
 @router.post(
     "/admin/cache/clear",
     summary="Clear application cache (admin only)",

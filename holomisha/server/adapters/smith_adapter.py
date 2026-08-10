@@ -187,6 +187,38 @@ def _patch_missing_header(finding: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _patch_threshold_tuning(finding: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Adaptive defense patch: tighten a live SpecnazGuard coefficient after a
+    repeated attack pattern from the same IP/threat_type. This is the ONE
+    patch type PatchApplicator is allowed to auto-apply without a human in
+    the loop (api/utils/specnaz_patch_applicator.py) — it only ever moves a
+    single bounded [0,1] ConfigManager float, strictly downward, never
+    below tighten_min. Never touches source code.
+    """
+    key      = finding.get("current_threshold_key", "specnaz.threshold_guardian")
+    current  = float(finding.get("current_threshold_value", 0.5))
+    step     = float(finding.get("tighten_step", 0.05))
+    floor    = float(finding.get("tighten_min", 0.2))
+    new_value = round(max(floor, current - step), 4)
+    occurrences = finding.get("occurrences", "?")
+    window_secs = finding.get("window_secs", "?")
+    threat_type = finding.get("threat_type", "attacks")
+    return {
+        "patch_type":    "threshold_tuning",
+        "target":        key,
+        "action": (
+            f"lower '{key}' from {current} to {new_value} after "
+            f"{occurrences} repeated {threat_type} events in {window_secs}s"
+        ),
+        "patch_content": f"config_manager.set({key!r}, {new_value})  # was {current}",
+        "config_key":    key,
+        "old_value":     current,
+        "new_value":     new_value,
+        "confidence":    0.85,
+    }
+
+
 def _patch_exposed_secret(finding: Dict[str, Any]) -> Dict[str, Any]:
     pattern = finding.get("pattern", "secret")
     file_path = finding.get("file", "unknown")
@@ -222,6 +254,8 @@ def _classify_finding(finding: Dict[str, Any]) -> str:
         return "missing_header"
     if "secret" in ftype or "credential" in ftype or "key_leak" in ftype or "token" in ftype:
         return "exposed_secret"
+    if "repeated_attack" in ftype or "threshold" in ftype:
+        return "threshold_tuning"
     # Fallback: try severity
     sev = finding.get("severity", "").upper()
     if sev == "CRITICAL":
@@ -236,6 +270,7 @@ _CLASSIFIERS: Dict[str, Any] = {
     "missing_middleware": _patch_missing_middleware,
     "missing_header":     _patch_missing_header,
     "exposed_secret":     _patch_exposed_secret,
+    "threshold_tuning":   _patch_threshold_tuning,
 }
 
 
@@ -321,9 +356,9 @@ class SmithAdapter:
             patches.append(patch)
 
         # Sort: highest confidence first, then by type priority
-        _TYPE_ORDER = {"secret_rotation": 0, "dangerous_package": 1,
-                       "middleware_add": 2, "config_hardening": 3,
-                       "code_removal": 4, "dependency_upgrade": 5}
+        _TYPE_ORDER = {"secret_rotation": 0, "threshold_tuning": 1, "dangerous_package": 2,
+                       "middleware_add": 3, "config_hardening": 4,
+                       "code_removal": 5, "dependency_upgrade": 6}
         patches.sort(
             key=lambda p: (_TYPE_ORDER.get(p["patch_type"], 9), -p.get("confidence", 0))
         )

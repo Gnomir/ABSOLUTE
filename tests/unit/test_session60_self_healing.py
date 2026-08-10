@@ -389,6 +389,107 @@ class TestExorcistAdapter:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# TestThresholdTuningPatch — SpecnazGuard adaptive-defense patch type
+# (2026-08-10): the only patch type ever auto-applied without a human in
+# the loop (api/utils/specnaz_patch_applicator.py). Bounds are enforced by
+# ExorcistAdapter._check_threshold_tuning — these tests are the actual
+# safety-boundary regression coverage, not incidental.
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _repeat_finding(**overrides):
+    base = {
+        "type": "repeated_attack_pattern",
+        "severity": "HIGH",
+        "threat_type": "SQL_INJECTION",
+        "client_ip": "203.0.113.9",
+        "occurrences": 3,
+        "window_secs": 300,
+        "current_threshold_key": "specnaz.threshold_guardian",
+        "current_threshold_value": 0.5,
+        "tighten_step": 0.05,
+        "tighten_min": 0.2,
+    }
+    base.update(overrides)
+    return base
+
+
+class TestThresholdTuningPatch:
+
+    def test_smith_classifies_as_threshold_tuning(self, smith_mod):
+        smith = smith_mod.SmithAdapter()
+        r = smith.generate_from_findings([_repeat_finding()])
+        assert r["patches"][0]["patch_type"] == "threshold_tuning"
+
+    def test_smith_new_value_is_strictly_lower(self, smith_mod):
+        smith = smith_mod.SmithAdapter()
+        r = smith.generate_from_findings([_repeat_finding()])
+        patch = r["patches"][0]
+        assert patch["new_value"] < patch["old_value"]
+        assert patch["new_value"] == pytest.approx(0.45)
+
+    def test_smith_respects_tighten_floor(self, smith_mod):
+        smith = smith_mod.SmithAdapter()
+        finding = _repeat_finding(current_threshold_value=0.22, tighten_step=0.1, tighten_min=0.2)
+        r = smith.generate_from_findings([finding])
+        assert r["patches"][0]["new_value"] == pytest.approx(0.2)
+
+    def test_exorcist_approves_valid_tighten(self, smith_mod, exorcist_mod):
+        smith = smith_mod.SmithAdapter()
+        exorcist = exorcist_mod.ExorcistAdapter()
+        sr = smith.generate_from_findings([_repeat_finding()])
+        er = exorcist.verify(sr)
+        assert er["overall_verdict"] == "PATCHES_APPROVED"
+        assert er["safe_to_apply"] is True
+
+    def test_exorcist_rejects_non_specnaz_key(self, smith_mod, exorcist_mod):
+        smith = smith_mod.SmithAdapter()
+        exorcist = exorcist_mod.ExorcistAdapter()
+        sr = smith.generate_from_findings([_repeat_finding(current_threshold_key="api.jwt_secret")])
+        er = exorcist.verify(sr)
+        assert er["overall_verdict"] == "PATCHES_REJECTED"
+        assert any("not under the allowed" in v for v in er["patch_results"][0]["violations"])
+
+    def test_exorcist_rejects_value_increase(self, smith_mod, exorcist_mod):
+        """A hand-crafted finding claiming new_value > old_value must never
+        pass — this is the core guarantee ('tightening only')."""
+        smith = smith_mod.SmithAdapter()
+        exorcist = exorcist_mod.ExorcistAdapter()
+        finding = _repeat_finding(current_threshold_value=0.3, tighten_step=-0.2)  # would raise, not lower
+        sr = smith.generate_from_findings([finding])
+        assert sr["patches"][0]["new_value"] > sr["patches"][0]["old_value"]
+        er = exorcist.verify(sr)
+        assert er["overall_verdict"] == "PATCHES_REJECTED"
+        assert any("strictly decrease" in v for v in er["patch_results"][0]["violations"])
+
+    def test_exorcist_rejects_out_of_bounds_value(self, smith_mod, exorcist_mod):
+        smith = smith_mod.SmithAdapter()
+        exorcist = exorcist_mod.ExorcistAdapter()
+        finding = _repeat_finding(current_threshold_value=1.5, tighten_step=0.01)
+        sr = smith.generate_from_findings([finding])
+        er = exorcist.verify(sr)
+        assert er["overall_verdict"] == "PATCHES_REJECTED"
+
+    def test_exorcist_rejects_oversized_step(self, smith_mod, exorcist_mod):
+        smith = smith_mod.SmithAdapter()
+        exorcist = exorcist_mod.ExorcistAdapter()
+        finding = _repeat_finding(current_threshold_value=0.9, tighten_step=0.8, tighten_min=0.0)
+        sr = smith.generate_from_findings([finding])
+        er = exorcist.verify(sr)
+        assert er["overall_verdict"] == "PATCHES_REJECTED"
+        assert any("step too large" in v for v in er["patch_results"][0]["violations"])
+
+    def test_patch_proof_hash_deterministic(self, smith_mod, exorcist_mod):
+        smith = smith_mod.SmithAdapter()
+        exorcist = exorcist_mod.ExorcistAdapter()
+        sr1 = smith.generate_from_findings([_repeat_finding()])
+        sr2 = smith.generate_from_findings([_repeat_finding()])
+        er1 = exorcist.verify(sr1)
+        er2 = exorcist.verify(sr2)
+        # Same patch_type/target/verdict -> same per-patch proof hash
+        assert er1["patch_results"][0]["patch_proof_hash"] == er2["patch_results"][0]["patch_proof_hash"]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # TestSelfHealingPipeline (14 tests)
 # ─────────────────────────────────────────────────────────────────────────────
 
