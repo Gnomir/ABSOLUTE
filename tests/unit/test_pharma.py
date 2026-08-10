@@ -1271,6 +1271,35 @@ class TestADMET:
         result = r.json()["results"][0]
         assert result["sa_score"] is None
 
+    def test_admet_uses_ml_herg_dili_models_when_smiles_valid(self, client):
+        """2026-08-10: herg_risk/hepatotoxicity_risk now come from real
+        ChEMBL/DILIrank-trained RandomForest models whenever the compound's
+        smiles is a real, parseable structure. Terfenadine is a textbook
+        hERG blocker (withdrawn for cardiotoxicity) — the ML model should
+        flag real risk, not just fall back to the rule."""
+        terfenadine = _make_compound(1, mw=471.7, logp=6.14, hbd=2, hba=2, rot_bonds=8)
+        terfenadine["smiles"] = "CC(C)(C)c1ccc(C(O)CCCN2CCC(C(O)(c3ccccc3)c3ccccc3)CC2)cc1"
+        r = client.post("/api/v1/pharma/admet", json={"compounds": [terfenadine]})
+        assert r.status_code == 200
+        result = r.json()["results"][0]
+        if result["herg_risk_source"] == "ml":  # skip if models not trained in this env
+            assert result["p_herg_blocker"] is not None
+            assert result["p_herg_blocker"] > 0.5
+            assert any("heterogeneous" in note for note in r.json()["methodology_notes"])
+
+    def test_admet_falls_back_to_rule_herg_dili_without_smiles(self, client):
+        """Compounds without a real smiles field keep the old rule-based
+        herg_risk/hepatotoxicity_risk — the ML path never silently
+        activates without input it can actually featurize."""
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],  # smiles="CCO_1", not real
+        })
+        result = r.json()["results"][0]
+        assert result["herg_risk_source"] == "rule"
+        assert result["p_herg_blocker"] is None
+        assert result["hepatotoxicity_risk_source"] == "rule"
+        assert result["p_dili"] is None
+
     def test_admet_certify_issues_eu_ai_act_cert(self, client):
         """2026-08-10: certify=True issues an EU AI Act cert for the
         top-scoring compound — same "proves, not just predicts" pattern

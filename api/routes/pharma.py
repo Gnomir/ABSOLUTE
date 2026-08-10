@@ -68,6 +68,7 @@ from core.pareto_hit_selector import pareto_front as _pareto_front
 from core.budget_hit_selector import select_budget_subset as _select_budget_subset
 from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
 from core.cns_penetration_predictor import predict as _predict_cns_penetration
+from core.dili_herg_predictor import predict as _predict_dili_herg
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from api.utils.eu_ai_act import assess_article9 as _assess_article9, issue_certificate as _issue_certificate
@@ -2067,6 +2068,8 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
 
         # ── Toxicity ─────────────────────────────────────────────────────────
         herg_risk = _herg_risk_level(mw, logp, hbd)
+        herg_source = "rule"
+        p_herg_blocker = None
 
         # AMES mutagenicity risk (structural alert proxy)
         # Planar aromatic systems + electrophilic groups → AMES+
@@ -2089,6 +2092,33 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             hepato_risk = "MEDIUM"
         else:
             hepato_risk = "LOW"
+        hepato_source = "rule"
+        p_dili = None
+
+        # 2026-08-10: replaces both rule-based scores above with real,
+        # ChEMBL/DILIrank-trained RandomForest models whenever a SMILES is
+        # available. Literature names hERG cardiotoxicity and DILI
+        # hepatotoxicity as the two leading, specifically-identified
+        # causes of clinical-phase and post-market drug failure — see
+        # docs/reports/PHARMA_COMPETITIVE_ANALYSIS_2026-08-10.md. Falls back
+        # to the rule above when no SMILES is given or the model artifacts
+        # aren't present (dev checkouts that haven't run
+        # scripts/train_dili_herg_models.py). DILI's held-out accuracy
+        # (0.68) is honestly weaker than hERG's (0.79) — DILI mechanisms
+        # are heterogeneous and this is disclosed in methodology_notes,
+        # not smoothed over.
+        dili_herg_ml = None
+        if c.smiles:
+            dili_herg_ml = _predict_dili_herg(c.smiles)
+            if dili_herg_ml["model_available"]:
+                if dili_herg_ml["herg_risk_ml"] is not None:
+                    herg_risk = dili_herg_ml["herg_risk_ml"]
+                    herg_source = "ml"
+                    p_herg_blocker = dili_herg_ml["p_herg_blocker"]
+                if dili_herg_ml["hepatotoxicity_risk_ml"] is not None:
+                    hepato_risk = dili_herg_ml["hepatotoxicity_risk_ml"]
+                    hepato_source = "ml"
+                    p_dili = dili_herg_ml["p_dili"]
 
         # ── Overall + Verdict ────────────────────────────────────────────────
         overall = round((
@@ -2150,8 +2180,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "excretion_route":             excretion_route,
             # Toxicity
             "herg_risk":                   herg_risk,
+            "herg_risk_source":            herg_source,  # "ml" | "rule"
+            "p_herg_blocker":              p_herg_blocker,
             "ames_mutagenicity_risk":      ames_risk,
             "hepatotoxicity_risk":         hepato_risk,
+            "hepatotoxicity_risk_source":  hepato_source,  # "ml" | "rule"
+            "p_dili":                      p_dili,
             # Overall
             "overall_drug_likeness":       overall,
             "sa_score":                    sa_score,  # 1 (easy) - 10 (hard) synthetic accessibility, None if no smiles
@@ -2161,7 +2195,8 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
 
     results.sort(key=lambda r: r["overall_drug_likeness"], reverse=True)
     n_ml = sum(1 for r in results if r["bbb_class_source"] == "ml")
-    logger.info(f"ADMET: n={n}, engine={eng}, bbb_ml={n_ml}/{n}, "
+    n_herg_ml = sum(1 for r in results if r["herg_risk_source"] == "ml")
+    logger.info(f"ADMET: n={n}, engine={eng}, bbb_ml={n_ml}/{n}, herg_dili_ml={n_herg_ml}/{n}, "
                 f"promising={sum(1 for r in results if r['verdict']=='PROMISING')}")
 
     bbb_notes = []
@@ -2189,6 +2224,31 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "training signal for that third mechanism. Do not treat bbb_class "
             "as a substitute for real transporter-substrate screening.")
 
+    herg_dili_notes = []
+    if n_herg_ml < n:
+        herg_dili_notes.append(
+            "herg_risk/hepatotoxicity_risk for compounds WITHOUT a smiles field "
+            "reflect physicochemical-descriptor heuristics only (logP/MW-based "
+            "rules, Redfern et al. 2003 / Mulliner et al. 2016). Submit smiles "
+            "to get ML-based predictions instead (see herg_risk_source/"
+            "hepatotoxicity_risk_source per compound).")
+    if n_herg_ml > 0:
+        herg_dili_notes.append(
+            "herg_risk/hepatotoxicity_risk for compounds WITH a smiles field "
+            "(_source=\"ml\") come from two RandomForest models trained on "
+            "ChEMBL CHEMBL240 IC50 assays (14,203 compounds, held-out "
+            "accuracy=0.792, ROC-AUC=0.879) and DILI_Goldstandard_1111 "
+            "(Seal et al., 1,096 compounds, held-out accuracy=0.677, "
+            "ROC-AUC=0.684) respectively — see core/ml_models/"
+            "dili_herg_metadata.json. DILI's weaker accuracy is not smoothed "
+            "over: DILI mechanisms are heterogeneous (mitochondrial toxicity, "
+            "BSEP inhibition, reactive metabolites, immune-mediated) and a "
+            "structure-only classifier cannot distinguish which applies. "
+            "Neither model has been leak-free validated on real compounds "
+            "verified absent from training data yet (unlike the CNS-"
+            "penetration models' 4/6 spot-check) — treat p_herg_blocker/"
+            "p_dili as a triage signal, not a substitute for real assays.")
+
     admet_precision_proof = _precision_proof(
         results[0]["overall_drug_likeness"] if results else 0.0, "admet_top_compound_overall")
     eu_ai_act_cert = (
@@ -2204,12 +2264,13 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         qubits_used=qubits,
         results=results[:1000],
         computation_time_ms=round(elapsed_ms, 3),
-        methodology_notes=bbb_notes + [
-            "All ADMET fields (other than ML-sourced bbb_class) are "
-            "physicochemical-descriptor heuristics, not calibrated against "
-            "measured experimental values (e.g. ChEMBL, DrugBank) — see "
-            "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md for a "
-            "live validation against 10 real, named compounds.",
+        methodology_notes=bbb_notes + herg_dili_notes + [
+            "All ADMET fields (other than ML-sourced bbb_class/herg_risk/"
+            "hepatotoxicity_risk) are physicochemical-descriptor heuristics, "
+            "not calibrated against measured experimental values (e.g. "
+            "ChEMBL, DrugBank) — see docs/reports/"
+            "PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md for a live validation "
+            "against 10 real, named compounds.",
         ],
         eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_admet"),

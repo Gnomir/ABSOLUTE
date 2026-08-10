@@ -1,0 +1,186 @@
+# -*- coding: utf-8 -*-
+"""
+DILI + hERG Predictor — real ML replacement for the rule-based
+hepatotoxicity score and _herg_risk_level() heuristic used in
+/pharma/admet.
+
+Two RandomForest models (core/ml_models/*.joblib, trained by
+scripts/train_dili_herg_models.py):
+  - hERG cardiotoxicity: ChEMBL CHEMBL240 IC50 assays (14203 compounds),
+    Morgan fingerprint alone. Held-out accuracy=0.7916, ROC-AUC=0.8786.
+  - DILI (hepatotoxicity): DILI_Goldstandard_1111 (Seal et al.), Morgan
+    fingerprint + 8 RDKit descriptors. Held-out accuracy=0.6773, ROC-AUC=0.6841.
+
+These two endpoints were chosen specifically because the literature names
+them as the two most common, most consequential causes of clinical-phase
+and post-market drug failure — see docs/reports/PHARMA_COMPETITIVE_ANALYSIS_2026-08-10.md.
+DILI's weaker accuracy is disclosed honestly, not smoothed over: DILI
+mechanisms are heterogeneous (mitochondrial toxicity, BSEP inhibition,
+reactive metabolites, immune-mediated) and a structure-only classifier
+cannot distinguish which applies.
+
+Models are optional: if the .joblib artifacts aren't present, predict()
+returns model_available=False and callers fall back to the existing
+rule-based herg_risk/hepatotoxicity_risk — this module never hard-fails
+a request, same contract as core/cns_penetration_predictor.py.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+_MODEL_DIR = Path(__file__).resolve().parent / "ml_models"
+
+_lock = threading.Lock()
+_herg_model = None
+_dili_model = None
+_metadata: Optional[dict] = None
+_load_attempted = False
+
+
+def _load_models() -> bool:
+    """Lazy-load once per process. Returns True if both models are available."""
+    global _herg_model, _dili_model, _metadata, _load_attempted
+    if _load_attempted:
+        return _herg_model is not None and _dili_model is not None
+    with _lock:
+        if _load_attempted:
+            return _herg_model is not None and _dili_model is not None
+        _load_attempted = True
+        try:
+            import joblib
+            herg_path = _MODEL_DIR / "herg_classifier.joblib"
+            dili_path = _MODEL_DIR / "dili_classifier.joblib"
+            meta_path = _MODEL_DIR / "dili_herg_metadata.json"
+            if not (herg_path.exists() and dili_path.exists()):
+                logger.info("dili_herg_predictor: model artifacts not found "
+                            "in %s — falling back to rule-based scores", _MODEL_DIR)
+                return False
+            _herg_model = joblib.load(herg_path)
+            _dili_model = joblib.load(dili_path)
+            if meta_path.exists():
+                with open(meta_path, "r", encoding="utf-8") as f:
+                    _metadata = json.load(f)
+            logger.info("dili_herg_predictor: models loaded from %s", _MODEL_DIR)
+            return True
+        except Exception as e:
+            logger.warning("dili_herg_predictor: failed to load models: %r", e)
+            _herg_model = None
+            _dili_model = None
+            return False
+
+
+def models_available() -> bool:
+    return _load_models()
+
+
+def get_metadata() -> Optional[dict]:
+    _load_models()
+    return _metadata
+
+
+# ── Featurization — must exactly match scripts/train_dili_herg_models.py ──────
+
+def _descriptors_8(mol) -> np.ndarray:
+    from rdkit.Chem import Descriptors, rdMolDescriptors
+    return np.array([
+        Descriptors.MolWt(mol),
+        Descriptors.MolLogP(mol),
+        rdMolDescriptors.CalcNumHBD(mol),
+        rdMolDescriptors.CalcNumHBA(mol),
+        rdMolDescriptors.CalcTPSA(mol),
+        rdMolDescriptors.CalcNumRotatableBonds(mol),
+        rdMolDescriptors.CalcNumRings(mol),
+        rdMolDescriptors.CalcNumAromaticRings(mol),
+    ], dtype=float)
+
+
+def _morgan_fp(mol) -> np.ndarray:
+    from rdkit.Chem import rdFingerprintGenerator
+    fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
+    fp = fp_gen.GetFingerprint(mol)
+    arr = np.zeros((2048,), dtype=np.int8)
+    for idx in fp.GetOnBits():
+        arr[idx] = 1
+    return arr
+
+
+_RISK_BANDS = (0.3, 0.6)  # p < 0.3 -> LOW, 0.3-0.6 -> MEDIUM, > 0.6 -> HIGH
+
+
+def _risk_band(p: float) -> str:
+    if p < _RISK_BANDS[0]:
+        return "LOW"
+    if p < _RISK_BANDS[1]:
+        return "MEDIUM"
+    return "HIGH"
+
+
+def predict(smiles: str) -> dict:
+    """
+    Predict hERG cardiotoxicity + DILI hepatotoxicity risk for one compound.
+
+    Returns:
+        {
+          "model_available": bool,
+          "p_herg_blocker": float | None,
+          "herg_risk_ml": "LOW"|"MEDIUM"|"HIGH" | None,
+          "p_dili": float | None,
+          "hepatotoxicity_risk_ml": "LOW"|"MEDIUM"|"HIGH" | None,
+          "methodology_notes": [...],   # only when model_available
+        }
+    """
+    if not _load_models():
+        return {
+            "model_available": False,
+            "p_herg_blocker": None,
+            "herg_risk_ml": None,
+            "p_dili": None,
+            "hepatotoxicity_risk_ml": None,
+            "methodology_notes": [],
+        }
+
+    try:
+        from rdkit import Chem
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            return {
+                "model_available": True,
+                "p_herg_blocker": None,
+                "herg_risk_ml": None,
+                "p_dili": None,
+                "hepatotoxicity_risk_ml": None,
+                "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
+            }
+
+        herg_features = _morgan_fp(mol).reshape(1, -1)
+        dili_features = np.concatenate([_morgan_fp(mol), _descriptors_8(mol)]).reshape(1, -1)
+
+        p_herg = float(_herg_model.predict_proba(herg_features)[0, 1])
+        p_dili = float(_dili_model.predict_proba(dili_features)[0, 1])
+
+        return {
+            "model_available": True,
+            "p_herg_blocker": round(p_herg, 4),
+            "herg_risk_ml": _risk_band(p_herg),
+            "p_dili": round(p_dili, 4),
+            "hepatotoxicity_risk_ml": _risk_band(p_dili),
+            "methodology_notes": (_metadata or {}).get("known_limitations", []),
+        }
+    except Exception as e:
+        logger.warning("dili_herg_predictor: prediction failed for %r: %r", smiles, e)
+        return {
+            "model_available": True,
+            "p_herg_blocker": None,
+            "herg_risk_ml": None,
+            "p_dili": None,
+            "hepatotoxicity_risk_ml": None,
+            "methodology_notes": [f"Prediction failed: {e!r}"],
+        }

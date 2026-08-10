@@ -1,0 +1,31 @@
+{
+  "trained_at": "2026-08-10T14:39:00.162796+00:00",
+  "methodology_source": "Same pattern as scripts/train_cns_penetration_models.py (session 2026-08-03/09) \u2014 held-out 20% split for honest metrics, refit on 100% for production artifact.",
+  "herg_model": {
+    "accuracy": 0.7916,
+    "roc_auc": 0.8786,
+    "n_train": 11362,
+    "n_test": 2841,
+    "n_total": 14203,
+    "dataset": "ChEMBL CHEMBL240 (human hERG/KCNH2) IC50 assays",
+    "features": "Morgan fingerprint (r=2, 2048 bit)",
+    "algorithm": "RandomForestClassifier(n_estimators=300, class_weight=balanced)",
+    "label_threshold": "IC50 <= 10.0 uM = blocker (Redfern et al. 2003 safety-margin convention, same source already cited in _herg_risk_level()'s docstring)"
+  },
+  "dili_model": {
+    "accuracy": 0.6773,
+    "roc_auc": 0.6841,
+    "n_train": 876,
+    "n_test": 220,
+    "n_total": 1096,
+    "dataset": "DILI_Goldstandard_1111 (Seal et al., srijitseal/DILI repo \u2014 DILIst-refined FDA DILIrank, 1111 FDA approved/investigational/experimental/withdrawn drugs)",
+    "features": "Morgan fingerprint (r=2, 2048 bit) + 8 RDKit descriptors (MW, LogP, HBD, HBA, TPSA, RotBonds, RingCount, AromaticRings)",
+    "algorithm": "RandomForestClassifier(n_estimators=300, class_weight=balanced)",
+    "label": "TOXICITY column, DILIst-classification-derived binary DILI concern"
+  },
+  "known_limitations": [
+    "Held-out accuracy/ROC-AUC above are computed on a stratified 20% split of each model's own training distribution, not on independent real compounds verified absent from training data \u2014 same caveat as the CNS-penetration models. No leak-free empirical validation has been run for these two models yet (unlike CNS's 4/6 real-compound spot-check).",
+    "DILI mechanisms are heterogeneous (mitochondrial toxicity, BSEP inhibition, reactive metabolite formation, immune-mediated/idiosyncratic) \u2014 a single structure-only classifier cannot distinguish which mechanism applies, only whether the compound resembles known-DILI structures overall. Idiosyncratic DILI (immune-mediated, dose-independent, often the hardest real-world case) is the least likely mechanism to be captured by molecular structure alone.",
+    "hERG IC50 <= 10 uM is a screening-safety-margin convention, not a strict biological threshold \u2014 compounds near the cutoff should not be read as a hard pass/fail; the model's own probability score (p_herg_blocker) is more informative than the binary label alone."
+  ]
+}
