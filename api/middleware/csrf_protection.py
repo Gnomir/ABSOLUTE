@@ -229,6 +229,12 @@ _EXEMPT_PATHS = frozenset({
     # with a confusing CSRF 403 before routing ever gets to return the
     # more honest 404 "route doesn't exist".
     "/api/v1/defense",
+    # Reproducibility receipts — companion to /pharma/discovery/plate-layout
+    # above, same X-License-Key auth via _gate_free_tier(); found live
+    # 2026-08-13 the same way as math/climate above (403 "Invalid CSRF
+    # token" on every call from a license-key-only session with no Bearer-
+    # token CSRF flow to satisfy).
+    "/api/v1/reproducibility",
     # Engine Settings — authenticated via Bearer JWT; CSRF not applicable
     "/api/v1/engine-settings",
     # Quantum Credits — pay-as-you-go billing; auth via JWT Bearer
