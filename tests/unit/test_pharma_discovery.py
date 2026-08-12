@@ -169,6 +169,17 @@ class TestRealLibraryMode:
         assert "your real compound_library" in r.breakthrough_note.lower() \
             or "real" in r.breakthrough_note.lower()
 
+    async def test_small_library_sample_has_no_anomaly_check(self):
+        # 20 real rows -> sqrt(20)=4 sampled, below MIN_SAMPLES_FOR_DETECTION
+        # (10) -- anomaly detection must not run (would be a fabricated
+        # verdict on too few points, same principle as compound_anomaly_
+        # sentinel.py's own insufficient_data guard).
+        r = await run_discovery_pipeline(
+            "EGFR", 999_999_999, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert r.compound_anomalies is None
+
     async def test_no_library_raises_404(self):
         from fastapi import HTTPException
         with pytest.raises(HTTPException) as exc_info:
@@ -177,6 +188,93 @@ class TestRealLibraryMode:
                 user_id="nobody-has-uploaded-anything",
             )
         assert exc_info.value.status_code == 404
+
+
+class TestRealLibraryAnomalyDetection:
+    """2026-08-04: compound_anomaly_sentinel wired into the real-library path
+    (part of the reasoning in its own docstring: 'a genuinely atypical
+    candidate worth a closer look' -- this is where a real user's own real
+    compounds actually flow through). Sampling is ORDER BY RANDOM() in SQL,
+    so WHICH specific compound gets flagged is not deterministic across runs
+    -- these tests verify the wiring/structure (does the summary appear with
+    the right shape, gated on the right threshold), not the underlying
+    detection algorithm's per-compound correctness (already covered
+    deterministically in test_compound_anomaly_sentinel.py)."""
+
+    _USER = "anomaly_test_user"
+
+    @pytest.fixture(autouse=True)
+    async def _seed_large_real_library(self):
+        from api.db.database import AsyncSessionLocal
+        from sqlalchemy import text as sql_text
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM compound_library WHERE user_id = :uid"), {"uid": self._USER})
+            # 110 rows -> sqrt(110) = 10 (floor) sampled, exactly crossing
+            # MIN_SAMPLES_FOR_DETECTION (10) so the anomaly branch runs.
+            for i in range(110):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      (:uid, 'big-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
+                """), {"uid": self._USER, "name": f"BIG_CPD_{i}", "mw": 300.0 + (i % 5)})
+            await session.commit()
+
+    async def test_large_real_library_triggers_anomaly_check(self):
+        r = await run_discovery_pipeline(
+            "EGFR", 999_999_999, 512, False, "test", top_k=5,
+            user_id=self._USER, library_id="big-lib",
+        )
+        assert r.n_precognition == 10
+        assert r.compound_anomalies is not None
+        assert r.compound_anomalies["n_checked"] == 10
+        assert "n_anomalous" in r.compound_anomalies
+        assert "anomalous_compound_ids" in r.compound_anomalies
+
+    async def test_endpoint_response_includes_compound_anomalies(self):
+        from unittest.mock import patch
+
+        async def _fake_user(request):
+            return {"user_id": self._USER, "sub": self._USER}
+
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                       side_effect=_fake_user):
+                client = TestClient(app, headers={
+                    "Origin": "http://localhost",
+                    "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+                })
+                r = client.post("/api/v1/pharma/discovery/screen", json={
+                    "target": "EGFR", "n_compounds": 100_000_000, "qubits": 512,
+                    "certify": False, "system_id": "test-anomaly-http",
+                    "use_real_library": True, "library_id": "big-lib",
+                })
+        finally:
+            license_validator.enabled = original_enabled
+
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert "compound_anomalies" in body
+        assert body["compound_anomalies"]["n_checked"] == 10
+
+    async def test_synthetic_mode_never_runs_anomaly_check(self):
+        # Deliberate scope boundary (see the Stage 2 comment in
+        # pharma_discovery.py): synthetic-demonstration compounds are
+        # analytically generated, not real data with real data-quality risk.
+        r = await run_discovery_pipeline(
+            "EGFR", 1_000_000, 512, False, "test", top_k=5,
+        )
+        assert r.data_source == "synthetic_demonstration"
+        assert r.compound_anomalies is None
 
 
 class TestRealLibraryIdentityResolution:
@@ -329,3 +427,78 @@ class TestEndpoints:
         assert body["o1_proof"]["verdict"] == "O(1) CONFIRMED"
         assert "what_we_have_they_dont" in body
         assert len(body["what_we_have_they_dont"]) >= 5
+
+
+class TestPlateLayoutEndpoint:
+    """POST /pharma/discovery/plate-layout -- 2026-08-12, first production
+    use of core/qap_two_exchange_solver.py. Requires rdkit (real SMILES
+    parsing); each test skips itself individually rather than at module
+    scope so the rest of this file still runs outside Docker."""
+
+    _EGFR = [
+        "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",  # Gefitinib
+        "COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC",  # Erlotinib
+        "COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc1nccc(-c2cn(C)c3ccccc23)n1",  # Osimertinib
+    ]
+    _UNRELATED = [
+        "CC(=O)Oc1ccccc1C(=O)O",  # Aspirin
+        "CN(C)C(=N)N=C(N)N",  # Metformin
+        "Cn1cnc2c1c(=O)n(C)c(=O)n2C",  # Caffeine
+    ]
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_returns_valid_assignment(self, client):
+        r = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": self._EGFR + self._UNRELATED,
+            "plate_format": "96",
+        })
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert len(body["assignments"]) == 6
+        assert len(set(a["well_index"] for a in body["assignments"])) == 6
+
+    def test_optimized_beats_random_baseline(self, client):
+        r = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": self._EGFR + self._UNRELATED,
+            "plate_format": "96",
+        })
+        body = r.json()
+        assert (body["optimized_similarity_weighted_distance_mm"]
+                >= body["random_baseline_similarity_weighted_distance_mm"])
+
+    def test_too_many_compounds_returns_422(self, client):
+        r = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": ["CC(=O)Oc1ccccc1C(=O)O"] * 41,
+            "plate_format": "96",
+        })
+        assert r.status_code == 422
+
+    def test_invalid_plate_format_returns_422(self, client):
+        r = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": self._UNRELATED,
+            "plate_format": "1536",
+        })
+        assert r.status_code == 422
+
+    def test_unparseable_smiles_returns_422(self, client):
+        r = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": ["not_a_real_smiles!!!", "CC(=O)Oc1ccccc1C(=O)O"],
+            "plate_format": "96",
+        })
+        assert r.status_code == 422

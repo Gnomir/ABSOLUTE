@@ -72,8 +72,42 @@ from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
 from api.utils.eu_ai_act import assess_article9, issue_certificate
 from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
+from core.compound_anomaly_sentinel import (
+    detect_anomalies as _detect_compound_anomalies,
+    MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
+)
 
 router = APIRouter()
+
+
+async def _gate_free_tier(request: Request, endpoint: str) -> None:
+    """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
+    were hard-401ing for every unlicensed user) — without this, the
+    discovery endpoints would become unlimited-free. Licensed callers
+    (X-License-Key) are unaffected. Mirrors
+    api/routes/_engine_shared.py::_check_domain_license_or_credit."""
+    if getattr(request.state, "license", None) is not None:
+        return
+    try:
+        uid = await resolve_account_id(request)
+    except HTTPException:
+        uid = None
+    if uid is None:
+        raise HTTPException(
+            status_code=401,
+            detail="License validation required, or sign in for the free credit tier.",
+        )
+    from api.utils.credit_manager import deduct_credit
+
+    ok, _balance = await deduct_credit(uid, endpoint=endpoint)
+    if not ok:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "Free tier credit balance is 0. "
+                "Add a license key, or top up credits at /billing/credits."
+            ),
+        )
 
 
 async def _fetch_real_library_sample(
@@ -311,6 +345,12 @@ class DiscoveryResult:
     total_time_ms: float
     breakthrough_note: str
     data_source: str  # "real_compound_library" | "synthetic_demonstration"
+    # 2026-08-04: intra-batch outlier detection (core/compound_anomaly_sentinel.py)
+    # over the sampled REAL compounds only — see the Stage 2 block below for
+    # why synthetic-demonstration mode is deliberately excluded. None when
+    # not applicable (synthetic mode, or too few real compounds to fit
+    # meaningfully); a dict with n_anomalous/anomalous_compound_ids otherwise.
+    compound_anomalies: Optional[Dict] = None
 
 
 async def run_discovery_pipeline(
@@ -360,6 +400,8 @@ async def run_discovery_pipeline(
     # ── Stage 2: Precognition sample √N ─────────────────────────────────────
     t0 = time.perf_counter()
     data_source = "synthetic_demonstration"
+    compound_anomaly_summary: Optional[Dict] = None
+    anomaly_by_compound_id: Dict[str, object] = {}
     if user_id:
         real_total, real_compounds = await _fetch_real_library_sample(user_id, library_id)
         if real_total > 0:
@@ -367,6 +409,34 @@ async def run_discovery_pipeline(
             compounds = real_compounds
             n_sample = len(real_compounds)
             data_source = "real_compound_library"
+
+            # 2026-08-04: statistical outlier detection over the REAL sampled
+            # compounds only -- either a malformed/mis-parsed SMILES (data-
+            # quality signal) or a genuinely atypical real candidate worth a
+            # closer look (see core/compound_anomaly_sentinel.py's module
+            # docstring for the full rationale). Deliberately NOT run in the
+            # synthetic-demonstration branch below: flagging an "outlier"
+            # among analytically-generated stand-in compounds isn't a
+            # chemically meaningful signal, it would just describe the shape
+            # of the sin/cos generator formula.
+            if len(real_compounds) >= _ANOMALY_MIN_SAMPLES:
+                anomaly_features = [
+                    {"molecular_weight": c["mw"], "logp": c["logp"], "hbd": c["hbd"],
+                     "hba": c["hba"], "rotatable_bonds": c["rot_bonds"]}
+                    for c in real_compounds
+                ]
+                anomaly_results = _detect_compound_anomalies(anomaly_features)
+                anomaly_by_compound_id = {
+                    c["compound_id"]: r for c, r in zip(real_compounds, anomaly_results)
+                }
+                compound_anomaly_summary = {
+                    "n_checked": len(real_compounds),
+                    "n_anomalous": sum(1 for r in anomaly_results if r.is_anomalous),
+                    "anomalous_compound_ids": [
+                        c["compound_id"] for c, r in zip(real_compounds, anomaly_results)
+                        if r.is_anomalous
+                    ],
+                }
         else:
             raise HTTPException(
                 404, "No compounds found in your compound_library — "
@@ -436,6 +506,11 @@ async def run_discovery_pipeline(
                 ) / 4.0) >= 0.75,
                 "admet": admet,
             }
+            anomaly = anomaly_by_compound_id.get(c.get("compound_id"))
+            if anomaly is not None:
+                lead["is_anomalous"] = anomaly.is_anomalous
+                lead["anomaly_score"] = anomaly.anomaly_score
+                lead["anomaly_contributing_features"] = anomaly.contributing_features
             lead_compounds.append(lead)
 
     best_admet = lead_compounds[0]["admet"] if lead_compounds else {}
@@ -516,6 +591,7 @@ async def run_discovery_pipeline(
         total_time_ms=total_ms,
         breakthrough_note=note,
         data_source=data_source,
+        compound_anomalies=compound_anomaly_summary,
     )
 
 
@@ -570,6 +646,8 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
     - ADMET multi-dimensional Pareto scoring
     - Binding affinity proxy: amplitude × MW × logP scoring
     """
+    await _gate_free_tier(request, "/pharma/discovery/screen")
+
     # 2026-08-03 fix: was request.state.jwt_payload (never set anywhere in
     # jwt_auth.py) falling through to a shared "anonymous" bucket -- same bug
     # already fixed this session in pharma_chem.py/pharma_library.py. Real
@@ -604,6 +682,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "stage_times_ms": result.stage_times_ms,
         "total_time_ms": result.total_time_ms,
         "breakthrough_note": result.breakthrough_note,
+        "compound_anomalies": result.compound_anomalies,
     }
 
 
@@ -626,6 +705,7 @@ async def discovery_benchmark(
     same report shows both the theoretical scaling curve and one real,
     honestly-labeled data point next to it.
     """
+    await _gate_free_tier(request, "/pharma/discovery/benchmark")
     results = []
     for n in [10_000, 100_000, 1_000_000, 10_000_000, 100_000_000]:
         r = await run_discovery_pipeline(
@@ -736,3 +816,59 @@ async def list_targets() -> Dict[str, Any]:
             "ADMET + binding + EU AI Act certificate."
         ),
     }
+
+
+class PlateLayoutRequest(BaseModel):
+    smiles_list: List[str] = Field(
+        ..., min_length=2, max_length=40,
+        description="Compounds to place on the plate (SMILES). Max 40 -- see "
+                    "core/plate_layout_qap.py::MAX_COMPOUNDS for the measured "
+                    "reason this bound exists.")
+    plate_format: str = Field(
+        "96", description="SBS well-plate format: '96' (8x12, 9mm pitch) or "
+                           "'384' (16x24, 4.5mm pitch)")
+
+    @field_validator("plate_format")
+    @classmethod
+    def _validate_plate_format(cls, v):
+        if v not in ("96", "384"):
+            raise ValueError("plate_format must be '96' or '384'")
+        return v
+
+
+@router.post("/pharma/discovery/plate-layout", tags=["pharma_discovery"])
+async def plate_layout(body: PlateLayoutRequest, request: Request) -> Dict[str, Any]:
+    """
+    HTS plate-layout optimization — assigns compounds to wells so that
+    structurally similar compounds land as physically far apart as
+    possible, reducing the risk of spatial confounding (edge effects,
+    evaporation gradients, pipetting-order drift being misread as a real
+    structure-activity signal — a documented HTS methodology concern).
+
+    Every number in the cost model is real, measured data — no invented
+    risk coefficients:
+      - "flow" = real pairwise Tanimoto similarity of RDKit Morgan
+        fingerprints (radius=2, fpSize=2048), the same fingerprint
+        definition already used in production by
+        core/target_reference_screening.py.
+      - "distance" = real Euclidean geometry of the physical SBS well
+        grid (9mm pitch for 96-well, 4.5mm for 384-well).
+
+    Solved via core/qap_two_exchange_solver.py (2-exchange + Taillard-style
+    robust tabu search) — live-verified 2026-08-12 against the real QAPLIB
+    chr12a instance (exact published optimum reached) before this endpoint
+    was wired in. Response includes optimized_similarity_weighted_distance_mm
+    vs random_baseline_similarity_weighted_distance_mm (same candidate wells,
+    random permutation) so the improvement is independently checkable, not
+    just asserted.
+    """
+    await _gate_free_tier(request, "/pharma/discovery/plate-layout")
+
+    from core.plate_layout_qap import solve_plate_layout
+
+    try:
+        result = solve_plate_layout(body.smiles_list, plate_format=body.plate_format)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    return result
