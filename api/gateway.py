@@ -52,6 +52,7 @@ from api.routes import ai_train
 from api.routes import ai_school, ai_collaborative
 from api.routes import coalition
 from api.routes import ai_pipeline, pharma_discovery, energy_grid, pharma_cascade
+from api.routes import reproducibility as reproducibility_routes
 from api.routes import uit
 from api.routes import ai_training, synergy, compliance, marketplace, credits
 from api.routes import roi
@@ -501,6 +502,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         pharma_discovery.router, prefix="/api/v1", tags=["pharma_discovery"]
+    )
+    app.include_router(
+        reproducibility_routes.router, prefix="/api/v1", tags=["reproducibility"]
     )
     app.include_router(
         pharma_cascade.router, prefix="/api/v1", tags=["pharma_cascade"]

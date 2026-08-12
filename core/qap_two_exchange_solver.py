@@ -40,6 +40,8 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 import random as _random_module
 
+from core.reproducibility_receipt import compute_receipt
+
 
 @dataclass
 class TwoExchangeResult:
@@ -235,14 +237,29 @@ def solve_qap_tabu(
             best_assignment = list(assignment)
 
     elapsed_ms = (time.perf_counter() - t0) * 1000
+    final_cost = qap_cost(best_assignment, flow, dist)
+    # 2026-08-13: reproducibility receipt (core/reproducibility_receipt.py).
+    # Deterministic given (flow, dist, n, tabu_tenure, max_iters, seed) --
+    # UNLESS time_limit_s cuts the loop short, in which case wall-clock
+    # timing (not just seed) affects where it stops; honestly noted rather
+    # than silently claiming full determinism regardless of time_limit_s.
+    reproducibility_receipt = compute_receipt(
+        "qap_tabu",
+        inputs={"flow": flow, "dist": dist, "n": n, "tabu_tenure": tabu_tenure, "max_iters": max_iters},
+        output={"assignment": best_assignment, "cost": final_cost},
+        seed=seed,
+    )
     return TwoExchangeResult(
         assignment=best_assignment,
-        cost=qap_cost(best_assignment, flow, dist),
+        cost=final_cost,
         n=n,
         elapsed_ms=elapsed_ms,
         sweeps=it + 1,
         improved_from=initial_cost,
-        metadata={"tabu_tenure_base": tenure_base, "tabu_tenure_span": tenure_span},
+        metadata={
+            "tabu_tenure_base": tenure_base, "tabu_tenure_span": tenure_span,
+            "reproducibility_receipt": reproducibility_receipt,
+        },
     )
 
 
@@ -276,4 +293,10 @@ def solve_qap_two_exchange_multistart(
     assert best is not None
     best.elapsed_ms = (time.perf_counter() - t0) * 1000
     best.metadata["n_starts_tried"] = len(starts)
+    best.metadata["reproducibility_receipt"] = compute_receipt(
+        "qap_two_exchange_multistart",
+        inputs={"flow": flow, "dist": dist, "n": n, "n_starts": n_starts, "max_sweeps": max_sweeps},
+        output={"assignment": best.assignment, "cost": best.cost},
+        seed=seed,
+    )
     return best

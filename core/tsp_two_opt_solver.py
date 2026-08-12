@@ -35,6 +35,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from core.reproducibility_receipt import compute_receipt
+
 
 @dataclass
 class TwoOptResult:
@@ -168,4 +170,14 @@ def solve_tsp_two_opt_multistart(
     assert best is not None
     best.elapsed_ms = (time.perf_counter() - t0) * 1000
     best.metadata["n_starts_tried"] = min(n_starts, n)
+    # 2026-08-13: reproducibility receipt (core/reproducibility_receipt.py).
+    # No RNG here (each start is a deterministic nearest-neighbor
+    # construction from a fixed city index), so seed=None -- the actual
+    # reproducibility driver is (dist, n, n_starts, max_sweeps) alone.
+    best.metadata["reproducibility_receipt"] = compute_receipt(
+        "tsp_two_opt_multistart",
+        inputs={"dist": dist, "n": n, "n_starts": n_starts, "max_sweeps": max_sweeps},
+        output={"tour": best.tour, "length": best.length},
+        seed=None,
+    )
     return best

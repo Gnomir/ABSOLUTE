@@ -44,6 +44,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from core.qap_two_exchange_solver import solve_qap_tabu, solve_qap_two_exchange_multistart, qap_cost
+from core.reproducibility_receipt import compute_receipt
 
 logger = logging.getLogger(__name__)
 
@@ -222,13 +223,34 @@ def solve_plate_layout(
         for i in range(n)
     ]
 
+    optimized_rounded = round(optimized_score, 2)
+    random_rounded = round(random_score, 2)
+
+    # 2026-08-13: reproducibility receipt (core/reproducibility_receipt.py) --
+    # deterministic given (smiles_list, plate_format, max_iters, seed), so
+    # this is a genuine "same input -> bit-identical output" proof, not a
+    # decorative hash. solve_time_ms is deliberately EXCLUDED from the
+    # hashed output (wall-clock time varies run to run and would break
+    # reproducibility on that basis alone, which would misrepresent what's
+    # actually non-deterministic here).
+    reproducibility_receipt = compute_receipt(
+        "plate_layout",
+        inputs={"smiles_list": valid_smiles, "plate_format": plate_format, "max_iters": max_iters},
+        output={
+            "assignments": assignments,
+            "optimized_similarity_weighted_distance_mm": optimized_rounded,
+            "random_baseline_similarity_weighted_distance_mm": random_rounded,
+        },
+        seed=seed,
+    )
+
     return {
         "plate_format": plate_format,
         "n_compounds": n,
         "n_wells": n_wells,
         "assignments": assignments,
-        "optimized_similarity_weighted_distance_mm": round(optimized_score, 2),
-        "random_baseline_similarity_weighted_distance_mm": round(random_score, 2),
+        "optimized_similarity_weighted_distance_mm": optimized_rounded,
+        "random_baseline_similarity_weighted_distance_mm": random_rounded,
         "improvement_pct": round(
             (optimized_score - random_score) / random_score * 100, 2
         ) if random_score > 0 else None,
@@ -239,4 +261,5 @@ def solve_plate_layout(
             "fpSize=2048); distance=real SBS well-grid Euclidean geometry "
             f"({geom['pitch_mm']}mm pitch). No invented risk coefficients."
         ),
+        "reproducibility_receipt": reproducibility_receipt,
     }

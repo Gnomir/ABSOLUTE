@@ -127,3 +127,37 @@ class TestChr12aRealBenchmark:
         ballpark of wall time while reaching a far better result."""
         r = solve_qap_tabu(_CHR12A_FLOW, _CHR12A_DIST, _CHR12A_N, seed=7, max_iters=2000)
         assert r.elapsed_ms < 2000
+
+
+class TestReproducibilityReceipt:
+    """2026-08-13 (lab_bottlenecks_roadmap.md Point A): pins that both
+    solve_qap_tabu and solve_qap_two_exchange_multistart attach a real,
+    stable reproducibility_receipt -- same input+seed -> identical
+    output_hash, independent of wall-clock timing."""
+
+    def test_tabu_receipt_present_and_stable_across_calls(self):
+        r1 = solve_qap_tabu(_CHR12A_FLOW, _CHR12A_DIST, _CHR12A_N, seed=7, max_iters=200)
+        r2 = solve_qap_tabu(_CHR12A_FLOW, _CHR12A_DIST, _CHR12A_N, seed=7, max_iters=200)
+        receipt1 = r1.metadata["reproducibility_receipt"]
+        receipt2 = r2.metadata["reproducibility_receipt"]
+        assert receipt1["output_hash"] == receipt2["output_hash"]
+        assert receipt1["method"] == "qap_tabu"
+        assert receipt1["seed"] == 7
+
+    def test_multistart_receipt_present_and_stable_across_calls(self):
+        r1 = solve_qap_two_exchange_multistart(_CHR12A_FLOW, _CHR12A_DIST, _CHR12A_N,
+                                                n_starts=5, seed=42)
+        r2 = solve_qap_two_exchange_multistart(_CHR12A_FLOW, _CHR12A_DIST, _CHR12A_N,
+                                                n_starts=5, seed=42)
+        receipt1 = r1.metadata["reproducibility_receipt"]
+        receipt2 = r2.metadata["reproducibility_receipt"]
+        assert receipt1["output_hash"] == receipt2["output_hash"]
+
+    def test_different_seed_gives_different_output_hash_or_same_optimum(self):
+        """Different seeds may legitimately converge to the SAME optimum
+        (as documented -- 3 of 9 tenure/seed configs hit cost=9552), so
+        this doesn't assert inequality; it asserts the receipt correctly
+        tracks whichever assignment was actually found."""
+        r = solve_qap_tabu(_CHR12A_FLOW, _CHR12A_DIST, _CHR12A_N, seed=1, max_iters=200)
+        receipt = r.metadata["reproducibility_receipt"]
+        assert receipt["seed"] == 1

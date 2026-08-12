@@ -123,3 +123,19 @@ class TestBerlin52RealBenchmark:
         dist, n = _berlin52_matrix()
         r = solve_tsp_two_opt_multistart(dist, n, n_starts=10)
         assert r.elapsed_ms < 1000  # milliseconds, not the 120s QUBO timeout
+
+
+class TestReproducibilityReceipt:
+    """2026-08-13 (lab_bottlenecks_roadmap.md Point A): solve_tsp_two_opt_multistart
+    has no RNG (each start is a deterministic nearest-neighbor construction),
+    so its receipt uses seed=None -- pinned here."""
+
+    def test_receipt_present_and_stable_across_calls(self):
+        dist, n = _berlin52_matrix()
+        r1 = solve_tsp_two_opt_multistart(dist, n, n_starts=5)
+        r2 = solve_tsp_two_opt_multistart(dist, n, n_starts=5)
+        receipt1 = r1.metadata["reproducibility_receipt"]
+        receipt2 = r2.metadata["reproducibility_receipt"]
+        assert receipt1["output_hash"] == receipt2["output_hash"]
+        assert receipt1["method"] == "tsp_two_opt_multistart"
+        assert receipt1["seed"] is None

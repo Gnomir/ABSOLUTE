@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Award, Beaker, Gauge, Loader2, Target, Zap,
+  Award, Beaker, CheckCircle2, Gauge, Loader2, Target, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 
@@ -58,6 +58,16 @@ interface PlateAssignment {
   well_index: number;
 }
 
+interface ReproducibilityReceipt {
+  method: string;
+  seed: number | null;
+  code_version: string;
+  input_hash: string;
+  output_hash: string;
+  receipt_hash: string;
+  issued_at: string;
+}
+
 interface PlateLayoutResponse {
   plate_format: string;
   n_compounds: number;
@@ -69,6 +79,15 @@ interface PlateLayoutResponse {
   solver: string;
   solve_time_ms: number;
   methodology_note: string;
+  reproducibility_receipt: ReproducibilityReceipt;
+}
+
+// POST /reproducibility/verify-plate-layout (api/routes/reproducibility.py)
+interface VerifyReproducibilityResponse {
+  reproducible: boolean;
+  recomputed_output_hash: string;
+  claimed_output_hash: string;
+  code_version: string;
 }
 
 const panelStyle: React.CSSProperties = {
@@ -124,6 +143,14 @@ export default function DiscoverPage() {
   const [plateRunning, setPlateRunning] = useState(false);
   const [plateResult, setPlateResult] = useState<PlateLayoutResponse | null>(null);
   const [plateError, setPlateError] = useState<string | null>(null);
+  // Exact inputs used for the last successful run -- kept separate from
+  // plateSmilesText/plateFormat so editing the form afterward can't make
+  // "verify reproducibility" silently check against different inputs than
+  // what actually produced plateResult.
+  const [plateRunInputs, setPlateRunInputs] = useState<{ smilesList: string[]; plateFormat: '96' | '384' } | null>(null);
+  const [verifyRunning, setVerifyRunning] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<VerifyReproducibilityResponse | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const loadTargets = useCallback(async () => {
     try {
@@ -160,6 +187,9 @@ export default function DiscoverPage() {
     setPlateRunning(true);
     setPlateError(null);
     setPlateResult(null);
+    setPlateRunInputs(null);
+    setVerifyResult(null);
+    setVerifyError(null);
     const smilesList = plateSmilesText.split('\n').map(s => s.trim()).filter(Boolean);
     try {
       const r = await apiClient.post('/pharma/discovery/plate-layout', {
@@ -167,10 +197,31 @@ export default function DiscoverPage() {
         plate_format: plateFormat,
       });
       setPlateResult(r.data);
+      setPlateRunInputs({ smilesList, plateFormat });
     } catch (err: unknown) {
       setPlateError(extractApiError(err, 'не вдалось розрахувати розміщення на планшеті'));
     } finally {
       setPlateRunning(false);
+    }
+  }
+
+  async function verifyPlateLayout() {
+    if (!plateResult || !plateRunInputs) return;
+    setVerifyRunning(true);
+    setVerifyError(null);
+    setVerifyResult(null);
+    try {
+      const r = await apiClient.post('/reproducibility/verify-plate-layout', {
+        smiles_list: plateRunInputs.smilesList,
+        plate_format: plateRunInputs.plateFormat,
+        seed: plateResult.reproducibility_receipt.seed ?? 42,
+        claimed_output_hash: plateResult.reproducibility_receipt.output_hash,
+      });
+      setVerifyResult(r.data);
+    } catch (err: unknown) {
+      setVerifyError(extractApiError(err, 'не вдалось перевірити відтворюваність'));
+    } finally {
+      setVerifyRunning(false);
     }
   }
 
@@ -302,6 +353,45 @@ export default function DiscoverPage() {
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, padding: '0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>
                   {plateResult.methodology_note}
                 </p>
+              </div>
+
+              <div style={panelStyle}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>СЕРТИФІКАТ ВІДТВОРЮВАНОСТІ</div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.6rem 0' }}>
+                  Доводить, що обчислення детерміноване (той самий вхід → бітово ідентичний вихід,
+                  перевірювано незалежним перерахунком на сервері) — НЕ наукову правильність моделі подібності.
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>HASH:</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                    {plateResult.reproducibility_receipt.receipt_hash.slice(0, 16)}…
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+                    code={plateResult.reproducibility_receipt.code_version}
+                  </span>
+                </div>
+                <button
+                  onClick={verifyPlateLayout}
+                  disabled={verifyRunning}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem', background: 'transparent', border: '1px solid var(--cyan)', color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, cursor: 'pointer', opacity: verifyRunning ? 0.5 : 1 }}
+                >
+                  {verifyRunning ? <Loader2 size={12} /> : <CheckCircle2 size={12} />}
+                  ПЕРЕВІРИТИ ВІДТВОРЮВАНІСТЬ
+                </button>
+                {verifyError && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{verifyError}</div>}
+                {verifyResult && (
+                  <div style={{
+                    marginTop: '0.6rem', padding: '0.5rem 0.75rem',
+                    background: 'var(--bg-void)',
+                    border: `1px solid ${verifyResult.reproducible ? 'var(--mint)' : 'var(--red)'}`,
+                    color: verifyResult.reproducible ? 'var(--mint)' : 'var(--red)',
+                    fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700,
+                  }}>
+                    {verifyResult.reproducible
+                      ? '✓ ВІДТВОРЕНО — сервер перерахував наживо, hash збігається'
+                      : '✗ НЕ ВІДТВОРЕНО — перерахований hash відрізняється'}
+                  </div>
+                )}
               </div>
 
               <div style={panelStyle}>

@@ -102,3 +102,40 @@ class TestRealOptimizationEffect:
         solve_plate_layout(_ALL_SMILES, plate_format="96", seed=1)
         elapsed_s = time.perf_counter() - t0
         assert elapsed_s < 5.0
+
+
+class TestReproducibilityReceipt:
+    """2026-08-13 (lab_bottlenecks_roadmap.md Point A): the plate-layout
+    endpoint is the flagship case for the reproducibility-receipt work --
+    real Tanimoto + real geometry, live-verified in Chrome, now with a
+    provable determinism guarantee attached."""
+
+    def test_receipt_present_with_expected_shape(self):
+        result = solve_plate_layout(_ALL_SMILES, plate_format="96", seed=1)
+        receipt = result["reproducibility_receipt"]
+        assert set(receipt.keys()) == {
+            "method", "seed", "code_version", "input_hash",
+            "output_hash", "receipt_hash", "issued_at",
+        }
+        assert receipt["method"] == "plate_layout"
+        assert receipt["seed"] == 1
+
+    def test_output_hash_stable_across_identical_calls(self):
+        r1 = solve_plate_layout(_ALL_SMILES, plate_format="96", seed=1)
+        r2 = solve_plate_layout(_ALL_SMILES, plate_format="96", seed=1)
+        assert (r1["reproducibility_receipt"]["output_hash"]
+                == r2["reproducibility_receipt"]["output_hash"])
+        # The actual scientific results must also be identical -- the
+        # receipt isn't just claiming stability, the underlying computation
+        # genuinely doesn't vary.
+        assert r1["assignments"] == r2["assignments"]
+
+    def test_output_hash_not_shared_with_a_different_seed(self):
+        """Not a strict requirement (different seeds could coincidentally
+        find the same layout on a small instance), but on this 10-compound
+        set seed=1 and seed=2 are live-confirmed to diverge -- regression-
+        pins that the receipt isn't a constant that ignores its inputs."""
+        r1 = solve_plate_layout(_ALL_SMILES, plate_format="96", seed=1)
+        r2 = solve_plate_layout(_ALL_SMILES, plate_format="96", seed=2)
+        assert (r1["reproducibility_receipt"]["output_hash"]
+                != r2["reproducibility_receipt"]["output_hash"])

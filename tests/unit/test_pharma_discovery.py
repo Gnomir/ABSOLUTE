@@ -545,3 +545,78 @@ class TestPlateLayoutEndpoint:
             "plate_format": "96",
         })
         assert r.status_code == 422
+
+    def test_response_includes_reproducibility_receipt(self, client):
+        r = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": self._EGFR + self._UNRELATED,
+            "plate_format": "96",
+        })
+        body = r.json()
+        assert "reproducibility_receipt" in body
+        receipt = body["reproducibility_receipt"]
+        assert receipt["method"] == "plate_layout"
+        assert len(receipt["output_hash"]) == 64
+
+    def test_two_identical_calls_give_identical_output_hash(self, client):
+        payload = {"smiles_list": self._EGFR + self._UNRELATED, "plate_format": "96"}
+        r1 = client.post("/api/v1/pharma/discovery/plate-layout", json=payload)
+        r2 = client.post("/api/v1/pharma/discovery/plate-layout", json=payload)
+        h1 = r1.json()["reproducibility_receipt"]["output_hash"]
+        h2 = r2.json()["reproducibility_receipt"]["output_hash"]
+        assert h1 == h2
+
+
+class TestReproducibilityVerifyEndpoint:
+    """2026-08-13 (lab_bottlenecks_roadmap.md Point A): POST
+    /reproducibility/verify-plate-layout -- proof by live server-side
+    recomputation, not a database lookup."""
+
+    _SMILES = [
+        "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",  # Gefitinib
+        "CC(=O)Oc1ccccc1C(=O)O",  # Aspirin
+        "CN(C)C(=N)N=C(N)N",  # Metformin
+    ]
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_verifies_a_genuine_result(self, client):
+        original = client.post("/api/v1/pharma/discovery/plate-layout", json={
+            "smiles_list": self._SMILES, "plate_format": "96",
+        }).json()
+        receipt = original["reproducibility_receipt"]
+
+        r = client.post("/api/v1/reproducibility/verify-plate-layout", json={
+            "smiles_list": self._SMILES,
+            "plate_format": "96",
+            "seed": receipt["seed"],
+            "claimed_output_hash": receipt["output_hash"],
+        })
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["reproducible"] is True
+        assert body["recomputed_output_hash"] == receipt["output_hash"]
+
+    def test_rejects_a_tampered_claimed_hash(self, client):
+        r = client.post("/api/v1/reproducibility/verify-plate-layout", json={
+            "smiles_list": self._SMILES,
+            "plate_format": "96",
+            "seed": 42,
+            "claimed_output_hash": "0" * 64,
+        })
+        assert r.status_code == 200, r.text
+        assert r.json()["reproducible"] is False
