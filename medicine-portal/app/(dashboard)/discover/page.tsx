@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Award, Beaker, Gauge, Loader2, Target, Zap,
 } from 'lucide-react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
 
 // ─── Types (matching api/routes/pharma_discovery.py exactly) ───
 
@@ -40,6 +40,8 @@ interface DiscoveryResponse {
   stage_times_ms: Record<string, number>;
   total_time_ms: number;
   breakthrough_note: string;
+  amplitude_saturated: boolean;
+  amplitude_note?: string | null;
 }
 
 interface BenchmarkResponse {
@@ -47,6 +49,26 @@ interface BenchmarkResponse {
   real_library_comparison: { data_source: string; library_size: number; sqrt_n_evaluated: number; total_ms: number; note: string } | { error: string } | null;
   o1_proof: { amplitude_scan_10k: string; amplitude_scan_100M: string; ratio: number; verdict: string };
   breakthrough_comparison: { traditional: Record<string, string>; realityforge: Record<string, string> };
+}
+
+// POST /pharma/discovery/plate-layout (core/plate_layout_qap.py)
+interface PlateAssignment {
+  smiles: string;
+  well: string;
+  well_index: number;
+}
+
+interface PlateLayoutResponse {
+  plate_format: string;
+  n_compounds: number;
+  n_wells: number;
+  assignments: PlateAssignment[];
+  optimized_similarity_weighted_distance_mm: number;
+  random_baseline_similarity_weighted_distance_mm: number;
+  improvement_pct: number | null;
+  solver: string;
+  solve_time_ms: number;
+  methodology_note: string;
 }
 
 const panelStyle: React.CSSProperties = {
@@ -67,7 +89,15 @@ const inputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
 };
 
-type Tab = 'screen' | 'benchmark';
+type Tab = 'screen' | 'benchmark' | 'plate';
+
+const DEFAULT_PLATE_SMILES = [
+  'COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1', // Gefitinib
+  'COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC',         // Erlotinib
+  'CC(=O)Oc1ccccc1C(=O)O',                             // Aspirin
+  'CN(C)C(=N)N=C(N)N',                                 // Metformin
+  'Cn1cnc2c1c(=O)n(C)c(=O)n2C',                         // Caffeine
+].join('\n');
 
 export default function DiscoverPage() {
   const [tab, setTab] = useState<Tab>('screen');
@@ -87,6 +117,13 @@ export default function DiscoverPage() {
   const [benchRunning, setBenchRunning] = useState(false);
   const [bench, setBench] = useState<BenchmarkResponse | null>(null);
   const [benchError, setBenchError] = useState<string | null>(null);
+
+  // Plate-layout state
+  const [plateSmilesText, setPlateSmilesText] = useState(DEFAULT_PLATE_SMILES);
+  const [plateFormat, setPlateFormat] = useState<'96' | '384'>('96');
+  const [plateRunning, setPlateRunning] = useState(false);
+  const [plateResult, setPlateResult] = useState<PlateLayoutResponse | null>(null);
+  const [plateError, setPlateError] = useState<string | null>(null);
 
   const loadTargets = useCallback(async () => {
     try {
@@ -113,10 +150,27 @@ export default function DiscoverPage() {
       });
       setResult(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setError(e?.response?.data?.detail ?? e?.message ?? 'не вдалось запустити пайплайн');
+      setError(extractApiError(err, 'не вдалось запустити пайплайн'));
     } finally {
       setRunning(false);
+    }
+  }
+
+  async function runPlateLayout() {
+    setPlateRunning(true);
+    setPlateError(null);
+    setPlateResult(null);
+    const smilesList = plateSmilesText.split('\n').map(s => s.trim()).filter(Boolean);
+    try {
+      const r = await apiClient.post('/pharma/discovery/plate-layout', {
+        smiles_list: smilesList,
+        plate_format: plateFormat,
+      });
+      setPlateResult(r.data);
+    } catch (err: unknown) {
+      setPlateError(extractApiError(err, 'не вдалось розрахувати розміщення на планшеті'));
+    } finally {
+      setPlateRunning(false);
     }
   }
 
@@ -130,8 +184,7 @@ export default function DiscoverPage() {
       });
       setBench(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setBenchError(e?.response?.data?.detail ?? e?.message ?? 'не вдалось запустити бенчмарк');
+      setBenchError(extractApiError(err, 'не вдалось запустити бенчмарк'));
     } finally {
       setBenchRunning(false);
     }
@@ -152,7 +205,7 @@ export default function DiscoverPage() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '0.4rem' }}>
-        {([['screen', 'СКРИНІНГ ЗА МІШЕННЮ', Target], ['benchmark', 'O(1) БЕНЧМАРК', Gauge]] as const).map(([id, label, Icon]) => (
+        {([['screen', 'СКРИНІНГ ЗА МІШЕННЮ', Target], ['benchmark', 'O(1) БЕНЧМАРК', Gauge], ['plate', 'РОЗМІЩЕННЯ НА ПЛАНШЕТІ', Beaker]] as const).map(([id, label, Icon]) => (
           <button
             key={id}
             onClick={() => setTab(id)}
@@ -169,22 +222,114 @@ export default function DiscoverPage() {
         ))}
       </div>
 
-      {/* Shared data-source toggle */}
-      <div style={panelStyle}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-          <input type="checkbox" checked={useRealLibrary} onChange={e => setUseRealLibrary(e.target.checked)} />
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-            Використати мою реальну бібліотеку (замість синтетичної демонстрації)
-          </span>
-        </label>
-        <div style={{ marginTop: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
-          {useRealLibrary
-            ? 'Семпл √N буде взято з реальних сполук, завантажених на сторінці «БІБЛІОТЕКА». Потрібна хоча б 1 завантажена сполука.'
-            : 'Без цього — сполуки генеруються аналітично як чесно позначена демонстрація тієї ж O(√M)-математики, не реальний скринінг.'}
+      {/* Shared data-source toggle (screen/benchmark only — plate-layout takes explicit SMILES) */}
+      {tab !== 'plate' && (
+        <div style={panelStyle}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+            <input type="checkbox" checked={useRealLibrary} onChange={e => setUseRealLibrary(e.target.checked)} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+              Використати мою реальну бібліотеку (замість синтетичної демонстрації)
+            </span>
+          </label>
+          <div style={{ marginTop: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+            {useRealLibrary
+              ? 'Семпл √N буде взято з реальних сполук, завантажених на сторінці «БІБЛІОТЕКА». Потрібна хоча б 1 завантажена сполука.'
+              : 'Без цього — сполуки генеруються аналітично як чесно позначена демонстрація тієї ж O(√M)-математики, не реальний скринінг.'}
+          </div>
         </div>
-      </div>
+      )}
 
-      {tab === 'screen' ? (
+      {tab === 'plate' ? (
+        <>
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.6rem' }}>СПОЛУКИ (SMILES, по одній на рядок)</div>
+            <textarea
+              value={plateSmilesText}
+              onChange={e => setPlateSmilesText(e.target.value)}
+              rows={6}
+              style={{ ...inputStyle, marginBottom: '0.6rem', fontFamily: 'var(--font-mono)', resize: 'vertical' }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ФОРМАТ ПЛАНШЕТА</span>
+                <select value={plateFormat} onChange={e => setPlateFormat(e.target.value as '96' | '384')} style={{ ...inputStyle, width: 'auto' }}>
+                  <option value="96">96-лунковий (8×12)</option>
+                  <option value="384">384-лунковий (16×24)</option>
+                </select>
+              </label>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                {plateSmilesText.split('\n').map(s => s.trim()).filter(Boolean).length} сполук (макс. 40)
+              </span>
+            </div>
+            <button
+              onClick={runPlateLayout}
+              disabled={plateRunning}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', background: 'var(--mint)', border: 'none', color: 'var(--bg-void)', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', opacity: plateRunning ? 0.5 : 1 }}
+            >
+              {plateRunning ? <Loader2 size={13} /> : <Beaker size={13} />}
+              РОЗРАХУВАТИ РОЗМІЩЕННЯ
+            </button>
+            {plateError && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{plateError}</div>}
+          </div>
+
+          {plateResult && (
+            <>
+              <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>РЕЗУЛЬТАТ</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                  {[
+                    ['ПЛАНШЕТ', `${plateResult.plate_format}-лунковий`],
+                    ['СПОЛУК', String(plateResult.n_compounds)],
+                    ['ПОКРАЩЕННЯ', plateResult.improvement_pct != null ? `+${plateResult.improvement_pct}%` : '—'],
+                    ['ЧАС РОЗРАХУНКУ', `${plateResult.solve_time_ms} мс`],
+                  ].map(([label, value]) => (
+                    <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                      <div className="section-label" style={{ marginBottom: '0.25rem', fontSize: '0.5rem' }}>{label}</div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                  <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                    <div className="section-label" style={{ marginBottom: '0.25rem', fontSize: '0.5rem' }}>ОПТИМІЗОВАНА ВІДСТАНЬ</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: 'var(--mint)' }}>{plateResult.optimized_similarity_weighted_distance_mm} мм</div>
+                  </div>
+                  <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                    <div className="section-label" style={{ marginBottom: '0.25rem', fontSize: '0.5rem' }}>ВИПАДКОВЕ РОЗМІЩЕННЯ</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-dim)' }}>{plateResult.random_baseline_similarity_weighted_distance_mm} мм</div>
+                  </div>
+                </div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, padding: '0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>
+                  {plateResult.methodology_note}
+                </p>
+              </div>
+
+              <div style={panelStyle}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>ПРИЗНАЧЕННЯ ЛУНОК</div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        {['ЛУНКА', 'SMILES'].map(h => (
+                          <th key={h} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {plateResult.assignments.map((a, i) => (
+                        <tr key={a.well} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--mint)', fontWeight: 700 }}>{a.well}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', wordBreak: 'break-all' }}>{a.smiles}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      ) : tab === 'screen' ? (
         <>
           <div style={panelStyle}>
             <div className="section-label" style={{ marginBottom: '0.6rem' }}>МІШЕНЬ</div>
@@ -282,6 +427,11 @@ export default function DiscoverPage() {
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, padding: '0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>
                   {result.breakthrough_note}
                 </p>
+                {result.amplitude_note && (
+                  <div style={{ marginTop: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', lineHeight: 1.6 }}>
+                    ⚠ {result.amplitude_note}
+                  </div>
+                )}
               </div>
 
               <div style={panelStyle}>

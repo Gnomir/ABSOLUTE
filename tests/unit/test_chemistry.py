@@ -482,6 +482,21 @@ class TestMolProperties:
         assert r.status_code == 200
         assert r.json()["result"]["molecule"] == "H2O"
 
+    def test_homo_lumo_gap_note_present_for_saturated_molecule(self, client):
+        """2026-08-12 fix: mol_properties forwarded homo_lumo_gap_ev but
+        silently dropped its honesty disclosure (compute_vqe()'s own
+        gap_saturated finding), even though the engine already computed it."""
+        r = _post(client, operation="mol_properties", molecule="H2O")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert "homo_lumo_gap_molecule_sensitive" in result
+        assert "homo_lumo_gap_note" in result
+        # H2O has 10 electrons -- squarely in the documented >=10-electron
+        # saturated regime (engines/vita_engine.py::compute_vqe, gap_saturated).
+        assert result["homo_lumo_gap_molecule_sensitive"] is False
+        assert result["homo_lumo_gap_note"] is not None
+        assert "saturates" in result["homo_lumo_gap_note"]
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # _persist_chemistry_history — сесія 238

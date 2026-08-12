@@ -326,6 +326,16 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
                 "num_electrons":               n_electrons,
                 "electronegativity_mean":      en_data.get("mean_electronegativity", 0),
                 "homo_lumo_gap_ev":            vqe_data.get("homo_lumo_gap_ev", 0),
+                # 2026-08-12: homo_lumo_gap_ev was forwarded but its honesty
+                # disclosure (compute_vqe()'s own gap_saturated finding --
+                # this heuristic barely varies by molecule for >=10 electrons)
+                # was silently dropped here, even though the engine already
+                # computed it. Same "real data computed, then discarded at a
+                # response-shaping boundary" pattern found elsewhere this
+                # session (grover_math.py's epsilon clamp, pharma_discovery's
+                # amplitude scalar) -- fixed by forwarding, not recomputing.
+                "homo_lumo_gap_molecule_sensitive": vqe_data.get("homo_lumo_gap_molecule_sensitive"),
+                "homo_lumo_gap_note":           vqe_data.get("homo_lumo_gap_note"),
                 "ground_state_energy_hartree": vqe_data.get("ground_state_energy_hartree", 0),
                 "quantum_engine":              vqe_data.get("quantum_engine", "A.B.S.O.L.U.T.E. O(1)"),
                 "polarity_index":              en_data.get("polarity_index", 0),

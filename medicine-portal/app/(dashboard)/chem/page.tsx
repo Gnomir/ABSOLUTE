@@ -669,6 +669,11 @@ function IonizationPotentialPanel() {
           <Field label="ЕН (МАЛЛІКЕН)" value={`${result.electronegativity_mulliken} еВ`} />
         </div>
       )}
+      {result?.chemical_hardness_note && (
+        <div style={{ marginTop: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', lineHeight: 1.6 }}>
+          ⚠ {String(result.chemical_hardness_note)}
+        </div>
+      )}
     </div>
   );
 }
