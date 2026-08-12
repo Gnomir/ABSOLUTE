@@ -35,8 +35,23 @@ logger = logging.getLogger(__name__)
 # access with no license key at all). A key that IS present is still fully
 # validated exactly like any other quantum path (see _is_quantum_endpoint —
 # /api/v1/lab stays listed there too), so paid-tier behavior is unchanged.
+# 2026-08-08: extended to the medicine-portal pharma/chemistry/compliance
+# tools — same free/credit-tier pattern (_check_domain_license_or_credit in
+# api/routes/_engine_shared.py), site tools were hard-401ing for every
+# unlicensed user.
 _OPTIONAL_LICENSE_PATHS = frozenset({
     "/api/v1/lab",
+    "/api/v1/pharma-chem",
+    "/api/v1/pharma",
+    "/api/v1/chemistry",
+    "/api/v1/compliance",
+    # 2026-08-13: /reproducibility/verify-plate-layout uses the same
+    # _gate_free_tier() pattern as /pharma/discovery/plate-layout (its
+    # companion endpoint) -- without this entry, X-License-Key was not
+    # honored on this new prefix and every call 401'd with "License
+    # validation required" even with a real dev key, caught live while
+    # verifying the deployed container.
+    "/api/v1/reproducibility",
 })
 
 
