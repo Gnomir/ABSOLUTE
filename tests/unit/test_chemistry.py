@@ -249,6 +249,25 @@ class TestBondAnalysis:
         result = r.json()["result"]
         assert 0.5 < result["bond_length_angstrom"] < 3.0
 
+    def test_unknown_molecule_fallback_saturation_disclosed(self, client):
+        """2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic
+        sweep): the amplitude-driven fallback estimate saturates for any
+        unknown molecule -- bond_length_angstrom/dissociation_energy_kcal
+        collapse to a fixed ~1.7 A / ~200 kcal/mol guess. Must be
+        honestly disclosed, not silently presented as a real estimate."""
+        r = _post(client, operation="bond_analysis", molecule="Xy9Zq7")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["estimate_molecule_sensitive"] is False
+        assert result["estimate_note"] is not None
+
+    def test_known_molecule_table_lookup_not_flagged(self, client):
+        r = _post(client, operation="bond_analysis", molecule="H2")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["estimate_molecule_sensitive"] is True
+        assert result["estimate_note"] is None
+
 
 class TestReactionKinetics:
     def test_known_reaction(self, client):
@@ -264,6 +283,18 @@ class TestReactionKinetics:
     def test_temperature_out_of_range_rejected(self, client):
         r = _post(client, operation="reaction_kinetics", reaction="H2+O2", temperature_k=6000.0)
         assert r.status_code == 422
+
+    def test_tunneling_correction_saturation_disclosed(self, client):
+        """2026-08-12 sweep: tunneling_correction = 1.0 + dominant*0.15
+        saturates to a fixed 1.15 for any real multi-atom reaction (qubits
+        scale with reaction-string length, which crosses the amplitude
+        saturation threshold immediately). activation_energy_kcal itself
+        is unaffected (driven by tabulated per-reaction Ea)."""
+        r = _post(client, operation="reaction_kinetics", reaction="CH4+O2")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["tunneling_correction_molecule_sensitive"] is False
+        assert result["tunneling_correction_note"] is not None
 
 
 class TestProteinFolding:
@@ -291,6 +322,19 @@ class TestProteinFolding:
         assert ea["domain"] == "classical_advantage"
         assert "many-body archetype" in ea["source"]
 
+    def test_confidence_saturation_disclosed(self, client):
+        """2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic
+        sweep): confidence = min(prob, 0.99) saturates to a fixed 0.99 for
+        any realistic protein (n>=5 residues) -- it does not reflect
+        per-sequence fold-quality uncertainty."""
+        r = _post(client, operation="protein_folding", sequence="ACDEFGHIKLMNPQRSTVWY")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["confidence"] == 0.99
+        assert result["confidence_sequence_sensitive"] is False
+        assert result["confidence_note"] is not None
+        assert result["amplitude_saturated"] is True
+
 
 class TestBindingEnergy:
     def test_two_molecules(self, client):
@@ -316,6 +360,44 @@ class TestBindingEnergy:
         r1 = _post(client, operation="binding_energy", molecule1="H2O", molecule2="NH3")
         r2 = _post(client, operation="binding_energy", molecule1="NH3", molecule2="H2O")
         assert r1.json()["result"]["binding_energy"] == r2.json()["result"]["binding_energy"]
+
+    def test_whitespace_padding_does_not_change_energy(self, client):
+        """2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md, deferred
+        finding from the amplitude-saturation sweep): n1/n2 used to be
+        len(molecule) -- raw string length -- so whitespace padding around
+        a chemically identical formula silently changed the result. Fixed
+        to use real atom count via _parse_formula_elements()."""
+        r1 = _post(client, operation="binding_energy", molecule1="H2O", molecule2="CO2")
+        r2 = _post(client, operation="binding_energy", molecule1="  H2O  ", molecule2="CO2")
+        assert r1.json()["result"]["binding_energy"] == r2.json()["result"]["binding_energy"]
+
+    def test_real_atom_count_drives_qubits_not_string_length(self, client):
+        """Glucose (C6H12O6, 24 real atoms) must be weighted heavier than
+        water (H2O, 3 atoms) even though both formula strings are short."""
+        r = _post(client, operation="binding_energy", molecule1="C6H12O6", molecule2="H2O")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["n1_atoms"] == 24
+        assert result["n2_atoms"] == 3
+        assert result["binding_energy_molecule_sensitive"] is True
+        assert result["binding_energy_note"] is None
+
+    def test_non_formula_input_fallback_disclosed(self, client):
+        r = _post(client, operation="binding_energy", molecule1="glucose water mixture", molecule2="CO2")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["binding_energy_molecule_sensitive"] is False
+        assert result["binding_energy_note"] is not None
+
+    def test_entanglement_analysis_qubits_match_engine_result(self, client):
+        """2026-08-12: the entanglement_analysis qubit count used to be
+        recomputed locally in chemistry.py via len(molecule) and could
+        silently drift from the engine's own qubits_used. Now it reuses
+        result['qubits_used'] directly -- verify they're the same value."""
+        r = _post(client, operation="binding_energy", molecule1="C6H12O6", molecule2="H2O")
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["qubits_used"] == 81
 
 
 class TestMolecularDynamics:
@@ -344,6 +426,17 @@ class TestReactionEnthalpy:
         assert r.status_code == 200
         result = r.json()["result"]
         assert "qubits_used" in result
+
+    def test_zpe_correction_saturation_disclosed(self, client):
+        """2026-08-12 sweep: zpe_correction = dominant*2.5 kJ/mol saturates
+        to a fixed 2.5 for any multi-atom reaction. delta_h_kj itself is
+        unaffected (driven by tabulated per-bond BDE data via Hess's Law)."""
+        r = _post(client, operation="reaction_enthalpy",
+                  reactants=["CH4", "O2"], products=["CO2", "H2O"])
+        assert r.status_code == 200
+        result = r.json()["result"]
+        assert result["zpe_correction_molecule_sensitive"] is False
+        assert result["zpe_correction_note"] is not None
 
 
 class TestElectronegativity:
@@ -388,6 +481,64 @@ class TestMolProperties:
         r = _post(client, operation="mol_properties")
         assert r.status_code == 200
         assert r.json()["result"]["molecule"] == "H2O"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# _persist_chemistry_history — сесія 238
+#
+# /chemistry never saved anything to module_results before this session —
+# every fold/VQE/bond/kinetics/binding_energy/dynamics/reaction_enthalpy/
+# electronegativity/ionization_potential run was invisible in a client's
+# own activity history (КАБІНЕТ home page, /history page), on-site or via
+# an MCP-connected agent. Mirrors api/routes/pharma.py's
+# _persist_pharma_history best-effort pattern.
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestPersistChemistryHistory:
+    @pytest.mark.asyncio
+    async def test_saves_module_result_when_account_resolves(self):
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from api.routes.chemistry import _persist_chemistry_history
+
+        session = MagicMock()
+        session.add = MagicMock()
+        session.commit = AsyncMock()
+        session_ctx = MagicMock()
+        session_ctx.__aenter__ = AsyncMock(return_value=session)
+        session_ctx.__aexit__ = AsyncMock(return_value=False)
+        session_factory = MagicMock(return_value=session_ctx)
+
+        with patch("api.utils.org_manager.resolve_account_id",
+                   AsyncMock(return_value="scientist@example.com")):
+            with patch("api.db.database.AsyncSessionLocal", session_factory):
+                await _persist_chemistry_history(
+                    MagicMock(), operation="vqe_compute", label="H2O",
+                    params={"molecule": "H2O"}, result={"ground_state_energy_hartree": -1.13},
+                    engine="rust_native", qubits=8, compute_ms=1.2,
+                )
+
+        session.add.assert_called_once()
+        saved_row = session.add.call_args[0][0]
+        assert saved_row.user_id == "scientist@example.com"
+        assert saved_row.module == "chemistry"
+        assert saved_row.operation == "vqe_compute"
+        session.commit.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_silently_skips_when_unauthenticated(self):
+        """Pure X-License-Key/SDK callers with no JWT and no developer key
+        must not raise -- /chemistry has to stay usable without an account."""
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from fastapi import HTTPException
+        from api.routes.chemistry import _persist_chemistry_history
+
+        with patch("api.utils.org_manager.resolve_account_id",
+                   AsyncMock(side_effect=HTTPException(401, "Not authenticated"))):
+            # Must not raise.
+            await _persist_chemistry_history(
+                MagicMock(), operation="bond_analysis", label="H2",
+                params={}, result={}, engine=None, qubits=None, compute_ms=None,
+            )
 
 
 # ─────────────────────────────────────────────────────────────────────────────

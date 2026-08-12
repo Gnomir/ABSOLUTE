@@ -70,6 +70,7 @@ from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predicto
 from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.dili_herg_predictor import predict as _predict_dili_herg
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
+from core.target_reference_screening import target_similarity_scores_batch as _target_similarity_scores_batch
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from api.utils.eu_ai_act import assess_article9 as _assess_article9, issue_certificate as _issue_certificate
 from core.utils.grover_math import compute_grover_theta, compute_k_raw
@@ -603,6 +604,18 @@ class ScreenRequest(BaseModel):
     compounds: List[Compound] = Field(..., min_length=0, max_length=1_000_000)
     target_protein: str = Field("unknown",
                                 description="Target protein name or PDB ID")
+    beyond_ro5_mode: bool = Field(
+        False, description="Use beyond-Rule-of-5 property bounds (Doak, Over, "
+                            "Giordanetto & Kihlberg, J.Med.Chem. 2016: MW<=1000, "
+                            "logP -2..10, HBD<=6, HBA<=15) instead of classic "
+                            "Lipinski Ro5 for the drug-likeness penalty and "
+                            "improvement_suggestions. Real macrocycles, PROTACs, "
+                            "and molecular glues are DESIGNED to violate Ro5 — "
+                            "screening them against Ro5 systematically penalizes "
+                            "and mis-advises a real, fast-growing drug modality "
+                            "(2026 literature: standard ADMET models trained on "
+                            "conventional small molecules routinely fail on these)."
+    )
     binding_threshold_kcal: float = Field(-7.0,
                                           description="Min binding energy (kcal/mol)")
     include_pains: bool = Field(
@@ -863,13 +876,25 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         [c.rotatable_bonds for c in body.compounds], dtype=np.float32)
     id_array = [c.id for c in body.compounds]
 
-    # Lipinski Rule of 5 (vectorized boolean mask)
-    lipinski_mask = (
-        (mw_array <= 500) &
-        (logp_array <= 5) &
-        (hbd_array <= 5) &
-        (hba_array <= 10)
-    )
+    # Lipinski Rule of 5 (vectorized boolean mask) -- or, when beyond_ro5_mode
+    # is set, the published beyond-Ro5 bounds for macrocycles/PROTACs/
+    # molecular glues (Doak et al. 2016), which are DESIGNED to violate
+    # classic Ro5 and should not be penalized against it (see ScreenRequest
+    # field docstring).
+    if body.beyond_ro5_mode:
+        lipinski_mask = (
+            (mw_array <= 1000) &
+            (logp_array >= -2) & (logp_array <= 10) &
+            (hbd_array <= 6) &
+            (hba_array <= 15)
+        )
+    else:
+        lipinski_mask = (
+            (mw_array <= 500) &
+            (logp_array <= 5) &
+            (hbd_array <= 5) &
+            (hba_array <= 10)
+        )
     lipinski_penalty = np.where(lipinski_mask, 0.0, 0.3).astype(np.float32)
 
     # Molecular descriptors (element-wise vectorized operations)
@@ -934,10 +959,22 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     # Compounds with no target match (unmapped target_protein, or no real
     # smiles) keep the exact original formula unchanged — byte-for-byte
     # identical behavior/tests to before this feature existed.
+    # Batched, not per-compound (2026-08-11): the per-compound loop this
+    # replaced called target_similarity_score() -- and therefore RDKit
+    # SMILES parsing + a fresh numpy Tanimoto call against the 150-compound
+    # reference set -- once per compound. Profiled live: ~45s projected for
+    # a 100_000-compound targeted screen (this endpoint's own documented
+    # effective ceiling), synchronously blocking the whole gunicorn worker.
+    # target_similarity_scores_batch() computes the same per-compound result
+    # (verified bit-identical) via one BLAS matmul instead of N small numpy
+    # calls -- ~2.7x faster in isolation; RDKit's own per-molecule parse/
+    # fingerprint cost is the remaining, harder-to-vectorize floor.
     target_match_info = None
+    all_sims = _target_similarity_scores_batch(
+        [c.smiles for c in body.compounds], body.target_protein)
     per_compound_similarity = [None] * n  # parallel to body.compounds — surfaced per-hit below
     for i, c in enumerate(body.compounds):
-        sim = _target_similarity_score(c.smiles, body.target_protein)
+        sim = all_sims[i]
         if sim is None:
             continue
         target_match_info = sim  # same chembl_target_id/target_name for every match (one target_protein per request)
@@ -1151,6 +1188,13 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
                 f"targets. Do not read hits as target-specific unless target_match is present "
                 f"in this response.",
             ]
+        ) + (
+            [
+                "beyond_ro5_mode=true: drug-likeness penalty used the beyond-Rule-of-5 "
+                "bounds (Doak, Over, Giordanetto & Kihlberg, J.Med.Chem. 2016 — "
+                "MW<=1000, logP -2..10, HBD<=6, HBA<=15), not classic Lipinski Ro5. "
+                "lipinski_compliant reflects THIS threshold set, not the original Ro5.",
+            ] if body.beyond_ro5_mode else []
         ),
         eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_screen"),
@@ -1372,9 +1416,13 @@ class FoldResponse(BaseModel):
     solvent_accessibility: float
     thermal_stability_tm_k: float
     ph_stability: Dict
+    ph_stability_sequence_sensitive: bool = True
+    ph_stability_note: Optional[str] = None
     trajectory_frames: Optional[int]
     computation_time_ms: float
     confidence: float
+    confidence_sequence_sensitive: bool = True
+    confidence_note: Optional[str] = None
     entanglement_analysis: Optional[Dict] = None
     regulatory: Optional[Dict] = None
 
@@ -1444,7 +1492,15 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
     saa = round(coil * 0.85 + beta * 0.45 + alpha * 0.20, 4)
     rama = round((alpha * 0.98 + beta * 0.96 + coil * 0.75) * 100, 2)
 
-    # pH stability range — VITAEngine amplitude used for structural range
+    # pH stability range — VITAEngine amplitude used for structural range.
+    # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic sweep):
+    # vita_amp saturates to 1.0 for any realistic protein (n>=5 residues) --
+    # live-verified with a 10-residue polyglycine, a 10-residue
+    # polytryptophan, and a real 78-residue protein, all giving the
+    # IDENTICAL optimal_ph=8.4 / range=[4.9,9.9]. This is not a real
+    # per-protein pI/stability estimate right now -- disclosed below via
+    # ph_stability_note rather than silently presented as one.
+    ph_saturated = fold.get("amplitude_saturated", False)
     vita_amp = fold["amplitude"]
     ph_stability = {
         "optimal_ph": round(7.4 + (vita_amp - 0.5) * 2, 2),
@@ -1492,9 +1548,19 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
         solvent_accessibility=saa,
         thermal_stability_tm_k=tm_k,
         ph_stability=ph_stability,
+        ph_stability_sequence_sensitive=not ph_saturated,
+        ph_stability_note=(
+            None if not ph_saturated else
+            "The amplitude term driving this pH range saturates for any "
+            "realistic protein length -- optimal_ph and the stable range "
+            "are currently the same fixed values (8.4 / [4.9, 9.9]) for "
+            "every sequence, not a real per-protein pI/stability estimate."
+        ),
         trajectory_frames=traj_frames,
         computation_time_ms=round(elapsed_ms, 3),
         confidence=fold["confidence"],
+        confidence_sequence_sensitive=fold.get("confidence_sequence_sensitive", True),
+        confidence_note=fold.get("confidence_note"),
         entanglement_analysis=entanglement_analysis,
         regulatory=_reg_meta("pharma_fold"),
     )
@@ -1902,6 +1968,16 @@ class ADMETRequest(BaseModel):
                             "top-scoring compound — proves the ADMET verdict is "
                             "deterministic and reproducible, not just a prediction."
     )
+    beyond_ro5_mode: bool = Field(
+        False, description="Use beyond-Rule-of-5 bounds (Doak et al. 2016: "
+                            "MW<=1000) instead of classic Lipinski Ro5 (MW<=500) "
+                            "for the MW-related improvement_suggestions text — "
+                            "avoids telling a real PROTAC/macrocycle/molecular-"
+                            "glue compound to 'fragment the molecule' when "
+                            "exceeding Ro5 is that modality's normal, intended "
+                            "chemical space, not a defect. Same ScreenRequest "
+                            "field/rationale as /pharma/screen."
+    )
 
 
 class ADMETResponse(BaseModel):
@@ -2070,6 +2146,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         herg_risk = _herg_risk_level(mw, logp, hbd)
         herg_source = "rule"
         p_herg_blocker = None
+        p_herg_blocker_uncertainty = None
 
         # AMES mutagenicity risk (structural alert proxy)
         # Planar aromatic systems + electrophilic groups → AMES+
@@ -2094,6 +2171,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             hepato_risk = "LOW"
         hepato_source = "rule"
         p_dili = None
+        p_dili_uncertainty = None
 
         # 2026-08-10: replaces both rule-based scores above with real,
         # ChEMBL/DILIrank-trained RandomForest models whenever a SMILES is
@@ -2115,10 +2193,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
                     herg_risk = dili_herg_ml["herg_risk_ml"]
                     herg_source = "ml"
                     p_herg_blocker = dili_herg_ml["p_herg_blocker"]
+                    p_herg_blocker_uncertainty = dili_herg_ml.get("p_herg_blocker_std")
                 if dili_herg_ml["hepatotoxicity_risk_ml"] is not None:
                     hepato_risk = dili_herg_ml["hepatotoxicity_risk_ml"]
                     hepato_source = "ml"
                     p_dili = dili_herg_ml["p_dili"]
+                    p_dili_uncertainty = dili_herg_ml.get("p_dili_std")
 
         # ── Overall + Verdict ────────────────────────────────────────────────
         overall = round((
@@ -2147,10 +2227,16 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
                 suggestions.append(
                     f"TPSA≈{tpsa_approx:.0f} Å² (>140) → poor permeability; "
                     f"cap HBD+HBA or use prodrug strategy")
-            elif mw > 500:
+            elif mw > 500 and not body.beyond_ro5_mode:
                 suggestions.append(
                     f"MW={mw:.0f} Da exceeds Lipinski limit — fragment the molecule "
                     f"or use BCS II formulation (e.g., amorphous solid dispersion)")
+            elif mw > 1000 and body.beyond_ro5_mode:
+                suggestions.append(
+                    f"MW={mw:.0f} Da exceeds even beyond-Ro5 bounds (Doak et al. "
+                    f"2016, MW<=1000) — poor permeability is expected regardless "
+                    f"of modality; consider a prodrug strategy or alternate "
+                    f"administration route")
         if hepato_risk == "HIGH":
             suggestions.append(
                 f"High DILI risk (logP={logp:.1f}, MW={mw:.0f}, CYP3A4={cyp3a4_risk}) "
@@ -2169,7 +2255,13 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "bbb_class":                   bbb_class,
             "bbb_class_source":            bbb_source,  # "ml" | "rule" — see methodology_notes
             "p_bbb_plus":                  cns_ml["p_bbb_plus"] if cns_ml else None,
+            # Real RandomForest ensemble disagreement (std-dev across trees'
+            # individual votes), not the amp-derived decorative confidence
+            # used elsewhere in this API — see core/*_predictor.py's
+            # _rf_disagreement_std(). None when bbb_class_source == "rule".
+            "p_bbb_plus_uncertainty":      cns_ml.get("p_bbb_plus_std") if cns_ml else None,
             "p_pgp_substrate":             cns_ml["p_pgp_substrate"] if cns_ml else None,
+            "p_pgp_substrate_uncertainty": cns_ml.get("p_pgp_substrate_std") if cns_ml else None,
             "plasma_protein_binding_pct":  ppb_pct,
             "vd_l_kg":                     vd,
             # Metabolism
@@ -2182,10 +2274,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "herg_risk":                   herg_risk,
             "herg_risk_source":            herg_source,  # "ml" | "rule"
             "p_herg_blocker":              p_herg_blocker,
+            "p_herg_blocker_uncertainty":  p_herg_blocker_uncertainty,  # RF tree-vote std, None for "rule"
             "ames_mutagenicity_risk":      ames_risk,
             "hepatotoxicity_risk":         hepato_risk,
             "hepatotoxicity_risk_source":  hepato_source,  # "ml" | "rule"
             "p_dili":                      p_dili,
+            "p_dili_uncertainty":          p_dili_uncertainty,  # RF tree-vote std, None for "rule"
             # Overall
             "overall_drug_likeness":       overall,
             "sa_score":                    sa_score,  # 1 (easy) - 10 (hard) synthetic accessibility, None if no smiles
@@ -2271,7 +2365,15 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "ChEMBL, DrugBank) — see docs/reports/"
             "PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md for a live validation "
             "against 10 real, named compounds.",
-        ],
+        ] + (
+            [
+                "beyond_ro5_mode=true: MW-related improvement_suggestions use "
+                "beyond-Rule-of-5 bounds (Doak, Over, Giordanetto & Kihlberg, "
+                "J.Med.Chem. 2016 — MW<=1000) instead of classic Lipinski Ro5 "
+                "(MW<=500) — appropriate for macrocycles, PROTACs, and "
+                "molecular glues, which are designed to exceed Ro5.",
+            ] if body.beyond_ro5_mode else []
+        ),
         eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_admet"),
     )
@@ -2287,6 +2389,11 @@ class ADMETSmilesRequest(BaseModel):
     smiles: str = Field(..., min_length=1,
                         description="SMILES string of the molecule")
     name: str = Field("compound", description="Optional molecule name / ID")
+    beyond_ro5_mode: bool = Field(
+        False, description="See ADMETRequest.beyond_ro5_mode — same beyond-"
+                            "Rule-of-5 bounds for macrocycles/PROTACs/"
+                            "molecular glues."
+    )
 
 
 @router.post("/pharma/admet-smiles")
@@ -2310,7 +2417,7 @@ async def predict_admet_smiles(request: Request, body: ADMETSmilesRequest):
         rotatable_bonds=desc["rotatable_bonds"],
     )
     # Delegate to a single-compound ADMET batch
-    admet_body = ADMETRequest(compounds=[compound])
+    admet_body = ADMETRequest(compounds=[compound], beyond_ro5_mode=body.beyond_ro5_mode)
     admet_resp = await predict_admet(request, Response(), admet_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
@@ -2358,6 +2465,8 @@ class ScreenSmilesRequest(BaseModel):
         False, description="Flag Pareto-optimal hits — see ScreenRequest.pareto_select")
     certify: bool = Field(
         False, description="Issue an EU AI Act certificate — see ScreenRequest.certify")
+    beyond_ro5_mode: bool = Field(
+        False, description="See ScreenRequest.beyond_ro5_mode")
 
 
 @router.post("/pharma/screen-smiles")
@@ -2397,6 +2506,7 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         detect_anomalies=body.detect_anomalies,
         pareto_select=body.pareto_select,
         certify=body.certify,
+        beyond_ro5_mode=body.beyond_ro5_mode,
     )
     screen_resp = await virtual_screening(request, response, screen_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000

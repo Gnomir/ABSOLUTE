@@ -24,11 +24,26 @@ from api.routes.pharma_chem_validate import (
     _property_metrics, _per_class_metrics, _lipinski_validation,
     _overall_score, _verdict,
     _REFERENCE_DATASET, _val_store,
+    get_property_confidence, _cached_property_ratings,
+    _run_molecule_blind, _get_engine,
     router,
 )
 from api.routes import pharma_chem_validate
 
 _app = FastAPI()
+
+
+@_app.middleware("http")
+async def _fake_license(request, call_next):
+    # 2026-08-08: /pharma-chem/validate now gates on request.state.license
+    # (free/credit-tier fallback, api/routes/pharma_chem.py::_gate_free_tier)
+    # — this bare-router test app has no license_checker middleware, so
+    # simulate an always-licensed caller to keep these tests focused on
+    # the validation pipeline rather than auth plumbing.
+    request.state.license = {"tier": "unlimited"}
+    return await call_next(request)
+
+
 _app.include_router(router)
 _client = TestClient(_app, raise_server_exceptions=True)
 
@@ -387,18 +402,21 @@ class TestValidationEndpoint:
 
 class TestDatasetEndpoint:
 
-    def test_returns_40_molecules(self):
+    def test_returns_48_molecules(self):
+        """2026-08-12: dataset expanded 40->48 (3 new Class B + 5 new Class C,
+        all verified live via NIST WebBook -- see pharma_chem_validate.py's
+        _REFERENCE_DATASET comments for exact sourcing)."""
         resp = _client.get("/pharma-chem/validate/dataset")
         assert resp.status_code == 200
         body = resp.json()
-        assert body["total"] == 40
+        assert body["total"] == 48
 
     def test_by_class_counts(self):
         resp = _client.get("/pharma-chem/validate/dataset")
         by_class = resp.json()["by_class"]
         assert by_class["A_small"] == 10
-        assert by_class["B_organic"] == 10
-        assert by_class["C_hetero"] == 10
+        assert by_class["B_organic"] == 13
+        assert by_class["C_hetero"] == 15
         assert by_class["D_drug"] == 10
 
 
@@ -416,3 +434,107 @@ class TestRetrieveEndpoint:
         body = get_resp.json()
         assert body["status"] == "success"
         assert body["run_id"] == val_id
+
+
+# ── TestPropertyConfidence (5) ────────────────────────────────────────────────
+# 2026-08-11: get_property_confidence() reuses this module's own blind-run +
+# _property_metrics logic (not a re-derivation) to give
+# api/routes/pharma_chem.py's /analyze and /compare a per-property rating —
+# ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md item 2.
+
+class TestBlindnessGuarantee:
+    """2026-08-11 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md, PROTECTION item 2):
+    everything above trusts that _run_molecule_blind() never reads the
+    reference values it's later graded against -- these tests pin that
+    structurally, not just "the metrics come out right". A future
+    "optimization" that quietly starts peeking at ref_* fields (e.g. to
+    special-case a hard molecule) would break these even if it left the
+    computed metrics numerically unchanged on the real dataset."""
+
+    def test_predictions_unaffected_by_poisoned_reference_values(self):
+        """Same formula, wildly wrong reference values -- predictions must
+        be bit-identical, proving nothing in the reference block is read."""
+        eng = _get_engine()
+        real_mol = next(m for m in _REFERENCE_DATASET if m["formula"] == "H2O")
+        poisoned_mol = dict(real_mol)
+        poisoned_mol.update({
+            "ref_energy_hartree": 999999.0,
+            "ref_ip_ev": -999999.0,
+            "ref_en": 999999.0,
+            "ref_homo_lumo_ev": -999999.0,
+            "lipinski_pass": not real_mol.get("lipinski_pass"),
+        })
+
+        real_pred = _run_molecule_blind(eng, real_mol)
+        poisoned_pred = _run_molecule_blind(eng, poisoned_mol)
+
+        for key in ("predicted_energy_hartree", "predicted_ip_ev",
+                    "predicted_en", "predicted_homo_lumo_ev"):
+            assert real_pred[key] == poisoned_pred[key], (
+                f"{key} changed when only reference values were poisoned -- "
+                f"blind run is reading ground truth"
+            )
+
+    def test_predicted_dict_carries_no_reference_keys(self):
+        """The dict _run_molecule_blind returns must not itself leak any
+        ref_* / lipinski_pass field -- callers should have no way to
+        accidentally compare a molecule against itself."""
+        eng = _get_engine()
+        mol = next(m for m in _REFERENCE_DATASET if m["formula"] == "H2O")
+        pred = _run_molecule_blind(eng, mol)
+        leaked = [k for k in pred if k.startswith("ref_") or k == "lipinski_pass"]
+        assert leaked == []
+
+    def test_source_never_names_a_reference_field(self):
+        """Belt-and-suspenders static check alongside the behavioral ones
+        above: the function body must not even mention a ref_*/lipinski_pass
+        key literal, so a reviewer (or a future agent) sees the guarantee
+        without having to run the behavioral test to notice a violation."""
+        import inspect
+        src = inspect.getsource(_run_molecule_blind)
+        for forbidden in ("ref_energy_hartree", "ref_ip_ev", "ref_en",
+                           "ref_homo_lumo_ev", "lipinski_pass"):
+            assert forbidden not in src, (
+                f"_run_molecule_blind's source mentions {forbidden!r} -- "
+                f"blind run must never reference a ground-truth field"
+            )
+
+
+class TestPropertyConfidence:
+
+    def setup_method(self):
+        _cached_property_ratings.cache_clear()
+
+    def test_returns_all_four_properties(self):
+        ratings = get_property_confidence("sto-3g")
+        assert set(ratings.keys()) == {
+            "ground_state_energy_hartree", "ionization_potential_ev",
+            "homo_lumo_gap_ev", "mean_electronegativity",
+        }
+
+    def test_ratings_are_valid_labels(self):
+        ratings = get_property_confidence("sto-3g")
+        for v in ratings.values():
+            assert v in ("EXCELLENT", "GOOD", "FAIR", "POOR", "N/A")
+
+    def test_matches_a_live_validate_call(self):
+        """The cached ratings must equal what a real POST /pharma-chem/validate
+        (all 40 molecules, same basis_set) reports for the same properties —
+        this is a disclosure of an existing measurement, not a new one."""
+        ratings = get_property_confidence("sto-3g")
+        live = _client.post("/pharma-chem/validate", json={"basis_set": "sto-3g"}).json()["validation"]
+        for prop, rating in ratings.items():
+            assert rating == live["metrics"][prop]["rating"]
+
+    def test_cached_across_calls(self):
+        r1 = get_property_confidence("sto-3g")
+        r2 = get_property_confidence("sto-3g")
+        assert r1 == r2
+        assert _cached_property_ratings.cache_info().hits >= 1
+
+    def test_falls_back_gracefully_on_engine_failure(self, monkeypatch):
+        def _boom(*a, **kw):
+            raise RuntimeError("engine unavailable")
+        monkeypatch.setattr(pharma_chem_validate, "_get_engine", _boom)
+        ratings = get_property_confidence("sto-3g")
+        assert all(v == "UNVALIDATED" for v in ratings.values())

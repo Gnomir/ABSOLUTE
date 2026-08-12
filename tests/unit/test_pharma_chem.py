@@ -260,6 +260,44 @@ class TestAnalyzeEndpoint:
         assert profile["vqe"]["n_electrons"] == 10
         assert profile["vqe"]["homo_lumo_gap_ev"] > 0
 
+    def test_homo_lumo_gap_saturation_disclosed(self, client):
+        """2026-08-11: blind validation found the amplitude-driven gap
+        heuristic saturates to a near-constant ~12.245 eV for any molecule
+        with >=10 electrons (root cause of validate's HOMO-LUMO Pearson
+        r=-0.36 -- see ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md). Partner
+        decision: disclose honestly rather than hand-tune a replacement
+        against the same reference set. H2O (10 electrons) must be flagged
+        NOT molecule-sensitive; H2 (2 electrons, below the saturation
+        threshold) must not be."""
+        r = client.post("/api/v1/pharma-chem/analyze", json={"molecule": {"formula": "H2O"}})
+        vqe = r.json()["profile"]["vqe"]
+        assert vqe["homo_lumo_gap_molecule_sensitive"] is False
+        assert vqe["homo_lumo_gap_note"] is not None
+        assert "saturates" in vqe["homo_lumo_gap_note"]
+
+        r2 = client.post("/api/v1/pharma-chem/analyze", json={"molecule": {"formula": "H2"}})
+        vqe2 = r2.json()["profile"]["vqe"]
+        assert vqe2["homo_lumo_gap_molecule_sensitive"] is True
+        assert vqe2["homo_lumo_gap_note"] is None
+
+    def test_chemical_hardness_saturation_disclosed(self, client):
+        """2026-08-12: found by checking compute_vqe()'s sibling methods for
+        the same anti-pattern after the HOMO-LUMO fix -- chemical_hardness_ev
+        = 4.0 + dominant*3.0 has the identical zero-real-input structure.
+        Measured live across all 40 reference molecules: exactly 2 distinct
+        values (H2 alone vs. everything else). H2O must be flagged; H2 must
+        not be."""
+        r = client.post("/api/v1/pharma-chem/analyze", json={"molecule": {"formula": "H2O"}})
+        ionization = r.json()["profile"]["ionization"]
+        assert ionization["chemical_hardness_molecule_sensitive"] is False
+        assert ionization["chemical_hardness_note"] is not None
+        assert "saturates" in ionization["chemical_hardness_note"]
+
+        r2 = client.post("/api/v1/pharma-chem/analyze", json={"molecule": {"formula": "H2"}})
+        ionization2 = r2.json()["profile"]["ionization"]
+        assert ionization2["chemical_hardness_molecule_sensitive"] is True
+        assert ionization2["chemical_hardness_note"] is None
+
     def test_precision_proof_present(self, client):
         r = client.post("/api/v1/pharma-chem/analyze", json={
             "molecule": {"formula": "CO2"},
@@ -301,6 +339,25 @@ class TestAnalyzeEndpoint:
         assert r.status_code == 200
         assert r.json()["profile"]["computation_time_ms"] >= 0
 
+    def test_validated_accuracy_present(self, client):
+        """2026-08-11: ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md item 2 -- every
+        VQE-derived number now ships with a rating from the SAME blind
+        validation POST /pharma-chem/validate runs, not a fresh unverified
+        claim. Empirically the real reference dataset makes energy/IP/
+        HOMO-LUMO POOR and electronegativity EXCELLENT (see that endpoint's
+        own tests) -- this test only pins the field's presence/shape, not
+        the specific ratings, so it doesn't duplicate/fight the validate
+        endpoint's own coverage of the actual numbers."""
+        r = client.post("/api/v1/pharma-chem/analyze", json={
+            "molecule": {"formula": "H2O"},
+        })
+        assert r.status_code == 200
+        va = r.json()["profile"]["validated_accuracy"]
+        for key in ("ground_state_energy_hartree", "ionization_potential_ev",
+                    "homo_lumo_gap_ev", "mean_electronegativity"):
+            assert key in va
+            assert va[key] in ("EXCELLENT", "GOOD", "FAIR", "POOR", "N/A", "UNVALIDATED")
+
 
 class TestCompareEndpoint:
     def test_basic_compare(self, client):
@@ -324,6 +381,11 @@ class TestCompareEndpoint:
         assert r.status_code == 200
         cmp = r.json()["comparison"]["comparison"]
         assert cmp["homo_lumo_gap_ev"]["wider_gap"] in ("H2", "N2")
+        # N2 (14 electrons) is past the saturation threshold -- comparison
+        # note surfaces even though H2 (2 electrons) alone is not saturated.
+        assert cmp["homo_lumo_gap_ev"]["note"] is not None
+        # Same saturation family affects chemical_hardness_ev -> "harder_molecule".
+        assert cmp["ionization_potential_ev"]["note"] is not None
 
     def test_delta_values_computed(self, client):
         r = client.post("/api/v1/pharma-chem/compare", json={
@@ -334,6 +396,18 @@ class TestCompareEndpoint:
         cmp = r.json()["comparison"]["comparison"]
         assert isinstance(cmp["ground_state_energy_hartree"]["delta_b_minus_a"], float)
         assert isinstance(cmp["electronegativity"]["delta"], float)
+
+    def test_validated_accuracy_present(self, client):
+        r = client.post("/api/v1/pharma-chem/compare", json={
+            "molecule_a": {"formula": "H2O"},
+            "molecule_b": {"formula": "CO2"},
+        })
+        assert r.status_code == 200
+        va = r.json()["comparison"]["validated_accuracy"]
+        assert set(va.keys()) == {
+            "ground_state_energy_hartree", "ionization_potential_ev",
+            "homo_lumo_gap_ev", "mean_electronegativity",
+        }
 
     def test_bond_type_included(self, client):
         r = client.post("/api/v1/pharma-chem/compare", json={

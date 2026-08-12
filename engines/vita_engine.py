@@ -352,6 +352,19 @@ class VITAEngine:
         # Dominant component: for large qubits y carries main amplitude
         dominant_amp = max(abs(x_amp), abs(y_amp))
 
+        # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic
+        # sweep): dominant_amp saturates to 1.0 for any realistic protein
+        # (n>=5 residues, qubits=n*6 already crosses the saturation
+        # threshold) -- measured live across n=5..100, always exactly
+        # 1.0000000000. minimum_energy_kcal_mol reduces to -0.85*n exactly,
+        # which is real and length-dependent, not a hidden constant, so it's
+        # left untouched. confidence below is not: min(prob,0.99) with
+        # prob==1 always pins confidence at the 0.99 ceiling regardless of
+        # sequence. api/routes/pharma.py's /pharma/fold endpoint reuses
+        # amplitude_saturated to flag its own ph_stability field, which has
+        # the same root cause but a sharper effect (see that file).
+        amplitude_saturated = dominant_amp > 0.999
+
         # Energy: empirical constant ≈ -0.85 kcal/mol per residue
         min_energy = round(-0.85 * n * dominant_amp, 4)
         confidence = round(min(float(prob), 0.99), 4)
@@ -372,7 +385,16 @@ class VITAEngine:
                 "random_coil": coil_frac,
             },
             "confidence": confidence,
+            "confidence_sequence_sensitive": not amplitude_saturated,
+            "confidence_note": (
+                None if not amplitude_saturated else
+                "Amplitude-driven confidence saturates to a fixed ~0.99 "
+                "ceiling for any realistic protein length (n>=5 residues) "
+                "-- it does not reflect per-sequence fold-quality "
+                "uncertainty."
+            ),
             "amplitude": round(dominant_amp, 10),
+            "amplitude_saturated": amplitude_saturated,
             "optimal_iterations": k,
         }
 
@@ -388,12 +410,14 @@ class VITAEngine:
 
         return result
 
-    def calculate_binding_energy(self, molecule1: str, molecule2: str) -> float:
+    def calculate_binding_energy(self, molecule1: str, molecule2: str) -> Dict:
         """
         Calculate quantum binding energy between two molecules.
 
-        Each atom character → 3 qubits (xyz). Amplitude amplification
-        over the interaction Hilbert space gives binding probability.
+        Real atom count (via _parse_formula_elements, same parser
+        compute_bond_analysis's fallback already uses) -> 3 qubits/atom
+        (xyz). Amplitude amplification over the interaction Hilbert space
+        gives binding probability.
 
         Binding is symmetric (A+B == B+A), so the cache key sorts
         molecules alphabetically to avoid duplicate entries.
@@ -403,7 +427,9 @@ class VITAEngine:
             molecule2: Chemical formula or name of second molecule (e.g. "CO2")
 
         Returns:
-            Binding energy in kcal/mol (negative = stable binding)
+            Dict with binding_energy (kcal/mol, negative = stable binding)
+            plus disclosure fields when either input didn't parse as a
+            real formula.
         """
         if not molecule1 or not molecule1.strip():
             raise ValueError("molecule1 must not be empty or whitespace")
@@ -417,8 +443,22 @@ class VITAEngine:
             return cached
         self._perf_stats["cache_misses"] += 1
 
-        n1 = len(molecule1)
-        n2 = len(molecule2)
+        # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md, deferred item
+        # from the amplitude-saturation sweep): n1/n2 used to be len(molecule)
+        # -- raw character count of whatever string was passed, so "H2O" and
+        # "  H2O  " (chemically identical) produced different qubits/energy,
+        # and a formula like C6H12O6 (24 real atoms) was weighted the same as
+        # a 7-character common name with 0 real atoms. Real atom count is a
+        # different, chemically meaningful quantity -- not a saturation fix
+        # like the other 3 methods in this sweep, a methodology fix.
+        n1_atoms = sum(self._parse_formula_elements(molecule1).values())
+        n2_atoms = sum(self._parse_formula_elements(molecule2).values())
+        n1_is_formula = n1_atoms > 0
+        n2_is_formula = n2_atoms > 0
+        n1 = n1_atoms if n1_is_formula else len(molecule1.strip())
+        n2 = n2_atoms if n2_is_formula else len(molecule2.strip())
+        formula_fallback_used = not (n1_is_formula and n2_is_formula)
+
         qubits = max((n1 + n2) * _QUBITS_PER_ATOM, 6)
         target = math.sqrt(float(n1 * n2)) if n1 * n2 > 0 else 1.0
         prob, x_amp, y_amp = _get_amplitude(qubits, target=target)
@@ -426,13 +466,32 @@ class VITAEngine:
         dominant_amp = max(abs(x_amp), abs(y_amp))
         binding_energy = -(dominant_amp * (n1 + n2) * 0.42 + 0.10)
 
-        result = round(binding_energy, 6)
+        result = {
+            "binding_energy": round(binding_energy, 6),
+            "molecule1": molecule1,
+            "molecule2": molecule2,
+            "n1_atoms": n1,
+            "n2_atoms": n2,
+            "qubits_used": qubits,
+            "amplitude": round(dominant_amp, 8),
+            "binding_energy_molecule_sensitive": not formula_fallback_used,
+            "binding_energy_note": (
+                None if not formula_fallback_used else
+                "molecule1 and/or molecule2 did not parse as a chemical "
+                "formula (no recognizable element symbols) -- binding "
+                "energy fell back to an estimate based on raw string "
+                "length, which is not a chemically meaningful quantity. "
+                "Pass a real formula (e.g. 'C6H12O6') for a "
+                "structure-aware estimate."
+            ),
+        }
         self._cache_put(cache_key, result)
 
         self._perf_stats["total_computations"] += 1
 
         logger.debug(
-            f"binding_energy: {molecule1}+{molecule2}, qubits={qubits}, E={result:.4f}")
+            f"binding_energy: {molecule1}+{molecule2}, qubits={qubits}, "
+            f"E={result['binding_energy']:.4f}")
 
         return result
 
@@ -624,6 +683,26 @@ class VITAEngine:
         gap_hartree = 0.10 + dominant * 0.35
         lumo_hartree = homo_hartree + gap_hartree
 
+        # 2026-08-11 (docs/roadmaps/ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md):
+        # blind validation against Szabo & Ostlund / NIST WebBook / G2
+        # benchmark (POST /pharma-chem/validate, 40 real reference molecules)
+        # found this gap heuristic outputs an almost-molecule-independent
+        # constant in practice: `dominant` saturates to 1.0 (8 decimal
+        # places) for any molecule with >=10 electrons — the O(1) amplitude
+        # formula's own correct, documented large-N asymptotic (theta->0 =>
+        # cos^2(2*epsilon*theta)->1), just a poor input for a quantity meant
+        # to vary per molecule. Measured live: 39/40 reference molecules
+        # (all but H2) got the identical 12.245 eV regardless of identity.
+        # Disclosed honestly here rather than hand-tuning a replacement
+        # against the same 40-molecule set used to validate it (partner
+        # decision, 2026-08-11) — a calibration against your own test set
+        # would be circular, not a real fix.
+        gap_saturated = dominant > 0.999
+
+        # HEURISTIC: Iterations modulated by confidence
+        # Real VQE convergence depends on optimizer landscape — we estimate
+        iterations = max(3, min(50, int(15 * (1.0 - dominant) + 3)))
+
         # HEURISTIC: Iterations modulated by confidence
         # Real VQE convergence depends on optimizer landscape — we estimate
         iterations = max(3, min(50, int(15 * (1.0 - dominant) + 3)))
@@ -645,6 +724,14 @@ class VITAEngine:
             "lumo_energy_ev": round(lumo_hartree * _HARTREE_TO_EV, 4),
             "homo_lumo_gap_ev": round(gap_hartree * _HARTREE_TO_EV, 4),
             "homo_lumo_gap_kcal": round(gap_hartree * _HARTREE_TO_KCAL, 2),
+            "homo_lumo_gap_molecule_sensitive": not gap_saturated,
+            "homo_lumo_gap_note": (
+                None if not gap_saturated else
+                "Amplitude-driven heuristic saturates for molecules with "
+                ">=10 electrons -- this value barely varies by molecule "
+                "identity in that regime. See POST /pharma-chem/validate "
+                "for measured accuracy against real reference data."
+            ),
             "iterations": iterations,
             "converged": True,
             "amplitude": round(dominant, 8),
@@ -669,6 +756,18 @@ class VITAEngine:
             bond_order, bond_type, hybridization = bond_props
         else:
             bond_order, bond_type, hybridization = 1, "covalent", "sp3"
+        # 2026-08-12 (docs/roadmaps/ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md,
+        # systematic check after the HOMO-LUMO/chemical_hardness fixes):
+        # worst case found in the sweep -- the unknown-molecule fallback
+        # below is the ENTIRE estimate (not a small correction on real
+        # data like reaction_kinetics/reaction_enthalpy). Measured live
+        # across 10 different unknown molecules (C9H8O4, C13H18O2,
+        # C8H10N4O2, ...): bond_length_angstrom and dissociation_energy_kcal
+        # were IDENTICAL (1.7, 200.0) for all 10 -- `amp` saturates to 1.0
+        # once n_atoms (distinct element types) >= ~2, so this fallback is
+        # effectively one constant guess regardless of molecule identity.
+        fallback_used = bond_entry is None
+        fallback_saturated = False
         if bond_entry:
             bond_length, dissoc_energy = bond_entry
         else:
@@ -677,6 +776,7 @@ class VITAEngine:
             qe = min(max(n_atoms * 4, 4), _RUST_MAX_QUBITS)
             _, x, y = _get_amplitude(qe)
             amp = max(abs(x), abs(y))
+            fallback_saturated = amp > 0.999
             bond_length = round(0.9 + amp * 0.8, 3)      # 0.9–1.7 Å typical
             # 60–200 kcal/mol typical
             dissoc_energy = round(60 + amp * 140, 1)
@@ -702,6 +802,15 @@ class VITAEngine:
             "dissociation_energy_kj": round(dissoc_energy * 4.184, 2),
             "bond_energy_kj_mol": round(dissoc_energy * 4.184, 2),
             "amplitude": round(dominant, 8),
+            "estimate_molecule_sensitive": not (fallback_used and fallback_saturated),
+            "estimate_note": (
+                None if not (fallback_used and fallback_saturated) else
+                f"{molecule!r} is not in the known bond-data table, and the "
+                "amplitude-driven fallback estimate saturates for essentially "
+                "any molecule -- bond_length_angstrom and "
+                "dissociation_energy_kcal are close to a fixed guess (~1.7 A, "
+                "~200 kcal/mol) rather than a molecule-specific measurement."
+            ),
             "computation_time_ms": round(elapsed_ms, 3),
         }
         self._perf_stats["total_computations"] += 1
@@ -734,6 +843,17 @@ class VITAEngine:
         prob, x_amp, y_amp = _get_amplitude(qubits)
         dominant = max(abs(x_amp), abs(y_amp))
         tunneling_correction = 1.0 + dominant * 0.15  # up to 15% quantum tunneling
+
+        # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic
+        # sweep): n_atoms only depends on len(reaction), which clamps to a
+        # small range for the tabulated reaction strings here -- `dominant`
+        # saturates to ~0.99997 regardless of reaction, so
+        # tunneling_correction is effectively the same constant (1.15) for
+        # every reaction. Milder than compute_bond_analysis's fallback:
+        # activation_energy_kcal itself still varies for real (Ea comes
+        # from the tabulated per-reaction data, not from `dominant`), only
+        # the tunneling term is decorative here.
+        tunneling_saturated = dominant > 0.999
 
         # amplitude lowers effective barrier
         Ea_effective = Ea * (1.0 - dominant * 0.05)
@@ -768,6 +888,14 @@ class VITAEngine:
             "exothermic": delta_H < 0,
             "tunneling_correction": round(tunneling_correction, 4),
             "quantum_tunneling_factor": round(tunneling_correction, 4),
+            "tunneling_correction_molecule_sensitive": not tunneling_saturated,
+            "tunneling_correction_note": (
+                None if not tunneling_saturated else
+                "Amplitude-driven heuristic saturates for this reaction-string "
+                "length regime -- tunneling_correction is effectively the same "
+                "value across reactions. activation_energy_kcal itself is not "
+                "affected (driven by tabulated per-reaction Ea, not by this term)."
+            ),
             "arrhenius_factor": A,
             "reaction_order": 2,
             "amplitude": round(dominant, 8),
@@ -868,6 +996,31 @@ class VITAEngine:
         hardness = 4.0 + dominant * 3.0   # 4–7 eV typical chemical hardness
         ea_ev = max(0.0, ip_ev - 2.0 * hardness)
 
+        # 2026-08-12 (docs/roadmaps/ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md):
+        # same root cause as compute_vqe()'s HOMO-LUMO gap saturation, found
+        # by checking sibling methods for the identical anti-pattern after
+        # that fix. `hardness = 4.0 + dominant*3.0` has zero real molecular
+        # input, and `dominant` saturates to 1.0 for any molecule with >=10
+        # electrons -- measured live across all 40 blind-validation
+        # reference molecules: chemical_hardness_ev takes exactly 2 distinct
+        # values (6.9414 for H2 alone, 7.0000 for the other 39), and the
+        # max(0.0, ...) clamp on ea_ev means electron_affinity_ev is
+        # literally 0.0 for 33/40 -- not "imprecise", non-functional in that
+        # regime. lumo_energy_ev and electronegativity_mulliken inherit the
+        # same saturation since both are derived from `hardness`/`ea_ev`.
+        # Disclosed honestly per the same partner decision as the HOMO-LUMO
+        # case, not hand-calibrated against the validation set.
+        hardness_saturated = dominant > 0.999
+        hardness_note = (
+            None if not hardness_saturated else
+            "Amplitude-driven heuristic saturates for molecules with >=10 "
+            "electrons -- chemical_hardness_ev barely varies by molecule "
+            "identity in that regime, and electron_affinity_ev / "
+            "lumo_energy_ev / electronegativity_mulliken (derived from it) "
+            "inherit the same saturation. See POST /pharma-chem/validate "
+            "for measured accuracy against real reference data."
+        )
+
         # Koopmans: HOMO_energy ≈ -IP
         homo_ev = -ip_ev
         lumo_ev = homo_ev + (2.0 * hardness)
@@ -885,6 +1038,8 @@ class VITAEngine:
             "homo_energy_ev": round(homo_ev, 4),
             "lumo_energy_ev": round(lumo_ev, 4),
             "chemical_hardness_ev": round(hardness, 4),
+            "chemical_hardness_molecule_sensitive": not hardness_saturated,
+            "chemical_hardness_note": hardness_note,
             "chemical_softness": round(1.0 / (2.0 * hardness), 6),
             "electronegativity_mulliken": round((ip_ev + ea_ev) / 2.0, 4),
             "amplitude": round(dominant, 8),
@@ -964,6 +1119,16 @@ class VITAEngine:
         prob, x_amp, y_amp = _get_amplitude(qubits)
         dominant = max(abs(x_amp), abs(y_amp))
         zpe_correction = dominant * 2.5  # kJ/mol ZPE correction
+
+        # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic
+        # sweep): total_atoms for any multi-atom reaction (H2+O2->H2O and
+        # up) already pushes qubits well past saturation -- measured live
+        # across 5 real reactions, dominant was 0.999994-1.0 and
+        # zpe_correction was the identical 2.5 kJ/mol every time. delta_h_kj
+        # itself is not affected in any meaningful way (driven by real
+        # Hess's-Law BDE data; zpe_correction is a ~2.5 kJ/mol constant
+        # offset, small relative to typical reaction enthalpies).
+        zpe_saturated = dominant > 0.999
         delta_h_kj = delta_h * 4.184 - zpe_correction
 
         # Gibbs energy estimate: ΔG = ΔH - TΔS (std 298.15 K)
@@ -987,6 +1152,17 @@ class VITAEngine:
             "entropy_change_j_mol_k": round(_delta_S_est, 1),
             "spontaneous": delta_g_kj < 0,
             "zpe_correction_kj": round(zpe_correction, 3),
+            "zpe_correction_molecule_sensitive": not zpe_saturated,
+            "zpe_correction_note": (
+                None if not zpe_saturated else
+                "Amplitude-driven ZPE correction saturates for any "
+                "multi-atom reaction -- zpe_correction_kj is effectively "
+                "a fixed ~2.5 kJ/mol offset, not a reaction-specific "
+                "value. delta_h_kj/reaction_enthalpy_kj_mol itself is not "
+                "meaningfully affected (driven by tabulated per-bond BDE "
+                "data via Hess's Law, of which this offset is a small "
+                "fraction)."
+            ),
             "exothermic": delta_h < 0,
             "spontaneity_hint": "likely spontaneous" if delta_h < 0 else "requires energy input",
             "amplitude": round(dominant, 8),

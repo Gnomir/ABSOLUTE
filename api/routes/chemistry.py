@@ -15,6 +15,7 @@ Classification: ULTRA-SECRET
 
 import hashlib
 import time
+import uuid
 from typing import Dict, List, Optional
 import logging
 
@@ -58,6 +59,40 @@ def _get_core_processor() -> Optional[CoreProcessor]:
         return kernel_processor
     except Exception:
         return None
+
+
+async def _persist_chemistry_history(
+    request: "Request", operation: str, label: str, params: Dict, result: Dict,
+    engine: Optional[str], qubits: Optional[int], compute_ms: Optional[float],
+) -> None:
+    """Best-effort save to module_results — mirrors
+    api/routes/pharma.py::_persist_pharma_history. /chemistry never had this
+    at all (found 2026-08-08 while building the account-linked MCP-persistence
+    path: every fold/VQE/bond/kinetics/etc. run — including the 5 new
+    advanced-chemistry web tools added the same session — was silently
+    invisible in a client's own activity history, on-site or via an agent).
+    None rather than raising — must stay usable by pure API-key/SDK callers
+    with no JWT/developer-key session at all."""
+    from api.utils.org_manager import resolve_account_id
+    from fastapi import HTTPException as _HTTPException
+
+    try:
+        account_id = await resolve_account_id(request)
+    except _HTTPException:
+        return
+    try:
+        from api.db.database import AsyncSessionLocal
+        from api.db.models import ModuleResult
+        async with AsyncSessionLocal() as session:
+            session.add(ModuleResult(
+                id=uuid.uuid4(), user_id=account_id, module="chemistry",
+                operation=operation, label=label, params=params,
+                result=result, amplitude=None, engine=engine,
+                qubits=qubits, compute_ms=compute_ms, verified=False,
+            ))
+            await session.commit()
+    except Exception as exc:
+        logger.debug(f"chemistry history persist skipped: {exc}")
 
 
 # ─── Pydantic models ──────────────────────────────────────────────────────────
@@ -141,10 +176,24 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
     t0 = time.perf_counter()
 
     license_info = getattr(request.state, "license", None)
-    if not license_info:
-        raise HTTPException(status_code=401, detail="License validation required")
+    if license_info:
+        license_tier = license_info.get("tier", "starter")
+    else:
+        from api.utils.org_manager import resolve_account_id
+        from api.utils.credit_manager import deduct_credit
 
-    license_tier = license_info.get("tier", "starter")
+        account_id = await resolve_account_id(request)
+        ok, _balance = await deduct_credit(account_id, endpoint="/chemistry")
+        if not ok:
+            raise HTTPException(
+                status_code=402,
+                detail=(
+                    "Free tier credit balance is 0. "
+                    "Add a license key, or top up credits at /billing/credits."
+                ),
+            )
+        license_tier = "free"
+
     op = body.operation
 
     engine = _get_vita_engine()
@@ -207,15 +256,15 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
         elif op == "binding_energy":
             if not body.molecule1 or not body.molecule2:
                 raise HTTPException(status_code=422, detail="molecule1 and molecule2 required")
-            energy = engine.calculate_binding_energy(body.molecule1, body.molecule2)
-            result = {"binding_energy": energy, "molecule1": body.molecule1, "molecule2": body.molecule2}
+            result = engine.calculate_binding_energy(body.molecule1, body.molecule2)
 
-            # Paper #19 (Entanglement Necessity Oracle), molecular-like archetype
-            # (same shape as VQE — matches calculate_binding_energy's own
-            # qubits = max((n1+n2) * 3, 6) formula, engines/vita_engine.py).
-            binding_qubits = max(
-                (len(body.molecule1) + len(body.molecule2)) * 3, 6)
-            eno = analyze_molecular_problem(binding_qubits)
+            # Paper #19 (Entanglement Necessity Oracle), molecular-like archetype.
+            # 2026-08-12: reuses qubits_used from calculate_binding_energy's own
+            # result instead of recomputing len(molecule) here -- this local
+            # copy used to drift from the engine's real atom-count-based qubits
+            # after the ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md binding_energy
+            # fix (engines/vita_engine.py).
+            eno = analyze_molecular_problem(result["qubits_used"])
             result["entanglement_analysis"] = {
                 "eni": round(eno.eni, 4),
                 "domain": eno.domain,
@@ -308,6 +357,14 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
         "protein_folding": "protein_folding",
         "mol_properties": "mol_properties",
     }.get(op, "chemistry")
+
+    label = body.molecule or body.reaction or (body.sequence[:20] + "…" if body.sequence else op)
+    await _persist_chemistry_history(
+        request, operation=op, label=label,
+        params=body.model_dump(exclude_none=True), result=result,
+        engine=qe_label, qubits=qubits_used or None,
+        compute_ms=round(elapsed * 1000, 3),
+    )
 
     return ChemistryResponse(
         status="success",

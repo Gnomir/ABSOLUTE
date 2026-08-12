@@ -49,6 +49,14 @@ def _make_bad_compound(idx=1):
     return _make_compound(idx, mw=600.0, logp=6.0, hbd=7, hba=12, rot_bonds=15)
 
 
+def _make_protac_like_compound(idx=1):
+    """Violates classic Lipinski Ro5 (MW>500) but satisfies the beyond-Ro5
+    bounds (Doak et al. 2016: MW<=1000, logP -2..10, HBD<=6, HBA<=15) — the
+    property range real PROTACs/macrocycles/molecular glues are designed to
+    occupy, per api/routes/pharma.py's beyond_ro5_mode."""
+    return _make_compound(idx, mw=800.0, logp=4.0, hbd=4, hba=10, rot_bonds=12)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # TEST SUITE 1: Virtual Drug Screening (POST /pharma/screen)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -229,6 +237,33 @@ class TestVirtualScreening:
             assert "qed_score" in hit
             assert "ic50_nm" in hit         # Reality Upgrade v2.0
             assert "pic50" in hit           # Reality Upgrade v2.0
+
+    def test_screen_beyond_ro5_mode_off_penalizes_protac_like(self, client):
+        """Default behavior unchanged: a PROTAC-sized compound (MW=800)
+        is still non-Lipinski-compliant when beyond_ro5_mode is absent."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_protac_like_compound(1)],
+            "binding_threshold_kcal": -3.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert len(body["hits"]) == 1
+        assert body["hits"][0]["lipinski_compliant"] is False
+
+    def test_screen_beyond_ro5_mode_on_accepts_protac_like(self, client):
+        """Same compound is compliant under beyond_ro5_mode=true (Doak et
+        al. 2016 bounds), and the response discloses which threshold set
+        was used instead of silently changing behavior."""
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_protac_like_compound(1)],
+            "binding_threshold_kcal": -3.0,
+            "beyond_ro5_mode": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert len(body["hits"]) == 1
+        assert body["hits"][0]["lipinski_compliant"] is True
+        assert any("beyond_ro5_mode=true" in note for note in body["methodology_notes"])
 
     def test_screen_threshold_filtering(self, client):
         """Only compounds below threshold should be hits (NumPy vectorized)"""
@@ -870,6 +905,23 @@ class TestProteinFolding:
         assert "stable_range_high" in ph_stability
         assert ph_stability["stable_range_low"] < ph_stability["stable_range_high"]
 
+    def test_fold_ph_stability_saturation_disclosed(self, client):
+        """2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md systematic
+        sweep): the amplitude term driving ph_stability saturates for any
+        realistic protein (n>=5 residues) -- chemically opposite sequences
+        (polyglycine vs polytryptophan) currently produce the IDENTICAL
+        ph_stability dict. Must be honestly disclosed, not presented as a
+        real per-protein pI/stability estimate."""
+        r_gly = client.post("/api/v1/pharma/fold", json={"sequence": "GGGGGGGGGG"})
+        r_trp = client.post("/api/v1/pharma/fold", json={"sequence": "WWWWWWWWWW"})
+        assert r_gly.status_code == 200 and r_trp.status_code == 200
+        body_gly, body_trp = r_gly.json(), r_trp.json()
+        assert body_gly["ph_stability"] == body_trp["ph_stability"]
+        assert body_gly["ph_stability_sequence_sensitive"] is False
+        assert body_gly["ph_stability_note"] is not None
+        assert body_gly["confidence_sequence_sensitive"] is False
+        assert body_gly["confidence_note"] is not None
+
     def test_fold_with_dynamics(self, client):
         """Include molecular dynamics trajectory"""
         r = client.post("/api/v1/pharma/fold", json={
@@ -1385,6 +1437,28 @@ class TestADMET:
         score1 = r1.json()["results"][0]["overall_drug_likeness"]
         score2 = r2.json()["results"][0]["overall_drug_likeness"]
         assert score1 >= score2  # Lower MW should have better overall score
+
+    def test_admet_beyond_ro5_mode_suppresses_fragment_suggestion(self, client):
+        """A large (MW=800), low-Caco2 compound gets told to 'fragment the
+        molecule' by default (classic Ro5, MW<=500) -- wrong advice for a
+        real PROTAC/macrocycle, which is designed to be this big. With
+        beyond_ro5_mode=true (Doak et al. 2016, MW<=1000) that specific
+        suggestion must not appear. hbd=3/hba=4/logp=2.0 chosen to land
+        caco2_class=LOW via the MW/logP terms alone, not the HBD/TPSA
+        branch, isolating the MW-specific suggestion path."""
+        compound = _make_compound(1, mw=800.0, logp=2.0, hbd=3, hba=4, rot_bonds=8)
+        r_default = client.post("/api/v1/pharma/admet", json={"compounds": [compound]})
+        r_beyond = client.post("/api/v1/pharma/admet", json={
+            "compounds": [compound], "beyond_ro5_mode": True,
+        })
+        assert r_default.status_code == 200
+        assert r_beyond.status_code == 200
+        assert r_default.json()["results"][0]["caco2_class"] == "LOW"
+        default_suggestions = r_default.json()["results"][0]["improvement_suggestions"]
+        beyond_suggestions = r_beyond.json()["results"][0]["improvement_suggestions"]
+        assert any("fragment the molecule" in s for s in default_suggestions)
+        assert not any("fragment the molecule" in s for s in beyond_suggestions)
+        assert any("beyond_ro5_mode=true" in note for note in r_beyond.json()["methodology_notes"])
 
     def test_admet_high_logp_toxicity(self, client):
         """High logP should increase hERG risk (classified: LOW/MEDIUM/HIGH)."""

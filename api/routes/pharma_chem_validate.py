@@ -3,7 +3,7 @@
 Pharma-Chem Blind Validation Pipeline — Session 168
 Author: Mironov Mykhailo Viktorovych | Classification: ULTRA-SECRET
 
-Blind validation of the pharma_chem VITAEngine pipeline against 40 reference
+Blind validation of the pharma_chem VITAEngine pipeline against 48 reference
 molecules with independently known quantum chemistry properties.
 
 Reference sources:
@@ -13,7 +13,7 @@ Reference sources:
   HOMO-LUMO gaps    : G2 benchmark dataset (Curtiss et al., J.Chem.Phys. 94, 7221, 1991)
 
 Validation protocol:
-  1. Run all 40 molecules through VITAEngine (blind — no reference values used)
+  1. Run all 48 molecules through VITAEngine (blind — no reference values used)
   2. Compute predicted properties
   3. Unblind: compare predictions vs reference values
   4. Report RMSE / MAE / Pearson r / Spearman r per property
@@ -26,6 +26,7 @@ Endpoints:
 """
 from __future__ import annotations
 
+import functools
 import math
 import time
 import uuid
@@ -37,7 +38,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from engines.vita_engine import VITAEngine
-from api.routes.pharma_chem import _get_engine, _persist, _user_id
+from api.routes.pharma_chem import _get_engine, _persist, _user_id, _gate_free_tier
 
 router = APIRouter()
 
@@ -78,7 +79,7 @@ def _n_electrons_for_formula(formula: str) -> int:
     return sum(_ATOMIC_Z.get(el, 6) * cnt for el, cnt in counts.items())
 
 
-# ── Reference dataset (40 molecules, 4 classes) ───────────────────────────────
+# ── Reference dataset (48 molecules, 4 classes) ───────────────────────────────
 #
 # ref_energy_hartree  — STO-3G reference; None for molecules without tabulated values
 # ref_ip_ev           — NIST experimental ionization potential
@@ -151,6 +152,24 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
      "ref_energy_hartree": -152.0900, "ref_ip_ev": 10.57, "ref_homo_lumo_ev": 4.5,
      "drug_name": None, "lipinski_pass": None},
 
+    # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md: expand reference
+    # dataset for statistical power). ref_ip_ev fetched live from the NIST
+    # WebBook "Gas phase ion energetics data" evaluated-IE table for each
+    # molecule. No STO-3G total energy or G2-benchmark HOMO-LUMO gap could
+    # be verified against a citable source within reasonable search effort
+    # for these three -- left None rather than fabricated (same graceful
+    # fallback already used by every Class C/D entry; _property_metrics
+    # filters None pairs out of RMSE/Pearson, it does not crash on them).
+    {"formula": "C3H8",   "mol_class": "B_organic", "n_electrons": 26,
+     "ref_energy_hartree": None,      "ref_ip_ev": 10.94, "ref_homo_lumo_ev": None,
+     "drug_name": "Propane", "lipinski_pass": None},
+    {"formula": "C2H3N",  "mol_class": "B_organic", "n_electrons": 22,
+     "ref_energy_hartree": None,      "ref_ip_ev": 12.20, "ref_homo_lumo_ev": None,
+     "drug_name": "Acetonitrile", "lipinski_pass": None},
+    {"formula": "C2H4O2", "mol_class": "B_organic", "n_electrons": 32,
+     "ref_energy_hartree": None,      "ref_ip_ev": 10.65, "ref_homo_lumo_ev": None,
+     "drug_name": "Acetic acid", "lipinski_pass": None},
+
     # ── Class C: Heterocyclic + functional groups (NIST IP only) ─────────────
     {"formula": "C4H5N",  "mol_class": "C_hetero",  "n_electrons": 36,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.21, "ref_homo_lumo_ev": 5.2,
@@ -182,6 +201,24 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "C5H5N5", "mol_class": "C_hetero",  "n_electrons": 70,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.19, "ref_homo_lumo_ev": 3.8,
      "drug_name": "Adenine", "lipinski_pass": None},
+
+    # 2026-08-12 (same expansion as Class B above) -- NIST WebBook IE-only,
+    # matches this class's existing philosophy exactly (already energy-free).
+    {"formula": "C6H7N",  "mol_class": "C_hetero",  "n_electrons": 50,
+     "ref_energy_hartree": None,      "ref_ip_ev": 7.720,  "ref_homo_lumo_ev": None,
+     "drug_name": "Aniline", "lipinski_pass": None},
+    {"formula": "C8H7N",  "mol_class": "C_hetero",  "n_electrons": 62,
+     "ref_energy_hartree": None,      "ref_ip_ev": 7.7602, "ref_homo_lumo_ev": None,
+     "drug_name": "Indole", "lipinski_pass": None},
+    {"formula": "C5H11N", "mol_class": "C_hetero",  "n_electrons": 48,
+     "ref_energy_hartree": None,      "ref_ip_ev": 8.03,   "ref_homo_lumo_ev": None,
+     "drug_name": "Piperidine", "lipinski_pass": None},
+    {"formula": "C4H8O2", "mol_class": "C_hetero",  "n_electrons": 48,
+     "ref_energy_hartree": None,      "ref_ip_ev": 9.19,   "ref_homo_lumo_ev": None,
+     "drug_name": "1,4-Dioxane", "lipinski_pass": None},
+    {"formula": "C9H7N",  "mol_class": "C_hetero",  "n_electrons": 68,
+     "ref_energy_hartree": None,      "ref_ip_ev": 8.63,   "ref_homo_lumo_ev": None,
+     "drug_name": "Quinoline", "lipinski_pass": None},
 
     # ── Class D: Drug-like molecules (Lipinski validation) ───────────────────
     # 2026-08-03 fix (audit finding): lipinski_pass here used to be a hardcoded
@@ -550,6 +587,55 @@ class ValidationRequest(BaseModel):
         return _REFERENCE_DATASET
 
 
+# ── Cached per-property confidence ratings ────────────────────────────────────
+# 2026-08-11 (Validation-Driven Trust roadmap, docs/roadmaps/
+# ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md, "IMPROVEMENT" item 2): the blind
+# validation above proved some VQE-derived properties correlate POORLY with
+# published references (energy r=0.33, IP r=0.63, HOMO-LUMO r=-0.36) while
+# others are EXCELLENT (electronegativity r=1.0) -- but /pharma-chem/analyze
+# and /pharma-chem/compare returned every number with equal-looking
+# confidence. This reuses the exact same blind-run + _property_metrics logic
+# as POST /pharma-chem/validate (not a re-derivation, not a new claim) to
+# attach each property's own validated rating to those numbers.
+#
+# Cached because the reference dataset and VITAEngine are both deterministic
+# for a given basis_set -- re-running the full 40-molecule blind validation
+# on every /analyze call would be correctness-neutral but wasteful (the
+# rating cannot change between calls with the same basis_set).
+@functools.lru_cache(maxsize=8)
+def _cached_property_ratings(basis_set: str) -> Dict[str, str]:
+    eng = _get_engine()
+    predictions: List[Dict[str, Any]] = []
+    for mol in _REFERENCE_DATASET:
+        pred = _run_molecule_blind(eng, mol)
+        pred["_ref"] = mol
+        predictions.append(pred)
+
+    return {
+        "ground_state_energy_hartree": _property_metrics(
+            predictions, "ref_energy_hartree", "predicted_energy_hartree")["rating"],
+        "ionization_potential_ev": _property_metrics(
+            predictions, "ref_ip_ev", "predicted_ip_ev")["rating"],
+        "homo_lumo_gap_ev": _property_metrics(
+            predictions, "ref_homo_lumo_ev", "predicted_homo_lumo_ev")["rating"],
+        "mean_electronegativity": _property_metrics(
+            predictions, "ref_en", "predicted_en")["rating"],
+    }
+
+
+def get_property_confidence(basis_set: str = "sto-3g") -> Dict[str, str]:
+    """Public accessor -- returns {property_key: rating} from the cached
+    blind-validation run, e.g. {"ground_state_energy_hartree": "POOR", ...}.
+    Falls back to a single "UNVALIDATED" rating for all 4 properties if the
+    validation itself cannot run (never blocks the caller)."""
+    try:
+        return _cached_property_ratings(basis_set)
+    except Exception:
+        return {k: "UNVALIDATED" for k in (
+            "ground_state_energy_hartree", "ionization_potential_ev",
+            "homo_lumo_gap_ev", "mean_electronegativity")}
+
+
 # ── POST /pharma-chem/validate ────────────────────────────────────────────────
 
 @router.post("/pharma-chem/validate", status_code=200)
@@ -568,6 +654,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
 
     Plus Lipinski classification accuracy for Class D drug-like molecules.
     """
+    await _gate_free_tier(request, "/pharma-chem/validate")
     t0 = time.perf_counter()
     val_id = f"VAL_{uuid.uuid4().hex[:8].upper()}"
     dataset = body.active_dataset()
@@ -576,7 +663,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
         raise HTTPException(status_code=400, detail="No molecules in selected subset.")
 
     eng = _get_engine()
-    uid = _user_id(request)
+    uid = await _user_id(request)
 
     # ── Step 1: Blind run — call VITAEngine on each molecule ──────────────────
     predictions: List[Dict[str, Any]] = []
@@ -688,7 +775,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
 
 @router.get("/pharma-chem/validate/dataset")
 async def list_validation_dataset():
-    """List all 40 reference molecules with their known properties."""
+    """List all 48 reference molecules with their known properties."""
     molecules = []
     for mol in _REFERENCE_DATASET:
         molecules.append({
