@@ -271,13 +271,58 @@ class TestComputeEpsilon:
         assert epsilon == pytest.approx(0.0, abs=1e-15)
     
     def test_half_error(self):
-        """k = k_raw + 1: ε ≈ 1."""
+        """k = k_raw + 1 gives a raw (k - k_raw) of ~1.0, but compute_epsilon's
+        own documented contract is "ε ∈ [-0.5, 0.5]" -- so the result must be
+        clamped to the boundary (0.5), not returned as the raw, out-of-range
+        arithmetic difference.
+
+        2026-08-12 audit fix: this test previously asserted the OPPOSITE
+        (epsilon ~= 1.0, "not 0.5") -- i.e. it enshrined compute_epsilon()
+        NOT enforcing its own documented range as correct behavior. That was
+        the exact bug (unclamped epsilon feeding compute_amplitude_stable()
+        and silently producing P=0.0 instead of P->1.0 for qubits >= ~110)
+        found live during the independent audit and fixed centrally in
+        compute_epsilon() itself -- see its docstring for the 4-instances-of-
+        the-same-bug history. This test now checks the clamp, not the raw
+        unclamped subtraction.
+        """
         theta = compute_grover_theta(10)
         k_raw = compute_k_raw(theta)
         k = round(k_raw) + 1
         epsilon = compute_epsilon(k, theta)
-        # Epsilon should be around 1.0 (not 0.5)
-        assert abs(epsilon - 1.0) < 0.01
+        assert epsilon == pytest.approx(0.5, abs=1e-9)
+
+    def test_epsilon_stays_in_range_when_iteration_cap_triggers(self):
+        """2026-08-12 audit regression test: for qubits large enough that
+        compute_optimal_iterations() falls back to GROVER_ITERATIONS_CAP
+        (k_raw > 1e17, roughly qubits >= 110), k_raw itself is astronomically
+        larger than the capped k. Before the fix, compute_epsilon() returned
+        the raw (huge, negative) k - k_raw difference instead of clamping to
+        its own documented [-0.5, 0.5] contract, and feeding that into
+        compute_amplitude_stable() silently produced P=0.0 instead of the
+        mathematically correct P->1.0 (verified live against AmplitudeEngine,
+        which has always clamped this manually in its own constructor)."""
+        for n in (110, 150, 300, 500, 1000, 1023):
+            theta = compute_grover_theta(n)
+            assert theta is not None, f"n={n} should still be in the log-scale regime"
+            k = compute_optimal_iterations(theta)
+            epsilon = compute_epsilon(k, theta)
+            assert -0.5 <= epsilon <= 0.5, f"n={n}: epsilon={epsilon} escaped [-0.5, 0.5]"
+            phase = compute_phase_deviation(epsilon, theta)
+            P = compute_amplitude_stable(phase)
+            assert P == pytest.approx(1.0, abs=1e-9), f"n={n}: P={P}, expected ~1.0"
+
+    def test_compute_amplitude_public_api_matches_amplitude_engine(self):
+        """compute_amplitude() is the public dispatcher (not just the
+        internal compute_epsilon/compute_amplitude_stable pair) -- must not
+        regress independently of them."""
+        from core.amplitude_engine import AmplitudeEngine
+        for n in (107, 200, 1023):
+            theta = compute_grover_theta(n)
+            k = compute_optimal_iterations(theta)
+            via_dispatcher = compute_amplitude(k, theta, n)
+            via_engine = AmplitudeEngine(n).run()
+            assert via_dispatcher == pytest.approx(via_engine, abs=1e-9)
 
 
 # ── Tests for compute_amplitude ───────────────────────────────────────────

@@ -318,20 +318,38 @@ def compute_grover_gradient(epsilon: float, theta: float) -> float:
 
 def compute_epsilon(k: int, theta: float) -> float:
     """
-    Compute rounding error ε = k - round(k_raw).
+    Compute rounding error ε = k - round(k_raw), clamped to [-0.5, 0.5].
 
     This is the distance from the rounded iteration count to the
     theoretical optimal.
+
+    2026-08-12 audit fix: this function's docstring always claimed the
+    result is "ε ∈ [-0.5, 0.5]", but it never enforced that -- when k
+    comes from compute_optimal_iterations()'s GROVER_ITERATIONS_CAP
+    sentinel (k_raw > 1e17, i.e. qubits roughly >= 110), k_raw itself is
+    astronomically larger than the capped k, so k - round(k_raw) is an
+    astronomically large NEGATIVE number, not a small rounding error.
+    Feeding that straight into compute_amplitude_stable() (phase = 2*eps*theta)
+    silently produces P=0.0 instead of the mathematically correct P->1.0 --
+    reproduced live during the 2026-08-12 audit by calling this function
+    directly (bypassing AmplitudeEngine.__init__'s separate, manual clamp,
+    which is the ONLY place this invariant was actually enforced before
+    this fix). The exact same root cause (unclamped epsilon / mishandled
+    theta for qubits >= ~107) was already found and fixed 3 other times at
+    3 other call sites (see api/routes/_engine_shared.py::
+    _python_fallback_amplitude()'s 2026-07-24 fix note) -- this is the 4th
+    occurrence, now fixed centrally instead of ad-hoc per call site.
 
     Args:
         k: Actual (rounded) iteration count
         theta: Grover angle θ
 
     Returns:
-        Rounding error ε ∈ [-0.5, 0.5]
+        Rounding error ε, clamped to [-0.5, 0.5]
     """
     k_raw = compute_k_raw(theta)
-    return k - round(k_raw)
+    eps = k - round(k_raw)
+    return max(-0.5, min(0.5, eps))
 
 
 def compute_amplitude_direct(k: int, theta: float) -> float:
