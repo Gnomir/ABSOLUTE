@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  Activity, Atom, Beaker, CheckCircle2, Dna, GitCompareArrows, Loader2,
+  Activity, Atom, Beaker, CheckCircle2, Dna, GitCompareArrows, Layers, Loader2,
   Magnet, Thermometer, Waves, X, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
@@ -419,7 +419,7 @@ function BondsKineticsTab() {
 // reaction_enthalpy, electronegativity, ionization_potential) — found while
 // auditing api/routes/chemistry.py::_VALID_OPERATIONS against this page.
 
-type AdvOp = 'binding_energy' | 'dynamics' | 'reaction_enthalpy' | 'electronegativity' | 'ionization_potential';
+type AdvOp = 'binding_energy' | 'dynamics' | 'reaction_enthalpy' | 'electronegativity' | 'ionization_potential' | 'mol_properties';
 
 function BindingEnergyPanel() {
   const [mol1, setMol1] = useState('H2O');
@@ -678,6 +678,61 @@ function IonizationPotentialPanel() {
   );
 }
 
+// operation: 'mol_properties' -- combines electronegativity + VQE (compute_vqe())
+// into one profile. This op already existed in api/routes/chemistry.py (used
+// by tests/unit/test_chemistry.py::TestMolProperties) but had no UI anywhere
+// in medicine-portal until now.
+function MolPropertiesPanel() {
+  const [mol, setMol] = useState('H2O');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Record<string, any> | null>(null);
+
+  async function run() {
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/chemistry', { operation: 'mol_properties', molecule: mol });
+      setResult((r.data as ChemistryResult).result);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося розрахувати комбінований профіль'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={panelStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+        <Layers size={13} style={{ color: 'var(--cyan)' }} />
+        <span className="section-label">КОМБІНОВАНИЙ ПРОФІЛЬ МОЛЕКУЛИ</span>
+      </div>
+      <div style={{ marginBottom: '0.75rem', maxWidth: '200px' }}>
+        <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>МОЛЕКУЛА (ФОРМУЛА)</div>
+        <input value={mol} onChange={e => setMol(e.target.value)} style={inputStyle} />
+      </div>
+      <button onClick={run} disabled={loading} style={{ padding: '0.5rem 1.1rem', background: 'transparent', border: '1px solid var(--cyan)', color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+        {loading ? <Loader2 size={12} /> : <Layers size={12} />} РОЗРАХУВАТИ
+      </button>
+      {error && <div style={{ marginTop: '0.6rem' }}><ErrBox msg={error} /></div>}
+      {result && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem', marginTop: '0.75rem' }}>
+          <Field label="МОЛЕКУЛЯРНА МАСА" value={`${result.molecular_weight} г/моль`} />
+          <Field label="К-СТЬ ЕЛЕКТРОНІВ" value={result.num_electrons} />
+          <Field label="СЕРЕДНЯ ЕН" value={Number(result.electronegativity_mean).toFixed(3)} />
+          <Field label="ЗАЗОР HOMO-LUMO" value={`${result.homo_lumo_gap_ev} еВ`} />
+          <Field label="ЕНЕРГІЯ ОСН. СТАНУ" value={`${result.ground_state_energy_hartree} Ha`} />
+          <Field label="ІНДЕКС ПОЛЯРНОСТІ" value={Number(result.polarity_index).toFixed(3)} />
+          <Field label="ТИП ЗВ'ЯЗКУ" value={String(result.predicted_bond_type)} />
+          <Field label="ДВИГУН" value={String(result.quantum_engine)} />
+        </div>
+      )}
+      {result?.homo_lumo_gap_note && (
+        <div style={{ marginTop: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', lineHeight: 1.6 }}>
+          ⚠ {String(result.homo_lumo_gap_note)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdvancedChemTab() {
   const [op, setOp] = useState<AdvOp>('binding_energy');
 
@@ -687,6 +742,7 @@ function AdvancedChemTab() {
     { id: 'reaction_enthalpy', label: 'ЕНТАЛЬПІЯ РЕАКЦІЇ', icon: Activity },
     { id: 'electronegativity', label: 'ЕЛЕКТРОНЕГАТИВНІСТЬ', icon: GitCompareArrows },
     { id: 'ionization_potential', label: 'ПОТЕНЦІАЛ ІОНІЗАЦІЇ', icon: Zap },
+    { id: 'mol_properties', label: 'КОМБІНОВАНИЙ ПРОФІЛЬ', icon: Layers },
   ];
 
   return (
@@ -709,6 +765,7 @@ function AdvancedChemTab() {
       {op === 'reaction_enthalpy' && <ReactionEnthalpyPanel />}
       {op === 'electronegativity' && <ElectronegativityPanel />}
       {op === 'ionization_potential' && <IonizationPotentialPanel />}
+      {op === 'mol_properties' && <MolPropertiesPanel />}
     </div>
   );
 }
