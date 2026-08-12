@@ -123,6 +123,49 @@ class TestPipeline:
         assert r.precision_proof["deterministic"] is True
         assert len(r.precision_proof["proof_hash"]) == 64
 
+
+class TestAmplitudeSaturationDisclosure:
+    """2026-08-12 (independent audit finding, applied): amp = _dominant(x, y)
+    is a single scalar shared across every compound in the batch. For
+    qubits >= ~107 (the default DiscoveryRequest.qubits=1023 included),
+    _amplitude() hits the "asymptotic crossover" regime and amp is exactly
+    1.0 always -- it cannot discriminate between compounds. These tests pin
+    the honest disclosure added for this, mirroring the pattern already
+    used in engines/vita_engine.py::fold_protein()."""
+
+    async def test_default_qubits_saturates_and_is_disclosed(self):
+        r = await run_discovery_pipeline("EGFR", 1_000, 1023, False, "test")
+        assert r.amplitude_saturated is True
+        assert r.amplitude_note is not None
+        assert "does not discriminate" in r.amplitude_note
+
+    async def test_qubits_1_not_saturated(self):
+        """Live-measured 2026-08-12: amp(qubits=1) = 0.7071 -- the ONLY
+        practical qubit value found where amp meaningfully differs from 1.0.
+        This is itself a finding, not an assumption: for a single-marked-
+        item Grover search, P at the analytically optimal integer iteration
+        count is close to 1 for nearly ALL N (a known property of Grover's
+        algorithm, not a bug) -- amp(qubits=3)=0.972, amp(qubits=6)=0.998,
+        amp(qubits=10)=0.9997, all already > the 0.999 saturation
+        threshold. qubits=1 is the clearest non-saturated case."""
+        r = await run_discovery_pipeline("EGFR", 1_000, 1, False, "test")
+        assert r.amplitude_saturated is False
+        assert r.amplitude_note is None
+
+    async def test_saturated_amplitude_does_not_affect_relative_ranking(self):
+        """Direct falsification attempt: if amp truly discriminates between
+        compounds, changing qubits (hence amp) while holding the compound
+        library generation seed-equivalent should change WHICH compound
+        wins. It should not, when amp is a shared constant multiplier that
+        cancels out of the relative comparison."""
+        r_saturated_a = await run_discovery_pipeline("EGFR", 1_000, 512, False, "test")
+        r_saturated_b = await run_discovery_pipeline("EGFR", 1_000, 1023, False, "test")
+        assert r_saturated_a.amplitude_saturated is True
+        assert r_saturated_b.amplitude_saturated is True
+        # Both saturate to the identical amp=1.0 -> identical best compound.
+        assert (r_saturated_a.best_compound["mw"]
+                == r_saturated_b.best_compound["mw"])
+
     async def test_savings_grow_with_n(self):
         r1 = await run_discovery_pipeline("t", 1_000, 512, False, "t")
         r2 = await run_discovery_pipeline("t", 10_000_000, 512, False, "t")

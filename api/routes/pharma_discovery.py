@@ -351,6 +351,29 @@ class DiscoveryResult:
     # not applicable (synthetic mode, or too few real compounds to fit
     # meaningfully); a dict with n_anomalous/anomalous_compound_ids otherwise.
     compound_anomalies: Optional[Dict] = None
+    # 2026-08-12 (independent audit finding, applied): amp = _dominant(x, y)
+    # is computed ONCE per pipeline run from `qubits` (a request parameter,
+    # default 1023 -- NOT derived from any specific compound) and then
+    # passed as the SAME scalar into _generate_compound_library()/
+    # _score_compound_library()/_admet_score() for every compound in the
+    # batch. Live-measured: it's not just the default qubits=1023 (which
+    # hits the documented "asymptotic crossover" regime, amp=1.0 exactly)
+    # -- for a single-marked-item Grover search, P at the analytically
+    # optimal integer iteration count is close to 1 for nearly ALL N (a
+    # known property of the algorithm, not a bug): amp(qubits=3)=0.972,
+    # amp(qubits=10)=0.9997, amp(qubits=1023)=1.0 -- only a handful of very
+    # small qubit counts (e.g. qubits=1, amp=0.7071) give a meaningfully
+    # non-saturated value. Since amp is identical for every compound in a
+    # given run, it cannot affect their RELATIVE ranking; the actual
+    # discriminating signal in lead_compounds' ordering comes entirely from
+    # each compound's own MW/logP/HBD/HBA/TPSA descriptors (Lipinski/Veber
+    # rules), not from the "quantum oracle" term. Same root cause already
+    # fixed this way in engines/vita_engine.py::fold_protein() (see its
+    # 2026-08-12 comment) -- applied here instead of recalibrating the
+    # formula, per the project's established honest-disclosure-not-fake-
+    # calibration pattern.
+    amplitude_saturated: bool = False
+    amplitude_note: Optional[str] = None
 
 
 async def run_discovery_pipeline(
@@ -395,6 +418,7 @@ async def run_discovery_pipeline(
     t0 = time.perf_counter()
     prob, x, y, engine = _amplitude(qubits)
     amp = _dominant(x, y)
+    amplitude_saturated = amp > 0.999
     stage_times["amplitude_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
     # ── Stage 2: Precognition sample √N ─────────────────────────────────────
@@ -592,6 +616,22 @@ async def run_discovery_pipeline(
         breakthrough_note=note,
         data_source=data_source,
         compound_anomalies=compound_anomaly_summary,
+        amplitude_saturated=amplitude_saturated,
+        amplitude_note=(
+            None if not amplitude_saturated else
+            f"The O(1) amplitude oracle (qubits={qubits}) saturated to "
+            f"{amp:.6f} for this run -- the same fixed value for every one "
+            f"of the {n_sample:,} scored compounds, so it does not "
+            f"discriminate between them. Their relative ranking in "
+            f"lead_compounds comes entirely from Lipinski/Veber descriptor "
+            f"scoring (MW, logP, HBD/HBA, TPSA), not from this term. This is "
+            f"not specific to large qubits: for a single-marked-item Grover "
+            f"search, P at the analytically optimal integer iteration count "
+            f"is close to 1 for nearly all N (a known property of the "
+            f"algorithm) -- amp only drops meaningfully below the 0.999 "
+            f"threshold for a handful of very small qubit counts (e.g. "
+            f"qubits=1 gives amp=0.7071)."
+        ),
     )
 
 
@@ -683,6 +723,8 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "total_time_ms": result.total_time_ms,
         "breakthrough_note": result.breakthrough_note,
         "compound_anomalies": result.compound_anomalies,
+        "amplitude_saturated": result.amplitude_saturated,
+        "amplitude_note": result.amplitude_note,
     }
 
 
