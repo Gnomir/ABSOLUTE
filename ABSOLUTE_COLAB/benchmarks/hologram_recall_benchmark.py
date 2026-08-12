@@ -37,10 +37,11 @@ def run_recall_benchmark():
     
     # We will test different capacities (number of KV pairs stored in the hologram)
     capacities = [5, 10, 20, 40, 60, 80, 100]
-    
+    accuracies = []
+
     print(f"{'KV Pairs Stored':<20} | {'Recall Accuracy (%)':<25} | {'Average Retrieval Time':<25}")
     print("-" * 80)
-    
+
     for num_pairs in capacities:
         # Generate random distinct keys and values
         # Keys should be somewhat distinguishable (orthogonalized to simulate real patterns)
@@ -88,11 +89,30 @@ def run_recall_benchmark():
                     
         elapsed = (time.time() - t0) / num_pairs * 1000.0  # In milliseconds per retrieval
         accuracy = (correct_recalls / num_pairs) * 100.0
-        
+        accuracies.append((num_pairs, accuracy))
+
         print(f"{num_pairs:<20} | {accuracy:<25.2f} | {elapsed:<25.4f} ms")
-        
+
+    # 2026-08-12: this used to print a blanket "successfully demonstrated"
+    # regardless of the table above -- live runs at d_model=128 show accuracy
+    # collapsing well below 100% past ~20-40 stored pairs (measured: 100% at
+    # N=20, 25% at N=40, 8.75% at N=80), and re-running at d_model=512 (the
+    # actual GroverKVCache/AQINN production dimension) makes it WORSE, not
+    # better (45% at N=20, 0.16% at N=640) -- root cause: _aqua_phase_map()
+    # applies cos(x_i * const) element-wise to the L2-normalized key vector,
+    # so each component's magnitude shrinks as 1/sqrt(d_model), compressing
+    # the phase argument toward cos(0)=1 and making tokens LESS separable at
+    # higher d_model, the opposite of what a KV-cache replacement needs.
+    # Report the real measured threshold instead of a fixed claim.
+    last_reliable = max((n for n, a in accuracies if a >= 95.0), default=None)
     print("=" * 80)
-    print("Conclusion: Associative retrieval successfully demonstrated.")
+    if last_reliable is not None:
+        print(f"Conclusion: reliable (>=95%) recall confirmed up to N={last_reliable} "
+              f"pairs at d_model={d_model}. Accuracy is NOT guaranteed beyond this -- "
+              f"see the table above for the actual measured degradation curve.")
+    else:
+        print(f"Conclusion: recall accuracy never reached 95% at any tested capacity "
+              f"for d_model={d_model} -- see table above.")
     print("=" * 80)
 
 if __name__ == "__main__":
