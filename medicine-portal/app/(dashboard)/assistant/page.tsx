@@ -35,12 +35,28 @@ interface SessionInfo {
   status: string;
 }
 
+// GET /lab/session/{id}/ask -- agent_respond()'s tools_called, previously
+// computed by the backend and silently discarded here (same "real data
+// computed, then thrown away before the UI" pattern found and fixed
+// several times earlier this session -- grover_math.py's epsilon clamp,
+// pharma_discovery.py's amplitude disclosure, chemistry.py's
+// homo_lumo_gap_note). result_preview is a size-bounded real slice of
+// what the tool actually returned (core/… no -- api/utils/lab_agent.py::
+// _bounded_preview()), not just field names.
+interface ToolCallLogEntry {
+  tool: string;
+  input?: Record<string, unknown>;
+  result_keys?: string[];
+  result_preview?: unknown;
+}
+
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   error_detected?: boolean;
   turn?: number;
   timestamp: number;
+  tools_called?: ToolCallLogEntry[];
 }
 
 interface AutoResult {
@@ -226,6 +242,7 @@ function ChatTab() {
         error_detected: data.error_detected === true,
         turn: data.turn,
         timestamp: Date.now(),
+        tools_called: Array.isArray(data.tools_called) ? data.tools_called : undefined,
       }]);
     } catch (e: unknown) {
       const detail = extractApiError(e, 'Request failed');
@@ -431,6 +448,38 @@ function ChatTab() {
                     </div>
                   )}
                   <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: 0 }}>{msg.content}</pre>
+                  {msg.tools_called && msg.tools_called.length > 0 && (
+                    <details style={{ marginTop: '0.5rem' }}>
+                      <summary style={{
+                        display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer',
+                        fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', fontWeight: 600,
+                      }}>
+                        <Wrench size={11} />Дії агента ({msg.tools_called.length})
+                      </summary>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.4rem' }}>
+                        {msg.tools_called.map((tc, ti) => (
+                          <div key={ti} style={{
+                            background: 'var(--bg-void)', border: '1px solid rgba(59,130,246,0.25)',
+                            borderRadius: '0.4rem', padding: '0.5rem 0.6rem',
+                          }}>
+                            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--cyan)', fontWeight: 700, margin: 0 }}>
+                              {tc.tool}
+                            </p>
+                            {tc.input && (
+                              <pre style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', margin: '0.25rem 0 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                                {JSON.stringify(tc.input)}
+                              </pre>
+                            )}
+                            {tc.result_preview !== undefined && (
+                              <pre style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-primary)', margin: '0.25rem 0 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                                {JSON.stringify(tc.result_preview, null, 0)}
+                              </pre>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   {msg.turn !== undefined && (
                     <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>turn {msg.turn}</p>
                   )}

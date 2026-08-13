@@ -272,6 +272,93 @@ class TestToolExecution:
         assert "error" in result
 
 
+# ─── New tools: pharma_discovery_screen, plate_layout, verify_reproducibility ──
+#
+# 2026-08-13 (lab_bottlenecks_roadmap.md Point B): these 3 tools call the
+# real /pharma/discovery/screen, /pharma/discovery/plate-layout, and
+# /reproducibility/verify-plate-layout endpoints built earlier this session.
+# Mirrors test_optimize_returns_valid_result's pattern (real httpx call, no
+# mock) -- a dict result (success or a handled connection/HTTP error) is
+# the contract; full live-server verification happens against the real
+# deployed Docker container, not here.
+
+class TestNewDiscoveryTools:
+    def test_all_three_registered_in_tool_definitions(self):
+        from api.utils.lab_agent import TOOL_DEFINITIONS
+        names = {t["name"] for t in TOOL_DEFINITIONS}
+        assert {"pharma_discovery_screen", "plate_layout", "verify_reproducibility"} <= names
+
+    @pytest.mark.asyncio
+    async def test_pharma_discovery_screen_returns_a_dict(self):
+        from api.utils.lab_agent import _execute_tool
+        result = await _execute_tool("pharma_discovery_screen", {"target": "EGFR", "top_k": 3})
+        assert isinstance(result, dict)
+
+    @pytest.mark.asyncio
+    async def test_plate_layout_returns_a_dict(self):
+        from api.utils.lab_agent import _execute_tool
+        result = await _execute_tool("plate_layout", {
+            "smiles_list": ["CC(=O)Oc1ccccc1C(=O)O", "CN(C)C(=N)N=C(N)N"],
+            "plate_format": "96",
+        })
+        assert isinstance(result, dict)
+
+    @pytest.mark.asyncio
+    async def test_verify_reproducibility_returns_a_dict(self):
+        from api.utils.lab_agent import _execute_tool
+        result = await _execute_tool("verify_reproducibility", {
+            "smiles_list": ["CC(=O)Oc1ccccc1C(=O)O", "CN(C)C(=N)N=C(N)N"],
+            "plate_format": "96",
+            "seed": 42,
+            "claimed_output_hash": "0" * 64,
+        })
+        assert isinstance(result, dict)
+
+
+class TestBoundedPreview:
+    """core-less generic util living in lab_agent.py -- caps tool-result
+    previews so the visible action log can't dump huge blobs into the UI."""
+
+    def test_short_values_pass_through_unchanged(self):
+        from api.utils.lab_agent import _bounded_preview
+        assert _bounded_preview({"a": 1, "b": "short"}) == {"a": 1, "b": "short"}
+
+    def test_long_list_truncated_with_marker(self):
+        from api.utils.lab_agent import _bounded_preview
+        result = _bounded_preview({"items": list(range(20))})
+        assert len(result["items"]) == 6
+        assert result["items"][-1] == "…15 more"
+
+    def test_long_string_truncated(self):
+        from api.utils.lab_agent import _bounded_preview
+        result = _bounded_preview({"name": "x" * 500})
+        assert len(result["name"]) == 301
+        assert result["name"].endswith("…")
+
+    def test_nested_structures_also_bounded(self):
+        from api.utils.lab_agent import _bounded_preview
+        result = _bounded_preview({"outer": {"inner_list": list(range(10))}})
+        assert len(result["outer"]["inner_list"]) == 6
+
+
+class TestToolsCalledIncludesResultPreview:
+    """agent_respond()'s rule-based path must attach result_preview
+    (real, bounded data), not just result_keys (field names only) --
+    the exact "computed but discarded" gap this plan fixes."""
+
+    @pytest.mark.asyncio
+    async def test_rule_based_tools_called_has_result_preview(self):
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        with patch("api.utils.lab_agent._execute_tool",
+                   AsyncMock(return_value={"found": True, "name": "Aspirin", "mw": 180.16})):
+            session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+            result = await agent_respond(session, "Find Aspirin")
+        if result["tools_called"]:
+            entry = result["tools_called"][0]
+            assert "result_preview" in entry
+            assert entry["result_preview"].get("name") == "Aspirin"
+
+
 # ─── Rule-based fallback ──────────────────────────────────────────────────────
 
 class TestRuleBasedFallback:
@@ -318,7 +405,7 @@ class TestAgentRespond:
     async def test_manual_mode_responds(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
             result = await agent_respond(session, "What is the formula of water?")
         assert "response" in result
         assert result["mode"] == "manual"
@@ -328,7 +415,7 @@ class TestAgentRespond:
     async def test_semi_auto_detects_error(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
             result = await agent_respond(session, "compute qubits=2000000000")
         assert result["mode"] == "semi_auto"
         # Should have detected the large qubits issue
@@ -339,7 +426,7 @@ class TestAgentRespond:
     async def test_semi_auto_no_errors_on_valid(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
             result = await agent_respond(session, "Find Ibuprofen molecular weight")
         assert result["errors_detected"] == []
 
@@ -347,7 +434,7 @@ class TestAgentRespond:
     async def test_auto_mode_returns_response(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
             result = await agent_respond(session, "Analyze Aspirin as drug candidate")
         assert result["mode"] == "auto"
         assert "response" in result
@@ -356,7 +443,7 @@ class TestAgentRespond:
     async def test_history_grows_with_turns(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
             await agent_respond(session, "Question one")
             await agent_respond(session, "Question two")
         assert len(session.history) == 4  # 2 user + 2 assistant
@@ -366,7 +453,7 @@ class TestAgentRespond:
     async def test_beginner_response_has_emoji(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None):
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
             result = await agent_respond(session, "find Aspirin")
         # Beginner responses use emojis and friendly language
         assert "response" in result
@@ -681,7 +768,7 @@ class TestTrainingConsentGating:
     async def test_no_corpus_write_when_consent_false(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None), \
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)), \
              patch("api.utils.lab_agent._check_training_consent",
                    AsyncMock(return_value=False)), \
              patch("api.utils.lab_agent._persist_training_turn",
@@ -693,7 +780,7 @@ class TestTrainingConsentGating:
     async def test_corpus_write_when_consent_true(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None), \
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)), \
              patch("api.utils.lab_agent._check_training_consent",
                    AsyncMock(return_value=True)), \
              patch("api.utils.lab_agent._persist_training_turn",
@@ -714,7 +801,7 @@ class TestTrainingConsentGating:
         async def fake_consent(user_id):
             return consent_state["value"]
 
-        with patch("api.utils.lab_agent._get_anthropic_client", return_value=None), \
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)), \
              patch("api.utils.lab_agent._check_training_consent", side_effect=fake_consent), \
              patch("api.utils.lab_agent._persist_training_turn", AsyncMock()) as mock_persist:
             await agent_respond(session, "Turn one")
@@ -871,6 +958,15 @@ class TestCapabilitiesAPI:
         assert "protein_lookup" in tool_names
         assert "aqoe_compute" in tool_names
         assert "certify" in tool_names
+        # 2026-08-13: were missing from this hardcoded list entirely (same
+        # "manually duplicated tool list drifts out of sync" pattern found
+        # in the system prompts' CAPABILITIES bullets).
+        assert "chemistry" in tool_names
+        assert "security_audit" in tool_names
+        # New this session (lab_bottlenecks_roadmap.md Point B)
+        assert "pharma_discovery_screen" in tool_names
+        assert "plate_layout" in tool_names
+        assert "verify_reproducibility" in tool_names
 
     def test_capabilities_version(self, client):
         r = client.get("/api/v1/lab/capabilities")

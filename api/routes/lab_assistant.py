@@ -135,6 +135,13 @@ class AutoRunRequest(BaseModel):
     user_level: UserLevel = Field(UserLevel.PROFESSIONAL)
 
 
+class SaveCredentialRequest(BaseModel):
+    provider: str = Field(..., description="anthropic | gemini | openai | qwen | kimi")
+    api_key: str = Field(..., min_length=8, max_length=512,
+                         description="Ваш власний ключ провайдера — зберігається зашифрованим")
+    model_override: Optional[str] = Field(None, max_length=128)
+
+
 # ─── Endpoints ───────────────────────────────────────────────────────────────
 
 @router.post("/lab/session/start")
@@ -153,13 +160,15 @@ async def start_session(body: StartSessionRequest, request: Request):
     користувача.
     """
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from api.utils.org_manager import resolve_account_id
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
     _check_mode_allowed(request, body.mode)
 
-    session = create_session(body.mode, body.user_level, user_id)
+    account_id = await resolve_account_id(request)
+    session = create_session(body.mode, body.user_level, user_id, account_id=account_id)
 
     # Greeting for beginners in manual mode
     greeting = None
@@ -320,6 +329,114 @@ async def auto_run(body: AutoRunRequest, request: Request):
     return result
 
 
+@router.post("/lab/credentials")
+async def save_credential(body: SaveCredentialRequest, request: Request):
+    """
+    Зберегти власний (BYOK) LLM API-ключ для Lab Assistant.
+
+    Ключ шифрується (AES-256-GCM, api/utils/credential_vault.py) перед
+    записом у БД — plaintext ніколи не логується і не повертається в
+    жодній відповіді, ані цій, ані GET /lab/credentials. Upsert по
+    (user_id, provider): повторне збереження того самого провайдера
+    замінює попередній ключ.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from api.utils.credential_vault import encrypt_credential, last4
+    from api.utils.llm_providers import SUPPORTED_PROVIDERS
+    from api.db.database import AsyncSessionLocal
+    from sqlalchemy import text
+
+    if body.provider not in SUPPORTED_PROVIDERS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Невідомий провайдер '{body.provider}'. Підтримуються: {', '.join(SUPPORTED_PROVIDERS)}.",
+        )
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    encrypted = encrypt_credential(body.api_key)
+    tail = last4(body.api_key)
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("""
+            INSERT INTO client_llm_credentials
+                (user_id, provider, encrypted_key, key_last4, model_override, is_active, updated_at)
+            VALUES
+                (:user_id, :provider, :encrypted_key, :key_last4, :model_override, TRUE, NOW())
+            ON CONFLICT (user_id, provider) DO UPDATE SET
+                encrypted_key = EXCLUDED.encrypted_key,
+                key_last4 = EXCLUDED.key_last4,
+                model_override = EXCLUDED.model_override,
+                is_active = TRUE,
+                updated_at = NOW()
+        """), {
+            "user_id": user_id,
+            "provider": body.provider,
+            "encrypted_key": encrypted,
+            "key_last4": tail,
+            "model_override": body.model_override,
+        })
+        await session.commit()
+
+    return {"provider": body.provider, "key_last4": tail, "model_override": body.model_override,
+            "saved": True}
+
+
+@router.get("/lab/credentials")
+async def list_credentials(request: Request):
+    """Список налаштованих BYOK-провайдерів клієнта — НІКОЛИ не сам ключ."""
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from api.db.database import AsyncSessionLocal
+    from sqlalchemy import text
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    async with AsyncSessionLocal() as session:
+        rows = await session.execute(text("""
+            SELECT provider, key_last4, model_override, is_active, updated_at
+            FROM client_llm_credentials
+            WHERE user_id = :user_id
+            ORDER BY provider
+        """), {"user_id": user_id})
+        credentials = [
+            {
+                "provider": row.provider,
+                "key_last4": row.key_last4,
+                "model_override": row.model_override,
+                "is_active": row.is_active,
+                "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            }
+            for row in rows
+        ]
+
+    return {"credentials": credentials}
+
+
+@router.delete("/lab/credentials/{provider}")
+async def delete_credential(provider: str, request: Request):
+    """Видалити збережений BYOK-ключ клієнта для цього провайдера."""
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from api.db.database import AsyncSessionLocal
+    from sqlalchemy import text
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(text("""
+            DELETE FROM client_llm_credentials
+            WHERE user_id = :user_id AND provider = :provider
+        """), {"user_id": user_id, "provider": provider})
+        await session.commit()
+
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail=f"Ключ для '{provider}' не знайдено.")
+
+    return {"provider": provider, "deleted": True}
+
+
 @router.get("/lab/capabilities")
 async def capabilities():
     """Опис Lab Assistant — режими, інструменти, інтеграції."""
@@ -365,13 +482,30 @@ async def capabilities():
             "(GET/PUT /auth/training-consent). За замовчуванням вимкнено."
         ),
         "tools": [
-            {"name": "pharma_lookup",   "source": "PubChem 115M compounds"},
-            {"name": "protein_lookup",  "source": "AlphaFold DB 200M structures + UniProt"},
-            {"name": "aqoe_compute",    "source": "A.B.S.O.L.U.T.E. cos²(2εθ) O(1)"},
-            {"name": "optimize",        "source": "UIT industrial optimizer"},
-            {"name": "certify",         "source": "EU AI Act Article 9 SHA-256"},
+            {"name": "pharma_lookup",     "source": "PubChem 115M compounds"},
+            {"name": "protein_lookup",    "source": "AlphaFold DB 200M structures + UniProt"},
+            {"name": "aqoe_compute",      "source": "A.B.S.O.L.U.T.E. cos²(2εθ) O(1)"},
+            {"name": "optimize",          "source": "UIT industrial optimizer"},
+            {"name": "certify",           "source": "EU AI Act Article 9 SHA-256"},
+            {"name": "chemistry",         "source": "VITAEngine — VQE, bond analysis, kinetics, electronegativity, ionization, enthalpy"},
+            {"name": "security_audit",    "source": "holomisha Ψ 7-agent Digital Specnaz coalition"},
+            {"name": "list_my_compounds", "source": "Your personal compound_library — scoped to your account only"},
+            {"name": "pharma_discovery_screen", "source": "O(1) oracle + Precognition virtual HTS screening"},
+            {"name": "plate_layout",      "source": "QAP-solved HTS plate layout — real Tanimoto + real well geometry"},
+            {"name": "verify_reproducibility", "source": "Live server-side recomputation proof for plate_layout results"},
         ],
-        "llm_backend": "Anthropic Claude (optional — works without API key via rule-based fallback)",
+        "ethical_guardrails": [
+            "medical_non_diagnostic — computational estimates, not medical advice",
+            "confidentiality — one client's data is never shown to another",
+            "non_discrimination — equal analysis quality regardless of demographics",
+        ],
+        "llm_backend": (
+            "BYOK — bring your own key (Anthropic Claude / Google Gemini / "
+            "OpenAI / Qwen / Kimi). Configure via POST /lab/credentials; "
+            "the key is encrypted at rest (AES-256-GCM) and never returned "
+            "by any endpoint after creation. Without a configured key, "
+            "falls back to a deterministic rule-based responder (no LLM)."
+        ),
         "endpoints": [
             {"path": "/lab/session/start",      "method": "POST"},
             {"path": "/lab/session/{id}/ask",   "method": "POST"},
@@ -379,6 +513,9 @@ async def capabilities():
             {"path": "/lab/session/{id}/mode",  "method": "PUT"},
             {"path": "/lab/session/{id}",       "method": "DELETE"},
             {"path": "/lab/auto/run",           "method": "POST"},
+            {"path": "/lab/credentials",        "method": "POST"},
+            {"path": "/lab/credentials",        "method": "GET"},
+            {"path": "/lab/credentials/{provider}", "method": "DELETE"},
             {"path": "/lab/capabilities",       "method": "GET"},
         ],
     }
