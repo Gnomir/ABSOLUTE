@@ -88,7 +88,9 @@ interface AdmetResult {
   bbb_class: string;
   bbb_class_source: 'ml' | 'rule';
   p_bbb_plus: number | null;
+  p_bbb_plus_uncertainty: number | null;   // RandomForest tree-vote std, 2026-08-11
   p_pgp_substrate: number | null;
+  p_pgp_substrate_uncertainty: number | null;
   plasma_protein_binding_pct: number;
   vd_l_kg: number;
   cyp3a4_risk: string;
@@ -96,8 +98,14 @@ interface AdmetResult {
   estimated_half_life_h: number;
   excretion_route: string;
   herg_risk: string;
+  herg_risk_source: 'ml' | 'rule';
+  p_herg_blocker: number | null;
+  p_herg_blocker_uncertainty: number | null;
   ames_mutagenicity_risk: string;
   hepatotoxicity_risk: string;
+  hepatotoxicity_risk_source: 'ml' | 'rule';
+  p_dili: number | null;
+  p_dili_uncertainty: number | null;
   overall_drug_likeness: number;
   verdict: 'PROMISING' | 'BORDERLINE' | 'POOR';
   improvement_suggestions: string[];
@@ -324,7 +332,7 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)' }}>{admet.bbb_class}</span>
             <span
               title={admet.bbb_class_source === 'ml'
-                ? `ML-модель (RandomForest, BBB+P-gp), p(BBB+)=${admet.p_bbb_plus ?? '—'}, p(P-gp субстрат)=${admet.p_pgp_substrate ?? '—'}`
+                ? `ML-модель (RandomForest, BBB+P-gp), p(BBB+)=${admet.p_bbb_plus ?? '—'} (±${admet.p_bbb_plus_uncertainty ?? '—'}), p(P-gp субстрат)=${admet.p_pgp_substrate ?? '—'} (±${admet.p_pgp_substrate_uncertainty ?? '—'}) — ± це розкид голосів дерев лісу, реальна невизначеність, не декор`
                 : 'Правило пасивної дифузії (Pajouhesh-Lenz) — не бачить активний транспорт'}
               style={{
                 fontFamily: 'var(--font-mono)', fontSize: '0.5rem', fontWeight: 700,
@@ -341,13 +349,32 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
       </div>
       <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.7rem', flexWrap: 'wrap' }}>
         {[
-          { label: 'hERG', value: admet.herg_risk },
-          { label: 'AMES (МУТАГЕННІСТЬ)', value: admet.ames_mutagenicity_risk },
-          { label: 'ГЕПАТОТОКСИЧНІСТЬ', value: admet.hepatotoxicity_risk },
+          {
+            label: 'hERG', value: admet.herg_risk, source: admet.herg_risk_source,
+            title: admet.herg_risk_source === 'ml'
+              ? `ML-модель (RandomForest), p(блокатор)=${admet.p_herg_blocker ?? '—'} (±${admet.p_herg_blocker_uncertainty ?? '—'})`
+              : 'Правило logP/MW (Redfern 2003) — не навчена модель',
+          },
+          { label: 'AMES (МУТАГЕННІСТЬ)', value: admet.ames_mutagenicity_risk, source: null, title: 'Правило (структурний проксі) — навченої моделі немає' },
+          {
+            label: 'ГЕПАТОТОКСИЧНІСТЬ', value: admet.hepatotoxicity_risk, source: admet.hepatotoxicity_risk_source,
+            title: admet.hepatotoxicity_risk_source === 'ml'
+              ? `ML-модель (RandomForest, DILIrank), p(DILI)=${admet.p_dili ?? '—'} (±${admet.p_dili_uncertainty ?? '—'})`
+              : 'Правило logP/MW/CYP3A4 (Mulliner 2016) — не навчена модель',
+          },
         ].map(f => (
-          <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', border: `1px solid ${RISK_COLOR[f.value] ?? 'var(--border)'}`, padding: '0.2rem 0.5rem' }}>
+          <div key={f.label} title={f.title} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', border: `1px solid ${RISK_COLOR[f.value] ?? 'var(--border)'}`, padding: '0.2rem 0.5rem', cursor: 'help' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{f.label}</span>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, color: RISK_COLOR[f.value] ?? 'var(--text-primary)' }}>{f.value}</span>
+            {f.source && (
+              <span style={{
+                fontFamily: 'var(--font-mono)', fontSize: '0.42rem', fontWeight: 700,
+                padding: '0.02rem 0.25rem', borderRadius: '3px',
+                ...(f.source === 'ml'
+                  ? { background: 'var(--mint-dim)', color: 'var(--mint)', border: '1px solid var(--mint)' }
+                  : { background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber)' }),
+              }}>{f.source === 'ml' ? 'ML' : 'ПРАВИЛО'}</span>
+            )}
           </div>
         ))}
       </div>
@@ -561,6 +588,7 @@ function ScreeningTab() {
   const [threshold, setThreshold] = useState('-7');
   const [paretoSelect, setParetoSelect] = useState(false);
   const [detectAnomalies, setDetectAnomalies] = useState(false);
+  const [beyondRo5Mode, setBeyondRo5Mode] = useState(false);
   const [screenCertify, setScreenCertify] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -611,6 +639,7 @@ function ScreeningTab() {
         detect_anomalies: detectAnomalies,
         pareto_select: paretoSelect,
         certify: screenCertify,
+        beyond_ro5_mode: beyondRo5Mode,
       });
       setResult(screenResp.data);
     } catch (err: unknown) {
@@ -697,6 +726,13 @@ function ScreeningTab() {
           >
             <input type="checkbox" checked={screenCertify} onChange={e => setScreenCertify(e.target.checked)} />
             EU AI ACT СЕРТИФІКАТ
+          </label>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            title="Doak, Over, Giordanetto & Kihlberg, J.Med.Chem. 2016: MW≤1000, logP -2..10, HBD≤6, HBA≤15 замість класичного Ro5 (MW≤500) — для PROTAC/макроциклів/molecular glue, які навмисно порушують Rule-of-5"
+          >
+            <input type="checkbox" checked={beyondRo5Mode} onChange={e => setBeyondRo5Mode(e.target.checked)} />
+            BEYOND-RO5 РЕЖИМ (PROTAC/макроцикли)
           </label>
         </div>
         <button onClick={runScreen} disabled={loading} style={primaryBtnStyle(loading)}>

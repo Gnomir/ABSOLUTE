@@ -112,6 +112,20 @@ def _morgan_fp(mol) -> np.ndarray:
     return arr
 
 
+def _rf_disagreement_std(model, features: np.ndarray) -> float:
+    """Std-dev of the positive-class probability across the RandomForest's
+    individual trees -- real ensemble disagreement, not the O(1)-amplitude-
+    derived 'confidence' decorating other fields in this API (e.g.
+    api/routes/pharma.py's pka_confidence). High std means the trees
+    disagree and the point estimate (predict_proba's mean) is shaky; near
+    zero means the forest is unanimous. Free to compute -- no retraining,
+    just reading each tree's own vote instead of only the averaged one."""
+    tree_probs = np.array([
+        est.predict_proba(features)[0, 1] for est in model.estimators_
+    ])
+    return float(tree_probs.std())
+
+
 _RISK_BANDS = (0.3, 0.6)  # p < 0.3 -> LOW, 0.3-0.6 -> MEDIUM, > 0.6 -> HIGH
 
 
@@ -141,8 +155,10 @@ def predict(smiles: str) -> dict:
         return {
             "model_available": False,
             "p_herg_blocker": None,
+            "p_herg_blocker_std": None,
             "herg_risk_ml": None,
             "p_dili": None,
+            "p_dili_std": None,
             "hepatotoxicity_risk_ml": None,
             "methodology_notes": [],
         }
@@ -154,8 +170,10 @@ def predict(smiles: str) -> dict:
             return {
                 "model_available": True,
                 "p_herg_blocker": None,
+                "p_herg_blocker_std": None,
                 "herg_risk_ml": None,
                 "p_dili": None,
+                "p_dili_std": None,
                 "hepatotoxicity_risk_ml": None,
                 "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
             }
@@ -169,8 +187,10 @@ def predict(smiles: str) -> dict:
         return {
             "model_available": True,
             "p_herg_blocker": round(p_herg, 4),
+            "p_herg_blocker_std": round(_rf_disagreement_std(_herg_model, herg_features), 4),
             "herg_risk_ml": _risk_band(p_herg),
             "p_dili": round(p_dili, 4),
+            "p_dili_std": round(_rf_disagreement_std(_dili_model, dili_features), 4),
             "hepatotoxicity_risk_ml": _risk_band(p_dili),
             "methodology_notes": (_metadata or {}).get("known_limitations", []),
         }
@@ -179,8 +199,10 @@ def predict(smiles: str) -> dict:
         return {
             "model_available": True,
             "p_herg_blocker": None,
+            "p_herg_blocker_std": None,
             "herg_risk_ml": None,
             "p_dili": None,
+            "p_dili_std": None,
             "hepatotoxicity_risk_ml": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],
         }

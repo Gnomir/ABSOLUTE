@@ -18,6 +18,8 @@ module's own graceful-degradation contract.
 """
 import pytest
 
+rdkit = pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
+
 from core.dili_herg_predictor import predict, models_available
 
 pytestmark = pytest.mark.skipif(
@@ -87,6 +89,31 @@ class TestDiliPredictions:
         assert r["hepatotoxicity_risk_ml"] in ("LOW", "MEDIUM")
 
 
+class TestUncertaintyQuantification:
+    """p_herg_blocker_std / p_dili_std — real RandomForest tree-vote
+    disagreement (2026-08-11), not the amp-derived decorative 'confidence'
+    used elsewhere in api/routes/pharma.py. Bounded in [0, 0.5] for a
+    probability std-dev; near 0 means the forest is unanimous."""
+
+    def test_herg_std_present_and_bounded(self):
+        r = predict(TERFENADINE)
+        assert r["p_herg_blocker_std"] is not None
+        assert 0.0 <= r["p_herg_blocker_std"] <= 0.5
+
+    def test_dili_std_present_and_bounded(self):
+        r = predict(TROGLITAZONE)
+        assert r["p_dili_std"] is not None
+        assert 0.0 <= r["p_dili_std"] <= 0.5
+
+    def test_std_is_none_when_model_unavailable(self, monkeypatch):
+        import core.dili_herg_predictor as mod
+        monkeypatch.setattr(mod, "_load_models", lambda: False)
+        r = predict(METFORMIN)
+        assert r["model_available"] is False
+        assert r["p_herg_blocker_std"] is None
+        assert r["p_dili_std"] is None
+
+
 class TestMethodologyDisclosure:
 
     def test_known_limitations_present(self):
@@ -101,5 +128,7 @@ class TestInvalidInput:
         r = predict("not_a_smiles_string_at_all")
         assert r["model_available"] is True
         assert r["p_herg_blocker"] is None
+        assert r["p_herg_blocker_std"] is None
         assert r["p_dili"] is None
+        assert r["p_dili_std"] is None
         assert r["methodology_notes"]  # explains why
