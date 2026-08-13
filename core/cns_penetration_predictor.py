@@ -106,6 +106,17 @@ def _descriptors_8(mol) -> np.ndarray:
     ], dtype=float)
 
 
+def _rf_disagreement_std(model, features: np.ndarray) -> float:
+    """Std-dev of the positive-class probability across the RandomForest's
+    individual trees -- real ensemble disagreement, not a decorative
+    amplitude-derived number. See core/dili_herg_predictor.py's identical
+    helper for the full rationale."""
+    tree_probs = np.array([
+        est.predict_proba(features)[0, 1] for est in model.estimators_
+    ])
+    return float(tree_probs.std())
+
+
 def _morgan_fp(mol) -> np.ndarray:
     from rdkit.Chem import rdFingerprintGenerator
     fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
@@ -134,7 +145,9 @@ def predict(smiles: str) -> dict:
         return {
             "model_available": False,
             "p_bbb_plus": None,
+            "p_bbb_plus_std": None,
             "p_pgp_substrate": None,
+            "p_pgp_substrate_std": None,
             "net_cns_score": None,
             "bbb_class": None,
             "methodology_notes": [],
@@ -147,7 +160,9 @@ def predict(smiles: str) -> dict:
             return {
                 "model_available": True,
                 "p_bbb_plus": None,
+                "p_bbb_plus_std": None,
                 "p_pgp_substrate": None,
+                "p_pgp_substrate_std": None,
                 "net_cns_score": None,
                 "bbb_class": None,
                 "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
@@ -164,7 +179,9 @@ def predict(smiles: str) -> dict:
         return {
             "model_available": True,
             "p_bbb_plus": round(p_bbb, 4),
+            "p_bbb_plus_std": round(_rf_disagreement_std(_bbb_model, bbb_features), 4),
             "p_pgp_substrate": round(p_pgp, 4),
+            "p_pgp_substrate_std": round(_rf_disagreement_std(_pgp_model, pgp_features), 4),
             "net_cns_score": round(net_score, 4),
             "bbb_class": bbb_class,
             "methodology_notes": (_metadata or {}).get("known_limitations", []),
@@ -174,7 +191,9 @@ def predict(smiles: str) -> dict:
         return {
             "model_available": True,
             "p_bbb_plus": None,
+            "p_bbb_plus_std": None,
             "p_pgp_substrate": None,
+            "p_pgp_substrate_std": None,
             "net_cns_score": None,
             "bbb_class": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],

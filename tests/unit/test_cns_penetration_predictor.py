@@ -20,6 +20,8 @@ matches the module's own graceful-degradation contract.
 """
 import pytest
 
+rdkit = pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
+
 from core.cns_penetration_predictor import predict, models_available
 
 pytestmark = pytest.mark.skipif(
@@ -94,10 +96,36 @@ class TestPredictionsMatchDocumentedBehavior:
         assert abs(r["net_cns_score"] - approx) < 0.001
 
 
+class TestUncertaintyQuantification:
+    """p_bbb_plus_std / p_pgp_substrate_std — real RandomForest tree-vote
+    disagreement (2026-08-11), not the amp-derived decorative 'confidence'
+    used elsewhere in api/routes/pharma.py."""
+
+    def test_bbb_std_present_and_bounded(self):
+        r = predict(CAFFEINE)
+        assert r["p_bbb_plus_std"] is not None
+        assert 0.0 <= r["p_bbb_plus_std"] <= 0.5
+
+    def test_pgp_std_present_and_bounded(self):
+        r = predict(GEFITINIB)
+        assert r["p_pgp_substrate_std"] is not None
+        assert 0.0 <= r["p_pgp_substrate_std"] <= 0.5
+
+    def test_std_is_none_when_model_unavailable(self, monkeypatch):
+        import core.cns_penetration_predictor as mod
+        monkeypatch.setattr(mod, "_load_models", lambda: False)
+        r = predict(METFORMIN)
+        assert r["model_available"] is False
+        assert r["p_bbb_plus_std"] is None
+        assert r["p_pgp_substrate_std"] is None
+
+
 class TestInvalidInput:
 
     def test_invalid_smiles_returns_none_class(self):
         r = predict("not_a_smiles_string_at_all")
         assert r["model_available"] is True
         assert r["bbb_class"] is None
+        assert r["p_bbb_plus_std"] is None
+        assert r["p_pgp_substrate_std"] is None
         assert r["methodology_notes"]  # explains why
