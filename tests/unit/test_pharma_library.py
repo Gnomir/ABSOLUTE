@@ -550,13 +550,17 @@ class TestScreenJobEndpoints:
                 json={"qubits": 256},
                 headers={"X-License-Key": "test-key"},
             )
-        # no request.state.license in this minimal test app -> _check_domain_license 401s
-        assert resp.status_code == 401
+        # 2026-08-08: no request.state.license in this minimal test app ->
+        # _check_domain_license_or_credit falls back to the free tier, whose
+        # qubit cap (DOMAIN_LICENSE_LIMITS["free"] = 100) is below the 256
+        # requested here -> 403, not a blanket 401.
+        assert resp.status_code == 403
 
     def test_submit_success_returns_202_and_job_id(self, client):
         with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
             mock_ctx.return_value = self._count_session(1234)
-            with patch("api.routes.pharma_library._check_domain_license", return_value="unlimited"):
+            with patch("api.routes.pharma_library._check_domain_license_or_credit",
+                       AsyncMock(return_value="unlimited")):
                 with patch("api.routes.pharma_library.create_job",
                            AsyncMock(return_value="job-abc-123")) as mock_create:
                     with patch("api.routes.pharma_library.run_screen_job", AsyncMock()) as mock_run:

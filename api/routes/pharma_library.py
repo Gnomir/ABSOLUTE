@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
-from api.routes._engine_shared import _check_domain_license
+from api.routes._engine_shared import _check_domain_license_or_credit
 from api.utils.cheminformatics import render_structure_2d
 from api.utils.org_manager import resolve_account_id
 from api.utils.screening_jobs import (
@@ -344,7 +344,9 @@ async def submit_screen_library_job(payload: ScreenLibraryJobRequest,
         raise HTTPException(404, "No compounds found for this library")
 
     qubits = min(row_count * 5, 1_000_000_000_000_000_000)
-    _check_domain_license(request, qubits)
+    await _check_domain_license_or_credit(
+        request, qubits, endpoint="/pharma/library/screen/jobs"
+    )
 
     job_id = await create_job(account_id, payload, payload.callback_url)
     background_tasks.add_task(run_screen_job, job_id, account_id, payload)
