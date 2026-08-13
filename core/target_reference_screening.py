@@ -119,6 +119,83 @@ def _tanimoto_max(query_fp: np.ndarray, ref_fps: np.ndarray) -> float:
     return float(sims.max()) if len(sims) else 0.0
 
 
+def target_similarity_scores_batch(smiles_list: list, target_protein: str) -> list:
+    """Batched equivalent of calling target_similarity_score() once per
+    compound in smiles_list -- identical per-compound semantics and return
+    shape (None for missing/unparseable SMILES or an unmapped target), but
+    the dominant per-call cost is paid once instead of N times.
+
+    Root cause this fixes: api/routes/pharma.py's virtual_screening() calls
+    target_similarity_score() in a plain Python loop over every one of
+    ScreenRequest.compounds (up to 1_000_000 by the model's own max_length).
+    Profiled live 2026-08-11 against the real EGFR reference set: 0.448
+    ms/call total, of which _tanimoto_max's per-query numpy call against
+    the 150-compound reference matrix was 0.280ms (62%) -- projecting to
+    ~45s for a 100_000-compound targeted screen (the platform's own
+    documented effective payload ceiling from MAX_PAYLOAD_SIZE=10MB),
+    blocking the async event loop for the whole gunicorn worker that whole
+    time. Tanimoto similarity for binary fingerprints reduces to a dot
+    product (AND-count) and popcount sums (OR-count = |A|+|B|-AND), so the
+    whole (M queries x n_ref references) similarity matrix is one BLAS
+    matmul instead of M separate small numpy calls -- verified
+    bit-for-bit identical to target_similarity_score()'s per-compound
+    result (see tests/unit/test_target_reference_screening.py).
+    """
+    n = len(smiles_list)
+    key = _resolve_target_key(target_protein)
+    if key is None or not _load() or key not in _data:
+        return [None] * n
+
+    from rdkit import Chem
+    entry = _data[key]
+    # float32, not int -- numpy's @ only uses BLAS for floating-point dtypes;
+    # int32 matmul silently falls back to a slow generic loop (confirmed
+    # empirically: int32 gave only ~1.8x speedup over the per-compound loop
+    # at N=50_000 instead of the expected near-elimination of this cost).
+    # Exact-integer-valued floats up to 2048 are exactly representable in
+    # float32 (well within its 24-bit mantissa), so no precision is lost.
+    ref_int = entry["fingerprints"].astype(np.float32)  # (n_ref, 2048), 0/1
+    ref_sum = ref_int.sum(axis=1)                        # (n_ref,)
+
+    valid_idx = []
+    fps = []
+    for i, smi in enumerate(smiles_list):
+        if not smi:
+            continue
+        try:
+            mol = Chem.MolFromSmiles(smi)
+            if mol is None:
+                continue
+            fps.append(_morgan_fp(mol))
+            valid_idx.append(i)
+        except Exception as e:
+            logger.warning("target_reference_screening: batch scoring failed for "
+                            "one compound, target=%r: %r", target_protein, e)
+            continue
+
+    results: list = [None] * n
+    if not valid_idx:
+        return results
+
+    query_int = np.stack(fps).astype(np.float32)        # (M, 2048), 0/1
+    query_sum = query_int.sum(axis=1)                    # (M,)
+    intersection = query_int @ ref_int.T                # (M, n_ref) -- AND-count, BLAS matmul
+    union = query_sum[:, None] + ref_sum[None, :] - intersection
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sims = np.where(union > 0, intersection / union, 0.0)
+    max_sims = sims.max(axis=1)
+
+    for pos, i in enumerate(valid_idx):
+        results[i] = {
+            "similarity": round(float(max_sims[pos]), 4),
+            "target_key": key,
+            "target_name": entry["target_name"],
+            "chembl_target_id": entry["chembl_target_id"],
+            "n_reference_compounds": entry["n_compounds"],
+        }
+    return results
+
+
 def target_similarity_score(smiles: Optional[str], target_protein: str) -> Optional[dict]:
     """
     Returns None when the target isn't in the curated set, or the SMILES

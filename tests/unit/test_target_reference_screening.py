@@ -21,7 +21,13 @@ present (run scripts/build_target_reference_ligands.py first).
 """
 import pytest
 
-from core.target_reference_screening import target_similarity_score, known_targets
+rdkit = pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
+
+from core.target_reference_screening import (
+    known_targets,
+    target_similarity_score,
+    target_similarity_scores_batch,
+)
 
 pytestmark = pytest.mark.skipif(
     not known_targets(),
@@ -119,3 +125,45 @@ class TestUnmappedTargetFallback:
 
     def test_invalid_smiles_returns_none(self):
         assert target_similarity_score("not_a_real_smiles", "EGFR") is None
+
+
+class TestBatchedScoringMatchesPerCompound:
+    """2026-08-11: api/routes/pharma.py's virtual_screening() called
+    target_similarity_score() in a plain Python loop over every compound in
+    the request (up to 1_000_000 by ScreenRequest's own max_length) --
+    profiled live: ~45s projected for a 100_000-compound targeted screen,
+    synchronously blocking the whole gunicorn worker. target_similarity_scores_batch()
+    computes the same per-compound Tanimoto-vs-150-references result via one
+    BLAS matmul instead of N small numpy calls. These tests pin exact
+    equivalence with the function it replaces, on a mixed real/invalid/
+    missing/unmapped-target batch -- not just the happy path."""
+
+    _MIXED_BATCH = (
+        list(EGFR_INHIBITORS_LEAK_FREE.values())
+        + list(UNRELATED_DRUGS.values())
+        + [None, "", "not_a_real_smiles"]
+    )
+
+    def test_batch_matches_per_compound_egfr(self):
+        expected = [target_similarity_score(s, "EGFR") for s in self._MIXED_BATCH]
+        actual = target_similarity_scores_batch(self._MIXED_BATCH, "EGFR")
+        assert len(actual) == len(self._MIXED_BATCH)
+        for e, a in zip(expected, actual):
+            if e is None:
+                assert a is None
+            else:
+                assert a is not None
+                assert a["similarity"] == e["similarity"]
+                assert a["target_key"] == e["target_key"]
+                assert a["chembl_target_id"] == e["chembl_target_id"]
+
+    def test_batch_unmapped_target_all_none(self):
+        actual = target_similarity_scores_batch(self._MIXED_BATCH, "some_made_up_target_xyz")
+        assert actual == [None] * len(self._MIXED_BATCH)
+
+    def test_batch_empty_list(self):
+        assert target_similarity_scores_batch([], "EGFR") == []
+
+    def test_batch_all_invalid_returns_all_none(self):
+        actual = target_similarity_scores_batch([None, "", "not_a_real_smiles"], "EGFR")
+        assert actual == [None, None, None]
