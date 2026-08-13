@@ -23,11 +23,43 @@ from typing import List, Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 
+from api.utils.org_manager import resolve_account_id
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _MAX_SDF_BYTES = 50 * 1024 * 1024  # 50 MB
 _MAX_MOLECULES = 100_000
+
+
+async def _gate_free_tier(request: Request, endpoint: str) -> None:
+    """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
+    were hard-401ing for every unlicensed user) — without this, the SDF
+    endpoints would become unlimited-free. Licensed callers (X-License-Key)
+    are unaffected. Mirrors
+    api/routes/_engine_shared.py::_check_domain_license_or_credit."""
+    if getattr(request.state, "license", None) is not None:
+        return
+    try:
+        uid = await resolve_account_id(request)
+    except HTTPException:
+        uid = None
+    if uid is None:
+        raise HTTPException(
+            status_code=401,
+            detail="License validation required, or sign in for the free credit tier.",
+        )
+    from api.utils.credit_manager import deduct_credit
+
+    ok, _balance = await deduct_credit(uid, endpoint=endpoint)
+    if not ok:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "Free tier credit balance is 0. "
+                "Add a license key, or top up credits at /billing/credits."
+            ),
+        )
 
 # ─────────────────────────────────────────────────────────────────────────────
 # SDF Parse / Build helpers
@@ -132,6 +164,11 @@ def build_sdf_output(molecules: List[dict], scores: List[dict]) -> str:
         admet = score.get("admet_risk", "")
         if admet:
             buf.write(f"> <AQOE_ADMET_Risk>\n{admet}\n\n")
+        # Only meaningful for /pharma/screen/sdf — a molecule that never cleared
+        # binding_threshold_kcal has an all-zero score row above with nothing
+        # else distinguishing it from a real (if weak) hit. Defaults True for
+        # /pharma/admet/sdf, which scores every molecule unconditionally.
+        buf.write(f"> <AQOE_Is_Hit>\n{score.get('is_hit', True)}\n\n")
         buf.write("$$$$\n")
 
     return buf.getvalue()
@@ -154,7 +191,8 @@ def build_csv_output(molecules: List[dict], scores: List[dict]) -> str:
     fieldnames = (
         ["name", "smiles"]
         + all_prop_keys
-        + ["aqoe_probability", "aqoe_ic50_nm", "aqoe_qed", "aqoe_engine", "aqoe_admet_risk"]
+        + ["aqoe_probability", "aqoe_ic50_nm", "aqoe_qed", "aqoe_engine",
+           "aqoe_admet_risk", "aqoe_is_hit"]
     )
 
     buf = io.StringIO()
@@ -169,6 +207,7 @@ def build_csv_output(molecules: List[dict], scores: List[dict]) -> str:
         row["aqoe_qed"]         = f"{score.get('qed', 0.0):.4f}"
         row["aqoe_engine"]      = score.get("engine", "")
         row["aqoe_admet_risk"]  = score.get("admet_risk", "")
+        row["aqoe_is_hit"]      = score.get("is_hit", True)
         writer.writerow(row)
 
     return buf.getvalue()
@@ -208,11 +247,21 @@ async def _score_molecules(request: Request, molecules: List[dict],
     for mol in molecules:
         hit = hits_map.get(mol["smiles"], {})
         scores.append({
+            # NOTE: "probability" and "admet_risk" have no defined equivalent in
+            # the screening hit shape (api/routes/pharma.py's ScreenHit never has
+            # either key) — left at their long-standing defaults rather than
+            # inventing a mapping. is_hit below is the one addition: without it,
+            # a molecule that never cleared binding_threshold_kcal silently
+            # renders an all-zero row with no indication why.
             "probability": hit.get("probability", 0.0),
             "ic50_nm":     hit.get("ic50_nm", 0.0),
-            "qed":         hit.get("qed", 0.0),
+            # BUG FIX: hit dicts store this as "qed_score", not "qed" — the old
+            # `hit.get("qed", 0.0)` read a key that never exists on a real hit,
+            # so QED silently reported 0.0 for every molecule, hit or not.
+            "qed":         hit.get("qed_score", 0.0),
             "engine":      hit.get("engine", result.get("quantum_engine", "")),
             "admet_risk":  hit.get("admet_risk", ""),
+            "is_hit":      bool(hit),
         })
 
     return scores
@@ -267,6 +316,7 @@ async def screen_sdf(
     No SMILES conversion required — SMILES is extracted from SDF properties or
     computed via RDKit from the mol block.
     """
+    await _gate_free_tier(request, "/pharma/screen/sdf")
     t0 = time.perf_counter()
 
     raw = await file.read()
@@ -325,6 +375,7 @@ async def admet_sdf(
     output_format: str = Form("sdf", description="Output format: sdf | csv | json"),
 ):
     """Compute ADMET properties for all molecules in an SDF file."""
+    await _gate_free_tier(request, "/pharma/admet/sdf")
     t0 = time.perf_counter()
 
     raw = await file.read()

@@ -8,6 +8,7 @@ from api.routes.pharma_sdf import (
     parse_sdf_molecules,
     build_sdf_output,
     build_csv_output,
+    _score_molecules,
     _SMILES_KEYS,
     _MAX_SDF_BYTES,
     _MAX_MOLECULES,
@@ -259,6 +260,42 @@ def sdf_client():
         })
     finally:
         license_validator.enabled = original_enabled
+
+
+class TestScoreMolecules:
+    """_score_molecules() maps a real ScreenHit dict onto the SDF/CSV/JSON
+    score schema — regression coverage for a real bug (2026-08-08): it read
+    hit["qed"], a key that never exists on a ScreenHit (the real field is
+    qed_score), so QED silently reported 0.0 for every molecule, hit or not."""
+
+    @pytest.mark.asyncio
+    async def test_hit_maps_qed_score_correctly(self):
+        molecules = [{"name": "Aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+                      "properties": {}}]
+        fake_hit = {
+            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+            "ic50_nm": 42.0, "qed_score": 0.83,
+        }
+        fake_result = {"hits": [fake_hit], "quantum_engine": "rust_native"}
+        with patch("api.routes.pharma.screen_smiles", AsyncMock(return_value=fake_result)):
+            scores = await _score_molecules(MagicMock(), molecules, "EGFR", 10)
+        assert scores[0]["qed"] == 0.83
+        assert scores[0]["ic50_nm"] == 42.0
+        assert scores[0]["is_hit"] is True
+
+    @pytest.mark.asyncio
+    async def test_miss_reports_is_hit_false_not_silent_zero(self):
+        """A molecule that never cleared binding_threshold_kcal isn't in
+        result["hits"] at all -- is_hit=False is the only way to tell that
+        apart from a real (if weak) hit once every other field defaults to 0."""
+        molecules = [{"name": "Caffeine", "smiles": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+                      "properties": {}}]
+        fake_result = {"hits": [], "quantum_engine": "rust_native"}
+        with patch("api.routes.pharma.screen_smiles", AsyncMock(return_value=fake_result)):
+            scores = await _score_molecules(MagicMock(), molecules, "EGFR", 10)
+        assert scores[0]["is_hit"] is False
+        assert scores[0]["qed"] == 0.0
+        assert scores[0]["engine"] == "rust_native"  # falls back to result-level engine
 
 
 class TestScreenSdfEndpoint:
