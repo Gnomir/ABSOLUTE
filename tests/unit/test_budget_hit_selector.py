@@ -124,7 +124,18 @@ class TestPairwiseCosineMatrixVectorization:
 
     def test_n_10000_stays_well_under_the_old_5_minute_projection(self):
         """n=10_000 is BudgetSelectRequest.hits' actual max_length — the
-        realistic worst case a client is allowed to send today."""
+        realistic worst case a client is allowed to send today.
+
+        The 90s ceiling here is deliberately loose: it guards only against
+        a regression back to the pure-Python O(n^2) Q-matrix construction
+        this feature replaced (projected 5+ minutes at this n). It is NOT
+        a tight perf budget for the whole pipeline — the simulated-
+        annealing search after the matrix build is real, pre-existing,
+        CPU-bound work whose wall time varies a lot with host/container
+        CPU allocation (live-measured 2026-08-13: ~6.6s on the dev host,
+        ~31s inside the deployed Docker container, same code, same n).
+        See test_matrix_build_alone_is_fast below for the tight bound that
+        actually pins the vectorization fix itself."""
         random.seed(3)
         hits = [_hit(
             random.uniform(-12, -4), random.uniform(0.2, 0.9),
@@ -140,4 +151,25 @@ class TestPairwiseCosineMatrixVectorization:
 
         assert len(result.selected_indices) == 20
         assert result.is_feasible is True
-        assert elapsed < 20.0, f"regressed back toward O(n^2) Python: {elapsed:.1f}s"
+        assert elapsed < 90.0, f"regressed back toward O(n^2) Python: {elapsed:.1f}s"
+
+    def test_matrix_build_alone_is_fast(self):
+        """Isolates just the part this feature actually changed (Q-matrix
+        construction), separate from the pre-existing SA search loop's
+        much larger and more variable cost above. Tight bound is
+        appropriate here since _pairwise_cosine_matrix is a single BLAS
+        matmul with no search/iteration in it."""
+        random.seed(3)
+        hits = [_hit(
+            random.uniform(-12, -4), random.uniform(0.2, 0.9),
+            mw=random.uniform(200, 600), logp=random.uniform(0, 5),
+            hbd=random.randint(0, 5), hba=random.randint(0, 10), rotb=random.randint(0, 10),
+        ) for _ in range(10_000)]
+        standardized = _standardize([_extract_features(h) for h in hits])
+
+        t0 = time.perf_counter()
+        sim = _pairwise_cosine_matrix(standardized)
+        elapsed = time.perf_counter() - t0
+
+        assert sim.shape == (10_000, 10_000)
+        assert elapsed < 10.0, f"vectorized matrix build regressed: {elapsed:.1f}s"

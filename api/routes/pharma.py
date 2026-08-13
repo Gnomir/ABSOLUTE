@@ -1373,8 +1373,24 @@ async def select_budget(body: BudgetSelectRequest):
             detail=f"k_select={body.k_select} exceeds compounds_considered={len(body.hits)}",
         )
 
-    result = _select_budget_subset(
-        body.hits, k_select=body.k_select, diversity_weight=body.diversity_weight,
+    # Offloaded to a thread (2026-08-13): the simulated-annealing search
+    # inside select_budget_subset is a pure-Python, CPU-bound loop
+    # (n_restarts x sa_rounds) -- live-measured ~31s in the deployed
+    # container at hits' own documented max_length=10_000, even after the
+    # separate 2026-08-11 fix that vectorized the Q-matrix construction
+    # (that part alone is only ~1.5s; the SA search itself is the
+    # remaining cost). Called directly with `await` removed, this ran
+    # synchronously inside the asyncio event loop -- for the ~31s
+    # duration, it would have blocked every other in-flight request on
+    # the same gunicorn/uvicorn worker, not just this one. Same pattern
+    # already used for CPU-bound work in api/routes/security.py.
+    import asyncio
+    loop = asyncio.get_event_loop()
+    result = await loop.run_in_executor(
+        None,
+        lambda: _select_budget_subset(
+            body.hits, k_select=body.k_select, diversity_weight=body.diversity_weight,
+        ),
     )
     selected_ids = [str(body.hits[i].get("id", i)) for i in result.selected_indices]
 

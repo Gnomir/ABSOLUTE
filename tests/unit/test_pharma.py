@@ -665,6 +665,40 @@ class TestBudgetSelection:
         assert len(body["selected_ids"]) == 2
         assert "diverse" in body["selected_ids"]
 
+    def test_uses_run_in_executor(self, client, monkeypatch):
+        """2026-08-13: select_budget_subset's simulated-annealing search
+        is a pure-Python CPU-bound loop -- live-measured ~31s in the
+        deployed container at hits' own max_length=10_000. Previously
+        called directly inside the async handler with no `await` between
+        the call and its completion, which blocks the whole asyncio event
+        loop (and every other in-flight request on the same worker) for
+        the full duration. Fixed via loop.run_in_executor -- same pattern
+        already used for CPU-bound work in api/routes/security.py. This
+        pins the actual code path taken; a silent revert to a direct call
+        would still pass every purely functional test above."""
+        import asyncio.base_events
+        calls = []
+        real_run_in_executor = asyncio.base_events.BaseEventLoop.run_in_executor
+
+        async def spy_run_in_executor(self, executor, func, *args):
+            calls.append(executor)
+            return await real_run_in_executor(self, executor, func, *args)
+
+        # Concrete event loops (ProactorEventLoop/SelectorEventLoop) inherit
+        # run_in_executor from BaseEventLoop, not from the AbstractEventLoop
+        # stub -- patching the abstract base is a silent no-op (attribute
+        # resolution finds BaseEventLoop's real implementation first).
+        monkeypatch.setattr(asyncio.base_events.BaseEventLoop, "run_in_executor", spy_run_in_executor)
+
+        hits = [self._hit(f"h{i}", -6.0 - i * 0.4, 0.4 + i * 0.03,
+                          mw=200.0 + i * 20, logp=1.0 + i * 0.3) for i in range(10)]
+        r = client.post("/api/v1/pharma/screen/select-budget", json={
+            "hits": hits, "k_select": 4,
+        })
+        assert r.status_code == 200
+        assert len(calls) == 1, "select_budget must delegate its CPU-bound work through run_in_executor exactly once"
+        assert calls[0] is None  # default ThreadPoolExecutor
+
 
 class TestToxicityPredict:
     """POST /pharma/toxicity-predict (core/aqua_toxicity_predictor.py, 2026-08-01
