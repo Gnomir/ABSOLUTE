@@ -31,6 +31,28 @@ router = APIRouter()
 _MAX_SDF_BYTES = 50 * 1024 * 1024  # 50 MB
 _MAX_MOLECULES = 100_000
 
+# Same convention already used in core/budget_hit_selector.py and
+# core/pareto_hit_selector.py — kept consistent rather than inventing a
+# fourth risk scale.
+_RISK_ORDINAL = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
+
+
+def _worst_admet_risk(hit: dict) -> str:
+    """A real "admet_risk" composite from fields ScreenHit actually has
+    (herg_risk, cyp3a4_risk) — 2026-08-14, replacing a field that was
+    always "" because ScreenHit never had an "admet_risk" key to read in
+    the first place. Worst-of-two, not an average: a compound that is
+    safe on one axis but HIGH on the other is still a HIGH-risk compound
+    for triage purposes. "" (not "LOW") when neither field is present, so
+    a genuinely un-scored molecule is never mistaken for one confirmed
+    low-risk."""
+    levels = [hit.get("herg_risk"), hit.get("cyp3a4_risk")]
+    scored = [_RISK_ORDINAL[lv] for lv in levels if lv in _RISK_ORDINAL]
+    if not scored:
+        return ""
+    worst = max(scored)
+    return {0: "LOW", 1: "MEDIUM", 2: "HIGH"}[worst]
+
 
 async def _gate_free_tier(request: Request, endpoint: str) -> None:
     """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
@@ -247,12 +269,13 @@ async def _score_molecules(request: Request, molecules: List[dict],
     for mol in molecules:
         hit = hits_map.get(mol["smiles"], {})
         scores.append({
-            # NOTE: "probability" and "admet_risk" have no defined equivalent in
-            # the screening hit shape (api/routes/pharma.py's ScreenHit never has
-            # either key) — left at their long-standing defaults rather than
-            # inventing a mapping. is_hit below is the one addition: without it,
-            # a molecule that never cleared binding_threshold_kcal silently
-            # renders an all-zero row with no indication why.
+            # NOTE: "probability" has no defined equivalent in the screening hit
+            # shape (api/routes/pharma.py's ScreenHit never has this key, and
+            # nothing per-compound in that pipeline is a literal probability —
+            # the closest quantities, candidate_score/qed_score, are composite
+            # scores, not probabilities; mislabeling one as "probability" would
+            # be a worse bug than leaving this at its documented default) —
+            # left at its long-standing default rather than inventing a mapping.
             "probability": hit.get("probability", 0.0),
             "ic50_nm":     hit.get("ic50_nm", 0.0),
             # BUG FIX: hit dicts store this as "qed_score", not "qed" — the old
@@ -260,7 +283,11 @@ async def _score_molecules(request: Request, molecules: List[dict],
             # so QED silently reported 0.0 for every molecule, hit or not.
             "qed":         hit.get("qed_score", 0.0),
             "engine":      hit.get("engine", result.get("quantum_engine", "")),
-            "admet_risk":  hit.get("admet_risk", ""),
+            # BUG FIX (2026-08-14): same class as qed above — ScreenHit never
+            # had an "admet_risk" key either, so this was unconditionally "".
+            # _worst_admet_risk derives a real signal from herg_risk/cyp3a4_risk,
+            # both of which DO exist on every real hit.
+            "admet_risk":  _worst_admet_risk(hit) if hit else "",
             "is_hit":      bool(hit),
         })
 

@@ -298,6 +298,50 @@ class TestScoreMolecules:
         assert scores[0]["engine"] == "rust_native"  # falls back to result-level engine
 
 
+class TestWorstAdmetRisk:
+    """2026-08-14: same bug class as qed above — ScreenHit never had an
+    "admet_risk" key either, so it was unconditionally "". _worst_admet_risk
+    derives a real signal from herg_risk/cyp3a4_risk, which DO exist on
+    every real hit, instead of leaving the field permanently empty."""
+
+    def test_worst_of_two_wins_not_average(self):
+        from api.routes.pharma_sdf import _worst_admet_risk
+        assert _worst_admet_risk({"herg_risk": "LOW", "cyp3a4_risk": "HIGH"}) == "HIGH"
+        assert _worst_admet_risk({"herg_risk": "HIGH", "cyp3a4_risk": "LOW"}) == "HIGH"
+
+    def test_both_low_is_low(self):
+        from api.routes.pharma_sdf import _worst_admet_risk
+        assert _worst_admet_risk({"herg_risk": "LOW", "cyp3a4_risk": "LOW"}) == "LOW"
+
+    def test_missing_fields_returns_empty_not_low(self):
+        """A molecule with neither field scored must not look identical to
+        one confirmed LOW-risk -- "" (unscored) stays distinct from "LOW"."""
+        from api.routes.pharma_sdf import _worst_admet_risk
+        assert _worst_admet_risk({}) == ""
+
+    @pytest.mark.asyncio
+    async def test_score_molecules_wires_real_admet_risk(self):
+        molecules = [{"name": "Aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+                      "properties": {}}]
+        fake_hit = {
+            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+            "herg_risk": "HIGH", "cyp3a4_risk": "MEDIUM",
+        }
+        fake_result = {"hits": [fake_hit], "quantum_engine": "rust_native"}
+        with patch("api.routes.pharma.screen_smiles", AsyncMock(return_value=fake_result)):
+            scores = await _score_molecules(MagicMock(), molecules, "EGFR", 10)
+        assert scores[0]["admet_risk"] == "HIGH"
+
+    @pytest.mark.asyncio
+    async def test_score_molecules_miss_has_no_admet_risk(self):
+        molecules = [{"name": "Caffeine", "smiles": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+                      "properties": {}}]
+        fake_result = {"hits": [], "quantum_engine": "rust_native"}
+        with patch("api.routes.pharma.screen_smiles", AsyncMock(return_value=fake_result)):
+            scores = await _score_molecules(MagicMock(), molecules, "EGFR", 10)
+        assert scores[0]["admet_risk"] == ""
+
+
 class TestScreenSdfEndpoint:
     def test_screen_sdf_json_returns_200_not_typeerror(self, sdf_client):
         r = sdf_client.post(
