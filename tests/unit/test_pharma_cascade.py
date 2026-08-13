@@ -28,6 +28,19 @@ from fastapi import FastAPI
 from api.routes import pharma_cascade
 
 _app = FastAPI()
+
+
+@_app.middleware("http")
+async def _fake_license(request, call_next):
+    # 2026-08-08: cascade endpoints now gate on request.state.license
+    # (free/credit-tier fallback, api/routes/pharma_cascade.py::_gate_free_tier)
+    # — this bare-router test app has no license_checker middleware, so
+    # simulate an always-licensed caller to keep these tests focused on
+    # cascade math rather than auth plumbing.
+    request.state.license = {"tier": "unlimited"}
+    return await call_next(request)
+
+
 _app.include_router(pharma_cascade.router)
 _client = TestClient(_app, raise_server_exceptions=True)
 

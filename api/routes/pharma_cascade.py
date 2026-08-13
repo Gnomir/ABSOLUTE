@@ -35,10 +35,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
+from api.utils.org_manager import resolve_account_id
 from api.routes.pharma_discovery import (
     _lipinski_score,
     _veber_score,
@@ -353,8 +354,38 @@ def _cascade_pipeline(
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+async def _gate_free_tier(request: Request, endpoint: str) -> None:
+    """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
+    were hard-401ing for every unlicensed user) — without this, the cascade
+    endpoints would become unlimited-free. Licensed callers (X-License-Key)
+    are unaffected. Mirrors
+    api/routes/_engine_shared.py::_check_domain_license_or_credit."""
+    if getattr(request.state, "license", None) is not None:
+        return
+    try:
+        uid = await resolve_account_id(request)
+    except HTTPException:
+        uid = None
+    if uid is None:
+        raise HTTPException(
+            status_code=401,
+            detail="License validation required, or sign in for the free credit tier.",
+        )
+    from api.utils.credit_manager import deduct_credit
+
+    ok, _balance = await deduct_credit(uid, endpoint=endpoint)
+    if not ok:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "Free tier credit balance is 0. "
+                "Add a license key, or top up credits at /billing/credits."
+            ),
+        )
+
+
 @router.post("/pharma/cascade-screen", response_model=CascadeScreenResponse, status_code=200)
-def cascade_screen(body: CascadeScreenRequest):
+async def cascade_screen(body: CascadeScreenRequest, request: Request):
     """
     Multi-Stage Cascade Molecular Screening.
 
@@ -366,6 +397,7 @@ def cascade_screen(body: CascadeScreenRequest):
       Stage 2 ADMET    : ~50% → ~10%  (full ADMET + binding affinity)
       Stage 3 VQE      : ~10% → ~3%   (composite VQE + QED proxy)
     """
+    await _gate_free_tier(request, "/pharma/cascade-screen")
     t_total = time.perf_counter()
     cascade_id = f"CAS_{uuid.uuid4().hex[:8].upper()}"
 
@@ -462,11 +494,12 @@ def get_cascade_result(cascade_id: str):
 
 
 @router.post("/pharma/cascade-screen/benchmark")
-def cascade_benchmark():
+async def cascade_benchmark(request: Request):
     """
     Benchmark cascade throughput for standard library sizes.
     Uses default 3-stage config (lipinski → admet → vqe).
     """
+    await _gate_free_tier(request, "/pharma/cascade-screen/benchmark")
     results = []
     for n in [1_000, 10_000, 100_000]:
         t0 = time.perf_counter()
