@@ -71,6 +71,8 @@ from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.dili_herg_predictor import predict as _predict_dili_herg
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
 from core.target_reference_screening import target_similarity_scores_batch as _target_similarity_scores_batch
+from core.precognition_sampling import precognition_sample_size as _precognition_sample_size
+from core.precognition_sampling import phi_equidistant_indices as _phi_equidistant_indices
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from api.utils.eu_ai_act import assess_article9 as _assess_article9, issue_certificate as _issue_certificate
 from core.utils.grover_math import compute_grover_theta, compute_k_raw
@@ -1976,6 +1978,20 @@ def _descriptors_from_smiles(smiles: str) -> dict:
 # POST /pharma/admet  — ADMET Property Prediction
 # ─────────────────────────────────────────────────────────────────────────────
 
+# 2026-08-13: bounds ML ADMET (hERG/DILI + CNS-penetration RandomForest,
+# each needing an RDKit parse per compound -- not vectorizable the way the
+# rest of this module's NumPy scoring is) to a representative subset when
+# a real batch is too large to run ML on every compound in one request.
+# Live-measured in the deployed container: ~396ms/compound combined for
+# both model pairs. ADMETRequest.compounds' own max_length=100_000 would
+# otherwise project to ~11 HOURS for one request -- not slow, impossible.
+# _ML_ADMET_MAX_SAMPLE bounds worst-case ML wall time to roughly
+# _ML_ADMET_TIME_BUDGET_S regardless of how large the submitted batch is.
+_ML_ADMET_MS_PER_COMPOUND = 400.0
+_ML_ADMET_TIME_BUDGET_S = 30.0
+_ML_ADMET_MAX_SAMPLE = max(1, int(_ML_ADMET_TIME_BUDGET_S * 1000.0 / _ML_ADMET_MS_PER_COMPOUND))
+
+
 class ADMETRequest(BaseModel):
     compounds: List[Compound] = Field(..., min_length=1, max_length=100_000)
     certify: bool = Field(
@@ -2032,287 +2048,338 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
     amp = _dom(x, y)
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
-    results = []
-    for c in body.compounds:
-        mw = c.molecular_weight
-        logp = c.logp
-        hbd = c.hbd
-        hba = c.hba
-        rotb = c.rotatable_bonds
+    # phi-equidistributed ML sampling (2026-08-13, see the constants block
+    # above this endpoint's class definitions for the measured rationale).
+    # None means "no sampling" -- every compound with a smiles gets ML,
+    # exactly today's behavior, unchanged for the realistic common case
+    # (n <= _ML_ADMET_MAX_SAMPLE).
+    ml_indices = None
+    n_ml_sample_skipped = 0
+    if n > _ML_ADMET_MAX_SAMPLE:
+        ml_sample_size = min(_precognition_sample_size(n), _ML_ADMET_MAX_SAMPLE)
+        ml_indices = set(_phi_equidistant_indices(n, ml_sample_size))
+        n_ml_sample_skipped = n - len(ml_indices)
 
-        # ── Absorption ───────────────────────────────────────────────────────
-        # Caco-2 permeability score (Papp nm/s proxy)
-        # Reference: Artursson & Karlsson, BBRC 1991; FDA guidance 2017
-        caco2_score = amp * max(0.0,
-                                1.0 - abs(logp - 1.5) / 4.5
-                                - max(0, mw - 480) / 900.0
-                                - hbd * 0.08)
-        if caco2_score >= 0.65:
-            caco2_class = "HIGH"    # Papp > 50 nm/s
-        elif caco2_score >= 0.35:
-            caco2_class = "MEDIUM"  # 5-50 nm/s
-        else:
-            caco2_class = "LOW"    # < 5 nm/s
+    def _build_results():
+        results = []
+        for idx, c in enumerate(body.compounds):
+            _ml_eligible = ml_indices is None or idx in ml_indices
+            mw = c.molecular_weight
+            logp = c.logp
+            hbd = c.hbd
+            hba = c.hba
+            rotb = c.rotatable_bonds
 
-        # Oral bioavailability estimate (F%)
-        # Based on permeability + first-pass metabolism penalty
-        f_pct = round(min(95.0, caco2_score * 90.0 *
-                      (1.0 - max(0, logp - 3.5) * 0.1)), 1)
+            # ── Absorption ───────────────────────────────────────────────────────
+            # Caco-2 permeability score (Papp nm/s proxy)
+            # Reference: Artursson & Karlsson, BBRC 1991; FDA guidance 2017
+            caco2_score = amp * max(0.0,
+                                    1.0 - abs(logp - 1.5) / 4.5
+                                    - max(0, mw - 480) / 900.0
+                                    - hbd * 0.08)
+            if caco2_score >= 0.65:
+                caco2_class = "HIGH"    # Papp > 50 nm/s
+            elif caco2_score >= 0.35:
+                caco2_class = "MEDIUM"  # 5-50 nm/s
+            else:
+                caco2_class = "LOW"    # < 5 nm/s
 
-        # BCS Classification (FDA Biopharmaceutics Classification System)
-        # Reference: Amidon et al., Pharm.Res. 1995; FDA Guidance 2017
-        tpsa_approx = hbd * 20.0 + hba * 10.0
-        high_perm = caco2_class in ("HIGH", "MEDIUM")
-        high_sol = tpsa_approx >= 40 and logp <= 3.5    # aqueous solubility proxy
-        if high_perm and high_sol:
-            bcs_class = "I"     # high perm + high sol
-        elif high_perm:
-            bcs_class = "II"    # high perm + low sol
-        elif high_sol:
-            bcs_class = "III"   # low perm + high sol
-        else:
-            bcs_class = "IV"    # low perm + low sol
+            # Oral bioavailability estimate (F%)
+            # Based on permeability + first-pass metabolism penalty
+            f_pct = round(min(95.0, caco2_score * 90.0 *
+                          (1.0 - max(0, logp - 3.5) * 0.1)), 1)
 
-        # ── Distribution ─────────────────────────────────────────────────────
-        # BBB penetration (CNS+/CNS-)
-        # Reference: Pajouhesh & Lenz, NeuroRx 2005
-        # CNS+: MW < 450, logP 1-5, HBD ≤ 3, TPSA < 90 Å²
-        bbb_ok = (mw < 450 and 1.0 <= logp <= 5.0
-                  and hbd <= 3 and tpsa_approx < 90)
-        bbb_class = "CNS+" if bbb_ok else "CNS-"
-        bbb_source = "rule"
-        cns_ml = None
+            # BCS Classification (FDA Biopharmaceutics Classification System)
+            # Reference: Amidon et al., Pharm.Res. 1995; FDA Guidance 2017
+            tpsa_approx = hbd * 20.0 + hba * 10.0
+            high_perm = caco2_class in ("HIGH", "MEDIUM")
+            high_sol = tpsa_approx >= 40 and logp <= 3.5    # aqueous solubility proxy
+            if high_perm and high_sol:
+                bcs_class = "I"     # high perm + high sol
+            elif high_perm:
+                bcs_class = "II"    # high perm + low sol
+            elif high_sol:
+                bcs_class = "III"   # low perm + high sol
+            else:
+                bcs_class = "IV"    # low perm + low sol
 
-        # 2026-08-09: replaces the passive-diffusion-only rule above with a
-        # real, leak-audited ML model (docs/reports/PHARMA_REAL_WORLD_
-        # VALIDATION_2026-08-03.md §10-18) whenever a SMILES is available —
-        # the rule above is provably blind to active transport (confirmed
-        # false negative: caffeine, §7 of that report) and the ML composite
-        # (BBB permeability x P-gp efflux discount) fixes exactly that class
-        # of error on 2 independent leak-free real compounds (Gefitinib,
-        # Indinavir — §16.4/§18.3). Falls back to the rule above when no
-        # SMILES is given or the model artifacts aren't present (dev
-        # checkouts that haven't run scripts/train_cns_penetration_models.py).
-        if c.smiles:
-            cns_ml = _predict_cns_penetration(c.smiles)
-            if cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
-                bbb_class = cns_ml["bbb_class"]
-                bbb_source = "ml"
+            # ── Distribution ─────────────────────────────────────────────────────
+            # BBB penetration (CNS+/CNS-)
+            # Reference: Pajouhesh & Lenz, NeuroRx 2005
+            # CNS+: MW < 450, logP 1-5, HBD ≤ 3, TPSA < 90 Å²
+            bbb_ok = (mw < 450 and 1.0 <= logp <= 5.0
+                      and hbd <= 3 and tpsa_approx < 90)
+            bbb_class = "CNS+" if bbb_ok else "CNS-"
+            bbb_source = "rule"
+            cns_ml = None
 
-        # Synthetic Accessibility Score (Ertl & Schuffenhauer 2009, RDKit
-        # SA_Score contrib) — standard medchem hit-triage metric, 1=easy to
-        # synthesize, 10=very difficult. None when no smiles / RDKit
-        # unavailable — never blocks the rest of the ADMET panel.
-        sa_score = _calculate_sa_score(c.smiles) if c.smiles else None
+            # 2026-08-09: replaces the passive-diffusion-only rule above with a
+            # real, leak-audited ML model (docs/reports/PHARMA_REAL_WORLD_
+            # VALIDATION_2026-08-03.md §10-18) whenever a SMILES is available —
+            # the rule above is provably blind to active transport (confirmed
+            # false negative: caffeine, §7 of that report) and the ML composite
+            # (BBB permeability x P-gp efflux discount) fixes exactly that class
+            # of error on 2 independent leak-free real compounds (Gefitinib,
+            # Indinavir — §16.4/§18.3). Falls back to the rule above when no
+            # SMILES is given or the model artifacts aren't present (dev
+            # checkouts that haven't run scripts/train_cns_penetration_models.py).
+            # _ml_eligible: see _ML_ADMET_MAX_SAMPLE above -- for very large
+            # batches, only a phi-equidistributed representative subset gets
+            # ML; the rest use this same rule fallback (never a hard failure).
+            if c.smiles and _ml_eligible:
+                cns_ml = _predict_cns_penetration(c.smiles)
+                if cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
+                    bbb_class = cns_ml["bbb_class"]
+                    bbb_source = "ml"
 
-        # Plasma protein binding (PPB%)
-        # Warfarin-like: high logP + MW → high PPB
-        ppb_pct = round(min(99.9, 40.0 + logp * 10.0 + mw * 0.05), 1)
+            # Synthetic Accessibility Score (Ertl & Schuffenhauer 2009, RDKit
+            # SA_Score contrib) — standard medchem hit-triage metric, 1=easy to
+            # synthesize, 10=very difficult. None when no smiles / RDKit
+            # unavailable — never blocks the rest of the ADMET panel.
+            sa_score = _calculate_sa_score(c.smiles) if c.smiles else None
 
-        # Volume of distribution (Vd, L/kg)
-        # Reference: Lombardo et al., J.Med.Chem. 2002
-        vd = round(max(0.1, 0.4 + logp * 0.5 - hbd * 0.2 + (mw / 1000.0)), 2)
+            # Plasma protein binding (PPB%)
+            # Warfarin-like: high logP + MW → high PPB
+            ppb_pct = round(min(99.9, 40.0 + logp * 10.0 + mw * 0.05), 1)
 
-        # ── Metabolism ───────────────────────────────────────────────────────
-        cyp3a4_risk = _cyp3a4_risk_level(mw, logp)
+            # Volume of distribution (Vd, L/kg)
+            # Reference: Lombardo et al., J.Med.Chem. 2002
+            vd = round(max(0.1, 0.4 + logp * 0.5 - hbd * 0.2 + (mw / 1000.0)), 2)
 
-        # Metabolic stability (intrinsic clearance proxy)
-        if cyp3a4_risk == "HIGH" and logp > 3.0:
-            meta_stab = "LOW"
-        elif cyp3a4_risk == "MEDIUM":
-            meta_stab = "MEDIUM"
-        else:
-            meta_stab = "HIGH"
+            # ── Metabolism ───────────────────────────────────────────────────────
+            cyp3a4_risk = _cyp3a4_risk_level(mw, logp)
 
-        # Half-life estimate (hours) — one-compartment PK relation:
-        # t½ = 0.693 × Vd / CL (standard first-order elimination equation).
-        # Vd computed above (Lombardo et al. 2002); CL (L/h/kg) approximated
-        # continuously from lipophilicity + CYP3A4 engagement.
-        #
-        # 2026-08-03 fix (found via real-compound validation, see
-        # docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md): the
-        # previous formula was `t_half_h = base + amp * scale` per
-        # meta_stab bucket. `amp` (from _amplitude(qubits)) provably
-        # saturates to ~1.0 for any qubit count realistic for this
-        # endpoint (confirmed empirically: qubits=16..1000 all give
-        # amp>0.9999) — so within a bucket, amp contributed ZERO real
-        # per-molecule signal; every compound in "HIGH" always got
-        # exactly 24.0h regardless of how different the molecules were.
-        # This replacement is a genuinely continuous function of each
-        # compound's own descriptors — still a physicochemical-only
-        # heuristic (not calibrated against real measured half-lives),
-        # so it should NOT be read as more accurate than it is; it fixes
-        # the "identical output for different molecules" bug specifically.
-        clearance_l_h_kg = max(0.01, 0.05 + logp * 0.06 + (
-            0.35 if cyp3a4_risk == "HIGH" else
-            0.15 if cyp3a4_risk == "MEDIUM" else 0.03
-        ))
-        t_half_h = round(min(96.0, max(0.25, 0.693 * vd / clearance_l_h_kg)), 1)
+            # Metabolic stability (intrinsic clearance proxy)
+            if cyp3a4_risk == "HIGH" and logp > 3.0:
+                meta_stab = "LOW"
+            elif cyp3a4_risk == "MEDIUM":
+                meta_stab = "MEDIUM"
+            else:
+                meta_stab = "HIGH"
 
-        # ── Excretion ────────────────────────────────────────────────────────
-        # Renal clearance: small, polar compounds → renal; lipophilic → hepatic
-        if logp <= 2.0 and mw <= 350:
-            excretion_route = "RENAL"
-        elif logp >= 3.5 or mw >= 450:
-            excretion_route = "HEPATIC"
-        else:
-            excretion_route = "MIXED"
+            # Half-life estimate (hours) — one-compartment PK relation:
+            # t½ = 0.693 × Vd / CL (standard first-order elimination equation).
+            # Vd computed above (Lombardo et al. 2002); CL (L/h/kg) approximated
+            # continuously from lipophilicity + CYP3A4 engagement.
+            #
+            # 2026-08-03 fix (found via real-compound validation, see
+            # docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md): the
+            # previous formula was `t_half_h = base + amp * scale` per
+            # meta_stab bucket. `amp` (from _amplitude(qubits)) provably
+            # saturates to ~1.0 for any qubit count realistic for this
+            # endpoint (confirmed empirically: qubits=16..1000 all give
+            # amp>0.9999) — so within a bucket, amp contributed ZERO real
+            # per-molecule signal; every compound in "HIGH" always got
+            # exactly 24.0h regardless of how different the molecules were.
+            # This replacement is a genuinely continuous function of each
+            # compound's own descriptors — still a physicochemical-only
+            # heuristic (not calibrated against real measured half-lives),
+            # so it should NOT be read as more accurate than it is; it fixes
+            # the "identical output for different molecules" bug specifically.
+            clearance_l_h_kg = max(0.01, 0.05 + logp * 0.06 + (
+                0.35 if cyp3a4_risk == "HIGH" else
+                0.15 if cyp3a4_risk == "MEDIUM" else 0.03
+            ))
+            t_half_h = round(min(96.0, max(0.25, 0.693 * vd / clearance_l_h_kg)), 1)
 
-        # ── Toxicity ─────────────────────────────────────────────────────────
-        herg_risk = _herg_risk_level(mw, logp, hbd)
-        herg_source = "rule"
-        p_herg_blocker = None
-        p_herg_blocker_uncertainty = None
+            # ── Excretion ────────────────────────────────────────────────────────
+            # Renal clearance: small, polar compounds → renal; lipophilic → hepatic
+            if logp <= 2.0 and mw <= 350:
+                excretion_route = "RENAL"
+            elif logp >= 3.5 or mw >= 450:
+                excretion_route = "HEPATIC"
+            else:
+                excretion_route = "MIXED"
 
-        # AMES mutagenicity risk (structural alert proxy)
-        # Planar aromatic systems + electrophilic groups → AMES+
-        ames_score = max(0.0, logp * 0.07 + rotb * 0.025 - hbd * 0.04)
-        if ames_score >= 0.45:
-            ames_risk = "HIGH"
-        elif ames_score >= 0.25:
-            ames_risk = "MEDIUM"
-        else:
-            ames_risk = "LOW"
+            # ── Toxicity ─────────────────────────────────────────────────────────
+            herg_risk = _herg_risk_level(mw, logp, hbd)
+            herg_source = "rule"
+            p_herg_blocker = None
+            p_herg_blocker_uncertainty = None
 
-        # Hepatotoxicity risk (DILI — Drug-Induced Liver Injury)
-        # Reference: Mulliner et al., Chem.Res.Toxicol. 2016
-        # High MW + logP + CYP3A4 interaction → elevated DILI risk
-        hep_score = (logp / 5.0) + (mw / 800.0) + \
-            (1.0 if cyp3a4_risk == "HIGH" else 0.3)
-        if hep_score >= 1.6:
-            hepato_risk = "HIGH"
-        elif hep_score >= 0.9:
-            hepato_risk = "MEDIUM"
-        else:
-            hepato_risk = "LOW"
-        hepato_source = "rule"
-        p_dili = None
-        p_dili_uncertainty = None
+            # AMES mutagenicity risk (structural alert proxy)
+            # Planar aromatic systems + electrophilic groups → AMES+
+            ames_score = max(0.0, logp * 0.07 + rotb * 0.025 - hbd * 0.04)
+            if ames_score >= 0.45:
+                ames_risk = "HIGH"
+            elif ames_score >= 0.25:
+                ames_risk = "MEDIUM"
+            else:
+                ames_risk = "LOW"
 
-        # 2026-08-10: replaces both rule-based scores above with real,
-        # ChEMBL/DILIrank-trained RandomForest models whenever a SMILES is
-        # available. Literature names hERG cardiotoxicity and DILI
-        # hepatotoxicity as the two leading, specifically-identified
-        # causes of clinical-phase and post-market drug failure — see
-        # docs/reports/PHARMA_COMPETITIVE_ANALYSIS_2026-08-10.md. Falls back
-        # to the rule above when no SMILES is given or the model artifacts
-        # aren't present (dev checkouts that haven't run
-        # scripts/train_dili_herg_models.py). DILI's held-out accuracy
-        # (0.68) is honestly weaker than hERG's (0.79) — DILI mechanisms
-        # are heterogeneous and this is disclosed in methodology_notes,
-        # not smoothed over.
-        dili_herg_ml = None
-        if c.smiles:
-            dili_herg_ml = _predict_dili_herg(c.smiles)
-            if dili_herg_ml["model_available"]:
-                if dili_herg_ml["herg_risk_ml"] is not None:
-                    herg_risk = dili_herg_ml["herg_risk_ml"]
-                    herg_source = "ml"
-                    p_herg_blocker = dili_herg_ml["p_herg_blocker"]
-                    p_herg_blocker_uncertainty = dili_herg_ml.get("p_herg_blocker_std")
-                if dili_herg_ml["hepatotoxicity_risk_ml"] is not None:
-                    hepato_risk = dili_herg_ml["hepatotoxicity_risk_ml"]
-                    hepato_source = "ml"
-                    p_dili = dili_herg_ml["p_dili"]
-                    p_dili_uncertainty = dili_herg_ml.get("p_dili_std")
+            # Hepatotoxicity risk (DILI — Drug-Induced Liver Injury)
+            # Reference: Mulliner et al., Chem.Res.Toxicol. 2016
+            # High MW + logP + CYP3A4 interaction → elevated DILI risk
+            hep_score = (logp / 5.0) + (mw / 800.0) + \
+                (1.0 if cyp3a4_risk == "HIGH" else 0.3)
+            if hep_score >= 1.6:
+                hepato_risk = "HIGH"
+            elif hep_score >= 0.9:
+                hepato_risk = "MEDIUM"
+            else:
+                hepato_risk = "LOW"
+            hepato_source = "rule"
+            p_dili = None
+            p_dili_uncertainty = None
 
-        # ── Overall + Verdict ────────────────────────────────────────────────
-        overall = round((
-            (0.8 if caco2_class == "HIGH" else 0.5 if caco2_class == "MEDIUM" else 0.2)
-            * (0.9 if herg_risk == "LOW" else 0.65 if herg_risk == "MEDIUM" else 0.3)
-            * (1.0 if ames_risk == "LOW" else 0.75 if ames_risk == "MEDIUM" else 0.4)
-            * (0.9 if hepato_risk == "LOW" else 0.65 if hepato_risk == "MEDIUM" else 0.3)
-            * amp
-        ), 4)
+            # 2026-08-10: replaces both rule-based scores above with real,
+            # ChEMBL/DILIrank-trained RandomForest models whenever a SMILES is
+            # available. Literature names hERG cardiotoxicity and DILI
+            # hepatotoxicity as the two leading, specifically-identified
+            # causes of clinical-phase and post-market drug failure — see
+            # docs/reports/PHARMA_COMPETITIVE_ANALYSIS_2026-08-10.md. Falls back
+            # to the rule above when no SMILES is given or the model artifacts
+            # aren't present (dev checkouts that haven't run
+            # scripts/train_dili_herg_models.py). DILI's held-out accuracy
+            # (0.68) is honestly weaker than hERG's (0.79) — DILI mechanisms
+            # are heterogeneous and this is disclosed in methodology_notes,
+            # not smoothed over.
+            dili_herg_ml = None
+            if c.smiles and _ml_eligible:
+                dili_herg_ml = _predict_dili_herg(c.smiles)
+                if dili_herg_ml["model_available"]:
+                    if dili_herg_ml["herg_risk_ml"] is not None:
+                        herg_risk = dili_herg_ml["herg_risk_ml"]
+                        herg_source = "ml"
+                        p_herg_blocker = dili_herg_ml["p_herg_blocker"]
+                        p_herg_blocker_uncertainty = dili_herg_ml.get("p_herg_blocker_std")
+                    if dili_herg_ml["hepatotoxicity_risk_ml"] is not None:
+                        hepato_risk = dili_herg_ml["hepatotoxicity_risk_ml"]
+                        hepato_source = "ml"
+                        p_dili = dili_herg_ml["p_dili"]
+                        p_dili_uncertainty = dili_herg_ml.get("p_dili_std")
 
-        verdict = ("PROMISING" if overall > 0.55 else
-                   "BORDERLINE" if overall > 0.30 else "POOR")
+            # ── Overall + Verdict ────────────────────────────────────────────────
+            overall = round((
+                (0.8 if caco2_class == "HIGH" else 0.5 if caco2_class == "MEDIUM" else 0.2)
+                * (0.9 if herg_risk == "LOW" else 0.65 if herg_risk == "MEDIUM" else 0.3)
+                * (1.0 if ames_risk == "LOW" else 0.75 if ames_risk == "MEDIUM" else 0.4)
+                * (0.9 if hepato_risk == "LOW" else 0.65 if hepato_risk == "MEDIUM" else 0.3)
+                * amp
+            ), 4)
 
-        # ── Actionable suggestions ───────────────────────────────────────────
-        suggestions = []
-        if herg_risk == "HIGH":
-            suggestions.append(
-                f"Reduce logP from {logp:.1f} to <3.5 — remove halogen/aromatic "
-                f"substituents to lower hERG cardiotoxicity risk")
-        if cyp3a4_risk == "HIGH":
-            suggestions.append(
-                f"MW={mw:.0f} + logP={logp:.1f} → CYP3A4 inhibitor risk; "
-                f"consider replacing with lower-logP bioisostere or adding polar groups")
-        if caco2_class == "LOW":
-            if tpsa_approx > 140:
+            verdict = ("PROMISING" if overall > 0.55 else
+                       "BORDERLINE" if overall > 0.30 else "POOR")
+
+            # ── Actionable suggestions ───────────────────────────────────────────
+            suggestions = []
+            if herg_risk == "HIGH":
                 suggestions.append(
-                    f"TPSA≈{tpsa_approx:.0f} Å² (>140) → poor permeability; "
-                    f"cap HBD+HBA or use prodrug strategy")
-            elif mw > 500 and not body.beyond_ro5_mode:
+                    f"Reduce logP from {logp:.1f} to <3.5 — remove halogen/aromatic "
+                    f"substituents to lower hERG cardiotoxicity risk")
+            if cyp3a4_risk == "HIGH":
                 suggestions.append(
-                    f"MW={mw:.0f} Da exceeds Lipinski limit — fragment the molecule "
-                    f"or use BCS II formulation (e.g., amorphous solid dispersion)")
-            elif mw > 1000 and body.beyond_ro5_mode:
+                    f"MW={mw:.0f} + logP={logp:.1f} → CYP3A4 inhibitor risk; "
+                    f"consider replacing with lower-logP bioisostere or adding polar groups")
+            if caco2_class == "LOW":
+                if tpsa_approx > 140:
+                    suggestions.append(
+                        f"TPSA≈{tpsa_approx:.0f} Å² (>140) → poor permeability; "
+                        f"cap HBD+HBA or use prodrug strategy")
+                elif mw > 500 and not body.beyond_ro5_mode:
+                    suggestions.append(
+                        f"MW={mw:.0f} Da exceeds Lipinski limit — fragment the molecule "
+                        f"or use BCS II formulation (e.g., amorphous solid dispersion)")
+                elif mw > 1000 and body.beyond_ro5_mode:
+                    suggestions.append(
+                        f"MW={mw:.0f} Da exceeds even beyond-Ro5 bounds (Doak et al. "
+                        f"2016, MW<=1000) — poor permeability is expected regardless "
+                        f"of modality; consider a prodrug strategy or alternate "
+                        f"administration route")
+            if hepato_risk == "HIGH":
                 suggestions.append(
-                    f"MW={mw:.0f} Da exceeds even beyond-Ro5 bounds (Doak et al. "
-                    f"2016, MW<=1000) — poor permeability is expected regardless "
-                    f"of modality; consider a prodrug strategy or alternate "
-                    f"administration route")
-        if hepato_risk == "HIGH":
-            suggestions.append(
-                f"High DILI risk (logP={logp:.1f}, MW={mw:.0f}, CYP3A4={cyp3a4_risk}) "
-                f"— add solubilising group or reduce aromatic density")
-        if not suggestions:
-            suggestions.append(
-                "Profile within acceptable ADMET range — proceed to in vitro confirmation")
+                    f"High DILI risk (logP={logp:.1f}, MW={mw:.0f}, CYP3A4={cyp3a4_risk}) "
+                    f"— add solubilising group or reduce aromatic density")
+            if not suggestions:
+                suggestions.append(
+                    "Profile within acceptable ADMET range — proceed to in vitro confirmation")
 
-        results.append({
-            "id": c.id,
-            # Absorption
-            "caco2_class":                 caco2_class,
-            "estimated_bioavailability_pct": f_pct,
-            "bcs_class":                   bcs_class,
-            # Distribution
-            "bbb_class":                   bbb_class,
-            "bbb_class_source":            bbb_source,  # "ml" | "rule" — see methodology_notes
-            "p_bbb_plus":                  cns_ml["p_bbb_plus"] if cns_ml else None,
-            # Real RandomForest ensemble disagreement (std-dev across trees'
-            # individual votes), not the amp-derived decorative confidence
-            # used elsewhere in this API — see core/*_predictor.py's
-            # _rf_disagreement_std(). None when bbb_class_source == "rule".
-            "p_bbb_plus_uncertainty":      cns_ml.get("p_bbb_plus_std") if cns_ml else None,
-            "p_pgp_substrate":             cns_ml["p_pgp_substrate"] if cns_ml else None,
-            "p_pgp_substrate_uncertainty": cns_ml.get("p_pgp_substrate_std") if cns_ml else None,
-            "plasma_protein_binding_pct":  ppb_pct,
-            "vd_l_kg":                     vd,
-            # Metabolism
-            "cyp3a4_risk":                 cyp3a4_risk,
-            "metabolic_stability":         meta_stab,
-            "estimated_half_life_h":       t_half_h,
-            # Excretion
-            "excretion_route":             excretion_route,
-            # Toxicity
-            "herg_risk":                   herg_risk,
-            "herg_risk_source":            herg_source,  # "ml" | "rule"
-            "p_herg_blocker":              p_herg_blocker,
-            "p_herg_blocker_uncertainty":  p_herg_blocker_uncertainty,  # RF tree-vote std, None for "rule"
-            "ames_mutagenicity_risk":      ames_risk,
-            "hepatotoxicity_risk":         hepato_risk,
-            "hepatotoxicity_risk_source":  hepato_source,  # "ml" | "rule"
-            "p_dili":                      p_dili,
-            "p_dili_uncertainty":          p_dili_uncertainty,  # RF tree-vote std, None for "rule"
-            # Overall
-            "overall_drug_likeness":       overall,
-            "sa_score":                    sa_score,  # 1 (easy) - 10 (hard) synthetic accessibility, None if no smiles
-            "verdict":                     verdict,
-            "improvement_suggestions":     suggestions,
-        })
+            results.append({
+                "id": c.id,
+                # Absorption
+                "caco2_class":                 caco2_class,
+                "estimated_bioavailability_pct": f_pct,
+                "bcs_class":                   bcs_class,
+                # Distribution
+                "bbb_class":                   bbb_class,
+                "bbb_class_source":            bbb_source,  # "ml" | "rule" — see methodology_notes
+                "p_bbb_plus":                  cns_ml["p_bbb_plus"] if cns_ml else None,
+                # Real RandomForest ensemble disagreement (std-dev across trees'
+                # individual votes), not the amp-derived decorative confidence
+                # used elsewhere in this API — see core/*_predictor.py's
+                # _rf_disagreement_std(). None when bbb_class_source == "rule".
+                "p_bbb_plus_uncertainty":      cns_ml.get("p_bbb_plus_std") if cns_ml else None,
+                "p_pgp_substrate":             cns_ml["p_pgp_substrate"] if cns_ml else None,
+                "p_pgp_substrate_uncertainty": cns_ml.get("p_pgp_substrate_std") if cns_ml else None,
+                "plasma_protein_binding_pct":  ppb_pct,
+                "vd_l_kg":                     vd,
+                # Metabolism
+                "cyp3a4_risk":                 cyp3a4_risk,
+                "metabolic_stability":         meta_stab,
+                "estimated_half_life_h":       t_half_h,
+                # Excretion
+                "excretion_route":             excretion_route,
+                # Toxicity
+                "herg_risk":                   herg_risk,
+                "herg_risk_source":            herg_source,  # "ml" | "rule"
+                "p_herg_blocker":              p_herg_blocker,
+                "p_herg_blocker_uncertainty":  p_herg_blocker_uncertainty,  # RF tree-vote std, None for "rule"
+                "ames_mutagenicity_risk":      ames_risk,
+                "hepatotoxicity_risk":         hepato_risk,
+                "hepatotoxicity_risk_source":  hepato_source,  # "ml" | "rule"
+                "p_dili":                      p_dili,
+                "p_dili_uncertainty":          p_dili_uncertainty,  # RF tree-vote std, None for "rule"
+                # Overall
+                "overall_drug_likeness":       overall,
+                "sa_score":                    sa_score,  # 1 (easy) - 10 (hard) synthetic accessibility, None if no smiles
+                "verdict":                     verdict,
+                "improvement_suggestions":     suggestions,
+            })
 
-    results.sort(key=lambda r: r["overall_drug_likeness"], reverse=True)
+        results.sort(key=lambda r: r["overall_drug_likeness"], reverse=True)
+        return results
+
+    # Offloaded to a thread (2026-08-13): even bounded by _ML_ADMET_MAX_SAMPLE,
+    # the ML-eligible subset alone can take up to ~_ML_ADMET_TIME_BUDGET_S of
+    # CPU-bound, pure-Python + RDKit work. Called directly inside this async
+    # handler with no await between the call and completion, that would block
+    # the whole asyncio event loop -- every other in-flight request on the
+    # same worker -- for the full duration, not just this caller. Same
+    # pattern already used for select_budget (this file) and
+    # api/routes/security.py.
+    import asyncio
+    loop = asyncio.get_event_loop()
+    results = await loop.run_in_executor(None, _build_results)
+
     n_ml = sum(1 for r in results if r["bbb_class_source"] == "ml")
     n_herg_ml = sum(1 for r in results if r["herg_risk_source"] == "ml")
     logger.info(f"ADMET: n={n}, engine={eng}, bbb_ml={n_ml}/{n}, herg_dili_ml={n_herg_ml}/{n}, "
                 f"promising={sum(1 for r in results if r['verdict']=='PROMISING')}")
 
+    sampling_notes = []
+    if ml_indices is not None:
+        sampling_notes.append(
+            f"Batch size ({n}) exceeds the point at which running ML ADMET "
+            f"(hERG/DILI + CNS-penetration RandomForest, each requiring an "
+            f"RDKit parse per compound) on every compound would take longer "
+            f"than {_ML_ADMET_TIME_BUDGET_S:.0f}s. ML was applied to a "
+            f"phi-equidistributed representative sample of {len(ml_indices)} "
+            f"of {n} compounds (core/precognition_sampling.py) rather than "
+            f"truncating to the first N -- this avoids systematically missing "
+            f"structural classes clustered later in the submitted order (e.g. "
+            f"a vendor library grouped by synthesis campaign or scaffold "
+            f"family). The remaining {n_ml_sample_skipped} compounds use the "
+            f"same rule-based fallback described below (bbb_class_source/"
+            f"herg_risk_source/hepatotoxicity_risk_source=\"rule\") -- check "
+            f"each compound's *_source field before trusting a given result "
+            f"as ML-derived.")
+
     bbb_notes = []
     if n_ml < n:
         bbb_notes.append(
-            "bbb_class for compounds WITHOUT a smiles field reflects passive "
+            "bbb_class for compounds WITHOUT a smiles field, OR excluded by "
+            "ML sampling on a large batch (see sampling note above if "
+            "present), reflects passive "
             "transcellular diffusion criteria only (Pajouhesh & Lenz, NeuroRx "
             "2005: MW<450, 1<=logP<=5, HBD<=3, TPSA<90) and cannot represent "
             "active-transport-mediated CNS penetration. Known false negative: "
@@ -2337,7 +2404,9 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
     herg_dili_notes = []
     if n_herg_ml < n:
         herg_dili_notes.append(
-            "herg_risk/hepatotoxicity_risk for compounds WITHOUT a smiles field "
+            "herg_risk/hepatotoxicity_risk for compounds WITHOUT a smiles "
+            "field, OR excluded by ML sampling on a large batch (see "
+            "sampling note above if present), "
             "reflect physicochemical-descriptor heuristics only (logP/MW-based "
             "rules, Redfern et al. 2003 / Mulliner et al. 2016). Submit smiles "
             "to get ML-based predictions instead (see herg_risk_source/"
@@ -2374,7 +2443,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         qubits_used=qubits,
         results=results[:1000],
         computation_time_ms=round(elapsed_ms, 3),
-        methodology_notes=bbb_notes + herg_dili_notes + [
+        methodology_notes=sampling_notes + bbb_notes + herg_dili_notes + [
             "All ADMET fields (other than ML-sourced bbb_class/herg_risk/"
             "hepatotoxicity_risk) are physicochemical-descriptor heuristics, "
             "not calibrated against measured experimental values (e.g. "

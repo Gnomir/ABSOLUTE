@@ -1540,6 +1540,108 @@ class TestADMET:
         })
         assert r.status_code == 422
 
+    def test_admet_ml_sampling_caps_calls_on_large_batch(self, client, monkeypatch):
+        """2026-08-13: live-measured ~396ms/compound for the combined CNS +
+        hERG/DILI ML path (RDKit parse + RandomForest per compound, not
+        vectorizable) -- at ADMETRequest's own max_length=100_000 that
+        projects to ~11 HOURS for one request. This is why test_admet_
+        large_library_performance above (1000 compounds, <5s) never caught
+        it: _make_good_compound's smiles ("CCO_1" etc.) isn't valid SMILES,
+        so it hits the fast invalid-SMILES branch, not real RDKit/model
+        inference -- false confidence from a test that looks like a
+        performance test but never exercises the expensive path. Here the
+        predictor functions themselves are mocked (call-COUNT assertions,
+        not wall-clock) so this test stays fast while still pinning that
+        the real bottleneck is bounded regardless of batch size."""
+        import api.routes.pharma as pharma_mod
+
+        calls = {"cns": 0, "dili": 0}
+
+        def fake_cns(smiles):
+            calls["cns"] += 1
+            return {"model_available": False, "bbb_class": None, "p_bbb_plus": None,
+                    "p_bbb_plus_std": None, "p_pgp_substrate": None, "p_pgp_substrate_std": None}
+
+        def fake_dili(smiles):
+            calls["dili"] += 1
+            return {"model_available": False, "herg_risk_ml": None, "p_herg_blocker": None,
+                    "p_herg_blocker_std": None, "hepatotoxicity_risk_ml": None,
+                    "p_dili": None, "p_dili_std": None}
+
+        monkeypatch.setattr(pharma_mod, "_predict_cns_penetration", fake_cns)
+        monkeypatch.setattr(pharma_mod, "_predict_dili_herg", fake_dili)
+
+        n = 500
+        assert n > pharma_mod._ML_ADMET_MAX_SAMPLE, "test assumes n exceeds the sampling threshold"
+        compounds = [_make_good_compound(i) for i in range(1, n + 1)]
+        for c in compounds:
+            c["smiles"] = f"REALSMILES{c['id']}"  # any truthy value -- predictors are mocked
+
+        r = client.post("/api/v1/pharma/admet", json={"compounds": compounds})
+        assert r.status_code == 200
+
+        expected_max = pharma_mod._ML_ADMET_MAX_SAMPLE
+        assert calls["cns"] <= expected_max, f"CNS predictor called {calls['cns']}x, expected <= {expected_max}"
+        assert calls["dili"] <= expected_max, f"DILI/hERG predictor called {calls['dili']}x, expected <= {expected_max}"
+        assert calls["cns"] == calls["dili"], "both predictors must sample the exact same compounds"
+        assert calls["cns"] < n, "sampling must actually reduce calls below n, not just cap at n"
+
+        body = r.json()
+        assert any("phi-equidistributed representative sample" in note
+                    for note in body["methodology_notes"]), "large batch must disclose ML sampling"
+
+    def test_admet_no_sampling_below_threshold(self, client, monkeypatch):
+        """Below the threshold, every compound with a smiles must still get
+        ML -- today's behavior, unchanged. This is the realistic common
+        case (interactive small-batch screens) and must never regress."""
+        import api.routes.pharma as pharma_mod
+
+        calls = {"cns": 0}
+
+        def fake_cns(smiles):
+            calls["cns"] += 1
+            return {"model_available": False, "bbb_class": None, "p_bbb_plus": None,
+                    "p_bbb_plus_std": None, "p_pgp_substrate": None, "p_pgp_substrate_std": None}
+
+        monkeypatch.setattr(pharma_mod, "_predict_cns_penetration", fake_cns)
+
+        n = min(10, pharma_mod._ML_ADMET_MAX_SAMPLE - 1)
+        compounds = [_make_good_compound(i) for i in range(1, n + 1)]
+        for c in compounds:
+            c["smiles"] = f"REALSMILES{c['id']}"
+
+        r = client.post("/api/v1/pharma/admet", json={"compounds": compounds})
+        assert r.status_code == 200
+        assert calls["cns"] == n, "every compound with a smiles must get ML below the sampling threshold"
+
+        body = r.json()
+        assert not any("phi-equidistributed representative sample" in note
+                       for note in body["methodology_notes"]), "small batch must not claim sampling occurred"
+
+    def test_admet_uses_run_in_executor(self, client, monkeypatch):
+        """Same class of bug as select_budget (TestBudgetSelection, this
+        file): even the sampling-bounded ML subset can take real seconds
+        of CPU-bound RDKit/RandomForest work. Pins that it runs via
+        loop.run_in_executor, not synchronously inside the async handler
+        -- a silent revert would still pass every purely functional test
+        above."""
+        import asyncio.base_events
+        calls = []
+        real_run_in_executor = asyncio.base_events.BaseEventLoop.run_in_executor
+
+        async def spy_run_in_executor(self, executor, func, *args):
+            calls.append(executor)
+            return await real_run_in_executor(self, executor, func, *args)
+
+        monkeypatch.setattr(asyncio.base_events.BaseEventLoop, "run_in_executor", spy_run_in_executor)
+
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],
+        })
+        assert r.status_code == 200
+        assert len(calls) == 1, "predict_admet must delegate its per-compound work through run_in_executor exactly once"
+        assert calls[0] is None  # default ThreadPoolExecutor
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TEST SUITE 5: Pharma Capabilities (GET /pharma/capabilities)
