@@ -111,6 +111,36 @@ async def _user_id(request: Request) -> Optional[str]:
         return None
 
 
+async def _gate_free_tier(request: Request, endpoint: str) -> None:
+    """2026-08-08: /api/v1/pharma-chem is now in _OPTIONAL_LICENSE_PATHS
+    (medicine-portal site tools were hard-401ing for every unlicensed
+    user) — without this, every route in this file would become
+    unlimited-free. Licensed callers (X-License-Key) are unaffected.
+    Unlicensed callers need a resolvable identity (JWT) to be
+    credit-metered — a fully anonymous caller gets 401, not a free ride.
+    Mirrors api/routes/_engine_shared.py::_check_domain_license_or_credit.
+    """
+    if getattr(request.state, "license", None) is not None:
+        return
+    uid = await _user_id(request)
+    if uid is None:
+        raise HTTPException(
+            status_code=401,
+            detail="License validation required, or sign in for the free credit tier.",
+        )
+    from api.utils.credit_manager import deduct_credit
+
+    ok, _balance = await deduct_credit(uid, endpoint=endpoint)
+    if not ok:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "Free tier credit balance is 0. "
+                "Add a license key, or top up credits at /billing/credits."
+            ),
+        )
+
+
 # ─── Pydantic models ──────────────────────────────────────────────────────────
 
 _SMILES_ALLOWED = frozenset(
@@ -209,6 +239,16 @@ class ReactionRequest(BaseModel):
         return [f.strip() for f in v if f.strip()]
 
 
+# ─── Validated-accuracy disclosure ─────────────────────────────────────────────
+# 2026-08-11 (docs/roadmaps/ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md,
+# "IMPROVEMENT" item 2): lazy import -- pharma_chem_validate imports _get_engine
+# etc. FROM this module, so a module-level import here would be circular.
+
+def _confidence_ratings(basis_set: str) -> Dict[str, str]:
+    from api.routes.pharma_chem_validate import get_property_confidence
+    return get_property_confidence(basis_set)
+
+
 # ─── POST /pharma-chem/analyze ────────────────────────────────────────────────
 
 @router.post("/pharma-chem/analyze")
@@ -225,6 +265,7 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
 
     All results persisted to module_results DB for analytics.
     """
+    await _gate_free_tier(request, "/pharma-chem/analyze")
     t0 = time.perf_counter()
     eng = _get_engine()
     mol = body.molecule
@@ -300,6 +341,8 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
             "homo_energy_ev": vqe["homo_energy_ev"],
             "lumo_energy_ev": vqe["lumo_energy_ev"],
             "homo_lumo_gap_ev": vqe["homo_lumo_gap_ev"],
+            "homo_lumo_gap_molecule_sensitive": vqe.get("homo_lumo_gap_molecule_sensitive"),
+            "homo_lumo_gap_note": vqe.get("homo_lumo_gap_note"),
             "n_electrons": vqe["n_electrons"],
             "qubits_used": vqe["qubits_used"],
             "iterations": vqe["iterations"],
@@ -323,11 +366,14 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
             "ip_ev": ionize["ionization_potential_ev"],
             "electron_affinity_ev": ionize["electron_affinity_ev"],
             "chemical_hardness_ev": ionize["chemical_hardness_ev"],
+            "chemical_hardness_molecule_sensitive": ionize.get("chemical_hardness_molecule_sensitive"),
+            "chemical_hardness_note": ionize.get("chemical_hardness_note"),
             "electronegativity_mulliken": ionize["electronegativity_mulliken"],
         },
         "amplitude": amplitude,
         "precision_proof": proof,
         "computation_time_ms": round(elapsed_ms, 3),
+        "validated_accuracy": _confidence_ratings(mol.basis_set or "sto-3g"),
     }
 
     if admet_result:
@@ -361,6 +407,7 @@ async def compare_molecules(request: Request, body: CompareRequest):
     Computes VQE + electronegativity + ionization for both molecules
     and returns structured comparison with delta values.
     """
+    await _gate_free_tier(request, "/pharma-chem/compare")
     t0 = time.perf_counter()
     eng = _get_engine()
     fa, fb = body.molecule_a.formula, body.molecule_b.formula
@@ -396,6 +443,9 @@ async def compare_molecules(request: Request, body: CompareRequest):
                 "b": vqe_b["homo_lumo_gap_ev"],
                 "delta": _delta(vqe_a["homo_lumo_gap_ev"], vqe_b["homo_lumo_gap_ev"]),
                 "wider_gap": fb if vqe_b["homo_lumo_gap_ev"] > vqe_a["homo_lumo_gap_ev"] else fa,
+                "note": (
+                    vqe_a.get("homo_lumo_gap_note") or vqe_b.get("homo_lumo_gap_note")
+                ),
             },
             "electronegativity": {
                 "a": en_a["mean_electronegativity"],
@@ -408,6 +458,10 @@ async def compare_molecules(request: Request, body: CompareRequest):
                 "b": ip_b["ionization_potential_ev"],
                 "delta": _delta(ip_a["ionization_potential_ev"], ip_b["ionization_potential_ev"]),
                 "harder_molecule": fb if ip_b["chemical_hardness_ev"] > ip_a["chemical_hardness_ev"] else fa,
+                # "harder_molecule" above is near-meaningless once both sides
+                # saturate (chemical_hardness_ev collapses to ~7.0 either
+                # way) -- surface that instead of a false-confident verdict.
+                "note": ip_a.get("chemical_hardness_note") or ip_b.get("chemical_hardness_note"),
             },
             "bond_type": {
                 "a": en_a["predicted_bond_type"],
@@ -424,6 +478,7 @@ async def compare_molecules(request: Request, body: CompareRequest):
             "b": vqe_b["amplitude"],
         },
         "computation_time_ms": round(elapsed_ms, 3),
+        "validated_accuracy": _confidence_ratings(ba),
     }
 
     uid = await _user_id(request)
@@ -452,6 +507,7 @@ async def analyze_reaction(request: Request, body: ReactionRequest):
     Combines reaction_enthalpy (VE-016) and reaction_kinetics (VE-013)
     into a unified reaction intelligence report.
     """
+    await _gate_free_tier(request, "/pharma-chem/reaction")
     t0 = time.perf_counter()
     eng = _get_engine()
 
@@ -595,6 +651,7 @@ async def lookup_molecule(request: Request, body: LookupRequest):
       - SMILES: "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O"
       - CID: "3672"
     """
+    await _gate_free_tier(request, "/pharma-chem/lookup")
     t0 = time.perf_counter()
 
     # Крок 1: Вирішити молекулу через PubChem
@@ -652,11 +709,13 @@ async def lookup_molecule(request: Request, body: LookupRequest):
             "qubits": vqe.get("qubits_used", 0),
             "ground_state_energy_hartree": vqe.get("ground_state_energy"),
             "homo_lumo_gap_ev": vqe.get("homo_lumo_gap_ev"),
+            "homo_lumo_gap_note": vqe.get("homo_lumo_gap_note"),
         },
         "chemistry": {
             "electronegativity": electro.get("mean_electronegativity"),
             "ionization_potential_ev": ionize.get("ionization_potential_ev"),
             "chemical_hardness_ev": ionize.get("chemical_hardness_ev"),
+            "chemical_hardness_note": ionize.get("chemical_hardness_note"),
         },
         "admet": admet,
         "computation_ms": round(elapsed_ms, 3),
@@ -681,6 +740,7 @@ async def batch_lookup(request: Request, body: BatchLookupRequest):
 
     Приклад: {"molecules": ["Ibuprofen", "Aspirin", "Paracetamol"]}
     """
+    await _gate_free_tier(request, "/pharma-chem/batch-lookup")
     t0 = time.perf_counter()
     resolved = await _resolve_batch(body.molecules, concurrency=5)
 
@@ -737,6 +797,7 @@ async def protein_lookup(request: Request, body: ProteinLookupRequest):
 
     Приклади: {"protein": "insulin"}, {"protein": "BRCA1", "organism": "human"}
     """
+    await _gate_free_tier(request, "/pharma-chem/protein")
     t0 = time.perf_counter()
 
     info = await _fetch_protein(body.protein, body.organism)
@@ -777,6 +838,7 @@ async def protein_batch(request: Request, body: ProteinBatchRequest):
 
     Приклад: {"proteins": ["insulin", "hemoglobin", "p53"], "organism": "human"}
     """
+    await _gate_free_tier(request, "/pharma-chem/protein-batch")
     t0 = time.perf_counter()
     infos = await _fetch_proteins_batch(body.proteins, body.organism)
     elapsed_ms = (time.perf_counter() - t0) * 1000
