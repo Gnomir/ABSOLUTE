@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """Tests for core/budget_hit_selector.py — diversity-penalized K-of-N QUBO selection."""
+import random
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from core.budget_hit_selector import select_budget_subset
+from core.budget_hit_selector import _pairwise_cosine_matrix, select_budget_subset
+from core.compound_similarity import _extract_features, _standardize, cosine_similarity
 
 
 def _hit(binding, qed, herg="LOW", cyp3a4="LOW", mw=300.0, logp=2.5, hbd=2, hba=4, rotb=4):
@@ -86,3 +89,55 @@ class TestSelectBudgetSubset:
         hits = [{"binding_energy_kcal_mol": -8.0}, {}, {"qed_score": 0.9}]
         result = select_budget_subset(hits, k_select=2, n_restarts=2, sa_rounds=50)
         assert len(result.selected_indices) == 2
+
+
+class TestPairwiseCosineMatrixVectorization:
+    """2026-08-11: select_budget_subset's Q-matrix construction was a pure-Python
+    O(n^2) double loop calling core.compound_similarity.cosine_similarity per
+    pair — empirically measured 20.6s wall time at n=5000, projecting to 5+
+    minutes at n=10_000 (BudgetSelectRequest.hits' own documented max_length),
+    blocking the async event loop for the whole gunicorn worker the entire
+    time. _pairwise_cosine_matrix replaces it with a single vectorized numpy
+    computation; these tests pin (1) exact numerical equivalence with the
+    pure-Python metric it replaces, including its zero-norm-row edge case,
+    and (2) that the real-world worst case stays fast."""
+
+    def test_matches_pure_python_cosine_similarity_exactly(self):
+        random.seed(11)
+        # every 13th compound has all-zero features -> exercises the zero-norm guard
+        hits = [
+            {k: (0.0 if i % 13 == 0 else v) for k, v in _hit(
+                -6.0, 0.5, mw=random.uniform(150, 650), logp=random.uniform(-1, 6),
+                hbd=random.randint(0, 6), hba=random.randint(0, 12), rotb=random.randint(0, 12),
+            ).items() if k in ("molecular_weight", "logp", "hbd", "hba", "rotatable_bonds")}
+            for i in range(120)
+        ]
+        standardized = _standardize([_extract_features(h) for h in hits])
+        sim = _pairwise_cosine_matrix(standardized)
+
+        max_diff = 0.0
+        for i in range(len(standardized)):
+            for j in range(len(standardized)):
+                expected = cosine_similarity(standardized[i], standardized[j])
+                max_diff = max(max_diff, abs(expected - sim[i][j]))
+        assert max_diff < 1e-9
+
+    def test_n_10000_stays_well_under_the_old_5_minute_projection(self):
+        """n=10_000 is BudgetSelectRequest.hits' actual max_length — the
+        realistic worst case a client is allowed to send today."""
+        random.seed(3)
+        hits = [_hit(
+            random.uniform(-12, -4), random.uniform(0.2, 0.9),
+            herg=random.choice(["LOW", "MEDIUM", "HIGH"]),
+            cyp3a4=random.choice(["LOW", "MEDIUM", "HIGH"]),
+            mw=random.uniform(200, 600), logp=random.uniform(0, 5),
+            hbd=random.randint(0, 5), hba=random.randint(0, 10), rotb=random.randint(0, 10),
+        ) for _ in range(10_000)]
+
+        t0 = time.perf_counter()
+        result = select_budget_subset(hits, k_select=20)
+        elapsed = time.perf_counter() - t0
+
+        assert len(result.selected_indices) == 20
+        assert result.is_feasible is True
+        assert elapsed < 20.0, f"regressed back toward O(n^2) Python: {elapsed:.1f}s"

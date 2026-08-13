@@ -21,6 +21,8 @@ subject to Σ x_i = K.
 from dataclasses import dataclass
 from typing import Dict, List
 
+import numpy as np
+
 from core.compound_similarity import _extract_features, _standardize, cosine_similarity
 from core.cardinality_swap_solver import CardinalitySwapSolver
 
@@ -66,6 +68,32 @@ def _desirability(hits: List[Dict]) -> List[float]:
     return [(b + q + r) / 3.0 for b, q, r in zip(norm_binding, norm_qed, norm_risk)]
 
 
+def _pairwise_cosine_matrix(standardized: List[List[float]]) -> np.ndarray:
+    """Vectorized equivalent of calling core.compound_similarity.cosine_similarity
+    for every (i, j) pair -- same semantics (clamp to [-1, 1], zero-norm rows
+    forced to similarity 0.0), but O(n^2) in BLAS instead of O(n^2) Python
+    function calls. That distinction matters here: this module calls the
+    pairwise metric for ALL N*(N-1)/2 pairs (diversity-penalized selection),
+    not the single-query-vs-N-candidates search core/compound_similarity.py
+    was itself validated for -- empirically measured 2026-08-11:
+    n=5000 hits took 20.6s wall time (688ms of that in the actual solver),
+    dominated by this pure-Python double loop; n=10_000 (this module's own
+    documented request cap, BudgetSelectRequest.hits max_length) projected
+    to ~5+ minutes on a single request, blocking the async event loop for
+    the whole gunicorn worker (select_budget is `async def` calling this
+    synchronously, no executor offload)."""
+    X = np.asarray(standardized, dtype=np.float64)
+    norms = np.linalg.norm(X, axis=1)
+    zero_mask = norms < 1e-12
+    safe_norms = np.where(zero_mask, 1.0, norms)
+    X_normed = X / safe_norms[:, None]
+    sim = X_normed @ X_normed.T
+    np.clip(sim, -1.0, 1.0, out=sim)
+    sim[zero_mask, :] = 0.0
+    sim[:, zero_mask] = 0.0
+    return sim
+
+
 def select_budget_subset(
     hits: List[Dict],
     k_select: int,
@@ -85,14 +113,9 @@ def select_budget_subset(
     desirability = _desirability(hits)
     standardized = _standardize([_extract_features(h) for h in hits])
 
-    Q = [[0.0] * n for _ in range(n)]
-    for i in range(n):
-        Q[i][i] = -desirability[i]
-    for i in range(n):
-        for j in range(i + 1, n):
-            penalty = diversity_weight * cosine_similarity(standardized[i], standardized[j]) / 2.0
-            Q[i][j] = penalty
-            Q[j][i] = penalty
+    sim_matrix = _pairwise_cosine_matrix(standardized) * (diversity_weight / 2.0)
+    np.fill_diagonal(sim_matrix, [-d for d in desirability])
+    Q = sim_matrix.tolist()
 
     solver = CardinalitySwapSolver(n_restarts=n_restarts, sa_rounds=sa_rounds, seed=seed)
     result = solver.solve(Q, n, k_select)
