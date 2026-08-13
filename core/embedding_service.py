@@ -30,7 +30,14 @@ class EmbeddingService:
 
     _instance = None
     _model = None
-    _lock = threading.Lock()
+    # RLock, not Lock: get_instance() acquires this lock and then calls
+    # cls() -> __init__(), which acquires it again on the SAME thread.
+    # A plain threading.Lock() is non-reentrant, so that second acquire
+    # deadlocks forever on every first call -- confirmed live 2026-08-11
+    # (embed_text() hung 300s+ inside a fixed Docker container even with
+    # the model fully cached locally; raw SentenceTransformer() calls
+    # outside this class completed in under a second).
+    _lock = threading.RLock()
     _initialized = False
 
     @classmethod
