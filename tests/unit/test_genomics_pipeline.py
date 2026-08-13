@@ -298,6 +298,10 @@ class TestCodonOptEndpoint:
         job = r.json()["job"]
         assert 0.0 <= job["swap_rate"] <= 1.0
 
+    def test_oversized_sequence_rejected(self):
+        r = _client.post(f"{_BASE}/optimize-codon", json={"sequence": "ATG" * 16668, "organism": "ecoli"})
+        assert r.status_code == 422
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # TestRNAFoldEndpoint (4)
@@ -322,6 +326,12 @@ class TestRNAFoldEndpoint:
 
     def test_short_sequence_rejected(self):
         r = _client.post(f"{_BASE}/rna-fold", json={"sequence": "ACG"})
+        assert r.status_code == 422
+
+    def test_oversized_sequence_rejected(self):
+        # max_length=20_000 (2026-08-11) -- caps _rna_fold_score's real
+        # per-request cost; unrelated to _analyze_orfs' quadratic case below.
+        r = _client.post(f"{_BASE}/rna-fold", json={"sequence": "ACGU" * 5001})
         assert r.status_code == 422
 
 
@@ -352,6 +362,10 @@ class TestCRISPREndpoint:
 
     def test_invalid_pam_422(self):
         r = _client.post(f"{_BASE}/crispr-screen", json={"target_sequence": self._TARGET, "pam": "XYZ"})
+        assert r.status_code == 422
+
+    def test_oversized_target_rejected(self):
+        r = _client.post(f"{_BASE}/crispr-screen", json={"target_sequence": "ATCG" * 2501})
         assert r.status_code == 422
 
     def test_best_guide_first(self):
@@ -395,6 +409,22 @@ class TestAnalyzeEndpoint:
         r2 = _client.get(f"{_BASE}/job/{jid}")
         assert r2.status_code == 200
         assert r2.json()["job"]["job_id"] == jid
+
+    def test_oversized_sequence_rejected(self):
+        r = _client.post(f"{_BASE}/analyze", json={"sequence": "ATG" * 6667})
+        assert r.status_code == 422
+
+    def test_adversarial_no_stop_codon_input_stays_fast(self):
+        # 2026-08-11: _analyze_orfs is genuinely O(n^2) on input with no
+        # in-frame stop codon (confirmed empirically: 20_000nt took 3.0s,
+        # scaling worse than linear) -- max_length=20_000 bounds worst case.
+        # This is the adversarial pattern itself, right at the cap.
+        import time
+        t0 = time.perf_counter()
+        r = _client.post(f"{_BASE}/analyze", json={"sequence": "ATG" * 6666})
+        elapsed = time.perf_counter() - t0
+        assert r.status_code == 200
+        assert elapsed < 10.0
 
 
 # ──────────────────────────────────────────────────────────────────────────────

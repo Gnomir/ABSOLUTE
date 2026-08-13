@@ -348,7 +348,7 @@ def _cpg_islands(seq: str, window: int = 200, min_ratio: float = 0.6, min_gc: fl
 # ---------------------------------------------------------------------------
 
 class CodonOptRequest(BaseModel):
-    sequence: str = Field(..., min_length=3)
+    sequence: str = Field(..., min_length=3, max_length=50_000)
     organism: str = Field("ecoli")
     qubits: int = Field(1023, ge=1, le=5_000_000_000)
 
@@ -369,7 +369,7 @@ class CodonOptRequest(BaseModel):
 
 
 class RNAFoldRequest(BaseModel):
-    sequence: str = Field(..., min_length=4)
+    sequence: str = Field(..., min_length=4, max_length=20_000)
     qubits: int = Field(1023, ge=1, le=5_000_000_000)
 
     @field_validator("sequence")
@@ -382,7 +382,7 @@ class RNAFoldRequest(BaseModel):
 
 
 class CRISPRRequest(BaseModel):
-    target_sequence: str = Field(..., min_length=23)
+    target_sequence: str = Field(..., min_length=23, max_length=10_000)
     pam: str = Field("NGG")
     top_n: int = Field(5, ge=1, le=20)
     qubits: int = Field(1023, ge=1, le=5_000_000_000)
@@ -406,7 +406,10 @@ class CRISPRRequest(BaseModel):
 
 
 class SequenceAnalysisRequest(BaseModel):
-    sequence: str = Field(..., min_length=3)
+    # max_length=20_000 also bounds _analyze_orfs' real O(n^2) worst case
+    # (adversarial input with no stop codons in-frame re-scans to EOF from
+    # every ATG start) — not just defense-in-depth.
+    sequence: str = Field(..., min_length=3, max_length=20_000)
     qubits: int = Field(1023, ge=1, le=5_000_000_000)
 
 
