@@ -26,9 +26,10 @@ of the compounds YOU just submitted look different from the others YOU submitted
 Author: Winner (partner), on the Inventor's request — 2026-08-01
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+import numpy as np
 from sklearn.ensemble import IsolationForest
 
 # Fewer samples than this and a "statistical outlier" claim isn't meaningful —
@@ -36,6 +37,14 @@ from sklearn.ensemble import IsolationForest
 MIN_SAMPLES_FOR_DETECTION = 10
 
 _FEATURE_KEYS = ("molecular_weight", "logp", "hbd", "hba", "rotatable_bonds")
+
+# 2026-08-04: explainability threshold. Isolation Forest's own decision
+# function doesn't expose per-feature attribution (it's an ensemble of random
+# partition trees, not a linear/additive model) -- so "which feature drove
+# this" is answered separately here via the same descriptor batch, using a
+# per-feature z-score. |z| >= this counts as "a real, standalone reason a
+# human reviewer would notice", not just numerically nonzero.
+_CONTRIBUTING_FEATURE_Z_THRESHOLD = 1.5
 
 # Deterministic — same batch always gets the same anomaly verdicts (matches
 # this project's determinism-first discipline; no run-to-run flakiness).
@@ -48,6 +57,13 @@ class CompoundAnomalyResult:
     is_anomalous: bool
     anomaly_score: Optional[float]  # IsolationForest decision_function: more negative = more anomalous
     reason: str
+    # 2026-08-04: which descriptor(s) actually drove the flag, e.g.
+    # ["molecular_weight (z=3.1, batch mean=340, this=1180)"]. Empty for
+    # non-anomalous compounds and for the insufficient_data case (nothing to
+    # explain). IsolationForest itself has no per-feature attribution (it's
+    # an ensemble of random partition trees, not additive/linear), so this
+    # is computed separately via z-score against the same batch.
+    contributing_features: List[str] = field(default_factory=list)
 
 
 def _extract_features(compound: Dict) -> List[float]:
@@ -58,6 +74,26 @@ def _extract_features(compound: Dict) -> List[float]:
         float(compound.get("hba", 0) or 0),
         float(compound.get("rotatable_bonds", 0) or 0),
     ]
+
+
+def _explain_anomaly(feature_row: List[float], batch: np.ndarray) -> List[str]:
+    """Which of this compound's features deviate most from the batch, and by
+    how much. batch is the full (n_compounds, n_features) array so mean/std
+    are computed once per call site, not per compound."""
+    means = batch.mean(axis=0)
+    stds = batch.std(axis=0)
+    explanations = []
+    for key, value, mean, std in zip(_FEATURE_KEYS, feature_row, means, stds):
+        if std < 1e-9:
+            continue  # every compound in the batch has the same value -- not a discriminator
+        z = (value - mean) / std
+        if abs(z) >= _CONTRIBUTING_FEATURE_Z_THRESHOLD:
+            explanations.append(
+                f"{key} (z={z:+.2f}, batch_mean={mean:.2f}, this={value:.2f})"
+            )
+    # Largest |z| first -- the single biggest reason leads.
+    explanations.sort(key=lambda s: abs(float(s.split("z=")[1].split(",")[0])), reverse=True)
+    return explanations
 
 
 def detect_anomalies(
@@ -91,6 +127,7 @@ def detect_anomalies(
         ]
 
     features = [_extract_features(c) for c in compounds]
+    features_array = np.array(features, dtype=float)
 
     model = IsolationForest(
         contamination=contamination,
@@ -100,11 +137,13 @@ def detect_anomalies(
     predictions = model.fit_predict(features)   # -1 = anomaly, +1 = normal
     scores = model.decision_function(features)  # more negative = more anomalous
 
-    return [
-        CompoundAnomalyResult(
-            is_anomalous=bool(pred == -1),
+    results = []
+    for row, pred, score in zip(features, predictions, scores):
+        is_anomalous = bool(pred == -1)
+        results.append(CompoundAnomalyResult(
+            is_anomalous=is_anomalous,
             anomaly_score=round(float(score), 6),
-            reason="outlier_vs_batch" if pred == -1 else "consistent_with_batch",
-        )
-        for pred, score in zip(predictions, scores)
-    ]
+            reason="outlier_vs_batch" if is_anomalous else "consistent_with_batch",
+            contributing_features=_explain_anomaly(row, features_array) if is_anomalous else [],
+        ))
+    return results
