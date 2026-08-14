@@ -36,8 +36,8 @@ class AqoeHttpClient:
         return 200 <= st < 300
 
     def screen(self, smiles_list, target: str = "unknown", top_hits: int = 50):
-        payload = json.dumps({"compounds": smiles_list, "target": target, "top_hits": top_hits})
-        st, body = self._http("POST", f"{self._base}/api/v1/screen", self._headers(), payload)
+        payload = json.dumps({"compounds": smiles_list, "target_protein": target, "top_hits": top_hits})
+        st, body = self._http("POST", f"{self._base}/api/v1/pharma/screen-smiles", self._headers(), payload)
         if st != 200:
             raise RuntimeError(f"AQOE screen failed: HTTP {st}")
         return json.loads(body).get("hits", [])

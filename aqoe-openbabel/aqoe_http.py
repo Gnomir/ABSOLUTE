@@ -50,9 +50,9 @@ class AqoeHttpClient:
         return 200 <= st < 400
 
     def screen(self, smiles: List[str], target: str = "", top_hits: int = 500) -> List[Dict]:
-        payload = json.dumps({"compounds": smiles, "target": target, "top_hits": top_hits})
+        payload = json.dumps({"compounds": smiles, "target_protein": target, "top_hits": top_hits})
         st, body = self._http(
-            "POST", self._base_url + API_V1 + "/screen", self._auth_headers(), payload
+            "POST", self._base_url + API_V1 + "/pharma/screen-smiles", self._auth_headers(), payload
         )
         if st != 200:
             raise RuntimeError(f"AQOE screen error {st}: {body[:200]}")

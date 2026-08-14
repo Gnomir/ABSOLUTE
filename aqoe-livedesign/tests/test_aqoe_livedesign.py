@@ -546,3 +546,25 @@ class TestPipelineStructure:
 
     def test_aqoe_rank_column_name_canonical(self):
         assert "AQOE_Rank" in self._read("aqoe_livedesign.py")
+def test_screen_hits_the_real_pharma_endpoint():
+    """Regression test (2026-08-04): this client previously posted to
+    /api/v1/screen with field "target", neither of which exists on the real
+    server (the real route is POST /api/v1/pharma/screen-smiles, expecting
+    "target_protein") -- every real call 404d, masked because no test ever
+    inspected which URL/payload was actually sent, only the mocked response.
+    """
+    import json as _json
+    from aqoe_http import AqoeHttpClient
+
+    captured = {}
+
+    def _spy(method, url, headers, body):
+        captured["url"] = url
+        captured["body"] = _json.loads(body) if body else {}
+        return 200, _json.dumps({"hits": []})
+
+    client = AqoeHttpClient("http://localhost:8000", "test-key", http_fn=_spy)
+    client.screen(["CCO"], target="EGFR", top_hits=5)
+
+    assert captured["url"].endswith("/pharma/screen-smiles"), captured["url"]
+    assert captured["body"]["target_protein"] == "EGFR"

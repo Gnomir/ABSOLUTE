@@ -54,15 +54,15 @@ class AqoeHttpClient:
         target: str = "",
         top_hits: int = 500,
     ) -> list:
-        payload = json.dumps({"compounds": smiles, "target": target, "top_hits": top_hits})
-        st, body = self._http("POST", self._base_url + API_V1 + "/screen", self._auth_headers(), payload)
+        payload = json.dumps({"compounds": smiles, "target_protein": target, "top_hits": top_hits})
+        st, body = self._http("POST", self._base_url + API_V1 + "/pharma/screen-smiles", self._auth_headers(), payload)
         if st != 200:
             raise RuntimeError(f"AQOE screen error {st}: {body[:200]}")
         return json.loads(body).get("hits", [])
 
     def admet(self, smiles: str) -> dict:
         payload = json.dumps({"smiles": smiles})
-        st, body = self._http("POST", self._base_url + API_V1 + "/admet", self._auth_headers(), payload)
+        st, body = self._http("POST", self._base_url + API_V1 + "/pharma/admet-smiles", self._auth_headers(), payload)
         if st != 200:
             raise RuntimeError(f"AQOE admet error {st}: {body[:200]}")
         return json.loads(body)

@@ -221,3 +221,25 @@ class TestCddPipeline:
             result = run_cdd_pipeline(inp, top_hits=0, output_csv=out, _aqoe_http_fn=empty_aqoe, _cdd_http_fn=_cdd_mock_fn)
             assert result["aqoe_hits"] == 0
             assert os.path.exists(out)
+def test_screen_hits_the_real_pharma_endpoint():
+    """Regression test (2026-08-04): this client previously posted to
+    /api/v1/screen with field "target", neither of which exists on the real
+    server (the real route is POST /api/v1/pharma/screen-smiles, expecting
+    "target_protein") -- every real call 404d, masked because no test ever
+    inspected which URL/payload was actually sent, only the mocked response.
+    """
+    import json as _json
+    from aqoe_http import AqoeHttpClient
+
+    captured = {}
+
+    def _spy(method, url, headers, body):
+        captured["url"] = url
+        captured["body"] = _json.loads(body) if body else {}
+        return 200, _json.dumps({"hits": []})
+
+    client = AqoeHttpClient("http://localhost:8000", "test-key", http_fn=_spy)
+    client.screen(["CCO"], target="EGFR", top_hits=5)
+
+    assert captured["url"].endswith("/pharma/screen-smiles"), captured["url"]
+    assert captured["body"]["target_protein"] == "EGFR"
