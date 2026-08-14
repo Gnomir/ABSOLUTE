@@ -44,7 +44,7 @@ _TIER_LIMITS: Dict[str, Dict[str, Any]] = {
     "starter":      {"max_qubits": 20_000,          "max_validations": 1_000,  "sessions": 1},
     "professional": {"max_qubits": 200_000,         "max_validations": 10_000, "sessions": 3},
     "enterprise":   {"max_qubits": 1_000_000,       "max_validations": 50_000, "sessions": 10},
-    "unlimited":    {"max_qubits": 5_000_000_000,   "max_validations": None,   "sessions": None},
+    "unlimited":    {"max_qubits": 1_000_000_000_000_000_000, "max_validations": None,   "sessions": None},
 }
 
 _ALL_MODULES = ["pharma", "logistics", "finance", "government", "defense", "chemistry", "security"]

@@ -48,7 +48,7 @@ class TestLicenseV2FromState:
     def test_enterprise_defaults(self):
         lic = self._build("enterprise")
         assert lic.verify_credits == 10_000
-        assert lic.coalition_tier == "agent"
+        assert lic.coalition_tier == "specnaz"
         assert lic.chip_slots == 50
         assert lic.sovereign_mode is False
 
@@ -58,7 +58,7 @@ class TestLicenseV2FromState:
         assert lic.chip_slots == -1
         assert lic.max_qubits == 1_000_000_000_000_000_000
         assert lic.sovereign_mode is True
-        assert lic.coalition_tier == "agent"
+        assert lic.coalition_tier == "specnaz"
 
     def test_custom_verify_credits_override(self):
         lic = self._build("starter", verify_credits=500)

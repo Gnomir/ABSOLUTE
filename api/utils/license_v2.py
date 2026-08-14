@@ -78,7 +78,7 @@ _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
         "sovereign_mode": False,
     },
     "unlimited": {
-        "max_qubits":     5_000_000_000,
+        "max_qubits":     1_000_000_000_000_000_000,
         "calls_per_day":  -1,
         "search_credits": -1,             # unlimited
         "verify_credits": -1,
