@@ -990,6 +990,50 @@ def _check_domain_license(request: Request, qubits: int) -> str:
     return tier
 
 
+async def _check_domain_license_or_credit(
+    request: Request, qubits: int, endpoint: str = ""
+) -> str:
+    """Domain license check with a free/credit-tier fallback.
+
+    Licensed request → identical behavior to _check_domain_license (paid
+    tiers are untouched, no account resolution attempted — a pure
+    X-License-Key caller with no JWT session must keep working exactly as
+    before). No license → mirrors lab_assistant.py's free tier: gated by
+    DOMAIN_LICENSE_LIMITS["free"] (=100, pre-existing but previously
+    unused), account resolved from the JWT only in this branch, and
+    1 credit deducted per call via api/utils/credit_manager.py::deduct_credit.
+    """
+    info = getattr(request.state, "license", None)
+    if info:
+        return _check_domain_license(request, qubits)
+
+    limit = DOMAIN_LICENSE_LIMITS["free"]
+    if qubits > limit:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Problem size requires {qubits:,} compute units but "
+                f"the free tier limit is {limit:,}. "
+                "Add a license key, or reduce batch size."
+            ),
+        )
+
+    from api.utils.org_manager import resolve_account_id
+    from api.utils.credit_manager import deduct_credit
+
+    user_id = await resolve_account_id(request)
+    ok, _balance = await deduct_credit(user_id, endpoint=endpoint)
+    if not ok:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "Free tier credit balance is 0. "
+                "Add a license key, or top up credits at /billing/credits."
+            ),
+        )
+    return "free"
+
+
 def build_engine_info() -> dict:
     """
     Return standardised engine information dict for capabilities endpoints.
