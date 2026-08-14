@@ -13,7 +13,29 @@ import logging
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
-from license_server.blockchain_registry import BlockchainLicenseRegistry
+
+# 2026-08-14: this import used to rely entirely on api/routes/__init__.py's
+# TEST_MODE-gated try/except to gracefully degrade when license_server (a
+# separate, optional service) isn't installed -- that works ONLY when this
+# module is first imported at another module's top level (e.g. `from
+# api.routes import blockchain` inside api/gateway.py, itself imported at
+# collection time). Found live: any DEFERRED import of api.gateway (e.g.
+# inside a function body, executed after collection -- exactly how core/
+# pharma_endpoint_health_sentinel.py's _get_client() imports it) bypasses
+# that safety net entirely and crashes here with an unguarded
+# ModuleNotFoundError, even though the feature is meant to be optional.
+# Guarding it directly in this file makes the degradation correct
+# regardless of when or how this module gets imported.
+try:
+    from license_server.blockchain_registry import BlockchainLicenseRegistry
+    _BLOCKCHAIN_REGISTRY_AVAILABLE = True
+except ImportError as _e:
+    logging.getLogger(__name__).warning(
+        f"license_server unavailable ({_e}) -- blockchain endpoints will "
+        "return 503 instead of registering a real registry."
+    )
+    BlockchainLicenseRegistry = None
+    _BLOCKCHAIN_REGISTRY_AVAILABLE = False
 
 # M-014 FIX: Ethereum tx_hash must be exactly 66 hex chars (0x + 64 hex)
 _TX_HASH_RE = re.compile(r'^0x[0-9a-fA-F]{64}$')
@@ -30,9 +52,16 @@ router = APIRouter()
 blockchain_registry: Optional[BlockchainLicenseRegistry] = None
 
 
-def get_blockchain_registry() -> BlockchainLicenseRegistry:
+def get_blockchain_registry():
     """Dependency to get blockchain registry instance"""
     global blockchain_registry
+
+    if not _BLOCKCHAIN_REGISTRY_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain module unavailable: license_server dependency "
+                   "not installed in this deployment.",
+        )
 
     if blockchain_registry is None:
         # Initialize with environment variables
