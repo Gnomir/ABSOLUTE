@@ -16,6 +16,7 @@ from typing import List
 REQUIRED_VARS: List[str] = [
     'JWT_SECRET_KEY',
     'LICENSE_SECRET_KEY',
+    'CREDENTIAL_ENCRYPTION_KEY',
 ]
 
 # Optional but recommended variables
@@ -92,6 +93,26 @@ def _validate_variable_formats() -> None:
             "WARNING: LICENSE_SECRET_KEY should be at least 32 characters",
             file=sys.stderr
         )
+
+    # CREDENTIAL_ENCRYPTION_KEY must decode to exactly 32 bytes (AES-256) --
+    # api/utils/credential_vault.py raises at first use if this is wrong,
+    # but a startup warning surfaces the misconfiguration before a client
+    # ever tries to save a BYOK key.
+    cred_key = os.getenv('CREDENTIAL_ENCRYPTION_KEY')
+    if cred_key:
+        try:
+            if len(bytes.fromhex(cred_key)) != 32:
+                print(
+                    "WARNING: CREDENTIAL_ENCRYPTION_KEY must decode to "
+                    "exactly 32 bytes (64 hex characters) for AES-256",
+                    file=sys.stderr
+                )
+        except ValueError:
+            print(
+                "WARNING: CREDENTIAL_ENCRYPTION_KEY must be a hex-encoded "
+                "string",
+                file=sys.stderr
+            )
 
     # CA-003 FIX: DATABASE_URL must not contain placeholder passwords
     # This prevents accidental deployment with default credentials

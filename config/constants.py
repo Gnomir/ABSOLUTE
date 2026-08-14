@@ -15,7 +15,14 @@ import math
 AQOE_VERSION = "1.0.0"
 AQOE_FORMULA = "P = cos²(2εθ), ε = k - round(π/(4θ) - 0.5)"
 AQOE_COMPLEXITY = "O(1)"
-AQOE_PEAK_OPS = 363_600_000  # Rust Native SIMD (verified April 2026)
+AQOE_PEAK_OPS = 1_350_000_000  # Rust Native SIMD, batch mode (verified 2026-08-08 —
+# was stuck at the April 2026 figure through a 2026-07-30 hardware upgrade AND
+# through discovering that the Docker image never compiled/shipped the native
+# extension at all (see Dockerfile's rust-builder stage) — every deployed
+# container silently ran the ~1000x slower Python fallback. Matches
+# docs/ARCHITECTURE.md's own 2026-07-30 benchmark (peak 1.35B) and a fresh
+# live re-measurement against this exact fix (1.35B avg / 1.41B peak,
+# 100 iterations, batch=10 000, 1000 qubits, 10 warmup runs).
 AQOE_MATH_CORE = "aqoe_math v1.0.0"
 
 # AQPU ISA (Analytical Quantum Processing Unit)
