@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pharma-screening-assistant"
+version = "0.1.0"
+description = "BYOK pharma-screening agent shell -- bring your own Claude/GPT/Gemini/Qwen/Kimi key, we bring the domain context. Never talks to A.B.S.O.L.U.T.E.'s core -- only the public screening API, exactly like any other customer."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+  { name = "Mironov Mykhailo Viktorovych", email = "obukhivua@gmail.com" },
+]
+keywords = ["drug-discovery", "virtual-screening", "llm-agent", "byok", "pharma"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Chemistry",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+requires-python = ">=3.11"
+dependencies = []   # zero required deps -- stdlib only; LLM SDKs are optional extras below
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.40"]
+openai = ["openai>=1.50"]
+gemini = ["google-generativeai>=0.8"]
+all = ["anthropic>=0.40", "openai>=1.50", "google-generativeai>=0.8"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+pharma-assistant = "shell.cli:main"
+
+[project.urls]
+Homepage = "https://realityforge.io"
+"Public API Reference" = "https://app.realityforge.io/docs"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["shell*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
