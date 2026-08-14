@@ -28,7 +28,12 @@ class AqoeHttpClient:
     def _headers(self) -> Dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json"}
         if self._key:
-            h["X-API-Key"] = self._key
+            # BUG FIX (2026-08-14): api/middleware/license_checker.py only ever
+            # reads X-License-Key -- this sent X-API-Key, which the middleware
+            # silently ignores (falls through to the unlicensed/free-tier path,
+            # or 401s outright), so every real call from this client failed
+            # authentication regardless of a valid key being supplied.
+            h["X-License-Key"] = self._key
         return h
 
     def health(self) -> bool:

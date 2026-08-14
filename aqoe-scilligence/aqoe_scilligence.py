@@ -25,6 +25,14 @@ class ScilligenceClient:
     def _headers(self) -> Dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json"}
         if self._key:
+            # NOTE: this is the third-party Scilligence server's OWN API key
+            # convention (see run_aqoe_scilligence.py -- ScilligenceClient's
+            # api_key comes from SCILLIGENCE_URL/SCILLIGENCE_API_KEY, entirely
+            # separate from AqoeHttpClient's X-License-Key calls to
+            # A.B.S.O.L.U.T.E. in the same pipeline). Do not change this to
+            # X-License-Key -- confirmed live 2026-08-14 that would break
+            # real calls to the actual Scilligence server, which never heard
+            # of that header.
             h["X-API-Key"] = self._key
         return h
 
