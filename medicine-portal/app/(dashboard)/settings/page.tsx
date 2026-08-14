@@ -147,6 +147,14 @@ function ToggleRow({ label, desc, checked, onChange }: { label: string; desc: st
 }
 
 function PreferencesTab() {
+    // 2026-08-11: this used to be localStorage-only (never called the server)
+    // — a real, working GET/PUT /preferences backend (api/routes/preferences.py,
+    // user_preferences table) has existed since 2026-08-09 but was never wired
+    // up here. Symptom this caused: preferences "saved" successfully in one
+    // browser, silently absent when the same account is opened in another
+    // browser/device, because nothing ever left localStorage. localStorage is
+    // now kept only as a fast-paint cache while the real GET /preferences
+    // response loads, not as the source of truth.
     const [prefs, setPrefs] = useState<typeof PREFS_DEFAULTS>(() => {
         if (typeof window !== 'undefined') {
             try { const s = localStorage.getItem('user_preferences'); if (s) return { ...PREFS_DEFAULTS, ...JSON.parse(s) }; } catch {}
@@ -157,13 +165,45 @@ function PreferencesTab() {
     const [msg, setMsg] = useState('');
     useEffect(() => { applyTheme(prefs.theme); }, [prefs.theme]);
 
+    useEffect(() => {
+        apiClient.get('/preferences').then(({ data }) => {
+            const server = {
+                theme: data.theme,
+                language: data.language,
+                emailNotifications: data.email_notifications,
+                jobCompletionAlerts: data.job_completion_alerts,
+                securityAlerts: data.security_alerts,
+                billingNotifications: data.billing_notifications,
+            };
+            setPrefs(server);
+            localStorage.setItem('user_preferences', JSON.stringify(server));
+        }).catch(() => {
+            // Offline or not yet reachable — keep whatever was in localStorage
+            // (or defaults) rather than blanking the form.
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     async function handleSave() {
         setSaving(true);
-        localStorage.setItem('user_preferences', JSON.stringify(prefs));
-        applyTheme(prefs.theme);
-        setMsg('✓ PREFERENCES SAVED');
-        setSaving(false);
-        setTimeout(() => setMsg(''), 3000);
+        try {
+            await apiClient.put('/preferences', {
+                theme: prefs.theme,
+                language: prefs.language,
+                email_notifications: prefs.emailNotifications,
+                job_completion_alerts: prefs.jobCompletionAlerts,
+                security_alerts: prefs.securityAlerts,
+                billing_notifications: prefs.billingNotifications,
+            });
+            localStorage.setItem('user_preferences', JSON.stringify(prefs));
+            applyTheme(prefs.theme);
+            setMsg('✓ PREFERENCES SAVED');
+        } catch (err) {
+            setMsg(`✗ ${extractApiError(err, 'FAILED TO SAVE — CHANGES KEPT LOCALLY ONLY')}`);
+        } finally {
+            setSaving(false);
+            setTimeout(() => setMsg(''), 3000);
+        }
     }
 
     const selectStyle: React.CSSProperties = { ...inputStyle, appearance: 'none' as const };

@@ -28,6 +28,17 @@
   --mint-dim:  rgba(28, 138, 75, 0.08);
   --mint-glow: none;
 
+  /* ── Accent — Violet (AI Assistant) ──
+     Was referenced 13x in app/(dashboard)/assistant/page.tsx (Start Session
+     button, bot avatars, spinners, mode badges) but never defined -- every
+     var(--violet) resolved to nothing, leaving white text on an unset
+     background (invisible button/icons). Matches the ~139,92,246 rgba tint
+     already used for badge backgrounds on that page, darkened to the same
+     contrast level as --cyan/--mint/--amber/--red for readable white text. */
+  --violet:      #6D28D9;
+  --violet-dim:  rgba(139, 92, 246, 0.08);
+  --violet-glow: none;
+
   /* ── Warning ── */
   --amber:     #B4680A;
   --amber-dim: rgba(180, 104, 10, 0.08);

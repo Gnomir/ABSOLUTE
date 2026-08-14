@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Check, Copy, Eye, EyeOff, Handshake, KeyRound, Loader2, Plus, Trash2, X,
 } from 'lucide-react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
 
 // ─── Types (matching api/routes/developer.py exactly) ───
 
@@ -152,8 +152,7 @@ export default function DeveloperPage() {
       loadKeys();
       loadUsage();
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setKeyError(e?.response?.data?.detail ?? e?.message ?? 'не вдалось створити ключ');
+      setKeyError(extractApiError(err, 'не вдалось створити ключ'));
     } finally {
       setCreating(false);
     }
@@ -182,8 +181,7 @@ export default function DeveloperPage() {
       const r = await apiClient.post('/developer/partners/apply', form);
       setPartnerApp(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setApplyError(e?.response?.data?.detail ?? e?.message ?? 'не вдалось надіслати заявку');
+      setApplyError(extractApiError(err, 'не вдалось надіслати заявку'));
     } finally {
       setApplying(false);
     }

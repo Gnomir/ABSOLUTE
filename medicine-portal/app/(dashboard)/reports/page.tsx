@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import {
-  Award, CheckCircle2, ChevronDown, ChevronUp, Download, FileCheck2,
-  Loader2, ShieldCheck, X,
+  Award, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Download, FileCheck2,
+  FlaskConical, Loader2, ShieldCheck, X,
 } from 'lucide-react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
 
 // ─── Types (matching api/routes/compliance.py response shapes exactly) ───────
 
@@ -56,6 +56,71 @@ interface CertifyResult {
   checks_total: number;
 }
 
+// ─── Types (matching api/routes/pharma_chem_validate.py response shapes) ─────
+
+interface PropertyMetrics {
+  n_samples: number;
+  rmse: number | null;
+  mae: number | null;
+  pearson_r: number | null;
+  spearman_r: number | null;
+  mean_error: number | null;
+  rating: string;
+}
+
+interface PerClassMetrics {
+  mol_class: string;
+  n_molecules: number;
+  n_ok: number;
+  ip_pearson_r: number | null;
+  ip_rating: string;
+  en_pearson_r: number | null;
+  en_rating: string;
+}
+
+interface LipinskiValidation {
+  n_drug_class: number;
+  correct_predictions: number;
+  accuracy: number;
+}
+
+interface ValidationResult {
+  validation_id: string;
+  run_at: string;
+  basis_set: string;
+  subset_filter: string | null;
+  n_molecules: number;
+  n_computed_ok: number;
+  n_failed: number;
+  metrics: Record<string, PropertyMetrics>;
+  per_class: Record<string, PerClassMetrics>;
+  lipinski_validation: LipinskiValidation;
+  overall_score: number;
+  verdict: 'VALIDATED' | 'PARTIAL' | 'NEEDS_REVIEW';
+  summary: string[];
+  elapsed_ms: number;
+  reference_sources: Record<string, string>;
+}
+
+const VERDICT_COLOR: Record<string, string> = {
+  VALIDATED: 'var(--mint)', PARTIAL: 'var(--amber)', NEEDS_REVIEW: 'var(--red)',
+};
+
+const PROPERTY_LABELS: Record<string, string> = {
+  ground_state_energy_hartree: 'ЕНЕРГІЯ ОСН. СТАНУ (Ha)',
+  ionization_potential_ev: 'ПОТЕНЦІАЛ ІОНІЗАЦІЇ (еВ)',
+  homo_lumo_gap_ev: 'HOMO-LUMO ЗАЗОР (еВ)',
+  mean_electronegativity: 'ЕЛЕКТРОНЕГАТИВНІСТЬ',
+};
+
+const SUBSET_OPTIONS = [
+  { id: null as string | null, label: 'УСІ 40' },
+  { id: 'A_small', label: 'A: МАЛІ' },
+  { id: 'B_organic', label: 'B: ОРГАНІЧНІ' },
+  { id: 'C_hetero', label: 'C: ГЕТЕРО' },
+  { id: 'D_drug', label: 'D: ЛІКОПОДІБНІ' },
+];
+
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
   border: '1px solid var(--border)',
@@ -96,7 +161,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default function ReportsPage() {
+function ComplianceTab() {
   const [systemId, setSystemId] = useState(() => `screening-${new Date().toISOString().slice(0, 10)}`);
   const [qubits, setQubits] = useState(1023);
 
@@ -130,8 +195,7 @@ export default function ReportsPage() {
       });
       setAssessment(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setAssessError(e?.response?.data?.detail ?? e?.message ?? 'Не вдалося виконати оцінку');
+      setAssessError(extractApiError(err, 'Не вдалося виконати оцінку'));
     } finally {
       setAssessing(false);
     }
@@ -165,8 +229,7 @@ export default function ReportsPage() {
       });
       setCertificate(r.data);
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } }; message?: string };
-      setCertifyError(e?.response?.data?.detail ?? e?.message ?? 'Не вдалося видати сертифікат');
+      setCertifyError(extractApiError(err, 'Не вдалося видати сертифікат'));
     } finally {
       setCertifying(false);
     }
@@ -185,17 +248,6 @@ export default function ReportsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
-          <Award size={16} style={{ color: 'var(--mint)' }} />
-          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ЗВІТИ ТА СЕРТИФІКАТИ</h1>
-        </div>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
-          Оцініть свою дослідницьку кампанію за EU AI Act Article 9 та отримайте сертифікат з незмінним SHA-256 підписом —
-          для публікації, звітності перед інституцією чи довготривалого архіву доказів.
-        </p>
-      </div>
-
       <div style={panelStyle}>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
           <div>
@@ -303,6 +355,166 @@ export default function ReportsPage() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+// ─── Validation tab ─────────────────────────────────────────────────────────
+// 2026-08-11: POST /pharma-chem/validate existed on the backend — a blind
+// validation of the VITAEngine pipeline (VQE energy, ionization potential,
+// HOMO-LUMO gap, electronegativity, Lipinski classification) against 40 real
+// reference molecules with PUBLISHED sources (Szabo & Ostlund 1989, NIST
+// WebBook, G2 benchmark, Pauling scale) — with zero UI. This is the concrete
+// answer to "chym my krashchi za konkurentiv": not a claimed accuracy number,
+// a reproducible one, run on demand, against citable literature values.
+
+function ValidationTab() {
+  const [subset, setSubset] = useState<string | null>(null);
+  const [basisSet, setBasisSet] = useState<'sto-3g' | '6-31g' | 'cc-pvdz'>('sto-3g');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ValidationResult | null>(null);
+
+  async function run() {
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/pharma-chem/validate', { subset, basis_set: basisSet });
+      setResult(r.data.validation);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося виконати валідацію'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          Сліпий прогін обчислювального рушія (VQE, електронегативність, потенціал іонізації) проти 40 реальних референсних молекул
+          з опублікованих джерел — рушій НЕ бачить еталонні значення під час обчислення, порівняння відбувається лише після.
+        </p>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          {SUBSET_OPTIONS.map(s => (
+            <button key={s.label} onClick={() => setSubset(s.id)} style={{
+              padding: '0.4rem 0.8rem', background: subset === s.id ? 'var(--cyan-dim)' : 'transparent',
+              border: `1px solid ${subset === s.id ? 'var(--cyan)' : 'var(--border)'}`,
+              color: subset === s.id ? 'var(--cyan)' : 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: 'pointer',
+            }}>{s.label}</button>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+          {(['sto-3g', '6-31g', 'cc-pvdz'] as const).map(b => (
+            <button key={b} onClick={() => setBasisSet(b)} style={{
+              padding: '0.3rem 0.65rem', background: basisSet === b ? 'var(--mint-dim, rgba(28,138,75,0.08))' : 'transparent',
+              border: `1px solid ${basisSet === b ? 'var(--mint)' : 'var(--border)'}`,
+              color: basisSet === b ? 'var(--mint)' : 'var(--text-dim)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.56rem', fontWeight: 700, cursor: 'pointer',
+            }}>{b}</button>
+          ))}
+        </div>
+        <button onClick={run} disabled={loading} style={{ padding: '0.6rem 1.4rem', background: 'var(--cyan)', border: '1px solid var(--cyan)', color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          {loading ? <Loader2 size={13} /> : <FlaskConical size={13} />} ЗАПУСТИТИ ВАЛІДАЦІЮ
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <>
+          <div style={{ ...panelStyle, borderLeft: `3px solid ${VERDICT_COLOR[result.verdict] ?? 'var(--border)'}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: VERDICT_COLOR[result.verdict] ?? 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700 }}>
+                {result.verdict === 'VALIDATED' ? <CheckCircle2 size={14} /> : <BarChart3 size={14} />} {result.verdict.replace('_', ' ')}
+              </span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                загальний бал: {(result.overall_score * 100).toFixed(1)}% · {result.n_computed_ok}/{result.n_molecules} обчислено · {result.elapsed_ms.toFixed(1)} мс
+              </span>
+            </div>
+
+            <div className="table-scroll" style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.65rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                    {['ВЛАСТИВІСТЬ', 'N', 'RMSE', 'PEARSON R', 'ОЦІНКА'].map(h => (
+                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(result.metrics).map(([prop, m]) => (
+                    <tr key={prop} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{PROPERTY_LABELS[prop] ?? prop}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{m.n_samples}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{m.rmse != null ? m.rmse.toFixed(4) : '—'}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--cyan)', fontWeight: 700 }}>{m.pearson_r != null ? m.pearson_r.toFixed(4) : '—'}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{m.rating}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem' }}>
+            <Field label="LIPINSKI (КЛАС D) ТОЧНІСТЬ" value={`${result.lipinski_validation.correct_predictions}/${result.lipinski_validation.n_drug_class} (${(result.lipinski_validation.accuracy * 100).toFixed(0)}%)`} />
+            <Field label="ID ВАЛІДАЦІЇ" value={result.validation_id} />
+            <Field label="БАЗИС" value={result.basis_set} />
+            <Field label="ПІДМНОЖИНА" value={result.subset_filter ?? 'усі класи'} />
+          </div>
+
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.5rem' }}>ДЖЕРЕЛА РЕФЕРЕНСНИХ ЗНАЧЕНЬ</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+              {Object.entries(result.reference_sources).map(([k, v]) => (
+                <div key={k} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)' }}>
+                  <span style={{ color: 'var(--text-dim)' }}>{k}:</span> {v}
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ───────────────────────────────────────────────────────────────────
+
+export default function ReportsPage() {
+  const [tab, setTab] = useState<'compliance' | 'validation'>('compliance');
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <Award size={16} style={{ color: 'var(--mint)' }} />
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ЗВІТИ ТА СЕРТИФІКАТИ</h1>
+        </div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          Оцініть свою дослідницьку кампанію за EU AI Act Article 9 та отримайте сертифікат з незмінним SHA-256 підписом,
+          або запустіть сліпу валідацію обчислювального рушія проти реальних референсних даних з опублікованих джерел.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
+        {[
+          { id: 'compliance' as const, label: 'EU AI ACT ВІДПОВІДНІСТЬ', icon: ShieldCheck },
+          { id: 'validation' as const, label: 'ВАЛІДАЦІЯ МЕТОДОЛОГІЇ', icon: FlaskConical },
+        ].map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setTab(id)} style={{
+            padding: '0.55rem 1rem', background: 'transparent',
+            border: 'none', borderBottom: tab === id ? '2px solid var(--cyan)' : '2px solid transparent',
+            color: tab === id ? 'var(--cyan)' : 'var(--text-dim)',
+            fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700,
+            letterSpacing: '0.04em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem',
+          }}>
+            <Icon size={13} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'compliance' && <ComplianceTab />}
+      {tab === 'validation' && <ValidationTab />}
     </div>
   );
 }

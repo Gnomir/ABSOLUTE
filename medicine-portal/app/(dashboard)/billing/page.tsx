@@ -214,12 +214,12 @@ export default function BillingPage() {
                                 <div style={{ background: 'rgba(0,240,255,0.04)', border: '1px solid var(--border)', padding: '0.4rem 0.5rem', marginBottom: '0.4rem' }}>
                                     <div className="section-label" style={{ marginBottom: '0.15rem' }}>RUST NATIVE</div>
                                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--cyan)' }}>≤ {formatQubits(rustLimit)} QUBITS</div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)' }}>363.6M OPS/SEC · O(1) · AVX2</div>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)' }}>1.35B OPS/SEC · O(1) · AVX2</div>
                                 </div>
                                 <div style={{ background: 'rgba(0,255,133,0.04)', border: '1px solid var(--border)', padding: '0.4rem 0.5rem', marginBottom: '0.6rem' }}>
                                     <div className="section-label" style={{ marginBottom: '0.15rem' }}>WASM LOG-SCALAR</div>
                                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--mint)' }}>≤ {formatQubits(wasmLimit)} QUBITS</div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)' }}>14.6M OPS/SEC · LARGE-SCALE</div>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)' }}>150M OPS/SEC · LARGE-SCALE</div>
                                 </div>
 
                                 {isCurrent ? (

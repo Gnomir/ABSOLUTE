@@ -1,6 +1,6 @@
 'use client';
 import { useState, useCallback } from 'react';
-import apiClient from '@/lib/api-client';
+import apiClient, { extractApiError } from '@/lib/api-client';
 
 export type StepStatus = 'pending' | 'active' | 'done' | 'error';
 
@@ -88,8 +88,7 @@ export function usePipeline<T extends object>() {
     try {
       computeResult = await computeFn();
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail ?? 'Computation failed';
+      const detail = extractApiError(err, 'Computation failed');
       setState(s => ({
         ...s,
         phase: 'error',

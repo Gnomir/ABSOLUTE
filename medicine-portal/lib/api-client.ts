@@ -67,13 +67,24 @@ apiClient.interceptors.response.use(
                     const refreshResponse = await apiClient.post('auth/refresh', {
                         refresh_token: refreshToken,
                     });
-                    const { access_token, refresh_token: newRefreshToken } = refreshResponse.data;
+                    const { access_token, refresh_token: newRefreshToken, csrf_token } = refreshResponse.data;
                     if (access_token) localStorage.setItem('auth_token', access_token);
                     if (newRefreshToken) localStorage.setItem('refresh_token', newRefreshToken);
+                    if (csrf_token) setCSRFToken(csrf_token);
                     originalRequest.headers.Authorization = `Bearer ${access_token}`;
                 }
 
-                originalRequest.baseURL = '';
+                // 2026-08-11: this used to blank originalRequest.baseURL before
+                // retrying — since originalRequest.url is the relative path this
+                // client always uses ('/preferences', '/auth/refresh', ...), that
+                // turned the retry into a request against the Next.js origin
+                // directly (e.g. http://host/preferences instead of .../api/v1/
+                // preferences), a guaranteed 404 on every silent-refresh retry.
+                // Caught live while testing the CSRF-retry path below, which
+                // copied this exact line from here and immediately reproduced a
+                // 404 in the browser network log — this 401 path had the same
+                // bug, just harder to notice because a 404 here still lands in
+                // the same catch block as a real refresh failure.
                 return apiClient(originalRequest);
             } catch {
                 localStorage.removeItem('auth_token');
@@ -95,14 +106,47 @@ apiClient.interceptors.response.use(
             }
         }
 
-        // 403 handling — don't redirect for license errors
-        if (error.response?.status === 403) {
-            if (
-                errData?.error === 'Invalid or expired license' ||
-                errData?.error === 'License key required'
-            ) {
+        // CSRF-nonce staleness (2026-08-11): api/middleware/csrf_protection.py's
+        // Redis nonce TTL is 3600s (1h) — comment there says "matches session
+        // lifetime" but the actual access-token cookie lives 86400s (24h), and
+        // this client only ever calls setCSRFToken() once, at login
+        // (app/(auth)/login/page.tsx). Past the 1h mark, every PUT/POST/PATCH/
+        // DELETE in the app starts failing with 403 "Invalid CSRF token." even
+        // though the session itself is still fully valid — with no recovery
+        // short of a manual logout/login. POST /auth/refresh already mints and
+        // returns a fresh csrf_token (api/routes/auth.py:372); it was just
+        // never read here. Mirrors the 401 handler's retry-once pattern.
+        if (
+            error.response?.status === 403 &&
+            errData?.error === 'CSRF validation failed' &&
+            !originalRequest._csrfRetry
+        ) {
+            originalRequest._csrfRetry = true;
+            try {
+                const refreshToken = localStorage.getItem('refresh_token');
+                const refreshResponse = await apiClient.post(
+                    'auth/refresh',
+                    refreshToken ? { refresh_token: refreshToken } : {}
+                );
+                const { access_token, refresh_token: newRefreshToken, csrf_token } = refreshResponse.data;
+                if (access_token) localStorage.setItem('auth_token', access_token);
+                if (newRefreshToken) localStorage.setItem('refresh_token', newRefreshToken);
+                if (csrf_token) setCSRFToken(csrf_token);
+                originalRequest.headers['X-CSRF-Token'] = csrf_token || localStorage.getItem('csrf_token');
+                return apiClient(originalRequest);
+            } catch {
                 return Promise.reject(error);
             }
+        }
+
+        // 403 handling — only hard-redirect for the license_checker
+        // middleware's own block (`{"error": ...}` shape, e.g. "Invalid or
+        // expired license"). Route/domain-level 403s (qubit-limit exceeded,
+        // free-tier cap, etc.) use FastAPI's standard `{"detail": ...}`
+        // shape and are already handled inline by the calling page's own
+        // catch block (reads error.response.data.detail) — redirecting
+        // those away is wrong and (until access-denied existed) 404'd.
+        if (error.response?.status === 403 && errData?.error && !errData?.detail) {
             const url = error.config?.url || '';
             if (!url.includes('auth/')) {
                 if (!_isRedirecting) {
@@ -117,5 +161,27 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
     }
 );
+
+// FastAPI's `detail` field is a *string* on manually raised HTTPExceptions,
+// but Pydantic's own request-validation errors (422) put an ARRAY of
+// {type, loc, msg, input, ctx} objects there instead. Every page in this app
+// used to cast `detail` straight to `string` and hand it to setState/JSX —
+// crashes React with "Objects are not valid as a React child" the moment a
+// validation error (not a manual 400/404/etc.) comes back. Normalize both
+// shapes here once instead of re-implementing (and re-breaking) this per page.
+export function extractApiError(err: unknown, fallback: string): string {
+    const e = err as { response?: { data?: { detail?: unknown } }; message?: string };
+    const detail = e?.response?.data?.detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+        const joined = detail
+            .map((d) => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg: unknown }).msg) : String(d)))
+            .join('; ');
+        if (joined) return joined;
+    } else if (detail && typeof detail === 'object' && 'msg' in detail) {
+        return String((detail as { msg: unknown }).msg);
+    }
+    return e?.message ?? fallback;
+}
 
 export default apiClient;

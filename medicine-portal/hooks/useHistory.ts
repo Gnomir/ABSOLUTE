@@ -49,10 +49,15 @@ export function useHistory(module: string) {
   const fetchHistory = useCallback(async (starredOnly = false) => {
     setLoading(true);
     try {
+      // BUG FIX (сесія 238): GET /history/{module} has response_model=List[HistoryItem]
+      // — FastAPI serializes that as a bare JSON array, not {"items": [...]}. Reading
+      // res.data.items on an array is always undefined, so this silently returned []
+      // regardless of real data — the КАБІНЕТ activity widget and any History page
+      // built on this hook never showed anything, with no visible error.
       const res = await apiClient.get(`/history/${module}`, {
         params: { limit: 30, starred_only: starredOnly },
       });
-      setItems((res.data.items as HistoryItem[]) ?? []);
+      setItems((res.data as HistoryItem[]) ?? []);
     } catch {
       // silently fail — history is optional
     } finally {
@@ -62,8 +67,10 @@ export function useHistory(module: string) {
 
   const fetchSummary = useCallback(async () => {
     try {
+      // Same bug as above: GET /history/summary → response_model=List[ModuleSummary],
+      // a bare array — not {"modules": [...]}.
       const res = await apiClient.get('/history/summary');
-      const all: ModuleSummary[] = (res.data.modules as ModuleSummary[]) ?? [];
+      const all: ModuleSummary[] = (res.data as ModuleSummary[]) ?? [];
       setSummary(all.find(m => m.module === module) ?? null);
     } catch { /* optional */ }
   }, [module]);

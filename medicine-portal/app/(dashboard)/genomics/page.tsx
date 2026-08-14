@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  Dna, Loader2, RefreshCw, Scissors, Waves, X,
+  Dna, Loader2, RefreshCw, Scissors, Search, Waves, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 
@@ -62,6 +62,34 @@ interface CrisprJob {
   top_guides: CrisprGuide[];
   best_guide: CrisprGuide | null;
   high_efficiency_count: number;
+}
+
+interface OrfHit {
+  start: number;
+  end: number;
+  frame: number;
+  length_nt: number;
+  length_aa: number;
+}
+
+interface AnalyzeJob {
+  job_id: string;
+  sequence_type: 'DNA' | 'RNA' | 'protein' | 'unknown';
+  length: number;
+  engine: string;
+  amplitude: number;
+  gc_content?: number;
+  molecular_weight_da?: number;
+  cpg_islands?: number;
+  orfs_found?: number;
+  longest_orf_aa?: number;
+  orfs?: OrfHit[];
+  codon_adaptation?: Record<string, number>;
+  delta_g_kcal_mol?: number;
+  predicted_stem_loops?: number;
+  folding_stability?: string;
+  n_residues?: number;
+  aa_composition?: Record<string, number>;
 }
 
 const panelStyle: React.CSSProperties = {
@@ -355,10 +383,125 @@ function CrisprTab() {
   );
 }
 
+// ─── Tool 4: Universal Sequence Analysis (auto-detect DNA/RNA/protein) ─────────
+// 2026-08-11: POST /genomics/analyze existed on the backend (and was the very
+// endpoint whose ORF-finder O(n^2) DoS gap got closed the same day) but had no
+// UI anywhere — a researcher with an unknown sequence had to already know its
+// type before picking one of the 3 tabs above. This tab needs no type input at
+// all; the backend detects DNA vs RNA vs protein itself.
+
+const DEFAULT_UNKNOWN_SEQ = 'MADVNKFRTQAELVKHQWEELNADCVVSFEMLKKIAAENGLDPVMHRQFYSKVGL';
+
+function AnalyzeTab() {
+  const [sequence, setSequence] = useState(DEFAULT_UNKNOWN_SEQ);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AnalyzeJob | null>(null);
+
+  async function run() {
+    const seq = sequence.trim();
+    if (seq.length < 3) { setError('Введіть послідовність (мінімум 3 символи)'); return; }
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/genomics/analyze', { sequence: seq });
+      setResult(r.data.job);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося проаналізувати послідовність'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОСЛІДОВНІСТЬ (ТИП ВИЗНАЧИТЬСЯ АВТОМАТИЧНО — ДНК / РНК / БІЛОК)</div>
+        <textarea value={sequence} onChange={e => setSequence(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
+        <button onClick={run} disabled={loading} style={{ ...primaryBtnStyle(loading), marginTop: '0.9rem' }}>
+          {loading ? <Loader2 size={13} /> : <Search size={13} />} АНАЛІЗУВАТИ
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            <Field label="ТИП" value={result.sequence_type === 'unknown' ? 'НЕ РОЗПІЗНАНО' : result.sequence_type} />
+            <Field label="ДОВЖИНА" value={result.length} />
+            <Field label="М.М. (Da)" value={result.molecular_weight_da} />
+            {result.sequence_type !== 'protein' && <Field label="GC-ВМІСТ" value={result.gc_content !== undefined ? `${(result.gc_content * 100).toFixed(1)}%` : undefined} />}
+            {result.sequence_type === 'protein' && <Field label="ЗАЛИШКІВ" value={result.n_residues} />}
+            <Field label="ДВИГУН" value={result.engine} />
+          </div>
+
+          {result.sequence_type === 'DNA' && (
+            <div style={panelStyle}>
+              <div className="section-label" style={{ marginBottom: '0.6rem' }}>ORF ТА CAI-АДАПТАЦІЯ</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem', marginBottom: result.orfs?.length ? '0.75rem' : 0 }}>
+                <Field label="CpG-ОСТРОВИ" value={result.cpg_islands} />
+                <Field label="ORF ЗНАЙДЕНО" value={result.orfs_found} />
+                <Field label="НАЙДОВШИЙ ORF (аа)" value={result.longest_orf_aa} />
+                {result.codon_adaptation && Object.entries(result.codon_adaptation).map(([org, cai]) => (
+                  <Field key={org} label={`CAI · ${org.toUpperCase()}`} value={cai} />
+                ))}
+              </div>
+              {!!result.orfs?.length && (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        {['СТАРТ', 'КІНЕЦЬ', 'РАМКА', 'ДОВЖИНА (нт)', 'ДОВЖИНА (аа)'].map(h => (
+                          <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.orfs.map((o, i) => (
+                        <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
+                          <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{o.start}</td>
+                          <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{o.end}</td>
+                          <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{o.frame}</td>
+                          <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{o.length_nt}</td>
+                          <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{o.length_aa}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {result.sequence_type === 'RNA' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+              <Field label="ΔG (ккал/моль)" value={result.delta_g_kcal_mol} />
+              <Field label="STEM-LOOPS" value={result.predicted_stem_loops} />
+              <Field label="СТАБІЛЬНІСТЬ" value={result.folding_stability} />
+            </div>
+          )}
+
+          {result.sequence_type === 'protein' && result.aa_composition && (
+            <div style={panelStyle}>
+              <div className="section-label" style={{ marginBottom: '0.6rem' }}>СКЛАД АМІНОКИСЛОТ</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {Object.entries(result.aa_composition).sort((a, b) => b[1] - a[1]).map(([aa, count]) => (
+                  <div key={aa} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.3rem 0.55rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                    <span style={{ color: 'var(--cyan)', fontWeight: 700 }}>{aa}</span>
+                    <span style={{ color: 'var(--text-dim)' }}> × {count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // ─── Page ───────────────────────────────────────────────────────────────────────
 
 export default function GenomicsPage() {
-  const [tab, setTab] = useState<'codon' | 'rnafold' | 'crispr'>('codon');
+  const [tab, setTab] = useState<'codon' | 'rnafold' | 'crispr' | 'analyze'>('codon');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -377,6 +520,7 @@ export default function GenomicsPage() {
           { id: 'codon' as const, label: 'ОПТИМІЗАЦІЯ КОДОНІВ', icon: RefreshCw },
           { id: 'rnafold' as const, label: 'ЗГОРТАННЯ РНК', icon: Waves },
           { id: 'crispr' as const, label: 'CRISPR-СКРИНІНГ', icon: Scissors },
+          { id: 'analyze' as const, label: 'АНАЛІЗ ПОСЛІДОВНОСТІ', icon: Search },
         ].map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)} style={{
             padding: '0.55rem 1rem', background: 'transparent',
@@ -393,6 +537,7 @@ export default function GenomicsPage() {
       {tab === 'codon' && <CodonOptTab />}
       {tab === 'rnafold' && <RnaFoldTab />}
       {tab === 'crispr' && <CrisprTab />}
+      {tab === 'analyze' && <AnalyzeTab />}
     </div>
   );
 }
