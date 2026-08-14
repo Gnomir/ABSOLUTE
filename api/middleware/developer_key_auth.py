@@ -161,6 +161,26 @@ async def _check_rate_limit(key_id: str, rpm: int) -> bool:
         return True  # fail open
 
 
+async def resolve_developer_key_identity(request: Request) -> Optional[dict]:
+    """Soft, non-blocking developer-key resolution — usable from ANY route,
+    not just the hard-gated sandbox paths below.
+
+    Returns the same metadata dict as the sandbox middleware's internal
+    lookup (key_id/user_id/tier/env/rpm/daily) if the request carries a
+    valid, active `aqoe_live_*`/`aqoe_test_*` key, or None if absent/invalid
+    — callers decide what "no identity" means for them, this never raises
+    or blocks. Used by org_manager.resolve_account_id() as a fallback
+    identity source when no JWT is present, so that MCP-server / third-party
+    agent calls authenticated with a client's own personal developer key can
+    resolve to that client's account (same key_hash lookup the sandbox path
+    already trusts — not an arbitrary client-supplied user_id claim).
+    """
+    raw_key = _extract_raw_key(request)
+    if not raw_key:
+        return None
+    return await _lookup_key(raw_key)
+
+
 async def developer_key_middleware(request: Request, call_next):
     """FastAPI middleware — authenticates aqoe_* keys on sandbox paths."""
     path = request.url.path

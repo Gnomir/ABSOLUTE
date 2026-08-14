@@ -155,16 +155,37 @@ async def resolve_account_id(request: Request) -> str:
     Resolve which account (personal user_id, or a shared `org:{id}` pool)
     a request should read/write against.
 
-    Personal identity always comes from the verified JWT — never from a
-    client-supplied header. `X-Organization-Id` opts into the shared
+    Personal identity comes from a verified JWT, or — when no JWT is
+    present — a verified developer API key (`Authorization: Bearer
+    aqoe_live_*`/`aqoe_test_*` or `X-API-Key`, checked by sha256 hash
+    against `developer_api_keys`, see
+    api/middleware/developer_key_auth.py::resolve_developer_key_identity).
+    Both are authenticated lookups against a secret the caller possesses,
+    never an arbitrary client-supplied user_id claim — the JWT-only
+    restriction this docstring used to state was about not trusting a bare
+    header value, not about excluding other authenticated identity sources.
+    This is what lets an MCP server or third-party coding agent, configured
+    with a client's own personal developer key, write pharma/screening
+    results into that specific client's history (see
+    api/routes/pharma.py::_persist_pharma_history) instead of those runs
+    silently going unsaved. `X-Organization-Id` opts into the shared
     context, but only if the caller is live-verified as a member; a
     non-member supplying someone else's org id gets a 403, not a silent
     fallback to their personal account.
     """
+    from fastapi import HTTPException
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
 
-    user = await get_current_user(request)
-    user_id = user.get("user_id", user.get("sub", ""))
+    try:
+        user = await get_current_user(request)
+        user_id = user.get("user_id", user.get("sub", ""))
+    except HTTPException:
+        from api.middleware.developer_key_auth import resolve_developer_key_identity
+
+        meta = await resolve_developer_key_identity(request)
+        if not meta or not meta.get("user_id"):
+            raise
+        user_id = meta["user_id"]
 
     org_id = request.headers.get("X-Organization-Id")
     if not org_id:

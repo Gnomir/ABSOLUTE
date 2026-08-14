@@ -258,6 +258,73 @@ class TestResolveAccountId:
         assert account_id == "org:org-42"
 
     @pytest.mark.asyncio
+    async def test_no_jwt_falls_back_to_developer_key(self):
+        """сесія 238: an MCP server / third-party agent authenticated with a
+        client's own personal developer key (no JWT/cookie at all) should
+        still resolve to that client's account -- this is what makes
+        _persist_pharma_history actually save agent-driven runs instead of
+        them silently going unsaved (previously JWT was the only accepted
+        identity source)."""
+        from api.utils import org_manager
+        from fastapi import HTTPException
+
+        request = MagicMock()
+        request.headers = {}
+
+        async def no_jwt(req):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+
+        async def fake_dev_key(req):
+            return {"key_id": "k1", "user_id": "agent-client@example.com", "tier": "developer"}
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=no_jwt):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       side_effect=fake_dev_key):
+                account_id = await org_manager.resolve_account_id(request)
+        assert account_id == "agent-client@example.com"
+
+    @pytest.mark.asyncio
+    async def test_no_jwt_and_no_developer_key_raises_401(self):
+        """Neither identity source present -- must raise, never fall back to
+        an unauthenticated/anonymous account."""
+        from api.utils import org_manager
+        from fastapi import HTTPException
+
+        request = MagicMock()
+        request.headers = {}
+
+        async def no_jwt(req):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=no_jwt):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       AsyncMock(return_value=None)):
+                with pytest.raises(HTTPException) as exc_info:
+                    await org_manager.resolve_account_id(request)
+        assert exc_info.value.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_valid_jwt_never_touches_developer_key_path(self):
+        """A valid JWT should resolve directly -- the developer-key fallback
+        must not even be consulted when JWT auth already succeeded."""
+        from api.utils import org_manager
+
+        request = MagicMock()
+        request.headers = {}
+
+        async def fake_user(req):
+            return {"user_id": "jwt-user@example.com", "sub": "jwt-user@example.com"}
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_user):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       AsyncMock(side_effect=AssertionError("should not be called"))):
+                account_id = await org_manager.resolve_account_id(request)
+        assert account_id == "jwt-user@example.com"
+
+    @pytest.mark.asyncio
     async def test_org_header_without_membership_raises_403(self):
         from api.utils import org_manager
 
