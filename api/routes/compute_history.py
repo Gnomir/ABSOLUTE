@@ -38,6 +38,13 @@ _VALID_MODULES = frozenset({
     "pharma", "finance", "logistics", "government", "defense", "chemistry",
     "energy", "military", "sovereign", "coalition", "optimize", "synergy",
     "uit", "ai_pipeline", "pharma_discovery", "energy_grid", "compliance",
+    # BUG FIX (сесія 238): api/routes/pharma_chem.py has always written
+    # ModuleResult rows with module="pharma_chem" — missing here meant
+    # GET /history/pharma_chem 422'd unconditionally, so anything saved
+    # under that module could never be read back (though it did still show
+    # up, un-clickable, in the /history/summary aggregate since that query
+    # has no module allowlist).
+    "pharma_chem",
 })
 
 
