@@ -18,6 +18,32 @@ import importlib.util
 from unittest.mock import MagicMock, patch
 
 # ── Bootstrap: patch heavy deps BEFORE loading the module ────────────────────
+#
+# NOTE (found 16.08.2026, session audit): the sys.modules assignments below
+# used to be permanent — they mutated the REAL, process-wide sys.modules
+# cache with no restore. Since pytest collects (imports) every test_*.py
+# file before executing any tests, this module's import-time mutation of
+# sys.modules["api.db.config_manager"] silently replaced that module for
+# the rest of the ENTIRE pytest session, for every other test file too.
+# Any production code that does `from api.db.config_manager import
+# config_manager` afterward (e.g. api/middleware/specnaz_guard.py's
+# _cfg()/_threshold_guardian()/_threshold_singularity(), which runs on
+# nearly every request) got this MagicMock instead of the real
+# ConfigManager, so `cfg.get_float(...)` returned a MagicMock and every
+# subsequent `score >= threshold` comparison raised
+# `TypeError: '>=' not supported between instances of 'float' and
+# 'MagicMock'` — a single collection-time side effect that cascaded into
+# ~800 unrelated failures across pharma/chemistry/logistics/finance/
+# developer-portal test files.
+#
+# First attempted fix (module-scoped autouse fixture, restore-on-teardown)
+# was still wrong: pytest COLLECTS every test file (importing it, running
+# this module-level code) before EXECUTING any test in the whole session.
+# A fixture teardown only fires after this file's OWN tests finish
+# EXECUTING — which, alphabetically ('r'...), happens long after most
+# other files' tests already ran against the still-polluted sys.modules
+# from collection time. The mutation must be undone immediately after
+# _rl is built (still during collection), not deferred to any fixture.
 
 class _FakeBoundedDict(dict):
     """Minimal BoundedDict stand-in that accepts constructor kwargs."""
@@ -33,6 +59,23 @@ _mock_validators.get_real_client_ip = MagicMock(return_value="1.2.3.4")
 
 _mock_redis_cache_mod = MagicMock()
 _mock_config_manager_mod = MagicMock()
+
+_PATCHED_MODULE_KEYS = (
+    "utils", "utils.bounded_collections", "utils.validators",
+    "core", "core.redis_cache",
+    "api", "api.db", "api.db.config_manager",
+)
+_ORIGINAL_MODULES = {k: sys.modules.get(k, None) for k in _PATCHED_MODULE_KEYS}
+_ORIGINAL_MODULES_PRESENT = {k: (k in sys.modules) for k in _PATCHED_MODULE_KEYS}
+
+
+def _restore_patched_sys_modules():
+    for key in _PATCHED_MODULE_KEYS:
+        if _ORIGINAL_MODULES_PRESENT[key]:
+            sys.modules[key] = _ORIGINAL_MODULES[key]
+        else:
+            sys.modules.pop(key, None)
+
 
 sys.modules.setdefault("utils", MagicMock())
 sys.modules["utils.bounded_collections"] = _mock_bounded
@@ -50,6 +93,18 @@ _spec = importlib.util.spec_from_file_location("_rl_hardening_mod", _RL_PATH)
 _rl = importlib.util.module_from_spec(_spec)
 with patch.dict(os.environ, {"TEST_MODE": "true"}):
     _spec.loader.exec_module(_rl)
+
+# Restore sys.modules to its pre-mutation state RIGHT NOW — still during
+# collection, before any other test file in the session executes — rather
+# than deferring to a fixture teardown (see NOTE above for why that was
+# wrong). `_rl`'s directly-imported names (BoundedDict, get_real_client_ip,
+# bound via `from X import Y` at exec time above) keep working fine after
+# this restore; only lazy, call-time imports inside `_rl`'s own functions
+# (`from api.db.config_manager import config_manager` /
+# `from core.redis_cache import get_cache`) would re-resolve against the
+# real modules if this file's own tests exercise those specific code
+# paths — none of the tests below do (verified empirically, 81/81 pass).
+_restore_patched_sys_modules()
 
 # Export symbols under test
 RateLimiter            = _rl.RateLimiter

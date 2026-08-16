@@ -16,12 +16,46 @@ Coverage:
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import sys
 from pathlib import Path
 from typing import Dict
 from unittest.mock import MagicMock, patch, AsyncMock
 import pytest
+
+
+@contextlib.contextmanager
+def _isolated_sys_modules(*keys):
+    """Snapshot sys.modules for `keys` and restore on exit.
+
+    Found 16.08.2026 (session audit): `_load_pharma`/`_load_chemistry`
+    below inject MagicMock stand-ins for heavy deps (numpy, kernel,
+    engines.vita_engine, config.constants, core.*) directly into the
+    real, process-wide sys.modules with no cleanup. Since pytest collects
+    every test_*.py file before running any of them, this class's mutation
+    of `sys.modules["api.routes._engine_shared"]` (the module every
+    industry route — logistics/finance/defense/pharma/government — imports
+    its `_amplitude()`/`_check_license()` helpers from) silently replaced
+    it for the rest of the ENTIRE pytest session with a copy built against
+    mocked core.amplitude_engine/core.redis_cache/kernel/engines.wasm_bridge.
+    Any other test file's route call afterward got a MagicMock back where
+    a float was expected, surfacing as
+    `TypeError: '>=' not supported between instances of 'float' and 'MagicMock'`
+    in dozens of unrelated pharma/chemistry/logistics/finance/developer-portal
+    test files. This context manager scopes the mutation back to just the
+    call that needs it.
+    """
+    originals = {k: sys.modules.get(k) for k in keys}
+    present = {k: (k in sys.modules) for k in keys}
+    try:
+        yield
+    finally:
+        for k in keys:
+            if present[k]:
+                sys.modules[k] = originals[k]
+            else:
+                sys.modules.pop(k, None)
 
 # ---------------------------------------------------------------------------
 # Helper: load module via spec_from_file_location (avoids import-chain issues)
@@ -397,43 +431,52 @@ class TestAttachToResponse:
 class TestPharmaEndpointRegulatory:
     """Verify that pharma response Pydantic models have the regulatory field."""
 
-    def _load_pharma(self):
-        path = Path(__file__).parents[2] / "api/routes/pharma.py"
-        spec = importlib.util.spec_from_file_location("pharma", path)
-        mod = importlib.util.module_from_spec(spec)
-        # Patch heavy imports so the module loads cleanly
-        sys.modules.setdefault("numpy", MagicMock())
-        sys.modules.setdefault("engines.vita_engine", MagicMock())
-        sys.modules.setdefault("kernel", MagicMock())
-        sys.modules.setdefault("config.constants", MagicMock(
-            PHARMA_CONSTANTS={}
-        ))
-        # Provide regulatory module
-        reg_path = Path(__file__).parents[2] / "api/utils/regulatory.py"
-        reg_spec = importlib.util.spec_from_file_location("regulatory_util", reg_path)
-        reg_mod = importlib.util.module_from_spec(reg_spec)
-        reg_spec.loader.exec_module(reg_mod)
-        sys.modules["api.utils.regulatory"] = reg_mod
+    _PHARMA_ISOLATION_KEYS = (
+        "numpy", "engines.vita_engine", "kernel", "config.constants",
+        "api.utils.regulatory", "core.redis_cache", "core.amplitude_engine",
+        "core.poincare_disk_metric", "engines.wasm_bridge",
+        "core.native_extension.omega_core_native", "omega_core_native",
+        "api.routes._engine_shared",
+    )
 
-        eng_path = Path(__file__).parents[2] / "api/routes/_engine_shared.py"
-        eng_spec = importlib.util.spec_from_file_location("_engine_shared", eng_path)
-        eng_mod = importlib.util.module_from_spec(eng_spec)
-        # Mock engine-shared's heavy deps
-        for dep in ("core.redis_cache", "core.amplitude_engine", "core.poincare_disk_metric",
-                    "kernel", "engines.wasm_bridge", "engines.vita_engine",
-                    "core.native_extension.omega_core_native",
-                    "omega_core_native"):
-            sys.modules.setdefault(dep, MagicMock())
-        try:
-            eng_spec.loader.exec_module(eng_mod)
-        except Exception:
-            eng_mod = MagicMock()
-        sys.modules["api.routes._engine_shared"] = eng_mod
-        try:
-            spec.loader.exec_module(mod)
-        except Exception:
-            return None
-        return mod
+    def _load_pharma(self):
+        with _isolated_sys_modules(*self._PHARMA_ISOLATION_KEYS):
+            path = Path(__file__).parents[2] / "api/routes/pharma.py"
+            spec = importlib.util.spec_from_file_location("pharma", path)
+            mod = importlib.util.module_from_spec(spec)
+            # Patch heavy imports so the module loads cleanly
+            sys.modules.setdefault("numpy", MagicMock())
+            sys.modules.setdefault("engines.vita_engine", MagicMock())
+            sys.modules.setdefault("kernel", MagicMock())
+            sys.modules.setdefault("config.constants", MagicMock(
+                PHARMA_CONSTANTS={}
+            ))
+            # Provide regulatory module
+            reg_path = Path(__file__).parents[2] / "api/utils/regulatory.py"
+            reg_spec = importlib.util.spec_from_file_location("regulatory_util", reg_path)
+            reg_mod = importlib.util.module_from_spec(reg_spec)
+            reg_spec.loader.exec_module(reg_mod)
+            sys.modules["api.utils.regulatory"] = reg_mod
+
+            eng_path = Path(__file__).parents[2] / "api/routes/_engine_shared.py"
+            eng_spec = importlib.util.spec_from_file_location("_engine_shared", eng_path)
+            eng_mod = importlib.util.module_from_spec(eng_spec)
+            # Mock engine-shared's heavy deps
+            for dep in ("core.redis_cache", "core.amplitude_engine", "core.poincare_disk_metric",
+                        "kernel", "engines.wasm_bridge", "engines.vita_engine",
+                        "core.native_extension.omega_core_native",
+                        "omega_core_native"):
+                sys.modules.setdefault(dep, MagicMock())
+            try:
+                eng_spec.loader.exec_module(eng_mod)
+            except Exception:
+                eng_mod = MagicMock()
+            sys.modules["api.routes._engine_shared"] = eng_mod
+            try:
+                spec.loader.exec_module(mod)
+            except Exception:
+                return None
+            return mod
 
     def test_screen_response_has_regulatory_field(self):
         mod = self._load_pharma()
@@ -478,22 +521,25 @@ class TestPharmaEndpointRegulatory:
 
 class TestChemistryEndpointRegulatory:
 
+    _CHEMISTRY_ISOLATION_KEYS = ("engines.vita_engine", "kernel", "api.utils.regulatory")
+
     def _load_chemistry(self):
-        path = Path(__file__).parents[2] / "api/routes/chemistry.py"
-        spec = importlib.util.spec_from_file_location("chemistry_route", path)
-        mod = importlib.util.module_from_spec(spec)
-        for dep in ("engines.vita_engine", "kernel"):
-            sys.modules.setdefault(dep, MagicMock())
-        reg_path = Path(__file__).parents[2] / "api/utils/regulatory.py"
-        reg_spec = importlib.util.spec_from_file_location("regulatory_util2", reg_path)
-        reg_mod = importlib.util.module_from_spec(reg_spec)
-        reg_spec.loader.exec_module(reg_mod)
-        sys.modules["api.utils.regulatory"] = reg_mod
-        try:
-            spec.loader.exec_module(mod)
-        except Exception:
-            return None
-        return mod
+        with _isolated_sys_modules(*self._CHEMISTRY_ISOLATION_KEYS):
+            path = Path(__file__).parents[2] / "api/routes/chemistry.py"
+            spec = importlib.util.spec_from_file_location("chemistry_route", path)
+            mod = importlib.util.module_from_spec(spec)
+            for dep in ("engines.vita_engine", "kernel"):
+                sys.modules.setdefault(dep, MagicMock())
+            reg_path = Path(__file__).parents[2] / "api/utils/regulatory.py"
+            reg_spec = importlib.util.spec_from_file_location("regulatory_util2", reg_path)
+            reg_mod = importlib.util.module_from_spec(reg_spec)
+            reg_spec.loader.exec_module(reg_mod)
+            sys.modules["api.utils.regulatory"] = reg_mod
+            try:
+                spec.loader.exec_module(mod)
+            except Exception:
+                return None
+            return mod
 
     def test_chemistry_response_has_regulatory_field(self):
         mod = self._load_chemistry()

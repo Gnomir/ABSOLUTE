@@ -148,6 +148,26 @@ tests/unit/test_wasm_bridge.py         ← M modified
 
 ---
 
+### FINDING J-07 🔴 CRITICAL — ВИПРАВЛЕНО 16.08.2026 — 2 тестові файли непоправно псували `sys.modules` при collection, каскадом ламаючи ~750 несумісних тестів по всьому suite
+
+**Контекст:** партнер попросив виправити 916 провалів повного verified test suite. Категоризація за файлами виявила, що переважна більшість (сотні провалів у geть різних доменах — pharma, chemistry, logistics, finance, увесь developer-portal) мали ОДНУ спільну сигнатуру: `TypeError: '>=' not supported between instances of 'float' and 'MagicMock'` у `api/gateway.py`'s global exception handler.
+
+**Знайдено:** `tests/unit/test_rate_limit_hardening.py` на рівні МОДУЛЯ (виконується при імпорті/collection, до запуску будь-якого тесту в сесії) підміняв `sys.modules["api.db.config_manager"]` (і 7 інших ключів) на `MagicMock()` — без відновлення. Оскільки pytest спершу колектує (імпортує) УСІ `test_*.py` файли, а лише потім виконує тести, це псувало спільний `sys.modules` кеш для ЦІЛОЇ сесії. `api/middleware/specnaz_guard.py` (глобальний middleware, спрацьовує майже на кожен запит) робить `from api.db.config_manager import config_manager` лениво при кожному запиті — після забруднення `cfg.get_float("specnaz.threshold_*", ...)` повертав `MagicMock` замість float, і `score >= threshold_singularity` кидав `TypeError` на БУДЬ-якому HTTP-запиті через `TestClient`, у будь-якому тестовому файлі, для решти сесії.
+
+Другий, менший полютер: `tests/unit/test_cheminformatics_regulatory.py::TestPharmaEndpointRegulatory/_load_pharma()`/`TestChemistryEndpointRegulatory::_load_chemistry()` — викликається щоразу з тестового методу (не при collection), підміняв (без відновлення) `kernel`, `engines.vita_engine`, `config.constants`, і критично — `api.routes._engine_shared` (спільний файл amplitude-хелперів для ВСІХ індустріальних модулів) через `setdefault` на низку core-залежностей.
+
+**Перша спроба фіксу помилкова, знайдено й виправлено по ходу:** початково відновлення `sys.modules` було відкладено на `pytest.fixture(scope="module", autouse=True)` teardown — це НЕ спрацювало, бо teardown фіксується лише після виконання ВЛАСНИХ тестів файлу (виконання, алфавітний порядок 'r' — пізно), тоді як шкода стається на етапі collection (імпорт файлу, що відбувається для ВСІХ файлів одразу, до виконання БУДЬ-якого тесту, незалежно від алфавітного порядку). Підтверджено live через `pytest tests/unit/ -x` bisect: перший провал (`test_ai_pipeline.py`, файл 'a', задовго до 'r') зберігався навіть після "фіксу". Виправлено: відновлення `sys.modules` виконується НЕГАЙНО після `exec_module()`, ще під час collection, а не відкладено.
+
+**Виправлено:**
+- `test_rate_limit_hardening.py`: `_restore_patched_sys_modules()` викликається одразу після `exec_module(_rl)` (не через fixture)
+- `test_cheminformatics_regulatory.py`: обидва `_load_*` методи огорнуто `_isolated_sys_modules(*keys)` контекстним менеджером (snapshot/restore навколо самого виклику — тут це коректно спрацювало одразу, бо виклик відбувається при виконанні тесту, не при collection)
+
+**Результат — live-верифіковано:** повний verified suite **916 failed → 169 failed** (9767 passed → **10514 passed**), 462.3с. Один і той самий фікс закрив ~750 несумісних провалів у geть різних доменах одним махом.
+
+**Не зачіпає жоден продакшн-код** — обидва файли суто тестова інфраструктура; production `api/middleware/specnaz_guard.py` і `api/db/config_manager.py` не змінювались.
+
+---
+
 ## 4. ЗАЙВЕ
 
 ### FINDING J-06 ℹ️ INFO — 36 staged-as-deleted файлів (`D`) у git — не очищені
