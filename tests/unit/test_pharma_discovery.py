@@ -2,7 +2,7 @@
 """Unit tests — Pharma Drug Discovery Pipeline"""
 import os, sys, math, pytest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 os.environ["TEST_MODE"] = "true"
 
@@ -185,8 +185,24 @@ class TestRealLibraryMode:
     async def _seed_real_library(self):
         """Seed a small real library for user 'pytest-user' via the actual
         DB-backed insert path (async fixture — pytest-asyncio mode=auto)."""
-        from api.db.database import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal, engine
         from sqlalchemy import text as sql_text
+
+        # Found 16.08.2026 (session audit, full-suite run only — 52/52 pass
+        # standalone): `engine` is a module-level singleton created once at
+        # import time; its connection pool can hold a connection checked in
+        # by an EARLIER test file's now-closed event loop (pytest-asyncio's
+        # default fixture loop scope is per-function). Reusing that stale
+        # connection raises `RuntimeError: Event loop is closed` deep inside
+        # asyncpg. dispose() discards any stale pooled connections so the
+        # next checkout is created fresh on THIS test's current loop — the
+        # standard mitigation for this SQLAlchemy-async/pytest-asyncio
+        # pitfall, scoped to just this fixture (no shared pytest.ini change).
+        # Disposing again AFTER seeding matters too: the test body's own
+        # HTTP call (TestClient's anyio portal thread, a DIFFERENT execution
+        # context than this fixture's) must not inherit a connection this
+        # fixture's own loop checked out — same failure, different endpoint.
+        await engine.dispose()
 
         async with AsyncSessionLocal() as session:
             await session.execute(sql_text(
@@ -200,6 +216,7 @@ class TestRealLibraryMode:
                       ('pytest-user', 'test-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
                 """), {"name": f"REAL_CPD_{i}", "mw": 300.0 + i})
             await session.commit()
+        await engine.dispose()
 
     async def test_real_library_uses_actual_count(self):
         r = await run_discovery_pipeline(
@@ -248,8 +265,11 @@ class TestRealLibraryAnomalyDetection:
 
     @pytest.fixture(autouse=True)
     async def _seed_large_real_library(self):
-        from api.db.database import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal, engine
         from sqlalchemy import text as sql_text
+
+        # See _seed_real_library's comment above (event-loop/pool pitfall).
+        await engine.dispose()
 
         async with AsyncSessionLocal() as session:
             await session.execute(sql_text(
@@ -265,6 +285,7 @@ class TestRealLibraryAnomalyDetection:
                       (:uid, 'big-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
                 """), {"uid": self._USER, "name": f"BIG_CPD_{i}", "mw": 300.0 + (i % 5)})
             await session.commit()
+        await engine.dispose()
 
     async def test_large_real_library_triggers_anomaly_check(self):
         r = await run_discovery_pipeline(
@@ -337,8 +358,11 @@ class TestRealLibraryIdentityResolution:
 
     @pytest.fixture(autouse=True)
     async def _seed_real_library_for_jwt_user(self):
-        from api.db.database import AsyncSessionLocal
+        from api.db.database import AsyncSessionLocal, engine
         from sqlalchemy import text as sql_text
+
+        # See _seed_real_library's comment above (event-loop/pool pitfall).
+        await engine.dispose()
 
         async with AsyncSessionLocal() as session:
             await session.execute(sql_text(
@@ -353,6 +377,7 @@ class TestRealLibraryIdentityResolution:
                       (:uid, 'jwt-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
                 """), {"uid": self._JWT_USER, "name": f"REAL_CPD_{i}", "mw": 300.0 + i})
             await session.commit()
+        await engine.dispose()
 
     @pytest.fixture(scope="class")
     def client(self):
@@ -470,6 +495,38 @@ class TestEndpoints:
         assert body["o1_proof"]["verdict"] == "O(1) CONFIRMED"
         assert "what_we_have_they_dont" in body
         assert len(body["what_we_have_they_dont"]) >= 5
+
+    def test_screen_calls_persist_history(self, client):
+        """2026-08-15 regression guard: /pharma/discovery/screen computed a
+        real EU AI Act certificate but never called any history-persist
+        function at all -- results were invisible to /history/pharma and
+        the account dashboard's activity feed. Patched where the name is
+        looked up (pharma_discovery imports it from pharma.py)."""
+        with patch("api.routes.pharma_discovery._persist_pharma_history",
+                   AsyncMock()) as mock_persist:
+            r = client.post("/api/v1/pharma/discovery/screen", json={
+                "target": "EGFR", "n_compounds": 10_000, "qubits": 512,
+                "certify": False, "system_id": "test-pharma", "top_k": 5,
+            })
+        assert r.status_code == 200
+        mock_persist.assert_awaited_once()
+        call_kwargs = mock_persist.call_args.kwargs
+        assert call_kwargs["operation"] == "discovery_screen"
+        assert call_kwargs["verified"] is False
+        assert call_kwargs["cert_id"] is None
+
+    def test_screen_certified_persists_verified_true(self, client):
+        with patch("api.routes.pharma_discovery._persist_pharma_history",
+                   AsyncMock()) as mock_persist:
+            r = client.post("/api/v1/pharma/discovery/screen", json={
+                "target": "BCL-2", "n_compounds": 1_000, "qubits": 512,
+                "certify": True, "system_id": "certified-pharma",
+            })
+        assert r.status_code == 200
+        mock_persist.assert_awaited_once()
+        call_kwargs = mock_persist.call_args.kwargs
+        assert call_kwargs["verified"] is True
+        assert call_kwargs["cert_id"] == r.json()["certificate"]["certificate_id"]
 
 
 class TestPlateLayoutEndpoint:

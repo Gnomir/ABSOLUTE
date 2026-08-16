@@ -181,6 +181,22 @@ tests/unit/test_wasm_bridge.py         ← M modified
 
 ---
 
+### FINDING J-08 🔴 HIGH — ВИПРАВЛЕНО 16.08.2026 (pharma-scoped) — `test_pharma_discovery.py`'s async DB fixtures давали 5 setup-помилок/500 лише в контексті повного suite
+
+**Контекст:** продовження роботи над J-07 (916→169 провалів). З решти 169 партнер обрав виправити лише pharma-дотичну частину — `test_pharma_discovery.py`, 5 помилок (усі — `TestRealLibraryMode`/`TestRealLibraryAnomalyDetection`/`TestRealLibraryIdentityResolution`).
+
+**Знайдено:** усі 52 тести файлу проходять ізольовано (`pytest tests/unit/test_pharma_discovery.py` → 52/52), але в контексті ПОВНОГО suite — `RuntimeError: Event loop is closed` при setup фікстур (`_seed_real_library`/`_seed_large_real_library`/`_seed_real_library_for_jwt_user`). Причина: `api/db/database.py`'s `engine` — модульний singleton з connection pool, створений один раз на весь pytest-процес. `pytest-asyncio`'s дефолтний fixture loop scope — per-function (кожен async-тест отримує НОВИЙ event loop). Якщо пул містить з'єднання, зачекінене на loop ІНШОГО, раніше виконаного файлу — цей loop уже закритий, і повторне використання того з'єднання кидає `RuntimeError: Event loop is closed` глибоко в asyncpg.
+
+**Виправлено:** `await engine.dispose()` на початку КОЖНОЇ з 3 async-фікстур (примусово скидає застарілі з'єднання пулу, наступний checkout створюється на ПОТОЧНОМУ loop) — стандартний, задокументований мітигаційний патерн для цієї pytest-asyncio+SQLAlchemy-async пастки.
+
+**Друга хвиля, знайдена по ходу:** після першого фіксу 5 setup-ERROR зникли, але 3 з цих самих тестів почали падати з `AssertionError: {"detail":"Internal server error"}` — RAW HTTP 500 (той самий баг, інший execution-контекст: тіло тесту робить реальний виклик через `TestClient(app)`, який запускає свій ANYIO-портал у ОКРЕМОМУ потоці/loop, відмінному від фікстури). Виправлено додаванням `await engine.dispose()` ТАКОЖ ОДРАЗУ ПІСЛЯ seeding (не лише перед) у всіх 3 фікстурах — гарантує, що пул не передає loop-прив'язане з'єднання фікстури в тіло тесту.
+
+**Live-верифіковано:** повний suite — `test_pharma_discovery.py` тепер 52/52 без жодного F/E у контексті повного прогону (170 failed/10518 passed загалом, було 172/10516). Не зачіпає жоден продакшн-код (`api/db/database.py` не змінювався) — фікс суто в тестовій фікстурі.
+
+**Не виправлено (за межами обраного обсягу):** та сама коренева причина (shared pool across event loops) потенційно зачіпає інші async DB-тести поза pharma-доменом у решті 164 невиправлених провалів групи J-07 — генералізований фікс (`NullPool` для тестового engine, або `asyncio_default_fixture_loop_scope=session` у `pytest.ini`) НЕ застосований свідомо, бо це вийшло б за межі "лише pharma"-обсягу, обраного партнером.
+
+---
+
 ## 5. РОЗРИВИ ЗВ'ЯЗКІВ
 
 ### РОЗРИВ 1 — `ci.yml` тести ↔ git working tree
