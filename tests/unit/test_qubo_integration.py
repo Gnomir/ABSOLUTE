@@ -72,8 +72,14 @@ class TestPEMFBridgeIntegration:
 
     def test_large_problem_routes_to_hyperbolic(self):
         """Large problems (N > 1023) should route to Hyperbolic or Event Horizon."""
-        # Create a problem with large n_variables
-        n = 2000
+        # n=1050: smallest safe margin above the real Euclidean->Hyperbolic
+        # threshold (empirically N=1030, verified live 2026-08-16 via
+        # get_pemf_bridge().get_engine_info(n) — N=1024 is still Euclidean,
+        # R=0.761653 < _R_RUST_CEILING=0.762). Previously n=2000 made this
+        # test genuinely (not hung) slow: 338s for QUBOSolver's O(n^2) pure
+        # Python _greedy_construct, which the test doesn't need since it
+        # only asserts on engine_regime routing, not solution quality.
+        n = 1050
         Q = [[0.0] * n for _ in range(n)]
         for i in range(n):
             Q[i][i] = -1.0
