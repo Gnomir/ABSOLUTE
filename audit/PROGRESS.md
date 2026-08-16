@@ -6,7 +6,7 @@
 
 | Група | Назва | Статус | Звіт | Нотатка |
 |-------|-------|--------|------|---------|
-| **A** | Ядро-винаходи: O(1), holomisha, математичне ядро | ✅ Готово | `findings/A.md` | A-06🔴 test_poincare тестує POC; A-01⚠️ linear_math_lib.linear_verification відсутній |
+| **A** | Ядро-винаходи: O(1), holomisha, математичне ядро | ✅ Готово (A-01…A-15 усі закриті) | `findings/A.md` | A-15✅🔴 CRITICAL: test_cli_categories.py (100 нездійсненних тестів) блокував collection усього suite — видалено тест+3 docs; A-14✅ QUBO-тест n=2000→1050, 338с→42с; A-13✅ Live Accuracy badge endpoint; A-12✅🔴 CRITICAL: живий Docker-контейнер (25год); A-11✅🔴 CRITICAL: calculate_amplitude_precise() зависав 4+ год; A-10✅ fast_asin→libm::asin; A-09✅🔴 CRITICAL: stale omega_core_native.pyd; A-08✅ rdkit; A-07✅ чесний докстрінг; A-06✅; A-05✅ видалено мертвий код; A-04✅ переглянуто, не дефект; A-03✅; A-02✅ stale finding, вже виправлено раніше; A-01✅ stale finding, вже виправлено раніше |
 | **B** | Прошивка + Flasher (AQPU ISA, STM32, Flasher CLI) | ✅ Готово | `findings/B.md` | B-01🔴 amplitude_branch wrong theta N>53; B-03🔴 FPGA RTL .v відсутні |
 | **C** | API-бекенд (60+ routes, middleware, DB, utils) | ✅ Готово | `findings/C.md` | C-01🔴 hybrid_pipeline/industrial_dashboard `current_user.id` → AttributeError; C-02⚠️ 5 in-memory stores без DB; C-06🔴 нуль тестів для цих routes |
 | **D** | AQOE SDK — паритет ~22 мовних SDK | ✅ Готово | `findings/D.md` | D-01🔴 certify() відсутній в УСІХ 21 SDK + OpenAPI + Postman; D-02⚠️ version() тільки const; D-03⚠️ Python SDK без compute() |
@@ -14,7 +14,7 @@
 | **F** | Web-платформа / Developer Portal (Next.js) | ✅ Готово | `findings/F.md` | F-01⚠️ keys/webhooks/quickstart без тестів; F-02⚠️ developer/ untracked git; F-03⚠️ CLAUDE.md 92→438 |
 | **G** | CLI: up-cli, aqoe-cli, Flasher CLI | ✅ Готово | `findings/G.md` | G-01⚠️ poincare/ricci/riemann — 0 тестів; G-02ℹ️ aqoe-cli main() без sys.exit() |
 | **H** | MCP Server v2 | ✅ Готово | `findings/H.md` | H-01⚠️ 11/15 tools без dispatch тестів; H-02⚠️ tests/ untracked git |
-| **I** | Документація + патентні матеріали | ✅ Готово | `findings/I.md` | I-01⚠️ CLAUDE.md test count подвійний рахунок; I-02⚠️ docs/+PATENT/ 36 untracked |
+| **I** | Документація + патентні матеріали | ✅ Готово (усі I-01…I-06 закриті) | `findings/I.md` | I-06✅ README.md O(1)/NP-hard conflation; I-05✅ stale, SESSIONS_ARCHIVE.md давно tracked; I-04✅ PATENT/Документація/ директорія більше не існує; I-03✅ stale, CLAUDE.md вже явно виключає подвійний рахунок; I-02✅ здебільшого stale (36→6 untracked, інший набір); I-01✅ stale, CLAUDE.md вже консолідований (814 web-platform passed) |
 | **J** | Наскрізне: auth, безпека, тести, персистентність | ✅ Готово | `findings/J.md` | J-01🔴 877 untracked (65 сесій поза git); J-02🔴 .github/ untracked; J-03🔴 121 test files untracked |
 
 **Легенда:** ⏳ Очікує | 🔄 В роботі | ✅ Готово | ⚠️ Проблеми виявлено | ❌ Критичний баг
@@ -32,7 +32,7 @@
 - [x] `linear_math_lib/` — numpy-free ✅; тільки 2 файли (linear_verification відсутній) ⚠️ A-01
 - [x] `holomisha/` — 13 agents ✅, coalition_orchestrator ✅; .venv_new потрібен
 - [x] `core/poincare_disk_metric.py` — tanh(log₂(N+1)/10) ✅ PRODUCTION (не poincare_engine.py!)
-- [x] `core/poincare_engine.py` — POC, wrong formula, dead code ℹ️ A-03; test_poincare_engine.py тестує цей POC 🔴 A-06
+- [x] `core/poincare_engine_POC.py` (перейменовано 16.08.2026, було `poincare_engine.py`) — POC, wrong formula, dead code, ✅ A-03 fixed; test_poincare_engine.py тепер тестує production `PoincareDiskMetric`, 33/33 passed ✅ A-06 fixed
 - [x] `api/routes/synergy.py` — O(1)+O(√N)+EU AI Act pipeline ✅; INT-01..INT-06 ✅
 
 ### B — Прошивка + Flasher
