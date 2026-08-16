@@ -15,7 +15,7 @@
 | **G** | CLI: up-cli, aqoe-cli, Flasher CLI | ✅ Готово | `findings/G.md` | G-01⚠️ poincare/ricci/riemann — 0 тестів; G-02ℹ️ aqoe-cli main() без sys.exit() |
 | **H** | MCP Server v2 | ✅ Готово | `findings/H.md` | H-01⚠️ 11/15 tools без dispatch тестів; H-02⚠️ tests/ untracked git |
 | **I** | Документація + патентні матеріали | ✅ Готово (усі I-01…I-06 закриті) | `findings/I.md` | I-06✅ README.md O(1)/NP-hard conflation; I-05✅ stale, SESSIONS_ARCHIVE.md давно tracked; I-04✅ PATENT/Документація/ директорія більше не існує; I-03✅ stale, CLAUDE.md вже явно виключає подвійний рахунок; I-02✅ здебільшого stale (36→6 untracked, інший набір); I-01✅ stale, CLAUDE.md вже консолідований (814 web-platform passed) |
-| **J** | Наскрізне: auth, безпека, тести, персистентність | ✅ Готово | `findings/J.md` | J-01🔴 877 untracked (65 сесій поза git); J-02🔴 .github/ untracked; J-03🔴 121 test files untracked |
+| **J** | Наскрізне: auth, безпека, тести, персистентність | ✅ Готово | `findings/J.md` | J-09ℹ️ решта 164 передіснуючих провалів категоризовано, не виправлено (поза pharma-обсягом); J-08✅🔴 pharma_discovery engine.dispose() навколо async-фікстур, 5→0 помилок; J-07✅🔴 CRITICAL: sys.modules забруднення при collection (2 тестові файли) каскадом ламало ~750 тестів, 916→169; J-01🔴 877 untracked (65 сесій поза git); J-02🔴 .github/ untracked; J-03🔴 121 test files untracked |
 
 **Легенда:** ⏳ Очікує | 🔄 В роботі | ✅ Готово | ⚠️ Проблеми виявлено | ❌ Критичний баг
 
