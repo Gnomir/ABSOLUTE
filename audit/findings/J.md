@@ -197,6 +197,36 @@ tests/unit/test_wasm_bridge.py         ← M modified
 
 ---
 
+### FINDING J-09 ℹ️ INFO — ЗАДОКУМЕНТОВАНО, НЕ ВИПРАВЛЕНО (поза обраним обсягом) — решта 164 передіснуючих провалів з J-07, категоризовано за кластерами
+
+**Контекст:** після J-07 (916→169) і J-08 (pharma-частина, -3) партнер обрав НЕ поширювати виправлення за межі pharma/medicine (чинний standing-обсяг з 13.08.2026). Нижче — чесна категоризація решти ~164 (без фіксу), щоб наступна сесія не розвідувала з нуля.
+
+| Кластер | N | Коренева причина (зразково перевірено) |
+|---|---|---|
+| `test_license_security.py` | 31 | `license_server/` — окремий, раніше визнаний orphaned-сервіс (див. `project_license_server_audit_2026-08-04`); суміш drift-проблем: `ChallengeValidationRequest` документований, ніколи не реалізований; `LICENSE_SECRET_KEY` не встановлено в тестовому середовищі; `AdaptiveRateLimiter.__init__()` сигнатура розійшлась з тестом (`redis_client` kwarg); `HardwareFingerprint._run_cmd`/`WatermarkConfig.max_blind_seeds` — атрибути перейменовано/видалено |
+| `test_developer_sandbox.py` | 18 | `assert 401 == 200` — auth/license drift, потребує окремого розслідування |
+| `test_engine_router_compute.py` | 15 | `EngineRouter` не має атрибута `compute_amplitude` — тест випереджає реалізацію АБО метод перейменовано |
+| `test_engine_router_regression.py` | 7 | Той самий клас: `EngineRouter` не має `boundary_regression_check` |
+| `test_specnaz_guard.py` | 10 | Проходить ізольовано (own bisect) — ймовірно жертва ІНШОГО, ще не знайденого sys.modules/pool-забруднення (не той самий винуватець, що й J-07 — перевірено, ці 2 фікси вже застосовано) |
+| `test_alo_curvature_guided.py` | 9 | `EnhancedLandscapeConfig` не має атрибута `curvature_guided` — drift |
+| `test_all_solvers_participation.py` | 9 | РЕАЛЬНИЙ баг: `OmegaSolver` повертає невірну енергію (`E=-30.02 != x^T Q x = -13.43`) — знайдено live під час bisect цієї сесії, не досліджено глибше |
+| `test_security_audit.py` | 8 | Проходить ізольовано — ймовірно pollution-клас, не досліджено |
+| `test_notification_scheduler.py` | 8 | Проходить ізольовано — ймовірно pollution-клас, не досліджено |
+| `test_auth_endpoints.py` | 8 | `ModuleNotFoundError: No module named 'pyotp'` — та сама категорія, що A-08 (rdkit): заявлена, але не встановлена залежність у `.venv` |
+| `test_session61_heal_api.py` | 7 | Проходить ізольовано — ймовірно pollution-клас, не досліджено |
+| `test_lancedb_integration.py` | 6+9 err | `ModuleNotFoundError: No module named 'pyarrow'` — та сама категорія, відсутня залежність |
+| `test_optimization_log_cache.py` | 5 | Не досліджено |
+| `test_p2_topological_ai.py` / `test_p1_geometric_optimizations.py` | 4+3 | Не pharma; не досліджено (core geometric/topological AI) |
+| `test_license_checker.py` | 3 | Не досліджено, ймовірно суміжне з license_security drift |
+| `test_climate_module.py` | 3 | Не досліджено |
+| `test_developer_rate_limits.py` | 2 | UUID validation edge case (`invalid input for query argument $1: 'nonexistent-key'`) — тест передає non-UUID string там, де БД очікує UUID |
+| `test_cheminformatics_regulatory.py` | 2 | Реальний, окремий баг: Aspirin MW/HBA обчислення розходиться з очікуваним (180.0423 vs 180.15-180.17 діапазон; HBA=3 vs очікуваний 4) — знайдено під час J-07 роботи, не виправлено |
+| Інші (webhook_worker, synergy_bridge, specnaz_adapters, pharma_reality_upgrade, optimization_paged_cache/amplitude_engine, mathematical_correctness, large_scale_computation, enterprise_features, developer_playground, batch_endpoints) | ~10 | По 1 провалу кожен, не досліджено |
+
+**Правило для наступної сесії:** перш ніж виправляти будь-який з вищенаведених — спершу перевірити, чи він стабільний (не pollution-жертва) через ізольований прогін файлу; кілька з них (specnaz_guard, security_audit, notification_scheduler, session61_heal_api) вже підтверджено як "проходить ізольовано" — потребують того ж bisect-підходу, що виявив J-07/J-08, а не негайного фіксу коду.
+
+---
+
 ## 5. РОЗРИВИ ЗВ'ЯЗКІВ
 
 ### РОЗРИВ 1 — `ci.yml` тести ↔ git working tree
