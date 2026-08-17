@@ -37,8 +37,24 @@ except ImportError as _e:
     BlockchainLicenseRegistry = None
     _BLOCKCHAIN_REGISTRY_AVAILABLE = False
 
+try:
+    from license_server.receipt_registry import ReceiptAnchorRegistry
+    _RECEIPT_REGISTRY_AVAILABLE = True
+except ImportError as _e:
+    logging.getLogger(__name__).warning(
+        f"license_server.receipt_registry unavailable ({_e}) -- receipt "
+        "anchoring endpoints will return 503 instead of registering a "
+        "real registry."
+    )
+    ReceiptAnchorRegistry = None
+    _RECEIPT_REGISTRY_AVAILABLE = False
+
 # M-014 FIX: Ethereum tx_hash must be exactly 66 hex chars (0x + 64 hex)
 _TX_HASH_RE = re.compile(r'^0x[0-9a-fA-F]{64}$')
+
+# core/reproducibility_receipt.py's receipt_hash is a bare SHA-256 hex digest
+# (no 0x prefix) -- 64 hex chars.
+_RECEIPT_HASH_RE = re.compile(r'^(0x)?[0-9a-fA-F]{64}$')
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +66,11 @@ router = APIRouter()
 
 # Global blockchain registry instance
 blockchain_registry: Optional[BlockchainLicenseRegistry] = None
+
+# Global receipt-anchor registry instance (separate contract, see
+# license_server/receipt_registry.py docstring for why it's not merged
+# with blockchain_registry above).
+receipt_registry: Optional["ReceiptAnchorRegistry"] = None
 
 
 def get_blockchain_registry():
@@ -72,6 +93,27 @@ def get_blockchain_registry():
         )
 
     return blockchain_registry
+
+
+def get_receipt_registry():
+    """Dependency to get reproducibility-receipt anchor registry instance"""
+    global receipt_registry
+
+    if not _RECEIPT_REGISTRY_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail="Receipt registry module unavailable: license_server "
+                   "dependency not installed in this deployment.",
+        )
+
+    if receipt_registry is None:
+        receipt_registry = ReceiptAnchorRegistry(
+            rpc_url=os.getenv("POLYGON_RPC_URL"),
+            private_key=os.getenv("POLYGON_PRIVATE_KEY"),
+            contract_address=os.getenv("RECEIPT_REGISTRY_CONTRACT"),
+        )
+
+    return receipt_registry
 
 
 # ═══════════════════════════════════════════════════════════
@@ -120,6 +162,28 @@ class LicenseValidationResponse(BaseModel):
     expiry: Optional[int]
     status: Optional[str]
     hardware_hash: Optional[str]
+    message: str
+
+
+class AnchorReceiptRequest(BaseModel):
+    """Request model for anchoring a reproducibility_receipt on-chain"""
+    receipt_hash: str  # core/reproducibility_receipt.py's receipt_hash field
+    method: str        # core/reproducibility_receipt.py's method field
+
+
+class AnchorReceiptResponse(BaseModel):
+    """Response model for receipt anchoring"""
+    success: bool
+    tx_hash: Optional[str]
+    message: str
+
+
+class VerifyReceiptResponse(BaseModel):
+    """Response model for receipt anchor lookup"""
+    exists: bool
+    anchored_by: Optional[str]
+    anchored_at: Optional[int]
+    method: Optional[str]
     message: str
 
 
@@ -421,6 +485,111 @@ async def get_transaction_details(
         raise HTTPException(
             status_code=404,
             detail="Transaction not found or unavailable."
+        )
+
+
+# ═══════════════════════════════════════════════════════════
+# REPRODUCIBILITY RECEIPT ANCHOR ENDPOINTS
+#
+# Permissionless proof-of-existence for core/reproducibility_receipt.py
+# receipt_hash values. Separate contract/registry from the license
+# endpoints above -- see license_server/receipt_registry.py docstring.
+# ═══════════════════════════════════════════════════════════
+
+@router.post("/anchor-receipt", response_model=AnchorReceiptResponse)
+async def anchor_receipt(
+    request: AnchorReceiptRequest,
+    registry: "ReceiptAnchorRegistry" = Depends(get_receipt_registry)
+):
+    """
+    Anchor a reproducibility_receipt.receipt_hash on Polygon.
+
+    Any caller can anchor any receipt_hash (permissionless by design --
+    the contract itself only rejects re-anchoring an already-anchored
+    hash, so the first anchor time is the proof-of-existence timestamp).
+    """
+    if not _RECEIPT_HASH_RE.match(request.receipt_hash):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid receipt_hash format (expected 64 hex chars, "
+                   "optionally 0x-prefixed -- a SHA-256 digest)."
+        )
+    if not request.method or len(request.method) > 128:
+        raise HTTPException(
+            status_code=400,
+            detail="method must be a non-empty string of at most 128 characters."
+        )
+
+    try:
+        tx_hash = await registry.anchor_receipt(
+            receipt_hash_hex=request.receipt_hash,
+            method=request.method,
+        )
+
+        return AnchorReceiptResponse(
+            success=True,
+            tx_hash=tx_hash,
+            message="Receipt anchored successfully on Polygon"
+        )
+
+    except RuntimeError as e:
+        logger.error(f"Blockchain not configured for receipt anchor: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"Receipt anchoring failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Receipt anchoring failed. Please try again later."
+        )
+
+
+@router.get("/verify-receipt/{receipt_hash}", response_model=VerifyReceiptResponse)
+async def verify_receipt(
+    receipt_hash: str,
+    registry: "ReceiptAnchorRegistry" = Depends(get_receipt_registry)
+):
+    """
+    Look up whether a reproducibility_receipt.receipt_hash was anchored on-chain.
+
+    Anyone (auditor, regulator, customer) can call this without trusting
+    A.B.S.O.L.U.T.E.'s own servers or database -- the answer comes straight
+    from the Polygon contract state.
+    """
+    if not _RECEIPT_HASH_RE.match(receipt_hash):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid receipt_hash format (expected 64 hex chars, "
+                   "optionally 0x-prefixed -- a SHA-256 digest)."
+        )
+
+    try:
+        result = await registry.verify_anchor(receipt_hash_hex=receipt_hash)
+
+        return VerifyReceiptResponse(
+            exists=result["exists"],
+            anchored_by=result["anchored_by"] if result["exists"] else None,
+            anchored_at=result["anchored_at"] if result["exists"] else None,
+            method=result["method"] if result["exists"] else None,
+            message=(
+                "Receipt found on-chain" if result["exists"]
+                else "Receipt not anchored on-chain"
+            ),
+        )
+
+    except RuntimeError as e:
+        logger.error(f"Blockchain not configured for receipt verify: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Blockchain service unavailable. Please contact support."
+        )
+    except Exception as e:
+        logger.error(f"Receipt verification failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Receipt verification failed. Please try again later."
         )
 
 
