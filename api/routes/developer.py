@@ -1799,7 +1799,12 @@ def _playground_mock_response(endpoint: dict, params: dict) -> dict:
 async def list_playground_endpoints(category: str = ""):
     """Public: list available playground endpoints (optionally filtered by category)."""
     endpoints = _PLAYGROUND_ENDPOINTS
-    if category and category in _PLAYGROUND_CATEGORIES:
+    if category:
+        # Filter unconditionally — an unknown category naturally yields []
+        # via the comprehension below. The old `category in
+        # _PLAYGROUND_CATEGORIES` guard silently skipped filtering for any
+        # unrecognized category, returning ALL endpoints instead of an
+        # empty list (found 17.08.2026, live test failure).
         endpoints = [e for e in endpoints if e["category"] == category]
     return {
         "endpoints":  endpoints,
