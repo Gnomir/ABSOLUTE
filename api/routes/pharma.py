@@ -728,6 +728,9 @@ class ScreenResponse(BaseModel):
     eu_ai_act_cert: Optional[Dict] = None    # set only when body.certify=True and assessment passes
     # FOR RESEARCH USE ONLY — see regulatory.py
     regulatory: Optional[Dict] = None
+    # 2026-08-17: same gap as /pharma/admet's reproducibility_receipt —
+    # see that field's comment. Present on every non-empty screen.
+    reproducibility_receipt: Optional[Dict] = None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -750,10 +753,20 @@ async def _persist_pharma_history(
     request: Request, operation: str, label: str, params: Dict, result: Dict,
     amplitude: Optional[float], engine: Optional[str],
     qubits: Optional[int], compute_ms: Optional[float],
+    verified: bool = False, cert_id: Optional[str] = None,
 ) -> None:
     """Save a lightweight summary to module_results (best-effort, no raise).
     `result` should already be a small summary, not raw hit lists — this
-    is a history entry, not a data export."""
+    is a history entry, not a data export.
+
+    2026-08-15 audit: verified was hardcoded False here (and cert_id wasn't
+    even a field on the INSERT) regardless of whether the caller's request
+    actually had certify=True and a real EU AI Act certificate got issued
+    two lines later in the caller — every "pharma" history row was
+    unconditionally uncertified on the dashboard's "ПІДТВЕРДЖЕНО" stat, real
+    certificates included. Callers that have a certificate at persist time
+    should now pass it through; callers that never certify are unaffected
+    (defaults preserve the old, honest verified=False)."""
     account_id = await _history_account_id(request)
     if not account_id:
         return
@@ -763,7 +776,8 @@ async def _persist_pharma_history(
                 id=uuid.uuid4(), user_id=account_id, module="pharma",
                 operation=operation, label=label, params=params,
                 result=result, amplitude=amplitude, engine=engine,
-                qubits=qubits, compute_ms=compute_ms, verified=False,
+                qubits=qubits, compute_ms=compute_ms,
+                verified=verified, cert_id=cert_id,
             ))
             await session.commit()
     except Exception as exc:
@@ -1137,19 +1151,39 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         "source": "core.entanglement_necessity_oracle (Paper #19, Grover archetype)",
     }
 
+    screen_precision_proof = _precision_proof(best_e, "best_binding_energy_kcal_mol")
+    eu_ai_act_cert = (
+        _issue_pharma_certificate(
+            f"SCREEN_{uuid.uuid4().hex[:8].upper()}", screen_precision_proof["proof_hash"])
+        if body.certify else None
+    )
+
+    # Moved after cert issuance (2026-08-15) -- this used to run first, so
+    # the history row was always saved with verified=False even on a
+    # certify=True request that went on to get a real certificate two
+    # lines below; the dashboard's "ПІДТВЕРДЖЕНО" stat never reflected a
+    # single real cert issued by this endpoint.
     await _persist_pharma_history(
         request, operation="screen", label=body.target_protein,
         params={"compounds": n, "binding_threshold_kcal": body.binding_threshold_kcal},
         result={"compounds_screened": n, "hit_rate_pct": hit_rate,
                 "best_binding_energy": best_e, "potent_hits_count": potent_count},
         amplitude=amp, engine=eng, qubits=qubits,
-        compute_ms=round(elapsed_ms, 3))
+        compute_ms=round(elapsed_ms, 3),
+        verified=eu_ai_act_cert is not None,
+        cert_id=eu_ai_act_cert["certificate_id"] if eu_ai_act_cert else None,
+    )
 
-    screen_precision_proof = _precision_proof(best_e, "best_binding_energy_kcal_mol")
-    eu_ai_act_cert = (
-        _issue_pharma_certificate(
-            f"SCREEN_{uuid.uuid4().hex[:8].upper()}", screen_precision_proof["proof_hash"])
-        if body.certify else None
+    from core.reproducibility_receipt import compute_receipt
+    _screen_hits = hits[:500]
+    screen_reproducibility_receipt = compute_receipt(
+        method="pharma_screen",
+        inputs={
+            "compounds": [c.model_dump() for c in body.compounds],
+            "target_protein": body.target_protein,
+            "binding_threshold_kcal": body.binding_threshold_kcal,
+        },
+        output={"hits": _screen_hits, "hit_rate_pct": hit_rate, "best_binding_energy": best_e},
     )
 
     return ScreenResponse(
@@ -1200,6 +1234,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         ),
         eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_screen"),
+        reproducibility_receipt=screen_reproducibility_receipt,
     )
 
 
@@ -1812,6 +1847,18 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
 class ToxicityPredictRequest(BaseModel):
     smiles: str = Field(..., min_length=1, max_length=500,
                         description="SMILES string of the query compound")
+    explain: bool = Field(
+        False, description="If True, also return per-SMILES-token attention "
+                            "weight from the model's own last attention layer "
+                            "(real signal, not a heuristic overlay) — see "
+                            "token_importance/explanation_note on the response.")
+
+
+class TokenImportance(BaseModel):
+    position: int
+    token: str
+    attention_weight: float
+    relative_importance: float
 
 
 class ToxicityPredictResponse(BaseModel):
@@ -1821,6 +1868,9 @@ class ToxicityPredictResponse(BaseModel):
     model_info: Dict
     computation_time_ms: float
     regulatory: Optional[Dict] = None
+    token_importance: Optional[List[TokenImportance]] = None
+    explanation_method: Optional[str] = None
+    explanation_note: Optional[str] = None
 
 
 @router.post("/pharma/toxicity-predict", response_model=ToxicityPredictResponse)
@@ -1831,6 +1881,10 @@ async def toxicity_predict(body: ToxicityPredictRequest):
     heuristic formula over MW/logP/HBD/HBA/RotBonds. See model_info for the
     checkpoint's measured held-out validation ROC-AUC
     (core/aqua_toxicity_predictor.py, scripts/train_aqua_toxicity_model.py).
+
+    Pass explain=true for per-token attention weight (which parts of the
+    SMILES the model attended to most) — real model introspection, not a
+    fabricated heatmap; see explanation_note for its honest scope.
     """
     t0 = time.perf_counter()
     try:
@@ -1838,7 +1892,17 @@ async def toxicity_predict(body: ToxicityPredictRequest):
     except (FileNotFoundError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
-    predictions = predictor.predict(body.smiles)
+    token_importance = None
+    explanation_method = None
+    explanation_note = None
+    if body.explain:
+        result = predictor.predict_with_explanation(body.smiles)
+        predictions = result["predictions"]
+        token_importance = result["token_importance"]
+        explanation_method = result["explanation_method"]
+        explanation_note = result["explanation_note"]
+    else:
+        predictions = predictor.predict(body.smiles)
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
     return ToxicityPredictResponse(
@@ -1848,6 +1912,9 @@ async def toxicity_predict(body: ToxicityPredictRequest):
         model_info=predictor.model_info,
         computation_time_ms=round(elapsed_ms, 3),
         regulatory=_reg_meta("pharma_toxicity_predict"),
+        token_importance=token_importance,
+        explanation_method=explanation_method,
+        explanation_note=explanation_note,
     )
 
 
@@ -2025,6 +2092,13 @@ class ADMETResponse(BaseModel):
     methodology_notes: List[str] = Field(default_factory=list)
     eu_ai_act_cert: Optional[Dict] = None    # set only when body.certify=True and assessment passes
     regulatory: Optional[Dict] = None
+    # 2026-08-17: found live-verifying the pitch materials — this endpoint's
+    # own response never carried a reproducibility receipt, even though the
+    # rest of the platform (benchmark/attestation, plate_layout, the Lab
+    # Assistant's verify_reproducibility tool) already offers one and the
+    # underlying computation is the same deterministic formula. Closing
+    # that gap here rather than softening the marketing claim.
+    reproducibility_receipt: Optional[Dict] = None
 
 
 @router.post("/pharma/admet", response_model=ADMETResponse)
@@ -2436,6 +2510,29 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         if body.certify else None
     )
 
+    # 2026-08-15: /pharma/admet never called _persist_pharma_history at all
+    # (unlike /pharma/screen just above it in this file) -- every ADMET run,
+    # certified or not, was invisible to /history/pharma and the account
+    # dashboard's activity feed and "ПІДТВЕРДЖЕНО" stat.
+    await _persist_pharma_history(
+        request, operation="admet", label=f"{n} compound(s)",
+        params={"compounds": n},
+        result={"compounds_analyzed": n,
+                "top_drug_likeness": results[0]["overall_drug_likeness"] if results else None},
+        amplitude=amp, engine=eng, qubits=qubits,
+        compute_ms=round(elapsed_ms, 3),
+        verified=eu_ai_act_cert is not None,
+        cert_id=eu_ai_act_cert["certificate_id"] if eu_ai_act_cert else None,
+    )
+
+    from core.reproducibility_receipt import compute_receipt
+    _receipt_results = results[:1000]
+    reproducibility_receipt = compute_receipt(
+        method="pharma_admet",
+        inputs={"compounds": [c.model_dump() for c in body.compounds]},
+        output={"results": _receipt_results},
+    )
+
     return ADMETResponse(
         status="success",
         quantum_engine=eng,
@@ -2461,6 +2558,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         ),
         eu_ai_act_cert=eu_ai_act_cert,
         regulatory=_reg_meta("pharma_admet"),
+        reproducibility_receipt=reproducibility_receipt,
     )
 
 
@@ -2515,6 +2613,12 @@ async def predict_admet_smiles(request: Request, body: ADMETSmilesRequest):
             "computation_time_ms": round(elapsed_ms, 3),
             "status": "success",
             "methodology_notes": admet_resp.methodology_notes,
+            # 2026-08-17: predict_admet() already computed this — it just
+            # never made it into the flattened dict this SMILES-native/
+            # UI-facing endpoint actually returns (found live-checking why
+            # the /screen page's per-hit ADMET panel never showed a
+            # receipt despite the batch endpoint having one).
+            "reproducibility_receipt": admet_resp.reproducibility_receipt,
         }
     else:
         flat = {
@@ -2567,12 +2671,26 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
     """
     t0 = time.perf_counter()
 
+    # 2026-08-15 audit: apply_lipinski_filter has existed on this model since
+    # it was written ("Pre-filter by Lipinski Ro5", default True) but was
+    # never read anywhere -- every compound was always sent into
+    # virtual_screening() regardless of the setting. Note this is a genuine
+    # hard pre-filter (compounds excluded here never reach the engine at
+    # all), distinct from ScreenRequest's existing lipinski_penalty, which
+    # only soft-penalizes binding_affinity and never removes hits -- the two
+    # are complementary, not duplicates.
     compounds: List[Compound] = []
+    lipinski_prefiltered = 0
     for i, smi in enumerate(body.compounds):
         smi = smi.strip()
         if not smi:
             continue
         desc = _descriptors_from_smiles(smi)
+        if body.apply_lipinski_filter and _lipinski_violations(
+            desc["molecular_weight"], desc["logp"], desc["hbd"], desc["hba"]
+        ):
+            lipinski_prefiltered += 1
+            continue
         compounds.append(Compound(
             id=f"c{i}",
             smiles=smi,
@@ -2621,6 +2739,8 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         "target_match": screen_resp.target_match,
         "methodology_notes": screen_resp.methodology_notes,
         "eu_ai_act_cert": screen_resp.eu_ai_act_cert,
+        "lipinski_prefiltered_count": lipinski_prefiltered,
+        "reproducibility_receipt": screen_resp.reproducibility_receipt,
     }
 
 

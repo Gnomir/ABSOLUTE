@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -59,6 +59,27 @@ interface ScreenResult {
   target_match: TargetMatch | null;
   methodology_notes: string[];
   eu_ai_act_cert: { certificate_id: string; issued_at: string; risk_level: string; overall_score: number; immutable_hash: string } | null;
+  reproducibility_receipt: ReproducibilityReceipt | null;
+}
+
+// Proof-by-recomputation: same (method, inputs) -> bit-identical receipt_hash.
+// See core/reproducibility_receipt.py — recompute_fn(**inputs) and compare
+// output_hash, not a lookup against a stored record.
+interface ReproducibilityReceipt {
+  method: string;
+  seed: number | null;
+  code_version: string;
+  input_hash: string;
+  output_hash: string;
+  receipt_hash: string;
+  issued_at: string;
+}
+
+interface TokenImportance {
+  position: number;
+  token: string;
+  attention_weight: number;
+  relative_importance: number;
 }
 
 interface ToxicityResult {
@@ -67,6 +88,9 @@ interface ToxicityResult {
   predictions: Record<string, number>;
   model_info: { held_out_roc_auc?: number; macro_roc_auc?: number; [k: string]: unknown };
   computation_time_ms: number;
+  token_importance?: TokenImportance[] | null;
+  explanation_method?: string | null;
+  explanation_note?: string | null;
 }
 
 interface BudgetSelectResult {
@@ -110,6 +134,7 @@ interface AdmetResult {
   verdict: 'PROMISING' | 'BORDERLINE' | 'POOR';
   improvement_suggestions: string[];
   methodology_notes: string[];
+  reproducibility_receipt: ReproducibilityReceipt | null;
 }
 
 // Off-target selectivity comparison (POST /pharma/screen/selectivity-smiles)
@@ -228,6 +253,7 @@ interface CascadeResponse {
   integrity_hash: string;
   data_source: string;
   data_source_note: string;
+  reproducibility_receipt: ReproducibilityReceipt | null;
 }
 
 const panelStyle: React.CSSProperties = {
@@ -297,6 +323,30 @@ async function resolveSmiles(names: string[]): Promise<{ resolved: Array<{ query
   const resolved = allResults.filter(r => r.found && r.smiles).map(r => ({ query: r.query, smiles: r.smiles as string }));
   const notFound = allResults.filter(r => !r.found).map(r => r.query);
   return { resolved, notFound };
+}
+
+// Compact, honest proof-of-reproducibility badge — no "verify" button here
+// (unlike /discover's plate-layout receipt) since there's no server-side
+// re-verify endpoint for ADMET/screen results yet; showing the hash without
+// a working verify action would overclaim, so this stays read-only.
+function ReceiptBadge({ receipt }: { receipt: ReproducibilityReceipt | null }) {
+  if (!receipt) return null;
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap',
+      borderTop: '1px solid var(--border)', paddingTop: '0.5rem', marginTop: '0.5rem',
+    }}>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+        SHA-256 РЕСІПТ ВІДТВОРЮВАНОСТІ:
+      </span>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+        {receipt.receipt_hash.slice(0, 16)}…
+      </span>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)' }}>
+        code={receipt.code_version}
+      </span>
+    </div>
+  );
 }
 
 function AdmetPanel({ admet }: { admet: AdmetResult }) {
@@ -396,6 +446,7 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
           ))}
         </details>
       )}
+      <ReceiptBadge receipt={admet.reproducibility_receipt} />
     </div>
   );
 }
@@ -406,6 +457,45 @@ const TOX21_LABELS: Record<string, string> = {
   'NR-PPAR-gamma': 'PPAR-γ', 'SR-ARE': 'Окисний стрес (ARE)', 'SR-ATAD5': 'ДНК-репарація',
   'SR-HSE': 'Тепловий шок', 'SR-MMP': 'Мітохондрії (MMP)', 'SR-p53': 'p53 (пошкодження ДНК)',
 };
+
+function TokenImportanceStrip({ tox }: { tox: ToxicityResult }) {
+  const tokens = tox.token_importance;
+  if (!tokens || tokens.length === 0) return null;
+  return (
+    <div style={{ marginTop: '0.7rem', paddingTop: '0.7rem', borderTop: '1px solid var(--border-dim)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.4rem' }}>
+        <Eye size={12} style={{ color: 'var(--cyan)' }} />
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+          НА ЩО МОДЕЛЬ ЗВЕРНУЛА УВАГУ
+        </span>
+      </div>
+      <div
+        style={{
+          fontFamily: 'var(--font-mono)', fontSize: '0.78rem', lineHeight: 1.9,
+          padding: '0.5rem 0.6rem', background: 'var(--bg-panel)', border: '1px solid var(--border-dim)',
+          wordBreak: 'break-all',
+        }}
+      >
+        {tokens.map((t) => (
+          <span
+            key={t.position}
+            title={`${t.token} · вага уваги ${t.attention_weight.toFixed(4)} · відносна ${(t.relative_importance * 100).toFixed(0)}%`}
+            style={{
+              background: `rgba(255, 140, 60, ${t.relative_importance * 0.75})`,
+              padding: '0.05rem 0.02rem',
+              borderRadius: '2px',
+            }}
+          >
+            {t.token}
+          </span>
+        ))}
+      </div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.54rem', color: 'var(--text-dim)', marginTop: '0.4rem', lineHeight: 1.5 }}>
+        {tox.explanation_note ?? 'Реальна вага уваги останнього шару моделі на кожен токен SMILES — не формальна причинна атрибуція (не SHAP/Integrated Gradients).'}
+      </div>
+    </div>
+  );
+}
 
 function Tox21Panel({ tox }: { tox: ToxicityResult }) {
   const auc = tox.model_info?.held_out_roc_auc ?? tox.model_info?.macro_roc_auc;
@@ -440,6 +530,7 @@ function Tox21Panel({ tox }: { tox: ToxicityResult }) {
           );
         })}
       </div>
+      <TokenImportanceStrip tox={tox} />
     </div>
   );
 }
@@ -478,7 +569,7 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
     setToxLoading(true);
     setToxError(null);
     try {
-      const r = await apiClient.post('/pharma/toxicity-predict', { smiles: hit.smiles });
+      const r = await apiClient.post('/pharma/toxicity-predict', { smiles: hit.smiles, explain: true });
       setTox(r.data);
     } catch (err: unknown) {
       setToxError(apiErrMsg(err, 'Не вдалося отримати прогноз токсичності'));
@@ -797,6 +888,8 @@ function ScreeningTab() {
               </div>
             )
           )}
+
+          <ReceiptBadge receipt={result.reproducibility_receipt} />
 
           {result.hits.length > 0 && (
             <div style={panelStyle}>
@@ -1146,6 +1239,8 @@ function CascadeTab() {
               </div>
             </div>
           )}
+
+          <ReceiptBadge receipt={result.reproducibility_receipt} />
         </div>
       )}
     </div>

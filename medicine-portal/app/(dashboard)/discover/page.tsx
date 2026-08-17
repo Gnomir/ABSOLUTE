@@ -42,6 +42,7 @@ interface DiscoveryResponse {
   breakthrough_note: string;
   amplitude_saturated: boolean;
   amplitude_note?: string | null;
+  reproducibility_receipt: ReproducibilityReceipt | null;
 }
 
 interface BenchmarkResponse {
@@ -558,6 +559,20 @@ export default function DiscoverPage() {
                     Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
                   </div>
                   <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
+                </div>
+              )}
+
+              {result.reproducibility_receipt && (
+                <div style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                    SHA-256 РЕСІПТ ВІДТВОРЮВАНОСТІ:
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                    {result.reproducibility_receipt.receipt_hash.slice(0, 16)}…
+                  </span>
+                  <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+                    code={result.reproducibility_receipt.code_version}
+                  </span>
                 </div>
               )}
             </>

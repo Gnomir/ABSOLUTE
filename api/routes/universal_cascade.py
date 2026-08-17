@@ -32,7 +32,6 @@ Endpoints:
 """
 from __future__ import annotations
 
-import hashlib
 import math
 import time
 import uuid
@@ -430,8 +429,43 @@ def universal_screen(body: UCFRequest):
     # ── Finalize ──────────────────────────────────────────────────────────────
     total_ms = round((time.perf_counter() - t_total) * 1000, 3)
     now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    raw = f"{job_id}:{body.template}:{body.mode}:{n_sample}:{now_iso}"
-    result["integrity_hash"] = hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+    # 2026-08-17 (same audit finding + fix as api/routes/pharma_cascade.py --
+    # see that file's comment for the full story): the old integrity_hash
+    # hashed job_id (fresh uuid4 per call) and now_iso (current timestamp)
+    # together, so it was provably different on every call even for
+    # byte-identical requests -- not a reproducibility/integrity proof at
+    # all, just decoration. Real receipt below hashes only the actual
+    # request+result content (excluding job_id/timestamps), via
+    # core/reproducibility_receipt.py -- same guarantee already used by
+    # /pharma/admet, /pharma/screen, /pharma/discovery/screen,
+    # /pharma/cascade-screen.
+    # 2026-08-17 (caught live verifying api/routes/pharma_cascade.py's twin
+    # fix, then checked here defensively): result carries per-stage AND
+    # (in ITERATIVE mode) per-round "processing_ms" wall-clock timing
+    # nested inside result["rounds"][i]["processing_ms"] and again inside
+    # result["rounds"][i]["stage_results"][j]["processing_ms"] -- either
+    # would make the receipt hash vary run-to-run from timing noise alone,
+    # same bug just caught in pharma_cascade.py. Strip recursively rather
+    # than hand-enumerate every mode's exact nesting shape (STANDARD/
+    # CALIBRATE/VALIDATE/CUSTOM vs ITERATIVE have different structures).
+    def _strip_timing(obj):
+        if isinstance(obj, dict):
+            return {k: _strip_timing(v) for k, v in obj.items() if k != "processing_ms"}
+        if isinstance(obj, list):
+            return [_strip_timing(v) for v in obj]
+        return obj
+
+    from core.reproducibility_receipt import compute_receipt
+    _receipt_output = _strip_timing({k: v for k, v in result.items() if k not in ("job_id",)})
+    universal_receipt = compute_receipt(
+        method="universal_cascade",
+        inputs={"template": body.template, "mode": body.mode,
+                "target": body.target, "n_sample": n_sample},
+        output=_receipt_output,
+    )
+    result["integrity_hash"] = universal_receipt["receipt_hash"][:24]
+    result["reproducibility_receipt"] = universal_receipt
     result["processing_ms"] = total_ms
     result["run_at"] = now_iso
 

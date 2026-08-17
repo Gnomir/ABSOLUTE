@@ -72,6 +72,7 @@ from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
 from api.utils.eu_ai_act import assess_article9, issue_certificate
 from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
+from api.routes.pharma import _persist_pharma_history
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
     MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
@@ -374,6 +375,19 @@ class DiscoveryResult:
     # calibration pattern.
     amplitude_saturated: bool = False
     amplitude_note: Optional[str] = None
+    # 2026-08-15: added so the caller (virtual_screening) can pass real
+    # engine/amplitude values into _persist_pharma_history's history row,
+    # instead of the dashboard-facing history entry silently omitting them
+    # for this endpoint only (screen/admet/cascade all already had them).
+    engine: Optional[str] = None
+    amplitude: Optional[float] = None
+    # 2026-08-17: found live-checking the pitch/demo materials against the
+    # real product -- this pipeline (the flagship CNS-penetration/target-
+    # similarity screening flow) had no reproducibility receipt at all,
+    # unlike plate_layout/benchmark-attestation which already do. Same
+    # deterministic O(1) formula, same guarantee applies; closing the gap
+    # here rather than overselling it on the demo page.
+    reproducibility_receipt: Optional[Dict] = None
 
 
 async def run_discovery_pipeline(
@@ -598,6 +612,22 @@ async def run_discovery_pipeline(
             f"holomisha Ψ certainty={certainty:.4f}."
         )
 
+    from core.reproducibility_receipt import compute_receipt
+    discovery_receipt = compute_receipt(
+        method="pharma_discovery_screen",
+        inputs={
+            "target": target,
+            "qubits": qubits,
+            "data_source": data_source,
+            "sampled_compound_ids": [c.get("compound_id") for c in lead_compounds],
+        },
+        output={
+            "lead_compounds": lead_compounds,
+            "best_binding_score": best_score,
+            "holomisha_certainty": certainty,
+        },
+    )
+
     return DiscoveryResult(
         pipeline_id=pipeline_id,
         target=target,
@@ -632,6 +662,9 @@ async def run_discovery_pipeline(
             f"threshold for a handful of very small qubit counts (e.g. "
             f"qubits=1 gives amp=0.7071)."
         ),
+        engine=engine,
+        amplitude=amp,
+        reproducibility_receipt=discovery_receipt,
     )
 
 
@@ -705,6 +738,24 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         library_id=body.library_id,
     )
 
+    # 2026-08-15: this endpoint computed a real EU AI Act certificate
+    # (certify=True) but never called any history-persist function at all --
+    # same bug class already found+fixed in /pharma/screen, /pharma/admet,
+    # /pharma/cascade-screen. Reuses pharma.py's helper so discovery runs
+    # land in the same /history/pharma feed as the rest of the domain.
+    await _persist_pharma_history(
+        request, operation="discovery_screen", label=result.target,
+        params={"n_compounds": body.n_compounds, "target": body.target,
+                "use_real_library": body.use_real_library},
+        result={"pipeline_id": result.pipeline_id,
+                "n_screened": result.n_screened,
+                "best_binding_score": result.best_binding_score},
+        amplitude=result.amplitude, engine=result.engine, qubits=body.qubits,
+        compute_ms=result.total_time_ms,
+        verified=result.certificate is not None,
+        cert_id=result.certificate["certificate_id"] if result.certificate else None,
+    )
+
     return {
         "pipeline_id": result.pipeline_id,
         "target": result.target,
@@ -725,6 +776,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "compound_anomalies": result.compound_anomalies,
         "amplitude_saturated": result.amplitude_saturated,
         "amplitude_note": result.amplitude_note,
+        "reproducibility_receipt": result.reproducibility_receipt,
     }
 
 

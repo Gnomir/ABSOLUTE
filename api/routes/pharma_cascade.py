@@ -49,6 +49,7 @@ from api.routes.pharma_discovery import (
     _precognition_sample,
 )
 from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.routes.pharma import _persist_pharma_history
 
 router = APIRouter()
 
@@ -135,6 +136,7 @@ class CascadeScreenResponse(BaseModel):
     # makes that explicit in the response itself, not just in code comments.
     data_source: str = "synthetic_demonstration"
     data_source_note: str = _SYNTHETIC_DATA_SOURCE_NOTE
+    reproducibility_receipt: Optional[dict] = None
 
 
 class CascadeRetrieveResponse(BaseModel):
@@ -451,10 +453,45 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
                 "immutable_hash": cert_obj.immutable_hash,
             }
 
-    # ── Integrity hash ────────────────────────────────────────────────────────
-    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    raw = f"{cascade_id}:{body.target}:{n_sample}:{n_final}:{now_iso}"
-    integrity_hash = hashlib.sha256(raw.encode()).hexdigest()[:24]
+    # ── Reproducibility receipt ──────────────────────────────────────────────
+    # 2026-08-17 (found live-auditing this endpoint): the old "integrity_hash"
+    # here was hashlib.sha256(f"{cascade_id}:{target}:...:{now_iso}") --
+    # cascade_id (a fresh UUID per call) and now_iso (the current timestamp)
+    # are BOTH baked into the hashed payload, so it produced a DIFFERENT
+    # value on every single call even for byte-identical requests --
+    # confirmed live (two back-to-back identical POSTs -> two different
+    # hashes). A field named "integrity_hash" that can never be
+    # independently recomputed/verified is exactly the kind of decorative,
+    # non-functional "proof" this session's audit already flagged and
+    # removed elsewhere (core/holomisha_omega_infinity.py,
+    # core/optimized_holomisha_omega_infinity.py) -- except this one was in
+    # live, tracked, production code. Replaced with a real
+    # core/reproducibility_receipt.py receipt (same deterministic-formula
+    # guarantee already used by /pharma/admet, /pharma/screen, and
+    # /pharma/discovery/screen): hashing only target/input_count/results,
+    # never a random ID or a timestamp, so re-running with the same inputs
+    # now reproducibly gives the same receipt_hash.
+    # 2026-08-17 (caught live verifying THIS fix, second finding in the same
+    # spot): the first attempt hashed stage_results/top_candidates as-is,
+    # but each stage_results entry carries its own "processing_ms" wall-
+    # clock timing -- confirmed live, two back-to-back identical calls gave
+    # different receipt_hash purely because processing_ms varies run to
+    # run (e.g. 0.048ms vs 0.044ms), with every score/pass-fail/retention
+    # field byte-identical. Timing noise isn't part of what "reproducible"
+    # means here (core/reproducibility_receipt.py's own docstring: proves
+    # the COMPUTATION is deterministic, not that it always takes the same
+    # wall-clock time) -- strip processing_ms before hashing.
+    from core.reproducibility_receipt import compute_receipt
+    _stage_results_for_receipt = [
+        {k: v for k, v in sr.items() if k != "processing_ms"} for sr in stage_results
+    ]
+    cascade_receipt = compute_receipt(
+        method="pharma_cascade_screen",
+        inputs={"target": body.target, "total_input": body.n_compounds,
+                "precognition_sample": n_sample},
+        output={"stage_results": _stage_results_for_receipt, "top_candidates": top_candidates},
+    )
+    integrity_hash = cascade_receipt["receipt_hash"][:24]
 
     total_ms = round((time.perf_counter() - t_total) * 1000, 3)
 
@@ -469,14 +506,32 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
         "processing_ms": total_ms,
         "eu_ai_act_cert": cert,
         "integrity_hash": integrity_hash,
+        "reproducibility_receipt": cascade_receipt,
         "data_source": "synthetic_demonstration",
         "data_source_note": _SYNTHETIC_DATA_SOURCE_NOTE,
     }
 
     _fifo_set(_cascade_results, _CASCADE_RESULTS_MAX, cascade_id, {
-        "stored_at": now_iso,
+        "stored_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "result": result,
     })
+
+    # 2026-08-15: cascade-screen never called any history-persist function
+    # at all -- results (real certificates included, when certify=True)
+    # only ever lived in the in-memory _cascade_results FIFO, invisible to
+    # /history/pharma and the account dashboard's activity feed. Reuses
+    # pharma.py's helper (module="pharma") so cascade runs land in the same
+    # feed as /pharma/screen and /pharma/admet, not a separate bucket.
+    await _persist_pharma_history(
+        request, operation="cascade_screen", label=body.target,
+        params={"n_compounds": body.n_compounds, "target": body.target},
+        result={"cascade_id": cascade_id, "final_candidates": n_final,
+                "reduction_factor": cascade_efficiency["reduction_factor"]},
+        amplitude=amp, engine=engine, qubits=body.qubits,
+        compute_ms=total_ms,
+        verified=cert is not None,
+        cert_id=cert["certificate_id"] if cert else None,
+    )
 
     return result
 
