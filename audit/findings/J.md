@@ -221,7 +221,8 @@ tests/unit/test_wasm_bridge.py         ← M modified
 | `test_climate_module.py` | 3 | Не досліджено |
 | `test_developer_rate_limits.py` | 2 | UUID validation edge case (`invalid input for query argument $1: 'nonexistent-key'`) — тест передає non-UUID string там, де БД очікує UUID |
 | `test_cheminformatics_regulatory.py` | 2 | Реальний, окремий баг: Aspirin MW/HBA обчислення розходиться з очікуваним (180.0423 vs 180.15-180.17 діапазон; HBA=3 vs очікуваний 4) — знайдено під час J-07 роботи, не виправлено |
-| Інші (webhook_worker, synergy_bridge, specnaz_adapters, pharma_reality_upgrade, optimization_paged_cache/amplitude_engine, mathematical_correctness, large_scale_computation, enterprise_features, developer_playground, batch_endpoints) | ~10 | По 1 провалу кожен, не досліджено |
+| `test_developer_playground.py` | ✅0 (був 1) | **ВИПРАВЛЕНО 17.08.2026:** `GET /developer/playground/endpoints?category=X` фільтрував лише коли X — вже відома категорія (`category in _PLAYGROUND_CATEGORIES`); невідома категорія мовчки ігнорувала фільтр і повертала ВСІ ендпоінти замість `[]`. Виправлено — фільтрація безумовна, невідома категорія природньо дає `[]`. 20/20 |
+| Інші (webhook_worker, synergy_bridge, specnaz_adapters, pharma_reality_upgrade, optimization_paged_cache/amplitude_engine, mathematical_correctness, large_scale_computation, enterprise_features, batch_endpoints) | ~9 | По 1 провалу кожен, не досліджено |
 
 **Правило для наступної сесії:** перш ніж виправляти будь-який з вищенаведених — спершу перевірити, чи він стабільний (не pollution-жертва) через ізольований прогін файлу; кілька з них (specnaz_guard, security_audit, notification_scheduler, session61_heal_api) вже підтверджено як "проходить ізольовано" — потребують того ж bisect-підходу, що виявив J-07/J-08, а не негайного фіксу коду.
 
