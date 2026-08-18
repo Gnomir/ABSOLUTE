@@ -115,10 +115,29 @@ _SESSION_REDIS_TTL = 86400   # 24 hours
 _HISTORY_COMPACT_AT = 40     # compact when history exceeds this many messages
 _HISTORY_KEEP = 20           # keep the most recent N messages after compaction
 
+# AgentSession.history is a plain mutable list with no concurrency guard.
+# Live-observed (2026-08-15): the same session_id received two overlapping
+# /ask requests (37s and 54s, per api middleware's "Slow request" log),
+# each independently reading/appending session.history -- a real race on
+# BYOK LLM turns, which are slow enough (multi-round tool calling against
+# an external provider) for a second request to land mid-turn, whether
+# from a client retry, a double-click, or a second browser tab. One lock
+# per session_id serializes turns instead of interleaving them.
+_SESSION_LOCKS: Dict[str, asyncio.Lock] = {}
+
+
+def _get_session_lock(session_id: str) -> asyncio.Lock:
+    lock = _SESSION_LOCKS.get(session_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _SESSION_LOCKS[session_id] = lock
+    return lock
+
 
 def _store_session(session: AgentSession) -> None:
     if len(_SESSIONS) >= _MAX_SESSIONS:
         oldest = next(iter(_SESSIONS))
+        _SESSION_LOCKS.pop(oldest, None)
         del _SESSIONS[oldest]
     _SESSIONS[session.session_id] = session
 
@@ -171,6 +190,169 @@ async def _load_session_redis(session_id: str) -> Optional[AgentSession]:
     except Exception as e:
         logger.debug("Redis session load skipped: %s", e)
         return None
+
+
+# ─── Postgres persistence — durable chat history (survives restarts, no TTL) ──
+#
+# _SESSIONS (memory) and Redis both exist purely for fast, hot-path turn
+# handling and neither is meant to be permanent -- memory is wiped on every
+# API container restart (a real, repeated event this same session), and
+# Redis expires after _SESSION_REDIS_TTL regardless of whether the chat is
+# still relevant. Client requirement: a chat stays as a named, resumable
+# entry in the account until the user explicitly marks it done -- that
+# needs the same durable system of record used for everything else
+# user-facing in this app (PostgreSQL, lab_chat_sessions table), not a
+# cache with an expiry.
+
+def _derive_session_title(message: str) -> str:
+    """Title for the session list -- the first real user message, trimmed."""
+    title = " ".join(message.split())
+    return (title[:77] + "…") if len(title) > 77 else title
+
+
+async def _persist_session_pg(session: AgentSession, title: Optional[str] = None) -> None:
+    """Upsert the full session into lab_chat_sessions. Non-fatal -- a
+    persistence failure never breaks the user-facing turn. title is only
+    ever applied by the DB on the row's first write (COALESCE keeps
+    whatever was set first), so passing it on every call is safe."""
+    try:
+        from sqlalchemy import text, bindparam, JSON
+        from api.db.database import AsyncSessionLocal
+        stmt = text("""
+            INSERT INTO lab_chat_sessions
+                (session_id, user_id, account_id, mode, user_level, title,
+                 history, total_turns, error_count, updated_at)
+            VALUES
+                (:session_id, :user_id, :account_id, :mode, :user_level, :title,
+                 :history, :total_turns, :error_count, NOW())
+            ON CONFLICT (session_id) DO UPDATE SET
+                history = EXCLUDED.history,
+                total_turns = EXCLUDED.total_turns,
+                error_count = EXCLUDED.error_count,
+                title = COALESCE(lab_chat_sessions.title, EXCLUDED.title),
+                updated_at = NOW()
+        """).bindparams(bindparam("history", type_=JSON))
+        async with AsyncSessionLocal() as db:
+            await db.execute(stmt, {
+                "session_id": session.session_id,
+                "user_id": session.user_id,
+                "account_id": session.account_id or session.user_id,
+                "mode": session.mode.value,
+                "user_level": session.user_level.value,
+                "title": title,
+                "history": session.history,
+                "total_turns": session.total_turns,
+                "error_count": session.error_count,
+            })
+            await db.commit()
+    except Exception as e:
+        logger.debug("Postgres session persist skipped: %s", e)
+
+
+async def get_session_from_pg(session_id: str, user_id: str) -> Optional[AgentSession]:
+    """Load a session from the durable Postgres record when it's no longer
+    in memory or Redis (container restart, or older than Redis's TTL) --
+    lets a user resume an old conversation. Rehydrates it into the
+    in-memory _SESSIONS cache so the next turn behaves like any other live
+    session. Scoped to the caller's own user_id in the SQL itself -- never
+    returns another user's session."""
+    try:
+        from sqlalchemy import text
+        from api.db.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            row = (await db.execute(text("""
+                SELECT session_id, user_id, account_id, mode, user_level,
+                       history, total_turns, error_count
+                FROM lab_chat_sessions
+                WHERE session_id = :sid AND user_id = :uid
+            """), {"sid": session_id, "uid": user_id})).first()
+        if row is None:
+            return None
+        history = row.history if isinstance(row.history, list) else json.loads(row.history or "[]")
+        session = AgentSession(
+            session_id=row.session_id,
+            user_id=row.user_id,
+            mode=AgentMode(row.mode),
+            user_level=UserLevel(row.user_level),
+            history=history,
+            error_count=row.error_count,
+            total_turns=row.total_turns,
+            account_id=row.account_id,
+        )
+        _store_session(session)
+        return session
+    except Exception as e:
+        logger.debug("Postgres session load skipped: %s", e)
+        return None
+
+
+async def list_sessions_pg(user_id: str, limit: int = 50) -> list[dict]:
+    """List this user's own persisted chat sessions, most recently active
+    first -- the data behind the account's chat/activity dashboard."""
+    try:
+        from sqlalchemy import text
+        from api.db.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            rows = (await db.execute(text("""
+                SELECT session_id, mode, user_level, title, status,
+                       total_turns, created_at, updated_at
+                FROM lab_chat_sessions
+                WHERE user_id = :uid
+                ORDER BY updated_at DESC
+                LIMIT :limit
+            """), {"uid": user_id, "limit": limit})).all()
+        return [
+            {
+                "session_id": r.session_id,
+                "mode": r.mode,
+                "user_level": r.user_level,
+                "title": r.title,
+                "status": r.status,
+                "total_turns": r.total_turns,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+            }
+            for r in rows
+        ]
+    except Exception as e:
+        logger.debug("Postgres session list skipped: %s", e)
+        return []
+
+
+async def complete_session_pg(session_id: str, user_id: str) -> bool:
+    """Mark a session 'completed' -- it stops looking active but stays in
+    the account's history, unlike a hard delete."""
+    try:
+        from sqlalchemy import text
+        from api.db.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(text("""
+                UPDATE lab_chat_sessions SET status = 'completed', updated_at = NOW()
+                WHERE session_id = :sid AND user_id = :uid
+            """), {"sid": session_id, "uid": user_id})
+            await db.commit()
+            return result.rowcount > 0
+    except Exception as e:
+        logger.debug("Postgres session complete skipped: %s", e)
+        return False
+
+
+async def delete_session_pg(session_id: str, user_id: str) -> bool:
+    """Hard-delete a session's durable record -- explicit and separate
+    from 'complete'; most users just complete a chat, this is for someone
+    who actually wants it gone."""
+    try:
+        from sqlalchemy import text
+        from api.db.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(text("""
+                DELETE FROM lab_chat_sessions WHERE session_id = :sid AND user_id = :uid
+            """), {"sid": session_id, "uid": user_id})
+            await db.commit()
+            return result.rowcount > 0
+    except Exception as e:
+        logger.debug("Postgres session delete skipped: %s", e)
+        return False
 
 
 async def _check_training_consent(user_id: str) -> bool:
@@ -1029,7 +1211,12 @@ async def _get_llm_provider(session: AgentSession):
 
 _MOLECULE_RE = re.compile(
     r'\b(ibuprofen|aspirin|paracetamol|caffeine|dopamine|serotonin|insulin|penicillin|'
-    r'morphine|codeine|warfarin|metformin|atorvastatin)\b',
+    r'morphine|codeine|warfarin|metformin|atorvastatin|'
+    # EGFR-inhibitor set this platform's own UI quick-start templates and
+    # research validation (docs/reports/PHARMA_REAL_WORLD_VALIDATION) name
+    # by name -- missing here meant the rule-based fallback couldn't
+    # recognize the exact compounds the product showcases as examples.
+    r'gefitinib|erlotinib|osimertinib|afatinib|lapatinib)\b',
     re.I
 )
 _PROTEIN_RE = re.compile(
@@ -1051,15 +1238,7 @@ async def _rule_based_response(
     msg_lower = message.lower()
     tool_results = []
 
-    # Detect intent
-    is_molecule_query = any(kw in msg_lower for kw in [
-        "molecule", "compound", "smiles", "formula", "drug", "молекул", "сполук",
-        "знайди", "знайти", "пошук", "lookup", "ibuprofen", "aspirin", "find"
-    ])
-    is_protein_query = any(kw in msg_lower for kw in [
-        "protein", "білок", "gene", "ген", "uniprot", "alphafold", "structure",
-        "insulin", "p53", "brca", "enzyme", "receptor"
-    ])
+    # Detect intent for the branches that have no dedicated name regex
     is_compute_query = any(kw in msg_lower for kw in [
         "compute", "amplitude", "qubits", "obchysly", "обчисл", "розрахунок"
     ])
@@ -1067,11 +1246,18 @@ async def _rule_based_response(
         "certif", "eu ai act", "сертифік", "compliance", "article 9"
     ])
 
-    # Extract molecule name from text
+    # Extract molecule/protein name from text. A regex match on a specific
+    # named compound or target IS the intent signal -- a message containing
+    # "Gefitinib" or "EGFR" doesn't also need a generic trigger word like
+    # "molecule"/"protein" to be recognized (that extra AND-gate used to
+    # silently suppress correct matches: _PROTEIN_RE already recognizes
+    # "egfr"/"her2"/"ace2", but none of those were in the old keyword list,
+    # so a message that only named the target -- no generic word at all --
+    # fell straight through to the generic help response).
     mol_match = _MOLECULE_RE.search(message)
     prot_match = _PROTEIN_RE.search(message)
 
-    if is_molecule_query and mol_match:
+    if mol_match:
         mol_name = mol_match.group(0)
         tool_result = await _execute_tool("pharma_lookup", {"molecule": mol_name})
         tool_results.append(("pharma_lookup", tool_result))
@@ -1085,7 +1271,7 @@ async def _rule_based_response(
                 tool_results,
             )
 
-    elif is_protein_query and prot_match:
+    elif prot_match:
         prot_name = prot_match.group(0)
         tool_result = await _execute_tool("protein_lookup", {"protein": prot_name})
         tool_results.append(("protein_lookup", tool_result))
@@ -1186,7 +1372,6 @@ def _format_help_response(session: AgentSession) -> str:
             f"- 🧬 Знайти білок: *'Структура insulin'* або *'p53 людини'*\n"
             f"- ⚗️ Квантова хімія: *'VQE для H2O'*, *'кінетика CH4+O2'*, *'ентальпія CO2+H2O'*\n"
             f"- ⚡ Обчислити амплітуду AQOE: *'Обчисли з 100 кубітами'*\n"
-            f"- 🏭 Оптимізація: логістика, фінанси, фармація, оборона, державні фінанси\n"
             f"- 📜 Сертифікація EU AI Act Article 9 для публікації\n\n"
             f"Просто напишіть, що вам потрібно — звичайною мовою!"
         )
@@ -1294,70 +1479,97 @@ async def agent_respond(session: AgentSession, user_message: str) -> dict:
             "session_id": str,
         }
     """
-    session.add_message("user", user_message)
+    # Serialize turns on the same session -- see _SESSION_LOCKS comment.
+    # Concurrent /ask calls (client retry, double-click, a second tab) used
+    # to race directly on session.history; now the second call simply waits
+    # for the first turn to finish before reading/mutating it.
+    async with _get_session_lock(session.session_id):
+        session.add_message("user", user_message)
 
-    errors_detected: list[str] = []
-    tools_called: list[dict] = []
+        errors_detected: list[str] = []
+        tools_called: list[dict] = []
 
-    # SEMI_AUTO: detect parameter/semantic errors before processing
-    if session.mode == AgentMode.SEMI_AUTO:
-        errors_detected = _detect_errors(user_message)
-        if errors_detected:
-            session.error_count += len(errors_detected)
+        # SEMI_AUTO: detect parameter/semantic errors before processing
+        if session.mode == AgentMode.SEMI_AUTO:
+            errors_detected = _detect_errors(user_message)
+            if errors_detected:
+                session.error_count += len(errors_detected)
 
-    # History compaction — prevent context overflow on long sessions
-    if len(session.history) > _HISTORY_COMPACT_AT:
-        session.history = session.history[-(_HISTORY_KEEP * 2):]
-        logger.debug("Compacted session %s history to %d messages", session.session_id, len(session.history))
+        # History compaction — prevent context overflow on long sessions
+        if len(session.history) > _HISTORY_COMPACT_AT:
+            session.history = session.history[-(_HISTORY_KEEP * 2):]
+            logger.debug("Compacted session %s history to %d messages", session.session_id, len(session.history))
 
-    # Try the client's own BYOK LLM provider first
-    provider = await _get_llm_provider(session)
-    if provider:
-        response_text, tools_called = await _llm_respond(
-            provider, session, user_message
-        )
-    else:
-        # Rule-based fallback
-        response_text, raw_tools = await _rule_based_response(user_message, session)
-        tools_called = [
-            {"tool": t[0], "result_keys": list(t[1].keys()), "result_preview": _bounded_preview(t[1])}
-            for t in raw_tools
-        ]
+        # Try the client's own BYOK LLM provider first
+        provider = await _get_llm_provider(session)
+        if provider:
+            response_text, tools_called = await _llm_respond(
+                provider, session, user_message
+            )
+        else:
+            # Rule-based fallback
+            response_text, raw_tools = await _rule_based_response(user_message, session)
+            tools_called = [
+                {"tool": t[0], "result_keys": list(t[1].keys()), "result_preview": _bounded_preview(t[1])}
+                for t in raw_tools
+            ]
 
-    # SEMI_AUTO: prepend error notice if issues found
-    if session.mode == AgentMode.SEMI_AUTO and errors_detected:
-        error_prefix = "⚠️ **Виявлено проблеми — автоматичне виправлення:**\n"
-        for err in errors_detected:
-            error_prefix += f"  • {err}\n"
-        error_prefix += "\n"
-        response_text = error_prefix + response_text
+        # SEMI_AUTO: prepend error notice if issues found
+        if session.mode == AgentMode.SEMI_AUTO and errors_detected:
+            error_prefix = "⚠️ **Виявлено проблеми — автоматичне виправлення:**\n"
+            for err in errors_detected:
+                error_prefix += f"  • {err}\n"
+            error_prefix += "\n"
+            response_text = error_prefix + response_text
 
-    session.add_message("assistant", response_text)
+        session.add_message("assistant", response_text)
 
-    # Persist to Redis (async, non-fatal)
-    asyncio.ensure_future(_save_session_redis(session))
+        # Persist to Redis (fast hot-path cache) and Postgres (durable
+        # system of record — see lab_chat_sessions_001 migration). Title is
+        # derived once, on the very first user turn of this session.
+        asyncio.ensure_future(_save_session_redis(session))
+        title = _derive_session_title(user_message) if session.total_turns == 1 else None
+        asyncio.ensure_future(_persist_session_pg(session, title=title))
 
-    # Training corpus — opt-in only, checked LIVE every turn (not cached at
-    # session start) so revoking consent mid-session takes effect
-    # immediately, not just for new sessions.
-    if await _check_training_consent(session.user_id):
-        asyncio.ensure_future(_persist_training_turn(session, "user", user_message))
-        asyncio.ensure_future(
-            _persist_training_turn(session, "assistant", response_text, tools_called)
-        )
+        # Training corpus — opt-in only, checked LIVE every turn (not cached at
+        # session start) so revoking consent mid-session takes effect
+        # immediately, not just for new sessions.
+        if await _check_training_consent(session.user_id):
+            asyncio.ensure_future(_persist_training_turn(session, "user", user_message))
+            asyncio.ensure_future(
+                _persist_training_turn(session, "assistant", response_text, tools_called)
+            )
 
-    return {
-        "response": response_text,
-        "mode": session.mode.value,
-        "user_level": session.user_level.value,
-        "tools_called": tools_called,
-        "errors_detected": errors_detected,
-        "session_id": session.session_id,
-        "turn": session.total_turns,
-    }
+        return {
+            "response": response_text,
+            "mode": session.mode.value,
+            "user_level": session.user_level.value,
+            "tools_called": tools_called,
+            "errors_detected": errors_detected,
+            "session_id": session.session_id,
+            "turn": session.total_turns,
+        }
 
 
 _MAX_LLM_TOOL_ITERATIONS = 5
+
+
+async def _complete_with_retry(provider, messages, tools, system, session_id: str):
+    """provider.complete() with one immediate retry on EmptyProviderResponse.
+
+    Live-observed on OpenRouter free-tier models: an occasional HTTP-200-
+    with-no-choices response under multi-turn tool load. A single retry
+    clears it in practice; a second failure propagates to the caller.
+    """
+    from api.utils.llm_providers import EmptyProviderResponse
+
+    try:
+        return await asyncio.to_thread(provider.complete, messages, tools=tools, system=system)
+    except EmptyProviderResponse:
+        logger.warning(
+            "Empty completion from provider for session %s -- retrying once", session_id,
+        )
+        return await asyncio.to_thread(provider.complete, messages, tools=tools, system=system)
 
 
 async def _llm_respond(provider, session: AgentSession, user_message: str) -> tuple[str, list]:
@@ -1382,8 +1594,8 @@ async def _llm_respond(provider, session: AgentSession, user_message: str) -> tu
         response_text = ""
 
         for _ in range(_MAX_LLM_TOOL_ITERATIONS):
-            resp = await asyncio.to_thread(
-                provider.complete, messages, tools=TOOL_DEFINITIONS, system=system_prompt
+            resp = await _complete_with_retry(
+                provider, messages, TOOL_DEFINITIONS, system_prompt, session.session_id
             )
 
             if not resp.tool_calls:
@@ -1404,7 +1616,15 @@ async def _llm_respond(provider, session: AgentSession, user_message: str) -> tu
                     "content": f"[tool_result:{call.name}] {json.dumps(tool_result, ensure_ascii=False)}",
                 })
         else:
-            response_text = response_text or "Досягнуто ліміту кроків інструментів для цього ходу."
+            # Model never stopped calling tools on its own within the cap --
+            # force one final answer-only round (tools=None, so it *cannot*
+            # call another tool) so whatever was already gathered in
+            # `messages` gets synthesized into a real answer instead of
+            # being silently discarded behind a generic "limit reached" line.
+            final_resp = await _complete_with_retry(
+                provider, messages, None, system_prompt, session.session_id
+            )
+            response_text = final_resp.text or "Досягнуто ліміту кроків інструментів для цього ходу."
 
         return response_text or "Готово.", tools_called
 

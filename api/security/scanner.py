@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional
 
 # ── holomisha path resolution ──────────────────────────────────────────────────
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]          # E:\A.B.S.O.L.U.T.E
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]          # D:\A.B.S.O.L.U.T.E
 _HOLOMISHA_CORE = _PROJECT_ROOT / "holomisha" / "server" / "core"
 
 

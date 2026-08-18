@@ -75,11 +75,21 @@ async def deduct_credit(
                 ON CONFLICT (user_id) DO NOTHING
             """), {"uid": user_id})
 
-            # lock row and check balance
+            # Lock row and check balance. Plain FOR UPDATE (not NOWAIT) --
+            # this critical section is 3 fast statements, so a genuinely
+            # concurrent caller should just wait the few ms for the lock,
+            # not blow up. NOWAIT here (2026-08-15 audit) meant any two
+            # truly-simultaneous /ask calls for the same free-tier user_id
+            # (e.g. a double-click, or a client retry) would have the
+            # second one raise an unhandled lock-not-available error --
+            # propagating past this function's total lack of a try/except,
+            # past the route handler's, straight into FastAPI's global
+            # exception handler as a raw 500. Serializing is the correct
+            # behavior for a balance deduction regardless.
             row = await session.execute(text("""
                 SELECT balance FROM credit_accounts
                 WHERE user_id = :uid
-                FOR UPDATE NOWAIT
+                FOR UPDATE
             """), {"uid": user_id})
             rec = row.fetchone()
             balance = rec[0] if rec else 0
@@ -240,11 +250,18 @@ async def redeem_promo(user_id: str, code: str) -> dict:
     """Redeem a promo code. Returns credits added or raises ValueError."""
     async with AsyncSessionLocal() as session:
         async with session.begin():
+            # Same NOWAIT-vs-plain-FOR-UPDATE issue as deduct_credit() above,
+            # found in the same 2026-08-15 audit -- and this one's caller
+            # (api/routes/credits.py::redeem_promo_code) only catches
+            # ValueError, so a lock-contention error here reached the
+            # global exception handler as a raw 500 too. A popular promo
+            # code redeemed by many users concurrently is exactly the
+            # realistic trigger case.
             row = await session.execute(text("""
                 SELECT credits_amount, max_uses, used_count, valid_until
                 FROM promo_codes
                 WHERE code = :code
-                FOR UPDATE NOWAIT
+                FOR UPDATE
             """), {"code": code})
             rec = row.fetchone()
             if not rec:

@@ -36,6 +36,14 @@ class ProviderResponse:
     raw: Any = None
 
 
+class EmptyProviderResponse(Exception):
+    """Raised when an OpenAI-compatible provider returns HTTP 200 with no
+    completion choices -- seen in practice on OpenRouter free-tier models
+    under multi-turn tool-calling load (upstream capacity/moderation/timeout
+    passed through as an empty completion rather than a non-2xx error).
+    Callers may retry once; this is not necessarily a permanent failure."""
+
+
 class LLMProvider(Protocol):
     def complete(
         self,
@@ -161,12 +169,18 @@ def _parse_gemini_response(response: Any) -> ProviderResponse:
     )
 
 
-# ─── OpenAI-compatible (OpenAI / Qwen / Kimi) ────────────────────────────────
+# ─── OpenAI-compatible (OpenAI / Qwen / Kimi / OpenRouter) ───────────────────
 
 _PRESETS: Dict[str, Dict[str, str]] = {
     "openai": {"base_url": "https://api.openai.com/v1", "model": "gpt-5"},
     "qwen": {"base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-max"},
     "kimi": {"base_url": "https://api.moonshot.cn/v1", "model": "moonshot-v1-32k"},
+    # OpenRouter proxies a single OpenAI-shaped API to 300+ upstream models;
+    # model IDs are vendor-prefixed ("openai/gpt-5", "anthropic/claude-sonnet-5",
+    # "google/gemini-2.5-pro", ...). Default mirrors the "openai" preset's own
+    # model choice, just routed through OpenRouter instead of api.openai.com.
+    # Client picks a different model via SaveCredentialRequest.model_override.
+    "openrouter": {"base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-5"},
 }
 
 
@@ -214,6 +228,11 @@ def _to_openai_tool(tool: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _parse_openai_response(response: Any) -> ProviderResponse:
+    if not getattr(response, "choices", None):
+        raise EmptyProviderResponse(
+            f"No completion choices in response (id={getattr(response, 'id', '?')}, "
+            f"model={getattr(response, 'model', '?')})"
+        )
     choice = response.choices[0]
     message = choice.message
     tool_calls = []
@@ -232,13 +251,13 @@ def _parse_openai_response(response: Any) -> ProviderResponse:
 
 # ─── Factory ────────────────────────────────────────────────────────────────
 
-_OPENAI_COMPATIBLE_PRESETS = ("openai", "qwen", "kimi")
+_OPENAI_COMPATIBLE_PRESETS = ("openai", "qwen", "kimi", "openrouter")
 SUPPORTED_PROVIDERS = ("anthropic", "gemini") + _OPENAI_COMPATIBLE_PRESETS
 
 
 def get_provider(provider_name: str, api_key: str, model: Optional[str] = None,
                   base_url: Optional[str] = None, client: Any = None) -> LLMProvider:
-    """provider_name: 'anthropic' | 'gemini' | 'openai' | 'qwen' | 'kimi'."""
+    """provider_name: 'anthropic' | 'gemini' | 'openai' | 'qwen' | 'kimi' | 'openrouter'."""
     name = provider_name.lower()
     if name == "anthropic":
         kwargs: Dict[str, Any] = {"api_key": api_key, "client": client}
@@ -254,5 +273,5 @@ def get_provider(provider_name: str, api_key: str, model: Optional[str] = None,
         return OpenAICompatibleProvider(api_key=api_key, preset=name, base_url=base_url,
                                          model=model, client=client)
     raise ValueError(
-        f"Unknown provider '{provider_name}'. Supported: anthropic, gemini, openai, qwen, kimi."
+        f"Unknown provider '{provider_name}'. Supported: {', '.join(SUPPORTED_PROVIDERS)}."
     )
