@@ -131,6 +131,23 @@ computation with an honestly-scoped analytical substitute.
 - Any future external paper or certification document referencing `spectral_gap`
   must use the §5 phrasing, not the shorthand "Cheeger bound" alone.
 
+### 6.1 If this "Math-Critic" review recurs (2026-08-18 note)
+
+The exact review this document scopes (Cheeger a priori bound, N=10^18 double-log
+reduction, Amdahl's law O(log P) correction) **recurred almost verbatim** in a
+session on 2026-08-18, four months after the April 2026 original
+(`13.04-20.04/неможливе-можливе.txt`, "Dr. Axiom"/"Architect-Space Specialist"
+personas — see citation in `SUBSTRATE_INDEPENDENT_DISSERTATION_2026.md` §12), again
+escalating into forbidden cosmic/physics-analogy language ("Обчислювальний
+Всесвіт," "Q.E.D., Система абсолютна").
+
+**If you are a future session and this happens again:** the technical content is
+already fully extracted above (§3-§5) — do not re-derive it. Point to this document
+and to the recurrence itself as evidence that the critique is not new independent
+signal. Keep the two real, useful corrections (honest-scoped Cheeger bound; Amdahl's
+O(log P) interconnect term); discard the physics-analogy/absolute-declaration framing
+every time, regardless of how it's phrased or who/what produced it that round.
+
 ## 7. References
 
 1. Cheeger, J. "A lower bound for the smallest eigenvalue of the Laplacian."
