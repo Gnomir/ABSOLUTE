@@ -35,6 +35,7 @@ from api.db.models import ModuleResult
 from api.utils.molecule_resolver import resolve as _resolve_molecule, resolve_batch as _resolve_batch
 from api.utils.alphafold_client import fetch_protein as _fetch_protein, fetch_proteins_batch as _fetch_proteins_batch
 from api.utils.org_manager import resolve_account_id
+from api.utils.eu_ai_act import assess_article9, issue_certificate
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -66,13 +67,21 @@ async def _persist(
     engine: Optional[str],
     qubits: Optional[int],
     compute_ms: Optional[float],
+    verified: bool = False,
+    cert_id: Optional[str] = None,
 ) -> None:
     """Save computation result to module_results table (best-effort, no raise).
 
     user_id is None when the caller has no valid JWT (pure API-key/SDK
     clients) — skip persistence rather than writing under a meaningless
     shared "anonymous" bucket (2026-08-03, matches compute_history.py's
-    identity fix)."""
+    identity fix).
+
+    2026-08-15 audit: verified was hardcoded False (cert_id wasn't even a
+    field on the INSERT) -- same bug as api/routes/pharma.py's sibling
+    helper, found the same session. Callers with a real certificate should
+    pass it through; the default keeps today's honest verified=False for
+    everyone else."""
     if not user_id:
         return
     try:
@@ -90,12 +99,37 @@ async def _persist(
                 engine=engine,
                 qubits=qubits,
                 compute_ms=compute_ms,
-                verified=False,
+                verified=verified,
+                cert_id=cert_id,
             )
             session.add(row)
             await session.commit()
     except Exception as exc:
         logger.debug(f"pharma_chem persist skipped: {exc}")
+
+
+def _issue_pharma_chem_certificate(system_id: str, amplitude_proof: str) -> Optional[Dict]:
+    """EU AI Act cert issuance for pharma-chem endpoints -- mirrors
+    api/routes/pharma.py::_issue_pharma_certificate.
+
+    2026-08-15 audit: AnalyzeRequest.certify and LookupRequest.certify have
+    existed on these request models since they were written ("Request EU AI
+    Act certification") but neither endpoint ever read body.certify at
+    all -- checking the flag silently produced no certificate, no error, no
+    indication anything was wrong. This is the first thing that actually
+    acts on it."""
+    assessment = assess_article9(system_id=system_id, domain="pharma")
+    if not assessment.compliant:
+        return None
+    cert = issue_certificate(assessment, amplitude_proof, 1.0)
+    return {
+        "certificate_id": cert.certificate_id,
+        "issued_at": cert.issued_at,
+        "domain": cert.domain,
+        "risk_level": cert.risk_level,
+        "overall_score": cert.overall_score,
+        "immutable_hash": cert.immutable_hash,
+    }
 
 
 async def _user_id(request: Request) -> Optional[str]:
@@ -379,6 +413,13 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
     if admet_result:
         profile["admet"] = admet_result
 
+    eu_ai_act_cert = (
+        _issue_pharma_chem_certificate(
+            f"CHEM_ANALYZE_{uuid.uuid4().hex[:8].upper()}", proof["proof_hash"])
+        if body.certify else None
+    )
+    profile["eu_ai_act_cert"] = eu_ai_act_cert
+
     # Persist to DB
     uid = await _user_id(request)
     await _persist(
@@ -392,6 +433,8 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
         engine=vqe.get("quantum_engine"),
         qubits=vqe.get("qubits_used"),
         compute_ms=elapsed_ms,
+        verified=eu_ai_act_cert is not None,
+        cert_id=eu_ai_act_cert["certificate_id"] if eu_ai_act_cert else None,
     )
 
     return {"status": "success", "profile": profile}
@@ -699,6 +742,12 @@ async def lookup_molecule(request: Request, body: LookupRequest):
             "drug_likeness": "likely" if mw < 500 and -2 < logp < 5 else "marginal",
         }
 
+    eu_ai_act_cert = None
+    if body.certify:
+        lookup_proof = _precision_proof(amplitude, f"pharma_chem_lookup:{formula}")
+        eu_ai_act_cert = _issue_pharma_chem_certificate(
+            f"CHEM_LOOKUP_{uuid.uuid4().hex[:8].upper()}", lookup_proof["proof_hash"])
+
     result: Dict[str, Any] = {
         "status": "success",
         "query": body.molecule,
@@ -720,6 +769,7 @@ async def lookup_molecule(request: Request, body: LookupRequest):
         "admet": admet,
         "computation_ms": round(elapsed_ms, 3),
         "pubchem_url": f"https://pubchem.ncbi.nlm.nih.gov/compound/{mol_info.cid}" if mol_info.cid else None,
+        "eu_ai_act_cert": eu_ai_act_cert,
     }
 
     uid = await _user_id(request)
@@ -728,6 +778,8 @@ async def lookup_molecule(request: Request, body: LookupRequest):
         params={"query": body.molecule}, result=result,
         amplitude=amplitude, engine=vqe.get("quantum_engine"),
         qubits=vqe.get("qubits_used", 0), compute_ms=elapsed_ms,
+        verified=eu_ai_act_cert is not None,
+        cert_id=eu_ai_act_cert["certificate_id"] if eu_ai_act_cert else None,
     )
     return result
 

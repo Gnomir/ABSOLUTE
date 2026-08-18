@@ -212,8 +212,22 @@ async def list_compounds(
         conditions.append("library_id = :library_id")
         params["library_id"] = library_id
     if search:
-        conditions.append("(LOWER(name) LIKE :search OR smiles LIKE :search)")
-        params["search"] = f"%{search.lower()}%"
+        # 2026-08-15 audit: both sides of the OR shared one lowercased
+        # :search param. On Postgres (production; SQLite's LIKE is
+        # case-insensitive for ASCII by default, which is why this passed
+        # unnoticed in dev/tests), LIKE is case-sensitive -- so `smiles LIKE
+        # :search` against an unlowered column, fed a forcibly-lowered
+        # param, could only ever match a SMILES that happened to be all
+        # lowercase. Real SMILES use uppercase for aliphatic atoms (C, N,
+        # O, Cl...) and reserve lowercase for aromatic atoms -- so any
+        # search like "CCO" or "Cl" silently matched nothing. Split into
+        # two params: name search stays case-insensitive (both sides
+        # lowered), SMILES search now compares the original casing on both
+        # sides, since case is chemically meaningful there, not a
+        # formatting inconsistency to normalize away.
+        conditions.append("(LOWER(name) LIKE :search_name OR smiles LIKE :search_smiles)")
+        params["search_name"] = f"%{search.lower()}%"
+        params["search_smiles"] = f"%{search}%"
     if lipinski_only:
         conditions.append("lipinski_pass = TRUE")
 

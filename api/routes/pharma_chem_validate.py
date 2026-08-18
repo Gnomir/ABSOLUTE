@@ -23,6 +23,16 @@ Endpoints:
   POST /pharma-chem/validate          — run full blind validation
   GET  /pharma-chem/validate/{run_id} — retrieve stored result
   GET  /pharma-chem/validate/dataset  — list reference molecules
+  GET  /pharma-chem/validate/badge    — public, cached, no-auth summary
+       (ABS-RM-2026-08 Phase 4 "Live Accuracy" badge — added 16.08.2026.
+       The full /validate endpoint requires a license key or credit-metered
+       JWT identity (_gate_free_tier) -- an anonymous marketing-page visitor
+       gets a hard 401. This endpoint reuses the same blind-validation
+       machinery but skips per-user auth/credit accounting and returns only
+       verdict/score/methodology, cached to bound compute cost from public
+       traffic. Partner decision on whether to actually surface this badge
+       publicly is a separate, unmade business call -- this only makes that
+       decision technically real to act on.)
 """
 from __future__ import annotations
 
@@ -38,7 +48,12 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from engines.vita_engine import VITAEngine
-from api.routes.pharma_chem import _get_engine, _persist, _user_id, _gate_free_tier
+from core.redis_cache import get_cache
+from api.routes.pharma_chem import (
+    _get_engine, _persist, _user_id, _gate_free_tier,
+    _issue_pharma_chem_certificate,
+)
+from api.routes._engine_shared import _precision_proof
 
 router = APIRouter()
 
@@ -701,6 +716,20 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
     verdict = _verdict(overall)
     summary = _summary_lines(metrics, lipinski, overall)
 
+    # 2026-08-15 audit: ValidationRequest.certify has existed since this file
+    # was written ("Session 168") but was never read anywhere -- same dead-
+    # field bug already found+fixed in pharma_chem.py's AnalyzeRequest/
+    # LookupRequest.certify. No amplitude engine runs in this endpoint (pure
+    # VITAEngine blind-validation against literature reference values), so
+    # the proof is tied to the validation's own overall_score rather than an
+    # O(1) amplitude -- an immutable, independently-checkable attestation
+    # that this specific accuracy result was produced by this run.
+    eu_ai_act_cert = None
+    if body.certify:
+        val_proof = _precision_proof(overall, f"pharma_chem_validate:{val_id}")
+        eu_ai_act_cert = _issue_pharma_chem_certificate(
+            f"CHEM_VALIDATE_{val_id}", val_proof["proof_hash"])
+
     # ── Step 6: Clean predictions for response (strip _ref internal key) ─────
     clean_predictions = []
     for p in predictions:
@@ -746,6 +775,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
             "homo_lumo":  "G2 benchmark / Curtiss et al. J.Chem.Phys. 94, 7221 (1991)",
             "en":         "Pauling electronegativity scale, weighted mean per formula",
         },
+        "eu_ai_act_cert": eu_ai_act_cert,
     }
 
     result = _sanitize_json(result)
@@ -766,9 +796,84 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
         engine="VITAEngine",
         qubits=None,
         compute_ms=elapsed_ms,
+        verified=eu_ai_act_cert is not None,
+        cert_id=eu_ai_act_cert["certificate_id"] if eu_ai_act_cert else None,
     )
 
     return {"status": "success", "validation": result}
+
+
+_BADGE_CACHE_KEY = "pharma_chem:validate:badge:v1"
+_BADGE_CACHE_TTL_SECONDS = 6 * 3600  # matches notification_scheduler's 6h cadence
+
+
+@router.get("/pharma-chem/validate/badge")
+async def validate_badge():
+    """
+    Public, no-auth, cached summary of the blind validation — the technical
+    half of the "Live Accuracy" badge decision (ABS-RM-2026-08 Phase 4).
+
+    Deliberately does NOT expose per-molecule predictions or raw reference
+    values (those stay behind the authenticated /pharma-chem/validate) --
+    only the verdict/score a marketing page would show, plus enough
+    methodology context that a technical visitor can't mistake it for a
+    single blanket accuracy number.
+    """
+    cache = get_cache()
+    cached = cache.get(_BADGE_CACHE_KEY)
+    if cached is not None:
+        cached = dict(cached)
+        cached["cache_hit"] = True
+        return cached
+
+    t0 = time.perf_counter()
+    dataset = _REFERENCE_DATASET
+    eng = _get_engine()
+
+    predictions: List[Dict[str, Any]] = []
+    for mol in dataset:
+        pred = _run_molecule_blind(eng, mol)
+        pred["_ref"] = mol
+        predictions.append(pred)
+
+    metrics: Dict[str, Dict] = {
+        "ground_state_energy_hartree": _property_metrics(
+            predictions, "ref_energy_hartree", "predicted_energy_hartree"),
+        "ionization_potential_ev":     _property_metrics(
+            predictions, "ref_ip_ev",          "predicted_ip_ev"),
+        "homo_lumo_gap_ev":            _property_metrics(
+            predictions, "ref_homo_lumo_ev",   "predicted_homo_lumo_ev"),
+        "mean_electronegativity":      _property_metrics(
+            predictions, "ref_en",             "predicted_en"),
+    }
+    overall = _overall_score(metrics)
+    verdict = _verdict(overall)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 3)
+    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    result = _sanitize_json({
+        "verdict": verdict,
+        "overall_score": overall,
+        "n_molecules": len(dataset),
+        "per_property_summary": {
+            prop: {"pearson_r": m.get("pearson_r"), "n": m.get("n_samples")}
+            for prop, m in metrics.items()
+        },
+        "computed_at": now_iso,
+        "elapsed_ms": elapsed_ms,
+        "cache_ttl_seconds": _BADGE_CACHE_TTL_SECONDS,
+        "cache_hit": False,
+        "methodology_url": "/pharma-chem/validate/dataset",
+        "note": (
+            "Blind validation against 48 named reference compounds "
+            "(Szabo & Ostlund 1989, NIST WebBook, G2 benchmark, Pauling "
+            "scale). Per-property accuracy varies -- see per_property_summary, "
+            "not a single blanket number."
+        ),
+    })
+
+    cache.set(_BADGE_CACHE_KEY, result, ttl=_BADGE_CACHE_TTL_SECONDS)
+    return result
 
 
 # ── GET /pharma-chem/validate/dataset ─────────────────────────────────────────

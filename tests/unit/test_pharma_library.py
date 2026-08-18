@@ -344,6 +344,37 @@ class TestListEndpoint:
         assert data["limit"] == 50
         assert data["offset"] == 0
 
+    def test_list_search_uses_separate_case_params_for_name_and_smiles(self, client):
+        """2026-08-15 regression guard: name-search and SMILES-search used
+        to share one lowercased :search param. On Postgres (case-sensitive
+        LIKE -- production; SQLite's LIKE is case-insensitive for ASCII by
+        default, masking this in dev/tests), the SMILES half could then
+        only ever match an all-lowercase SMILES. Real SMILES use uppercase
+        for aliphatic atoms (C, N, O, Cl...), so searching "CCO" or "Cl"
+        silently matched nothing. Now two params: search_name (lowered, for
+        LOWER(name) LIKE ...), search_smiles (original case preserved,
+        since SMILES case is chemically meaningful, not a formatting
+        inconsistency to normalize away)."""
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            r1 = MagicMock()
+            r1.__iter__ = MagicMock(return_value=iter([]))
+            r2 = MagicMock()
+            r2.scalar.return_value = 0
+            session.execute = AsyncMock(side_effect=[r1, r2])
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = self._list(client, search="CCO")
+        assert resp.status_code == 200
+
+        query_text, params = session.execute.call_args_list[0][0]
+        assert "search_name" in str(query_text)
+        assert "search_smiles" in str(query_text)
+        assert params["search_name"] == "%cco%"
+        assert params["search_smiles"] == "%CCO%"
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Section 6 — Delete Endpoints

@@ -397,6 +397,24 @@ class TestValidationEndpoint:
         assert val_id.startswith("VAL_")
         assert val_id in _val_store
 
+    def test_certify_false_by_default_no_certificate(self):
+        """2026-08-15 regression guard: ValidationRequest.certify existed
+        since this file was written but was never read -- certify=True
+        silently produced no certificate and no error. Default (certify
+        omitted) must stay uncertified."""
+        resp = _client.post("/pharma-chem/validate", json={"subset": "A_small"})
+        assert resp.status_code == 200
+        assert resp.json()["validation"]["eu_ai_act_cert"] is None
+
+    def test_certify_true_issues_real_certificate(self):
+        resp = _client.post("/pharma-chem/validate", json={
+            "subset": "A_small", "certify": True})
+        assert resp.status_code == 200
+        cert = resp.json()["validation"]["eu_ai_act_cert"]
+        assert cert is not None
+        assert cert["certificate_id"]
+        assert cert["domain"] == "pharma"
+
 
 # ── TestDatasetEndpoint (2) ──────────────────────────────────────────────────
 
@@ -418,6 +436,61 @@ class TestDatasetEndpoint:
         assert by_class["B_organic"] == 13
         assert by_class["C_hetero"] == 15
         assert by_class["D_drug"] == 10
+
+
+# ── TestBadgeEndpoint (5) ────────────────────────────────────────────────────
+# 2026-08-16 (ABS-RM-2026-08 Phase 4 "Live Accuracy" badge): the full
+# /validate endpoint hard-401s anonymous callers (_gate_free_tier requires a
+# license key or credit-metered JWT) -- this endpoint is the public,
+# no-auth, cached alternative that makes the partner's publish/don't-publish
+# decision technically real to act on.
+
+class TestBadgeEndpoint:
+
+    def test_no_auth_required(self):
+        """No X-License-Key, no JWT cookie -- must not 401."""
+        resp = _client.get("/pharma-chem/validate/badge")
+        assert resp.status_code == 200
+
+    def test_returns_verdict_and_score(self):
+        resp = _client.get("/pharma-chem/validate/badge")
+        body = resp.json()
+        assert body["verdict"] in ("EXCELLENT", "GOOD", "NEEDS_REVIEW", "POOR")
+        assert 0.0 <= body["overall_score"] <= 1.0
+        assert body["n_molecules"] == 48
+
+    def test_per_property_summary_has_real_sample_counts(self):
+        """2026-08-16: caught live -- first draft read metrics["n"] but
+        _property_metrics() actually returns "n_samples"; every property
+        silently reported n=null. Pin the real key here."""
+        resp = _client.get("/pharma-chem/validate/badge")
+        summary = resp.json()["per_property_summary"]
+        for prop, m in summary.items():
+            assert m["n"] is not None and m["n"] > 0, f"{prop} has no sample count"
+
+    def test_does_not_expose_raw_molecule_predictions(self):
+        """Public endpoint stays summary-only -- per-molecule raw data is
+        reserved for the authenticated /pharma-chem/validate."""
+        resp = _client.get("/pharma-chem/validate/badge")
+        body = resp.json()
+        assert "molecules" not in body
+        assert "per_property_summary" in body
+
+    def test_second_call_hits_cache(self):
+        r1 = _client.get("/pharma-chem/validate/badge").json()
+        r2 = _client.get("/pharma-chem/validate/badge").json()
+        assert r2["cache_hit"] is True
+        assert r2["verdict"] == r1["verdict"]
+        assert r2["overall_score"] == r1["overall_score"]
+
+    def test_verdict_never_hidden_even_when_poor(self):
+        """ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md: 'Ніколи не приховувати
+        POOR-рейтинги в UI' -- pin that the badge route has no branch that
+        suppresses or reformats a NEEDS_REVIEW/POOR verdict."""
+        import inspect
+        from api.routes import pharma_chem_validate as mod
+        src = inspect.getsource(mod.validate_badge)
+        assert "NEEDS_REVIEW" not in src and "POOR" not in src  # no special-casing
 
 
 # ── TestRetrieveEndpoint (1) ─────────────────────────────────────────────────
