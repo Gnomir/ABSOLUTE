@@ -219,13 +219,13 @@ def main():
 
     # Generate regime transition plots
     plt1 = plot_regime_transitions()
-    plt1.savefig('e:/A.B.S.O.L.U.T.E/img/regime_transitions.png',
+    plt1.savefig('d:/A.B.S.O.L.U.T.E/img/regime_transitions.png',
                  dpi=300, bbox_inches='tight')
     print("✓ Saved regime_transitions.png")
 
     # Generate O(1) complexity plot
     plt2 = plot_o1_complexity()
-    plt2.savefig('e:/A.B.S.O.L.U.T.E/img/o1_complexity.png',
+    plt2.savefig('d:/A.B.S.O.L.U.T.E/img/o1_complexity.png',
                  dpi=300, bbox_inches='tight')
     print("✓ Saved o1_complexity.png")
 
@@ -234,14 +234,14 @@ def main():
     plt2.show()
 
     print("\nA.B.S.O.L.U.T.E. Mathematical Regime Transition Visualization Complete!")
-    print("Plots saved to e:/A.B.S.O.L.U.T.E/img/ directory.")
+    print("Plots saved to d:/A.B.S.O.L.U.T.E/img/ directory.")
 
 
 if __name__ == "__main__":
     main()
 
     print("\nA.B.S.O.L.U.T.E. Mathematical Regime Transition Visualization Complete!")
-    print("Plots saved to e:/A.B.S.O.L.U.T.E/img/ directory.")
+    print("Plots saved to d:/A.B.S.O.L.U.T.E/img/ directory.")
 
 
 if __name__ == "__main__":

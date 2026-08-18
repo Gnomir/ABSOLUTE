@@ -7,8 +7,8 @@ Tests the full boundary contract: receives str, all arithmetic Decimal(50),
 outputs str/float — NEVER numpy, NEVER Python float inside computation.
 
 Run with:
-    source E:/A.B.S.O.L.U.T.E/holomisha/.venv_new/Scripts/activate
-    cd E:/A.B.S.O.L.U.T.E/holomisha/server
+    source D:/A.B.S.O.L.U.T.E/holomisha/.venv_new/Scripts/activate
+    cd D:/A.B.S.O.L.U.T.E/holomisha/server
     python -m pytest tests/test_verify_amplitude.py -v
 """
 

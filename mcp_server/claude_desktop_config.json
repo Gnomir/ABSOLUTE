@@ -1,12 +1,14 @@
 {
   "_comment": "Додай вміст mcpServers до свого %APPDATA%\\Claude\\claude_desktop_config.json",
+  "_comment2": "AQOE_DEVELOPER_KEY (опціонально) — твій особистий ключ aqoe_live_*/aqoe_test_*, створений у веб-кабінеті РОЗРОБНИКАМ → створити ключ. Без нього MCP-сервер працює як і раніше, але результати НЕ зберігаються в твій обліковий запис (History/КАБІНЕТ лишаться порожніми).",
   "mcpServers": {
     "aqoe": {
       "command": "python",
-      "args": ["E:/A.B.S.O.L.U.T.E/mcp_server/server.py"],
+      "args": ["D:/A.B.S.O.L.U.T.E/mcp_server/server.py"],
       "env": {
-        "PYTHONPATH": "E:/A.B.S.O.L.U.T.E/mcp_server",
-        "PYTHONIOENCODING": "utf-8"
+        "PYTHONPATH": "D:/A.B.S.O.L.U.T.E/mcp_server",
+        "PYTHONIOENCODING": "utf-8",
+        "AQOE_DEVELOPER_KEY": "aqoe_live_your_personal_key_here"
       }
     }
   }

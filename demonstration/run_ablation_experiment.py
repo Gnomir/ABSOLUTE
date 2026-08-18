@@ -3,7 +3,7 @@ CRITICAL ABLATION: Does QUBO add value beyond random restarts?
 Compare: Random+2opt vs QUBO+2opt vs Classical on CVRP-5 (20 seeds)
 """
 import sys, random, time
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 from core.coupled_fixpoint import (
     hybrid_cvrp_solve, generate_random_feasible_start, manifold_iteration,
     _decode_assignments, _compute_total_distance_from_assignments,

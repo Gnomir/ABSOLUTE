@@ -16,7 +16,7 @@ import requests
 from fastapi.testclient import TestClient
 
 # Add parent directory to path
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 
 def test_testclient_response():

@@ -207,7 +207,11 @@ class TestLicenseLimitsConsolidation:
             "starter": 20_000,
             "professional": 200_000,
             "enterprise": 1_000_000,
-            "unlimited": 5_000_000_000
+            # 2026-08-09: was 5_000_000_000 — stale from before the "WASM
+            # Unlimited Sovereign" tier existed. kernel/types.py:92 documents
+            # this tier as "Full WASM Unlimited (1 quintillion)", matching
+            # docs/ARCHITECTURE.md's uncapped >5B Unlimited Sovereign engine.
+            "unlimited": 1_000_000_000_000_000_000,
         }
 
         for tier, limit in expected.items():
@@ -222,7 +226,7 @@ class TestLicenseLimitsConsolidation:
         from pathlib import Path
 
         # Search for LICENSE_LIMITS definitions in Python files
-        project_root = Path("e:/A.B.S.O.L.U.T.E")
+        project_root = Path("d:/A.B.S.O.L.U.T.E")
         definitions_found = []
 
         for py_file in project_root.rglob("*.py"):

@@ -2,7 +2,7 @@
 Direct comparison: TestClient vs HTTP requests to /health endpoint
 """
 import sys
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 import requests
 import json

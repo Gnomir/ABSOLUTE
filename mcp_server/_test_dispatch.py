@@ -1,7 +1,7 @@
 """Smoke test for MCP tool dispatchers — uses correct request bodies."""
 import asyncio
 import sys
-sys.path.insert(0, "E:/A.B.S.O.L.U.T.E/mcp_server")
+sys.path.insert(0, "D:/A.B.S.O.L.U.T.E/mcp_server")
 import _api as api
 import _pubchem as pubchem
 

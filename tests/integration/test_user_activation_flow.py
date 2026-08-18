@@ -16,9 +16,6 @@ class TestUserActivationFlow:
     @pytest.fixture
     def admin_token(self):
         """Create admin user and get auth token"""
-        import sqlite3
-        from pathlib import Path
-
         # Register admin
         client.post(
             "/api/v1/auth/register",
@@ -29,19 +26,26 @@ class TestUserActivationFlow:
             }
         )
 
-        # Update user to admin role in SQLite (auth manager uses users.db)
-        data_dir = Path("data")
-        users_db = data_dir / "users.db"
-
-        conn = sqlite3.connect(str(users_db))
-        try:
-            conn.execute(
-                "UPDATE users SET role = 'admin' WHERE user_id = ?",
-                ("activation-test-admin@test.com",)
-            )
-            conn.commit()
-        finally:
-            conn.close()
+        # 2026-08-09: was UPDATE-ing data/users.db (SQLite) — a stale,
+        # unreferenced leftover from before AuthManager migrated to
+        # PostgreSQL (see api/middleware/jwt_auth.py::register_user/
+        # get_user_role docstrings — both explicitly persist to Postgres
+        # now). The SQLite write silently no-opped against a table nothing
+        # reads, so every "admin" token here actually carried role=user,
+        # and every admin-only assertion downstream passed for the wrong
+        # reason (403 instead of the real check). Update the real store.
+        from api.middleware.jwt_auth import _pg_connect
+        conn = _pg_connect()
+        if conn is not None:
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "UPDATE users SET role = 'admin' WHERE email = %s",
+                    ("activation-test-admin@test.com",)
+                )
+                conn.commit()
+            finally:
+                conn.close()
 
         # Login AFTER setting admin role to get token with admin role claim
         login_response = client.post(
@@ -173,8 +177,11 @@ class TestUserActivationFlow:
             assert "fetchUsers(searchQuery, offset)" in content
             assert "Failed to activate user" in content  # Error handling
 
-            # Verify the exact line matches our endpoint
-            assert '`/api/v1/admin/users/${userId}/activate`' in content
+            # Verify the exact line matches our endpoint. No "/api/v1" prefix
+            # here — apiClient's axios instance already has baseURL: '/api/v1'
+            # (lib/api-client.ts), so every apiClient.post(...) call in this
+            # codebase is written relative, never with the prefix baked in.
+            assert '`/admin/users/${userId}/activate`' in content
 
     def test_suspend_activate_cycle(self, admin_token):
         """
@@ -273,7 +280,7 @@ class TestLicenseRollbackFix:
              "-v", "--tb=no"],
             capture_output=True,
             text=True,
-            cwd="e:/A.B.S.O.L.U.T.E"
+            cwd="d:/A.B.S.O.L.U.T.E"
         )
 
         assert "PASSED" in result.stdout

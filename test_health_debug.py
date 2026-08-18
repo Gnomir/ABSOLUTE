@@ -2,7 +2,7 @@ import sys
 import json
 
 # Add project root to path
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 try:
     from core.redis_cache import get_cache

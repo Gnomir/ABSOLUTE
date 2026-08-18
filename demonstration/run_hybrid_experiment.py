@@ -3,7 +3,7 @@ Hybrid Solver Experiment: QUBO + Classical Post-Processing on all instances.
 """
 import sys
 import time
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 from core.coupled_fixpoint import hybrid_cvrp_solve, format_hybrid_report
 

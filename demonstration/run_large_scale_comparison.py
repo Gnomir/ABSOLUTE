@@ -3,7 +3,7 @@ LARGE-SCALE COMPARISON: 10 random instances, 50 seeds each
 Methods: QUBO-only, Hybrid, Classical, Random+opt
 """
 import sys, random, math
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 from core.coupled_fixpoint import (
     hybrid_cvrp_solve, classical_cvrp_solve,
     manifold_iteration, generate_random_feasible_start,

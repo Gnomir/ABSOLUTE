@@ -3,7 +3,7 @@ ROOT CAUSE DIAGNOSIS: Why does QUBO-only lose to Random+opt?
 Hypothesis: QUBO energy landscape doesn't guide search toward better distances
 """
 import sys, random
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 from core.coupled_fixpoint import (
     manifold_iteration, generate_random_feasible_start,
     compute_qubo_energy, _decode_assignments,

@@ -11,7 +11,7 @@ from core.coupled_fixpoint import (
     _compute_total_distance_from_assignments,
 )
 import sys
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 
 DIST = [

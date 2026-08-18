@@ -8,7 +8,7 @@ import sys
 import json
 
 # Add parent directory to path
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 from fastapi.testclient import TestClient
 from api.gateway import app

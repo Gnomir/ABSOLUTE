@@ -6,7 +6,7 @@ import asyncio
 import sys
 import os
 
-sys.path.insert(0, "E:/A.B.S.O.L.U.T.E")
+sys.path.insert(0, "D:/A.B.S.O.L.U.T.E")
 os.environ["TEST_MODE"] = "true"
 os.environ["PYTHONIOENCODING"] = "utf-8"
 

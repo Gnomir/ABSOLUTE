@@ -3,8 +3,8 @@
 Tests for holomisha service_validator.py — INT-03 (holomisha side).
 
 Run with:
-    cd E:/A.B.S.O.L.U.T.E/holomisha/server
-    source E:/A.B.S.O.L.U.T.E/holomisha/.venv_new/Scripts/activate
+    cd D:/A.B.S.O.L.U.T.E/holomisha/server
+    source D:/A.B.S.O.L.U.T.E/holomisha/.venv_new/Scripts/activate
     python -m pytest tests/test_service_validator.py -v
 """
 

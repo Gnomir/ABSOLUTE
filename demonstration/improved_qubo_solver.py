@@ -30,7 +30,7 @@ import random
 from typing import List, Tuple, Dict, Optional
 from itertools import combinations
 
-sys.path.insert(0, 'e:/A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'd:/A.B.S.O.L.U.T.E')
 
 from core.coupled_fixpoint import (
     hybrid_cvrp_solve, classical_cvrp_solve,

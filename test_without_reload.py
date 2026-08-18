@@ -13,7 +13,7 @@ print("=" * 80)
 # Start server without reload
 proc = subprocess.Popen(
     [sys.executable, "-m", "uvicorn", "api.gateway:app", "--host", "0.0.0.0", "--port", "8001"],
-    cwd="e:/A.B.S.O.L.U.T.E",
+    cwd="d:/A.B.S.O.L.U.T.E",
     env={**{"APP_ENV": "staging"}, **{k: v for k, v in __import__('os').environ.items()}}
 )
 

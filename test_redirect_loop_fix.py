@@ -25,7 +25,7 @@ def test_redirect_loop_fix():
     print()
     
     # Read the api-client.ts file
-    api_client_path = Path("e:/A.B.S.O.L.U.T.E/web-platform/lib/api-client.ts")
+    api_client_path = Path("d:/A.B.S.O.L.U.T.E/web-platform/lib/api-client.ts")
     
     if not api_client_path.exists():
         print(f"❌ FAIL: File not found: {api_client_path}")
@@ -60,8 +60,12 @@ def test_redirect_loop_fix():
     # Test 4: Check for guard flag setting in 401 handler
     print("\nTest 4: Checking guard flag is set before redirect (401)...")
     # Should have _isRedirecting = true before window.location.href
-    pattern_401 = r'catch\s*\(\s*refreshError\s*\)\s*\{[^}]*if\s*\(\s*!\s*_isRedirecting\s*\)\s*\{[^}]*_isRedirecting\s*=\s*true[^}]*window\.location\.href'
-    if re.search(pattern_401, content, re.DOTALL):
+    # [\s\S]*? (lazy) not [^}]* — the 401 handler has since grown a nested
+    # `if (refreshStatus === 429) { ... }` carve-out block *before* the
+    # redirect guard, and its closing brace broke the old [^}]*-based
+    # pattern (silently: this script reported a working fix as broken).
+    pattern_401 = r'catch\s*\(\s*refreshError\s*\)\s*\{[\s\S]*?if\s*\(\s*!\s*_isRedirecting\s*\)\s*\{[\s\S]*?_isRedirecting\s*=\s*true[\s\S]*?window\.location\.href'
+    if re.search(pattern_401, content):
         print("   ✅ PASS: Guard flag set before 401 redirect")
     else:
         print("   ❌ FAIL: Guard flag NOT set before 401 redirect")
@@ -69,9 +73,9 @@ def test_redirect_loop_fix():
     
     # Test 5: Check for never-resolving promise after redirect
     print("\nTest 5: Checking for never-resolving promise (401)...")
-    if 'return new Promise(() => {})' in content:
+    if 'return new Promise(() => { })' in content:
         # Count occurrences - should be at least 2 (one for 401, one for 403)
-        count = content.count('return new Promise(() => {})')
+        count = content.count('return new Promise(() => { })')
         if count >= 2:
             print(f"   ✅ PASS: Found {count} never-resolving promises (expected ≥2)")
         else:
@@ -152,7 +156,7 @@ def test_compute_page_structure():
     print("=" * 80)
     print()
     
-    compute_page_path = Path("e:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/compute/page.tsx")
+    compute_page_path = Path("d:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/compute/page.tsx")
     
     if not compute_page_path.exists():
         print(f"⚠️  SKIP: Compute page not found: {compute_page_path}")

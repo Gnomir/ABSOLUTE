@@ -2,15 +2,15 @@
 
 ## Table of Contents
 1. [Getting Started](#getting-started)
-2. [Chip Profile Configuration](#chip-profile-configuration)
-3. [Firmware Compilation](#firmware-compilation)
-4. [Quantum Verification](#quantum-verification)
+2. [Supported Chips](#supported-chips)
+3. [Compiling and Flashing Firmware](#compiling-and-flashing-firmware)
+4. [AQPU Verification](#aqpu-verification)
 5. [Hardware Profiling](#hardware-profiling)
-6. [Secure Deployment](#secure-deployment)
-7. [P0+P1+P2 Mathematical Tools](#p0p1p2-mathematical-tools)
-8. [Advanced Features](#advanced-features)
-9. [Troubleshooting](#troubleshooting)
-10. [Security and Compliance](#security-and-compliance)
+6. [P0+P1+P2 Mathematical Tools](#p0p1p2-mathematical-tools)
+7. [AQPU Reference Chip Simulation](#aqpu-reference-chip-simulation)
+8. [STM32H7 Edge AI Profile](#stm32h7-edge-ai-profile)
+9. [Drone Flash + ZSU Mission Builder](#drone-flash--zsu-mission-builder)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -20,577 +20,205 @@
 
 | Component | Version | Notes |
 |-----------|---------|-------|
-| Python | 3.11+ | Required for Python-based tools |
-| Rust | 1.70+ | Required for AQPU kernel compilation |
-| Hardware Tools | Varies | ST-Link, OpenOCD, esptool, nrfutil, etc. |
+| Python | 3.11+ | Required — uses `tomllib` (stdlib since 3.11) |
+| numpy | any | Required by `up ricci` and the SPI ring test suite |
+| Hardware tools (optional) | — | Only needed for real (non-`--simulate`) flashing: ST-Link/OpenOCD for SWD, `esptool`/`nrfutil` for USB DFU |
+
+`up-cli` is a self-contained stdlib+numpy tool — it is not an HTTP client to the A.B.S.O.L.U.T.E. backend API except for two optional, fail-open calls (`up flash`'s chip-slot license check, and `up ring`'s certified verification path), both of which no-op cleanly when `ABSOLUTE_API_URL`/`HOLOMISHA_URL` are unset.
 
 ### Installation Steps
 
 ```bash
-# Install from PyPI (recommended)
-pip install absolute-up-cli
-
-# Or install from source
-cd e:/A.B.S.O.L.U.T.E/up-cli
-pip install -e .
+cd D:/A.B.S.O.L.U.T.E/up-cli
+export PYTHONPATH=src
 
 # Verify installation
-up --version
-up list chips
+python src/up.py --help
+python src/up.py chips
 ```
 
-## 2. Chip Profile Configuration <a name="chip-profile-configuration"></a>
+There is no `pip install absolute-up-cli` package and no `up --version` flag — run it directly via `python src/up.py ...` with `PYTHONPATH=src`, or `pip install -e .` if `pyproject.toml`'s console-script entry point is set up in your environment.
 
-Chip profiles define hardware-specific parameters in `chip_profiles/` directory.
+## 2. Supported Chips <a name="supported-chips"></a>
 
-### Available Profiles
+Chip profiles are TOML files in `chip_profiles/`. `up chips` lists all of them; `up profile --port ...` auto-detects one from a connected device's ID register (or a simulated ID in `--simulate` mode).
 
-| Chip | Quantum Capabilities | Memory | Clock Speed | Use Case |
-|------|---------------------|--------|-------------|----------|
-| STM32H743 | 1023-qubit AQPU | 1MB RAM, 2MB Flash | 480MHz | High-performance quantum computing |
-| STM32F429 | 512-qubit accelerator | 256KB RAM, 2MB Flash | 180MHz | Industrial quantum control |
-| ESP32S3 | Quantum-secured IoT | 512KB RAM, 4MB Flash | 240MHz | Quantum IoT devices |
-| NRF52840 | BLE quantum security | 256KB RAM, 1MB Flash | 64MHz | Wireless quantum authentication |
-| RP2040 | Dual-core quantum co-processor | 264KB RAM, 2MB Flash | 133MHz | Quantum microcontrollers |
+| Chip | Core | Tier | SRAM | Flash | Max Freq | Native/Log-Tensor Qubits | Flash Protocol |
+|------|------|------|------|-------|----------|---------------------------|-----------------|
+| `stm32h743` | Cortex-M7 | A | 1024 KB | 2048 KB | 480 MHz | 1023 / 5×10⁹ | SWD (+ USB DFU) |
+| `stm32h7b0` | Cortex-M7 | A | 1400 KB | ext. OSPI | 280 MHz | 1023 / 5×10⁹ | SWD (+ USB DFU) |
+| `stm32f767` | Cortex-M7 | A | 512 KB | 2048 KB | 216 MHz | 1023 / 5×10⁹ | SWD (+ UART) |
+| `stm32f429` | Cortex-M4F | A | 256 KB | 2048 KB | 180 MHz | 1023 / 5×10⁹ | SWD (+ UART) |
+| `stm32f407` | Cortex-M4 | A | 192 KB | 1024 KB | 168 MHz | 1023 / 5×10⁹ | SWD (+ UART bootloader) |
+| `nrf52840` | Cortex-M4F | A | 256 KB | 1024 KB | 64 MHz | 1023 / 5×10⁹ | SWD (+ USB DFU) |
+| `stm32f103` | Cortex-M3 (no FPU) | B | 20 KB | 64 KB | 72 MHz | 255 / 10⁸ | SWD (+ UART) |
+| `esp32s3` | Xtensa LX7 (dual) | B | 512 KB | ext. QSPI | 240 MHz | 511 / 10⁹ | USB DFU (+ UART) |
+| `rp2040` | Dual Cortex-M0+ (no FPU) | B | 264 KB | ext. QSPI | 133 MHz | 511 / 10⁹ | USB DFU (+ SWD) |
 
-### Custom Profile Creation
+Tier A chips have a DAC (used by `AQPU_DAC16`); Tier B chips do not. `stm32f103` and `rp2040` have no FPU — the O.M.N.I. Compiler's fixed-point backend targets those.
 
-Create `chip_profiles/custom_chip.toml`:
+### Adding a New Chip Profile
 
-```toml
-[chip]
-name = "CUSTOM_CHIP"
-vendors = ["Your Company"]
-architecture = "ARM Cortex-M4"
-quantum_acceleration = true
-max_qubits = 256
-memory = { ram = "512KB", flash = "1MB" }
+Drop a new `chip_profiles/<chip_id>.toml` file following the same `[chip]` / `[memory_map]` / `[flash_protocol]` / `[aqpu]` schema shown above (see any existing file for the exact field list). No code change or registration step is needed — `up chips` and `up profile`/`up flash` pick it up automatically via `chip_profiles/*.toml` globbing.
 
-[capabilities]
-amplitude_engine = { enabled = true, max_frequency = "120MHz" }
-phase_engine = { enabled = true, precision = "IEEE 754" }
-grover_approximation = { enabled = true, accuracy = "99.99%" }
-
-[flash]
-protocol = "swd"
-speed = "2000kbps"
-```
-
-## 3. Firmware Compilation <a name="firmware-compilation"></a>
-
-### Basic Compilation
+## 3. Compiling and Flashing Firmware <a name="compiling-and-flashing-firmware"></a>
 
 ```bash
-# Compile for STM32H743
-up compile --chip stm32h743 \
-    --source src/main.py \
-    --output firmware.bin
+# Compile + flash in one step (simulation, no hardware needed)
+up flash --chip stm32h743 --qubits 100 --task search --simulate
 
-# Compile with optimization flags
-up compile --chip esp32s3 \
-    --source examples/quantum_sensor.py \
-    --optimize quantum-amplitude \
-    --qubit-range 1024 \
-    --output sensor_firmware.bin
+# Real hardware
+up flash --chip stm32h743 --port COM3 --license YOUR_KEY --qubits 1023 --task search
+
+# Export the compiled C firmware without flashing (to a file, or stdout)
+up export --chip stm32h743 --qubits 100 --task search --out firmware.c
+up export --chip esp32s3 --qubits 511 --task search   # prints to stdout
+
+# OTA re-flash with the latest compiled kernel (always verifies afterward)
+up update --port COM3 --chip stm32h743 --qubits 100 --task search
 ```
 
-### Advanced Compilation Options
+`up flash` always compiles via the O.M.N.I. Compiler (`omni_compiler.compiler.compile_for_chip`) before flashing — there is no separate `up compile` step; `up export` is the "compile without flashing" command. `--verify` defaults to on for `up flash` (runs `up verify`'s logic automatically after a successful flash).
 
-| Option | Description | Example |
-|--------|-------------|---------|
-| `--optimize` | Quantum optimization strategy | `--optimize quantum-phase` |
-| `--qubit-range` | Target qubit capacity | `--qubit-range 1024` |
-| `--precision` | Mathematical precision level | `--precision 1e-12` |
-| `--verify` | Verify compilation output | `--verify` |
-| `--profile` | Generate performance profile | `--profile` |
+If `--license` (or `ABSOLUTE_LICENSE_KEY`) and `ABSOLUTE_API_URL` are both set, `up flash` calls `POST /api/v1/license/consume-chip-slot` before compiling — a 429 response hard-blocks the flash; any other API error or an unset `ABSOLUTE_API_URL` fails open (proceeds offline).
 
-## 4. Quantum Verification <a name="quantum-verification"></a>
-
-### Verification Modes
-
-| Mode | Purpose | Precision | Example |
-|------|---------|-----------|---------|
-| `mathematical-certainty` | Formal mathematical proof | Decimal(50) | `--mode mathematical-certainty` |
-| `formal-proof` | NIST FIPS certification | FIPS 204 compliant | `--mode formal-proof` |
-| `statistical-validation` | Statistical confidence | 99.999% confidence | `--mode statistical-validation` |
-
-### Verification Examples
+## 4. AQPU Verification <a name="aqpu-verification"></a>
 
 ```bash
-# Verify quantum circuit with mathematical certainty
-up verify --circuit circuits/shor_algorithm.qasm \
-    --chip stm32h743 \
-    --mode mathematical-certainty \
-    --precision 1e-12 \
-    --output shor_verification_report.json
+# Post-flash ISA verification (7 checks: COLLAPSE, FMA_CPLX, BITREV_SWAP,
+# LOG_REDUCE, DAC_OUT, PUF binding, Morton Z-curve)
+up verify --port COM3 --chip stm32h743
 
-# Generate NIST FIPS 204 certificate
-up verify --circuit protocols/quantum_auth.qasm \
-    --chip nrf52840 \
-    --mode formal-proof \
-    --certificate-type fips-204 \
-    --output auth_certificate.pdf
+# Standalone P = cos²(2εθ) computation for any N (no hardware)
+up sim --qubits 64
+up sim --batch 4,16,64,1024 --json
 
-# Validate certificate against NIST standards
-up verify --certificate auth_certificate.pdf \
-    --standard nist-fips-204 \
-    --report compliance_report.md
+# Challenge-response verification against a single chip
+up collapse --n 64 --port COM3 --chip stm32h743 --tau 1e-4
+up collapse --n 64 --simulate   # no hardware needed
+
+# SPI ring cluster reliability: P_c = 1 - prod(1 - P_i)
+up ring --nodes 3 --qubits 4,64,1023 --simulate
 ```
+
+`up verify`'s exit code is `0` for `VERIFIED` or `PARTIAL`, `1` otherwise. `up collapse`'s exit code is `0` only on a full `VERIFIED` verdict (both the math delta within `--tau` and the HMAC check passing).
 
 ## 5. Hardware Profiling <a name="hardware-profiling"></a>
 
-### Profiling Commands
+```bash
+# Auto-detect chip on a port (SWD/JTAG ID register read, or simulated)
+up profile --port COM3
+up profile --port SIM --simulate --json
+```
+
+`up profile` reports port, protocol, chip ID/name/tier, SRAM, FPU presence, and the raw IDCODE. There is no `--benchmark`/`--report markdown` flag — for a machine-readable report use `--json`.
+
+## 6. P0+P1+P2 Mathematical Tools <a name="p0p1p2-mathematical-tools"></a>
+
+These import directly from the main A.B.S.O.L.U.T.E. project's `core/` (resolved via `up-cli/src/.. /..`), so they only work when `up-cli` is a sibling of `core/` inside the full repository checkout — not when `up-cli` is installed standalone.
+
+### 6.1 Poincaré Disk Metric — Geometric Engine Selection
+
+**Formula:** `R(N) = tanh(log₂(N+1) / 10)` (`core/poincare_disk_metric.py`, Paper 09 canonical — supersedes an earlier `tanh(N/1023)` formula that saturated to 1.0 by N≈5000).
 
 ```bash
-# Profile all capabilities
-up profile --chip stm32h743 --benchmark all
-
-# Profile specific quantum features
-up profile --chip nrf52840 --benchmark amplitude-performance
-up profile --chip rp2040 --benchmark phase-accuracy
-
-# Generate detailed reports
-up profile --chip stm32f429 --report json > stm32f429_report.json
-up profile --chip esp32s3 --report markdown > esp32s3_capabilities.md
-```
-
-### Profiling Report Structure
-
-```json
-{
-  "chip": "stm32h743",
-  "quantum_capabilities": {
-    "amplitude_engine": {
-      "performance": "480MHz",
-      "precision": "IEEE 754",
-      "certainty": "Decimal(50)",
-      "o1_complexity": true
-    },
-    "phase_engine": {
-      "performance": "480MHz",
-      "precision": "IEEE 754",
-      "certainty": "Decimal(50)",
-      "o1_complexity": true
-    }
-  },
-  "compliance": [
-    "NIST FIPS 203",
-    "NIST FIPS 204",
-    "NIST FIPS 205",
-    "IEEE 754 Boundaries"
-  ]
-}
-```
-
-## 6. Secure Deployment <a name="secure-deployment"></a>
-
-### Deployment Workflow
-
-```bash
-# End-to-end secure deployment
-up deploy --chip stm32h743 \
-    --source quantum_crypto.py \
-    --config configs/production.toml \
-    --profile profiles/stm32h743_secure.toml \
-    --verify \
-    --sign \
-    --output quantum_crypto_firmware.bin
-
-# Deploy to multiple devices
-up flash --chip stm32h743 --port COM3 --firmware quantum_crypto_firmware.bin &
-up flash --chip stm32h743 --port COM4 --firmware quantum_crypto_firmware.bin &
-up flash --chip stm32h743 --port COM5 --firmware quantum_crypto_firmware.bin &
-wait
-```
-
-### Security Features
-
-- **Quantum-Secure Signing**: ECDSA with quantum-resistant parameters
-- **Dual-Bank Updates**: Atomic firmware updates with rollback capability
-- **Secure Boot Verification**: Mathematical certainty verification before execution
-- **Tamper Detection**: Hardware-level tamper detection and response
-- **Zero-Knowledge Proofs**: Privacy-preserving verification
-
-## 7. P0+P1+P2 Mathematical Tools <a name="p0p1p2-mathematical-tools"></a>
-
-A.B.S.O.L.U.T.E. CLI now includes **mathematical rigor and geometric optimization tools** developed during our comprehensive P0+P1+P2 phases. These tools implement cutting-edge differential geometry and topology for quantum computing.
-
-### 7.1 P1: Poincaré Disk Metric — Geometric Engine Selection
-
-The Poincaré disk metric replaces artificial qubit thresholds with **natural geometric boundaries** using hyperbolic geometry.
-
-**Formula:**
-```
-R(N) = tanh(N/1023)
-```
-
-**Usage:**
-```bash
-# Get geometric engine selection for specific qubit count
 up poincare --qubits 1023
-
-# Output:
-# Qubits        : 1023
-# Hyperbolic R  : 0.761594
-# Engine        : wasm_log_tensor
-# Formula       : R(N) = tanh(N/1023)
-#
-# Regime Selection:
-#   R < 0.099   → rust_native (N < 106)
-#   0.099-0.762 → asymptotic_crossover (106-1023)
-#   0.762-0.999 → wasm_log_tensor (1024-10000)
-#   R ≥ 0.9999  → wasm_unlimited_sovereign (N ≥ 10000)
 ```
 
-**JSON Output:**
+```
+Qubits        : 1023
+Hyperbolic R  : 0.761594
+Regime        : asymptotic
+Formula       : R(N) = tanh(log₂(N+1)/10)
+
+Regime Selection (Paper 09, §4.4, Algorithm 4):
+  R < 0.588579        -> rust_native (N < 107)
+  0.588579-0.761594   -> asymptotic (107-1023)
+  0.761594-0.996829   -> wasm_log_scalar (1024-5e9)
+  R >= 0.996829       -> wasm_unlimited (N > 5e9)
+```
+
 ```bash
-up poincare --qubits 5000 --json
-# {
-#   "formula": "R(N) = tanh(N/1023)",
-#   "qubits": 5000,
-#   "hyperbolic_radius": 0.999927,
-#   "selected_engine": "wasm_unlimited_sovereign"
-# }
+up poincare --qubits 5000000000 --json
 ```
 
-**Mathematical Background:**
-- Maps qubit count N to hyperbolic radius R ∈ [0, 1)
-- Smooth transitions between computational regimes
-- Eliminates hard-coded thresholds (N ≥ 1023)
-- O(1) complexity with caching
+### 6.2 Ricci Flow — Energy Landscape Smoothing
 
----
+**Hamilton's Ricci flow:** `∂g/∂t = -2·Ric(g)` (`core/ricci_flow.py`).
 
-### 7.2 P2: Ricci Flow — Energy Landscape Smoothing
-
-Ricci flow applies **differential geometry** to smooth protein folding energy landscapes, transforming probabilistic random walks into deterministic geodesic descent.
-
-**Hamilton's Ricci Flow Equation:**
-```
-∂g/∂t = -2·Ric(g)
-```
-
-**Usage:**
 ```bash
-# Smooth 10x10 energy landscape
 up ricci --grid 10x10
-
-# Output:
-# Ricci Flow — Energy Landscape Smoothing
-# Grid size     : 10x10
-# Max iterations: 100
-# Convergence   : 1e-06
-# Learning rate : 0.01
-#
-# Initial energy:
-#   Mean: 0.023456
-#   Std:  1.012345
-#   Min:  -2.876543
-#   Max:  3.123456
-#
-# Ricci flow results:
-#   Iterations  : 12
-#   Final mean  : 0.019876
-#   Final std   : 0.654321
-#   Variance reduction: 35.4%
-#
-# Hamilton's Ricci flow: ∂g/∂t = -2·Ric(g)
-# Curvature interpretation:
-#   Ric > 0 → Local minimum (stable)
-#   Ric < 0 → Saddle point (transition)
-#   Ric ≈ 0 → Flat region (random coil)
-```
-
-**Custom Parameters:**
-```bash
-# Larger grid with custom convergence
 up ricci --grid 50x50 --max-iter 200 --tol 1e-8 --lr 0.005
-
-# 1D landscape
-up ricci --grid 100
-```
-
-**JSON Output:**
-```bash
+up ricci --grid 100                     # 1D landscape
 up ricci --grid 5x5 --json
-# {
-#   "grid_size": [5, 5],
-#   "iterations": 10,
-#   "initial_std": 0.987654,
-#   "final_std": 0.654321,
-#   "variance_reduction": 0.337654,
-#   "formula": "∂g/∂t = -2·Ric(g)"
-# }
 ```
 
-**Mathematical Background:**
-- Ollivier-Ricci curvature for discrete metric spaces
-- Ric(x,y) = 1 - W(m_x, m_y) / d(x,y)
-- Convergence in 8-15 iterations (typical)
-- O(N·D²) complexity per iteration
-- Applications: Protein folding, optimization, machine learning
+### 6.3 Riemann Sphere Atlas — Stable VQE Gradients
 
----
+**Riemann sphere:** `S² ≅ ℂ ∪ {∞}`, two-chart atlas to avoid gradient blow-up at ε=0 (`core/riemann_sphere.py`).
 
-### 7.3 P2: Riemann Sphere Atlas — Stable VQE Gradients
-
-The Riemann sphere atlas provides **stable VQE gradient computation** near ε = 0 using a two-chart manifold to prevent coordinate singularity.
-
-**Riemann Sphere:**
-```
-S² ≅ ℂ ∪ {∞}
-```
-
-**Usage:**
 ```bash
-# Compute gradient at ε = 0 (North Pole)
 up riemann --epsilon 0.0 --theta 0.5
-
-# Output:
-# Riemann Sphere Atlas — VQE Gradient Stability
-# Epsilon (ε)   : 0.00e+00
-# Theta (θ)     : 0.5000
-#
-# Gradient computation:
-#   ∂P_fail/∂ε = 0.000000e+00
-#
-# Chart selection:
-#   Active chart: Chart 2 (Taylor expansion)
-#   Formula     : 16εθ² - (64/3)ε³θ⁴
-#   Boundary    : |ε| = 10⁻⁷
-#
-# Riemann sphere: S² ≅ ℂ ∪ {∞}
-# C^1 continuity via cubic Hermite blending
-#   w(t) = 3t² - 2t³
-```
-
-**With Chain Rule (Full VQE Gradient):**
-```bash
-# Include dε/dω from classical electronic integrals
-up riemann --epsilon 1e-8 --theta 0.5 --d-eps-d-omega 2.5
-
-# Output:
-# Full VQE gradient (chain rule):
-#   ∇_ω P_fail = 5.000000e-07
-#   Formula: (∂P_fail/∂ε) · (∇_ω ε)
-```
-
-**Stability Analysis:**
-```bash
-# Analyze gradient stability across ε = 0
-up riemann --theta 0.5 --stability
-
-# Output:
-# Gradient stability analysis (ε ∈ [-1e-6, 1e-6]):
-#   Max gradient     : 8.000000e-06
-#   Min gradient     : 0.000000e+00
-#   Continuity error : 3.614509e-07
-#   At ε=0           : 0.000000e+00
-```
-
-**JSON Output:**
-```bash
+up riemann --epsilon 1e-8 --theta 0.5 --d-eps-d-omega 2.5   # full chain-rule gradient
+up riemann --theta 0.5 --stability                          # stability sweep over ε ∈ [-1e-6, 1e-6]
 up riemann --epsilon 1e-8 --theta 0.5 --stability --json
-# {
-#   "epsilon": 1e-08,
-#   "theta": 0.5,
-#   "gradient": 4.000000000000001e-08,
-#   "chart": "Chart 2 (Taylor expansion)",
-#   "formula": "16εθ² - (64/3)ε³θ⁴",
-#   "stability": {
-#     "max_gradient": 8.0e-06,
-#     "min_gradient": 0.0,
-#     "continuity_error": 3.614509e-07,
-#     "at_zero": 0.0
-#   }
-# }
 ```
 
-**Mathematical Background:**
-- Two-chart manifold atlas on Riemann sphere
-- Chart 1: Standard gradient (|ε| ≥ 10⁻⁷)
-- Chart 2: Taylor expansion (|ε| < 10⁻⁷)
-- Cubic Hermite blending: w(t) = 3t² - 2t³ (C^1 continuity)
-- Prevents gradient explosion at ε = 0
-- O(1) complexity per gradient computation
+Chart 1 (`|ε| ≥ 1e-7`): `16εθ·sin(4εθ)`. Chart 2 (`|ε| < 1e-7`, Taylor expansion): `16εθ² - (64/3)ε³θ⁴`.
 
----
+## 7. AQPU Reference Chip Simulation <a name="aqpu-reference-chip-simulation"></a>
 
-### 7.4 Integration with Firmware Development
-
-These mathematical tools integrate seamlessly with firmware development:
+`up refdesign` runs the behavioral (golden) model of the AQPU Reference Design v1 chip (RISC-V RV32IMFC + AQPU extension, 2 MB SRAM, 8 MB Flash, 16-bit DAC, CRYSTALS-Kyber-768 PQC) — used to verify ISA v2.0 semantics and generate FPGA synthesis test vectors, standalone, without any real or simulated flash target.
 
 ```bash
-# 1. Select optimal engine using Poincaré metric
-up poincare --qubits 2048
-# → Returns: wasm_unlimited_sovereign
-
-# 2. Compile firmware for selected engine
-up compile --chip stm32h743 \
-    --source quantum_algo.py \
-    --engine wasm_unlimited_sovereign \
-    --output firmware.bin
-
-# 3. Smooth energy landscape for protein folding
-up ricci --grid 20x20 --output smoothed_landscape.npy
-
-# 4. Compute stable VQE gradients
-up riemann --epsilon 1e-9 --theta 0.5 --stability
+up refdesign --test-vectors 8
+up refdesign --test-vectors 4 --json
 ```
 
----
+Prints chip status (clock, SRAM/Flash, PUF seed, cycle count, power estimate), a Mathematical Passport (SHA-256 chain hash), and the requested number of ISA test vectors (`COLLAPSE`, `DAC16`, `PHASE`, `FMA`, up to 8).
 
-### 7.5 Performance Characteristics
+## 8. STM32H7 Edge AI Profile <a name="stm32h7-edge-ai-profile"></a>
 
-| Tool | Complexity | Typical Runtime | Use Case |
-|------|------------|-----------------|----------|
-| **Poincaré Disk** | O(1) with caching | < 1ms | Engine selection |
-| **Ricci Flow** | O(N·D²) per iteration | 0.1s - 30s | Protein folding |
-| **Riemann Atlas** | O(1) | < 1μs | VQE gradients |
-
----
-
-## 8. Advanced Features <a name="advanced-features"></a>
-
-### 7.1 Zero-Copy Shared Memory API <a name="zero-copy-shared-memory-api"></a>
-
-The A.B.S.O.L.U.T.E. WASM Bridge implements true zero-copy shared memory between Python and WebAssembly — eliminating serialization overhead by folding L-space (Python NumPy) and W-space (WASM linear memory) into a single topological manifold.
-
-This enables O(1) memory access latency: data written to `get_input_view()` is immediately visible to WASM, and results in `get_output_view()` are instantly readable by Python — no memcpy, no FFI serialization, no buffer allocation.
-
-> ⚠️ **Critical Requirement**: Both Python and WASM must share the same physical RAM page. This is guaranteed by the `Shared Linear Memory Runtime Requirement` and enforced at compile-time in Rust (`omega_core_src/src/lib.rs`).
-
-#### Method Summary
-
-| Method | Purpose | Thread-Safe? | Bounds-Checked? |
-|--------|---------|--------------|-------------------|
-| `get_input_view(length)` | Returns `np.ndarray` backed by WASM `INPUT_BUFFER` | ✅ Yes | ✅ Yes (max 65536 f64) |
-| `get_output_view(length)` | Returns `np.ndarray` backed by WASM `OUTPUT_BUFFER` | ✅ Yes | ✅ Yes (max 65536 f64) |
-| `run_with_views(qubits, input_view, output_view)` | Executes `process_buffer()` on pre-allocated views | ✅ Yes | ✅ Yes |
-
-#### Usage Example
-
-```python
-from engines.wasm_bridge import WASMBridgeEngine
-
-bridge = WASMBridgeEngine(use_simd=True)
-
-# Allocate shared-memory views for 1024 pairs (n, ε)
-input_view = bridge.get_input_view(2048)  # 1024 × 2 f64
-output_view = bridge.get_output_view(2048)  # 1024 × 2 f64
-
-# Write interleaved (n, ε) pairs
-for i in range(1024):
-    input_view[2*i]     = 100.0   # n
-    input_view[2*i+1] = 0.49     # ε
-
-# Execute computation — zero-copy, no allocation
-bridge.run_with_views(qubits=100, input_view=input_view, output_view=output_view)
-
-# Read results immediately
-p_success = output_view[::2]      # even indices
-log2_pfail = output_view[1::2]  # odd indices
-```
-
-#### Important Notes
-
-- ✅ **Memory Safety**: All methods validate `length ≤ 65536` and raise `ValueError` with reference to `omega_core_src/src/lib.rs`.
-- ✅ **Thread Safety**: All operations are protected by `threading.RLock()`.
-- 🚫 **No SIMD Dependency**: These methods work regardless of `use_simd` flag — they rely only on `get_input_ptr()`, `get_output_ptr()`, and `process_buffer()` exports.
-- 🔗 **Architectural Reference**: See [Core Computational Architecture](../docs/technical/Core_Computational_Architecture.md) and [IEEE 754-Grounded Regime Boundaries](../docs/technical/IEEE_754_Regime_Boundaries.md).
-
-### AQPU Reference Design
+`up dma-sim` builds and reports an `AQPUEdgeProfile`: DTCM ping-pong DMA layout, SPI transfer timing, AQPU `cos²(2εθ)` inference latency estimate, and an FHSS hardware MAC filter spec — the design behind the STM32H7 edge-inference target of ≤17 ms packet-in → servo-out.
 
 ```bash
-# Generate AQPU hardware description
-up aqpu generate --spec specs/quantum_accelerator.yaml \
-    --target fpga \
-    --output aqpu_top.v
-
-# Synthesize for specific FPGA
-up aqpu synthesize --chip stm32h743 --fpga ice40hx8k \
-    --rtl aqpu_top.v \
-    --constraints ice40hx8k.pcf
-
-# Simulate AQPU behavior
-up aqpu simulate --chip stm32f767 --testbench test_aqpu_tb.v
+up dma-sim --qubits 512
+up dma-sim --qubits 512 --packet-size 14 --fhss-channels 64 --hop-interval 10 --target-ms 17 --json
 ```
 
-### SPI Ring Network
+Exit code is `0` when the estimated pipeline meets `--target-ms`, `1` otherwise — useful for scripting a design-margin check when sweeping `--qubits`.
 
-```python
-# Configure SPI ring network
-from spi_ring.ring import SPINode, SPIRingNetwork
+## 9. Drone Flash + ZSU Mission Builder <a name="drone-flash--zsu-mission-builder"></a>
 
-master = SPINode(address=0x01, chip_profile="stm32h743")
-slaves = [
-    SPINode(address=0x02, chip_profile="stm32f407"),
-    SPINode(address=0x03, chip_profile="nrf52840"),
-    SPINode(address=0x04, chip_profile="rp2040")
-]
-
-network = SPIRingNetwork(master=master, slaves=slaves)
-network.initialize()
-
-# Execute distributed quantum computation
-result = network.execute_quantum_circuit(
-    circuit="h q[0]; cx q[0], q[1]; measure q -> c;",
-    distribution_strategy="amplitude_phase_split"
-)
-```
-
-## 8. Troubleshooting <a name="troubleshooting"></a>
-
-### Common Issues and Solutions
-
-| Issue | Solution | Command |
-|-------|----------|---------|
-| Chip not found | List available chips | `up list chips` |
-| Connection failed | Check port and drivers | `up list ports` |
-| Verification timeout | Increase timeout | `--timeout 300` |
-| Memory overflow | Reduce qubit range | `--qubit-range 256` |
-| Permission denied | Run as administrator | `sudo up ...` |
-| Invalid JSON | Validate input file | `up validate json --file input.json` |
-
-### Diagnostic Commands
+Two ways to run a multi-step, ARM_PERMIT-gated drone flash sequence (`AQPU_SECURITY` chips must both flash and pass an `AQPU_COLLAPSE` challenge before the report grants `arm_permit`):
 
 ```bash
-# Diagnose system configuration
-up diagnose --all
+# Direct, non-interactive — one named hardware plan, scriptable
+up drone-flash --plan FPV_KIT --simulate    # simulation is the default; use --real for hardware
+up drone-flash --plan MAVIC_TYPE --json
 
-# Check quantum acceleration status
-up diagnose --chip stm32h743 --feature amplitude-engine
-
-# Test communication with device
-up diagnose --chip esp32s3 --port /dev/ttyUSB0 --test-connection
+# Interactive chat — builds a full mission profile (unit, sector, FHSS band, swarm size)
+# then flashes every drone in the swarm using the same underlying drone_profile plans
+up mission
+up mission --list                 # show saved profiles
+up mission --load UNIT_ID          # reload + reflash a saved profile
 ```
 
-## 9. Security and Compliance <a name="security-and-compliance"></a>
+`--plan` accepts `FPV_KIT`, `MAVIC_TYPE`, or `BAYRAKTAR_TYPE` (the three plans defined in `drone_profile/drone_profile.py`). `up drone-flash` is the direct equivalent of what `up mission`'s chat flow does per-drone once a template is picked — use it when you already know the plan and want a single scriptable command instead of the interactive flow.
 
-### Compliance Standards
+## 10. Troubleshooting <a name="troubleshooting"></a>
 
-The `up-cli` implements these security standards:
-
-| Standard | Implementation | Certification |
-|----------|----------------|---------------|
-| NIST FIPS 203 | Lattice-based key encapsulation | Certified |
-| NIST FIPS 204 | Digital signatures | Certified |
-| NIST FIPS 205 | Stateful hash-based signatures | Certified |
-| IEEE 754 Boundaries | 53-bit and 1023-bit precision | Verified |
-| O(1) Complexity | Deterministic amplitude theory | Mathematically proven |
-
-### Security Architecture
-
-- **Mathematical Certainty**: All quantum operations verified with Decimal(50) precision
-- **Quantum-Irrelevance**: Achieves O(1) complexity through analytical computation
-- **Three-Engine Architecture**: Rust Native, WASM Log-Scalar, WASM Unlimited Sovereign
-- **Hardware-Agnostic**: Works across all supported platforms with identical APIs
-- **ULTRA-SECRET Classification**: Protected under Ukrainian national security laws
+| Issue | Cause | Fix |
+|-------|-------|-----|
+| `ERROR: A.B.S.O.L.U.T.E. core not found. Run from project root.` | `up poincare`/`up ricci`/`up riemann` couldn't import `core/*` | Run from inside the full repo checkout (`up-cli/` must be a sibling of `core/`) — these three commands don't work from a standalone `up-cli` install |
+| `ModuleNotFoundError` on any command | `PYTHONPATH` doesn't include `up-cli/src` | `export PYTHONPATH=src` (or `set PYTHONPATH=src` on Windows) before running `python src/up.py ...` |
+| `FileNotFoundError` from `up flash`/`up export` | Unknown `--chip` ID | `up chips` to list valid IDs — must match a `chip_profiles/<id>.toml` stem exactly |
+| `up flash` exits 2 | Flash succeeded but post-flash `up verify` did not return `VERIFIED` | Check the printed verdict/score; retry with `--simulate` to isolate a hardware vs. firmware issue |
+| `up drone-flash`/`up mission` prints `drone_profile недоступний` | Import failure for the `drone_profile` package | Run with `PYTHONPATH=src` set, same as any other command |
+| `up ricci` fails to import numpy | numpy not installed in the active interpreter | `pip install numpy` — required only by `up ricci` and the certified SPI ring path, no other command needs it |
+| Real hardware flash hangs or fails | No ST-Link/OpenOCD/DFU tooling installed, or wrong `--port` | Add `--simulate` to verify the command/plan logic first, independent of hardware |
 
 ---
-
-**CONFIDENTIAL DOCUMENT**
-This document contains ULTRA-SECRET information protected under Ukrainian law and international intellectual property treaties. Unauthorized access, use, or disclosure is strictly prohibited.
 
 © 2026 A.B.S.O.L.U.T.E. RealityForge Ω-7 MAXIMA
 Mission: 60% of revenue → Come Back Alive Foundation (Ukrainian Armed Forces)
