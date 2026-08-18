@@ -38,10 +38,12 @@ import os
 try:
     from web3 import Web3
     from eth_account import Account
+    from web3.exceptions import ContractLogicError
     _WEB3_AVAILABLE = True
 except ImportError:
     Web3 = None
     Account = None
+    ContractLogicError = Exception
     _WEB3_AVAILABLE = False
 
 
@@ -150,13 +152,39 @@ class ReceiptAnchorRegistry:
         if len(receipt_hash_bytes) != 32:
             raise ValueError("receipt_hash must be a 32-byte (64 hex char) SHA-256 digest")
 
-        tx = self.contract.functions.anchorReceipt(
-            receipt_hash_bytes,
-            method,
-        ).build_transaction({
+        fn = self.contract.functions.anchorReceipt(receipt_hash_bytes, method)
+        # 2026-08-19: live-verified on Polygon Amoy that a fixed gas=100000
+        # is too low -- anchorReceipt writes 3 fresh storage slots (bool
+        # exists, address anchoredBy, uint256 anchoredAt, packed) plus a
+        # dynamic `method` string and emits an indexed event; the first-ever
+        # write to a zero-initialized slot costs 20,000 gas each (EIP-2200),
+        # which alone exceeds 100000 once combined with call/event overhead.
+        # A hardcoded low limit doesn't just fail cleanly -- Ethereum-style
+        # chains still charge gas for a revert-by-out-of-gas, so a wrong
+        # guess silently burns MATIC on every failed attempt. estimate_gas()
+        # asks the node to actually simulate the call and report the real
+        # cost; +20% headroom covers minor state changes between estimation
+        # and inclusion (e.g. another anchor call landing in an earlier
+        # block of the same batch).
+        # 2026-08-19: live-verified on Polygon Amoy -- estimate_gas() itself
+        # simulates the call, so a revert (e.g. the contract's own
+        # `require(!anchors[receiptHash].exists, "Receipt already anchored")`
+        # for a duplicate receipt_hash) surfaces HERE as web3's
+        # ContractLogicError, before any real transaction (and gas) is
+        # spent -- a genuine improvement over the old fixed-gas path, which
+        # let a doomed tx reach the chain and burn MATIC on every duplicate
+        # attempt. Re-raised as ValueError (not RuntimeError) so callers can
+        # tell "this receipt already exists" (a normal, expected outcome
+        # for a permissionless registry -- not a service failure) apart
+        # from "blockchain not configured" or other real errors.
+        try:
+            estimated_gas = fn.estimate_gas({"from": self.account.address})
+        except ContractLogicError as e:
+            raise ValueError(f"Receipt anchoring reverted: {e}") from e
+        tx = fn.build_transaction({
             "from": self.account.address,
             "nonce": self.web3.eth.get_transaction_count(self.account.address),
-            "gas": 100000,
+            "gas": int(estimated_gas * 1.2),
             "gasPrice": self.web3.eth.gas_price,
         })
 

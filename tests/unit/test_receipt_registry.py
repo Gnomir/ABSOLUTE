@@ -102,6 +102,7 @@ class TestAnchorReceipt:
         registry.account.sign_transaction.return_value = MagicMock(raw_transaction=b"signed")
 
         fn = MagicMock()
+        fn.estimate_gas.return_value = 90_000
         fn.build_transaction.return_value = {"nonce": 5}
         registry.contract = MagicMock()
         registry.contract.functions.anchorReceipt.return_value = fn
@@ -115,6 +116,27 @@ class TestAnchorReceipt:
         assert called_args[1] == "pharma_admet"
 
     @pytest.mark.asyncio
+    async def test_raises_valueerror_when_already_anchored(self):
+        """2026-08-19: live-verified on Polygon Amoy -- a duplicate
+        receipt_hash makes estimate_gas() itself raise ContractLogicError
+        (the contract's require(!exists) reverts during simulation, before
+        any real transaction/gas is spent). Must surface as ValueError
+        (distinguishable from RuntimeError's "not configured"/generic
+        failures), so api/routes/blockchain.py can return 409, not 500."""
+        from web3.exceptions import ContractLogicError
+
+        registry = ReceiptAnchorRegistry(rpc_url="http://x", contract_address="0x" + "1" * 40)
+        registry.account = MagicMock(address="0xabc")
+        registry.web3 = MagicMock()
+        registry.contract = MagicMock()
+        registry.contract.functions.anchorReceipt.return_value.estimate_gas.side_effect = (
+            ContractLogicError("execution reverted: Receipt already anchored")
+        )
+
+        with pytest.raises(ValueError, match="already anchored"):
+            await registry.anchor_receipt(VALID_RECEIPT_HASH, "pharma_admet")
+
+    @pytest.mark.asyncio
     async def test_raises_when_tx_status_failed(self):
         registry = ReceiptAnchorRegistry(rpc_url="http://x", contract_address="0x" + "1" * 40)
         registry.account = MagicMock(address="0xabc")
@@ -124,6 +146,7 @@ class TestAnchorReceipt:
         registry.web3.eth.wait_for_transaction_receipt.return_value = MagicMock(status=0)
         registry.account.sign_transaction.return_value = MagicMock(raw_transaction=b"signed")
         registry.contract = MagicMock()
+        registry.contract.functions.anchorReceipt.return_value.estimate_gas.return_value = 90_000
         registry.contract.functions.anchorReceipt.return_value.build_transaction.return_value = {}
 
         with pytest.raises(RuntimeError, match="Receipt anchoring failed"):
@@ -231,6 +254,20 @@ class TestAnchorReceiptEndpoint:
             json={"receipt_hash": VALID_RECEIPT_HASH, "method": "pharma_admet"},
         )
         assert resp.status_code == 503
+
+    def test_returns_409_when_already_anchored(self):
+        mock_registry = MagicMock()
+        mock_registry.anchor_receipt = AsyncMock(
+            side_effect=ValueError("Receipt anchoring reverted: already anchored")
+        )
+        app = _make_app_with_mock_registry(mock_registry)
+        client = TestClient(app)
+
+        resp = client.post(
+            "/api/v1/blockchain/anchor-receipt",
+            json={"receipt_hash": VALID_RECEIPT_HASH, "method": "pharma_admet"},
+        )
+        assert resp.status_code == 409
 
 
 class TestVerifyReceiptEndpoint:

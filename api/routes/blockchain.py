@@ -538,6 +538,18 @@ async def anchor_receipt(
             status_code=503,
             detail="Blockchain service unavailable. Please contact support."
         )
+    except ValueError as e:
+        # 2026-08-19: live-verified on Polygon Amoy -- the contract's own
+        # require(!exists) revert surfaces as ValueError from
+        # ReceiptAnchorRegistry.anchor_receipt() (estimate_gas() catches it
+        # before any real transaction/gas is spent). This is a normal,
+        # expected outcome for a permissionless registry (someone already
+        # anchored this exact hash), not a service failure -- 409, not 500.
+        logger.info(f"Receipt already anchored: {e}")
+        raise HTTPException(
+            status_code=409,
+            detail="This receipt_hash is already anchored on-chain."
+        )
     except Exception as e:
         logger.error(f"Receipt anchoring failed: {e}", exc_info=True)
         raise HTTPException(
