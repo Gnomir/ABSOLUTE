@@ -26,7 +26,9 @@ from api.utils.eu_ai_act import (
     format_compliance_report,
     issue_certificate,
 )
-from api.routes._engine_shared import _amplitude, _dominant, _check_domain_license
+from api.routes._engine_shared import (
+    _amplitude, _dominant, _check_domain_license_or_credit,
+)
 from utils.bounded_collections import BoundedDict
 
 router = APIRouter()
@@ -110,7 +112,9 @@ async def article9_assess(req: AssessRequest, request: Request):
     - **domain**: One of: finance, defense, pharma, government, logistics, chemistry, etc.
     - **qubits**: Mathematical dimensionality of the problem (1–5B)
     """
-    _check_domain_license(request, req.qubits)
+    await _check_domain_license_or_credit(
+        request, req.qubits, endpoint="/compliance/article9/assess"
+    )
     t0 = time.perf_counter()
 
     # Get real amplitude proof from the O(1) engine
@@ -214,7 +218,10 @@ async def article9_certify(req: CertifyRequest, request: Request):
             detail=f"Assessment '{req.assessment_id}' not found. Run /assess first.",
         )
 
-    _check_domain_license(request, cached.get("qubits", 1023))
+    await _check_domain_license_or_credit(
+        request, cached.get("qubits", 1023),
+        endpoint="/compliance/article9/certify",
+    )
 
     assessment = cached["assessment"]
     if assessment.system_id != req.system_id:

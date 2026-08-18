@@ -43,18 +43,20 @@ class ComplianceStandardVersion:
 
     # Version metadata
     effective_date: datetime  # When this version became active
-    # When replaced by newer version
-    superseded_date: Optional[datetime] = None
 
     # Standard definition
     title: str
     description: str
-    required_fields: List[str] = field(default_factory=list)
-    optional_fields: List[str] = field(default_factory=list)
 
     # Regulatory reference
     regulation_name: str  # e.g., "EU_AI_ACT_2026"
     article_number: str  # e.g., "Article 9"
+
+    # Fields below all have defaults -- dataclass requires them last.
+    # When replaced by newer version
+    superseded_date: Optional[datetime] = None
+    required_fields: List[str] = field(default_factory=list)
+    optional_fields: List[str] = field(default_factory=list)
     official_url: Optional[str] = None
 
     def is_active(self, at_date: Optional[datetime] = None) -> bool:
