@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   AlertCircle,
   Award,
   Bot,
   Check,
+  Copy,
   Eye,
   EyeOff,
   FlaskConical,
@@ -21,6 +22,8 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { ModuleLayout } from '@/components/module/ModuleLayout';
 
@@ -101,12 +104,28 @@ interface CredentialInfo {
   updated_at: string | null;
 }
 
+// GET /lab/sessions -- durable chat history behind "кабінет як дашборд
+// активності": every chat that's had at least one real message, named
+// (title) and resumable, regardless of whether it's still active or
+// already marked complete.
+interface PastSession {
+  session_id: string;
+  mode: string;
+  user_level: string;
+  title: string | null;
+  status: string;
+  total_turns: number;
+  created_at: string;
+  updated_at: string;
+}
+
 const PROVIDER_LABELS: Record<string, string> = {
   anthropic: 'Claude (Anthropic)',
   gemini: 'Gemini (Google)',
   openai: 'GPT (OpenAI)',
   qwen: 'Qwen (Alibaba)',
   kimi: 'Kimi (Moonshot)',
+  openrouter: 'OpenRouter (мультимодельний)',
 };
 
 type AgentMode = 'manual' | 'semi_auto';
@@ -171,20 +190,125 @@ const modeBadgeStyle: Record<AgentMode, React.CSSProperties> = {
   },
 };
 
+// ─── Message rendering helpers ─────────────────────────────────────────────────
+
+function formatRelativeTime(ts: number): string {
+  const diffSec = Math.round((Date.now() - ts) / 1000);
+  if (diffSec < 5) return 'щойно';
+  if (diffSec < 60) return `${diffSec}с тому`;
+  const diffMin = Math.round(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}хв тому`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}год тому`;
+  return new Date(ts).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });
+}
+
+// Backend responses (both rule-based templates and real LLM output) use
+// markdown -- **bold**, `| tables |`, bullet lists -- but the old renderer
+// was a raw <pre>, so users saw literal asterisks/pipe characters instead
+// of formatted text. Component overrides keep the existing dark/mono theme
+// rather than react-markdown's default styling.
+const markdownComponents: Components = {
+  p: ({ children }) => <p style={{ margin: '0 0 0.5rem 0' }}>{children}</p>,
+  strong: ({ children }) => <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{children}</strong>,
+  ul: ({ children }) => <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>{children}</ul>,
+  ol: ({ children }) => <ol style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>{children}</ol>,
+  li: ({ children }) => <li style={{ marginBottom: '0.2rem' }}>{children}</li>,
+  code: ({ children }) => (
+    <code style={{
+      fontFamily: 'var(--font-mono)', fontSize: '0.85em',
+      background: 'var(--bg-void)', padding: '0.1rem 0.3rem', borderRadius: '3px',
+    }}>{children}</code>
+  ),
+  table: ({ children }) => (
+    <div style={{ overflowX: 'auto', margin: '0.5rem 0' }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.85em' }}>{children}</table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th style={{
+      textAlign: 'left', padding: '0.3rem 0.6rem', borderBottom: '1px solid var(--border)',
+      color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', textTransform: 'uppercase',
+    }}>{children}</th>
+  ),
+  td: ({ children }) => <td style={{ padding: '0.3rem 0.6rem', borderBottom: '1px solid var(--border)' }}>{children}</td>,
+  h1: ({ children }) => <h3 style={{ fontSize: '0.95em', margin: '0.5rem 0 0.25rem', color: 'var(--text-primary)' }}>{children}</h3>,
+  h2: ({ children }) => <h3 style={{ fontSize: '0.9em', margin: '0.5rem 0 0.25rem', color: 'var(--text-primary)' }}>{children}</h3>,
+  h3: ({ children }) => <h3 style={{ fontSize: '0.85em', margin: '0.4rem 0 0.2rem', color: 'var(--text-primary)' }}>{children}</h3>,
+  a: ({ children, href }) => <a href={href} style={{ color: 'var(--cyan)' }} target="_blank" rel="noopener noreferrer">{children}</a>,
+  hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.5rem 0' }} />,
+  blockquote: ({ children }) => (
+    <blockquote style={{ borderLeft: '2px solid var(--border)', paddingLeft: '0.6rem', margin: '0.4rem 0', color: 'var(--text-dim)' }}>
+      {children}
+    </blockquote>
+  ),
+};
+
+function MarkdownMessage({ content }: { content: string }) {
+  return (
+    <div style={{ lineHeight: 1.6 }}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{content}</ReactMarkdown>
+    </div>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch { /* clipboard permission denied — silently ignore */ }
+      }}
+      title="Копіювати відповідь"
+      style={{
+        display: 'flex', alignItems: 'center', gap: '0.25rem',
+        background: 'none', border: 'none', cursor: 'pointer', padding: '0.15rem',
+        color: copied ? 'var(--mint)' : 'var(--text-dim)',
+        fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+      }}
+    >
+      {copied ? <Check size={11} /> : <Copy size={11} />}
+    </button>
+  );
+}
+
 // ─── Chat Tab ─────────────────────────────────────────────────────────────────
 
-function ChatTab() {
+function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: boolean) => void }) {
   const [sessionMode, setSessionMode] = useState<AgentMode>('semi_auto');
   const [userLevel, setUserLevel] = useState<UserLevel>('beginner');
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [hasByokKey, setHasByokKey] = useState<boolean | null>(null);
+
+  // "Кабінет як дашборд активності": past chats, most recent first. Loaded
+  // once up front and refreshed after anything that changes the list
+  // (a chat's first real message giving it a title, complete, delete).
+  const [pastSessions, setPastSessions] = useState<PastSession[]>([]);
+  const [loadingPastSessions, setLoadingPastSessions] = useState(true);
+
+  const fetchPastSessions = useCallback(async () => {
+    setLoadingPastSessions(true);
+    try {
+      const res = await apiClient.get('/lab/sessions');
+      setPastSessions(res.data.sessions ?? []);
+    } catch {
+      // Non-fatal -- an empty list just means "no chat history yet"
+    } finally {
+      setLoadingPastSessions(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchPastSessions(); }, [fetchPastSessions]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -196,45 +320,118 @@ function ChatTab() {
       .catch(() => setHasByokKey(null));
   }, []);
 
-  async function startSession() {
-    setStarting(true);
-    setError('');
-    setMessages([]);
-    try {
-      const res = await apiClient.post('/lab/session/start', {
-        mode: sessionMode,
-        user_level: userLevel,
-      });
-      const data: SessionInfo = res.data;
-      setSession(data);
-      if (data.greeting) {
-        setMessages([{ role: 'assistant', content: data.greeting, timestamp: Date.now() }]);
-      }
-    } catch (e: unknown) {
-      const detail = extractApiError(e, 'Failed to start session');
-      setError(detail);
-    } finally {
-      setStarting(false);
-    }
+  useEffect(() => {
+    onSessionActiveChange?.(session !== null);
+    return () => onSessionActiveChange?.(false);
+  }, [session, onSessionActiveChange]);
+
+  // Auto-resize the textarea to fit its content (up to a cap) instead of a
+  // fixed 2-row box that forces scrolling inside itself on longer questions.
+  function autoResize(el: HTMLTextAreaElement | null) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }
 
-  async function endSession() {
+  // "End Session" used to mean DELETE — the conversation was gone for good
+  // the moment you were done with it. Now that's two separate, explicit
+  // actions: completing a chat keeps it in the account's history (this
+  // function); deleteSession() below is the one that actually removes it.
+  async function completeSession() {
     if (!session) return;
-    try { await apiClient.delete(`/lab/session/${session.session_id}`); } catch {}
+    try { await apiClient.put(`/lab/session/${session.session_id}/complete`); } catch { /* best-effort */ }
     setSession(null);
     setMessages([]);
     setInput('');
+    fetchPastSessions();
+  }
+
+  async function deleteSession(e: React.MouseEvent, sessionId: string) {
+    e.stopPropagation();
+    try {
+      await apiClient.delete(`/lab/session/${sessionId}`);
+      setPastSessions(prev => prev.filter(s => s.session_id !== sessionId));
+    } catch {
+      setError('Не вдалося видалити чат');
+    }
+  }
+
+  // Reopen a past chat (active or already completed) and continue it --
+  // GET /lab/session/{id} now falls back to the durable Postgres record
+  // even if it's aged out of memory/Redis (server restart, 24h+ old).
+  async function resumeSession(s: PastSession) {
+    setError('');
+    setInput('');
+    if (inputRef.current) inputRef.current.style.height = 'auto';
+    try {
+      const res = await apiClient.get(`/lab/session/${s.session_id}`);
+      const data = res.data;
+      setSession({
+        session_id: data.session_id,
+        mode: data.mode,
+        user_level: data.user_level,
+        status: 'ready',
+      });
+      setSessionMode(data.mode as AgentMode);
+      setUserLevel(data.user_level as UserLevel);
+      // session.history only ever stores {role, content} -- no per-message
+      // timestamp (it doubles as the literal conversation sent to the LLM,
+      // and providers reject unexpected fields in a message object) -- so
+      // resumed messages share the session's own last-activity time rather
+      // than a fabricated, individually-wrong "щойно" for every line.
+      const resumedAt = new Date(s.updated_at).getTime();
+      const restored: ChatMessage[] = (data.history ?? []).map((m: { role: 'user' | 'assistant'; content: string }) => ({
+        role: m.role,
+        content: m.content,
+        timestamp: resumedAt,
+      }));
+      setMessages(restored);
+    } catch (e: unknown) {
+      setError(extractApiError(e, 'Не вдалося відкрити чат'));
+    }
   }
 
   async function sendMessage() {
-    if (!session || !input.trim() || loading) return;
+    if (!input.trim() || loading) return;
     const text = input.trim();
     setInput('');
+    if (inputRef.current) inputRef.current.style.height = 'auto';
     setLoading(true);
     setError('');
+
+    let activeSession = session;
+    if (!activeSession) {
+      // First message of a brand new chat: no more separate "Start
+      // Session" step. POST /session/start has no LLM call in it (just
+      // creates the session + optionally a static greeting), so it
+      // resolves near-instantly -- the greeting appears right away while
+      // the slow part (the real question, below) is still in flight.
+      try {
+        const startRes = await apiClient.post('/lab/session/start', {
+          mode: sessionMode,
+          user_level: userLevel,
+        });
+        activeSession = startRes.data;
+        setSession(activeSession);
+        if (activeSession!.greeting) {
+          setMessages([{ role: 'assistant', content: activeSession!.greeting, timestamp: Date.now() }]);
+        }
+      } catch (e: unknown) {
+        setError(extractApiError(e, 'Failed to start session'));
+        setLoading(false);
+        setInput(text);
+        return;
+      }
+    }
+
     setMessages(prev => [...prev, { role: 'user', content: text, timestamp: Date.now() }]);
     try {
-      const res = await apiClient.post(`/lab/session/${session.session_id}/ask`, { message: text });
+      // BYOK LLM turns can run up to _MAX_LLM_TOOL_ITERATIONS+1 sequential
+      // model calls server-side (api/utils/lab_agent.py::_llm_respond) --
+      // live-verified this can exceed apiClient's global 10s default on a
+      // multi-tool research question, especially against a reasoning model.
+      // The rule-based fallback path (no BYOK key) stays fast regardless.
+      const res = await apiClient.post(`/lab/session/${activeSession!.session_id}/ask`, { message: text }, { timeout: 90000 });
       const data = res.data;
       setMessages(prev => [...prev, {
         role: 'assistant',
@@ -244,6 +441,7 @@ function ChatTab() {
         timestamp: Date.now(),
         tools_called: Array.isArray(data.tools_called) ? data.tools_called : undefined,
       }]);
+      if (data.turn === 1) fetchPastSessions();  // this chat just earned its title
     } catch (e: unknown) {
       const detail = extractApiError(e, 'Request failed');
       setError(detail);
@@ -255,7 +453,9 @@ function ChatTab() {
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); }
+    // Enter sends (matches the convention users already know from every
+    // other chat UI); Shift+Enter inserts a newline for multi-line questions.
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   }
 
   function applyTemplate(t: typeof CHAT_TEMPLATES[0]) {
@@ -272,111 +472,137 @@ function ChatTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       {!session ? (
-        <div style={panelStyle}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
-            {/* Mode */}
-            <div>
-              <label style={labelStyle}>Agent Mode</label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                {(['manual', 'semi_auto'] as AgentMode[]).map(m => (
-                  <button key={m} onClick={() => setSessionMode(m)} style={{
-                    flex: 1, padding: '0.5rem 0.75rem', borderRadius: '0.5rem',
-                    fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 500, cursor: 'pointer',
-                    ...(sessionMode === m ? modeBadgeStyle[m] : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
+        <>
+          {!loadingPastSessions && pastSessions.length > 0 && (
+            <div style={panelStyle}>
+              <p style={labelStyle}>Ваші чати</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {pastSessions.map(s => (
+                  <div key={s.session_id} onClick={() => resumeSession(s)} style={{
+                    display: 'flex', alignItems: 'center', gap: '0.75rem',
+                    background: 'var(--bg-void)', border: '1px solid var(--border)',
+                    borderRadius: '0.5rem', padding: '0.625rem 0.75rem', cursor: 'pointer',
                   }}>
-                    {m === 'manual' ? 'Manual' : 'Semi-Auto'}
+                    <MessageSquare size={14} style={{ color: ACCENT, flexShrink: 0 }} />
+                    <span style={{
+                      flex: 1, minWidth: 0, fontSize: '0.75rem', color: 'var(--text-primary)',
+                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                    }}>
+                      {s.title ?? 'Без назви'}
+                    </span>
+                    <span style={{
+                      fontFamily: 'var(--font-mono)', fontSize: '0.6rem', padding: '0.1rem 0.4rem', borderRadius: '4px',
+                      flexShrink: 0,
+                      ...(s.status === 'completed'
+                        ? { border: '1px solid var(--border)', color: 'var(--text-dim)' }
+                        : { border: '1px solid rgba(28,138,75,0.4)', color: 'var(--mint)' }),
+                    }}>
+                      {s.status === 'completed' ? 'завершено' : 'активний'}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', flexShrink: 0 }}>
+                      {s.total_turns} · {formatRelativeTime(new Date(s.updated_at).getTime())}
+                    </span>
+                    <button onClick={e => deleteSession(e, s.session_id)} title="Видалити" style={{
+                      flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer',
+                      color: 'var(--text-dim)', padding: '0.15rem', display: 'flex',
+                    }}>
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={panelStyle}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+              {/* Mode */}
+              <div>
+                <label style={labelStyle}>Agent Mode</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  {(['manual', 'semi_auto'] as AgentMode[]).map(m => (
+                    <button key={m} onClick={() => setSessionMode(m)} style={{
+                      flex: 1, padding: '0.5rem 0.75rem', borderRadius: '0.5rem',
+                      fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 500, cursor: 'pointer',
+                      ...(sessionMode === m ? modeBadgeStyle[m] : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
+                    }}>
+                      {m === 'manual' ? 'Manual' : 'Semi-Auto'}
+                    </button>
+                  ))}
+                </div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>
+                  {modeLabel[sessionMode]}
+                </p>
+              </div>
+
+              {/* User level */}
+              <div>
+                <label style={labelStyle}>User Level</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  {(['professional', 'beginner'] as UserLevel[]).map(l => (
+                    <button key={l} onClick={() => setUserLevel(l)} style={{
+                      flex: 1, padding: '0.5rem 0.75rem', borderRadius: '0.5rem',
+                      fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 500, cursor: 'pointer',
+                      ...(userLevel === l
+                        ? { background: 'rgba(28,138,75,0.15)', color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)' }
+                        : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
+                    }}>
+                      {l.charAt(0).toUpperCase() + l.slice(1)}
+                    </button>
+                  ))}
+                </div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>
+                  {userLevel === 'professional' ? 'JSON-first, no greeting, technical' : 'Plain language, guided explanations'}
+                </p>
+              </div>
+            </div>
+
+            {hasByokKey !== null && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+                color: hasByokKey ? 'var(--mint)' : 'var(--text-dim)',
+              }}>
+                <Key size={12} />
+                {hasByokKey
+                  ? 'Працює на вашому власному API-ключі'
+                  : 'Безкоштовний режим (без LLM) — додайте свій ключ у вкладці "API Key"'}
+              </div>
+            )}
+
+            {/* Quick templates */}
+            <div>
+              <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Quick Start</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {CHAT_TEMPLATES.map(t => (
+                  <button key={t.label} onClick={() => applyTemplate(t)} style={{
+                    fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+                    padding: '0.35rem 0.75rem', borderRadius: '999px',
+                    border: '1px solid var(--border)', background: 'none',
+                    color: 'var(--text-dim)', cursor: 'pointer',
+                  }}>
+                    {t.label}
                   </button>
                 ))}
               </div>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>
-                {modeLabel[sessionMode]}
-              </p>
             </div>
 
-            {/* User level */}
-            <div>
-              <label style={labelStyle}>User Level</label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                {(['professional', 'beginner'] as UserLevel[]).map(l => (
-                  <button key={l} onClick={() => setUserLevel(l)} style={{
-                    flex: 1, padding: '0.5rem 0.75rem', borderRadius: '0.5rem',
-                    fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 500, cursor: 'pointer',
-                    ...(userLevel === l
-                      ? { background: 'rgba(28,138,75,0.15)', color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)' }
-                      : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
-                  }}>
-                    {l.charAt(0).toUpperCase() + l.slice(1)}
-                  </button>
-                ))}
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>
+              Напишіть своє перше питання нижче — чат почнеться одразу.
+            </p>
+
+            {error && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                color: 'var(--red)', fontSize: '0.8rem',
+                background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
+                borderRadius: '0.5rem', padding: '0.75rem',
+              }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />{error}
               </div>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>
-                {userLevel === 'professional' ? 'JSON-first, no greeting, technical' : 'Plain language, guided explanations'}
-              </p>
-            </div>
+            )}
           </div>
-
-          {hasByokKey !== null && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
-              color: hasByokKey ? 'var(--mint)' : 'var(--text-dim)',
-            }}>
-              <Key size={12} />
-              {hasByokKey
-                ? 'Працює на вашому власному API-ключі'
-                : 'Безкоштовний режим (без LLM) — додайте свій ключ у вкладці "API Key"'}
-            </div>
-          )}
-
-          {/* Quick templates */}
-          <div>
-            <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Quick Start</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-              {CHAT_TEMPLATES.map(t => (
-                <button key={t.label} onClick={() => applyTemplate(t)} style={{
-                  fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
-                  padding: '0.35rem 0.75rem', borderRadius: '999px',
-                  border: '1px solid var(--border)', background: 'none',
-                  color: 'var(--text-dim)', cursor: 'pointer',
-                }}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {input && (
-            <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', borderRadius: '0.5rem', padding: '0.75rem' }}>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>First message ready:</p>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-primary)' }}>{input}</p>
-            </div>
-          )}
-
-          <button onClick={startSession} disabled={starting} style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-            padding: '0.75rem 1.5rem',
-            background: starting ? 'rgba(28,138,75,0.2)' : ACCENT,
-            color: starting ? 'var(--mint)' : '#fff',
-            border: 'none', borderRadius: '0.5rem',
-            fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600,
-            cursor: starting ? 'not-allowed' : 'pointer',
-          }}>
-            {starting
-              ? <><Loader2 size={16} style={{ animation: 'spin 0.8s linear infinite' }} />Starting session…</>
-              : <><MessageSquare size={16} />Start Session</>}
-          </button>
-
-          {error && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              color: 'var(--red)', fontSize: '0.8rem',
-              background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
-              borderRadius: '0.5rem', padding: '0.75rem',
-            }}>
-              <AlertCircle size={16} style={{ flexShrink: 0 }} />{error}
-            </div>
-          )}
-        </div>
+        </>
       ) : (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -396,32 +622,40 @@ function ChatTab() {
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', padding: '0.1rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border)', color: 'var(--text-dim)' }}>
               {session.user_level}
             </span>
+            {/* Was only shown pre-session -- during the actual chat there was
+                no way to tell if a reply came from real LLM reasoning or the
+                rule-based fallback (BYOK provider errors degrade silently). */}
+            {hasByokKey !== null && (
+              <span style={{
+                display: 'flex', alignItems: 'center', gap: '0.3rem',
+                fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+                padding: '0.1rem 0.5rem', borderRadius: '4px',
+                color: hasByokKey ? 'var(--mint)' : 'var(--text-dim)',
+                border: `1px solid ${hasByokKey ? 'rgba(28,138,75,0.4)' : 'var(--border)'}`,
+              }} title={hasByokKey ? 'Відповіді генерує ваш LLM-провайдер' : 'Rule-based режим — без LLM'}>
+                <Key size={10} />{hasByokKey ? 'LLM' : 'Rule-based'}
+              </span>
+            )}
           </div>
-          <button onClick={endSession} style={{
-            fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--red)',
-            border: '1px solid rgba(239,68,68,0.4)', background: 'none',
+          <button onClick={completeSession} title="Чат лишиться у вашому кабінеті — не видаляється" style={{
+            fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)',
+            border: '1px solid var(--border)', background: 'none',
             padding: '0.25rem 0.75rem', borderRadius: '4px', cursor: 'pointer',
           }}>
-            End Session
+            Завершити
           </button>
         </div>
       )}
 
-      {/* Chat window */}
-      {(session || messages.length > 0) && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      {/* Chat window — only takes up space once there's something to show;
+          the input below is always available, even before any messages. */}
+      {messages.length > 0 && (
           <div style={{
             background: 'var(--bg-void)', border: '1px solid var(--border)',
             borderRadius: '0.75rem', padding: '1rem',
             display: 'flex', flexDirection: 'column', gap: '0.75rem',
-            maxHeight: '480px', overflowY: 'auto',
+            maxHeight: '640px', overflowY: 'auto',
           }}>
-            {messages.length === 0 && (
-              <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: '0.8rem', padding: '2rem 0' }}>
-                <Bot size={32} style={{ display: 'block', margin: '0 auto 0.5rem', opacity: 0.4 }} />
-                Send a message to start the conversation
-              </div>
-            )}
             {messages.map((msg, i) => (
               <div key={i} style={{ display: 'flex', gap: '0.75rem', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
                 {msg.role === 'assistant' && (
@@ -447,7 +681,9 @@ function ChatTab() {
                       Input issue detected — see correction below
                     </div>
                   )}
-                  <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: 0 }}>{msg.content}</pre>
+                  {msg.role === 'assistant'
+                    ? <MarkdownMessage content={msg.content} />
+                    : <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{msg.content}</p>}
                   {msg.tools_called && msg.tools_called.length > 0 && (
                     <details style={{ marginTop: '0.5rem' }}>
                       <summary style={{
@@ -480,9 +716,14 @@ function ChatTab() {
                       </div>
                     </details>
                   )}
-                  {msg.turn !== undefined && (
-                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>turn {msg.turn}</p>
-                  )}
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.375rem',
+                    fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)',
+                  }}>
+                    <span>{formatRelativeTime(msg.timestamp)}</span>
+                    {msg.turn !== undefined && <span>· turn {msg.turn}</span>}
+                    {msg.role === 'assistant' && <CopyButton text={msg.content} />}
+                  </div>
                 </div>
                 {msg.role === 'user' && (
                   <div style={{
@@ -512,39 +753,41 @@ function ChatTab() {
             )}
             <div ref={bottomRef} />
           </div>
-
-          {session && (
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
-              <textarea
-                ref={inputRef}
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask the Lab Assistant… (Ctrl+Enter to send)"
-                rows={2}
-                style={{
-                  flex: 1, background: 'var(--bg-panel)', border: '1px solid var(--border)',
-                  color: 'var(--text-primary)', fontSize: '0.8rem',
-                  borderRadius: '0.75rem', padding: '0.75rem 1rem',
-                  resize: 'none', outline: 'none', fontFamily: 'inherit',
-                }}
-              />
-              <button onClick={sendMessage} disabled={loading || !input.trim()} style={{
-                display: 'flex', alignItems: 'center', gap: '0.375rem',
-                padding: '0 1rem',
-                background: loading || !input.trim() ? 'var(--bg-elevated)' : ACCENT,
-                color: loading || !input.trim() ? 'var(--text-dim)' : '#fff',
-                border: 'none', borderRadius: '0.75rem',
-                fontSize: '0.8rem', fontWeight: 500,
-                cursor: loading || !input.trim() ? 'not-allowed' : 'pointer',
-                height: '60px',
-              }}>
-                {loading ? <Loader2 size={16} style={{ animation: 'spin 0.8s linear infinite' }} /> : <Send size={16} />}
-              </button>
-            </div>
-          )}
-        </div>
       )}
+
+      {/* Always available -- typing here is what starts a brand new chat
+          (no separate "Start Session" step) as well as how you continue
+          an active or just-resumed one. */}
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
+        <textarea
+          ref={inputRef}
+          value={input}
+          onChange={e => { setInput(e.target.value); autoResize(e.target); }}
+          onKeyDown={handleKeyDown}
+          placeholder={session
+            ? "Запитайте Lab Assistant… (Enter — надіслати, Shift+Enter — новий рядок)"
+            : "Напишіть своє питання, щоб почати новий чат… (Enter — надіслати)"}
+          rows={2}
+          style={{
+            flex: 1, background: 'var(--bg-panel)', border: '1px solid var(--border)',
+            color: 'var(--text-primary)', fontSize: '0.8rem',
+            borderRadius: '0.75rem', padding: '0.75rem 1rem',
+            resize: 'none', outline: 'none', fontFamily: 'inherit',
+            maxHeight: '160px', overflowY: 'auto',
+          }}
+        />
+        <button onClick={sendMessage} disabled={loading || !input.trim()} style={{
+          display: 'flex', alignItems: 'center', gap: '0.375rem',
+          padding: '0.75rem 1rem',
+          background: loading || !input.trim() ? 'var(--bg-elevated)' : ACCENT,
+          color: loading || !input.trim() ? 'var(--text-dim)' : '#fff',
+          border: 'none', borderRadius: '0.75rem',
+          fontSize: '0.8rem', fontWeight: 500,
+          cursor: loading || !input.trim() ? 'not-allowed' : 'pointer',
+        }}>
+          {loading ? <Loader2 size={16} style={{ animation: 'spin 0.8s linear infinite' }} /> : <Send size={16} />}
+        </button>
+      </div>
     </div>
   );
 }
@@ -1059,6 +1302,13 @@ function useLiveStats() {
 
 export default function LabPage() {
   const { benchLoading, engineOps, modeCount } = useLiveStats();
+  // The comparison block below is useful context before you start chatting,
+  // but pure overhead once you're mid-conversation — it used to stay fixed
+  // at full height regardless, pushing the chat further down the page and
+  // forcing more scrolling on every reply. Auto-collapse it while a chat
+  // session is active; it comes back the moment you end the session.
+  const [chatActive, setChatActive] = useState(false);
+  const onSessionActiveChange = useCallback((active: boolean) => setChatActive(active), []);
 
   return (
     <ModuleLayout
@@ -1078,31 +1328,33 @@ export default function LabPage() {
         { label: 'Agent Modes', value: modeCount != null ? String(modeCount) : '…', delta: 'manual · semi · auto' },
       ]}
       tabs={[
-        { id: 'chat', label: 'Chat Session', icon: <MessageSquare size={14} />, content: <ChatTab /> },
+        { id: 'chat', label: 'Chat Session', icon: <MessageSquare size={14} />, content: <ChatTab onSessionActiveChange={onSessionActiveChange} /> },
         { id: 'auto', label: 'Auto Pipeline', icon: <Sparkles size={14} />, content: <AutoTab /> },
         { id: 'capabilities', label: 'Capabilities', icon: <Wrench size={14} />, content: <CapabilitiesTab /> },
         { id: 'settings', label: 'API Key', icon: <Key size={14} />, content: <SettingsTab /> },
       ]}
     >
-      <div style={{ marginTop: '0.5rem', borderRadius: '0.75rem', border: '1px solid var(--border)', background: 'var(--bg-panel)', padding: '1rem' }}>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
-          Why LabAssistant vs Schrödinger / ChemDraw / MatLab
-        </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
-          {[
-            { vs: 'Schrödinger Suite', them: '$50K/yr + GPU cluster', us: 'O(1) AQOE, 1M compounds 42ms' },
-            { vs: 'MatLab Bioinformatics', them: 'No NL interface', us: 'Natural language → full pipeline' },
-            { vs: 'ChemDraw Cloud', them: 'Structure drawing only', us: 'PubChem + AlphaFold + ADMET' },
-            { vs: 'IBM Quantum', them: '-273°C + $15M hardware', us: '19V adapter, 0.001s, O(1)' },
-          ].map(c => (
-            <div key={c.vs} style={{ background: 'var(--bg-void)', borderRadius: '0.5rem', padding: '0.75rem', border: '1px solid var(--border)', fontFamily: 'var(--font-mono)', fontSize: '0.65rem' }}>
-              <p style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{c.vs}</p>
-              <p style={{ color: 'var(--red)', marginBottom: '0.25rem' }}>❌ {c.them}</p>
-              <p style={{ color: 'var(--mint)' }}>✓ {c.us}</p>
-            </div>
-          ))}
+      {!chatActive && (
+        <div style={{ marginTop: '0.5rem', borderRadius: '0.75rem', border: '1px solid var(--border)', background: 'var(--bg-panel)', padding: '1rem' }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
+            Why LabAssistant vs Schrödinger / ChemDraw / MatLab
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
+            {[
+              { vs: 'Schrödinger Suite', them: '$50K/yr + GPU cluster', us: 'O(1) AQOE, 1M compounds 42ms' },
+              { vs: 'MatLab Bioinformatics', them: 'No NL interface', us: 'Natural language → full pipeline' },
+              { vs: 'ChemDraw Cloud', them: 'Structure drawing only', us: 'PubChem + AlphaFold + ADMET' },
+              { vs: 'IBM Quantum', them: '-273°C + $15M hardware', us: '19V adapter, 0.001s, O(1)' },
+            ].map(c => (
+              <div key={c.vs} style={{ background: 'var(--bg-void)', borderRadius: '0.5rem', padding: '0.75rem', border: '1px solid var(--border)', fontFamily: 'var(--font-mono)', fontSize: '0.65rem' }}>
+                <p style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{c.vs}</p>
+                <p style={{ color: 'var(--red)', marginBottom: '0.25rem' }}>❌ {c.them}</p>
+                <p style={{ color: 'var(--mint)' }}>✓ {c.us}</p>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </ModuleLayout>
   );
 }
