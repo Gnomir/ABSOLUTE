@@ -538,6 +538,56 @@ class TestDeveloperKeyMiddleware:
         call_next.assert_called_once_with(req)
 
 
+class TestResolveDeveloperKeyIdentity:
+    """resolve_developer_key_identity() — сесія 238: the soft, non-blocking
+    resolver usable from any route (org_manager.resolve_account_id in
+    particular), distinct from developer_key_middleware's hard sandbox-only
+    gate above."""
+
+    @pytest.mark.asyncio
+    async def test_no_key_header_returns_none(self):
+        from api.middleware.developer_key_auth import resolve_developer_key_identity
+        req = MagicMock()
+        req.headers = {}
+        assert await resolve_developer_key_identity(req) is None
+
+    @pytest.mark.asyncio
+    async def test_valid_key_returns_lookup_metadata(self):
+        from api.middleware import developer_key_auth as mod
+        req = MagicMock()
+        req.headers = {"Authorization": "Bearer aqoe_live_validkey123"}
+        meta = {"key_id": "k1", "user_id": "scientist@example.com", "tier": "developer"}
+        with patch.object(mod, "_lookup_key", AsyncMock(return_value=meta)):
+            result = await mod.resolve_developer_key_identity(req)
+        assert result == meta
+
+    @pytest.mark.asyncio
+    async def test_invalid_key_returns_none_not_raise(self):
+        """Revoked/unknown key -- soft resolver returns None, never 401s
+        itself (the caller, e.g. resolve_account_id, decides what that
+        means)."""
+        from api.middleware import developer_key_auth as mod
+        req = MagicMock()
+        req.headers = {"Authorization": "Bearer aqoe_live_revokedkey"}
+        with patch.object(mod, "_lookup_key", AsyncMock(return_value=None)):
+            result = await mod.resolve_developer_key_identity(req)
+        assert result is None
+
+    @pytest.mark.asyncio
+    async def test_does_not_gate_on_path(self):
+        """Unlike developer_key_middleware, this must work for ANY path --
+        it's called from org_manager.resolve_account_id on pharma/chemistry
+        routes, never on /developer/sandbox."""
+        from api.middleware import developer_key_auth as mod
+        req = MagicMock()
+        req.headers = {"X-API-Key": "aqoe_test_anyroute"}
+        req.url = MagicMock(path="/api/v1/pharma/screen-smiles")
+        meta = {"key_id": "k2", "user_id": "agent@example.com", "tier": "free"}
+        with patch.object(mod, "_lookup_key", AsyncMock(return_value=meta)):
+            result = await mod.resolve_developer_key_identity(req)
+        assert result == meta
+
+
 # ── Section 14: _row_to_response helper ──────────────────────────────────────
 
 class TestRowToResponse:
@@ -630,25 +680,19 @@ def _make_webhook_sys_modules(key_ids: list, queue_events: list | None = None, q
 class TestWebhookEndpoints:
 
     @pytest.mark.asyncio
-    async def test_webhook_stats_no_keys_returns_zeros(self, app_client):
-        mock_session = _make_async_session([])
-        with (
-            patch("api.middleware.jwt_auth.get_current_user",
-                  return_value=_mock_current_user()),
-            patch("api.db.database.AsyncSessionLocal",
-                  return_value=mock_session),
-            patch("api.routes.developer.WebhookQueue", side_effect=Exception("no db")),
-        ):
-            resp = app_client.get(
-                "/api/v1/developer/webhooks/stats",
-                headers=_jwt_headers(),
-            )
-        assert resp.status_code in (200, 401)
-        if resp.status_code == 200:
-            data = resp.json()
-            assert "pending" in data
-            assert "delivered" in data
-            assert "failed" in data
+    async def test_webhook_stats_no_keys_returns_zeros(self):
+        import sys
+        from api.routes.developer import webhook_stats
+
+        mods = _make_webhook_sys_modules([])  # user owns no developer keys
+
+        with patch.dict(sys.modules, mods):
+            result = await webhook_stats(current_user={"user_id": "nobody"})
+
+        assert result["pending"] == 0
+        assert result["delivered"] == 0
+        assert result["failed"] == 0
+        assert result["total"] == 0
 
     @pytest.mark.asyncio
     async def test_webhook_stats_aggregates_by_user_keys(self):

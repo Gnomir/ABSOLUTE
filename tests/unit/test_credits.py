@@ -127,6 +127,63 @@ class TestCreditManagerDeduct:
         cache.delete.assert_called_once_with("qc:balance:user1")
 
     @pytest.mark.asyncio
+    async def test_select_for_update_is_not_nowait(self):
+        # 2026-08-15 audit: NOWAIT makes any genuinely concurrent caller
+        # (two near-simultaneous /ask requests for the same free-tier
+        # user_id) raise a lock-not-available error instead of just
+        # waiting the few ms for this short critical section -- and
+        # nothing in this module or its callers ever caught that,
+        # so it reached FastAPI's global handler as a raw 500. Plain
+        # FOR UPDATE (blocking) is correct here; guard against it
+        # silently coming back.
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(
+            side_effect=[
+                MagicMock(),
+                MagicMock(fetchone=MagicMock(return_value=[10])),
+                MagicMock(),
+                MagicMock(),
+            ]
+        )
+        mock_ctx = _build_session_ctx(mock_session)
+        with patch("api.utils.credit_manager.AsyncSessionLocal", return_value=mock_ctx), \
+             patch("api.utils.credit_manager.get_cache", return_value=MagicMock()):
+            from api.utils.credit_manager import deduct_credit
+            await deduct_credit("user1", endpoint="/api/v1/optimize")
+
+        select_call = mock_session.execute.call_args_list[1]
+        sql_text = str(select_call.args[0])
+        assert "FOR UPDATE" in sql_text
+        assert "NOWAIT" not in sql_text
+
+    @pytest.mark.asyncio
+    async def test_redeem_promo_select_for_update_is_not_nowait(self):
+        # Same audit, second occurrence in this file -- redeem_promo()'s
+        # promo_codes lock had the identical NOWAIT problem, and its only
+        # caller (api/routes/credits.py::redeem_promo_code) catches
+        # ValueError only, so this one also reached the global handler as
+        # a raw 500 under real concurrent redemption of the same code.
+        from datetime import datetime, timedelta, timezone
+        valid_until = datetime.now(timezone.utc) + timedelta(days=30)
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(
+            side_effect=[
+                MagicMock(fetchone=MagicMock(return_value=(200, 1000, 5, valid_until))),
+                MagicMock(),
+            ]
+        )
+        mock_ctx = _build_session_ctx(mock_session)
+        with patch("api.utils.credit_manager.AsyncSessionLocal", return_value=mock_ctx), \
+             patch("api.utils.credit_manager.add_credits", AsyncMock(return_value=1200)):
+            from api.utils.credit_manager import redeem_promo
+            await redeem_promo("user1", "TEST200")
+
+        select_call = mock_session.execute.call_args_list[0]
+        sql_text = str(select_call.args[0])
+        assert "FOR UPDATE" in sql_text
+        assert "NOWAIT" not in sql_text
+
+    @pytest.mark.asyncio
     async def test_fails_when_balance_zero(self):
         mock_session = AsyncMock()
         mock_session.execute = AsyncMock(

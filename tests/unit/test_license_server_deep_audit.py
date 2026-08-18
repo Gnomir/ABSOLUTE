@@ -202,6 +202,20 @@ class TestCRIT04WmicDeprecated:
         assert "Get-CimInstance" in source, \
             "FIXED: fingerprint.py must use Get-CimInstance"
 
+    def test_enhanced_client_no_longer_uses_wmic(self):
+        """FIX VERIFIED (2026-08-04, found while de-militarizing the
+        client): enhanced_client.py has its OWN separate
+        HardwareFingerprinter implementation — the original CRIT-04 fix
+        only touched fingerprint.py (server-side) and missed this
+        client-side duplicate, which still called wmic and failed live
+        on this machine (confirmed by literally running it)."""
+        import license_server.enhanced_client as m
+        source = inspect.getsource(m.HardwareFingerprinter)
+        assert "wmic " not in source, \
+            "FIXED: enhanced_client.py's HardwareFingerprinter must NOT use wmic"
+        assert "Get-CimInstance" in source, \
+            "FIXED: enhanced_client.py's HardwareFingerprinter must use Get-CimInstance"
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # MAJ-03: Hardware re-binding allows unauthorized access
@@ -295,11 +309,16 @@ class TestSEC02AdminSQLInjection:
         assert 'escaped_search' in source, \
             "FIXED: admin.py escapes LIKE wildcards before building pattern"
 
-    def test_query_built_with_string_concatenation(self):
-        """admin.py line 174: query = 'SELECT * FROM licenses WHERE 1=1'"""
+    def test_query_no_longer_uses_unsafe_string_concatenation(self):
+        """FIX VERIFIED (2026-08-04): admin.py no longer builds the filter
+        query as `'SELECT * FROM licenses WHERE 1=1' + ...` string
+        concatenation — conditions are now a parametrized $N list joined
+        with AND, with LIKE wildcards escaped (see _escape_like)."""
         source = open("d:/A.B.S.O.L.U.T.E/license_server/routes/admin.py").read()
-        assert "WHERE 1=1" in source, \
-            "admin.py builds SQL with string concatenation"
+        assert "WHERE 1=1" not in source, \
+            "FIXED: admin.py must not build SQL via 'WHERE 1=1' string concatenation"
+        assert "_escape_like" in source, \
+            "FIXED: admin.py must escape LIKE wildcards before parametrizing search"
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -764,3 +783,152 @@ class TestDatabaseModule:
         from license_server.db import create_database
         source = inspect.getsource(create_database)
         assert "postgresql" in source.lower()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# REPORT-08/09: ThreatDetector suspension/logging didn't persist
+#
+# Found while cross-referencing docs/LICENSE_SERVER_TECHNICAL_REPORT.md's
+# pre-existing findings #8 and #9 (2026-08-04) — neither was in the
+# original 62-test deep-audit file above, both confirmed still real by
+# reading the live code before fixing.
+# ═══════════════════════════════════════════════════════════════════════════
+
+class TestReport08ThreatLoggingPersists:
+    """
+    PROOF (was true before the fix): _log_threat() only called
+    logger.critical() — the docstring/comment claimed it would write to
+    a database table but never did. Threats were lost on log rotation.
+    """
+
+    @pytest.mark.asyncio
+    async def test_log_threat_writes_to_threat_records_when_db_present(self):
+        from license_server.threat_detector import ThreatDetector
+        db_mock = AsyncMock()
+        td = ThreatDetector(redis_client=MagicMock(), db=db_mock)
+        await td._log_threat("ABS-ENT-2026-X", "1.2.3.4", ["brute_force"])
+        db_mock.execute.assert_awaited_once()
+        sql = db_mock.execute.call_args.args[0]
+        assert "INSERT INTO threat_records" in sql
+        args = db_mock.execute.call_args.args
+        assert "ABS-ENT-2026-X" in args
+        assert "1.2.3.4" in args
+
+    @pytest.mark.asyncio
+    async def test_log_threat_degrades_gracefully_without_db(self):
+        """Backward compat: ThreatDetector(redis_client) with no db must
+        not crash — it should log a warning and skip persistence."""
+        from license_server.threat_detector import ThreatDetector
+        td = ThreatDetector(redis_client=MagicMock())
+        await td._log_threat("ABS-ENT-2026-X", "1.2.3.4", ["brute_force"])  # no raise
+
+
+class TestReport09SuspensionPersists:
+    """
+    PROOF (was true before the fix): _suspend_license() only set a Redis
+    key `suspended:{license_key}` with a 7-day TTL — grep confirms
+    nothing else in license_server/ ever reads that key, so an
+    automatically-triggered suspension changed nothing about whether the
+    license actually validated, and would have silently "un-suspended"
+    itself after 7 days even if something had been reading it.
+    """
+
+    @pytest.mark.asyncio
+    async def test_suspend_license_updates_licenses_table_when_db_present(self):
+        from license_server.threat_detector import ThreatDetector
+        redis_mock = AsyncMock()
+        db_mock = AsyncMock()
+        td = ThreatDetector(redis_client=redis_mock, db=db_mock)
+        await td._suspend_license("ABS-ENT-2026-X", "brute_force")
+
+        # Redis flag still set (kept as a fast in-process signal)
+        redis_mock.set.assert_awaited_once()
+        assert redis_mock.set.call_args.args[0] == "suspended:ABS-ENT-2026-X"
+
+        # Real DB update now also happens
+        db_mock.execute.assert_awaited_once()
+        sql = db_mock.execute.call_args.args[0]
+        assert "UPDATE licenses" in sql
+        assert "status = 'suspended'" in sql
+        assert "ABS-ENT-2026-X" in db_mock.execute.call_args.args
+
+    @pytest.mark.asyncio
+    async def test_suspend_license_degrades_gracefully_without_db(self):
+        from license_server.threat_detector import ThreatDetector
+        redis_mock = AsyncMock()
+        td = ThreatDetector(redis_client=redis_mock)
+        await td._suspend_license("ABS-ENT-2026-X", "brute_force")  # no raise
+        redis_mock.set.assert_awaited_once()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# De-militarization (2026-08-04): enhanced_client.py no longer requires
+# RSA challenge-response, blockchain, or watermarking for normal
+# validation — and now actually calls real, live server endpoints.
+# ═══════════════════════════════════════════════════════════════════════════
+
+class TestClientDeMilitarization:
+    """
+    PROOF: the client previously required a full RSA challenge-response
+    handshake on every validation, calling POST /api/v1/challenge — a
+    route that has never existed in routes/validation.py. No real
+    integration could ever have completed this flow.
+    """
+
+    def test_client_construction_does_not_require_a_private_key(self):
+        from license_server.enhanced_client import EnhancedLicenseClient
+        client = EnhancedLicenseClient(license_key="ABS-ENT-2026-X")
+        assert client.challenge_client is None, \
+            "Challenge-response must be opt-in, not constructed by default"
+
+    def test_validate_posts_to_the_real_validate_endpoint(self):
+        from license_server.enhanced_client import EnhancedLicenseClient
+        client = EnhancedLicenseClient(
+            license_key="ABS-ENT-2026-X", validation_server="http://x"
+        )
+        captured = {}
+
+        class FakeResponse:
+            status_code = 200
+            def json(self):
+                return {"valid": True, "tier": "enterprise", "session_token": "t"}
+
+        def fake_post(url, json=None, timeout=None):
+            captured["url"] = url
+            captured["json"] = json
+            return FakeResponse()
+
+        with patch("license_server.enhanced_client.requests.post", side_effect=fake_post):
+            result = client._validate_online_full()
+
+        assert captured["url"] == "http://x/api/v1/validate"
+        assert "/challenge" not in captured["url"]
+        assert "license_key" in captured["json"]
+        assert "hardware_fingerprint" in captured["json"]
+        assert "public_key_pem" not in captured["json"], \
+            "FIXED: real /validate payload has no RSA challenge fields"
+        assert result.is_valid is True
+        assert result.max_qubits == 1_000_000  # enterprise, from _TIER_MAX_QUBITS
+
+    def test_validate_with_challenge_code_posts_to_the_real_2fa_endpoint(self):
+        from license_server.enhanced_client import EnhancedLicenseClient
+        client = EnhancedLicenseClient(
+            license_key="ABS-ENT-2026-X", validation_server="http://x"
+        )
+        captured = {}
+
+        class FakeResponse:
+            status_code = 200
+            def json(self):
+                return {"valid": True, "tier": "starter", "session_token": "t"}
+
+        def fake_post(url, json=None, timeout=None):
+            captured["url"] = url
+            captured["json"] = json
+            return FakeResponse()
+
+        with patch("license_server.enhanced_client.requests.post", side_effect=fake_post):
+            client._validate_online_full(challenge_code="123456")
+
+        assert captured["url"] == "http://x/api/v1/validate-with-challenge"
+        assert captured["json"]["challenge_code"] == "123456"
