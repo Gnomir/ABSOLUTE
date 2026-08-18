@@ -1114,7 +1114,7 @@ function CascadeTab() {
     try {
       const r = await apiClient.post('/pharma/cascade-screen', {
         n_compounds: n,
-        target: target.trim() || 'UNKNOWN_TARGET',
+        target: target.trim() || 'Без мішені',
         top_k_final: topK,
         certify,
       });

@@ -108,7 +108,13 @@ class CascadeScreenRequest(BaseModel):
                              description="Total compound library size")
     qubits: int = Field(1_000, ge=1, le=5_000_000_000,
                         description="AQOE dimensionality parameter")
-    target: str = Field("UNKNOWN_TARGET", max_length=128)
+    # 2026-08-18: was "UNKNOWN_TARGET" -- reads as an error code, not "no
+    # target specified" (this field is explicitly optional/free-text in the
+    # UI, labeled "МІШЕНЬ (НАЗВА, ДОВІЛЬНА)"). Confirmed live: every real
+    # cascade_screen call in the account's activity history (16-18.08) left
+    # it blank and the client-facing dashboard permanently displayed the
+    # literal string "UNKNOWN_TARGET" next to each entry.
+    target: str = Field("Без мішені", max_length=128)
     seed_smiles: Optional[str] = Field(None, max_length=512)
     stages: Optional[List[StageConfig]] = Field(
         None, description="Custom stage config. Defaults: lipinski→admet→vqe")

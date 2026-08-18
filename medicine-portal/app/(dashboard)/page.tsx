@@ -28,6 +28,31 @@ const OP_META: Record<string, { label: string; icon: typeof FlaskConical; color:
   alphafold: { label: 'Згортання білка', icon: Dna, color: '#a78bfa' },
   kinetics: { label: 'Кінетика реакції', icon: Activity, color: 'var(--cyan)' },
   bond: { label: 'Аналіз зв’язку', icon: Microscope, color: 'var(--text-dim)' },
+  // 2026-08-18: audit of the live activity feed found these real `operation`
+  // values (grepped across api/routes/*.py's _persist_*_history() calls)
+  // had no OP_META entry at all — every one silently fell back to the raw
+  // snake_case backend code (e.g. "cascade_screen", "vqe_compute") instead
+  // of a translated label, visible directly on the client's own dashboard.
+  screen_selectivity: { label: 'Селективність до мішеней', icon: FlaskConical, color: 'var(--mint)' },
+  cascade_screen: { label: 'Каскадний скринінг', icon: Zap, color: 'var(--amber)' },
+  discovery_screen: { label: 'Discovery-скринінг', icon: FlaskConical, color: 'var(--mint)' },
+  validate: { label: 'Валідація хімії', icon: CheckCircle2, color: 'var(--cyan)' },
+  analyze: { label: 'Аналіз сполуки', icon: Microscope, color: 'var(--text-dim)' },
+  compare: { label: 'Порівняння сполук', icon: Activity, color: 'var(--cyan)' },
+  reaction: { label: 'Хімічна реакція', icon: Beaker, color: 'var(--amber)' },
+  lookup: { label: 'Пошук сполуки', icon: FlaskConical, color: 'var(--mint)' },
+  protein_lookup: { label: 'Пошук білка', icon: Dna, color: '#a78bfa' },
+  fold: { label: 'Згортання білка', icon: Dna, color: '#a78bfa' },
+  protein_folding: { label: 'Згортання білка', icon: Dna, color: '#a78bfa' },
+  binding_energy: { label: 'Енергія зв’язування', icon: Atom, color: 'var(--cyan)' },
+  dynamics: { label: 'Молекулярна динаміка', icon: Activity, color: 'var(--cyan)' },
+  vqe_compute: { label: 'Квантова хімія (VQE)', icon: Atom, color: 'var(--cyan)' },
+  bond_analysis: { label: 'Аналіз зв’язку', icon: Microscope, color: 'var(--text-dim)' },
+  reaction_kinetics: { label: 'Кінетика реакції', icon: Activity, color: 'var(--cyan)' },
+  reaction_enthalpy: { label: 'Ентальпія реакції', icon: Beaker, color: 'var(--amber)' },
+  electronegativity: { label: 'Електронегативність', icon: Zap, color: 'var(--cyan)' },
+  ionization_potential: { label: 'Потенціал іонізації', icon: Zap, color: 'var(--cyan)' },
+  mol_properties: { label: 'Властивості молекули', icon: Microscope, color: 'var(--text-dim)' },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

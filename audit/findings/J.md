@@ -303,6 +303,91 @@ Swagger UI). 48/48 живо зелено.
 
 ---
 
+### FINDING J-11 ✅ ВИПРАВЛЕНО 18.08.2026 — "Остання діяльність" на дашборді: сирі snake_case коди замість українських назв + літерал "UNKNOWN_TARGET" у клієнтській історії
+
+**Контекст:** продовження того ж аудиту (partner: "продовжуй" без конкретики
+— вирішив самостійно перевірити стрічку "Остання діяльність" на
+`localhost:3000`, помітивши на вигляд підозрілий рядок `cascade_screen ·
+UNKNOWN_TARGET` у власній сесії роботи з 09.08.
+
+**Знахідка 1 (ширша, ніж очікувалось):** `medicine-portal/app/(dashboard)/
+page.tsx`'s `OP_META` — словник, що перекладає внутрішній backend-код
+`operation` (напр. `"cascade_screen"`) в українську назву+іконку для
+дашборду — мав лише **6 записів** (`screen`, `vqe`, `admet`, `alphafold`,
+`kinetics`, `bond`). Живий `grep` по всіх `_persist_*_history()`-викликах
+у `api/routes/*.py` (`pharma.py`, `pharma_cascade.py`,
+`pharma_discovery.py`, `pharma_chem.py`, `pharma_chem_validate.py`,
+`chemistry.py`) виявив **~20 реальних** значень `operation`. Лише 2 з 6
+записів OP_META (`screen`, `admet`) фактично коли-небудь збігалися з
+реальним backend-рядком — решта 4 (`vqe`, `alphafold`, `kinetics`,
+`bond`) НІКОЛИ не матчились (реальні коди — `vqe_compute`,
+`protein_folding`/`fold`, `reaction_kinetics`, `bond_analysis`), і 14
+значень (`screen_selectivity`, `cascade_screen`, `discovery_screen`,
+`validate`, `analyze`, `compare`, `reaction`, `lookup`,
+`protein_lookup`, `binding_energy`, `dynamics`, `reaction_enthalpy`,
+`electronegativity`, `ionization_potential`, `mol_properties`) не мали
+запису взагалі. Наслідок: `ActivityRow`'s fallback (`item.operation`
+дослівно) рендерив майже всю стрічку клієнтської активності сирими
+англійськими snake_case кодами замість перекладу — підтверджено живо на
+самому дашборді (`cascade_screen`, `discovery_screen`,
+`screen_selectivity` видно поряд з перекладеними `Скринінг сполук`,
+`ADMET-аналіз`).
+
+**Знахідка 2:** `CascadeScreenRequest.target` (`api/routes/
+pharma_cascade.py`) і сестринський `UCFRequest.target`
+(`api/routes/universal_cascade.py`) мали дефолт `"UNKNOWN_TARGET"` —
+поле в UI явно позначене як опціональне/довільне ("МІШЕНЬ (НАЗВА,
+ДОВІЛЬНА)"), і не бере участі в самому скорингу (лише мітка). Фронтенд
+(`CascadeTab` в `screen/page.tsx`) ініціалізує `target` порожнім рядком
+(на відміну від `ScreeningTab`, де дефолт — `'ACE2'`), тож будь-який
+запуск каскаду без ручного заповнення поля шле дослівний рядок
+`"UNKNOWN_TARGET"`. Той самий дефолт дублювався в MCP-інструменті
+`cascade_screen` (`mcp_server/server.py`, який реально викликає Lab
+Assistant), тож і LLM-агент, і людина-користувач могли залишити цей
+слід. Живо підтверджено: усі 3 записи `cascade_screen` в реальній
+історії акаунту (16, 17, 18.08) — усі без винятку показують
+"UNKNOWN_TARGET", жодного разу не заповнене поле за 3 дні використання.
+Літерал виглядає як код помилки в постійній, клієнт-видимій історії дій
+— погано для платформи, що продає себе саме на прозорості/трасованості
+(EU AI Act compliance positioning).
+
+**Виправлення:**
+- `OP_META` розширено до повного реального набору (~20 записів), з
+  використанням вже імпортованих іконок (без нових залежностей).
+- Дефолт `"UNKNOWN_TARGET"` → `"Без мішені"` у 4 місцях: Pydantic-поле
+  `CascadeScreenRequest.target`, `UCFRequest.target`, MCP tool-схема +
+  `args.get()`-фолбек у `mcp_server/server.py`, фронтенд-фолбек у
+  `CascadeTab.run()`. Жоден код у репозиторії не гілкується на літерал
+  `"UNKNOWN_TARGET"` (підтверджено grep) — зміна суто косметична, без
+  ризику для логіки.
+
+**Живо перевірено (не лише unit-тести):**
+- `TEST_MODE=true pytest tests/unit/test_pharma_cascade.py
+  tests/unit/test_universal_cascade.py` — 108/108.
+- `npx tsc --noEmit` (medicine-portal) — чисто.
+- `docker compose build api web` + `up -d --no-deps api web` — обидва
+  healthy.
+- `docker exec absolute-api grep` — підтверджено новий дефолт
+  `"Без мішені"` у зібраному образі.
+- Реальний автентифікований `POST /api/v1/pharma/cascade-screen` без
+  поля `target` (логін admin, живий JWT+CSRF) → відповідь
+  `"target":"Без мішені"` (було б `"UNKNOWN_TARGET"` до фіксу).
+- Перезавантажений дашборд `localhost:3000` показав новий запис
+  **"Каскадний скринінг / Без мішені · 18 серп., 19:49"** на першому
+  місці стрічки; 3 старі записи лишились "UNKNOWN_TARGET" (очікувано —
+  вже збережені рядки БД, дефолт не ретроактивний) — цикл замкнено на
+  тому самому дашборді, де знахідку виявлено.
+
+**Урок:** ретельний перегляд власної недавньої сесійної роботи (я сам
+тестував КАСКАД-вкладку 09.08 без заповнення поля мішені) — джерело
+знахідки не з переказу Lab Assistant, а з прямого спостереження за живим
+дашбордом. Другий кейс поспіль (після J-10), коли одна й та сама
+"дрібниця" (недомальований словник відображення) виявляється значно
+ширшою, ніж перший погляд підказує — вартий повного grep по всіх
+джерелах `operation=`, а не точкового патчу одного значення.
+
+---
+
 ## 5. РОЗРИВИ ЗВ'ЯЗКІВ
 
 ### РОЗРИВ 1 — `ci.yml` тести ↔ git working tree

@@ -256,7 +256,7 @@ class UCFRequest(BaseModel):
                             description="STANDARD | CALIBRATE | ITERATIVE | VALIDATE | CUSTOM")
     n_compounds: int   = Field(10_000, ge=100, le=1_000_000)
     qubits:    int   = Field(1_000,  ge=1,   le=5_000_000_000)
-    target:    str   = Field("UNKNOWN_TARGET", max_length=128)
+    target:    str   = Field("Без мішені", max_length=128)  # 2026-08-18: same fix as pharma_cascade.py
     seed_smiles: Optional[str] = Field(None, max_length=512)
     custom_stages: Optional[List[Dict[str, Any]]] = Field(
         None, description="Required for CUSTOM mode — list of {stage_type, min_score, top_k_pct}")

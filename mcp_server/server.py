@@ -11,7 +11,7 @@ AQOE MCP Server — Analytical Quantum Oracle Emulator
       "mcpServers": {
         "aqoe": {
           "command": "python",
-          "args": ["E:/A.B.S.O.L.U.T.E/mcp_server/server.py"]
+          "args": ["D:/A.B.S.O.L.U.T.E/mcp_server/server.py"]
         }
       }
     }
@@ -40,8 +40,10 @@ async def list_tools() -> list[types.Tool]:
             name="aqoe_compute",
             description=(
                 "Обчислює квантову амплітуду аналітично — O(1), cos²(2εθ). "
-                "Rust Native: до 363M ops/sec. Використовуй для будь-яких "
-                "оптимізаційних задач: фінанси, логістика, пошук."
+                "Rust Native: до ~1.3B ops/sec (batch, теплий рушій; див. "
+                "GET /benchmark/quick для поточного живого вимірювання). "
+                "Використовуй для будь-яких оптимізаційних задач: фінанси, "
+                "логістика, пошук."
             ),
             inputSchema={
                 "type": "object",
@@ -572,8 +574,8 @@ async def list_tools() -> list[types.Tool]:
                     },
                     "target": {
                         "type": "string",
-                        "description": "Target protein or material name (default: UNKNOWN_TARGET)",
-                        "default": "UNKNOWN_TARGET",
+                        "description": "Target protein or material name (default: 'Без мішені' / no target specified)",
+                        "default": "Без мішені",
                     },
                     "certify": {
                         "type": "boolean",
@@ -1108,7 +1110,7 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
         template   = args.get("template", "pharma")
         mode       = args.get("mode", "STANDARD")
         n_compounds = args.get("n_compounds", 10_000)
-        target     = args.get("target", "UNKNOWN_TARGET")
+        target     = args.get("target", "Без мішені")
         certify    = args.get("certify", False)
 
         result = await api.post("/universal-cascade/screen", {
