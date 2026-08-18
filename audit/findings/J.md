@@ -601,3 +601,28 @@ MaxCut/SetCover/SAT/GraphColoring, нуль підключень до pharma-д�
 **Тести:** 152/152 живо зелено (`test_ricci_flow.py` — 30 тестів, +3 нових; `test_pharma_cascade.py` — 67 тестів, +9 нових включно з `TestAnalyzeLandscapeSmoothness`; `test_universal_cascade.py` без регресій).
 
 **Урок (третій раз поспіль той самий):** усі три знахідки з `13.04-20.04` (Fibonacci pruning, POT-фреймворк, Ricci Flow) виявились реально реалізованими, але жодна не була підключена до pharma-домену — і у двох з трьох випадків (POT C3-евристика, тепер Ricci Flow двічі) підключення виявило реальні дефекти в самому "готовому" коді, які пройшли непоміченими саме тому, що ніхто ніколи не гнав їх на реальних даних поза власним, вузьким тестовим контуром модуля.
+
+---
+
+### FINDING J-15 ✅ ВИПРАВЛЕНО 19.08.2026 — `api/gateway.py` ніколи не викликав `logging.basicConfig()`; весь прикладний логінг (`api/`, `core/`) був невидимий у `docker logs`
+
+**Контекст:** партнер: "Дослідження папки завершено, продовжуй іншим напрямком" — обрав самостійно вже раніше ідентифіковану, але не виправлену знахідку з сесії 242 ("окрема знахідка (НЕ виправлено)" в CLAUDE.md) і повторно згадану в сесії E3 ("scheduler'а logger.info() не долітає до docker logs — саме тому верифікація велась через Redis-лок, а не читання логів").
+
+**Проблема:** `api/gateway.py` (головна точка входу застосунку) ніколи не викликав `logging.basicConfig()`. Кілька глибоких модулів (`core/ai_training_engine.py`, `core/molecular_screening_sentinel.py`, `core/o1_sentinel.py` та інші) самі викликають `basicConfig()` при імпорті — але `logging.basicConfig()` є no-op на кожен виклик після першого, тож який саме модуль "виграє" гонку конфігурації кореневого логера залежало від випадкового порядку імпортів, а не свідомого рішення.
+
+**Живо підтверджено до фіксу:** `docker logs absolute-api` показував ВИКЛЮЧНО власні access-логи uvicorn (`INFO:     <ip> - "POST ... HTTP/1.1" 200 OK`) — жодного власного `logger.info/warning/error()` виклику з `api/` чи `core/`, попри те що вони реально виконувались (підтверджено власними `logger.info`/`logger.warning` викликами з `core/ricci_flow.py`, які щойно спрацювали під час тестування цієї ж сесії, і жодного разу не з'явились у логах).
+
+**Виправлення:** `logging.basicConfig(level=INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s", force=True)` додано найпершим виконуваним рядком `api/gateway.py`, перед `load_dotenv()` і всіма іншими імпортами. `force=True` гарантує, що цей виклик виграє гонку, навіть якщо якийсь транзитивно імпортований модуль уже викликав власний `basicConfig()` раніше.
+
+**Живо перевірено після фіксу:** `docker compose build api` + `up -d` — healthy. `docker logs absolute-api` тепер показує реальні прикладні рядки з міткою часу/рівнем/модулем:
+```
+2026-08-18 21:53:26,603 INFO [apscheduler.executors.default] Running job "check_low_balances..."
+2026-08-18 21:53:31,398 INFO [core.math_invariant_sentinel] MIS Fingerprint: 864c4545cadf30d3...
+2026-08-18 21:53:48,628 INFO [api.middleware.jwt_auth] JWT: revocation store backed by Redis
+2026-08-18 21:53:49,485 INFO [core.ricci_flow] Starting Ricci flow: max_iter=100, tol=1e-06, λ=0.01
+```
+Включно з APScheduler'ом (E3, notification_scheduler.py) — вперше видимий у `docker logs`, раніше верифікований лише непрямо через Redis-лок.
+
+**Тести:** 294/294 релевантних тестів (`test_pharma.py`, `test_pharma_cascade.py`, `test_billing_phase5.py`) без регресій; 8 провалів у `test_auth_endpoints.py` — попередньо існуючий, не пов'язаний `ModuleNotFoundError: No module named 'pyotp'` (відсутня залежність у venv).
+
+**Вплив:** це наскрізне покращення спостережуваності всієї платформи, не одного ендпоінта — кожен `logger.warning()`/`logger.error()` діагностичний виклик, написаний за 242+ сесій (включно з усіма новими цієї сесії — Ricci Flow, POT, sector pruning), тепер реально потрапляє в `docker logs`, а не мовчки губиться.

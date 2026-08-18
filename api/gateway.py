@@ -8,6 +8,29 @@ Performance: <500ms response time, 100 req/sec
 Author: Inventor Mironov Mykhailo Viktorovych
 """
 
+# CRITICAL (2026-08-19, session 242 finding, left unfixed until now): configure
+# the root logger BEFORE any other import. logging.basicConfig() is a no-op on
+# every call after the first — several deep modules (core/ai_training_engine.py,
+# core/molecular_screening_sentinel.py, core/o1_sentinel.py, and others) already
+# call it themselves at import time, so whichever one happened to be imported
+# first (an accident of import order, not a deliberate choice) silently won the
+# race for the entire process. Live-confirmed the actual production symptom:
+# `docker logs absolute-api` showed ONLY uvicorn's own request-access lines
+# ("INFO:     <ip> - \"POST ... HTTP/1.1\" 200 OK") — every application-level
+# logger.info()/warning()/error() call anywhere in api/ or core/ (e.g.
+# core/ricci_flow.py's own "Starting Ricci flow"/"Ricci flow error at..."
+# messages, which fired live during this session's testing) was invisible in
+# production logs, not because logging calls were missing, but because no
+# handler was ever attached to the root logger that scattered getLogger(__name__)
+# calls propagate to. force=True guarantees this call wins even if a
+# transitively-imported module already ran its own basicConfig() first.
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    force=True,
+)
+
 # CRITICAL: Load .env BEFORE importing anything under api./core./config. —
 # api/db/database.py reads DB_PASSWORD etc. at MODULE IMPORT TIME to decide
 # between PostgreSQL and the SQLite dev fallback. This used to run after
