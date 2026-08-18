@@ -432,3 +432,30 @@ Assistant), тож і LLM-агент, і людина-користувач мо�
 3. **J-03 🔴**: Закомітити `tests/unit/` — 121 тест-файл, інакше `git clean` знищить весь test suite.
 4. **J-04 ⚠️**: Phase B — Alembic migration для 5 developer portal stores.
 5. **J-05 ⚠️**: Після закомічення — виправити C-01 (`current_user.id` → `current_user.get("user_id")`) і написати тести.
+
+---
+
+### ДОДАТОК до J-10 ✅ ПЕРЕВІРЕНО 18.08.2026 — L1-L5 (методологічні обмеження з того ж self-audit чату Lab Assistant)
+
+**Контекст:** та сама сесія `769bd3de-4d85-4365-9012-4158434610f9` ("Перевір
+спорідненість Gefitinib до EGFR і розрахуй ADMET", 18 turns), що дала
+C1-C3 (J-10). Той самий чат окремо звів **5 методологічних обмежень
+(L1-L5)** у чек-лист "задокументувати в Methods" — перевірено кожне через
+реальний код (не з переказу агента), щоб підтвердити, чи це справжній
+розрив розкриття, чи агент знову цитує вже наявне.
+
+| # | Твердження агента | Перевірка | Висновок |
+|---|---|---|---|
+| L1 | `chemistry`→`vqe_compute`: HOMO-LUMO gap насичується для молекул ≥10 e⁻ | `api/routes/chemistry.py:329-338` — `homo_lumo_gap_molecule_sensitive`/`homo_lumo_gap_note` вже повертаються в кожній відповіді (фікс 12.08.2026) | ✅ вже розкрито |
+| L2 | `chemistry`→`reaction_kinetics`: tunneling correction насичується | `engines/vita_engine.py:889-898` — `tunneling_correction_molecule_sensitive`/`tunneling_correction_note` вже повертаються (той самий фікс 12.08.2026, `ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md` sweep) | ✅ вже розкрито |
+| L3 | `pharma_discovery_screen`: синтетична демонстрація, реальних SMILES немає | `data_source="synthetic_demonstration"` + `data_source_note` в кожній відповіді (сесія 01.08.2026, підтверджено повторно під час J-11) | ✅ вже розкрито |
+| L4 | `chemistry`: жорстко зашиті 24 молекули/21 зв'язок/3 basis sets | `GET /chemistry/operations` (`api/routes/chemistry.py:391-414`) явно повертає `supported_molecules`/`supported_basis_sets` — каталог не прихований | ✅ вже розкрито |
+| L5 | `aqoe_compute`: qubits 2-1023 (Rust), до 5B (WASM, повільніше) | Стандартна, задокументована три-рушійна модель (`docs/ARCHITECTURE.md`), `engine`-мітка в кожній відповіді | ✅ вже розкрито |
+
+**Висновок:** усі 5 пунктів — так само, як C1/C2 в J-10 — виявились НЕ
+розривами розкриття, а коректним цитуванням агентом уже наявних
+honesty-fields, здебільшого з того самого системного sweep'у 12.08.2026.
+Дій з коду не потрібно. Це закриває повний цикл self-audit чату
+(C1-C3 + L1-L5) — усі 8 пунктів перевірено, 2 реальні (C3/SCOUT →
+J-10, дашборд-UX → J-11) виправлено й живо підтверджено, 6 підтверджені
+як вже коректно розкриті.
