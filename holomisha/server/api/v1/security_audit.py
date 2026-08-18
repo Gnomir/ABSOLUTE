@@ -123,14 +123,33 @@ def _score_auth(middleware_stack: List[str]) -> tuple[Decimal, str, List[str]]:
 
 def _score_routes(active_routes: List[str]) -> tuple[Decimal, str, List[str]]:
     sensitive = {"/api/v1/admin", "/api/v1/auth", "/api/v1/compliance"}
-    exposed_without_prefix = [r for r in active_routes if not r.startswith("/api/v1")]
+    # 2026-08-19 fix: standard, intentionally unversioned operational routes
+    # (health checks, metrics, root) were being flagged as "exposed_without_
+    # prefix" -- a false positive, not a security finding. Monitoring/
+    # orchestration infra (Kubernetes liveness probes, Prometheus scrapers,
+    # load balancers) universally expects fixed paths like /health and
+    # /metrics, not versioned ones -- keeping them outside /api/v1 is
+    # standard practice, not an oversight. Confirmed live: api/gateway.py
+    # registers exactly /health, /metrics, /metrics/performance, /aqoe/info,
+    # / at root, all real and documented. Found via a live Lab Assistant
+    # self-audit (17.08.2026) that surfaced this as "SCOUT FAIL -- 1
+    # undocumented/stale route needs backend review", misleading the user
+    # into thinking a real security gap existed.
+    _OPERATIONAL_ALLOWLIST = {"/", "/health", "/metrics", "/metrics/performance",
+                               "/aqoe/info", "/docs", "/redoc", "/openapi.json",
+                               "/ws/stream"}
+    exposed_without_prefix = [
+        r for r in active_routes
+        if not r.startswith("/api/v1") and r not in _OPERATIONAL_ALLOWLIST
+    ]
     risk = Decimal(str(len(exposed_without_prefix))) / Decimal(str(max(len(active_routes), 1)))
     status = "FAIL" if exposed_without_prefix else "PASS"
     notes: List[str] = []
     if exposed_without_prefix:
         notes.append(f"Routes without /api/v1 prefix: {exposed_without_prefix[:5]}")
     else:
-        notes.append(f"✓ All {len(active_routes)} routes under /api/v1 prefix")
+        notes.append(f"✓ All {len(active_routes)} routes under /api/v1 prefix "
+                      f"(or a known operational route: /health, /metrics, etc.)")
     for s in sensitive:
         if any(r.startswith(s) for r in active_routes):
             notes.append(f"✓ Sensitive route {s} registered")

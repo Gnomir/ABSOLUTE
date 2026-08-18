@@ -79,9 +79,21 @@ def _collect_ecosystem_state(request: Request) -> Dict[str, Any]:
     active_routes: List[str] = []
     try:
         app = request.app
+        # 2026-08-19 fix: was `endswith("/docs")`/`endswith("/openapi.json")`,
+        # which excludes exactly "/docs" and "/openapi.json" but not their
+        # own sub-paths -- FastAPI auto-registers /docs/oauth2-redirect
+        # alongside /docs when Swagger UI is enabled, and that sub-path slid
+        # straight through the old filter into active_routes, where SCOUT's
+        # _score_routes() then flagged it as an "undocumented/stale route"
+        # (found live via a Lab Assistant self-audit that reported this to
+        # the user as a real security gap). These are FastAPI/Swagger-UI
+        # framework internals, not application API surface -- excluded
+        # entirely rather than added to any allowlist, since they were never
+        # meant to be audited as "endpoints" in the first place.
+        _DOCS_INTERNAL_PREFIXES = ("/docs", "/redoc", "/openapi.json")
         for route in app.routes:
             path = getattr(route, "path", "")
-            if path and not path.endswith("/docs") and not path.endswith("/openapi.json"):
+            if path and not any(path.startswith(p) for p in _DOCS_INTERNAL_PREFIXES):
                 prefix = "/".join(path.split("/")[:5])
                 if prefix and prefix not in active_routes:
                     active_routes.append(prefix)

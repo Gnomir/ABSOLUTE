@@ -151,6 +151,33 @@ class TestScoringHelpers:
         assert status == "FAIL"
         assert risk > Decimal("0")
 
+    def test_score_routes_operational_allowlist_not_flagged(self):
+        """2026-08-19: standard, intentionally unversioned operational routes
+        (health checks, metrics, root) must NOT be flagged as
+        exposed_without_prefix -- found live via a Lab Assistant self-audit
+        that misreported this as 'SCOUT FAIL -- undocumented/stale route'.
+        These 6 are exactly what api/gateway.py registers at root
+        (verified live via openapi.json + grep for @app.get/@app.websocket:
+        /health, /metrics, /metrics/performance, /aqoe/info, /,
+        /ws/stream)."""
+        routes = [
+            "/api/v1/optimize", "/api/v1/pharma",
+            "/", "/health", "/metrics", "/metrics/performance", "/aqoe/info",
+            "/ws/stream",
+        ]
+        risk, status, notes = self.mod._score_routes(routes)
+        assert status == "PASS"
+        assert risk == Decimal("0")
+
+    def test_score_routes_still_catches_real_unknown_route(self):
+        """The allowlist must not become 'skip everything' -- a genuinely
+        unrecognized route alongside known-good operational ones must still
+        FAIL."""
+        routes = ["/api/v1/optimize", "/health", "/metrics", "/some-legacy-route"]
+        risk, status, notes = self.mod._score_routes(routes)
+        assert status == "FAIL"
+        assert "/some-legacy-route" in notes[0]
+
     def test_score_math_integrity_high_count(self):
         risk, status, notes = self.mod._score_math_integrity(3913, "1.0.0")
         assert status == "PASS"
@@ -241,6 +268,36 @@ class TestScoringHelpers:
         p1 = self.mod._compute_audit_proof("id-A", findings, Decimal("0.02"))
         p2 = self.mod._compute_audit_proof("id-B", findings, Decimal("0.02"))
         assert p1 != p2
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 2b. api/routes/security.py — _collect_ecosystem_state route filtering
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class TestCollectEcosystemState:
+    """2026-08-19: found live via a Lab Assistant self-audit -- the old
+    `path.endswith("/docs")` filter excluded exactly "/docs" but let
+    FastAPI's auto-registered "/docs/oauth2-redirect" sub-route straight
+    through into active_routes, where SCOUT's _score_routes() then flagged
+    it as an 'undocumented/stale route' needing backend review. Verifies
+    the fix directly against a real FastAPI app (default Swagger UI
+    enabled, so /docs/oauth2-redirect is genuinely registered, not mocked)."""
+
+    def test_docs_oauth2_redirect_excluded_from_active_routes(self):
+        from fastapi import FastAPI, Request
+        from api.routes.security import _collect_ecosystem_state
+
+        app = FastAPI()  # default docs_url="/docs" -> registers /docs/oauth2-redirect too
+
+        class _FakeRequest:
+            def __init__(self, app):
+                self.app = app
+
+        state = _collect_ecosystem_state(_FakeRequest(app))
+        active_routes = state["active_routes"]
+        assert not any(r.startswith("/docs") for r in active_routes), active_routes
+        assert not any(r.startswith("/redoc") for r in active_routes), active_routes
+        assert "/openapi.json" not in active_routes
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

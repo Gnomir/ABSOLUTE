@@ -232,6 +232,77 @@ tests/unit/test_wasm_bridge.py         ← M modified
 
 ---
 
+### FINDING J-10 ✅ ВИПРАВЛЕНО 19.08.2026 — SCOUT security_audit хибно позначав стандартні операційні маршрути як "недокументований/застарілий route"
+
+**Контекст:** партнер попросив аудит помилок, знайдених вбудованим AQOE Lab
+Assistant (LLM-агентом екосистеми) під час власного 11-модульного самоаудиту
+(чат "Перевір спорідненість Gefitinib...", 17.08.2026). Агент звів 3
+"критичні проблеми" (C1-C3). Перевірено кожну через реальний код:
+
+- **C1** (amplitude oracle saturated до 1.0 у синтетичному скринінгу) — **НЕ
+  баг**: `api/routes/pharma_discovery.py`'s `amplitude_saturated`/
+  `amplitude_note` (знахідка 12.08.2026) вже саме це чесно розкриває. Агент
+  коректно процитував наявне розкриття.
+- **C2** (target_protein='ACE2' не в курованих цілях, generic proxy) — **НЕ
+  баг**: `/pharma/screen` вже повертає `target_match`/`methodology_notes`
+  саме для цього випадку (сесія F2, 09.08.2026). Агент процитував наявне
+  чесне розкриття.
+- **C3** (SCOUT FAIL risk=0.20, "1 недокументований/застарілий route") —
+  **РЕАЛЬНИЙ баг, хибне спрацювання, ВИПРАВЛЕНО.**
+
+**Коренева причина (2 незалежні джерела, обидва знайдено живим тестуванням
+проти реального `absolute-api`+`absolute-holomisha`):**
+
+1. `holomisha/server/api/v1/security_audit.py::_score_routes()` позначав
+   FAIL будь-який маршрут без префіксу `/api/v1` — включно зі стандартними,
+   навмисно непрефіксованими операційними ендпоінтами (`/health`,
+   `/metrics`, `/metrics/performance`, `/aqoe/info`, `/`, WebSocket
+   `/ws/stream`) — усі 6 реальні, підтверджено `grep` в `api/gateway.py`.
+   Промислово-стандартна практика (моніторинг-інфраструктура очікує
+   фіксовані шляхи для health/metrics), не недогляд.
+2. `api/routes/security.py::_collect_ecosystem_state()`'s фільтр
+   `path.endswith("/docs")`/`endswith("/openapi.json")` пропускав власний
+   FastAPI-автомаршрут `/docs/oauth2-redirect` (Swagger UI OAuth2 redirect)
+   — знайдено НЕ через читання коду, а через живий запит до реального
+   `app.routes` усередині контейнера `absolute-api` (grep + docstring-аналіз
+   дали неповну картину, лише прямий виклик показав точну причину).
+
+**Виправлення:**
+- `_score_routes()`: доданий документований allowlist 6 операційних
+  маршрутів, виключених з `exposed_without_prefix` ДО обчислення
+  risk/status. Справжні сторонні маршрути (поза allowlist) досі FAIL —
+  живо перевірено окремим тестом.
+- `_collect_ecosystem_state()`: фільтр змінено з `endswith` на
+  `startswith` для `/docs`, `/redoc`, `/openapi.json` — виключає ВСІ
+  під-шляхи Swagger/ReDoc UI, не лише точний збіг.
+
+**Живо перевірено (не лише unit-тести):**
+- `docker compose build api holomisha` + `up -d --no-deps` — обидва
+  контейнери healthy.
+- `POST /api/v1/security/audit` (реальний HTTP-виклик до живого
+  `absolute-api`→`absolute-holomisha`, той самий шлях, яким користується
+  Lab Assistant): до фіксу — `SCOUT: FAIL, risk=0.05`; після 1-ї
+  ітерації фіксу (лише allowlist, без docs-фільтра) — `FAIL, risk=0.025`
+  (частковий прогрес, виявив 2-гу причину); після повного фіксу —
+  **`SCOUT: PASS, risk=0.0`, `overall_risk_score: 0.0`, `security_verdict:
+  SECURE`**.
+
+**Тести:** `tests/unit/test_security_audit.py` — 2 нових (`_score_routes`
+allowlist + still-catches-unknown-route) + 1 новий клас
+(`TestCollectEcosystemState`, перевіряє `/docs/oauth2-redirect` реально
+виключено з `active_routes` через справжній `FastAPI()` з увімкненим
+Swagger UI). 48/48 живо зелено.
+
+**Урок:** grep і читання коду дали хибну першу гіпотезу (запідозрив
+`ScoutAgent`'s fake-random simulation fallback в іншому файлі
+`holomisha/server/core/digital_specnaz_agents.py` — виявилось, реальний
+шлях `/security/audit` цей файл взагалі не використовує). Лише прямий
+живий запит до `app.routes` усередині контейнера дав точну другу причину.
+Підтверджує стандартне для цієї сесії правило: живий тест понад
+припущення з коду.
+
+---
+
 ## 5. РОЗРИВИ ЗВ'ЯЗКІВ
 
 ### РОЗРИВ 1 — `ci.yml` тести ↔ git working tree
