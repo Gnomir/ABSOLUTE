@@ -626,3 +626,31 @@ MaxCut/SetCover/SAT/GraphColoring, нуль підключень до pharma-д�
 **Тести:** 294/294 релевантних тестів (`test_pharma.py`, `test_pharma_cascade.py`, `test_billing_phase5.py`) без регресій; 8 провалів у `test_auth_endpoints.py` — попередньо існуючий, не пов'язаний `ModuleNotFoundError: No module named 'pyotp'` (відсутня залежність у venv).
 
 **Вплив:** це наскрізне покращення спостережуваності всієї платформи, не одного ендпоінта — кожен `logger.warning()`/`logger.error()` діагностичний виклик, написаний за 242+ сесій (включно з усіма новими цієї сесії — Ricci Flow, POT, sector pruning), тепер реально потрапляє в `docker logs`, а не мовчки губиться.
+
+---
+
+### FINDING J-16 ✅ ВИПРАВЛЕНО 19.08.2026 — 13 файлів реальної завершеної роботи (04–16.08.2026) ніколи не були закомічені; окремо `merge_003_consolidate_heads.py` був відсутній у git взагалі
+
+**Контекст:** партнер: "Продовжуй іншим напрямком". Замість нової роботи — перевірив `git status` на предмет застарілого/забутого WIP перед тим, як обирати напрямок, і знайшов ~600+ рядків реальних, змістовних діфів у pharma/lab-assistant/AQUA-файлах, датованих 2026-08-04..2026-08-15 (той самий стиль коментарів і аудит-крос-референсів, що й уся ця сесія) — ніколи не закомічені, ризик втрати при будь-якому `git clean`/reset.
+
+**Знайдено й перевірено як реальна, завершена робота (не chatGPT-галюцинація, не сторонній WIP):**
+- `pharma_chem.py`/`pharma_chem_validate.py`: `certify` поле існувало на request-моделях роками, але ніколи не читалось — EU AI Act сертифікація мовчки нічого не робила; + новий публічний `GET /pharma-chem/validate/badge` (Live Accuracy badge, без авторизації, кешований).
+- `pharma_library.py`: пошук сполук ділив один lowercase `:search` параметр між `name`/`smiles` — на Postgres (не SQLite, де це маскувалось) SMILES-пошук типу `"CCO"` мовчки не знаходив нічого, бо реальні SMILES регістрочутливі.
+- `compliance.py`: викликав старий `_check_domain_license` замість `_check_domain_license_or_credit` — той самий клас бага, вже виправлений в іншому місці цієї сесії (commit b514cbc), просто не тут.
+- `compliance_versioning.py`: **живо підтверджено** (окремим imports-тестом) — dataclass з полем без дефолту ПІСЛЯ поля з дефолтом справді кидав `TypeError` при імпорті модуля. Модуль виявився ніде не підключеним (`grep` — 0 імпортів в `api/`), тобто мертвий, але зламаний код, не production-інцидент.
+- `lab_assistant.py`: durable Postgres chat-history (`lab_chat_sessions` таблиця) — сесії раніше жили лише в пам'яті + Redis TTL 24г, губились при кожному рестарті контейнера (6+ разів цієї сесії). Нові `PUT .../complete`, `GET /lab/sessions`.
+- `benchmark.py`: новий `GET /benchmark/attestation` — reproducibility-receipt-підписана, live-перерахована перевірка продуктивності (вже запропонована в `ENGINE_PERFORMANCE_COMPETITIVE_2026.md`, ніколи не збудована).
+- `engine_settings.py`/`publication_pack.py`: застарілі throughput-цифри (363M/2.2M) замінено на реальні заміряні (1.35B/150M, сесія 222).
+- `core/aqinn_transformer.py`: gradient-safety фікс (`.detach()` перед записом у eviction-буфер) — емпірично підтверджено, що in-place slice assignment НЕ детачить тензор автоматично.
+- `core/grover_attention.py`/`nano_aqua_model.py`: `set_n_qubits()`/`pull_theta_toward()` для curriculum-контролера + виправлений дефолт `n_qubits=4` (був успадкований degenerate `64`).
+- `core/plateau_n_annealing_curriculum.py` (новий): state-machine контролер за пропозицією партнера, включно з `AdaptivePullScheduler` (реагує на реально заміряний loss-шок, а не на вгадану формулу).
+- `core/aqua_toxicity_predictor.py`: `predict_with_explanation()` — реальна per-token увага з моделі, чесно розмежована від формальної causal-атрибуції (SHAP/IG).
+- `core/nano_aqua_model_critique_experiment.py` (новий): ІЗОЛЬОВАНА копія для тестування критики (docs/reports/КРИТИКА/зміни.md) — production `nano_aqua_model.py` (сигнатурна формула) не торкається.
+
+**Окрема, серйозніша знахідка під час коміту:** `alembic/versions/merge_003_consolidate_heads.py` — файл, від якого залежить (`down_revision`) новий `lab_chat_sessions_001`, сам ІСНУВАВ ЛИШЕ НА ДИСКУ, ніколи не був у git (`git show HEAD:...` → `fatal: path exists on disk, but not in 'HEAD'`). Будь-який свіжий checkout/CI/redeploy отримав би зламаний ланцюжок ревізій Alembic. Додатково `lab_chat_sessions_001` сам створював ДРУГИЙ head поряд із вже закомiченим `notification_alerts_001` (`alembic heads` → 2 heads) — той самий рецидивний клас бага, вже виправлений тричі раніше (merge_001/002/003). Виправлено: `merge_003_consolidate_heads.py` закомічено; новий `merge_004_consolidate_heads.py` консолідує `lab_chat_sessions_001`+`notification_alerts_001`.
+
+**Перевірено:** 805/805 релевантних тестів зелено (повний sweep усіх торкнутих файлів + тестів). `alembic heads` → один head (`merge_004_consolidate_heads`) до й після кожного коміту. `compliance_versioning.py`'s TypeError відтворено окремим ізольованим import-тестом до фіксу, підтверджено зникнення після.
+
+**Закомічено 5 логічними групами:** `7b0aba2` (pharma_chem/library), `96db30a` (lab-assistant durable history), `b2220eb` (compliance), `95da7f5` (benchmark/engine_settings/publication_pack), `3900def` (AQUA curriculum), `efad55f` (merge_003 fix).
+
+**Урок:** "продовжуй іншим напрямком" не завжди означає нову роботу — інколи найцінніша дія це `git status` перед тим, як щось нове писати.
