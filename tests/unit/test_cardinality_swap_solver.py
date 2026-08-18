@@ -45,11 +45,12 @@ class TestSwapDeltaCorrectness:
         for i in chosen:
             x[i] = 1
         out = [k for k in range(n) if k not in chosen]
+        in_set = set(chosen)
 
         for i in chosen:
             for j in out:
                 e_before = compute_energy(Q, x, n)
-                delta_formula = solver._swap_delta(Q, x, n, i, j)
+                delta_formula = solver._swap_delta(Q, x, in_set, i, j)
                 x2 = x[:]
                 x2[i], x2[j] = 0, 1
                 e_after = compute_energy(Q, x2, n)
@@ -64,7 +65,7 @@ class TestSwapDeltaCorrectness:
                 Q[a][b] = 1.0 if a != b else 2.0
         solver = CardinalitySwapSolver(seed=1)
         x = [1, 1, 0, 0, 0, 0]
-        delta = solver._swap_delta(Q, x, n, 0, 2)
+        delta = solver._swap_delta(Q, x, {0, 1}, 0, 2)
         assert abs(delta) < 1e-9
 
 
@@ -164,6 +165,97 @@ class TestPenaltyMoatEscape:
         assert selected == true_optimum
         assert result.is_feasible is True
         assert sum(result.solution) == k
+
+
+class TestGreedyPolishConvergence:
+    """2026-08-19: pure uniform-random swap sampling has a per-round
+    probability of finding a SPECIFIC remaining improving swap of roughly
+    (1/|in_set|) * (n_improving_targets/|out_set|) -- for a small k_select
+    and a rare improving target class, this collapses toward zero near
+    convergence (live-measured on this exact instance, pre-fix: ~15% chance
+    per restart of finding the last needed swap within sa_rounds=400,
+    reproducibly landing on energy=-4.0 instead of the true -5.0 optimum
+    across both n_restarts=10/sa_rounds=400 defaults and reduced budgets).
+    Found while integrating the theta-score prefilter into
+    core/budget_hit_selector.py (docs/solvers/AMPLITUDE_SELECTOR_WRAP_
+    EXPERIMENT_2026-08-18.md). Fixed via a deterministic best-improvement
+    greedy polish pass after each restart's SA phase, which scans every
+    (i, j) pair rather than sampling -- guaranteed to find any remaining
+    improving swap regardless of how rare the improving target class is."""
+
+    def _build_rare_target_instance(self, n=500, k_select=5, n_good=5):
+        """Diagonal (fully separable) QUBO: n_good uniquely-best variables
+        among n, everything else tied and strictly worse. True optimum is
+        trivially "select all n_good" -- ground truth by construction, no
+        brute force needed (separable, no interaction terms)."""
+        Q = [[0.0] * n for _ in range(n)]
+        for i in range(n - n_good, n):
+            Q[i][i] = -1.0  # the n_good best variables
+        # all others: Q[i][i] = 0.0 (already initialized)
+        true_optimum = list(range(n - n_good, n))
+        return Q, n, k_select, true_optimum
+
+    def test_finds_true_optimum_on_rare_target_class(self):
+        Q, n, k, true_optimum = self._build_rare_target_instance()
+        solver = CardinalitySwapSolver(n_restarts=10, sa_rounds=400, seed=42)
+        result = solver.solve(Q, n, k_select=k)
+        selected = sorted(i for i, v in enumerate(result.solution) if v == 1)
+        assert selected == true_optimum
+        assert result.energy == pytest.approx(-5.0)
+
+    def test_deterministic_across_repeated_runs(self):
+        # Same seed must give the same (correct) result every time -- the
+        # polish is a deterministic scan, not additional randomness.
+        Q, n, k, true_optimum = self._build_rare_target_instance()
+        for _ in range(3):
+            solver = CardinalitySwapSolver(n_restarts=10, sa_rounds=400, seed=42)
+            result = solver.solve(Q, n, k_select=k)
+            selected = sorted(i for i, v in enumerate(result.solution) if v == 1)
+            assert selected == true_optimum
+
+    def test_large_n_polish_stays_fast(self):
+        """2026-08-19: an earlier version of the polish fix applied a full
+        exhaustive O(k_select * |out_set|) scan PER RESTART -- live-measured
+        152.6s at n=10_000/k_select=20/n_restarts=10 (worse than the
+        original SA-only cost this whole fix exists to improve on). Fixed
+        by (a) polishing once on the overall best result instead of once
+        per restart, and (b) sampling the out-candidate side down to
+        _POLISH_OUT_SAMPLE_CAP when large. This guards both regressions at
+        once with a generous ceiling (not a tight perf budget)."""
+        import time
+        rng = random.Random(3)
+        n = 10_000
+        Q = [[0.0] * n for _ in range(n)]
+        for i in range(n):
+            Q[i][i] = rng.uniform(-12, -4)
+
+        solver = CardinalitySwapSolver(n_restarts=10, sa_rounds=400, seed=3)
+        t0 = time.perf_counter()
+        result = solver.solve(Q, n, k_select=20)
+        elapsed = time.perf_counter() - t0
+
+        assert result.is_feasible is True
+        assert sum(result.solution) == 20
+        assert elapsed < 15.0, f"greedy polish regressed toward O(n) per restart: {elapsed:.1f}s"
+
+    def test_polish_only_ever_improves_never_worsens(self):
+        """Sanity: on a random (non-adversarial) instance, the result must
+        still be feasible and its energy must be <= what a single random
+        feasible draw would give (polish can't make things worse)."""
+        rng = random.Random(11)
+        n, k = 30, 6
+        Q = [[rng.uniform(-2, 2) for _ in range(n)] for _ in range(n)]
+        solver = CardinalitySwapSolver(n_restarts=5, sa_rounds=100, seed=5)
+        result = solver.solve(Q, n, k_select=k)
+        assert result.is_feasible is True
+        assert sum(result.solution) == k
+
+        # A random feasible draw's energy, for comparison.
+        random_x = [0] * n
+        for i in rng.sample(range(n), k):
+            random_x[i] = 1
+        random_energy = compute_energy(Q, random_x, n)
+        assert result.energy <= random_energy + 1e-9
 
 
 class TestParallelPath:

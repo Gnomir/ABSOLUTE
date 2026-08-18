@@ -104,7 +104,15 @@ class CardinalitySwapSolver:
 
     Every intermediate and final state has EXACTLY K bits set — there is no
     feasibility repair step because there is nothing to repair.
+
+    After all restarts, a deterministic greedy best-improvement polish
+    (2026-08-19) runs once on the overall best result -- see _greedy_polish
+    and docs/solvers/CARDINALITY_SWAP_SOLVER_CONVERGENCE_FIX_2026-08-19.md.
     """
+
+    # Bounds the greedy polish's cost independent of n -- see _greedy_polish.
+    _POLISH_OUT_SAMPLE_CAP = 300
+    _POLISH_MAX_SWEEPS_MULTIPLIER = 4
 
     def __init__(self, n_restarts: int = 10, sa_rounds: int = 400,
                  initial_temp: float = 1.0, cooling: float = 0.97, seed: int = 42,
@@ -184,7 +192,7 @@ class CardinalitySwapSolver:
                     break
                 i = rng.choice(tuple(in_set))
                 j = rng.choice(tuple(out_set))
-                delta = self._swap_delta(Q, x, n, i, j)
+                delta = self._swap_delta(Q, x, in_set, i, j)
 
                 accept = delta < 0.0
                 if not accept and temp > 1e-9:
@@ -207,6 +215,35 @@ class CardinalitySwapSolver:
                 best_energy = local_best_energy
                 best_x = local_best_x
 
+        # 2026-08-19: greedy best-improvement polish, applied ONCE on the
+        # overall best result across all restarts (see
+        # docs/solvers/CARDINALITY_SWAP_SOLVER_CONVERGENCE_FIX_2026-08-19.md
+        # for the full root-cause + fix writeup). Pure uniform random-pair
+        # SA has a per-round probability of finding a SPECIFIC remaining
+        # improving swap of roughly (1/|in_set|) * (n_improving_targets /
+        # |out_set|) -- for a small in_set (typical k_select) and a rare
+        # improving target near convergence, this collapses to a fraction
+        # of a percent per round, so sa_rounds=400 (the documented default)
+        # can leave a genuinely improving swap un-found with high
+        # probability (empirically ~85% miss rate in the exact scenario
+        # that surfaced this: k_select=5, n=500, 5 uniquely-best targets).
+        # Only ever applies delta<0 moves, so it can only improve (never
+        # worsen) best_energy, and preserves Sigma(x)=K by construction
+        # like every other move in this solver.
+        #
+        # Applied once on the overall best (not per-restart, as an earlier
+        # version of this fix did): live-measured 2026-08-19, per-restart
+        # polish at n=10_000/k_select=20 took 152.6s (10x the cost for
+        # marginal benefit, since restarts that don't win are discarded
+        # anyway). The out-candidate side is also sampled rather than
+        # scanned exhaustively when large, bounding per-sweep cost to
+        # O(k_select^2 * _POLISH_OUT_SAMPLE_CAP) regardless of n -- the
+        # in-candidate side (k_select) is scanned in full since it's
+        # already small by construction (a synthesis/testing budget).
+        if best_x is not None:
+            best_x = self._greedy_polish(Q, best_x, n, best_energy, rng)
+            best_energy = _compute_energy(Q, best_x, n)
+
         elapsed_ms = (time.perf_counter() - t0) * 1000
         final_x = best_x if best_x is not None else [0] * n
         k_actual = sum(final_x)
@@ -222,8 +259,65 @@ class CardinalitySwapSolver:
             restarts_used=n_restarts,
         )
 
+    def _greedy_polish(self, Q: List[List[float]], x: List[int], n: int,
+                       start_energy: float, rng: random.Random) -> List[int]:
+        """Deterministic best-improvement 2-swap local search: repeatedly
+        finds and applies the single best improving swap until none remains.
+
+        Guaranteed to reach a genuine local optimum under the full 2-swap
+        neighborhood restricted to the out-candidate SAMPLE considered each
+        sweep (see class-level comment in _solve_sequential for why this
+        exists and the cost tradeoff). The in-candidate side (`in_set`,
+        size k_select) is always scanned exhaustively; the out-candidate
+        side is sampled down to `_POLISH_OUT_SAMPLE_CAP` when larger, so
+        per-sweep cost is O(k_select^2 * min(|out_set|, cap)) regardless of
+        n. Sweep count is capped at `_POLISH_MAX_SWEEPS_MULTIPLIER *
+        max(1, k_select)` -- a proper local search converges in far fewer
+        (bounded by how many variables were actually suboptimal after SA);
+        the cap is a defensive ceiling, not an expected path.
+
+        Only ever applies delta<0 moves, so the returned solution's energy
+        is guaranteed <= start_energy. Preserves Sigma(x)=K by construction.
+        """
+        polish_x = x[:]
+        polish_in = {idx for idx, bit in enumerate(polish_x) if bit == 1}
+        polish_out = set(range(n)) - polish_in
+        max_sweeps = min(n, self._POLISH_MAX_SWEEPS_MULTIPLIER * max(1, len(polish_in)))
+
+        for _ in range(max_sweeps):
+            if not polish_in or not polish_out:
+                break
+            is_exhaustive = len(polish_out) <= self._POLISH_OUT_SAMPLE_CAP
+            out_candidates = (
+                tuple(polish_out) if is_exhaustive
+                else rng.sample(tuple(polish_out), self._POLISH_OUT_SAMPLE_CAP)
+            )
+            best_pi, best_pj, best_pdelta = None, None, 0.0
+            for pi in polish_in:
+                for pj in out_candidates:
+                    d = self._swap_delta(Q, polish_x, polish_in, pi, pj)
+                    if d < best_pdelta:
+                        best_pdelta, best_pi, best_pj = d, pi, pj
+            if best_pi is None:
+                # No improving move found. Only a proof of local optimality
+                # when the scan was exhaustive (no sampling) -- with a
+                # sampled out_candidates, absence of evidence isn't evidence
+                # of absence, so keep sweeping (fresh random sample each
+                # time) rather than terminating early. Genuinely converged
+                # sampled searches still terminate via max_sweeps.
+                if is_exhaustive:
+                    break
+                continue
+            polish_x[best_pi], polish_x[best_pj] = 0, 1
+            polish_in.discard(best_pi)
+            polish_in.add(best_pj)
+            polish_out.discard(best_pj)
+            polish_out.add(best_pi)
+
+        return polish_x
+
     @staticmethod
-    def _swap_delta(Q: List[List[float]], x: List[int], n: int, i: int, j: int) -> float:
+    def _swap_delta(Q: List[List[float]], x: List[int], in_set, i: int, j: int) -> float:
         """
         ΔE for swapping x[i] (currently 1 -> 0) and x[j] (currently 0 -> 1).
 
@@ -232,10 +326,21 @@ class CardinalitySwapSolver:
         exactly one of the pair is ever active — it drops out entirely.
         Only the two diagonal terms and cross-terms with OTHER active
         variables k contribute.
+
+        2026-08-19: iterates `in_set` (the currently-selected k_select
+        variables) directly instead of scanning `range(n)` with an
+        `if x[k]` guard -- O(|in_set|) instead of O(n) per call. Was already
+        semantically equivalent (x[k] is nonzero exactly for k in in_set),
+        but scanning all n needlessly cost O(n) per delta even though only
+        k_select terms ever contribute -- for k_select << n (the common
+        case; k_select is a synthesis/testing budget, typically tens of
+        compounds out of hundreds-to-thousands of hits) this is a real
+        constant-factor win, and specifically what makes the greedy polish
+        step below (which evaluates many candidate pairs) affordable.
         """
         delta = Q[j][j] - Q[i][i]
-        for k in range(n):
-            if k != i and k != j and x[k]:
+        for k in in_set:
+            if k != i:
                 delta += (Q[j][k] + Q[k][j]) - (Q[i][k] + Q[k][i])
         return delta
 

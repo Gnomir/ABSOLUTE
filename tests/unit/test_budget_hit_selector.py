@@ -241,26 +241,22 @@ class TestThetaScorePrefilter:
         # not local indices into the shrunk pool.
         assert all(0 <= i < n_total for i in result.selected_indices)
 
-    def test_select_budget_subset_end_to_end_favors_good_hits(self):
-        # NOT a strict "all 5 must be selected" assertion: with
-        # diversity_weight=0 this QUBO is fully separable (diagonal matrix,
-        # no interaction terms) and the true optimum trivially is "pick the
-        # 5 highest-desirability hits" -- but CardinalitySwapSolver was
-        # found (2026-08-18, while writing this test) to NOT reliably reach
-        # that optimum even with default n_restarts=10/sa_rounds=400 (gets
-        # energy=-4.0 vs true optimum -5.0, i.e. picks 4/5 GOOD + 1 BAD
-        # instead of 5/5 GOOD) -- a real, pre-existing solver-convergence
-        # gap unrelated to the theta-score prefilter this test class covers,
-        # out of scope here (not silently hidden: see this comment and the
-        # session's audit notes). What the prefilter itself is responsible
-        # for -- and what this asserts -- is that the result is markedly
-        # better than what a BAD-only selection would give, proving the
-        # GOOD hits were actually available to the solver post-prefilter.
+    def test_select_budget_subset_end_to_end_recovers_good_hits(self):
+        # With diversity_weight=0 this QUBO is fully separable (diagonal
+        # matrix, no interaction terms) so the true optimum trivially is
+        # "pick the 5 highest-desirability hits" -- CardinalitySwapSolver
+        # was found (2026-08-18) to NOT reliably reach that optimum under
+        # pure uniform-random swap sampling (see
+        # core/cardinality_swap_solver.py's greedy-polish comment, 2026-08-19
+        # fix), which this same scenario surfaced and now verifies fixed:
+        # the deterministic best-improvement polish after SA finds the
+        # remaining rare improving swaps that random sampling was missing.
         n_total = 10_000
         hits = self._make_mixed_quality_hits(n_total, n_good=5)
         result = select_budget_subset(hits, k_select=5, diversity_weight=0.0)
         good_selected = sum(1 for i in result.selected_indices if hits[i]["id"].startswith("GOOD_"))
-        assert good_selected >= 3, (
-            f"expected the theta-score prefilter to make most GOOD hits "
-            f"available to the solver; got only {good_selected}/5 selected"
+        assert good_selected == 5, (
+            f"theta-score prefilter puts all 5 GOOD hits in the solver's "
+            f"pool, and the diagonal QUBO's true optimum selects all 5 -- "
+            f"got only {good_selected}/5 selected"
         )
