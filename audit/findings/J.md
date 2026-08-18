@@ -651,6 +651,17 @@ MaxCut/SetCover/SAT/GraphColoring, нуль підключень до pharma-д�
 
 **Перевірено:** 805/805 релевантних тестів зелено (повний sweep усіх торкнутих файлів + тестів). `alembic heads` → один head (`merge_004_consolidate_heads`) до й після кожного коміту. `compliance_versioning.py`'s TypeError відтворено окремим ізольованим import-тестом до фіксу, підтверджено зникнення після.
 
-**Закомічено 5 логічними групами:** `7b0aba2` (pharma_chem/library), `96db30a` (lab-assistant durable history), `b2220eb` (compliance), `95da7f5` (benchmark/engine_settings/publication_pack), `3900def` (AQUA curriculum), `efad55f` (merge_003 fix).
+**Закомічено 6 логічними групами:** `7b0aba2` (pharma_chem/library), `96db30a` (lab-assistant durable history — частина 1), `b2220eb` (compliance), `95da7f5` (benchmark/engine_settings/publication_pack), `3900def` (AQUA curriculum), `efad55f` (merge_003 fix).
 
 **Урок:** "продовжуй іншим напрямком" не завжди означає нову роботу — інколи найцінніша дія це `git status` перед тим, як щось нове писати.
+
+**Знайдено при перевірці:** `96db30a` закомітив `lab_assistant.py`, який імпортує 5 функцій (`get_session_from_pg` тощо) з `api/utils/lab_agent.py` — а сам `lab_agent.py` (374 рядки того ж блоку роботи: session-lock проти реальної race-умови, ті самі функції, OpenRouter-провайдер) лишався незакомiченим. **HEAD був реально зламаний** (ImportError при старті) між `96db30a` і виправленням. Виправлено commit `8d0c792` (+ `llm_providers.py`, `credit_manager.py`'s `FOR UPDATE NOWAIT`→`FOR UPDATE` фікс, `scanner.py`).
+
+**Живо передеплоєно й перевірено (rebuild `absolute-api` + `up -d` + healthy):**
+- `POST /compliance/article9/assess` — credit-gated перевірка реально проходить, `checks_passed: 13/13`.
+- `POST /pharma-chem/lookup {"certify":true}` — раніше мертвий прапорець тепер реально видає `eu_ai_act_cert` з `immutable_hash`.
+- `GET /pharma-chem/validate/badge` — новий публічний endpoint, `verdict/overall_score/n_molecules` реальні, кешовано.
+- **SMILES case-bug — підтверджено прямим SQL на реальних 32092 рядках `compound_library`:** старий баговий запит (`smiles LIKE LOWER(...)`) знаходив 1221 збіг на `"Cl"`, новий (виправлений) — 3695. Найпереконливіший доказ реальності бага з усієї сесії.
+- `GET /benchmark/attestation` — реальний hash-підписаний attestation, 3 двигуни (`tier_1_rust_native`/`tier_2_wasm_log_tensor`/`tier_3_wasm_unlimited`).
+- `lab_assistant`: повний цикл `POST /lab/session/start` → `/ask` (реальний BYOK LLM-виклик, tool `pharma_lookup` знайшов Gefitinib через PubChem) → `PUT .../complete` → `GET /lab/sessions` підтвердив `status: "completed"` реально записаний у Postgres. `/lab/sessions` також показав 4 вже існуючі durable-сесії з попередніх днів (включно з відомим Gefitinib/EGFR self-audit чатом) — підтверджує, що durable-персистентність реально відпрацьовувала й раніше.
+- `AQUAToxicityPredictor.predict_with_explanation()` (усередині контейнера, `docker exec`) — реальні per-token attention weights для аспірину, 21 токен, узгоджено з реальними Tox21-передбаченнями.
