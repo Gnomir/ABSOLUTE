@@ -11756,7 +11756,7 @@ OpenRouter — єдиний провайдер, де варто одразу з�
 
 ```powershell
 # Запуск CPU-тренування (Proof of Convergence)
-python e:\A.B.S.O.L.U.T.E\tests\performance\train_nano_aqua.py
+python d:\A.B.S.O.L.U.T.E\tests\performance\train_nano_aqua.py
 ```
 
 **Очікуваний консольний вивід:**
