@@ -86,14 +86,17 @@ def upgrade() -> None:
         ("business", "business.charity_percentage",  0.60,                     "Portion of revenue → Come Back Alive Foundation"),
         ("business", "business.charity_foundation",  "Come Back Alive Foundation", "Charity recipient name"),
 
-        # Benchmark record (updated 2026-05-10, session 25)
-        ("benchmark", "benchmark.rust_avg_ops_sec",  197800000, "Rust Native: avg ops/sec (2-core 2.4GHz, batch=10k, qubits=1000)"),
-        ("benchmark", "benchmark.rust_peak_ops_sec", 363600000, "Rust Native: peak ops/sec"),
-        ("benchmark", "benchmark.wasm_avg_ops_sec",  7800000,   "WASM SIMD128: avg ops/sec"),
-        ("benchmark", "benchmark.wasm_peak_ops_sec", 14600000,  "WASM SIMD128: peak ops/sec"),
-        ("benchmark", "benchmark.speedup_avg",       25.3,      "Rust/WASM average speedup"),
-        ("benchmark", "benchmark.speedup_peak",      24.9,      "Rust/WASM peak speedup"),
-        ("benchmark", "benchmark.measured_at",       "2026-05-10", "Date of benchmark measurement"),
+        # Benchmark record (updated 2026-08-08, matches docs/ARCHITECTURE.md's
+        # 2026-07-30 measurement — a fresh install running this migration must
+        # not seed the April-2026 pre-upgrade figures; see config_manager.py's
+        # _DEFAULTS for the same numbers and the reasoning behind them)
+        ("benchmark", "benchmark.rust_avg_ops_sec",  1250000000, "Rust Native: avg ops/sec (8-core, batch=10k, qubits=1000, 2026-07-30 hw)"),
+        ("benchmark", "benchmark.rust_peak_ops_sec", 1350000000, "Rust Native: peak ops/sec"),
+        ("benchmark", "benchmark.wasm_avg_ops_sec",  135000000,  "WASM SIMD128: avg ops/sec"),
+        ("benchmark", "benchmark.wasm_peak_ops_sec", 150000000,  "WASM SIMD128: peak ops/sec"),
+        ("benchmark", "benchmark.speedup_avg",       9.3,        "Rust/WASM average speedup"),
+        ("benchmark", "benchmark.speedup_peak",      9.0,        "Rust/WASM peak speedup"),
+        ("benchmark", "benchmark.measured_at",       "2026-07-30", "Date of benchmark measurement"),
 
         # Lab pricing (Phase 6 — LAB BRIDGE)
         ("pricing", "pricing.lab_trial_days",       90,   "Lab-Trial: free trial duration (days)"),

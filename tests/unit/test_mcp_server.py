@@ -135,9 +135,15 @@ class TestPharmaScreen:
         reset_mocks()
 
     def test_routes_to_pharma_screen(self):
+        # /pharma/screen-smiles, not /pharma/screen -- fixed 2026-08-01 (see
+        # server.py's own comment on the pharma_screen handler): routing
+        # through /pharma/screen with hand-built Compound dicts gave every
+        # compound in a batch an identical hardcoded molecular_weight=300.0
+        # placeholder; screen-smiles estimates real per-SMILES descriptors
+        # server-side instead. This test asserted the old, buggy endpoint.
         _api_stub.post.return_value = {"hits": [], "total_screened": 0}
         run(_dispatch("pharma_screen", {"smiles_list": ["CC(=O)O"]}))
-        assert _api_stub.post.call_args[0][0] == "/pharma/screen"
+        assert _api_stub.post.call_args[0][0] == "/pharma/screen-smiles"
 
     def test_ic50_field_added_to_hits(self):
         _api_stub.post.return_value = {

@@ -26,7 +26,7 @@ import pytest
 
 # ── Path setup ─────────────────────────────────────────────────────────────────
 
-_ROOT = Path(__file__).resolve().parents[2]             # E:\A.B.S.O.L.U.T.E
+_ROOT = Path(__file__).resolve().parents[2]             # D:\A.B.S.O.L.U.T.E
 _CORE = _ROOT / "holomisha" / "server" / "core"
 
 if str(_ROOT) not in sys.path:

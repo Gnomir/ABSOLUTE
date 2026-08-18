@@ -92,6 +92,20 @@ class TestValidModuleGuard:
         assert resp.status_code == 200
         assert resp.json() == []
 
+    def test_pharma_chem_is_a_valid_module(self, client):
+        """сесія 238 bug fix: api/routes/pharma_chem.py has always written
+        ModuleResult rows with module="pharma_chem", but that string was
+        missing from _VALID_MODULES -- GET /history/pharma_chem 422'd
+        unconditionally, so anything saved under it could never be read
+        back."""
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
+                mock_ctx.return_value = _empty_rows_session()
+                resp = client.get("/api/v1/history/pharma_chem")
+        assert resp.status_code == 200
+        assert resp.json() == []
+
 
 class TestPerUserScoping:
     def test_list_queries_scoped_to_resolved_user(self, client):

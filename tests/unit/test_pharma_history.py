@@ -54,6 +54,15 @@ class TestHistoryAccountId:
         from api.routes.pharma import _history_account_id
 
         request = MagicMock()
+        # 2026-08-15: request.headers must be a real (empty) dict, not an
+        # unconfigured MagicMock -- resolve_account_id() now also falls back
+        # to resolve_developer_key_identity() (commit 4708363), which reads
+        # request.headers.get("Authorization"/"X-API-Key", "") directly. An
+        # unconfigured MagicMock().get(...) returns a truthy Mock instead of
+        # "", so the fallback thought a dev key was present and crashed in
+        # hashlib.sha256(raw_key.encode()) instead of exercising the
+        # no-identity-at-all path this test is actually named for.
+        request.headers = {}
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=HTTPException(401, "Not authenticated")):
             uid = await _history_account_id(request)

@@ -122,34 +122,42 @@ class TestProximityToHorizon:
 # ── regime_classification ─────────────────────────────────────────────────────
 
 class TestRegimeClassification:
+    # 2026-08-16 fix: these 6 assertions expected a regime-name vocabulary
+    # ("exact"/"log_scalar"/"hyperbolic"/"event_horizon") that
+    # regime_classification() has never actually returned -- the real
+    # implementation (poincare_disk_metric.py:164-188) returns the Paper 09
+    # Tier 1-4 names ("rust_native"/"asymptotic"/"wasm_log_scalar"/
+    # "wasm_unlimited"), matching its own docstring. Root-caused by reading
+    # the real source, not the stale test assertions: corrected here to
+    # match production behavior rather than changing production to match an
+    # imagined vocabulary that was never implemented.
     def test_exact_regime_small_n(self, metric):
         regime, _ = metric.regime_classification(1)
-        assert regime == "exact"
+        assert regime == "rust_native"
 
     def test_exact_regime_n53(self, metric):
         regime, _ = metric.regime_classification(53)
-        assert regime == "exact"
+        assert regime == "rust_native"
 
     def test_log_scalar_regime(self, metric):
-        # N=200 → R≈0.72 — log_scalar zone (0.52 ≤ R < 0.76)
+        # N=200 → R≈0.72, 107 ≤ N ≤ 1023 → "asymptotic" tier
         regime, _ = metric.regime_classification(200)
-        assert regime == "log_scalar"
+        assert regime == "asymptotic"
 
     def test_log_scalar_includes_n1023(self, metric):
-        # R(1023) ≈ 0.762 is at boundary — log_scalar or hyperbolic
+        # R(1023) ≈ 0.762 is the asymptotic/wasm_log_scalar boundary itself
         regime, _ = metric.regime_classification(1023)
-        assert regime in ("log_scalar", "hyperbolic")
+        assert regime in ("asymptotic", "wasm_log_scalar")
 
     def test_hyperbolic_regime_n2000(self, metric):
-        # N=2000 → R slightly above 0.76 — hyperbolic zone
+        # N=2000 → just past the N<=1023 cutoff → wasm_log_scalar tier
         regime, _ = metric.regime_classification(2000)
-        assert regime in ("hyperbolic", "log_scalar")
+        assert regime == "wasm_log_scalar"
 
     def test_event_horizon_large_n(self, metric):
-        # event_horizon requires R ≥ 0.999: N ≥ 2^38 ≈ 274B
-        # R(10^12) = tanh(log2(10^12+1)/10) = tanh(3.986) ≈ 0.9993
+        # N > 5e9 → wasm_unlimited tier (R ≥ 0.996829)
         regime, _ = metric.regime_classification(1_000_000_000_000)
-        assert regime == "event_horizon"
+        assert regime == "wasm_unlimited"
 
     def test_returns_tuple(self, metric):
         result = metric.regime_classification(100)
