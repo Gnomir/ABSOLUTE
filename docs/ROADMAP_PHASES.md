@@ -36,7 +36,9 @@
 #### ⏳ Фаза 1 — дії користувача (заплановані)
 
 - `holomisha.com` — домен зареєстровано, змінити NS на власний IP → SSL через certbot
-- `Blockchain Polygon` — реєстрація на полігоні → отримати `POLYGON_RPC_URL`, `POLYGON_PRIVATE_KEY`, `LICENSE_REGISTRY_CONTRACT` → додати в `.env`
+- `Blockchain Polygon — license verification` — реєстрація на Polygon вже є (гаманець і RPC
+  реально працюють, сесія 243), але `LICENSE_REGISTRY_CONTRACT` — ОКРЕМИЙ контракт від уже
+  задеплоєного `RECEIPT_REGISTRY_CONTRACT` (див. нижче) — ще потребує власного `deploy_blockchain.py`
 
 ---
 
@@ -97,7 +99,8 @@
 | Regulatory pilot: ≥1 EU agency partnership (ENISA/BSI/ANSSI/NATO CCDCOE) | ⬜ | Бізнес/юридична дія — технічна частина готова |
 | AI Training Marketplace: credits system (Search/Verify/Certificate) | ✅ | `api/routes/marketplace.py` (5 endpoints); LicenseV2 розширено: search_credits + cert_credits; Redis atomic DECRBY; pricing: search $0.09, verify $0.14, cert $49; bundle_enterprise $999; 27 тестів `test_marketplace.py` |
 | Certified Industrial AI Pipeline (5 domains) | ✅ | `api/routes/ai_pipeline.py`: O(1) amplitude scan → Precognition √N sampling → holomisha Ψ certainty=1.0 → EU AI Act cert; 5 domains: ai_architecture/drug_screening/portfolio/energy_grid/manufacturing; N=100M → 84ms; amplitude_scan=0.014ms (O(1) verified); 29 тестів `test_ai_pipeline.py` |
-| NFT certificates on Polygon для audit trail | ⬜ | Код готовий в blockchain.py; потрібні POLYGON_RPC_URL, POLYGON_PRIVATE_KEY, CONTRACT |
+| NFT certificates on Polygon для audit trail (license/certificate registry, `LICENSE_REGISTRY_CONTRACT`) | ⬜ | Код готовий в `blockchain.py`/`license_server/blockchain_registry.py`; POLYGON_RPC_URL/POLYGON_PRIVATE_KEY вже налаштовані й робочі (сесія 243), але це ОКРЕМИЙ контракт від нижченаведеного — ще не задеплоєний, потребує `scripts/deploy_blockchain.py` |
+| ↳ Суміжне, вже зроблено: Reproducibility Receipt anchoring (`RECEIPT_REGISTRY_CONTRACT`) | ✅ | Реально задеплоєно на Polygon Amoy (chain 80002) сесією 243 — `0x49a2d660c6525a0Ac1DdB711D29dFFCCFd492d91`; `license_server/receipt_registry.py` + `POST /blockchain/anchor-receipt`; живо перевірено (anchor + duplicate-rejection) |
 | IEEE paper: "O(1) Analytical Amplitude Amplification Without Quantum Hardware" | ⬜ | Технічна база готова; потрібне написання paper |
 
 ### 🚀 ФАЗА 4 — АКТИВНА (Q2 2026): Sovereign Security Kit — промислова стійкість

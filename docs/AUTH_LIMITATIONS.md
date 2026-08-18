@@ -38,7 +38,7 @@ Auth Module endpoint list + Known Limitations & Next Steps.
 
 **Found + fixed while live-verifying 2FA (2026-08-03):** `api/gateway.py` imported `api.db.database` (which computes `DATABASE_URL` at **module import time**) at line 28, while `load_dotenv()` ran at line ~96 — so `.env`'s `DB_PASSWORD` was never seen in time, permanently locking `AsyncSessionLocal` to the SQLite dev fallback (`data/realityforge.db`) for the life of the process, regardless of a correctly configured `.env`. `jwt_auth.py::_pg_connect()` re-reads env vars per-call so it was unaffected — meaning `register_user`/login could succeed via real PostgreSQL or the in-memory cache while every `AsyncSessionLocal`-based write (`/auth/verify-phone`, `/auth/change-password`, `/auth/account`, and the new `/auth/2fa/*`) silently wrote to a different, disconnected store. Fixed by moving `load_dotenv()` to the very top of `gateway.py`, before any `api.*`/`core.*`/`config.*` import.
 
-**Found, NOT fixed — pre-existing, separate from the above:** `change-password` (`UPDATE users SET pw_hash = :h WHERE user_id = :u`), `verify-phone` (`... WHERE user_id = :u`), and `delete-account` (`... WHERE user_id = :u` / `DELETE FROM users WHERE user_id = :u`) all filter on a `user_id` column that does not exist on the `users` table — the real columns are `email` and `password_hash` (confirmed against `core_000_initial_schema.py` and `jwt_auth.py::register_user`/`_get_user_hash`). Against a real Postgres/SQLite backend these UPDATEs either raise (caught silently in `change-password`'s bare `except`) or match 0 rows without error (SQLAlchemy doesn't raise on a 0-rowcount UPDATE/DELETE unless checked) — `verify-phone` and `delete-account` currently swallow this and return a success response that lies about what was persisted, the same failure mode the new 2FA endpoint's rowcount check now guards against. Left unfixed this pass (out of the approved 2FA scope) — flagging for a deliberate fix, not silent expansion.
+**FIXED 2026-08-04** (Docker/DB infra audit, live-verified against real Postgres): `change-password` (`UPDATE users SET pw_hash = :h WHERE user_id = :u`) and `delete-account` (`DELETE FROM users WHERE user_id = :u`, plus a second bug — `UPDATE licenses SET customer_email = ... WHERE customer_email = :e`, where `licenses` has no `customer_email` column either, real column is `user_id`) all filtered on columns that don't exist. `verify-phone` was already fixed 2026-08-03 (see its own note above). Confirmed live end-to-end against the real Docker+Postgres stack: register → login → change-password (real bcrypt hash updated in `users.password_hash`, login with the new password succeeds) → delete-account (row genuinely removed, `licenses.user_id` correctly anonymised). **Also fixed a data-integrity ordering bug in `delete-account`** found during the same live test: the JWT was revoked and the Redis OTP cleared *before* the (always-failing) DB call, so a real DB error left the user logged out and their OTP state destroyed while the account row was still live — DB erasure now runs first, and the session/OTP side effects only fire once it actually succeeds. 4 new regression tests in `tests/unit/test_auth_endpoints.py` (`TestChangePasswordEndpoint`, plus 2 added to `TestDeleteAccountEndpoint`) assert on the real SQL column names sent, not just that a mocked `execute()` was called — the earlier tests would have stayed green through this entire bug class since the mock accepted any SQL text.
 
 ---
 
@@ -101,9 +101,23 @@ Auth Module endpoint list + Known Limitations & Next Steps.
 - LinearMathCoordinator: strong refs instead of weakrefs, `bool()` wrappers on all numpy comparisons
 - HARDWARE_GUARDIAN is the 13th agent (added to AgentType enum)
 
+✅ **Completed — Blockchain: Reproducibility Receipt Anchoring (session 243, 2026-08-18):**
+- Real deployment on Polygon Amoy testnet (chain ID 80002) — `ReceiptRegistry` contract at
+  `0x49a2d660c6525a0Ac1DdB711D29dFFCCFd492d91`, real MATIC/POL, `POLYGON_RPC_URL`/
+  `POLYGON_PRIVATE_KEY`/`RECEIPT_REGISTRY_CONTRACT` all configured in `.env`
+- `license_server/receipt_registry.py` — fixed a real gas-estimation bug (hardcoded `gas: 100000`
+  reverted for a fresh EIP-2200 write; now uses `fn.estimate_gas()` + 20% headroom)
+- Opt-in anchoring wired into `api/routes/pharma_discovery.py` (reproducibility receipts, not
+  license verification — see the still-pending item below, a separate contract/feature)
+- Live-verified: real anchor + duplicate-rejection cycle on the deployed contract
+
 ⏳ **Remaining — requires user credentials/action:**
 - SSL certificates: `nginx/certs/` empty — needs `certbot + domain` (user action)
-- Blockchain Polygon: code ready — needs `POLYGON_RPC_URL`, `POLYGON_PRIVATE_KEY`, `LICENSE_REGISTRY_CONTRACT`
+- Blockchain Polygon — **on-chain license verification** (a DIFFERENT contract/feature from the
+  reproducibility receipt anchoring above — `api/middleware/license_checker.py`,
+  `license_server/blockchain_registry.py`, `scripts/deploy_blockchain.py`): code ready, needs its
+  own `LICENSE_REGISTRY_CONTRACT` deployment (same wallet/RPC as above could be reused, but this
+  is a separate deploy — not done)
 - Telegram Bot deploy: code ready — needs `TELEGRAM_BOT_TOKEN` in `.env`
 - Docker VHDX: ✅ compacted 54.5 → 6.88 GB (2026-05-09, Optimize-VHD); optionally move to E: via Docker Desktop → Settings → Resources
 
