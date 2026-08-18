@@ -332,6 +332,138 @@ def build_graphcoloring_pos(
     )
 
 
+def build_cardinality_selection_pos(
+    Q: List[List[float]],
+    n: int,
+    k_select: int,
+) -> ProjectionOptimizationSystem:
+    """
+    Build exact-K cardinality-constrained selection (compound/portfolio/
+    budget selection — core/cardinality_swap_solver.py's problem family) as
+    a ProjectionOptimizationSystem.
+
+    2026-08-19 (per-partner request, folder audit
+    D:\\A.B.S.O.L.U.T.E\\13.04-20.04\\ляпунова.txt found this framework's real,
+    tested Π²=Π/Lyapunov/SolutionCertificate machinery had zero connections
+    to the pharma domain): gives CardinalitySwapSolver's output a FORMAL
+    (proof-carrying), not merely empirical, local-optimality certificate.
+
+    Cardinality Selection Σ = (Ω, Ω_valid, Π, L, F, d):
+        Ω = {0,1}^n — all binary selection vectors
+        Ω_valid = {x : Σx_i = k_select} — exact-K selections
+        Π : greedy repair by diagonal cost (see _project below) — needed
+            only for AXIOM GENERALITY (A2 must hold for the full Ω, not
+            just Ω_valid); CardinalitySwapSolver itself never invokes this
+            path, since its own search never leaves Ω_valid by construction
+        L : exhaustive best-improvement 2-swap (deterministic, no sampling)
+        F : QUBO energy x^T Q x (core.qubo_ops.compute_energy)
+        d : |Σx_i - k_select| — exact, non-negative, zero iff feasible
+
+    Axiom Verification:
+        A1 (Discrete Space): |Ω| = 2^n < ∞ ✓
+        A2 (Feasibility Manifold): Π always returns exactly k_select bits
+            set (well-defined for all x); a no-op when already feasible,
+            hence idempotent ✓
+        A3 (Feasibility Distance): d(x) = |Σx_i - k_select|, d=0 iff
+            x ∈ Ω_valid, computable in O(n) ✓
+        A4 (Objective Functional): F = QUBO energy, no convexity assumed ✓
+        A5 (Local Search): L only accepts delta < 0 swaps (best-improvement,
+            exhaustive scan over the FULL in_set x out_set neighborhood —
+            no _POLISH_OUT_SAMPLE_CAP sampling), so F(L(x)) <= F(x)
+            unconditionally, not just empirically ✓
+        A6 (Lyapunov): V = d is non-increasing under T = Π ∘ L; since Π
+            always yields d=0 and L preserves Σx_i=K, d stays 0 for any
+            x already in Ω_valid ✓
+
+    Convergence Class: C2 (local optimum on Ω_valid, formally proven) for
+    the exhaustive L defined here. NOT C3 (global optimum) — the
+    selection landscape has no known convexity/matroid structure, so
+    global optimality is not claimed.
+
+    Honest scope note: production's CardinalitySwapSolver._greedy_polish
+    samples the out-candidate side down to _POLISH_OUT_SAMPLE_CAP=300 when
+    |out_set| is larger (a real, documented engineering tradeoff for large
+    n — see that module's docstring). THIS builder's L always scans the
+    full out_set, so it is the strictly stronger, formally-certifiable
+    variant. Use certify_cardinality_selection() (core/
+    cardinality_swap_solver.py) to run it on a solver's output — it either
+    confirms the existing solution is already a genuine local optimum, or
+    exhaustively completes the polish the sampled production path may have
+    missed.
+
+    Args:
+        Q: n×n QUBO cost matrix.
+        n: Number of selectable variables.
+        k_select: Exact cardinality constraint (Σx_i = k_select).
+
+    Returns:
+        ProjectionOptimizationSystem instance for cardinality selection.
+    """
+    from core.qubo_ops import compute_energy
+    from core.cardinality_swap_solver import CardinalitySwapSolver
+
+    def _project(x: List[int]):
+        x_proj = list(x)
+        ones = [i for i, b in enumerate(x_proj) if b == 1]
+        k_actual = len(ones)
+        if k_actual > k_select:
+            # Remove the most expensive-to-keep bits first (largest diagonal).
+            ones_sorted = sorted(ones, key=lambda i: (-Q[i][i], i))
+            for i in ones_sorted[:k_actual - k_select]:
+                x_proj[i] = 0
+        elif k_actual < k_select:
+            zeros = [i for i, b in enumerate(x_proj) if b == 0]
+            zeros_sorted = sorted(zeros, key=lambda i: (Q[i][i], i))
+            for i in zeros_sorted[:k_select - k_actual]:
+                x_proj[i] = 1
+        d = abs(sum(x_proj) - k_select)
+        return x_proj, d, d == 0
+
+    def _feasibility_check(x: List[int]):
+        violations = abs(sum(x) - k_select)
+        return violations == 0, violations
+
+    def _local_search(x: List[int], _context) -> List[int]:
+        in_set = [i for i, b in enumerate(x) if b == 1]
+        out_set = [i for i, b in enumerate(x) if b == 0]
+        in_set_frozen = set(in_set)
+        best_i, best_j, best_delta = None, None, 0.0
+        for i in in_set:
+            for j in out_set:
+                delta = CardinalitySwapSolver._swap_delta(Q, x, in_set_frozen, i, j)
+                if delta < best_delta:
+                    best_delta, best_i, best_j = delta, i, j
+        if best_i is None:
+            return x[:]
+        x_new = x[:]
+        x_new[best_i], x_new[best_j] = 0, 1
+        return x_new
+
+    projection = ProjectionOperator(
+        name="CardinalitySelection_Π",
+        project=_project,
+        feasibility_check=_feasibility_check,
+    )
+
+    local_search = LocalSearchOperator(
+        name="CardinalitySelection_L",
+        search=_local_search,
+    )
+
+    def feasibility_distance(x):
+        _, violations = _feasibility_check(x)
+        return float(violations)
+
+    return ProjectionOptimizationSystem(
+        name="CardinalitySelection_POS",
+        n_variables=n,
+        projection=projection,
+        local_search=local_search,
+        objective=lambda x, _ctx: compute_energy(Q, x, n),
+        feasibility_distance=feasibility_distance,
+    )
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # MAIN — CLASSIFY ALL PROBLEMS + PRINT AXIOMS AND THEOREMS
 # ══════════════════════════════════════════════════════════════════════════════

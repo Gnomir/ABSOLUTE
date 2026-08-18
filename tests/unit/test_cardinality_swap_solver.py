@@ -27,6 +27,7 @@ import pytest
 
 from core.cardinality_swap_solver import (
     CardinalitySwapSolver, CardinalitySwapResult, solve_cardinality_qubo,
+    certify_cardinality_selection,
 )
 from core.qubo_ops import compute_energy
 
@@ -305,3 +306,70 @@ class TestConvenienceAPI:
         assert isinstance(result, CardinalitySwapResult)
         assert sum(result.solution) == 3
         assert result.amplitude == 1.0
+
+
+class TestCertifyCardinalitySelection:
+    """2026-08-19: formal (POT axiomatic framework) certification of a
+    solver result, distinct from CardinalitySwapSolver's own empirical
+    test coverage -- see core/pot_framework.py::
+    build_cardinality_selection_pos for the axiom-by-axiom derivation."""
+
+    def _random_qubo(self, n, seed):
+        rng = random.Random(seed)
+        Q = [[0.0] * n for _ in range(n)]
+        for i in range(n):
+            Q[i][i] = rng.uniform(-5, 5)
+        for i in range(n):
+            for j in range(i + 1, n):
+                v = rng.uniform(-1, 1)
+                Q[i][j] = v
+                Q[j][i] = v
+        return Q
+
+    def test_certifies_an_already_optimal_solution(self):
+        n, k = 25, 5
+        Q = self._random_qubo(n, seed=11)
+        solver = CardinalitySwapSolver(n_restarts=5, sa_rounds=100, seed=2)
+        result = solver.solve(Q, n, k)
+        cert = certify_cardinality_selection(Q, n, k, result.solution)
+        assert cert["certified"] is True
+        assert cert["convergence_class"] == "C2_LOCAL_OPTIMUM"
+        assert cert["energy_after"] <= cert["energy_before"] + 1e-9
+
+    def test_never_claims_global_optimum(self):
+        """The generic POT C3 upgrade is too weak for this domain (its test
+        points are mostly infeasible single-bit flips) -- must always be
+        capped to C2, never pass through C3_GLOBAL_OPTIMUM."""
+        n, k = 20, 4
+        Q = self._random_qubo(n, seed=99)
+        solver = CardinalitySwapSolver(n_restarts=3, sa_rounds=50, seed=1)
+        result = solver.solve(Q, n, k)
+        for trial_seed in range(5):
+            cert = certify_cardinality_selection(Q, n, k, result.solution)
+            assert cert["convergence_class"] != "C3_GLOBAL_OPTIMUM"
+
+    def test_exhaustively_improves_a_deliberately_bad_solution(self):
+        n, k = 30, 6
+        Q = self._random_qubo(n, seed=7)
+        bad_x = [1] * k + [0] * (n - k)  # naive, ignores Q entirely
+        cert = certify_cardinality_selection(Q, n, k, bad_x)
+        assert cert["improved"] is True
+        assert cert["energy_after"] < cert["energy_before"]
+        assert sum(cert["solution"]) == k  # cardinality preserved throughout
+
+    def test_certificate_hash_deterministic_reproducibility_id_unique(self):
+        n, k = 15, 3
+        Q = self._random_qubo(n, seed=4)
+        x = [1] * k + [0] * (n - k)
+        cert1 = certify_cardinality_selection(Q, n, k, x)
+        cert2 = certify_cardinality_selection(Q, n, k, x)
+        assert cert1["certificate_hash"] == cert2["certificate_hash"]
+        assert cert1["reproducibility_id"] != cert2["reproducibility_id"]
+
+    def test_solution_always_exact_k_regardless_of_input(self):
+        n, k = 18, 4
+        Q = self._random_qubo(n, seed=21)
+        # Deliberately infeasible starting point (only 2 bits set, not k=4)
+        infeasible_x = [1, 1] + [0] * (n - 2)
+        cert = certify_cardinality_selection(Q, n, k, infeasible_x)
+        assert sum(cert["solution"]) == k

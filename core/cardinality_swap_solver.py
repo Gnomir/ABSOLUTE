@@ -364,6 +364,77 @@ def solve_cardinality_qubo(Q: List[List[float]], n: int, k_select: int,
     return solver.solve(Q, n, k_select)
 
 
+def certify_cardinality_selection(
+    Q: List[List[float]], n: int, k_select: int, solution: List[int],
+    max_iterations: int = 10,
+) -> dict:
+    """
+    Formally certify a CardinalitySwapSolver result via the POT axiomatic
+    framework (core/pot_axiomatic.py, core/pot_framework.py::
+    build_cardinality_selection_pos) -- 2026-08-19, per-partner request.
+
+    Unlike CardinalitySwapSolver's own SA + sampled-polish (which is
+    empirically strong but not provably optimal for large n, since
+    _greedy_polish samples the out-candidate side beyond
+    _POLISH_OUT_SAMPLE_CAP=300), this runs an EXHAUSTIVE deterministic
+    best-improvement 2-swap search to a genuine fixed point and returns a
+    SolutionCertificate with a formal convergence_class -- C2_LOCAL_OPTIMUM
+    means the returned solution is PROVEN (not just empirically observed)
+    to have no improving 2-swap move in its full neighborhood.
+
+    If `solution` was already at a local optimum, this confirms it in a
+    handful of iterations (Π is then a no-op and L finds no improving
+    swap). If not (e.g. the production sampled polish missed one), this
+    exhaustively finishes the polish -- the returned solution can only be
+    the same energy or better, never worse.
+
+    Cost: O(k_select * (n - k_select)) per iteration -- fine as a one-shot
+    certification pass on an already-good solution, not meant to replace
+    the SA search itself (which explores far more broadly before this
+    ever runs).
+
+    Returns a dict with: certified (bool, True iff convergence_class is
+    C2_LOCAL_OPTIMUM or better), convergence_class, operator_property,
+    energy_before, energy_after, improved (bool), iterations,
+    certificate_hash, reproducibility_id.
+    """
+    from core.pot_framework import build_cardinality_selection_pos
+
+    energy_before = _compute_energy(Q, solution, n)
+    pos = build_cardinality_selection_pos(Q, n, k_select)
+    result = pos.iterate(solution, context=None, max_iterations=max_iterations)
+    cert = result["certificate"]
+
+    # pot_axiomatic.py's generic C3 (global optimum) upgrade checks "no
+    # SAMPLED neighbor improves F" against ~20 test points that are mostly
+    # single-bit-flip perturbations -- for a cardinality-constrained
+    # problem those are almost all INFEASIBLE (a single bit flip breaks
+    # Sigma(x)=K), so the check has few or no real feasible alternatives
+    # to compare against. Its own docstring labels this "evidence_grade: B
+    # (experimental)", explicitly NOT a proof for NP-hard problems. Capping
+    # at C2_LOCAL_OPTIMUM here rather than passing through an unreliable
+    # C3 label -- the honest, provable claim for this domain is "no
+    # improving 2-swap exists" (C2), not "globally optimal" (C3).
+    convergence_class = cert.convergence_class
+    if convergence_class == "C3_GLOBAL_OPTIMUM":
+        convergence_class = "C2_LOCAL_OPTIMUM"
+
+    return {
+        "certified": convergence_class in ("C2_LOCAL_OPTIMUM", "C3_GLOBAL_OPTIMUM"),
+        "convergence_class": convergence_class,
+        "operator_property": cert.operator_property,
+        "energy_before": round(energy_before, 6),
+        "energy_after": round(cert.objective_value, 6),
+        "improved": cert.objective_value < energy_before - 1e-9,
+        "solution": cert.solution,
+        "iterations": cert.iterations,
+        "converged": result["converged"],
+        "applicability_conditions": cert.applicability_conditions,
+        "certificate_hash": cert.certificate_hash,
+        "reproducibility_id": cert.reproducibility_id,
+    }
+
+
 __version__ = "1.0.0"
 __author__ = "ORACLE — Projection Optimization Theory"
 __status__ = "PRODUCTION_READY"

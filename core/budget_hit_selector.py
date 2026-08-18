@@ -19,12 +19,12 @@ QUBO: minimize  Σ_i (-desirability_i)·x_i + diversity_weight·Σ_{i<j} sim_ij�
 subject to Σ x_i = K.
 """
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import numpy as np
 
 from core.compound_similarity import _extract_features, _standardize, cosine_similarity
-from core.cardinality_swap_solver import CardinalitySwapSolver
+from core.cardinality_swap_solver import CardinalitySwapSolver, certify_cardinality_selection
 from core.theta_lut import fast_asin
 
 _RISK_ORDINAL = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
@@ -83,6 +83,9 @@ class BudgetSelectionResult:
     n_considered: int = 0          # len(hits) before any theta-score pre-filter
     n_after_prefilter: int = 0     # pool size actually passed to the solver
                                     # (== n_considered when no pre-filter applied)
+    certificate: Optional[dict] = None  # set only when certify=True (opt-in,
+                                    # extra O(k*(n-k)) exhaustive polish pass
+                                    # -- see certify_cardinality_selection)
 
 
 def _risk_score(hit: Dict) -> float:
@@ -155,9 +158,17 @@ def select_budget_subset(
     n_restarts: int = 10,
     sa_rounds: int = 400,
     seed: int = 42,
+    certify: bool = False,
 ) -> BudgetSelectionResult:
     """Pick exactly `k_select` hits out of `hits` maximizing desirability
-    while penalizing pairwise structural similarity (diversity)."""
+    while penalizing pairwise structural similarity (diversity).
+
+    certify (2026-08-19, opt-in): when True, runs an additional formal
+    verification pass (core.cardinality_swap_solver.certify_cardinality_selection,
+    POT axiomatic framework) on the solver's result and attaches it as
+    `certificate`. Costs an extra O(k_select * (n_after_prefilter - k_select))
+    exhaustive polish pass -- off by default since select_budget_subset is
+    typically called on the hot path of an API request."""
     n_considered = len(hits)
     if not (0 <= k_select <= n_considered):
         raise ValueError(f"k_select={k_select} out of range for n={n_considered} hits")
@@ -184,7 +195,19 @@ def select_budget_subset(
     solver = CardinalitySwapSolver(n_restarts=n_restarts, sa_rounds=sa_rounds, seed=seed)
     result = solver.solve(Q, n, k_select)
 
-    selected_local = sorted(i for i, bit in enumerate(result.solution) if bit == 1)
+    final_solution = result.solution
+    final_energy = result.energy
+    certificate = None
+    if certify:
+        certificate = certify_cardinality_selection(Q, n, k_select, result.solution)
+        # The certification pass runs an EXHAUSTIVE (not sampled) polish --
+        # if it found a genuine improvement the sampled production path
+        # missed, use it as the real answer rather than discard it.
+        if certificate["improved"]:
+            final_solution = certificate["solution"]
+            final_energy = certificate["energy_after"]
+
+    selected_local = sorted(i for i, bit in enumerate(final_solution) if bit == 1)
     pairs = [(a, b) for idx, a in enumerate(selected_local) for b in selected_local[idx + 1:]]
     mean_sim = (
         sum(cosine_similarity(standardized[a], standardized[b]) for a, b in pairs) / len(pairs)
@@ -196,10 +219,11 @@ def select_budget_subset(
 
     return BudgetSelectionResult(
         selected_indices=selected,
-        energy=result.energy,
+        energy=final_energy,
         is_feasible=result.is_feasible,
         elapsed_ms=result.elapsed_ms,
         mean_pairwise_similarity=round(mean_sim, 6),
         n_considered=n_considered,
         n_after_prefilter=n,
+        certificate=certificate,
     )

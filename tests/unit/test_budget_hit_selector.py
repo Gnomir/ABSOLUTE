@@ -95,6 +95,44 @@ class TestSelectBudgetSubset:
         assert len(result.selected_indices) == 2
 
 
+class TestCertifyOptIn:
+    """2026-08-19: certify=True attaches a formal POT certificate
+    (core.cardinality_swap_solver.certify_cardinality_selection)."""
+
+    def test_default_off_no_certificate(self):
+        hits = [_hit(-6.0 - i * 0.3, 0.4 + i * 0.02) for i in range(10)]
+        result = select_budget_subset(hits, k_select=3, n_restarts=2, sa_rounds=50)
+        assert result.certificate is None
+
+    def test_certify_true_attaches_certificate(self):
+        hits = [_hit(-6.0 - i * 0.3, 0.4 + i * 0.02, mw=200.0 + i * 15, logp=1.0 + i * 0.3)
+                for i in range(15)]
+        result = select_budget_subset(
+            hits, k_select=4, n_restarts=3, sa_rounds=100, certify=True)
+        assert result.certificate is not None
+        assert result.certificate["convergence_class"] in (
+            "C2_LOCAL_OPTIMUM", "C1_FEASIBLE_FIXED", "C0_ACCUMULATION")
+        assert result.certificate["convergence_class"] != "C3_GLOBAL_OPTIMUM"
+        assert len(result.selected_indices) == 4
+        assert result.is_feasible is True
+
+    def test_certify_never_worsens_energy(self):
+        """The certified result's energy must be <= the uncertified one for
+        the same seed -- the exhaustive polish can only improve or match."""
+        hits = [_hit(-5.0 - i * 0.6, 0.3 + i * 0.03, mw=190.0 + i * 18, logp=0.7 + i * 0.35)
+                for i in range(18)]
+        uncertified = select_budget_subset(
+            hits, k_select=5, n_restarts=3, sa_rounds=80, seed=9, certify=False)
+        certified = select_budget_subset(
+            hits, k_select=5, n_restarts=3, sa_rounds=80, seed=9, certify=True)
+        assert certified.energy <= uncertified.energy + 1e-9
+
+    def test_certify_edge_case_k_zero(self):
+        hits = [_hit(-6.0, 0.5) for _ in range(4)]
+        result = select_budget_subset(hits, k_select=0, certify=True)
+        assert result.certificate is None  # short-circuits before the solver runs
+
+
 class TestPairwiseCosineMatrixVectorization:
     """2026-08-11: select_budget_subset's Q-matrix construction was a pure-Python
     O(n^2) double loop calling core.compound_similarity.cosine_similarity per

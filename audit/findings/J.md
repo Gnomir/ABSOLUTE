@@ -546,3 +546,24 @@ MaxCut/SetCover/SAT/GraphColoring, нуль підключень до pharma-д�
 а не лише емпіричний, сертифікат збіжності. Більший обсяг роботи
 (адаптація абстракцій "проектор"/"енергія" під відбір сполук), свідомо
 відкладено, не забуто.
+
+---
+
+### FINDING J-13 ✅ ЗАСТОСОВАНО 19.08.2026 — POT-фреймворк (справжній, не `mathematical_certainty.py`) підключено до `CardinalitySwapSolver`/`budget_hit_selector`, формальний сертифікат C2 замість лише емпіричних тестів
+
+**Контекст:** продовження J-12 — партнер: "POT-фреймворк для CardinalitySwapSolver — берись за нього". Перша спроба знайти "POT" помилково вказала на `core/mathematical_certainty.py` (8-Predicate QUBO-верифікатор, той самий "Projection Optimization Theory" автор, але ІНША API — жодного Π/ідемпотентності/Ляпунова). Справжній фреймворк (Π²=Π, `SolutionCertificate`, `HierarchyClimber`, точно той, що видно в `ляпунова.txt`) живе в `core/pot_axiomatic.py` + `core/pot_framework.py` — знайдено через `pot_verification_experiment.py`'s реальні імпорти, а не здогад.
+
+**Що зроблено:**
+- `core/pot_framework.py::build_cardinality_selection_pos(Q, n, k_select)` — новий доменний білдер, той самий патерн, що й `build_maxcut_pos`/`build_setcover_pos`/`build_graphcoloring_pos`. Π = greedy repair за діагональною вартістю (потрібен лише для повноти аксіоми A2 на всьому Ω — сам солвер туди ніколи не потрапляє, бо його пошук ніколи не покидає Ω_valid). L = вичерпний (без семплінгу, на відміну від продакшн `_greedy_polish`'s `_POLISH_OUT_SAMPLE_CAP=300`) best-improvement 2-swap.
+- `core/cardinality_swap_solver.py::certify_cardinality_selection()` — публічна точка входу: будує POS, запускає `.iterate()`, повертає сертифікат.
+- **Реальна знахідка під час перевірки, не з документації:** власна C3-евристика фреймворку (`_check_c3_conditions`, "grade B — experimental") занадто слабка для cardinality-домену — її тестові точки це переважно бітові фліпи, які для задачі "точно K обрано" майже завжди НЕДОПУСТИМІ (один флип ламає Σx=K), тож перевірка "жоден сусід не кращий" звіряється майже нізвідки. Живий тест підтвердив: фреймворк реально видав `C3_GLOBAL_OPTIMUM` на цій підставі. Це та сама категорія перебільшення, від якої я застерігав партнера цієї сесії (BBBV, "$5 чіп") — тому `certify_cardinality_selection()` явно обмежує клас до `C2_LOCAL_OPTIMUM`, ніколи не пропускає `C3` далі. Тест `test_never_claims_global_optimum` це фіксує.
+- Підключено опційним прапорцем `certify` у `core/budget_hit_selector.py::select_budget_subset()` і далі в `POST /pharma/screen/select-budget` (`api/routes/pharma.py`, `BudgetSelectRequest.certify`/`BudgetSelectResponse.certificate`). Якщо сертифікація знаходить реальне покращення (вичерпний пошук, який продакшн семплінг міг пропустити) — використовується покращений розв'язок, а не відкидається.
+
+**Живо перевірено (не лише unit-тести):**
+- Прямий Python-виклик на випадковому QUBO (n=30, k=5): солвер дав energy=-27.38, сертифікація підтвердила C2, `improved=False` (уже локальний оптимум). На свідомо поганому старті (перші k індексів, ігноруючи Q) — вичерпний polish покращив з -7.61 до -30.86.
+- `docker compose build api` + `up -d` — healthy.
+- Реальний автентифікований `POST /api/v1/pharma/screen/select-budget` (живий JWT+CSRF, 12 сполук, k_select=4, `certify:true`) → `"certificate":{"certified":true,"convergence_class":"C2_LOCAL_OPTIMUM",...}` — жодного разу не `C3_GLOBAL_OPTIMUM`, підтверджено на реальному продакшн-виклику, не лише в тестах.
+
+**Тести:** 310/310 живо зелено — `test_pot_framework.py` (+7 нових, `TestPOSystemCardinalitySelection`), `test_cardinality_swap_solver.py` (+5 нових, `TestCertifyCardinalitySelection`, включно з `test_never_claims_global_optimum`), `test_budget_hit_selector.py` (+4 нових, `TestCertifyOptIn`), `test_pharma.py` (+2 нових на API-рівні) + весь суміжний `pot_*`/`pemf_*` набір (154 тести) без регресій.
+
+**Урок:** навіть власний, добре спроєктований формальний фреймворк може мати слабку евристику десь усередині (C3-апгрейд тут) — підключення нового домену до існуючого коду вимагає тієї ж перевірки "чи це насправді доведено, чи лише виглядає доведеним", яку я застосовував до тверджень партнера цієї сесії. Чесність — симетрична вимога, не лише до чужих тверджень.

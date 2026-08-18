@@ -1379,6 +1379,17 @@ class BudgetSelectRequest(BaseModel):
                      "higher values push toward a more structurally diverse "
                      "selection at some desirability cost."
     )
+    certify: bool = Field(
+        False,
+        description="Opt-in (2026-08-19): run an additional formal "
+                     "verification pass (POT axiomatic framework, "
+                     "core/pot_framework.py::build_cardinality_selection_pos) "
+                     "that proves the returned selection has no improving "
+                     "2-swap in its full neighborhood (not just empirically "
+                     "observed) -- and exhaustively completes the search if "
+                     "the solver's own sampled polish missed an improvement. "
+                     "Extra O(k_select * (n-k_select)) cost; off by default."
+    )
 
 
 class BudgetSelectResponse(BaseModel):
@@ -1398,6 +1409,13 @@ class BudgetSelectResponse(BaseModel):
     # sizes) -- disclosed so callers can tell the two apart rather than
     # silently changing which hits were eligible for selection.
     n_scored_for_diversity: int
+    # 2026-08-19: set only when body.certify=True. certified=True means
+    # convergence_class is C2_LOCAL_OPTIMUM (proven, not just empirically
+    # observed, local optimum) -- never C3_GLOBAL_OPTIMUM, which the
+    # underlying framework's generic upgrade check is too weak to claim
+    # honestly for this domain (see core/cardinality_swap_solver.py::
+    # certify_cardinality_selection).
+    certificate: Optional[dict] = None
 
 
 @router.post("/pharma/screen/select-budget", response_model=BudgetSelectResponse)
@@ -1435,6 +1453,7 @@ async def select_budget(body: BudgetSelectRequest):
         None,
         lambda: _select_budget_subset(
             body.hits, k_select=body.k_select, diversity_weight=body.diversity_weight,
+            certify=body.certify,
         ),
     )
     selected_ids = [str(body.hits[i].get("id", i)) for i in result.selected_indices]
@@ -1447,6 +1466,7 @@ async def select_budget(body: BudgetSelectRequest):
         energy=result.energy,
         is_feasible=result.is_feasible,
         mean_pairwise_similarity=result.mean_pairwise_similarity,
+        certificate=result.certificate,
         elapsed_ms=result.elapsed_ms,
         n_scored_for_diversity=result.n_after_prefilter,
     )

@@ -14,7 +14,7 @@ import sys
 import math
 import random
 
-sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')
+sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -247,6 +247,82 @@ class TestPOSystemSAT:
         classification = pos.classify_system(Q, n_test_points=10)
         assert classification['projection_class_value'] >= int(
             OperatorProperty.WELL_DEFINED)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TEST: ProjectionOptimizationSystem — Cardinality Selection (2026-08-19)
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestPOSystemCardinalitySelection:
+    """Verify exact-K cardinality selection (core/cardinality_swap_solver.py's
+    problem family) as a ProjectionOptimizationSystem."""
+
+    def _build(self, n=20, k=4, seed=42):
+        from core.pot_framework import build_cardinality_selection_pos
+        rng = random.Random(seed)
+        Q = [[0.0] * n for _ in range(n)]
+        for i in range(n):
+            Q[i][i] = rng.uniform(-5, 5)
+        for i in range(n):
+            for j in range(i + 1, n):
+                v = rng.uniform(-1, 1)
+                Q[i][j] = v
+                Q[j][i] = v
+        pos = build_cardinality_selection_pos(Q, n, k)
+        return pos, Q, n, k
+
+    def test_projection_always_yields_exact_k(self):
+        pos, Q, n, k = self._build()
+        for trial_seed in range(5):
+            rng = random.Random(trial_seed)
+            x = [rng.randint(0, 1) for _ in range(n)]
+            x_proj, d, feasible = pos.projection.project(x)
+            assert sum(x_proj) == k
+            assert d == 0
+            assert feasible is True
+
+    def test_projection_idempotent_on_already_feasible(self):
+        pos, Q, n, k = self._build()
+        x = [1] * k + [0] * (n - k)
+        x_proj1, _, _ = pos.projection.project(x)
+        x_proj2, _, _ = pos.projection.project(x_proj1)
+        assert x_proj1 == x_proj2 == x  # already feasible -> no-op
+
+    def test_local_search_never_increases_energy(self):
+        pos, Q, n, k = self._build()
+        rng = random.Random(1)
+        for _ in range(10):
+            chosen = rng.sample(range(n), k)
+            x = [0] * n
+            for i in chosen:
+                x[i] = 1
+            F_before = pos.objective(x, None)
+            x_after = pos.local_search.search(x, None)
+            F_after = pos.objective(x_after, None)
+            assert F_after <= F_before + 1e-9
+            assert sum(x_after) == k  # cardinality preserved by every swap
+
+    def test_system_converges_from_feasible_start(self):
+        pos, Q, n, k = self._build()
+        x0 = [1] * k + [0] * (n - k)
+        result = pos.iterate(x0, None, max_iterations=20)
+        assert result['converged']
+        assert result['is_feasible']
+        assert sum(result['solution']) == k
+
+    def test_classify_as_at_least_monotone(self):
+        from core.pot_framework import OperatorProperty
+        pos, Q, n, k = self._build()
+        classification = pos.classify_system(None, n_test_points=10)
+        assert classification['projection_class_value'] >= int(
+            OperatorProperty.MONOTONE)
+
+    def test_classify_as_c2_local_optimum(self):
+        from core.pot_framework import ConvergenceClass
+        pos, Q, n, k = self._build()
+        classification = pos.classify_system(None, n_test_points=10)
+        assert classification['convergence_class_value'] >= int(
+            ConvergenceClass.C2_LOCAL_OPTIMUM)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

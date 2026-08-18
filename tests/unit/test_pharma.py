@@ -699,6 +699,34 @@ class TestBudgetSelection:
         assert len(calls) == 1, "select_budget must delegate its CPU-bound work through run_in_executor exactly once"
         assert calls[0] is None  # default ThreadPoolExecutor
 
+    def test_certify_default_off_no_certificate(self, client):
+        hits = [self._hit(f"h{i}", -6.0 - i * 0.4, 0.4 + i * 0.03,
+                          mw=200.0 + i * 20, logp=1.0 + i * 0.3) for i in range(10)]
+        r = client.post("/api/v1/pharma/screen/select-budget", json={
+            "hits": hits, "k_select": 4,
+        })
+        assert r.status_code == 200
+        assert r.json()["certificate"] is None
+
+    def test_certify_true_attaches_pot_certificate(self, client):
+        """2026-08-19: opt-in formal certification (POT axiomatic framework)."""
+        hits = [self._hit(f"h{i}", -6.0 - i * 0.4, 0.4 + i * 0.03,
+                          mw=200.0 + i * 20, logp=1.0 + i * 0.3) for i in range(12)]
+        r = client.post("/api/v1/pharma/screen/select-budget", json={
+            "hits": hits, "k_select": 4, "certify": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        cert = body["certificate"]
+        assert cert is not None
+        assert cert["convergence_class"] in (
+            "C2_LOCAL_OPTIMUM", "C1_FEASIBLE_FIXED", "C0_ACCUMULATION")
+        # Never overclaim global optimality -- see core/cardinality_swap_solver.py::
+        # certify_cardinality_selection's C3-capping.
+        assert cert["convergence_class"] != "C3_GLOBAL_OPTIMUM"
+        assert len(body["selected_ids"]) == 4
+        assert body["is_feasible"] is True
+
 
 class TestToxicityPredict:
     """POST /pharma/toxicity-predict (core/aqua_toxicity_predictor.py, 2026-08-01
@@ -745,6 +773,41 @@ class TestToxicityPredict:
         monkeypatch.setattr("api.routes.pharma._get_toxicity_predictor", _raise)
         r = client.post("/api/v1/pharma/toxicity-predict", json={"smiles": "CCO"})
         assert r.status_code == 503
+
+    def test_explain_false_default_omits_token_importance(self, client):
+        """2026-08-15: explain defaults False -- must not change the
+        existing response shape for callers that don't ask for it."""
+        from core.aqua_toxicity_predictor import CHECKPOINT_PATH
+        if not CHECKPOINT_PATH.exists():
+            pytest.skip("no trained checkpoint present")
+        r = client.post("/api/v1/pharma/toxicity-predict", json={
+            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["token_importance"] is None
+        assert body["explanation_note"] is None
+
+    def test_explain_true_returns_real_token_importance(self, client):
+        """2026-08-15: closes the documented XAI gap (docs/AQOE) — real
+        per-token attention weight from the model's own last attention
+        layer, not a fabricated overlay."""
+        from core.aqua_toxicity_predictor import CHECKPOINT_PATH
+        if not CHECKPOINT_PATH.exists():
+            pytest.skip("no trained checkpoint present")
+        r = client.post("/api/v1/pharma/toxicity-predict", json={
+            "smiles": "CCO", "explain": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert len(body["predictions"]) == 12
+        assert body["token_importance"] is not None
+        assert [t["token"] for t in body["token_importance"]] == ["C", "C", "O"]
+        for t in body["token_importance"]:
+            assert 0.0 <= t["attention_weight"] <= 1.0
+            assert 0.0 <= t["relative_importance"] <= 1.0
+        assert "not a formal causal attribution" in body["explanation_note"]
+        assert "GroverMultiHeadAttention" in body["explanation_method"]
 
 
 class TestScreenSmiles:
@@ -794,6 +857,33 @@ class TestScreenSmiles:
         ea = r.json()["entanglement_analysis"]
         assert ea["domain"] == "deterministic"
         assert "Grover archetype" in ea["source"]
+
+    def test_screen_smiles_filters_lipinski_violators_by_default(self, client):
+        """2026-08-15 regression guard: apply_lipinski_filter has existed on
+        ScreenSmilesRequest since it was written ("Pre-filter by Lipinski
+        Ro5", default True) but was never read -- every compound was always
+        sent into virtual_screening() regardless. A 45-carbon chain (MW~540
+        Da from heavy atoms alone) violates the MW<=500 rule."""
+        r = client.post("/api/v1/pharma/screen-smiles", json={
+            "compounds": ["C" * 45],
+            "target_protein": "COX-2",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compounds_screened"] == 0
+        assert body["lipinski_prefiltered_count"] == 1
+        assert body["hits"] == []
+
+    def test_screen_smiles_apply_lipinski_filter_false_keeps_violators(self, client):
+        r = client.post("/api/v1/pharma/screen-smiles", json={
+            "compounds": ["C" * 45],
+            "target_protein": "COX-2",
+            "apply_lipinski_filter": False,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compounds_screened"] == 1
+        assert body["lipinski_prefiltered_count"] == 0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
