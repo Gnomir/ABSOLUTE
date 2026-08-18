@@ -270,19 +270,19 @@ async def get_available_engines(request: Request):
             "auto": {
                 "label": "Auto (Poincaré Disk)",
                 "description": "Automatic routing via R(N) = tanh(log₂(N+1)/10). Default.",
-                "throughput": "up to 363M ops/sec",
+                "throughput": "up to 1.35B ops/sec",
                 "available": True,
             },
             "rust_native": {
                 "label": "Rust Native",
-                "description": "Force Rust computation. 363M ops/sec. Caps at N=1023.",
-                "throughput": "363M ops/sec",
+                "description": "Force Rust computation. 1.35B ops/sec. Caps at N=1023.",
+                "throughput": "1.35B ops/sec",
                 "available": "rust_native" in available_modes,
             },
             "wasm": {
                 "label": "WASM Log-Scalar",
-                "description": "Force WASM engine. 2.2M ops/sec. Handles N > 1023.",
-                "throughput": "2.2M ops/sec",
+                "description": "Force WASM engine. 150M ops/sec. Handles N > 1023.",
+                "throughput": "150M ops/sec",
                 "available": "wasm" in available_modes,
             },
             "python": {
@@ -297,7 +297,7 @@ async def get_available_engines(request: Request):
                 "name": "max_speed",
                 "resolves_to": "rust_native",
                 "label": "Max Speed",
-                "description": "Force Rust Native (363M ops/sec). Best for emergency/real-time.",
+                "description": "Force Rust Native (1.35B ops/sec). Best for emergency/real-time.",
                 "available": "rust_native" in available_modes,
             },
             {

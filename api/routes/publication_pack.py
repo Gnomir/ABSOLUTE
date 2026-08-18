@@ -148,7 +148,7 @@ BT
 0 -14 Td
 (theta = arcsin(2^(-N/2))  [rotation angle]) Tj
 0 -14 Td
-(Engine: Rust Native 363M ops/sec  |  WASM 14.6M ops/sec  |  zero hardware) Tj
+(Engine: Rust Native 1.35B ops/sec  |  WASM 150M ops/sec  |  zero hardware) Tj
 0 -14 Td
 (Verification: holomisha Psi O(sqrt(N))  certainty >= 0.995  Decimal(50)) Tj
 

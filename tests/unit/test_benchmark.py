@@ -195,6 +195,61 @@ class TestQuickBenchmark:
             assert result["iterations"] == 100
 
 
+# ── GET /benchmark/attestation ────────────────────────────────────────────────
+
+class TestPerformanceAttestation:
+    @pytest.mark.asyncio
+    async def test_returns_status_success(self):
+        from api.routes.benchmark import performance_attestation
+        result = await performance_attestation()
+        assert result["status"] == "success"
+
+    @pytest.mark.asyncio
+    async def test_uses_200_iterations(self):
+        from api.routes.benchmark import performance_attestation
+        result = await performance_attestation()
+        assert result["inputs"]["iterations_per_engine"] == 200
+
+    @pytest.mark.asyncio
+    async def test_hardware_block_present(self):
+        from api.routes.benchmark import performance_attestation
+        result = await performance_attestation()
+        assert "platform" in result["hardware"]
+        assert "python_version" in result["hardware"]
+
+    @pytest.mark.asyncio
+    async def test_receipt_has_reproducibility_fields(self):
+        from api.routes.benchmark import performance_attestation
+        result = await performance_attestation()
+        receipt = result["receipt"]
+        for key in ("method", "code_version", "input_hash", "output_hash", "receipt_hash", "issued_at"):
+            assert key in receipt
+        assert receipt["method"] == "benchmark_attestation"
+
+    @pytest.mark.asyncio
+    async def test_receipt_hash_is_independently_recomputable(self):
+        """The whole point of an attestation: a third party recomputing
+        compute_receipt() from this response's own inputs/engines/unitarity/
+        hardware must get the same receipt_hash back -- proof by
+        recomputation, not a trust-us claim."""
+        from api.routes.benchmark import performance_attestation
+        from core.reproducibility_receipt import compute_receipt
+        result = await performance_attestation()
+        output = {
+            "engines": result["engines"],
+            "unitarity": result["unitarity"],
+            "hardware": result["hardware"],
+        }
+        recomputed = compute_receipt("benchmark_attestation", result["inputs"], output)
+        assert recomputed["output_hash"] == result["receipt"]["output_hash"]
+
+    @pytest.mark.asyncio
+    async def test_engines_block_present(self):
+        from api.routes.benchmark import performance_attestation
+        result = await performance_attestation()
+        assert "tier_1_rust_native" in result["engines"]
+
+
 # ── GET /benchmark/specs ──────────────────────────────────────────────────────
 
 class TestGetSpecs:

@@ -11,6 +11,7 @@ Author: Inventor Mironov Mykhailo Viktorovych
 
 import time
 import uuid
+import platform
 import logging
 from typing import Dict, List, Optional
 
@@ -20,6 +21,7 @@ from sqlalchemy import select, desc
 
 from api.db.database import AsyncSessionLocal
 from api.db.models import BenchmarkRun
+from core.reproducibility_receipt import compute_receipt
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -353,6 +355,59 @@ async def quick_benchmark():
         "unitarity": unitarity,
         "total_elapsed_ms": round(total_elapsed * 1000, 2),
         "timestamp": time.time(),
+    }
+
+
+@router.get("/benchmark/attestation")
+async def performance_attestation():
+    """
+    Independently reproducible, hash-signed performance attestation.
+
+    Re-runs the live three-engine benchmark on demand (200 iterations/engine,
+    same parameters as the manual sessions this endpoint replaces) and wraps
+    the result in a core.reproducibility_receipt.compute_receipt() so a
+    client or investor can verify `receipt_hash` was derived from exactly
+    the `inputs`/`engines`/`unitarity`/`hardware` values in this same
+    response, not a static screenshot. Recomputing this endpoint on the same
+    hardware and comparing `code_version` + engine figures is the intended
+    verification path -- see core/reproducibility_receipt.py.
+    """
+    t0 = time.perf_counter()
+    iterations = 200
+
+    engine_results = _run_all_engines(iterations)
+    unitarity = _unitarity_check()
+    total_elapsed = time.perf_counter() - t0
+
+    hardware = {
+        "platform": platform.platform(),
+        "processor": platform.processor() or "unknown",
+        "python_version": platform.python_version(),
+    }
+    inputs = {
+        "iterations_per_engine": iterations,
+        "batch_size": 10_000,
+        "qubits": 1000,
+    }
+    output = {"engines": engine_results, "unitarity": unitarity, "hardware": hardware}
+    receipt = compute_receipt("benchmark_attestation", inputs, output)
+
+    run_id = await _persist_benchmark(
+        "attestation", engine_results, unitarity, total_elapsed,
+        triggered_by="attestation_api",
+    )
+
+    logger.info(f"Performance attestation: {total_elapsed:.2f}s, receipt={receipt['receipt_hash'][:12]}...")
+
+    return {
+        "status": "success",
+        "run_id": run_id,
+        "inputs": inputs,
+        "hardware": hardware,
+        "engines": engine_results,
+        "unitarity": unitarity,
+        "receipt": receipt,
+        "benchmark_elapsed_s": round(total_elapsed, 3),
     }
 
 
