@@ -46,7 +46,7 @@ Overall: 17% → 28%
 - ✅ **Production-ready** CORS and security headers
 - ✅ **No fixes required** - All security measures properly implemented
 
-**Report:** [SECURITY_AUDIT_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/SECURITY_AUDIT_REPORT.md)
+**Report:** [SECURITY_AUDIT_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/SECURITY_AUDIT_REPORT.md)
 
 ---
 
@@ -80,7 +80,7 @@ Overall: 17% → 28%
 - ✅ **No memory leaks** - Stable over time
 - ✅ **Production-ready** performance
 
-**Report:** [PERFORMANCE_TEST_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/PERFORMANCE_TEST_REPORT.md)
+**Report:** [PERFORMANCE_TEST_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/PERFORMANCE_TEST_REPORT.md)
 
 ---
 

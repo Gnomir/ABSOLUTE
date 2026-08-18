@@ -519,7 +519,7 @@ class ProjectionOptimizationSystem:
 
 ```python
 import sys
-sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')
+sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')
 
 from core.pot_framework import build_maxcut_pos
 from core.pemf_framework import generate_random_graph, build_maxcut_qubo
@@ -1447,7 +1447,7 @@ All fixes verified by 156 passing tests (118 POT + 38 PEMF).
 
 | ID | Issue | Resolution | Module |
 |----|-------|------------|--------|
-| L1 | Hardcoded `sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')` | Removed from all 4 POT modules | all |
+| L1 | Hardcoded `sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')` | Removed from all 4 POT modules | all |
 | L2 | String-typed certificate fields | Documented as design choice (backward compatibility) | — |
 | L3 | No non-binary state space tests | stability_margin now handles non-binary; tests remain binary (valid subset) | pot_axiomatic.py |
 | L4 | Safe mode identity fallback | Documented as conservative design choice | pot_adaptive.py |

@@ -3,7 +3,7 @@
 **Головний Архітектор:** Mironov Mykhailo Viktorovych  
 **Дата:** 2026-05-22  
 **Статус:** ✅ ЗАВЕРШЕНО  
-**Файл:** [api/routes/coalition.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/coalition.py)
+**Файл:** [api/routes/coalition.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/coalition.py)
 
 ---
 

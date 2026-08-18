@@ -6,7 +6,7 @@ Production-grade circuit breaker pattern implementation for HoloMisha HTTP calls
 
 **Implementation Date:** May 7, 2026  
 **Status:** ✅ Production Ready (25/27 tests passing, 93% coverage)  
-**Location:** [`api/utils/holomisha_client.py`](file:///e:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py)
+**Location:** [`api/utils/holomisha_client.py`](file:///d:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py)
 
 ---
 
@@ -129,7 +129,7 @@ This ensures **zero downtime** — the system degrades gracefully rather than fa
 
 ### 3. Monitoring & Status Endpoint
 
-The circuit breaker status is exposed via [`get_transport_status()`](file:///e:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py#L587):
+The circuit breaker status is exposed via [`get_transport_status()`](file:///d:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py#L587):
 
 ```python
 {
@@ -354,7 +354,7 @@ new_cb = HoloMishaCircuitBreaker(
 
 ## Comparison with Existing Circuit Breaker
 
-The system already has [`EngineCircuitBreaker`](file:///e:/A.B.S.O.L.U.T.E/api/routes/_engine_shared.py#L220) for quantum engine protection. Here's how they differ:
+The system already has [`EngineCircuitBreaker`](file:///d:/A.B.S.O.L.U.T.E/api/routes/_engine_shared.py#L220) for quantum engine protection. Here's how they differ:
 
 | Feature | EngineCircuitBreaker | HoloMishaCircuitBreaker |
 |---------|---------------------|------------------------|
@@ -392,7 +392,7 @@ The system already has [`EngineCircuitBreaker`](file:///e:/A.B.S.O.L.U.T.E/api/r
 
 ## References
 
-- [HoloMisha Error Handling Documentation](file:///e:/A.B.S.O.L.U.T.E/holomisha/server/docs/errors/logging.md)
+- [HoloMisha Error Handling Documentation](file:///d:/A.B.S.O.L.U.T.E/holomisha/server/docs/errors/logging.md)
 - [Martin Fowler - Circuit Breaker Pattern](https://martinfowler.com/bliki/CircuitBreaker.html)
 - [Netflix Hystrix Documentation](https://github.com/Netflix/Hystrix/wiki)
 - [AWS Well-Architected Framework - Resilience](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/)

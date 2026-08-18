@@ -178,7 +178,7 @@ Tractability class: B (operator costs balanced)
 | ID | Серйозність | Модуль | Проблема | Виправлення |
 |----|-------------|--------|----------|-------------|
 | F1 | HIGH | `feasibility_projection.py:451` | Параметр `sensitivity` ігнорувався — завжди використовувався `PEMF_ALPHA` | Тепер `sensitivity` передається у `_canonical_amplitude()`. Дефолт = `PEMF_ALPHA` (зворотна сумісність) |
-| F2 | HIGH | 4 PEMF модулі | Хардкодований шлях `r'e:\A.B.S.O.L.U.T.E'` — система непереносима | Замінено на `os.path.dirname(os.path.dirname(os.path.abspath(__file__)))` |
+| F2 | HIGH | 4 PEMF модулі | Хардкодований шлях `r'd:\A.B.S.O.L.U.T.E'` — система непереносима | Замінено на `os.path.dirname(os.path.dirname(os.path.abspath(__file__)))` |
 | F3 | MEDIUM | `test_engine_comprehensive.py` | Тести очікували 5 помилок для спрацювання breaker, але `max_failures=50` | Додано `max_failures=5` у конструктор |
 | F4 | MEDIUM | `pot_axiomatic.py:1063` | `ZeroDivisionError` при `n_test_points=0` | Додано `max(len(...), 1)` |
 

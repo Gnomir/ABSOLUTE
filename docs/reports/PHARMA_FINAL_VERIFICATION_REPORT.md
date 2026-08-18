@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-The pharmaceutical module has been **fully updated** to expose 100% of backend API capabilities in the web interface. All gaps identified in the [PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md](file:///e:/A.B.S.O.L.U.T.E/PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md) have been resolved through systematic frontend updates and comprehensive documentation creation.
+The pharmaceutical module has been **fully updated** to expose 100% of backend API capabilities in the web interface. All gaps identified in the [PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md](file:///d:/A.B.S.O.L.U.T.E/PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md) have been resolved through systematic frontend updates and comprehensive documentation creation.
 
 **Key Achievements**:
 - ✅ **14-column screening results table** with all backend metrics
@@ -159,7 +159,7 @@ These warnings are **not introduced by current work** and existed before these c
 
 ### Technical Documentation
 
-**File**: [docs/PHARMA_TECHNICAL_DOCUMENTATION.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)  
+**File**: [docs/PHARMA_TECHNICAL_DOCUMENTATION.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)  
 **Size**: 853 lines  
 **Coverage**: ✅ **COMPREHENSIVE**
 
@@ -192,7 +192,7 @@ These warnings are **not introduced by current work** and existed before these c
 
 ### User Guide
 
-**File**: [docs/PHARMA_USER_GUIDE.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHARMA_USER_GUIDE.md)  
+**File**: [docs/PHARMA_USER_GUIDE.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHARMA_USER_GUIDE.md)  
 **Size**: 634 lines  
 **Coverage**: ✅ **COMPREHENSIVE**
 

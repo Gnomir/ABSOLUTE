@@ -280,8 +280,8 @@ P = 0.00000000023283064365386962891256088724176809444355
 
 ## ФАЙЛИ ВЕРИФІКАЦІЇ
 
-1. [verify_commission_task_n1M.py](file:///e:/A.B.S.O.L.U.T.E/verify_commission_task_n1M.py) - Емпіричний тест всіх 5 завдань (530 рядків)
-2. [verify_three_engines_full_range.py](file:///e:/A.B.S.O.L.U.T.E/verify_three_engines_full_range.py) - Повний тест 3 двигунів (385 рядків)
+1. [verify_commission_task_n1M.py](file:///d:/A.B.S.O.L.U.T.E/verify_commission_task_n1M.py) - Емпіричний тест всіх 5 завдань (530 рядків)
+2. [verify_three_engines_full_range.py](file:///d:/A.B.S.O.L.U.T.E/verify_three_engines_full_range.py) - Повний тест 3 двигунів (385 рядків)
 
 ---
 

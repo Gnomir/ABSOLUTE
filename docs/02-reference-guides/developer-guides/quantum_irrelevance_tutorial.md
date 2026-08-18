@@ -28,7 +28,7 @@ The SDK implements the mathematical contract:
 ```bash
 pip install quantum-irrelevance
 # Or from source
-cd e:/A.B.S.O.L.U.T.E && pip install -e .
+cd d:/A.B.S.O.L.U.T.E && pip install -e .
 ```
 
 ### Basic Usage

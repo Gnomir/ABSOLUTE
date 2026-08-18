@@ -300,7 +300,7 @@ print([e.name for e in m.exports if 'poincare' in e.name or 'hyperbolic' in e.na
 ### Benchmark Script
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 TEST_MODE=true PYTHONIOENCODING=utf-8 python scripts/benchmark_phase10.py
 ```
 

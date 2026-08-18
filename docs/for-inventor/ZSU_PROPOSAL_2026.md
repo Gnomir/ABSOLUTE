@@ -180,7 +180,7 @@ Total:        ≤17 мс (verified: 12.65 мс @ n_qubits=64)
 
 ```bash
 # Команда для запуску всіх 474 military тестів:
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest military/tests/ -v --tb=short
 
 # Очікуваний результат:

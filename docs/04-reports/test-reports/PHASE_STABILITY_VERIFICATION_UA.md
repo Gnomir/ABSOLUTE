@@ -258,7 +258,7 @@ P = cos²(0) = 1.0 (границя Mantissa Horizon)
 
 Повний скрипт верифікації доступний за адресою:
 ```
-e:\A.B.S.O.L.U.T.E\verify_phase_stability_n1M.py
+d:\A.B.S.O.L.U.T.E\verify_phase_stability_n1M.py
 ```
 
 Запустити з:

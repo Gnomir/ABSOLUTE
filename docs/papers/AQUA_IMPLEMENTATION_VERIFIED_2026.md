@@ -3,7 +3,7 @@
 **Автор:** Міронов Михайло Вікторович  
 **Верифіковано:** Незалежний технічний аудит коду, 09.06.2026  
 **Статус:** VERIFIED — всі 4 компоненти AQINN реалізовані та перевірені  
-**Репозиторій:** `E:\A.B.S.O.L.U.T.E\core\`
+**Репозиторій:** `D:\A.B.S.O.L.U.T.E\core\`
 
 ---
 
@@ -15,7 +15,7 @@ AQUA (Analytical Quantum-Unified Attention) — механізм уваги, щ�
 
 ## 1. КОМПОНЕНТ 1: FusedAQUAv3 — Ядро Уваги
 
-**Файл:** `E:\A.B.S.O.L.U.T.E\core\aqua_triton_kernel.py` (13KB, 371 рядок)
+**Файл:** `D:\A.B.S.O.L.U.T.E\core\aqua_triton_kernel.py` (13KB, 371 рядок)
 
 ### 1.1 Формула (Dissertation §3 vs Code)
 
@@ -96,7 +96,7 @@ P_scaled = P * local_scale  # (B, Sq, Sk) — broadcast, без редукції
 
 ## 2. КОМПОНЕНТ 2: QALFLossLayer — Функція Втрат Псевдосфери
 
-**Файл:** `E:\A.B.S.O.L.U.T.E\core\qalf_loss.py` (15KB, 370 рядків)
+**Файл:** `D:\A.B.S.O.L.U.T.E\core\qalf_loss.py` (15KB, 370 рядків)
 
 ### 2.1 Формула (Dissertation §4 vs Code)
 
@@ -168,7 +168,7 @@ if self.topological_lambda > 0.0:
 
 ## 3. КОМПОНЕНТ 3: NAnnealingModule — Неперервна Розмірна Деформація
 
-**Файл:** `E:\A.B.S.O.L.U.T.E\core\n_annealing.py` (19KB, 500+ рядків)
+**Файл:** `D:\A.B.S.O.L.U.T.E\core\n_annealing.py` (19KB, 500+ рядків)
 
 ### 3.1 Неперервна Релаксація (Categorical Error Fix)
 
@@ -228,7 +228,7 @@ topological_lambda: float = 0.01   # → N* = 1/(2×0.01) = 50
 
 ## 4. КОМПОНЕНТ 4: AbsoluteOptimizer — Кривизно-усвідомлений Спуск
 
-**Файл:** `E:\A.B.S.O.L.U.T.E\core\absolute_optimizer.py` (14KB)
+**Файл:** `D:\A.B.S.O.L.U.T.E\core\absolute_optimizer.py` (14KB)
 
 ### 4.1 Режим AdamW-QALF (Алгебраїчне Скасування)
 
@@ -261,7 +261,7 @@ def _compute_curvature(eps):
 
 ## 5. НАВЧАЛЬНИЙ ЦИКЛ (AQUATrainingHarness)
 
-**Файл:** `E:\A.B.S.O.L.U.T.E\core\aqua_lm_harness.py` (12KB)
+**Файл:** `D:\A.B.S.O.L.U.T.E\core\aqua_lm_harness.py` (12KB)
 
 ### 5.1 Архітектура
 

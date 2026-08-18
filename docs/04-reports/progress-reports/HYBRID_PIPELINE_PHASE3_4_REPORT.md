@@ -28,7 +28,7 @@
 
 ### **Tests Created:**
 
-**File:** [test_hybrid_pipeline_redis_cache.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_redis_cache.py)
+**File:** [test_hybrid_pipeline_redis_cache.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_redis_cache.py)
 
 #### **Test Suite 1: Redis Cache Initialization (3 tests)**
 ```python
@@ -93,7 +93,7 @@
 
 ### **Tests Created:**
 
-**File:** [test_hybrid_pipeline_knowledge_base.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_knowledge_base.py)
+**File:** [test_hybrid_pipeline_knowledge_base.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_knowledge_base.py)
 
 #### **Test Suite 1: Configuration Embedding (3 tests)**
 ```python
@@ -427,20 +427,20 @@ python -m pytest tests/test_hybrid_pipeline*.py --cov=api/routes/hybrid_pipeline
 ## 📞 RESOURCES
 
 ### **Test Files:**
-- [test_hybrid_pipeline_unit.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_unit.py) — Mathematical correctness
-- [test_hybrid_pipeline_integration.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_integration.py) — API + Auth + DB
-- [test_hybrid_pipeline_redis_cache.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_redis_cache.py) — **Phase 3** ✅
-- [test_hybrid_pipeline_knowledge_base.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_knowledge_base.py) — **Phase 4** ✅
+- [test_hybrid_pipeline_unit.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_unit.py) — Mathematical correctness
+- [test_hybrid_pipeline_integration.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_integration.py) — API + Auth + DB
+- [test_hybrid_pipeline_redis_cache.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_redis_cache.py) — **Phase 3** ✅
+- [test_hybrid_pipeline_knowledge_base.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_knowledge_base.py) — **Phase 4** ✅
 
 ### **Implementation Files:**
-- [api/routes/hybrid_pipeline.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/hybrid_pipeline.py) — API routes with Redis cache
-- [api/db/redis_cache.py](file:///e:/A.B.S.O.L.U.T.E/api/db/redis_cache.py) — Redis cache implementation
-- [api/db/models.py](file:///e:/A.B.S.O.L.U.T.E/api/db/models.py#L1229-L1306) — Database models
+- [api/routes/hybrid_pipeline.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/hybrid_pipeline.py) — API routes with Redis cache
+- [api/db/redis_cache.py](file:///d:/A.B.S.O.L.U.T.E/api/db/redis_cache.py) — Redis cache implementation
+- [api/db/models.py](file:///d:/A.B.S.O.L.U.T.E/api/db/models.py#L1229-L1306) — Database models
 
 ### **Documentation:**
-- [HYBRID_PIPELINE_PRODUCTION_ROADMAP.md](file:///e:/A.B.S.O.L.U.T.E/docs/HYBRID_PIPELINE_PRODUCTION_ROADMAP.md) — Master roadmap
-- [HYBRID_PIPELINE_TEST_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/docs/HYBRID_PIPELINE_TEST_REPORT.md) — Test coverage report
-- [HYBRID_PIPELINE_PHASE1_2_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/docs/HYBRID_PIPELINE_PHASE1_2_REPORT.md) — Phase 1-2 report
+- [HYBRID_PIPELINE_PRODUCTION_ROADMAP.md](file:///d:/A.B.S.O.L.U.T.E/docs/HYBRID_PIPELINE_PRODUCTION_ROADMAP.md) — Master roadmap
+- [HYBRID_PIPELINE_TEST_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/docs/HYBRID_PIPELINE_TEST_REPORT.md) — Test coverage report
+- [HYBRID_PIPELINE_PHASE1_2_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/docs/HYBRID_PIPELINE_PHASE1_2_REPORT.md) — Phase 1-2 report
 
 ---
 

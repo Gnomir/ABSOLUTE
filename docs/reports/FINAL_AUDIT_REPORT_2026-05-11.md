@@ -50,8 +50,8 @@
 **Status in Register:** 🟥 → ✅ **ПІДТВЕРДЖЕНО**
 
 **Files:**
-- [ISSUE18_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md)
-- [tests/test_issue18_puf_binding.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_issue18_puf_binding.py)
+- [ISSUE18_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md)
+- [tests/test_issue18_puf_binding.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_issue18_puf_binding.py)
 
 ---
 
@@ -100,8 +100,8 @@ Since ALL 4 invariants VERIFIED:
 **Status in Register:** ❓ → ✅ **ПІДТВЕРДЖЕНО**
 
 **Files:**
-- [BLOCK_E_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md)
-- [tests/test_block_e_engine_parity.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py)
+- [BLOCK_E_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md)
+- [tests/test_block_e_engine_parity.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py)
 
 ---
 
@@ -134,7 +134,7 @@ Since ALL 4 invariants VERIFIED:
 **Status in Register:** ❓ → ✅ **ПІДТВЕРДЖЕНО** (16/17)
 
 **Files:**
-- [tests/test_block_b_patent_claims.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_b_patent_claims.py)
+- [tests/test_block_b_patent_claims.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_b_patent_claims.py)
 
 ---
 
@@ -173,7 +173,7 @@ Since ALL 4 invariants VERIFIED:
 **Status in Register:** ❓ → ✅ **ПІДТВЕРДЖЕНО** (4/5)
 
 **Files:**
-- [tests/test_block_c_metrics.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_c_metrics.py)
+- [tests/test_block_c_metrics.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_c_metrics.py)
 
 ---
 

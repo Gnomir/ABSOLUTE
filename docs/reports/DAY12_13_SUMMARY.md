@@ -11,10 +11,10 @@
 ### 1. Local CI/CD Pipeline ✅ COMPLETE
 
 **Створено файлів:**
-- [ci_pipeline.py](file:///e:/A.B.S.O.L.U.T.E/ci_pipeline.py) - 395 lines
-- [scripts/pre-commit.ps1](file:///e:/A.B.S.O.L.U.T.E/scripts/pre-commit.ps1) - 57 lines
-- [.git/hooks/pre-commit.sh](file:///e:/A.B.S.O.L.U.T.E/.git/hooks/pre-commit.sh) - 47 lines
-- [CI_CD_GUIDE.md](file:///e:/A.B.S.O.L.U.T.E/CI_CD_GUIDE.md) - 392 lines
+- [ci_pipeline.py](file:///d:/A.B.S.O.L.U.T.E/ci_pipeline.py) - 395 lines
+- [scripts/pre-commit.ps1](file:///d:/A.B.S.O.L.U.T.E/scripts/pre-commit.ps1) - 57 lines
+- [.git/hooks/pre-commit.sh](file:///d:/A.B.S.O.L.U.T.E/.git/hooks/pre-commit.sh) - 47 lines
+- [CI_CD_GUIDE.md](file:///d:/A.B.S.O.L.U.T.E/CI_CD_GUIDE.md) - 392 lines
 
 **Всього:** 891 lines of CI/CD infrastructure
 

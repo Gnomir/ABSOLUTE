@@ -41,7 +41,7 @@
 - ✅ Cloning attack BLOCKED
 - ✅ Patent Claim 6 SUPPORTED by code
 
-**Report:** [ISSUE18_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md)
+**Report:** [ISSUE18_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md)
 
 ---
 
@@ -60,7 +60,7 @@
 
 **Impact:** ✅ **ALL 34 DOMAIN CRITERIA ARE VALID**
 
-**Report:** [BLOCK_E_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md)
+**Report:** [BLOCK_E_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md)
 
 ---
 
@@ -76,7 +76,7 @@
 - ✅ Claims 7-14: Cluster, hopping, IFF, DMS, manufacturing, etc.
 - ⚠️ Claim 15: SDK v1.1 encoding issue (minor, rerun needed)
 
-**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
+**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
 
 ---
 
@@ -93,7 +93,7 @@
 - ✅ < 200 мВт: Mark as (оцінка) — hardware measurement
 - ✅ 18 нс response: Mark as (оцінка) — hardware measurement
 
-**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
+**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
 
 ---
 
@@ -119,7 +119,7 @@
 - ✅ chips_registry: hmac_verified field exists (5 references)
 - ✅ Secure Boot RDP: Code exists (requires hardware for full test)
 
-**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
+**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
 
 ---
 
@@ -136,7 +136,7 @@
 - ✅ JudgeAdapter judge() method exists with weights sum=1.0
 - ✅ Health 99-100% is ESTIMATE (no /health endpoint found)
 
-**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
+**Report:** Included in [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md)
 
 ---
 
@@ -310,12 +310,12 @@ python -m pytest --collect-only 2>&1 | grep "collected"
 
 Full audit documentation available in:
 
-1. [ISSUE18_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md) — 235 lines
-2. [BLOCK_E_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md) — 407 lines
-3. [COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md) — 326 lines
-4. [FINAL_AUDIT_REPORT_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_AUDIT_REPORT_2026-05-11.md) — 396 lines
-5. [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md) — 393 lines
-6. [EXPERT_FINDINGS_CONSOLIDATED_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/EXPERT_FINDINGS_CONSOLIDATED_REPORT.md) — 486 lines
+1. [ISSUE18_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md) — 235 lines
+2. [BLOCK_E_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md) — 407 lines
+3. [COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md) — 326 lines
+4. [FINAL_AUDIT_REPORT_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_AUDIT_REPORT_2026-05-11.md) — 396 lines
+5. [FINAL_AUDIT_COMPLETE_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_AUDIT_COMPLETE_2026-05-11.md) — 393 lines
+6. [EXPERT_FINDINGS_CONSOLIDATED_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/EXPERT_FINDINGS_CONSOLIDATED_REPORT.md) — 486 lines
 
 **Total documentation:** 2,243 lines
 

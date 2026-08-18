@@ -218,10 +218,10 @@ output_data = {
 **Solution:** Updated 1,099-line comprehensive user guide with v2.1.0 features.
 
 **Documentation Updated:**
-- [CLI_USER_GUIDE.md](file:///e:/A.B.S.O.L.U.T.E/CLI_USER_GUIDE.md) - Full user guide (v2.1.0)
-- [CLI_AUDIT_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/CLI_AUDIT_REPORT.md) - Audit findings
-- [CLI_ENHANCEMENT_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/CLI_ENHANCEMENT_REPORT.md) - This report
-- [CLI_CODE_REVIEW_EDGE_CASES.md](file:///e:/A.B.S.O.L.U.T.E/docs/CLI_CODE_REVIEW_EDGE_CASES.md) - 652-line code review
+- [CLI_USER_GUIDE.md](file:///d:/A.B.S.O.L.U.T.E/CLI_USER_GUIDE.md) - Full user guide (v2.1.0)
+- [CLI_AUDIT_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/CLI_AUDIT_REPORT.md) - Audit findings
+- [CLI_ENHANCEMENT_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/CLI_ENHANCEMENT_REPORT.md) - This report
+- [CLI_CODE_REVIEW_EDGE_CASES.md](file:///d:/A.B.S.O.L.U.T.E/docs/CLI_CODE_REVIEW_EDGE_CASES.md) - 652-line code review
 
 **Contents:**
 - ✅ Getting started guide
@@ -419,7 +419,7 @@ absolute db backup --path backup.db
 
 ### Review Status: ✅ APPROVED FOR PRODUCTION
 
-**Comprehensive code review completed** ([CLI_CODE_REVIEW_EDGE_CASES.md](file:///e:/A.B.S.O.L.U.T.E/docs/CLI_CODE_REVIEW_EDGE_CASES.md))
+**Comprehensive code review completed** ([CLI_CODE_REVIEW_EDGE_CASES.md](file:///d:/A.B.S.O.L.U.T.E/docs/CLI_CODE_REVIEW_EDGE_CASES.md))
 
 ### Findings:
 - ✅ **Unicode wrapper**: Correctly implemented, no issues

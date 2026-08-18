@@ -145,7 +145,7 @@ usermod -aG docker ubuntu
 
 # 3. Клонувати проєкт (через rsync або архів, без GitHub)
 rsync -avz --exclude='.venv' --exclude='__pycache__' \
-  E:/A.B.S.O.L.U.T.E/ user@<server>:/opt/absolute/
+  D:/A.B.S.O.L.U.T.E/ user@<server>:/opt/absolute/
 
 # 4. Налаштувати .env (production secrets)
 python scripts/rotate_secrets.py > .env.production
@@ -915,7 +915,7 @@ systemctl enable docker
 
 # 5. Копіювати проєкт (з Windows)
 # PowerShell:
-scp -r "E:\A.B.S.O.L.U.T.E\*" ubuntu@<IP>:/opt/absolute/
+scp -r "D:\A.B.S.O.L.U.T.E\*" ubuntu@<IP>:/opt/absolute/
 # Або через архів:
 # tar -czf absolute.tar.gz -C E:\ A.B.S.O.L.U.T.E
 # scp absolute.tar.gz ubuntu@<IP>:/opt/

@@ -24,7 +24,7 @@
 
 ### 1. TracerAdapter
 
-**Файл:** [holomisha/server/adapters/tracer_adapter.py](file:///e:/A.B.S.O.L.U.T.E/holomisha/server/adapters/tracer_adapter.py)
+**Файл:** [holomisha/server/adapters/tracer_adapter.py](file:///d:/A.B.S.O.L.U.T.E/holomisha/server/adapters/tracer_adapter.py)
 
 **Призначення:** Відстеження потоків даних та виявлення несанкціонованого доступу
 
@@ -50,7 +50,7 @@
 
 ### 2. OracleAdapter
 
-**Файл:** [holomisha/server/adapters/oracle_adapter.py](file:///e:/A.B.S.O.L.U.T.E/holomisha/server/adapters/oracle_adapter.py)
+**Файл:** [holomisha/server/adapters/oracle_adapter.py](file:///d:/A.B.S.O.L.U.T.E/holomisha/server/adapters/oracle_adapter.py)
 
 **Призначення:** Передбачення zero-day атак та аналіз розвідки загроз
 
@@ -81,7 +81,7 @@ combined = 1 - (1 - attack_risk) * (1 - zero_day_risk)
 
 ### 3. ArchitectAdapter
 
-**Файл:** [holomisha/server/adapters/architect_adapter.py](file:///e:/A.B.S.O.L.U.T.E/holomisha/server/adapters/architect_adapter.py)
+**Файл:** [holomisha/server/adapters/architect_adapter.py](file:///d:/A.B.S.O.L.U.T.E/holomisha/server/adapters/architect_adapter.py)
 
 **Призначення:** Верифікація архітектурної цілісності системи
 
@@ -116,7 +116,7 @@ score = (
 
 ### 4. HardwareGuardianAdapter
 
-**Файл:** [holomisha/server/adapters/hardware_guardian_adapter.py](file:///e:/A.B.S.O.L.U.T.E/holomisha/server/adapters/hardware_guardian_adapter.py)
+**Файл:** [holomisha/server/adapters/hardware_guardian_adapter.py](file:///d:/A.B.S.O.L.U.T.E/holomisha/server/adapters/hardware_guardian_adapter.py)
 
 **Призначення:** Верифікація цілісності апаратного забезпечення та firmware
 

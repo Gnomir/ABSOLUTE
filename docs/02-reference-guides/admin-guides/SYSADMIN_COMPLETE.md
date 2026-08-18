@@ -178,7 +178,7 @@ Get-WmiObject Win32_Processor | Select-Object -ExpandProperty Description
 ## 3. СТРУКТУРА ПРОЕКТУ
 
 ```
-E:\A.B.S.O.L.U.T.E\                    ← Корінь проекту
+D:\A.B.S.O.L.U.T.E\                    ← Корінь проекту
 │
 ├── api/                                 ← FastAPI застосунок
 │   ├── gateway.py                       ← ГОЛОВНИЙ ФАЙЛ — запуск сервера

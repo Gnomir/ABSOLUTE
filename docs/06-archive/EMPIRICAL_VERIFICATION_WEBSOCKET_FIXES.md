@@ -36,7 +36,7 @@ We have **empirically verified** the elimination of 4 critical WebSocket vulnera
 - OOM (Out of Memory) crashes under sustained load
 
 ### Solution
-Created [`utils/bounded_collections.py`](file:///e:/A.B.S.O.L.U.T.E/utils/bounded_collections.py) with:
+Created [`utils/bounded_collections.py`](file:///d:/A.B.S.O.L.U.T.E/utils/bounded_collections.py) with:
 - `BoundedDict`: Max size enforcement with configurable eviction policies
 - `BoundedList`: Automatic oldest-entry removal
 - `BoundedSet`: Random eviction when at capacity
@@ -375,21 +375,21 @@ async def test_rejects_invalid_json():
 ## FILES MODIFIED
 
 ### New Files Created
-1. **[`utils/bounded_collections.py`](file:///e:/A.B.S.O.L.U.T.E/utils/bounded_collections.py)** (350 lines)
+1. **[`utils/bounded_collections.py`](file:///d:/A.B.S.O.L.U.T.E/utils/bounded_collections.py)** (350 lines)
    - `BoundedDict` class with LRU/oldest-first eviction
    - `BoundedList` class with automatic oldest removal
    - `BoundedSet` class with random eviction
    - Thread-safe operations
    - TTL support
 
-2. **[`tests/test_websocket_security_fixes.py`](file:///e:/A.B.S.O.L.U.T.E/tests/test_websocket_security_fixes.py)** (436 lines)
+2. **[`tests/test_websocket_security_fixes.py`](file:///d:/A.B.S.O.L.U.T.E/tests/test_websocket_security_fixes.py)** (436 lines)
    - 23 comprehensive tests
    - 100% coverage of fixed code
    - Integration tests
    - Thread safety tests
 
 ### Files Modified
-1. **[`api/websocket.py`](file:///e:/A.B.S.O.L.U.T.E/api/websocket.py)** (670 lines → 750 lines)
+1. **[`api/websocket.py`](file:///d:/A.B.S.O.L.U.T.E/api/websocket.py)** (670 lines → 750 lines)
    - Replaced unbounded dicts with `BoundedDict`
    - Added JWT + License authentication
    - Added connection rate limiting before `accept()`

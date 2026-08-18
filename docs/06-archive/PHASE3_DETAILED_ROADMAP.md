@@ -1130,7 +1130,7 @@ python scripts/generate_enisa_demo.py
 
 ```bash
 # 1. Перевірити що всі існуючі тести проходять
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python -m pytest tests/unit/test_synergy_bridge.py tests/unit/test_compliance.py tests/unit/test_marketplace.py tests/unit/test_ai_pipeline.py -v
 
 # Очікуваний результат: 185/185 PASSED

@@ -458,19 +458,19 @@ void ThermalMonitor_Apply(thermal_state_t state) {
 ## 📂 ДЖЕРЕЛА ТА ПОСИЛАННЯ
 
 ### Експертні звіти:
-1. [ARCHITECTURE_ISSUES.md](file:///e:/A.B.S.O.L.U.T.E/PATENT/ARCHITECTURE_ISSUES.md) — 36 issues (867 lines)
-2. [PATENT_AUDIT_REPORT_2026-05-19.md](file:///e:/A.B.S.O.L.U.T.E/PATENT_AUDIT_REPORT_2026-05-19.md) — 8.3/10 score (948 lines)
-3. [COMPREHENSIVE_AUDIT_REPORT_2026-05-15.md](file:///e:/A.B.S.O.L.U.T.E/COMPREHENSIVE_AUDIT_REPORT_2026-05-15.md) — 90.6% verified (1,142 lines)
-4. [AUDIT_FALSE_GREEN_REGISTER.md](file:///e:/A.B.S.O.L.U.T.E/AUDIT_FALSE_GREEN_REGISTER.md) — 78.7% verified (216 lines)
-5. [RECOMMENDATIONS_AND_PRIORITIZATION_PLAN.md](file:///e:/A.B.S.O.L.U.T.E/holomisha/RECOMMENDATIONS_AND_PRIORITIZATION_PLAN.md) — 10 recommendations (163 lines)
+1. [ARCHITECTURE_ISSUES.md](file:///d:/A.B.S.O.L.U.T.E/PATENT/ARCHITECTURE_ISSUES.md) — 36 issues (867 lines)
+2. [PATENT_AUDIT_REPORT_2026-05-19.md](file:///d:/A.B.S.O.L.U.T.E/PATENT_AUDIT_REPORT_2026-05-19.md) — 8.3/10 score (948 lines)
+3. [COMPREHENSIVE_AUDIT_REPORT_2026-05-15.md](file:///d:/A.B.S.O.L.U.T.E/COMPREHENSIVE_AUDIT_REPORT_2026-05-15.md) — 90.6% verified (1,142 lines)
+4. [AUDIT_FALSE_GREEN_REGISTER.md](file:///d:/A.B.S.O.L.U.T.E/AUDIT_FALSE_GREEN_REGISTER.md) — 78.7% verified (216 lines)
+5. [RECOMMENDATIONS_AND_PRIORITIZATION_PLAN.md](file:///d:/A.B.S.O.L.U.T.E/holomisha/RECOMMENDATIONS_AND_PRIORITIZATION_PLAN.md) — 10 recommendations (163 lines)
 
 ### Тестові файли:
-1. [tests/test_issue18_puf_binding.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_issue18_puf_binding.py) — 81/81 PASSED
-2. [tests/test_block_e_engine_parity.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py) — 10/10 PASSED
-3. [tests/test_block_b_patent_claims.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_b_patent_claims.py) — 16/17 PASSED
-4. [tests/test_block_c_metrics.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_c_metrics.py) — 4/5 PASSED
-5. [tests/test_block_a_firmware.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_a_firmware.py) — 7/7 PASSED
-6. [tests/test_block_d_holomisha.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_d_holomisha.py) — 5/5 PASSED
+1. [tests/test_issue18_puf_binding.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_issue18_puf_binding.py) — 81/81 PASSED
+2. [tests/test_block_e_engine_parity.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py) — 10/10 PASSED
+3. [tests/test_block_b_patent_claims.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_b_patent_claims.py) — 16/17 PASSED
+4. [tests/test_block_c_metrics.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_c_metrics.py) — 4/5 PASSED
+5. [tests/test_block_a_firmware.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_a_firmware.py) — 7/7 PASSED
+6. [tests/test_block_d_holomisha.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_d_holomisha.py) — 5/5 PASSED
 
 ---
 

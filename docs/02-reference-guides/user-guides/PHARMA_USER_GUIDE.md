@@ -98,7 +98,7 @@ The A.B.S.O.L.U.T.E. CLI provides **fast, scriptable access** to all pharma modu
 
 ```bash
 # Navigate to project directory
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 
 # Start the API server (required for CLI commands)
 python cli.py serve
@@ -945,9 +945,9 @@ Export results to CSV after each screening run. Maintain records of:
 
 ### Getting Help
 
-- **Technical Documentation**: [PHARMA_TECHNICAL_DOCUMENTATION.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)
-- **API Reference**: [docs-site/docs/api/pharma.md](file:///e:/A.B.S.O.L.U.T.E/docs-site/docs/api/pharma.md)
-- **Gap Analysis Report**: [PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md](file:///e:/A.B.S.O.L.U.T.E/PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md)
+- **Technical Documentation**: [PHARMA_TECHNICAL_DOCUMENTATION.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)
+- **API Reference**: [docs-site/docs/api/pharma.md](file:///d:/A.B.S.O.L.U.T.E/docs-site/docs/api/pharma.md)
+- **Gap Analysis Report**: [PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md](file:///d:/A.B.S.O.L.U.T.E/PHARMA_WEB_INTERFACE_GAP_ANALYSIS.md)
 
 ---
 

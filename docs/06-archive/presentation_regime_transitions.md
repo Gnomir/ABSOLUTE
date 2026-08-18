@@ -4,7 +4,7 @@
 
 This presentation documents the three computational regimes that form the foundation of A.B.S.O.L.U.T.E.'s quantum-irrelevance architecture, with visual demonstrations of the natural transitions between IEEE-grounded regimes.
 
-![Regime Transitions](/e:/A.B.S.O.L.U.T.E/img/regime_transitions.png)
+![Regime Transitions](/d:/A.B.S.O.L.U.T.E/img/regime_transitions.png)
 
 *Figure 1: Three Computational Regimes - Exact Chebyshev (N ≤ 53), Log-Scalar Asymptotic (53 < N < 1023), and Mathematical Certainty (N ≥ 1023)*
 
@@ -86,7 +86,7 @@ For large dimensions, A.B.S.O.L.U.T.E. leverages IEEE 754 double-precision expon
 
 A.B.S.O.L.U.T.E. achieves seamless, numerically stable transitions between computational regimes through IEEE 754 arithmetic properties, not artificial smoothing.
 
-![O(1) Complexity](/e:/A.B.S.O.L.U.T.E/img/o1_complexity.png)
+![O(1) Complexity](/d:/A.B.S.O.L.U.T.E/img/o1_complexity.png)
 
 *Figure 2: O(1) Complexity Demonstration - Computation time remains constant after N ≥ 1023 due to IEEE exponent saturation*
 

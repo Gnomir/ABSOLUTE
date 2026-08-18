@@ -3,7 +3,7 @@
 **Автор:** Міронов Михайло Вікторович  
 **Дата:** 09.06.2026  
 **Статус верифікації:** Незалежний технічний аудит пройдено 09.06.2026  
-**Репозиторій:** `E:\A.B.S.O.L.U.T.E\` / `E:\MILITARY_SOVEREIGN\`
+**Репозиторій:** `D:\A.B.S.O.L.U.T.E\` / `E:\MILITARY_SOVEREIGN\`
 
 ---
 
@@ -426,11 +426,11 @@ score = P * binding_weight + (1-P) * toxicity_penalty
 
 [6] Міронов М.В. (2026). AQPU Patent Application. Укрпатент, Заявка на корисну модель. (PDF: `E:\MILITARY_SOVEREIGN\patent\PDF\`)
 
-[7] `E:\A.B.S.O.L.U.T.E\BIGDECIMAL_UNDERFLOW_FIX_REPORT.md` (19.05.2026)
+[7] `D:\A.B.S.O.L.U.T.E\BIGDECIMAL_UNDERFLOW_FIX_REPORT.md` (19.05.2026)
 
-[8] `E:\A.B.S.O.L.U.T.E\BLOCK_E_VERIFICATION_REPORT.md` (11.05.2026)
+[8] `D:\A.B.S.O.L.U.T.E\BLOCK_E_VERIFICATION_REPORT.md` (11.05.2026)
 
-[9] `E:\A.B.S.O.L.U.T.E\SYSTEM_REALITY_ASSESSMENT.md` (14.05.2026)
+[9] `D:\A.B.S.O.L.U.T.E\SYSTEM_REALITY_ASSESSMENT.md` (14.05.2026)
 
 ---
 
@@ -441,10 +441,10 @@ score = P * binding_weight + (1-P) * toxicity_penalty
 pip install numpy scipy wasmtime
 
 # Бенчмарк (верифіковано 09.06.2026)
-python e:/A.B.S.O.L.U.T.E/benchmark_comprehensive.py
+python d:/A.B.S.O.L.U.T.E/benchmark_comprehensive.py
 
 # Математична точність
-python e:/A.B.S.O.L.U.T.E/test_bigdecimal_underflow.py
+python d:/A.B.S.O.L.U.T.E/test_bigdecimal_underflow.py
 
 # MILITARY_SOVEREIGN тести
 cd E:\MILITARY_SOVEREIGN

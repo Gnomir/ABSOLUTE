@@ -355,7 +355,7 @@ def run_tests_in_batches(batch_size=25):
         # Run pytest for this batch
         subprocess.run(
             [sys.executable, "-m", "pytest"] + batch + ["-v", "--tb=short"],
-            cwd="e:/A.B.S.O.L.U.T.E"
+            cwd="d:/A.B.S.O.L.U.T.E"
         )
 
 if __name__ == "__main__":
@@ -527,7 +527,7 @@ def track_test_performance():
         ["pytest", "tests/unit/", "-v", "--tb=short", "--durations=20"],
         capture_output=True,
         text=True,
-        cwd="e:/A.B.S.O.L.U.T.E"
+        cwd="d:/A.B.S.O.L.U.T.E"
     )
     
     # Parse output for timing info

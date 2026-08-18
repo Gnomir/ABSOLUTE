@@ -41,7 +41,7 @@ rustup target add wasm32-unknown-unknown
 
 ### Step 2: Compile WASM
 ```bash
-cd e:\A.B.S.O.L.U.T.E\core\omega_core_src
+cd d:\A.B.S.O.L.U.T.E\core\omega_core_src
 cargo build --target wasm32-unknown-unknown --release
 ```
 
@@ -56,7 +56,7 @@ dir ..\..\engines\omega_core.wasm
 
 ### Step 4: Validate
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python test_phase1_phase2_validation.py
 ```
 
@@ -96,7 +96,7 @@ cp target/wasm32-unknown-unknown/release/omega_core.wasm /mnt/e/A.B.S.O.L.U.T.E/
 
 ## Current WASM Status
 
-**File:** `e:\A.B.S.O.L.U.T.E\engines\omega_core.wasm`  
+**File:** `d:\A.B.S.O.L.U.T.E\engines\omega_core.wasm`  
 **Status:** Contains OLD code (without Phase 2 optimizations)  
 **Performance:** ~8M ops/sec (using libm::sin/cos)
 
@@ -188,7 +188,7 @@ let (sin_vec, cos_vec) = fast_sin_cos_simd(angle);  // 15-30ns
 **If you have Visual Studio Build Tools installed:**
 ```bash
 # Skip GNU toolchain, use MSVC directly
-cd e:\A.B.S.O.L.U.T.E\core\omega_core_src
+cd d:\A.B.S.O.L.U.T.E\core\omega_core_src
 cargo build --target wasm32-unknown-unknown --release
 ```
 

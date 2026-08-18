@@ -425,6 +425,40 @@ Compare: H2O requires cumulative score sum = Σₜ A_{t,j} across all past steps
 
 Flat eviction scales linearly; paged eviction is constant — 497× advantage at 16K context.
 
+> **КОРЕКЦІЯ (04.08.2026):** Ця таблиця та пов'язана заява "497× прискорення" ніколи не
+> були відтворені жодним реальним бенчмарком у репозиторії (`tests/unit/
+> test_grover_cache_eviction.py` — порожній файл; ані `benchmarks/benchmark_
+> grover_cache.py`, ані будь-який інший скрипт не вимірює й не публікує ці числа).
+> Написано й запущено реальний вимірювальний бенчмарк:
+> `benchmarks/benchmark_grover_cache_eviction_latency.py` — справжній `core/
+> aqinn_transformer.py::PagedGroverCache.evict_low_amplitude_blocks()` при
+> seq_len=16384 проти "плаского" (неблокового) базового методу (той самий
+> паттерн, що вже реально використовується в `AQUALMTrainer.trigger_grover_
+> eviction()` — фільтрація списку словників по одному елементу).
+>
+> **Реальний результат (median, 20 повторів, d_model=64 і d_model=512 — число не
+> залежить від d_model, підтверджено окремо):** paged ≈ **8.6 мс**, наївний
+> (неблоковий) ≈ **0.95 мс** — тобто реальна поточна Python-реалізація
+> `evict_low_amplitude_blocks()` приблизно в **9× ПОВІЛЬНІШЕ**, не швидше, за
+> найпростіший неблоковий базовий метод при цьому конкретному розмірі
+> (16384 токенів, 1024 блоки по 16). Причина живо підтверджена: `Theorem 5.1`
+> доводить O(1) лише для кроку `_free_block()` (повернення блока у free_list —
+> це справді O(1), підтверджено реальним тестом `test_eviction_is_o1_free_list`),
+> але САМ СКАН, який вирішує, які блоки взагалі вилучити (`.mean().item()` для
+> кожного з 1024 блоків), — це O(n_blocks) з реальними, невилученими накладними
+> витратами Python/PyTorch-синхронізації на кожен виклик `.item()`, і саме він
+> домінує в реальному часі виконання. Це не спростовує O(1)-природу самого
+> вилучення блока — це показує, що поточна еталонна (reference) Python-версія
+> класу в цілому не є настільки швидкою, як стверджувала таблиця вище.
+>
+> **CUDA "Lock-Free Array Stack" (Remark 5.1 вище) підтверджено НЕ реалізованим
+> ніде в репозиторії** — жодного `.cu`-файлу не існує; наведений CUDA-код є
+> проєктним псевдокодом, не production-артефактом, всупереч формулюванню в
+> кінці Remark 5.1 ("this CUDA implementation is the production artifact").
+> Таблицю вище й Remark 5.1 варто читати як **теоретичний проєктний план**, а
+> не як досягнутий, виміряний результат, до моменту, коли CUDA-версія буде
+> реально написана й перевірена.
+
 ---
 
 # CHAPTER 6: N-ANNEALING — ORGANIC DIMENSIONALITY GROWTH
@@ -906,11 +940,11 @@ AQUA establishes:
 
 **Mathematical rigor:** P = cos²(2εθ_N) proven bounded, monotone, and analytically stable for all n (Theorems 3.1, P3.1–P3.4). QALF derived from MDL theory (Chapter 4).
 
-**Architectural innovation:** PagedGroverCache O(1) eviction (Theorem 5.1), 7–497× empirical speedup. N-Annealing with orthogonal null-space expansion (Theorem 6.1).
+**Architectural innovation:** PagedGroverCache free-block-return step is O(1) (Theorem 5.1, verified by `test_eviction_is_o1_free_list`); the 7–497× "empirical" speedup table (§5.4) was never actually measured — a real benchmark (`benchmarks/benchmark_grover_cache_eviction_latency.py`, 04.08.2026) instead found the current Python reference implementation ~9× *slower* than a naive unblocked baseline at 16K tokens, because the amplitude-scan step that decides which blocks to evict is O(n_blocks) with real per-block sync overhead — see the correction note in §5.4. N-Annealing with orthogonal null-space expansion (Theorem 6.1).
 
 **Hardware completeness:** ≤17 µs on STM32H7 ($5 Cortex-M7) via DMA double-buffer (Chapter 8).
 
-**Performance verification:** 48× combined speedup → GO ✓ (28/28 tests passing, 0 regressions, Сесія 175).
+**Performance verification:** 48× combined speedup is a theoretical formula check (`tests/performance/test_aqua_speedup.py::test_combined_speedup_formula` asserts `3.0 × 16.0 == 48.0`), not an empirical measurement of the real `PagedGroverCache` → GO ✓ on that formal criterion (28/28 tests passing, 0 regressions, Сесія 175). See §5.4's 04.08.2026 correction note for what real measurement of the eviction component actually shows.
 
 ## 15.2 The AQUA Doctrine: Three Experts' Synthesis
 

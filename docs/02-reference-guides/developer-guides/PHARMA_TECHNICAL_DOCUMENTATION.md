@@ -719,7 +719,7 @@ Classification:
 
 ### TypeScript Interfaces (Frontend)
 
-See [page.tsx](file:///e:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/pharma/page.tsx#L34-L246) for complete interface definitions:
+See [page.tsx](file:///d:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/pharma/page.tsx#L34-L246) for complete interface definitions:
 
 - `ScreenResult` (lines 34-78)
 - `ADMETResponse` (lines 109-140)
@@ -728,7 +728,7 @@ See [page.tsx](file:///e:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/pharma/pa
 
 ### Pydantic Models (Backend)
 
-See [pharma.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/pharma.py#L280-L382) for complete model definitions:
+See [pharma.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/pharma.py#L280-L382) for complete model definitions:
 
 - `Compound` (lines 280-287)
 - `ReferenceCompound` (lines 290-295)
@@ -924,4 +924,4 @@ with open("egfr_screening_hits.csv", "wb") as f:
 - Unlimited: 5,000,000,000 qubits
 
 **Contact**: Inventor Mironov Mykhailo Viktorovych  
-**Documentation**: [docs-site/docs/api/pharma.md](file:///e:/A.B.S.O.L.U.T.E/docs-site/docs/api/pharma.md)
+**Documentation**: [docs-site/docs/api/pharma.md](file:///d:/A.B.S.O.L.U.T.E/docs-site/docs/api/pharma.md)

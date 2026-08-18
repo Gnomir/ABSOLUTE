@@ -7,7 +7,7 @@
 
 ---
 
-👉 **[Офіційний Whitepaper: Математичний прорив AQUA (Як один прохід замінює гігантські обчислення)](file:///E:/A.B.S.O.L.U.T.E/docs/whitepapers/AQUA_MATHEMATICAL_BREAKTHROUGH_2026.md)**
+👉 **[Офіційний Whitepaper: Математичний прорив AQUA (Як один прохід замінює гігантські обчислення)](file:///D:/A.B.S.O.L.U.T.E/docs/whitepapers/AQUA_MATHEMATICAL_BREAKTHROUGH_2026.md)**
 
 ---
 

@@ -450,9 +450,9 @@ code --list-extensions | grep absolute-quantum
 
 ## 📚 Documentation Files
 
-1. **[VSCODE_PHARMA_V3_UPDATE_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/VSCODE_PHARMA_V3_UPDATE_REPORT.md)** — 561 lines (previous session report)
-2. **[VSCODE_PHARMA_V3_UPDATE_PLAN.md](file:///e:/A.B.S.O.L.U.T.E/VSCODE_PHARMA_V3_UPDATE_PLAN.md)** — 588 lines (implementation templates)
-3. **[VSCODE_EXTENSION_PHARMA_V3_COMPLETE.md](file:///e:/A.B.S.O.L.U.T.E/VSCODE_EXTENSION_PHARMA_V3_COMPLETE.md)** — This file (final report)
+1. **[VSCODE_PHARMA_V3_UPDATE_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/VSCODE_PHARMA_V3_UPDATE_REPORT.md)** — 561 lines (previous session report)
+2. **[VSCODE_PHARMA_V3_UPDATE_PLAN.md](file:///d:/A.B.S.O.L.U.T.E/VSCODE_PHARMA_V3_UPDATE_PLAN.md)** — 588 lines (implementation templates)
+3. **[VSCODE_EXTENSION_PHARMA_V3_COMPLETE.md](file:///d:/A.B.S.O.L.U.T.E/VSCODE_EXTENSION_PHARMA_V3_COMPLETE.md)** — This file (final report)
 
 ---
 

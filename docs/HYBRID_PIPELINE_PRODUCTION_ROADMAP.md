@@ -891,7 +891,7 @@ curl http://localhost:8000/metrics | grep hybrid_pipeline
 
 ```bash
 # 1. Navigate to project
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 
 # 2. Create migration
 alembic revision -m "add_hybrid_pipeline_jobs_table"

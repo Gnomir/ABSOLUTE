@@ -441,10 +441,10 @@ score = P * binding_weight + (1-P) * toxicity_penalty
 pip install numpy scipy wasmtime
 
 # Бенчмарк (верифіковано 09.06.2026)
-python e:/A.B.S.O.L.U.T.E/benchmark_comprehensive.py
+python d:/A.B.S.O.L.U.T.E/benchmark_comprehensive.py
 
 # Математична точність
-python e:/A.B.S.O.L.U.T.E/test_bigdecimal_underflow.py
+python d:/A.B.S.O.L.U.T.E/test_bigdecimal_underflow.py
 
 # MILITARY_SOVEREIGN тести
 cd D:\MILITARY_SOVEREIGN

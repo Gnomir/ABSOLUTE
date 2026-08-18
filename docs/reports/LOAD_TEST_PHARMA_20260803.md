@@ -46,3 +46,16 @@ Not investigated or fixed this pass — flagging for a deliberate look, not sile
 ## Verification
 
 `tests/load/results/run_20260803_040121_stats.csv` contains the real per-endpoint numbers this table was built from (not estimates).
+
+## Correction (2026-08-04) — the root-cause attribution above was wrong
+
+The class docstring and this report's §context both blame `/pharma-chem/lookup`'s tail latency on the same "fresh `VITAEngine` per request, no shared cache" design as `engines/pharma_adapter.py::PharmaEngineAdapter` (session 222). **That's incorrect for this specific endpoint.** `api/routes/pharma_chem.py::_get_engine()` is a process-wide singleton (`global _vita_engine` + `threading.Lock`) — the same pattern as `chemistry.py`, not `PharmaEngineAdapter`. `pharma_chem.py` never imports `PharmaEngineAdapter` at all.
+
+**Real cause, confirmed live:** `api/utils/molecule_resolver.py::resolve()` makes 1-2 sequential real HTTP calls to the external PubChem API (name→CID, then CID→properties) on a cache miss (Redis, 24h TTL, in-memory per-process fallback). Live-verified on a never-before-queried molecule:
+```
+Call 1 (cold cache, Sulfamethoxazole): 1.480s
+Call 2 (same query, warm cache):       0.013s   (~115x faster)
+```
+Not a bug — expected, bounded third-party API latency with already-correct caching. The original report measured the effect correctly but attributed it to the wrong module/pattern without checking which engine-lifecycle code the endpoint actually uses.
+
+**Concurrency, tested for the first time (2026-08-04):** 15 truly parallel requests (bash job control, real separate processes — not a sequential loop) to `/pharma-chem/lookup`, mixing repeated molecules (4× Aspirin, 4× Ibuprofen — forced concurrent access to the *same* cache key) with 7 unique nonexistent names (forced concurrent cache-miss path). All 4 concurrent Aspirin responses returned byte-identical `cid=2244`; all 4 Ibuprofen returned byte-identical `cid=3672` — zero race conditions, zero cache corruption, zero deadlock. Full detail: `docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md` §15.

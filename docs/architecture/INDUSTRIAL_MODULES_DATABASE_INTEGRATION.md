@@ -16,26 +16,26 @@ Complete database integration for all industrial module parameters with comprehe
 
 ### Components Created
 
-1. **Database Models** ([api/db/models.py](file:///e:/A.B.S.O.L.U.T.E/api/db/models.py))
+1. **Database Models** ([api/db/models.py](file:///d:/A.B.S.O.L.U.T.E/api/db/models.py))
    - `IndustrialModuleConfig` - Stores all module execution parameters
    - `ScientistDashboardStats` - Pre-computed dashboard statistics
 
-2. **Database Migration** ([alembic/versions/industrial_001_add_industrial_module_tables.py](file:///e:/A.B.S.O.L.U.T.E/alembic/versions/industrial_001_add_industrial_module_tables.py))
+2. **Database Migration** ([alembic/versions/industrial_001_add_industrial_module_tables.py](file:///d:/A.B.S.O.L.U.T.E/alembic/versions/industrial_001_add_industrial_module_tables.py))
    - Creates `industrial_module_configs` table
    - Creates `scientist_dashboard_stats` table
    - Adds proper indexes for performance
 
-3. **API Routes** ([api/routes/industrial_dashboard.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/industrial_dashboard.py))
+3. **API Routes** ([api/routes/industrial_dashboard.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/industrial_dashboard.py))
    - Full dashboard endpoint
    - Configuration CRUD operations
    - Statistics endpoints (summary, by-module, by-engine)
 
-4. **Integration Helper** ([api/utils/industrial_tracker.py](file:///e:/A.B.S.O.L.U.T.E/api/utils/industrial_tracker.py))
+4. **Integration Helper** ([api/utils/industrial_tracker.py](file:///d:/A.B.S.O.L.U.T.E/api/utils/industrial_tracker.py))
    - Automatic parameter tracking
    - Context manager pattern
    - Dashboard auto-update
 
-5. **Gateway Integration** ([api/gateway.py](file:///e:/A.B.S.O.L.U.T.E/api/gateway.py))
+5. **Gateway Integration** ([api/gateway.py](file:///d:/A.B.S.O.L.U.T.E/api/gateway.py))
    - Router registered at `/api/v1/industrial`
 
 ---
@@ -374,7 +374,7 @@ async def virtual_screening(
 ### Apply Migration
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 alembic upgrade head
 ```
 
@@ -547,11 +547,11 @@ Dashboard statistics are pre-computed and cached in `scientist_dashboard_stats` 
 
 1. **Run migration:** `alembic upgrade head`
 2. **Update existing modules:** Add `track_module_execution` to:
-   - [api/routes/pharma.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/pharma.py)
-   - [api/routes/logistics.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/logistics.py)
-   - [api/routes/finance.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/finance.py)
-   - [api/routes/government.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/government.py)
-   - [api/routes/defense.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/defense.py)
+   - [api/routes/pharma.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/pharma.py)
+   - [api/routes/logistics.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/logistics.py)
+   - [api/routes/finance.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/finance.py)
+   - [api/routes/government.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/government.py)
+   - [api/routes/defense.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/defense.py)
 3. **Create frontend dashboard:** React/Vue UI for scientists
 4. **Add export functionality:** CSV/JSON export of configurations
 5. **Implement alerts:** Notify on high error rates

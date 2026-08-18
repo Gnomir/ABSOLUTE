@@ -38,7 +38,7 @@
 
 **Перед початком співпраці** всі клієнти підписують NDA для захисту:
 
-**📄 [NDA_LICENSE_AGreement_UA.md](file:///e:/A.B.S.O.L.U.T.E/docs/NDA_LICENSE_AGreement_UA.md)**
+**📄 [NDA_LICENSE_AGreement_UA.md](file:///d:/A.B.S.O.L.U.T.E/docs/NDA_LICENSE_AGreement_UA.md)**
 
 **Що захищає NDA:**
 - ✅ Технічні алгоритми та O(1) архітектуру

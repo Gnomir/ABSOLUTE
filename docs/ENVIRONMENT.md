@@ -152,6 +152,7 @@ python scripts/check_production_ready.py
 # Required for production (must be non-empty — app refuses to start with defaults):
 JWT_SECRET_KEY=           # Generate: python -c "import secrets; print(secrets.token_hex(64))"
 LICENSE_SECRET_KEY=       # Generate: python -c "import secrets; print(secrets.token_hex(32))"
+CREDENTIAL_ENCRYPTION_KEY= # BYOK client LLM keys (AES-256). Generate: python -c "import secrets; print(secrets.token_hex(32))"
 CSRF_SECRET_KEY=          # Generate: python -c "import secrets; print(secrets.token_hex(32))"
 REDIS_PASSWORD=           # Generate: python -c "import secrets; print(secrets.token_hex(32))"
 DB_PASSWORD=              # Generate: python -c "import secrets; print(secrets.token_hex(24))"

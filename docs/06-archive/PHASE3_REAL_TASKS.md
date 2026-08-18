@@ -74,7 +74,7 @@ async def _persist_certificate_stub(
 
 **Крок 5:** Перевірити:
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python -m pytest tests/unit/test_int02_certificate_storage.py::TestSynergyCertificatePersistence -v
 ```
 
@@ -676,7 +676,7 @@ class TestBlockchainNFTRegistration:
 
 **Крок 4:** Запустити тести:
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python -m pytest tests/unit/test_blockchain_nft.py -v
 ```
 
@@ -693,7 +693,7 @@ python -m pytest tests/unit/test_blockchain_nft.py -v
 ### 3.1 ЗАПУСТИТИ ВСІ UNIT ТЕСТИ
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python -m pytest tests/unit/ -v --tb=short
 ```
 
@@ -832,7 +832,7 @@ blockchain fields: OK
 
 **Команда для запуску:**
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 # Почати з 1.1 - додати _persist_certificate_stub
 ```
 

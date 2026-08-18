@@ -114,7 +114,7 @@ PATENT/
 
 **CODEBASE VERIFICATION:**
 
-File: `e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/core/aqpu_verifier.py` (Lines 96-112)
+File: `d:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/core/aqpu_verifier.py` (Lines 96-112)
 
 ```python
 def _compute_reference_p(n: int) -> float:
@@ -140,7 +140,7 @@ def _compute_reference_p(n: int) -> float:
 
 **Test Verification:**
 
-File: `e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py` (Lines 589, 622)
+File: `d:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py` (Lines 589, 622)
 
 ```python
 # Line 589
@@ -168,7 +168,7 @@ File: `e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py` (Line
 
 **CODEBASE VERIFICATION:**
 
-File: `e:/A.B.S.O.L.U.T.E/README.md` (Lines 72-88)
+File: `d:/A.B.S.O.L.U.T.E/README.md` (Lines 72-88)
 
 | Engine | Qubit Range | Throughput (batch 10k) | Peak | Complexity |
 |--------|-------------|------------------------|------|------------|
@@ -198,7 +198,7 @@ File: `e:/A.B.S.O.L.U.T.E/README.md` (Lines 72-88)
 
 **CODEBASE VERIFICATION:**
 
-File: `e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/core/aqpu_verifier.py`
+File: `d:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/core/aqpu_verifier.py`
 
 **1. PUF + HMAC Verification:** ✅ IMPLEMENTED
 
@@ -250,7 +250,7 @@ class VerifyProfile(str, Enum):
 
 **4. Test Coverage:** ✅ 698 LINES OF TESTS
 
-File: `e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py`
+File: `d:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py`
 - 4 epsilon tolerance profiles tested
 - Reference oracle correctness verified
 - N=4 known value: P = 0.9682283436453982
@@ -267,7 +267,7 @@ File: `e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py`
 
 **CODEBASE REALITY:** AQOE has MULTI-ENGINE architecture with Poincaré Disk routing
 
-**File:** `e:/A.B.S.O.L.U.T.E/api/routes/_engine_shared.py` (Lines 87-159)
+**File:** `d:/A.B.S.O.L.U.T.E/api/routes/_engine_shared.py` (Lines 87-159)
 
 ```python
 def _engine_from_poincare_radius(qubits: int) -> str:
@@ -464,7 +464,7 @@ These claims describe various applications and optimizations. All are documented
 ### Issue 4: Multi-Engine Architecture Not in Patent
 
 **Severity:** 🟢 LOW  
-**Location:** `e:/A.B.S.O.L.U.T.E/api/routes/_engine_shared.py`  
+**Location:** `d:/A.B.S.O.L.U.T.E/api/routes/_engine_shared.py`  
 **Issue:** AQOE has Poincaré Disk multi-engine routing (Rust, WASM, BigDecimal) NOT mentioned in patent  
 
 **Analysis:**

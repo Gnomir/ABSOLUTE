@@ -7,7 +7,7 @@
 
 ```bash
 # Clone or unpack the project
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 
 # Install Python dependencies
 pip install -r requirements.txt

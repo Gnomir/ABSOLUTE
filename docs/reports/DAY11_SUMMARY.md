@@ -17,8 +17,8 @@
 4. ✅ 20 concurrent users without rate limiting
 
 #### Створено файлів:
-- [tests/test_load_extended.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_load_extended.py) - 341 lines
-- [EXTENDED_LOAD_TEST_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/EXTENDED_LOAD_TEST_REPORT.md) - 334 lines
+- [tests/test_load_extended.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_load_extended.py) - 341 lines
+- [EXTENDED_LOAD_TEST_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/EXTENDED_LOAD_TEST_REPORT.md) - 334 lines
 
 ---
 
@@ -159,8 +159,8 @@ Test Results:
 ## 📋 DOCUMENTATION CREATED:
 
 ### Reports:
-1. ✅ [EXTENDED_LOAD_TEST_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/EXTENDED_LOAD_TEST_REPORT.md) - 334 lines
-2. ✅ [tests/test_load_extended.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_load_extended.py) - 341 lines
+1. ✅ [EXTENDED_LOAD_TEST_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/EXTENDED_LOAD_TEST_REPORT.md) - 334 lines
+2. ✅ [tests/test_load_extended.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_load_extended.py) - 341 lines
 
 ### Total Phase 2 Documentation:
 - Security Audit: 464 lines

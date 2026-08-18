@@ -306,9 +306,9 @@ docs/02-reference-guides/business-guides/COMMERCIAL_PRICING_STRATEGY.md
 
 ## 📋 Створені Файли
 
-1. **[scripts/consolidate_reference_guides.py](file:///e:/A.B.S.O.L.U.T.E/scripts/consolidate_reference_guides.py)** - Скрипт консолідації (385 рядків)
-2. **[docs/02-reference-guides/INDEX.md](file:///e:/A.B.S.O.L.U.T.E/docs/02-reference-guides/INDEX.md)** - Головний індекс довідників
-3. **[docs/REFERENCE_GUIDES_CONSOLIDATION_REPORT_UA.md](file:///e:/A.B.S.O.L.U.T.E/docs/REFERENCE_GUIDES_CONSOLIDATION_REPORT_UA.md)** - Цей звіт
+1. **[scripts/consolidate_reference_guides.py](file:///d:/A.B.S.O.L.U.T.E/scripts/consolidate_reference_guides.py)** - Скрипт консолідації (385 рядків)
+2. **[docs/02-reference-guides/INDEX.md](file:///d:/A.B.S.O.L.U.T.E/docs/02-reference-guides/INDEX.md)** - Головний індекс довідників
+3. **[docs/REFERENCE_GUIDES_CONSOLIDATION_REPORT_UA.md](file:///d:/A.B.S.O.L.U.T.E/docs/REFERENCE_GUIDES_CONSOLIDATION_REPORT_UA.md)** - Цей звіт
 
 ---
 

@@ -115,7 +115,7 @@ Reviewed documentation and codebase:
 ### **Build Process**
 
 ```bash
-$ cd e:\A.B.S.O.L.U.T.E
+$ cd d:\A.B.S.O.L.U.T.E
 $ docker-compose build web
 
 #1 [internal] load local bake definitions

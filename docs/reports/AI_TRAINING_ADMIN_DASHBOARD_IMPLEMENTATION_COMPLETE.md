@@ -23,7 +23,7 @@
 
 ### ✅ File Structure
 ```
-e:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/admin/ai-training/
+d:/A.B.S.O.L.U.T.E/web-platform/app/(dashboard)/admin/ai-training/
 ├── layout.tsx          # Admin-specific layout with auth guard
 ├── page.tsx            # Main dashboard component with 4 tabs
 └── route.ts            # Next.js route configuration

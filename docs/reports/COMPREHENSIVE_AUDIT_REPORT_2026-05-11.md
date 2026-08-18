@@ -50,8 +50,8 @@
 - ✅ Anti-cloning — **FUNCTIONAL**
 
 **Files:**
-- [ISSUE18_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md)
-- [PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py](file:///e:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py)
+- [ISSUE18_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md)
+- [PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py](file:///d:/A.B.S.O.L.U.T.E/PATENT/Aqpu-flasher/tests/test_aqpu_verifier.py)
 
 ---
 
@@ -125,8 +125,8 @@ Since ALL 4 invariants are **FULLY VERIFIED**:
 **Risk Level:** 🟢 **LOW** — Empirical proof complete
 
 **Files:**
-- [BLOCK_E_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md)
-- [tests/test_block_e_engine_parity.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py)
+- [BLOCK_E_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md)
+- [tests/test_block_e_engine_parity.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py)
 
 ---
 
@@ -296,11 +296,11 @@ python -m pytest tests/ -v --tb=short
 
 ## 7. FILES CREATED
 
-1. ✅ [ISSUE18_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md) — PUF verification (235 lines)
-2. ✅ [BLOCK_E_VERIFICATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md) — Engine parity (407 lines)
-3. ✅ [tests/test_issue18_puf_binding.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_issue18_puf_binding.py) — PUF tests (348 lines)
-4. ✅ [tests/test_block_e_engine_parity.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py) — Engine parity tests (394 lines)
-5. ✅ [COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md](file:///e:/A.B.S.O.L.U.T.E/COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md) — This report
+1. ✅ [ISSUE18_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/ISSUE18_VERIFICATION_REPORT.md) — PUF verification (235 lines)
+2. ✅ [BLOCK_E_VERIFICATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/BLOCK_E_VERIFICATION_REPORT.md) — Engine parity (407 lines)
+3. ✅ [tests/test_issue18_puf_binding.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_issue18_puf_binding.py) — PUF tests (348 lines)
+4. ✅ [tests/test_block_e_engine_parity.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_block_e_engine_parity.py) — Engine parity tests (394 lines)
+5. ✅ [COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md](file:///d:/A.B.S.O.L.U.T.E/COMPREHENSIVE_AUDIT_REPORT_2026-05-11.md) — This report
 
 ---
 
@@ -312,7 +312,7 @@ cd PATENT/Aqpu-flasher
 python -m pytest tests/test_aqpu_verifier.py -v
 
 # Run BLOCK E verification
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python tests/test_block_e_engine_parity.py
 
 # Run full test suite

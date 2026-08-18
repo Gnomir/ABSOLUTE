@@ -27,8 +27,8 @@ The LocalDatabase subsystem has been **empirically verified** and is **productio
 | Database | Purpose | Location | Size | Status |
 |----------|---------|----------|------|--------|
 | **data.db** | LocalDatabase (CLI) | `C:\Users\Lenovo\.realityforge\data.db` | 49,152 bytes (48 KB) | ✅ EXISTS |
-| **realityforge.db** | Billing/Licensing | `e:\A.B.S.O.L.U.T.E\data\realityforge.db` | 61,440 bytes (60 KB) | ✅ EXISTS |
-| **test_perf.db** | Performance Tests | `e:\A.B.S.O.L.U.T.E\data\test_perf.db` | 4,096 bytes (4 KB) | ✅ EXISTS |
+| **realityforge.db** | Billing/Licensing | `d:\A.B.S.O.L.U.T.E\data\realityforge.db` | 61,440 bytes (60 KB) | ✅ EXISTS |
+| **test_perf.db** | Performance Tests | `d:\A.B.S.O.L.U.T.E\data\test_perf.db` | 4,096 bytes (4 KB) | ✅ EXISTS |
 
 ### **Key Finding**:
 The system uses **TWO SEPARATE DATABASES**:

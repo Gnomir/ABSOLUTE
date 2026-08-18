@@ -8,7 +8,7 @@
 ## ⚡ Розгортання Однією Командою
 
 ```powershell
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 .\deploy_staging_redis_health.ps1
 ```
 
@@ -69,7 +69,7 @@ DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/absolute_db
 
 ### Фікс Endpoint Моніторингу Redis
 
-Скрипт перевіряє, що [gateway.py](file:///e:/A.B.S.O.L.U.T.E/api/gateway.py#L453-L466) містить:
+Скрипт перевіряє, що [gateway.py](file:///d:/A.B.S.O.L.U.T.E/api/gateway.py#L453-L466) містить:
 
 **✅ ПРАВИЛЬНИЙ Код (Після Фіксу):**
 ```python
@@ -134,7 +134,7 @@ Select-String -Path "api\gateway.py" -Pattern "await cache\.ping\(\)"
 ### Крок 2: Запустіть Сервер Вручну
 
 ```powershell
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 $env:APP_ENV = "staging"
 python -m uvicorn api.gateway:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -283,10 +283,10 @@ pip install -r requirements.txt
 
 ## 📚 Додаткові Ресурси
 
-- **Повний План Розгортання:** [STAGING_DEPLOYMENT_PLAN.md](file:///e:/A.B.S.O.L.U.T.E/STAGING_DEPLOYMENT_PLAN.md)
-- **Звіт Код-Рев'ю:** [FINAL_CODE_REVIEW_AND_DEPLOYMENT_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/FINAL_CODE_REVIEW_AND_DEPLOYMENT_REPORT.md)
-- **Верифікація Фіксу Redis:** [REDIS_HEALTH_ENDPOINT_FIX_VERIFICATION.md](file:///e:/A.B.S.O.L.U.T.E/REDIS_HEALTH_ENDPOINT_FIX_VERIFICATION.md)
-- **Скрипт Моніторингу Health:** [monitor_health.ps1](file:///e:/A.B.S.O.L.U.T.E/monitor_health.ps1)
+- **Повний План Розгортання:** [STAGING_DEPLOYMENT_PLAN.md](file:///d:/A.B.S.O.L.U.T.E/STAGING_DEPLOYMENT_PLAN.md)
+- **Звіт Код-Рев'ю:** [FINAL_CODE_REVIEW_AND_DEPLOYMENT_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/FINAL_CODE_REVIEW_AND_DEPLOYMENT_REPORT.md)
+- **Верифікація Фіксу Redis:** [REDIS_HEALTH_ENDPOINT_FIX_VERIFICATION.md](file:///d:/A.B.S.O.L.U.T.E/REDIS_HEALTH_ENDPOINT_FIX_VERIFICATION.md)
+- **Скрипт Моніторингу Health:** [monitor_health.ps1](file:///d:/A.B.S.O.L.U.T.E/monitor_health.ps1)
 
 ---
 
@@ -303,7 +303,7 @@ pip install -r requirements.txt
 ## 🚀 Готові до Розгортання?
 
 ```powershell
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 .\deploy_staging_redis_health.ps1
 ```
 

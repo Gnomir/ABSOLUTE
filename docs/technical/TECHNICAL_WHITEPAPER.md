@@ -282,9 +282,9 @@ POST /logistics/optimize-routes
 **Classical problem:** Predicting protein structure from sequence (Levinthal's paradox — astronomically many conformations).
 
 **A.B.S.O.L.U.T.E. approach (VITA Engine):**
-- Each amino acid residue → 2 qubits (φ, ψ backbone torsion angles)
+- Each amino acid residue → 6 qubits (3 bits φ + 3 bits ψ, 45° resolution, 64 Ramachandran states/residue — `engines/vita_engine.py::_QUBITS_PER_RESIDUE`)
 - Amplitude amplification finds the minimum-energy conformation
-- 500-residue protein = 1,000 qubits → processed in < 1ms
+- 500-residue protein = 3,000 qubits → processed in < 1ms
 
 ```python
 # 500-residue protein: 1000 qubits

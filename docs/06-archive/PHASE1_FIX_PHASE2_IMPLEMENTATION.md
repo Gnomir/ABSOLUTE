@@ -179,7 +179,7 @@ Taylor series error bounds for angle ∈ [0, π/2]:
 
 ### Build Command
 ```bash
-cd e:\A.B.S.O.L.U.T.E\core\omega_core_src
+cd d:\A.B.S.O.L.U.T.E\core\omega_core_src
 cargo build --target wasm32-unknown-unknown --release
 ```
 
@@ -194,7 +194,7 @@ copy target\wasm32-unknown-unknown\release\omega_core.wasm ..\
 
 ### Verify
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python test_wasm_performance.py
 ```
 

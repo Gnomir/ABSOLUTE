@@ -29,7 +29,7 @@ Successfully executed comprehensive test suite across **4 major components** of 
 
 ### 1. A.B.S.O.L.U.T.E. Core System
 
-**Test Location:** `e:\A.B.S.O.L.U.T.E\tests\`  
+**Test Location:** `d:\A.B.S.O.L.U.T.E\tests\`  
 **Framework:** pytest 9.0.2, Python 3.11.9  
 **Configuration:** `pytest.ini` (unit, integration, audit, performance tests)
 
@@ -66,7 +66,7 @@ Subtotal: 27 tests fixed, 181 PASSED (99.4% pass rate)
 
 ### 2. holomisha Ψ Server (Python Tests)
 
-**Test Location:** `e:\A.B.S.O.L.U.T.E\holomisha\tests\`  
+**Test Location:** `d:\A.B.S.O.L.U.T.E\holomisha\tests\`  
 **Framework:** pytest 9.0.2, Python 3.11.9  
 **Configuration:** `holomisha/pytest.ini` (asyncio_mode = auto)
 
@@ -113,7 +113,7 @@ tests/test_synergy_matrix_model.py::TestSynergyMatrixModel::test_10_mathematical
 
 ### 3. holomisha Ψ Server (Rust Component)
 
-**Test Location:** `e:\A.B.S.O.L.U.T.E\holomisha\holomisha_psi_rust\`  
+**Test Location:** `d:\A.B.S.O.L.U.T.E\holomisha\holomisha_psi_rust\`  
 **Framework:** cargo test, Rust stable  
 **Configuration:** `Cargo.toml` with dependencies
 
@@ -148,7 +148,7 @@ note: please ensure that Visual Studio 2017 or later, or Build Tools for Visual 
 
 ### 4. up-cli O.M.N.I. Compiler
 
-**Test Location:** `e:\A.B.S.O.L.U.T.E\up-cli\tests\`  
+**Test Location:** `d:\A.B.S.O.L.U.T.E\up-cli\tests\`  
 **Framework:** pytest 9.0.2, Python 3.11.9  
 **Configuration:** `pyproject.toml`
 
@@ -175,7 +175,7 @@ collected 267 items
 
 ### 5. AQPU Kernel (Rust)
 
-**Test Location:** `e:\A.B.S.O.L.U.T.E\up-cli\aqpu_kernel\`  
+**Test Location:** `d:\A.B.S.O.L.U.T.E\up-cli\aqpu_kernel\`  
 **Framework:** cargo test, Rust stable  
 **Configuration:** `Cargo.toml` with `libm` dependency
 

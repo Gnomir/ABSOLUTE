@@ -20,10 +20,10 @@ This document presents the complete theoretical specification for the A.B.S.O.L.
 
 The A.B.S.O.L.U.T.E. framework is built upon three fundamental mathematical constants, empirically verified across all engine implementations:
 
-- **Ω₁₀₂₃ (Annihilation Constant)**: 1023 qubits - the precise boundary where exponential growth transitions to constant-time operation due to IEEE 754 double-precision floating-point limitations ([grover_approx.py#L44](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L44))
-- **ln(2) (Logarithmic Scaling Constant)**: ≈ 0.6931471805599453 - the natural logarithm of 2, serving as the foundation for logarithmic scaling to bypass computational limits ([grover_approx.py#L37](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L37))
-- **π/4 (Grover Constant)**: ≈ 0.7853981633974483 - the optimal iteration constant derived from Grover's quantum search algorithm ([grover_approx.py#L38](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L38))
-- **IEEE 754 ε (Machine Epsilon)**: 2.220446049250313e-16 - the fundamental precision limit of double-precision floating-point arithmetic ([grover_approx.py#L36](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L36))
+- **Ω₁₀₂₃ (Annihilation Constant)**: 1023 qubits - the precise boundary where exponential growth transitions to constant-time operation due to IEEE 754 double-precision floating-point limitations ([grover_approx.py#L44](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L44))
+- **ln(2) (Logarithmic Scaling Constant)**: ≈ 0.6931471805599453 - the natural logarithm of 2, serving as the foundation for logarithmic scaling to bypass computational limits ([grover_approx.py#L37](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L37))
+- **π/4 (Grover Constant)**: ≈ 0.7853981633974483 - the optimal iteration constant derived from Grover's quantum search algorithm ([grover_approx.py#L38](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L38))
+- **IEEE 754 ε (Machine Epsilon)**: 2.220446049250313e-16 - the fundamental precision limit of double-precision floating-point arithmetic ([grover_approx.py#L36](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L36))
 
 ### Analytical Formulas
 
@@ -33,7 +33,7 @@ The framework replaces iterative approximation with exact analytical computation
 For a quantum system with n qubits, the initial amplitude is 1/√(2^n). Using the small-angle approximation for large n: 
 - θ = asin(1/√(2^n)) ≈ 1/√(2^n) for small n
 - log(θ) = log(1/√(2^n)) = -n·log(2)/2
-- θ = exp(-n·log(2)/2) ([amplitude_engine.py#L88](file:///e:/A.B.S.O.L.U.T.E/core/amplitude_engine.py#L88), [grover_approx.py#L120](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L120))
+- θ = exp(-n·log(2)/2) ([amplitude_engine.py#L88](file:///d:/A.B.S.O.L.U.T.E/core/amplitude_engine.py#L88), [grover_approx.py#L120](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L120))
 
 **Theta Calculation**: 
 ```
@@ -43,7 +43,7 @@ theta = exp(log_theta)           # Logarithmic scaling transformation [grover_ap
 ```
 
 **Mathematical Derivation of Optimal Iterations**: 
-Grover's algorithm requires k iterations where sin²((2k+1)θ) = 1, giving k = π/(4θ) - 1/2 ([grover_approx.py#L129](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L129)). For large k > 1e15, Taylor refinement is used: sin²(π/2 - ε) = 1 - ε² ([grover_approx.py#L141](file:///e:/A.B.S.O.L.U.T.E/core/grover_approx.py#L141)).
+Grover's algorithm requires k iterations where sin²((2k+1)θ) = 1, giving k = π/(4θ) - 1/2 ([grover_approx.py#L129](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L129)). For large k > 1e15, Taylor refinement is used: sin²(π/2 - ε) = 1 - ε² ([grover_approx.py#L141](file:///d:/A.B.S.O.L.U.T.E/core/grover_approx.py#L141)).
 
 **Optimal Iterations**: 
 ```
@@ -51,7 +51,7 @@ k_opt = π/(4 × theta) - 1/2      # Grover's optimal iteration formula [grover_
 ```
 
 **Mathematical Derivation of Final Amplitude**: 
-The final state after k_opt iterations is |ψ⟩ = sin((2k+1)θ)|good⟩ + cos((2k+1)θ)|bad⟩ ([amplitude_engine.py#L125](file:///e:/A.B.S.O.L.U.T.E/core/amplitude_engine.py#L125)). The probability of measuring a good state is sin²((2k+1)θ).
+The final state after k_opt iterations is |ψ⟩ = sin((2k+1)θ)|good⟩ + cos((2k+1)θ)|bad⟩ ([amplitude_engine.py#L125](file:///d:/A.B.S.O.L.U.T.E/core/amplitude_engine.py#L125)). The probability of measuring a good state is sin²((2k+1)θ).
 
 **Final Amplitude**: 
 ```

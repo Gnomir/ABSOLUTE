@@ -167,7 +167,7 @@ The Chief Architect shares this truth with complete transparency:
 
 ### **Production-Ready Modules:**
 
-#### **1. AI Training Engine** ([`api/routes/ai_training.py`](file:///e:/A.B.S.O.L.U.T.E/api/routes/ai_training.py))
+#### **1. AI Training Engine** ([`api/routes/ai_training.py`](file:///d:/A.B.S.O.L.U.T.E/api/routes/ai_training.py))
 ```
 Lines of Code:        792
 Unit Tests:           101/101 passing (100%)
@@ -186,7 +186,7 @@ Power Requirement:    19V laptop adapter
 - `POST /api/v1/ai/energy_report` - Energy displacement calculator
 - `GET /api/v1/ai/capabilities` - Module capabilities
 
-#### **2. AI School Engine** ([`api/routes/ai_school.py`](file:///e:/A.B.S.O.L.U.T.E/api/routes/ai_school.py))
+#### **2. AI School Engine** ([`api/routes/ai_school.py`](file:///d:/A.B.S.O.L.U.T.E/api/routes/ai_school.py))
 ```
 Lines of Code:        676
 Unit Tests:           28/28 passing (100%)

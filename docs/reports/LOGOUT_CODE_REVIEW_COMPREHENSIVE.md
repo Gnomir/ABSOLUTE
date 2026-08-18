@@ -199,7 +199,7 @@ else if (axiosError.code === 'ECONNABORTED') {
 - ✅ 5xx: Server errors logged with status
 - ✅ Network errors: Message sanitized and logged
 
-**Backend Analysis** ([auth.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/auth.py#L348-L374)):
+**Backend Analysis** ([auth.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/auth.py#L348-L374)):
 
 | Status | Scenario | Handling |
 |--------|----------|----------|

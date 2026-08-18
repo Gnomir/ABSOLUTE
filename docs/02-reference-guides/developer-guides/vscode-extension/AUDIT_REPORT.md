@@ -265,7 +265,7 @@ code --install-extension absolute-quantum-1.0.1.vsix
 
 ### 1. Package Extension
 ```bash
-cd e:\A.B.S.O.L.U.T.E\vscode-extension
+cd d:\A.B.S.O.L.U.T.E\vscode-extension
 npm run package
 ```
 

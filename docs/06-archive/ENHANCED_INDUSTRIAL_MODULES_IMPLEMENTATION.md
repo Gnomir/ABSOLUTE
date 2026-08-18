@@ -494,7 +494,7 @@ def record_hourly_metrics(module, endpoint, metrics_dict, db):
 ### 1. Run Migration
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 alembic upgrade head
 ```
 

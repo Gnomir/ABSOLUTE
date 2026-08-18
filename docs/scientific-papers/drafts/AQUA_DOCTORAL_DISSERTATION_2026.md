@@ -425,6 +425,18 @@ Compare: H2O requires cumulative score sum = Σₜ A_{t,j} across all past steps
 
 Flat eviction scales linearly; paged eviction is constant — 497× advantage at 16K context.
 
+> **КОРЕКЦІЯ (04.08.2026):** Синхронізовано з `docs/reports/AQUA_DOCTORAL_
+> DISSERTATION_2026.md` — ця таблиця ніколи не була відтворена жодним реальним
+> бенчмарком (`tests/unit/test_grover_cache_eviction.py` порожній). Реальний
+> вимірювальний бенчмарк (`benchmarks/benchmark_grover_cache_eviction_latency.py`,
+> 16384 токенів, median з 20 повторів) показав поточну Python-реалізацію
+> `PagedGroverCache.evict_low_amplitude_blocks()` приблизно в **9× повільніше**
+> за наївний неблоковий базовий метод, не швидше — домінує O(n_blocks)-скан
+> (`.mean().item()` на кожен із 1024 блоків), а не сам крок вилучення блока
+> (який справді O(1), Theorem 5.1 у цій частині коректна). CUDA "Lock-Free Array
+> Stack" — не реалізований ніде в репозиторії, лише проєктний псевдокод. Повний
+> розбір — у канонічній версії, `docs/reports/AQUA_DOCTORAL_DISSERTATION_2026.md` §5.4.
+
 ---
 
 # CHAPTER 6: N-ANNEALING — ORGANIC DIMENSIONALITY GROWTH
@@ -898,7 +910,7 @@ AQUA establishes:
 
 **Mathematical rigor:** P = cos²(2εθ_N) proven bounded, monotone, and analytically stable for all n (Theorems 3.1, P3.1–P3.4). QALF derived from MDL theory (Chapter 4).
 
-**Architectural innovation:** PagedGroverCache O(1) eviction (Theorem 5.1), 7–497× empirical speedup. N-Annealing with orthogonal null-space expansion (Theorem 6.1).
+**Architectural innovation:** PagedGroverCache free-block-return step is O(1) (Theorem 5.1, verified by `test_eviction_is_o1_free_list`); the 7–497× "empirical" speedup table (§5.4) was never actually measured -- see the §5.4 correction note. N-Annealing with orthogonal null-space expansion (Theorem 6.1).
 
 **Hardware completeness:** ≤17 µs on STM32H7 ($5 Cortex-M7) via DMA double-buffer (Chapter 8).
 

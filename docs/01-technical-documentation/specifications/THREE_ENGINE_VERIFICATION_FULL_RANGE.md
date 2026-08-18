@@ -244,9 +244,9 @@ Engine 3 (BigDecimal) зберігає 50-знакову точність нав
 
 ## ФАЙЛИ ВЕРИФІКАЦІЇ
 
-1. [verify_three_engines_full_range.py](file:///e:/A.B.S.O.L.U.T.E/verify_three_engines_full_range.py) - Повний тест всіх 3 двигунів
-2. [verify_phase_stability_n1M.py](file:///e:/A.B.S.O.L.U.T.E/verify_phase_stability_n1M.py) - Попередній тест (тільки f64)
-3. [PHASE_STABILITY_VERIFICATION_REPORT_N1M.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHASE_STABILITY_VERIFICATION_REPORT_N1M.md) - Звіт про стабільність фази
+1. [verify_three_engines_full_range.py](file:///d:/A.B.S.O.L.U.T.E/verify_three_engines_full_range.py) - Повний тест всіх 3 двигунів
+2. [verify_phase_stability_n1M.py](file:///d:/A.B.S.O.L.U.T.E/verify_phase_stability_n1M.py) - Попередній тест (тільки f64)
+3. [PHASE_STABILITY_VERIFICATION_REPORT_N1M.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHASE_STABILITY_VERIFICATION_REPORT_N1M.md) - Звіт про стабільність фази
 
 ---
 

@@ -24,7 +24,7 @@ All 8 Prometheus metrics for the HoloMisha Circuit Breaker have been successfull
 
 ### 1. Metrics Definition ✅
 
-All 8 metrics are defined in [prometheus_metrics.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/prometheus_metrics.py#L213-L257):
+All 8 metrics are defined in [prometheus_metrics.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/prometheus_metrics.py#L213-L257):
 
 | Metric | Type | Description |
 |--------|------|-------------|
@@ -39,7 +39,7 @@ All 8 metrics are defined in [prometheus_metrics.py](file:///e:/A.B.S.O.L.U.T.E/
 
 ### 2. Helper Functions ✅
 
-All 8 helper functions are implemented and tested [prometheus_metrics.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/prometheus_metrics.py#L439-L485):
+All 8 helper functions are implemented and tested [prometheus_metrics.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/prometheus_metrics.py#L439-L485):
 
 ```python
 set_holomisha_cb_state(state, state_value)
@@ -54,7 +54,7 @@ set_holomisha_cb_retry_after(seconds)
 
 ### 3. Circuit Breaker Integration ✅
 
-The circuit breaker imports shared metrics from prometheus_metrics.py to avoid duplicate registration [holomisha_client.py](file:///e:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py#L83-L125):
+The circuit breaker imports shared metrics from prometheus_metrics.py to avoid duplicate registration [holomisha_client.py](file:///d:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py#L83-L125):
 
 ```python
 def _ensure_prometheus_metrics() -> None:
@@ -72,7 +72,7 @@ def _ensure_prometheus_metrics() -> None:
 
 ### 4. Verification Script Results ✅
 
-Ran [verify_prometheus_simple.py](file:///e:/A.B.S.O.L.U.T.E/scripts/verify_prometheus_simple.py):
+Ran [verify_prometheus_simple.py](file:///d:/A.B.S.O.L.U.T.E/scripts/verify_prometheus_simple.py):
 
 ```
 [Step 1] Checking prometheus_client...
@@ -110,7 +110,7 @@ pytest tests/unit/test_holomisha_circuit_breaker.py tests/unit/test_holomisha_cl
 
 ### 6. /metrics Endpoint ✅
 
-The endpoint is registered in [gateway.py](file:///e:/A.B.S.O.L.U.T.E/api/gateway.py#L430-L433):
+The endpoint is registered in [gateway.py](file:///d:/A.B.S.O.L.U.T.E/api/gateway.py#L430-L433):
 
 ```python
 @app.get("/metrics")
@@ -125,7 +125,7 @@ async def prometheus_metrics():
 
 ## Alerting Rules
 
-7 alerting rules are configured in [alert_rules.yml](file:///e:/A.B.S.O.L.U.T.E/monitoring/alert_rules.yml#L254-L329):
+7 alerting rules are configured in [alert_rules.yml](file:///d:/A.B.S.O.L.U.T.E/monitoring/alert_rules.yml#L254-L329):
 
 | Alert | Severity | Condition | Duration |
 |-------|----------|-----------|----------|
@@ -268,10 +268,10 @@ scrape_configs:
 
 ## Files Modified
 
-1. [api/utils/holomisha_client.py](file:///e:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py) - Circuit breaker integration
-2. [api/routes/prometheus_metrics.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/prometheus_metrics.py) - Metric definitions and helpers
-3. [monitoring/alert_rules.yml](file:///e:/A.B.S.O.L.U.T.E/monitoring/alert_rules.yml) - Alerting rules
-4. [scripts/verify_prometheus_simple.py](file:///e:/A.B.S.O.L.U.T.E/scripts/verify_prometheus_simple.py) - Verification script
+1. [api/utils/holomisha_client.py](file:///d:/A.B.S.O.L.U.T.E/api/utils/holomisha_client.py) - Circuit breaker integration
+2. [api/routes/prometheus_metrics.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/prometheus_metrics.py) - Metric definitions and helpers
+3. [monitoring/alert_rules.yml](file:///d:/A.B.S.O.L.U.T.E/monitoring/alert_rules.yml) - Alerting rules
+4. [scripts/verify_prometheus_simple.py](file:///d:/A.B.S.O.L.U.T.E/scripts/verify_prometheus_simple.py) - Verification script
 
 ---
 

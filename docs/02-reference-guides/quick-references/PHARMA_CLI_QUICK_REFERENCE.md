@@ -303,9 +303,9 @@ python cli.py serve
 
 ## 📚 Additional Resources
 
-- **User Guide**: [PHARMA_USER_GUIDE.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHARMA_USER_GUIDE.md)
-- **Technical Documentation**: [PHARMA_TECHNICAL_DOCUMENTATION.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)
-- **CLI Synchronization Report**: [CLI_PHARMA_V3_SYNCHRONIZATION_REPORT.md](file:///e:/A.B.S.O.L.U.T.E/CLI_PHARMA_V3_SYNCHRONIZATION_REPORT.md)
+- **User Guide**: [PHARMA_USER_GUIDE.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHARMA_USER_GUIDE.md)
+- **Technical Documentation**: [PHARMA_TECHNICAL_DOCUMENTATION.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)
+- **CLI Synchronization Report**: [CLI_PHARMA_V3_SYNCHRONIZATION_REPORT.md](file:///d:/A.B.S.O.L.U.T.E/CLI_PHARMA_V3_SYNCHRONIZATION_REPORT.md)
 
 ---
 

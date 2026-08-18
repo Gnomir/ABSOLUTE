@@ -612,7 +612,7 @@ class TestResponse:
 
 **Command:**
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python -m pytest tests/integration/test_websocket.py \
                  tests/integration/test_admin_integration.py \
                  tests/integration/test_user_activation_flow.py \
@@ -822,7 +822,7 @@ The implementation is:
 ### Run All Authentication Tests
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 
 # All cookie auth tests
 python -m pytest tests/integration/test_websocket.py \

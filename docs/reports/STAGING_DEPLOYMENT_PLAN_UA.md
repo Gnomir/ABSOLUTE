@@ -130,7 +130,7 @@ Test-Path .env.staging
 
 ```powershell
 # Крок 1: Перейти в корінь проекту
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 
 # Крок 2: Завантажити staging середовище
 $env:APP_ENV = "staging"

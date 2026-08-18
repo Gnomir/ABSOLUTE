@@ -299,9 +299,9 @@ docs/03-scientific-papers/whitepapers/science_quantum_irrelevance.tex
 
 ## 📋 Створені Файли
 
-1. **[scripts/consolidate_scientific_papers.py](file:///e:/A.B.S.O.L.U.T.E/scripts/consolidate_scientific_papers.py)** - Скрипт консолідації (320 рядків)
-2. **[docs/03-scientific-papers/INDEX.md](file:///e:/A.B.S.O.L.U.T.E/docs/03-scientific-papers/INDEX.md)** - Головний індекс наукових робіт
-3. **[docs/SCIENTIFIC_PAPERS_CONSOLIDATION_REPORT_UA.md](file:///e:/A.B.S.O.L.U.T.E/docs/SCIENTIFIC_PAPERS_CONSOLIDATION_REPORT_UA.md)** - Цей звіт
+1. **[scripts/consolidate_scientific_papers.py](file:///d:/A.B.S.O.L.U.T.E/scripts/consolidate_scientific_papers.py)** - Скрипт консолідації (320 рядків)
+2. **[docs/03-scientific-papers/INDEX.md](file:///d:/A.B.S.O.L.U.T.E/docs/03-scientific-papers/INDEX.md)** - Головний індекс наукових робіт
+3. **[docs/SCIENTIFIC_PAPERS_CONSOLIDATION_REPORT_UA.md](file:///d:/A.B.S.O.L.U.T.E/docs/SCIENTIFIC_PAPERS_CONSOLIDATION_REPORT_UA.md)** - Цей звіт
 
 ---
 

@@ -288,14 +288,14 @@ TOTAL: 27 tests PASSED
 ## 📞 RESOURCES
 
 ### **Test Files:**
-- [test_hybrid_pipeline_unit.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_unit.py) — Mathematical correctness
-- [test_hybrid_pipeline_integration.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_integration.py) — API + Auth + DB
-- [test_hybrid_pipeline_api.py](file:///e:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_api.py) — Existing API tests
+- [test_hybrid_pipeline_unit.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_unit.py) — Mathematical correctness
+- [test_hybrid_pipeline_integration.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_integration.py) — API + Auth + DB
+- [test_hybrid_pipeline_api.py](file:///d:/A.B.S.O.L.U.T.E/tests/test_hybrid_pipeline_api.py) — Existing API tests
 
 ### **Code Under Test:**
-- [api/routes/hybrid_pipeline.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/hybrid_pipeline.py) — API routes
-- [api/db/models.py](file:///e:/A.B.S.O.L.U.T.E/api/db/models.py#L1229-L1306) — Database model
-- [experiments/silicon_monolith_v2/hybrid_pipeline/](file:///e:/A.B.S.O.L.U.T.E/experiments/silicon_monolith_v2/hybrid_pipeline/) — Core pipeline
+- [api/routes/hybrid_pipeline.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/hybrid_pipeline.py) — API routes
+- [api/db/models.py](file:///d:/A.B.S.O.L.U.T.E/api/db/models.py#L1229-L1306) — Database model
+- [experiments/silicon_monolith_v2/hybrid_pipeline/](file:///d:/A.B.S.O.L.U.T.E/experiments/silicon_monolith_v2/hybrid_pipeline/) — Core pipeline
 
 ---
 

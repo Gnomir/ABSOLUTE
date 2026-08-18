@@ -461,10 +461,10 @@ const result = await apiRequest("POST", "/api/v1/pharma/vqe", {
 
 ## 🔗 Related Documentation
 
-1. **[VSCODE_PHARMA_V3_UPDATE_PLAN.md](file:///e:/A.B.S.O.L.U.T.E/VSCODE_PHARMA_V3_UPDATE_PLAN.md)** — Detailed implementation templates
-2. **[SDK_PHARMA_SYNC_COMPLETE.md](file:///e:/A.B.S.O.L.U.T.E/SDK_PHARMA_SYNC_COMPLETE.md)** — SDK synchronization report
-3. **[PHARMA_TECHNICAL_DOCUMENTATION.md](file:///e:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)** — Backend API reference
-4. **[api/routes/pharma.py](file:///e:/A.B.S.O.L.U.T.E/api/routes/pharma.py)** — Source of truth for v3.0 API
+1. **[VSCODE_PHARMA_V3_UPDATE_PLAN.md](file:///d:/A.B.S.O.L.U.T.E/VSCODE_PHARMA_V3_UPDATE_PLAN.md)** — Detailed implementation templates
+2. **[SDK_PHARMA_SYNC_COMPLETE.md](file:///d:/A.B.S.O.L.U.T.E/SDK_PHARMA_SYNC_COMPLETE.md)** — SDK synchronization report
+3. **[PHARMA_TECHNICAL_DOCUMENTATION.md](file:///d:/A.B.S.O.L.U.T.E/docs/PHARMA_TECHNICAL_DOCUMENTATION.md)** — Backend API reference
+4. **[api/routes/pharma.py](file:///d:/A.B.S.O.L.U.T.E/api/routes/pharma.py)** — Source of truth for v3.0 API
 
 ---
 

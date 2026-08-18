@@ -332,7 +332,7 @@ This shows ongoing optimization efforts are yielding results.
 ### Can You Reproduce This?
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python benchmark_native_vs_wasm.py
 ```
 

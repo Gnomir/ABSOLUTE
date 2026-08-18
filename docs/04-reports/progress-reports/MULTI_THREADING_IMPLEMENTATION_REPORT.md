@@ -214,7 +214,7 @@ note: please ensure that Visual Studio 2017 or later,
 
 **Command after installation**:
 ```bash
-cd e:\A.B.S.O.L.U.T.E\core\native_extension
+cd d:\A.B.S.O.L.U.T.E\core\native_extension
 maturin develop --release
 ```
 
@@ -361,7 +361,7 @@ for threads in [1, 2, 3, 4, 5, 6]:
 
 ```bash
 # 1. Navigate to native extension directory
-cd e:\A.B.S.O.L.U.T.E\core\native_extension
+cd d:\A.B.S.O.L.U.T.E\core\native_extension
 
 # 2. Compile with multi-threading support
 maturin develop --release
@@ -370,7 +370,7 @@ maturin develop --release
 python -c "from omega_core_native import OmegaNativeEngine; print('✅ Loaded')"
 
 # 4. Run benchmark
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python benchmark_native_vs_wasm.py
 ```
 
@@ -379,7 +379,7 @@ python benchmark_native_vs_wasm.py
 **Option A**: Install Build Tools (see compilation blocker section)
 
 **Option B**: Use existing single-threaded .pyd (189M ops/sec):
-- File: `e:\A.B.S.O.L.U.T.E\omega_core_native.cp311-win_amd64.pyd`
+- File: `d:\A.B.S.O.L.U.T.E\omega_core_native.cp311-win_amd64.pyd`
 - Performance: 189M ops/sec (22.7% of target)
 - Status: Already compiled, works now
 

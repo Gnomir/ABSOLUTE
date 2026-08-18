@@ -130,7 +130,7 @@ Test-Path .env.staging
 
 ```powershell
 # Step 1: Navigate to project root
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 
 # Step 2: Load staging environment
 $env:APP_ENV = "staging"

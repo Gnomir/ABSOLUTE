@@ -285,7 +285,7 @@ This work demonstrates our partnership's commitment to **empirical truth** (code
 ### Run All Authentication Tests
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 
 # WebSocket tests
 python -m pytest tests/integration/test_websocket.py -v

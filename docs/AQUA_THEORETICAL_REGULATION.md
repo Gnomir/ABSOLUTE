@@ -2,7 +2,7 @@
 
 **Автор:** Міронов Михайло Вікторович  
 **Статус системи:** FULLY WORKING · 7100+ Unit Tests Passed · 0% Stubs/Placeholders  
-**Workspace:** `E:\A.B.S.O.L.U.T.E`  
+**Workspace:** `D:\A.B.S.O.L.U.T.E`  
 **Дата:** 28 червня 2026  
 
 ---

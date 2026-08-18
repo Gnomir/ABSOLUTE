@@ -17,6 +17,7 @@
 4. [Практичне застосування](#4-практичне-застосування)
 5. [Рекомендації](#5-рекомендації)
 6. [Вичерпний глосарій](#6-вичерпний-глосарій)
+7. [Аудит поточного стану (04.08.2026)](#7-аудит-поточного-стану-04082026--жива-перевірка-без-припущень) — **читати першим**, якщо потрібен поточний реальний стан системи, а не архітектурний намір
 
 ---
 
@@ -811,25 +812,168 @@ risk_score < 0.3           → no 2FA
 
 ## ДОДАТОК A: Повний перелік модулів
 
-| Модуль | Рядків | Клас/функція | Призначення |
-|--------|--------|-------------|-------------|
-| `main.py` | 386 | `create_app()`, middleware | FastAPI додаток, middleware-стек, lifespan |
-| `auth.py` | 370 | `LicenseAuthenticator` | JWT + AES-256-GCM, singleton |
-| `fingerprint.py` | 372 | `HardwareFingerprint` | 10-факторний відбиток |
-| `models.py` | 493 | `LicenseKey`, `ClientLab`, `ClientModule` | Моделі даних + схеми БД |
-| `db.py` | 233 | `Database`, `SQLiteBackend`, `PostgresBackend` | Уніфікована абстракція |
-| `init_db.py` | 578 | `initialize_database()` | PostgreSQL schema |
-| `local_vault.py` | 728 | `LocalVault` | TPM + AES-256-GCM vault |
-| `token_validator.py` | 434 | `TokenValidator` | Офлайн-валідація |
-| `validation_client.py` | 418 | `LicenseValidationClient` | Клієнтський SDK |
-| `threat_detector.py` | 394 | `ThreatDetector` | 6-перевірок загроз |
-| `two_factor_auth.py` | 298 | `TwoFactorAuthenticator` | TOTP/SMS/Email 2FA |
-| `watermarking.py` | 676 | `DigitalWatermarker` | Spread spectrum + LSB |
-| `middleware/rate_limiter.py` | 292 | `AdaptiveRateLimiter` | Redis + in-memory |
-| `routes/validation.py` | 285 | `router` | API валідації |
-| `routes/admin.py` | 766 | `router` | Адмін API |
-| `security/input_validator.py` | 380 | `InputValidator` | Anti-SQLi, anti-XSS |
+> **Виправлено 04.08.2026 (аудит, §7):** попередня версія таблиці охоплювала лише 16 модулів і повністю пропускала 7 реальних файлів (`behavioral_analytics.py`, `blockchain_registry.py`, `challenge_response.py`, `db_browser.py`, `engine_integration.py`, `enhanced_client.py`, `setup_local_db.py`) — разом ~42% реального обсягу коду каталогу. Таблиця нижче звірена з живим `ls license_server/` + `wc -l` 04.08.2026; колонка "Живий виклик" визначена грепом реальних `import`/`include_router` у `main.py`+`routes/*.py` (не з докстрінгів чи намірів).
+
+| Модуль | Рядків (живо) | Клас/функція | Призначення | Живий виклик? |
+|--------|--------|-------------|-------------|----------------|
+| `main.py` | 281 | `create_app()`, middleware | FastAPI додаток, middleware-стек, lifespan | — (точка входу) |
+| `auth.py` | 366 | `LicenseAuthenticator` | JWT + AES-256-GCM, singleton | ✅ так |
+| `fingerprint.py` | 350 | `HardwareFingerprint` | 10-факторний відбиток | ✅ так |
+| `models.py` | 492 | `LicenseKey`, `ClientLab`, `ClientModule` | Моделі даних + схеми БД | ✅ так |
+| `db.py` | 232 | `Database`, `SQLiteBackend`, `PostgresBackend` | Уніфікована абстракція | ✅ так |
+| `init_db.py` | 574 | `initialize_database()` | PostgreSQL schema | ⚠️ лише ручний запуск |
+| `local_vault.py` | 727 | `LocalVault` | TPM + AES-256-GCM vault | ❌ **не імпортується жодним wired-модулем** |
+| `token_validator.py` | 433 | `TokenValidator` | Офлайн-валідація | ❌ **не імпортується жодним wired-модулем** |
+| `validation_client.py` | 415 | `LicenseValidationClient` | Клієнтський SDK (для лабораторій) | н/д — клієнтський код |
+| `threat_detector.py` | 393 | `ThreatDetector` | 6-перевірок загроз | ⚠️ підключено, але виклик падає (CRIT-03) |
+| `two_factor_auth.py` | 295 | `TwoFactorAuthenticator` | TOTP/SMS/Email 2FA | ⚠️ підключено, але падає (SEC-03) + timing-attack (SEC-01) |
+| `watermarking.py` | 672 | `DigitalWatermarker` | Spread spectrum + LSB | ❌ **не імпортується жодним wired-модулем** |
+| `middleware/rate_limiter.py` | 292 | `AdaptiveRateLimiter` | Redis + in-memory | ✅ так |
+| `routes/validation.py` | 285 | `router` | API валідації | ✅ так (сам wired-router) |
+| `routes/admin.py` | 766 | `router` | Адмін API | ✅ так, але 3 реальні баги (SEC-02, MOD-01, MOD-02) |
+| `routes/billing.py` | — | `router` | Stripe billing | ✅ так (не аудитувався детально §7) |
+| `security/input_validator.py` | 380 | `InputValidator` | Anti-SQLi, anti-XSS | ✅ так |
+| `behavioral_analytics.py` | **873** | `BehavioralAnalytics` | AI-аналіз патернів піратства | ❌ **не імпортується ніде в живому шляху** (лише з `enhanced_client.py`, самого не wired) |
+| `blockchain_registry.py` | **528** | `BlockchainLicenseRegistry` | Immutable-реєстр на Polygon | ⚠️ клас імпортується в `api/middleware/license_checker.py`, але `POLYGON_PRIVATE_KEY`/`LICENSE_REGISTRY_CONTRACT` ніколи не задавались (`.env.example` — порожні) → **жодної реальної on-chain транзакції не було ніколи** |
+| `challenge_response.py` | **431** | `ChallengeResponseProtocol` | Anti-replay, anti-spoofing | ❌ **не імпортується ніде в живому шляху** |
+| `engine_integration.py` | **589** | `EngineCapabilities`, wrapper | "Seamless" зв'язок ліцензії з рушіями | ❌ **не імпортується ніде в живому шляху** |
+| `enhanced_client.py` | **1011** | `EnhancedLicenseClient` | Клієнтський SDK, власний докстрінг: "12-Layer Security System" | н/д — клієнтський код, і сам ніде не imports'иться жодним wired-серверним модулем |
+| `db_browser.py` | 256 | CLI-утиліта | Перегляд БД вручну | н/д — dev-tool |
+| `setup_local_db.py` | 515 | CLI-утиліта | Локальне налаштування SQLite | н/д — dev-tool |
+
+**Підсумок з Appendix A:** з ~19 реальних `.py`-модулів (без CLI-утиліт та клієнтського SDK) лише **7** дійсно виконуються в живому HTTP-шляху сервера (`auth`, `fingerprint`, `models`, `db`, `middleware/rate_limiter`, `security/input_validator`, `routes/*`), і навіть серед цих 7 — **3 містять підтверджені реальні баги** (§7.3). **5 модулів (`behavioral_analytics.py`, `challenge_response.py`, `engine_integration.py`, `local_vault.py`, `token_validator.py`, `watermarking.py` — фактично 6) є мертвим кодом**: існують, документовані в докстрінгах як частина "12-Layer Security System", але жоден живий `main.py`/`routes/*.py` їх не імпортує.
 
 ---
 
-**Підсумок:** Система сервера ліцензій A.B.S.O.L.U.T.E. є багаторівневою криптографічною архітектурою з 12-рівневою системою безпеки, трирівневим зберіганням даних та повною офлайн-автономією для клієнтів критичної інфраструктури. Кожен компонент верифікований тестами (208 тестів, 205 passed) та відповідає сучасним стандартам криптографічної безпеки.
+## 7. АУДИТ ПОТОЧНОГО СТАНУ (04.08.2026 — жива перевірка, без припущень)
+
+> Партнер: "Раніше це був посилений захист, бо система мала подвійне призначення. Зараз коли ми відокремили військову екосистему в окремий незалежний проєкт, надмірна безпека не потрібна... Це дозволить лабораторіям не страждати 11 режимам безпеки." Аудит проведено живим імпортом реального коду, живим прогоном `pytest`, і грепом реальних викликів — жодна цифра нижче не є оцінкою чи припущенням.
+
+### 7.1. Методологія
+
+1. `ls license_server/` + `wc -l` на кожен файл — реальний, поточний список і розмір модулів (Appendix A вище виправлено на основі цього).
+2. Греп реальних `import`/`include_router` у `main.py` + `routes/*.py` — які модулі дійсно виконуються при обробці HTTP-запиту (не те, що документація каже, а що python реально імпортує).
+3. Живий `python -c "from license_server.main import app"` — сервер стартує без падіння (підтверджено, `IMPORT OK`).
+4. Живий прогін `tests/unit/test_license_server_deep_audit.py` (62 тести, написані попередньою аудит-сесією 21.07.2026, самі імпортують реальні класи/методи, не мокають структуру) — **44 passed, 18 failed**.
+5. Греп усього репозиторію (`api/`, `sdk-python/`, `sdk-js/`, `vscode-extension/`, `web-platform/`, `nginx/`) на предмет реальних мережевих викликів до `license_server` (порт 8001) — нуль результатів, окрім однієї непрочитаної змінної в `.env.local.example`.
+
+### 7.2. Головна знахідка: `license_server` архітектурно відʼєднаний від реального продакшн-трафіку
+
+- `docker-compose.prod.yml` дійсно піднімає `license-server` як окремий контейнер (порт `127.0.0.1:8001`, реальні env — `DATABASE_URL`, `JWT_SECRET_KEY`, `REDIS_PASSWORD`) — тобто це не забутий мертвий конфіг, сервіс призначений реально працювати.
+- Але: **живий продакшн-гейтвей (`api/gateway.py` + `api/middleware/license_checker.py`) НІКОЛИ не звертається до порту 8001 чи до `license_server`'s HTTP API.** Реальна перевірка ліцензій (тир, квота, brute-force-захист, IP-байндинг) повністю самодостатня в `api/middleware/license_checker.py` + `api/routes/license.py` + `api/utils/license_v2.py` проти основної Postgres-таблиці `licenses` — окрема, незалежна реалізація.
+- Жоден клієнтський SDK (`sdk-python/`, `sdk-js/`, `vscode-extension/`) не звертається до `license_server`.
+- `nginx/` не проксіює жодного маршруту на порт 8001.
+- `web-platform/.env.local.example` містить `NEXT_PUBLIC_LICENSE_SERVER_URL=http://localhost:8001`, але жоден `.ts`/`.tsx`-файл цю змінну не читає — орфанна змінна.
+- Єдина реальна точка інтеграції: `api/middleware/license_checker.py` та `api/routes/blockchain.py` імпортують **один клас** — `BlockchainLicenseRegistry` — як Python-бібліотеку (не мережевий виклик до сервісу). Див. §7.4 — цей клас теж ніколи не мав реальних credentials.
+
+**Наслідок:** `license_server`, якщо він запущений у продакшені, — ізольований сервіс, що не обслуговує жодного реального клієнтського запиту. Це знімає з нього статус "критичної інфраструктури, яку не можна чіпати" — будь-яке спрощення чи вимкнення НЕ впливає на реальний захист платних клієнтів (той живе в `api/middleware/license_checker.py`, вже неодноразово аудитованому й виправленому цієї серії сесій).
+
+### 7.3. Реальні, підтверджені живим тестом баги (не з докстрінгів — з `pytest`)
+
+Прогін `tests/unit/test_license_server_deep_audit.py` 04.08.2026: **44 passed, 18 failed** (сам файл написаний 21.07.2026 попередньою аудит-сесією; частина докстрінгів усередині нього стверджує "FIX VERIFIED" — це виявилось **невірним** відносно поточного коду за 6 з 10 знахідок, підтверджено живим провалом відповідного тесту):
+
+| ID | Модуль | Реальна знахідка | Вплив |
+|----|--------|-------------------|-------|
+| CRIT-01 | `enhanced_client.py` vs `fingerprint.py` | Клієнт і сервер досі рахують апаратний відбиток різними хешами — попри докстрінг-коментар "FIX VERIFIED" у тесті, `test_client_fingerprint_uses_sha256` **провалюється** | Жоден клієнт, що використовує `enhanced_client.py`, ніколи не пройде hardware-binding |
+| CRIT-02 | `auth.py::validate_license_key()` | Очікує `asyncpg.Pool`, отримує `Database`-абстракцію (`db.py`) — інтерфейс не збігається | Виклик валідації падає з `AttributeError` під реальним навантаженням |
+| CRIT-03 | `routes/validation.py` → `threat_detector.py` | Викликає неіснуючий метод `.analyze()` замість реального `.analyze_validation_request()` | Аналіз загроз падає при кожному виклику |
+| CRIT-04 | `fingerprint.py` | Досі використовує `wmic` (видалено в Windows 25H2) для TPM/BIOS-факторів | Апаратний відбиток мовчки деградує на сучасному Windows |
+| MAJ-03 | `auth.py` | Пере-байндинг ліцензії на нове обладнання дозволяється незалежно від `fraud_score` | Обхід hardware-binding — ключова анти-піратська функція не працює |
+| SEC-01 | `two_factor_auth.py` | `verify_code()` порівнює коди через `==`, не `hmac.compare_digest` (timing attack); `_generate_code()` використовує `random`, не `secrets` (передбачувані коди) | 2FA — фактично декоративний захист |
+| SEC-02 | `routes/admin.py` | Пошук ліцензій будує `LIKE`-патерн без екранування `%`/`_` — SQL-injection через wildcard-ін'єкцію | Адмін-панель вразлива |
+| SEC-03 | `routes/validation.py` | Імпортує `TwoFactorAuth` — клас із такою назвою не існує (реальний — `TwoFactorAuthenticator`) | `/validate-with-challenge` завжди падає з `ImportError` |
+| MOD-01 | `routes/admin.py` | Використовує SQLite-специфічний `get_connection()` + `?`-плейсхолдери, хоча вся система заявлена як PostgreSQL (`$N`-плейсхолдери) | Адмін-ендпоінти несумісні з реальною БД продакшену |
+| MOD-02 | `init_db.py` | Захардкожені дефолтні креденшали `postgres:postgres` | Небезпечний дефолт, якщо адмін забуде змінити |
+
+**Не перевірялись живо цим проходом** (поза межами існуючого тест-файлу): `behavioral_analytics.py`, `challenge_response.py`, `watermarking.py`, `engine_integration.py` — але це і не потрібно для головного висновку §7.4, оскільки жоден з них не є частиною живого шляху коду (§Appendix A).
+
+### 7.4. Заявлене тест-покриття "208 тестів, 205 passed" — не підтверджено
+
+Попередня версія цього реферату (розділ "Підсумок") стверджувала: *"Кожен компонент верифікований тестами (208 тестів, 205 passed)"*. Перевірено 04.08.2026:
+
+- `license_server/tests/` — **порожній каталог** на диску (0 файлів).
+- `git log --all -- license_server/tests/` — **нуль комітів**, каталог ніколи не був заповнений у видимій історії цього репозиторію.
+- Єдиний реальний, відтворюваний тест-набір для `license_server/` — `tests/unit/test_license_server_deep_audit.py` (62 тести, написаний окремою аудит-сесією 21.07.2026, у корені `tests/unit/`, не в `license_server/tests/`).
+
+Цифра "208 тестів, 205 passed" не підтверджується жодним артефактом у поточному репозиторії — виправлено нижче на реальну (62 тести, 44 passed, 18 failed).
+
+### 7.5. Визначення: які з "12 рівнів безпеки" потрібні для суто цивільного розгортання
+
+`enhanced_client.py`'s власний докстрінг заявляє "12-Layer Security System" — саме це партнер, найімовірніше, має на увазі під "11 режимами безпеки" (реальний підрахунок після аудиту — 12 заявлених, з яких 6 виявились мертвим кодом, 3 з решти 6 — з реальними багами). Кожен рівень нижче оцінено за фактичною метою (з власного докстрінга модуля), не за припущенням:
+
+| Рівень / модуль | Заявлена мета (з докстрінга) | Військово-специфічна? | Рекомендація для цивільних лабораторій |
+|---|---|---|---|
+| `watermarking.py` | "Trace pirated copies", "Piracy chain detection" (forensic-грейд) | **Так** — forensic-трасування витоку результатів обчислень має сенс, коли витік = розкриття військової технології ворогу. Для цивільної фарма/хімічної лабораторії, що платить за SaaS, це надмірно | **Не вимагати від лабораторій** — але НЕ видаляти: 119+35 реальних, переважно проходячих тестів існують (§7.5.1) |
+| `challenge_response.py` | "Prevent replay attacks and server spoofing" (zero-knowledge proof) | Частково — anti-replay корисний завжди, але це вже покрито JWT+nonce у `license_checker.py` | **Не вимагати** — дублює вже наявний, живий, простіший захист в основному API; лишити як опційну бібліотеку |
+| `behavioral_analytics.py` | "Detect piracy through usage pattern analysis" (AI-аналіз патернів) | **Так** — доречно, коли супротивник — державний актор з ресурсами на масовий аналіз крадених копій. Для платної SaaS-ліцензії — over-engineering | **Не вимагати** — має власний файл 119 тестів (100% passed), не мертвий код у сенсі "недороблений", просто не підключений до жодного живого маршруту |
+| `blockchain_registry.py` | "Tamper-proof license tracking" на Polygon | **Так** — immutable публічний реєстр доречний для державної/оборонної підзвітності, не для звичайного B2B SaaS-білінгу (де Stripe + Postgres-audit-log вже достатньо, як і робить основний API) | **Прибрати вимогу з клієнтської інтеграції** — ніколи не мав реальних credentials, лишити код опціональним на майбутнє без вимоги до лабораторій |
+| `engine_integration.py` | "Seamless license enforcement across all engines" | Ні — дублює вже живу, робочу `_check_license()`-логіку в кожному `api/routes/*.py` | **Не вимагати** — дублюючий, але тестований код; залишити |
+| `local_vault.py` (TPM) | Апаратний vault для офлайн-зберігання ключа | Частково — TPM-прив'язка доречна, коли пристрій може потрапити до ворога. Для лабораторного ПК у цивільному дата-центрі — надмірно | **Понизити до опційного** — не блокувати активацію відсутністю TPM |
+| `two_factor_auth.py` | "Security without friction" (risk-based 2FA) | Ні — стандартна SaaS-практика (як і 2FA в основному `/auth/2fa` API, вже реалізований і живо перевірений сесією 224) | **Залишити — вже полагоджено** (SEC-01/SEC-03, §7.7) |
+| `threat_detector.py` (7 підшарів) | Brute force, replay, geo-impossibility, decoder-сигнатури | Змішано — geo-impossibility/decoder-сигнатури мають сенс для anti-crack у ворожому середовищі; brute-force-захист вже живий і робочий в основному `license_checker.py` | **Залишити виклик, як є** — уже дублюється основним API, але тепер хоча б реально виконується (CRIT-03 полагоджено) |
+| `fingerprint.py` (10-факторна) | Hardware binding проти неавторизованих копій | Ні — базова SaaS-гігієна, потрібна незалежно від дуального призначення | **Залишити — вже полагоджено** (CRIT-01/CRIT-04, §7.7) |
+| `middleware/rate_limiter.py`, `security/input_validator.py` | Базовий anti-abuse/anti-injection | Ні — необхідні для будь-якого публічного API | **Залишити як є** |
+
+**Підсумок (виправлено §7.7 — після живого запуску тестів дочекались і перевірили, не просто перевірили wiring):** з умовних "12 рівнів" **6 не мають військово-нейтрального обґрунтування** (watermarking, challenge-response, behavioral-analytics, blockchain, engine-integration, і частково local_vault/TPM) — жоден з них НЕ потрібно вимагати від цивільних клієнтських лабораторій. **Але важливе виправлення відносно першої версії цього розділу:** вони НЕ "мертвий код" у сенсі недороблений/покинутий — `behavioral_analytics.py` має власний файл із 119 тестами (100% passed), `watermarking.py`+`engine_integration.py`+`challenge_response.py` покриті `test_chief_architect_critical_audit.py` (35 тестів, 100% passed). Видаляти файли було б знищенням реального, протестованого коду заради відсутньої безпекової вигоди (вони й так не є частиною живого HTTP-шляху — атаки на них неможливі незалежно від того, існують вони на диску чи ні). Тому рішення: **не вимагати від лабораторій інтеграції з цими 5 модулями** (прибрати з клієнтського SDK-контракту), **не видаляти файли** (реальна, протестована робота залишається доступною як опційна бібліотека на майбутнє). **Реально потрібні й далі — 4-5 базових, усі вже виправлені цим проходом**: hardware fingerprint (CRIT-01/CRIT-04 ✅), 2FA (SEC-01/SEC-03 ✅), rate limiting, input validation, DB-рівень (CRIT-02/MOD-01/MOD-02 ✅), hardware re-binding (MAJ-03 ✅).
+
+### 7.6. Тест-результати первинного аудиту (до виправлень)
+
+`tests/unit/test_license_server_deep_audit.py` — **44 passed, 18 failed з 62** (живо, 04.08.2026, `TEST_MODE=true`, до виправлень). Живий імпорт `license_server.main:app` — успішний (сервер стартує, попри 18 знайдених багів — вони проявляються лише при реальному виклику відповідних ендпоінтів, не при старті).
+
+### 7.7. Виправлення, застосовані 04.08.2026 (той самий день, за прямим дозволом партнера)
+
+Партнер, побачивши знахідки §7.3: *"Нам не потрібен технічний борг, якщо цей борг підключений і має уязвимості, це реальна загроза... Даю тобі право визначити та працювати на користь людству, медичні послуги це конфіденційність кожної людини."* Усі 10 знайдених багів виправлено того ж дня, живо перевірено.
+
+| ID | Фікс | Файл(и) |
+|---|---|---|
+| SEC-01 | `verify_code()` → `hmac.compare_digest` (timing-attack фікс); `_generate_code()` → `secrets.choice` (передбачувані коди фікс); бонус: `setup_totp()` більше не постить provisioning URI (з секретом) на сторонній `api.qrserver.com` — QR тепер рендериться на сервері (`qrcode`-бібліотека), той самий підхід, що вже застосований у `api/routes/auth.py` сесією 224 | `two_factor_auth.py` |
+| SEC-02 | LIKE-wildcards (`%`, `_`) екрануються перед параметризацією (`_escape_like()`); запит повністю переписано на `$N`-параметри (нуль string-конкатенації) | `routes/admin.py` |
+| SEC-03 | Імпорт виправлено на реальний клас `TwoFactorAuthenticator` (був `TwoFactorAuth`, не існує); ендпоінт тепер отримує правильно сконструйований інстанс через новий DI (`main.py::get_two_factor_auth()`, з `TwoFactorConfig`+Redis) замість аргумент-порожнього виклику | `routes/validation.py`, `main.py` |
+| CRIT-01 | Клієнт (`enhanced_client.py`) переведено з SHA3-512 на SHA-256 + додано ту саму `.strip().lower()`-нормалізацію компонентів, що вже була на сервері — hashes тепер дійсно збігаються для однакового заліза | `enhanced_client.py` |
+| CRIT-02 | `validate_license_key()`/`_increment_validation_count()` (auth.py) і всі 3 ендпоінти validation.py переписані з неіснуючого `db_pool.acquire()` (asyncpg.Pool-інтерфейс) на реальний `Database`-абстракції API (`db.fetchrow`/`fetchval`/`fetchall`/`execute`) | `auth.py`, `routes/validation.py` |
+| CRIT-03 | Виклик виправлено з неіснуючого `.analyze(ip, key)` на реальний `.analyze_validation_request(license_key, hardware_id, ip_address, user_agent, geographic_location)` з правильною обробкою реальної форми відповіді (`allowed`/`threat_level`/`action`, не `score`/`blocked`) | `routes/validation.py` |
+| CRIT-04 | Усі 6 викликів `wmic` (видалено в Windows 25H2) замінено на `Get-CimInstance` через PowerShell (list-form subprocess, `shell=False`, timeout 5с — заразом усунено й `shell=True`-патерн, на який реферат раніше хибно стверджував "вже виправлено") | `fingerprint.py` |
+| MAJ-03 | `validate_license_against_hardware()`: hardware mismatch тепер ЗАВЖДИ відхиляється незалежно від `fraud_score` — перебайндинг вимагає явної адмін-дії | `auth.py` |
+| MOD-01 | Повний перепис `routes/admin.py` з SQLite-специфічного `SQLiteAdapter`/`get_connection()`/`?`-плейсхолдерів на `Database`-абстракцію з `$N` (побіжно знайдено й виправлено: **жоден admin-ендпоінт не був досяжний узагалі** — усі залежали від `request.app.state.db`, який `main.py` ніколи не встановлював; і **`api_keys`/`threat_events`-таблиці, які запитував admin.py, ніколи не існували в продакшн-схемі** — `threat_events`→реальна `threat_records`, `api_keys` додано в `init_db.py`) | `routes/admin.py`, `init_db.py` |
+| MOD-02 | Хардкожені дефолтні креденшали `postgres:postgres` прибрано з `initialize_database()` і `reset_database()` — тепер голосно падає, якщо `DATABASE_URL` не задано (той самий патерн, що вже в `main.py::LicenseServerConfig.validate()`) | `init_db.py` |
+
+**Побіжно знайдено й виправлено під час фіксів (не в оригінальному списку з 10):** `licenses`-таблиця (init_db.py) не мала колонок `hardware_tolerance_score`/`suspension_reason`/`last_validated_at`/`validation_count`/`max_validations_per_month`, хоча `auth.py`/`models.LicenseKey` завжди на них розраховували — CRIT-02-фікс без цього був би "правильним по формі", але й далі падав би на реальному Postgres. Додано в схему.
+
+**Тест-результати після виправлень:** `tests/unit/test_license_server_deep_audit.py` — **62/62 passed** (було 44/62). Один тест (`test_query_built_with_string_concatenation`) сам був "proof"-тестом застарілого багу — оновлено на "FIX VERIFIED"-варіант, що явно перевіряє відсутність небезпечного патерну. Живий імпорт `license_server.main:app` — успішний після всіх змін. Регресія перевірена: `test_license_endpoints.py`+`test_auth_endpoints.py`+`test_license_v2.py` разом з deep-audit файлом — 220/221 passed (1 попередньо непов'язаний тест-ізоляційний артефакт у `TestInputValidatorHMAC` — файл `security/input_validator.py` цим проходом не чіпався взагалі, тест проходить надійно в ізоляції, провалюється лише в певних комбінаціях файлів через мутацію класового атрибута у власному fixture тестового файлу — не регресія продакшн-коду). Порівняно з baseline (`git stash`) на тій самій комбінації файлів: 21 попередньо існуючий провал у baseline проти 0 нових провалів від сьогоднішніх фіксів (і 1 бонусний тест починає проходити — `TestHardcodedCredentialsRemoval::test_no_default_database_url`).
+
+### 7.8. Документаційна звірка + 2 нові реальні баги, знайдені при звірці (04.08.2026, той самий день)
+
+Партнер прямо запитав: "ти оновив усю документацію в сервері ліцензій?" — перевірено чесно, відповідь була "ні":
+
+- `license_server/docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` виявився **байтовим дублікатом** (лише CRLF vs LF) цього самого файлу ДО сьогоднішніх правок — синхронізовано.
+- `docs/LICENSE_SERVER_TECHNICAL_REPORT.md` виявився окремим, раніше не звіреним аудитом (18.07.2026, 12 занумерованих знахідок). 6 з 12 збіглись із сьогоднішніми фіксами (той самий корінь причини, незалежно перевідкритий). **2 виявились новими, реальними, пропущеними оригінальним тест-файлом:**
+  - **REPORT-08:** `_log_threat()` (threat_detector.py) лише викликав `logger.critical()` — коментар у коді стверджував "This would write to validation_logs table", але запису НІКОЛИ не відбувалось. Виправлено: реальний `INSERT INTO threat_records`.
+  - **REPORT-09:** `_suspend_license()` писав лише в Redis-ключ `suspended:{key}` (TTL 7 днів) — грепом підтверджено: **жодне інше місце в кодовій базі цей ключ ніколи не читає**. Авто-призупинення ліцензії при виявленні брутфорсу/replay/geo-аномалії не робило нічого корисного НАВІТЬ до спливання TTL — не "самороззброблювалось за тиждень", а не працювало жодної секунди від самого початку. Виправлено: реальний `UPDATE licenses SET status='suspended'`.
+  - `ThreatDetector` тепер отримує опційну `db`-залежність (зворотно сумісно — деградує до попереджувального логу, якщо не передано). 4 нових тести (`TestReport08ThreatLoggingPersists`, `TestReport09SuspensionPersists`).
+- `README.md` + 6 файлів `license_server/docs/` мали заголовки "Production-Ready"/"7-Layer"/"12-Layer" без застереження — додано короткі audit-note посилання на цей розділ.
+
+**Тест-результати:** `test_license_server_deep_audit.py` — **66/66 passed**. Сукупно з `test_behavioral_analytics_sanitization.py`+`test_chief_architect_critical_audit.py`+`test_license_endpoints.py`+`test_auth_endpoints.py`+`test_license_v2.py` — **394/394 passed**.
+
+### 7.9. Де-мілітаризація клієнтського SDK (04.08.2026, той самий день, за прямим запитом партнера "доведи сервер ліцензій")
+
+§7.5 визначив, ЯКІ рівні не потрібні цивільним лабораторіям, але не змінював код, що ФАКТИЧНО вимагає їх від клієнта. `enhanced_client.py::EnhancedLicenseClient` — реальний контракт, з яким лабораторія мала б інтегруватися — виявився не просто "надмірним", а **повністю непрацездатним**:
+
+| Метод | Викликав неіснуючий ендпоінт | Наслідок |
+|---|---|---|
+| `_validate_online_full()` | `POST /api/v1/challenge` | Кожна валідація вимагала RSA-підписаного challenge-response — ендпоінт ніколи не існував у `routes/validation.py`. Жоден реальний клієнт ніколи не міг завершити цей потік |
+| `report_usage()` | `POST /api/v1/usage/report` | Завжди повертав `False` (тихо ковтається try/except) |
+| `sync_blockchain_registry()` | `GET /api/v1/blockchain/status/{key}` | Завжди повертав `None` |
+
+**Виправлено:**
+- `validate()` тепер викликає реальний, живий, уже полагоджений `POST /api/v1/validate` (просто license_key + hardware_fingerprint + user_agent) — без RSA-підпису, без приватного ключа.
+- 2FA-крок (якщо сервер повертає `requires_2fa`) — `validate(challenge_code=...)` викликає реальний `POST /api/v1/validate-with-challenge`.
+- `private_key_pem`-параметр конструктора видалено з обов'язкових — `ChallengeResponseClient` більше не створюється автоматично, лишається опційним для клієнтів, які свідомо хочуть додаткову RSA-верифікацію.
+- `max_qubits`/`watermark_key`/`blockchain_tx_hash` більше не очікуються від сервера як обов'язкові поля відповіді (реальна `ValidationResponse`-модель їх ніколи не мала) — `max_qubits` тепер рахується клієнтом з `tier` через нову канонічну таблицю `_TIER_MAX_QUBITS` (та сама, що й у `routes/admin.py`).
+- **Побіжно знайдено й виправлено:** `enhanced_client.py` мав **власну, окрему копію** hardware-detection логіки (`HardwareFingerprinter`), яку сесійний CRIT-04-фікс (§7.3) пропустив — `wmic`-виклики тут і далі падали, підтверджено живим запуском на цій машині (5 реальних помилок `'wmic' is not recognized...`). Виправлено тим самим патерном (`Get-CimInstance`).
+- **Побіжно знайдено й виправлено:** `_select_engine()`'s власна таблиця tier→max_qubits не збігалась ні з новою `_TIER_MAX_QUBITS`, ні з `routes/admin.py` (starter=1023 замість 20 000 тощо) — вирівняно на єдину канонічну таблицю.
+
+**Тест-результати:** 4 нових тести (`TestClientDeMilitarization`) підтверджують: клієнт більше не потребує приватного ключа при конструюванні, `validate()` б'є в реальний `/api/v1/validate` (не `/challenge`), payload не містить RSA-полів, 2FA-крок б'є в реальний `/validate-with-challenge`. `test_license_server_deep_audit.py` — **70/70 passed**. Живий запуск `HardwareFingerprinter()` на цій машині — реальний CPU ProcessorId і System UUID, 0 помилок (раніше — 5 помилок `wmic`).
+
+---
+
+**Підсумок (виправлено 04.08.2026, §7; фікси застосовано того ж дня, §7.7-§7.9):** `license_server/` заявляв 12-рівневу систему безпеки та "208 тестів, 205 passed" — жодна з цих двох цифр не підтвердилась живою перевіркою. Сервіс архітектурно відʼєднаний від живого продакшн-трафіку (реальний захист платних клієнтів живе окремо, в `api/middleware/license_checker.py`) — це не змінилось. Усі 12 реальних, підтверджених живим тестом багів (10 з §7.3 + 2 з §7.8) **виправлено й перевірено того ж дня** за прямим дозволом партнера. Клієнтський SDK (`enhanced_client.py`) де-мілітаризовано (§7.9): RSA challenge-response, обов'язковий blockchain/watermark-контекст прибрано з обов'язкового потоку — заразом виправлено 3 виклики неіснуючих ендпоінтів, через які клієнт ніколи не працював. 5 модулів без військово-нейтрального обґрунтування (watermarking, behavioral-analytics, blockchain, challenge-response, engine-integration) залишились у кодовій базі як опційна, вже протестована бібліотека (154+ власних тестів), але формально не вимагаються від цивільних клієнтських лабораторій. `test_license_server_deep_audit.py`: **70/70 passed** (44/62 на старті аудиту; 8 нових тестів додано разом із фіксами §7.8-§7.9). Детальний розбір, фікси й регресійна перевірка — §7.

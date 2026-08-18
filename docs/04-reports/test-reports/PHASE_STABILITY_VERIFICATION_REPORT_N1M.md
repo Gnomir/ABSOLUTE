@@ -391,7 +391,7 @@ No f64-based quantum amplitude system can maintain precision at N = 10^6. This i
 
 The complete verification script is available at:
 ```
-e:\A.B.S.O.L.U.T.E\verify_phase_stability_n1M.py
+d:\A.B.S.O.L.U.T.E\verify_phase_stability_n1M.py
 ```
 
 Run with:

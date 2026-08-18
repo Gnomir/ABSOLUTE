@@ -198,9 +198,9 @@ engine.run(1000, mega_targets)  # 1 FFI call
 
 ## Files Created
 
-1. **[test_wasm_performance.py](file:///e:/A.B.S.O.L.U.T.E/test_wasm_performance.py)** - Comprehensive WASM benchmark suite
-2. **[docs/WASM_PERFORMANCE_RESTORATION_ANALYSIS.md](file:///e:/A.B.S.O.L.U.T.E/docs/WASM_PERFORMANCE_RESTORATION_ANALYSIS.md)** - Deep technical analysis (341 lines)
-3. **[docs/WASM_PERFORMANCE_INVESTIGATION_SUMMARY.md](file:///e:/A.B.S.O.L.U.T.E/docs/WASM_PERFORMANCE_INVESTIGATION_SUMMARY.md)** - This file
+1. **[test_wasm_performance.py](file:///d:/A.B.S.O.L.U.T.E/test_wasm_performance.py)** - Comprehensive WASM benchmark suite
+2. **[docs/WASM_PERFORMANCE_RESTORATION_ANALYSIS.md](file:///d:/A.B.S.O.L.U.T.E/docs/WASM_PERFORMANCE_RESTORATION_ANALYSIS.md)** - Deep technical analysis (341 lines)
+3. **[docs/WASM_PERFORMANCE_INVESTIGATION_SUMMARY.md](file:///d:/A.B.S.O.L.U.T.E/docs/WASM_PERFORMANCE_INVESTIGATION_SUMMARY.md)** - This file
 
 ---
 

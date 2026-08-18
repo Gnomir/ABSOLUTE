@@ -44,7 +44,7 @@ The framework now explicitly handles three numerical regimes based on dimensiona
 θ = exp(-n · ln(2) / 2)
 ```
 
-**Implementation:** [compute_grover_theta()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L34-L96)
+**Implementation:** [compute_grover_theta()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L34-L96)
 - Lines 85-92: Log-scale path for Regime II
 - Lines 94-96: Returns `None` for Regime III (caller handles → P=1.0)
 
@@ -64,7 +64,7 @@ compute_grover_theta(10)    # Returns 0.0308 (exact)
 P = cos²(2εθ)  # Stable for small arguments
 ```
 
-**Implementation:** [compute_amplitude_stable()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L222-L272)
+**Implementation:** [compute_amplitude_stable()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L222-L272)
 - Lines 270-272: cos² computation with auto-clamp to [0,1]
 - Replaces 10+ duplicate implementations across codebase
 
@@ -81,7 +81,7 @@ P = cos²(2εθ)  # Stable for small arguments
 
 **Solution:** **Mantissa Horizon Theorem** — for n > 1023, θ underflows to 0, cos²(0) = 1.0 exactly.
 
-**Implementation:** Automatic via Regime III handling in [compute_grover_theta()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L94-L96)
+**Implementation:** Automatic via Regime III handling in [compute_grover_theta()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L94-L96)
 
 **Mathematical Justification:**
 - For n > 1023: θ < 10⁻³⁰⁸ (below f64 minimum)
@@ -99,7 +99,7 @@ P = cos²(2εθ)  # Stable for small arguments
 
 **Solution:** Explicit conversion functions with clear documentation:
 
-**Implementation:** [dimension_to_volume()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L452-L465) and [volume_to_dimension()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L468-L482)
+**Implementation:** [dimension_to_volume()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L452-L465) and [volume_to_dimension()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L468-L482)
 
 ```python
 def dimension_to_volume(n: int) -> int:
@@ -135,7 +135,7 @@ volume_to_dimension(1000) # Raises ValueError (not power of 2)
 |ε| < 1e-7:  ∂P/∂ε = 8εθ²                 (Taylor first-order)
 ```
 
-**Implementation:** [compute_grover_gradient_taylor_blend()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L485-L521)
+**Implementation:** [compute_grover_gradient_taylor_blend()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L485-L521)
 
 ```python
 TAYLOR_BLEND_THRESHOLD = 1e-7
@@ -173,7 +173,7 @@ def compute_grover_gradient_taylor_blend(
 
 **Solution:** Batch processing helper with native engine fallback:
 
-**Implementation:** [compute_amplitude_batch()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L680-L712)
+**Implementation:** [compute_amplitude_batch()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L680-L712)
 
 ```python
 BATCH_FFI_THRESHOLD = 10
@@ -209,7 +209,7 @@ results = compute_amplitude_batch(10, epsilons)
 
 ### 3.2 Horner Polynomials for SIMD
 
-**Status:** ✅ Documented in [grover_math.py](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L1-L30) header comments. Horner polynomial implementation for fast trig functions in SIMD (AVX2/NEON) is recommended for future Rust native extension work.
+**Status:** ✅ Documented in [grover_math.py](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L1-L30) header comments. Horner polynomial implementation for fast trig functions in SIMD (AVX2/NEON) is recommended for future Rust native extension work.
 
 **Recommendation:** When implementing `omega_core_native.compute_amplitude_batch()`, use Horner polynomials for cos/sin:
 ```rust
@@ -233,7 +233,7 @@ x_{k+1} = x_k · (3 - S·x_k²) / 2
 
 **CRITICAL BUG FIX:** Initial implementation used Babylonian method `x_{k+1} = 0.5·(x_k + S/x_k)` which converges to √S (wrong). Fixed to reciprocal square root iteration.
 
-**Implementation:** [newton_raphson_sqrt_decimal()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L570-L607)
+**Implementation:** [newton_raphson_sqrt_decimal()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L570-L607)
 
 ```python
 def newton_raphson_sqrt_decimal(S: int, precision: int = 50) -> str:
@@ -267,7 +267,7 @@ newton_raphson_sqrt_decimal(2, 20)
 
 ### 4.2 High-Precision Amplitude Calculation
 
-**Implementation:** [calculate_amplitude_newton_raphson()](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L610-L660)
+**Implementation:** [calculate_amplitude_newton_raphson()](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py#L610-L660)
 
 Combines Newton-Raphson 1/√S with Decimal cos² computation for full high-precision amplitude:
 ```python
@@ -295,7 +295,7 @@ def calculate_amplitude_newton_raphson(
 2. **(ii) Singleton** — Ω_valid is a singleton |Ω_valid| = 1 (grade B: experimental)
 3. **(iii) Matroid structure** — Landscape has no suboptimal local minima (grade B: experimental)
 
-**Implementation:** [_check_c3_conditions()](file:///e:/A.B.S.O.L.U.T.E/core/pot_axiomatic.py#L1501-L1572)
+**Implementation:** [_check_c3_conditions()](file:///d:/A.B.S.O.L.U.T.E/core/pot_axiomatic.py#L1501-L1572)
 
 ```python
 def _check_c3_conditions(
@@ -344,7 +344,7 @@ def _check_c3_conditions(
     return {"is_c3": False, "reason": "C3 conditions not met", "evidence_grade": "D"}
 ```
 
-**Integration:** Modified [certify_solution()](file:///e:/A.B.S.O.L.U.T.E/core/pot_axiomatic.py#L1426-L1438) to check C3 upgrade after C2 confirmation:
+**Integration:** Modified [certify_solution()](file:///d:/A.B.S.O.L.U.T.E/core/pot_axiomatic.py#L1426-L1438) to check C3 upgrade after C2 confirmation:
 ```python
 if proj_class >= OperatorProperty.MONOTONE and ls_ok:
     # C2 confirmed: monotone projection + F-non-increasing local search
@@ -357,7 +357,7 @@ if proj_class >= OperatorProperty.MONOTONE and ls_ok:
         conv = "C2_LOCAL_OPTIMUM"
 ```
 
-**Validation:** All POT framework tests pass, including C3 witness tests in [test_pot_tightness.py](file:///e:/A.B.S.O.L.U.T.E/tests/unit/test_pot_tightness.py).
+**Validation:** All POT framework tests pass, including C3 witness tests in [test_pot_tightness.py](file:///d:/A.B.S.O.L.U.T.E/tests/unit/test_pot_tightness.py).
 
 ---
 
@@ -365,7 +365,7 @@ if proj_class >= OperatorProperty.MONOTONE and ls_ok:
 
 ### Core Implementation
 
-1. **[core/utils/grover_math.py](file:///e:/A.B.S.O.L.U.T.E/core/utils/grover_math.py)** (+317 lines, version 1.0.0 → 1.1.0)
+1. **[core/utils/grover_math.py](file:///d:/A.B.S.O.L.U.T.E/core/utils/grover_math.py)** (+317 lines, version 1.0.0 → 1.1.0)
    - Added `dimension_to_volume()` and `volume_to_dimension()` for n/N notation
    - Added `compute_grover_gradient_taylor_blend()` for gradient stabilization
    - Added `newton_raphson_sqrt_decimal()` for high-precision 1/√S
@@ -373,7 +373,7 @@ if proj_class >= OperatorProperty.MONOTONE and ls_ok:
    - Added `compute_amplitude_batch()` for SIMD/FFI batch processing
    - Updated `__version__` to 1.1.0, `__all__` exports
 
-2. **[core/pot_axiomatic.py](file:///e:/A.B.S.O.L.U.T.E/core/pot_axiomatic.py)** (+84 lines)
+2. **[core/pot_axiomatic.py](file:///d:/A.B.S.O.L.U.T.E/core/pot_axiomatic.py)** (+84 lines)
    - Added `_check_c3_conditions()` method (~72 lines)
    - Modified `certify_solution()` to check C3 upgrade from C2
 

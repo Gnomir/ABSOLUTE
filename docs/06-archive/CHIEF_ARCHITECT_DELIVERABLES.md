@@ -11,23 +11,23 @@
 
 ### Files Created:
 
-1. ✅ **[ROADMAP_BUG_FIXES.md](file:///e:/A.B.S.O.L.U.T.E/ROADMAP_BUG_FIXES.md)** (1005 lines)
+1. ✅ **[ROADMAP_BUG_FIXES.md](file:///d:/A.B.S.O.L.U.T.E/ROADMAP_BUG_FIXES.md)** (1005 lines)
    - Detailed roadmap with ALL 7 bugs
    - Each bug: description, evidence, fix, expected result
    - Execution plan with priorities
    - Pre-deployment checklist
 
-2. ✅ **[test_chief_architect_discoveries.py](file:///e:/A.B.S.O.L.U.T.E/tests/audit/test_chief_architect_discoveries.py)** (357 lines)
+2. ✅ **[test_chief_architect_discoveries.py](file:///d:/A.B.S.O.L.U.T.E/tests/audit/test_chief_architect_discoveries.py)** (357 lines)
    - Tests for 5 UNIQUE bugs found by Chief Architect
    - Pre-fix and post-fix verification
    - 25+ test cases
 
-3. ✅ **[test_prefix_verification.py](file:///e:/A.B.S.O.L.U.T.E/tests/audit/test_prefix_verification.py)** (543 lines)
+3. ✅ **[test_prefix_verification.py](file:///d:/A.B.S.O.L.U.T.E/tests/audit/test_prefix_verification.py)** (543 lines)
    - Comprehensive pre-fix verification
    - Documents current broken state
    - 15+ test cases
 
-4. ✅ **[CHIEF_ARCHITECT_OWN_DISCOVERIES.md](file:///e:/A.B.S.O.L.U.T.E/docs/CHIEF_ARCHITECT_OWN_DISCOVERIES.md)** (370 lines)
+4. ✅ **[CHIEF_ARCHITECT_OWN_DISCOVERIES.md](file:///d:/A.B.S.O.L.U.T.E/docs/CHIEF_ARCHITECT_OWN_DISCOVERIES.md)** (370 lines)
    - Detailed analysis of 5 unique bugs
    - Code evidence from actual files
    - Fix recommendations with risk assessment
@@ -135,7 +135,7 @@ RUST_MAX_QUBITS = 1_023  # ← API uses 1,023
 
 ### For Developers:
 
-1. **Read** [ROADMAP_BUG_FIXES.md](file:///e:/A.B.S.O.L.U.T.E/ROADMAP_BUG_FIXES.md) for detailed fix instructions
+1. **Read** [ROADMAP_BUG_FIXES.md](file:///d:/A.B.S.O.L.U.T.E/ROADMAP_BUG_FIXES.md) for detailed fix instructions
 2. **Run** tests to verify bugs exist:
    ```bash
    pytest tests/audit/test_prefix_verification.py -v
