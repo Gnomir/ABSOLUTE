@@ -769,3 +769,88 @@ class TestReproducibilityVerifyEndpoint:
         })
         assert r.status_code == 200, r.text
         assert r.json()["reproducible"] is False
+
+
+class TestAnchorOnChain:
+    """2026-08-19: opt-in blockchain anchoring (anchor_on_chain=False by
+    default -- live-verified end-to-end against the real deployed
+    ReceiptRegistry contract on Polygon Amoy in this session; these tests
+    mock the registry so CI never makes a real network call or spends gas).
+    """
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            }, raise_server_exceptions=False)
+        finally:
+            license_validator.enabled = original_enabled
+
+    async def test_default_does_not_anchor(self):
+        result = await run_discovery_pipeline(
+            "EGFR", 1000, 512, False, "test", top_k=3,
+        )
+        assert result.blockchain_anchor is None
+
+    async def test_anchor_on_chain_true_calls_registry(self):
+        from api.routes.pharma_discovery import _try_anchor_receipt
+
+        mock_registry = AsyncMock()
+        mock_registry.anchor_receipt = AsyncMock(return_value="0x" + "a" * 64)
+        mock_registry.contract_address = "0x" + "1" * 40
+
+        with patch("api.routes.blockchain.get_receipt_registry", return_value=mock_registry):
+            result = await run_discovery_pipeline(
+                "EGFR", 1000, 512, False, "test", top_k=3, anchor_on_chain=True,
+            )
+
+        assert result.blockchain_anchor is not None
+        assert result.blockchain_anchor["anchored"] is True
+        assert result.blockchain_anchor["tx_hash"] == "0x" + "a" * 64
+        mock_registry.anchor_receipt.assert_called_once()
+        called_kwargs = mock_registry.anchor_receipt.call_args.kwargs
+        assert called_kwargs["receipt_hash_hex"] == result.reproducibility_receipt["receipt_hash"]
+
+    async def test_anchor_on_chain_never_raises_when_unconfigured(self):
+        from fastapi import HTTPException
+
+        with patch(
+            "api.routes.blockchain.get_receipt_registry",
+            side_effect=HTTPException(status_code=503, detail="Blockchain module unavailable"),
+        ):
+            result = await run_discovery_pipeline(
+                "EGFR", 1000, 512, False, "test", top_k=3, anchor_on_chain=True,
+            )
+
+        assert result.blockchain_anchor is not None
+        assert result.blockchain_anchor["anchored"] is False
+        assert "unavailable" in result.blockchain_anchor["reason"]
+
+    async def test_anchor_on_chain_handles_duplicate_gracefully(self):
+        mock_registry = AsyncMock()
+        mock_registry.anchor_receipt = AsyncMock(side_effect=ValueError("already anchored"))
+
+        with patch("api.routes.blockchain.get_receipt_registry", return_value=mock_registry):
+            result = await run_discovery_pipeline(
+                "EGFR", 1000, 512, False, "test", top_k=3, anchor_on_chain=True,
+            )
+
+        assert result.blockchain_anchor["anchored"] is False
+        assert "already anchored" in result.blockchain_anchor["reason"]
+
+    async def test_endpoint_response_includes_blockchain_anchor_key(self, client):
+        resp = client.post("/api/v1/pharma/discovery/screen", json={
+            "target": "EGFR", "n_compounds": 1000, "qubits": 512,
+            "certify": False, "anchor_on_chain": False,
+        })
+        assert resp.status_code == 200, resp.text
+        assert "blockchain_anchor" in resp.json()
+        assert resp.json()["blockchain_anchor"] is None

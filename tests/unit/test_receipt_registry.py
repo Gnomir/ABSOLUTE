@@ -25,7 +25,19 @@ VALID_RECEIPT_HASH_0X = "0x" + "b" * 64
 
 
 class TestReceiptAnchorRegistryInit:
-    def test_unconfigured_registry_has_no_contract(self):
+    # 2026-08-19: __init__ correctly falls back to os.getenv(...) when
+    # private_key/contract_address are None (real config-via-env behavior,
+    # not a bug) -- but that means these "unconfigured" tests are only
+    # actually testing the unconfigured case if POLYGON_PRIVATE_KEY /
+    # RECEIPT_REGISTRY_CONTRACT are genuinely absent from the environment.
+    # After this session's real Amoy testnet deployment, .env has both set
+    # for real -- discovered live when this test started failing only when
+    # run alongside test_pharma_discovery.py (whose app creation triggers
+    # load_dotenv()). monkeypatch.delenv guarantees isolation regardless of
+    # what the developer's own .env happens to contain.
+    def test_unconfigured_registry_has_no_contract(self, monkeypatch):
+        monkeypatch.delenv("POLYGON_PRIVATE_KEY", raising=False)
+        monkeypatch.delenv("RECEIPT_REGISTRY_CONTRACT", raising=False)
         registry = ReceiptAnchorRegistry(
             rpc_url="http://localhost:8545",
             private_key=None,
@@ -34,7 +46,8 @@ class TestReceiptAnchorRegistryInit:
         assert registry.contract is None
         assert registry.account is None
 
-    def test_configured_registry_builds_contract(self):
+    def test_configured_registry_builds_contract(self, monkeypatch):
+        monkeypatch.delenv("POLYGON_PRIVATE_KEY", raising=False)
         registry = ReceiptAnchorRegistry(
             rpc_url="http://localhost:8545",
             private_key=None,
@@ -77,7 +90,8 @@ class TestReceiptAnchorRegistryAbiMatchesContract:
 
 class TestAnchorReceipt:
     @pytest.mark.asyncio
-    async def test_raises_when_not_configured(self):
+    async def test_raises_when_not_configured(self, monkeypatch):
+        monkeypatch.delenv("RECEIPT_REGISTRY_CONTRACT", raising=False)
         registry = ReceiptAnchorRegistry(rpc_url="http://x", contract_address=None)
         with pytest.raises(RuntimeError, match="Blockchain not configured"):
             await registry.anchor_receipt(VALID_RECEIPT_HASH, "pharma_admet")
@@ -155,7 +169,8 @@ class TestAnchorReceipt:
 
 class TestVerifyAnchor:
     @pytest.mark.asyncio
-    async def test_raises_when_not_configured(self):
+    async def test_raises_when_not_configured(self, monkeypatch):
+        monkeypatch.delenv("RECEIPT_REGISTRY_CONTRACT", raising=False)
         registry = ReceiptAnchorRegistry(rpc_url="http://x", contract_address=None)
         with pytest.raises(RuntimeError, match="Blockchain not configured"):
             await registry.verify_anchor(VALID_RECEIPT_HASH)

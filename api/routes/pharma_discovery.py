@@ -82,6 +82,46 @@ from core.theta_lut import fast_asin
 router = APIRouter()
 
 
+async def _try_anchor_receipt(receipt: Dict) -> Dict:
+    """Best-effort opt-in anchor of a reproducibility_receipt on Polygon
+    (see license_server/receipt_registry.py). Reuses the same singleton
+    registry api/routes/blockchain.py's own /anchor-receipt endpoint uses
+    (imported here, not re-instantiated) so both paths share one Web3
+    connection and agree on configuration. Deliberately never raises --
+    anchoring is a value-add on an already-complete pharma result, not a
+    dependency of it; every outcome (success, not configured, contract
+    reverted, unexpected error) is returned as a disclosed dict instead."""
+    try:
+        from api.routes.blockchain import get_receipt_registry
+    except ImportError:
+        return {"anchored": False, "reason": "blockchain module unavailable in this deployment"}
+
+    try:
+        registry = get_receipt_registry()
+    except HTTPException as e:
+        return {"anchored": False, "reason": str(e.detail)}
+
+    try:
+        tx_hash = await registry.anchor_receipt(
+            receipt_hash_hex=receipt["receipt_hash"], method=receipt["method"],
+        )
+        return {
+            "anchored": True,
+            "tx_hash": tx_hash,
+            "contract_address": registry.contract_address,
+        }
+    except ValueError:
+        # Contract's own require(!exists) revert -- this exact receipt_hash
+        # was already anchored (by this or a prior run of the same
+        # deterministic inputs). Not a failure: the proof-of-existence
+        # already exists on-chain from the earlier anchor.
+        return {"anchored": False, "reason": "already anchored on-chain (duplicate receipt_hash)"}
+    except RuntimeError as e:
+        return {"anchored": False, "reason": str(e)}
+    except Exception as e:
+        return {"anchored": False, "reason": f"unexpected error: {e}"}
+
+
 async def _gate_free_tier(request: Request, endpoint: str) -> None:
     """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
     were hard-401ing for every unlicensed user) — without this, the
@@ -439,6 +479,11 @@ class DiscoveryResult:
     # deterministic O(1) formula, same guarantee applies; closing the gap
     # here rather than overselling it on the demo page.
     reproducibility_receipt: Optional[Dict] = None
+    # 2026-08-19: opt-in blockchain anchor result (see _try_anchor_receipt).
+    # None when anchor_on_chain=False (default) or anchoring wasn't
+    # requested; when requested, always a dict disclosing either the real
+    # tx_hash/contract or an honest reason it didn't happen (never raises).
+    blockchain_anchor: Optional[Dict] = None
 
 
 async def run_discovery_pipeline(
@@ -451,6 +496,7 @@ async def run_discovery_pipeline(
     top_k: int = 10,
     user_id: Optional[str] = None,
     library_id: Optional[str] = None,
+    anchor_on_chain: bool = False,
 ) -> DiscoveryResult:
     """
     Full Drug Discovery Pipeline — O(√M·D) total complexity.
@@ -644,7 +690,7 @@ async def run_discovery_pipeline(
             f"Targeted your real compound_library ({n_compounds:,} compounds you uploaded) "
             f"in {total_ms:.1f}ms via O(√M·D) pipeline. "
             f"O(1) oracle: {stage_times['amplitude_ms']:.3f}ms (1 amplitude call sets direction). "
-            f"Precognition randomly sampled √M={n_sample:,} of your {n_compounds:,} real compounds "
+            f"Precognition theta-score-ranked √M={n_sample:,} of your {n_compounds:,} real compounds "
             f"({savings_pct:.1f}% not scored this run). "
             f"Scored {n_sample:,} real compounds [O(√M·D)], not all {n_compounds:,} [O(M·D)]. "
             f"Best: binding={lead_compounds[0]['binding_affinity_kcal_mol']} kcal/mol, "
@@ -682,6 +728,20 @@ async def run_discovery_pipeline(
             "holomisha_certainty": certainty,
         },
     )
+
+    # ── Stage 7 (opt-in): anchor the reproducibility_receipt on Polygon ────
+    # 2026-08-19: live-verified end-to-end against the real deployed
+    # ReceiptRegistry contract on Amoy testnet (see docs/solvers/ +
+    # license_server/receipt_registry.py). Opt-in via anchor_on_chain
+    # (default False) -- anchoring costs real gas from the PLATFORM's own
+    # wallet (POLYGON_PRIVATE_KEY), not the caller's, so it must never run
+    # unconditionally on every request. Never raises: blockchain
+    # unavailable/misconfigured or a genuine on-chain failure both degrade
+    # to a disclosed note rather than failing the whole pharma request --
+    # anchoring is a value-add on top of the receipt, not a dependency of it.
+    blockchain_anchor: Optional[Dict] = None
+    if anchor_on_chain:
+        blockchain_anchor = await _try_anchor_receipt(discovery_receipt)
 
     return DiscoveryResult(
         pipeline_id=pipeline_id,
@@ -721,6 +781,7 @@ async def run_discovery_pipeline(
         engine=engine,
         amplitude=amp,
         reproducibility_receipt=discovery_receipt,
+        blockchain_anchor=blockchain_anchor,
     )
 
 
@@ -747,6 +808,14 @@ class DiscoveryRequest(BaseModel):
                             "demonstration library. Requires at least one uploaded compound.")
     library_id: Optional[str] = Field(
         None, description="Restrict to one uploaded library_id (optional, real-library mode only)")
+    anchor_on_chain: bool = Field(
+        False, description="If True, anchor this run's reproducibility_receipt on Polygon "
+                            "(license_server/receipt_registry.py) after computing it. Opt-in "
+                            "because anchoring spends real gas from the platform's own wallet, "
+                            "not the caller's. Never fails the request: if the blockchain "
+                            "module isn't configured in this deployment, or the on-chain call "
+                            "fails for any reason, the response's blockchain_anchor field "
+                            "discloses why instead.")
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -792,6 +861,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         top_k=body.top_k,
         user_id=user_id,
         library_id=body.library_id,
+        anchor_on_chain=body.anchor_on_chain,
     )
 
     # 2026-08-15: this endpoint computed a real EU AI Act certificate
@@ -834,6 +904,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "amplitude_saturated": result.amplitude_saturated,
         "amplitude_note": result.amplitude_note,
         "reproducibility_receipt": result.reproducibility_receipt,
+        "blockchain_anchor": result.blockchain_anchor,
     }
 
 
