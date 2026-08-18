@@ -391,6 +391,38 @@ class TestRuleBasedFallback:
         assert "insulin" in text.lower()
 
     @pytest.mark.asyncio
+    async def test_named_target_without_generic_trigger_word_still_matches(self):
+        # 2026-08-15: live-observed against a real BYOK session -- a message
+        # naming only a specific target, with none of the old generic
+        # trigger words ("molecule"/"protein"/"find"/"структура"/etc.),
+        # used to fall straight through every branch to the generic help
+        # response even though _PROTEIN_RE already recognizes "EGFR". The
+        # AND-gate on a separate keyword-intent check was pure redundant
+        # restriction; the regex match alone is the real signal.
+        from api.utils.lab_agent import (
+            create_session, AgentMode, UserLevel, _rule_based_response, _format_help_response,
+        )
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        with patch("api.utils.lab_agent._execute_tool",
+                   AsyncMock(return_value={
+                       "found": True, "uniprot_id": "P00533", "protein_name": "EGFR",
+                       "organism": "Homo sapiens", "sequence_length": 1210,
+                       "plddt_score": 95.0, "confidence_tier": "very_high",
+                       "has_structure": True,
+                   })):
+            text, tools = await _rule_based_response("Перевір спорідненість до EGFR", session)
+        assert text != _format_help_response(session)
+        assert "egfr" in text.lower()
+
+    def test_egfr_inhibitor_names_recognized(self):
+        # This platform's own UI quick-start templates and research
+        # validation name these five EGFR inhibitors by name -- the
+        # rule-based fallback couldn't recognize any of them before.
+        from api.utils.lab_agent import _MOLECULE_RE
+        for name in ("Gefitinib", "Erlotinib", "Osimertinib", "Afatinib", "Lapatinib"):
+            assert _MOLECULE_RE.search(f"Check {name} binding") is not None, name
+
+    @pytest.mark.asyncio
     async def test_help_response_contains_tools(self):
         from api.utils.lab_agent import create_session, AgentMode, UserLevel, _rule_based_response
         session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
@@ -654,6 +686,122 @@ class TestSessionOwnership:
         session_id = self._start_as_a(client)
         r = client.get(f"/api/v1/lab/session/{session_id}")
         assert r.status_code == 200
+
+
+# ─── Durable chat history (2026-08-15) ────────────────────────────────────────
+#
+# Client requirement: a chat stays as a named, resumable entry in the
+# account until the user explicitly marks it done. /complete replaces the
+# old "End Session = permanent delete" behavior for the common case; DELETE
+# is now a separate, explicit hard-delete; /lab/sessions lists the
+# account's own chats for a history/dashboard view.
+
+class TestCompleteSessionEndpoint:
+    def test_complete_marks_done_without_deleting(self, client):
+        sr = client.post("/api/v1/lab/session/start", json={})
+        session_id = sr.json()["session_id"]
+
+        with patch("api.utils.lab_agent.complete_session_pg", AsyncMock(return_value=True)):
+            r = client.put(f"/api/v1/lab/session/{session_id}/complete")
+        assert r.status_code == 200
+        assert r.json()["status"] == "completed"
+
+        # Unlike DELETE, the session must still be readable afterward
+        r2 = client.get(f"/api/v1/lab/session/{session_id}")
+        assert r2.status_code == 200
+
+    def test_complete_nonexistent_404(self, client):
+        r = client.put("/api/v1/lab/session/nonexistent-xyz/complete")
+        assert r.status_code == 404
+
+    def test_complete_other_users_session_403(self, client):
+        sr = client.post("/api/v1/lab/session/start", json={})
+        session_id = sr.json()["session_id"]
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_b):
+            r = client.put(f"/api/v1/lab/session/{session_id}/complete")
+        assert r.status_code == 403
+
+
+class TestListSessionsEndpoint:
+    def test_list_returns_sessions_for_caller(self, client):
+        fake_sessions = [
+            {"session_id": "s1", "mode": "manual", "user_level": "professional",
+             "title": "Screen Gefitinib", "status": "active", "total_turns": 2,
+             "created_at": "2026-08-15T10:00:00", "updated_at": "2026-08-15T10:05:00"},
+        ]
+        with patch("api.utils.lab_agent.list_sessions_pg", AsyncMock(return_value=fake_sessions)) as mock_list:
+            r = client.get("/api/v1/lab/sessions")
+        assert r.status_code == 200
+        assert r.json() == {"sessions": fake_sessions}
+        # Must be scoped to the authenticated caller, not an arbitrary param
+        mock_list.assert_awaited_once_with(_TEST_USER_A)
+
+
+class TestDeleteHardDeletesFromPostgresToo:
+    def test_delete_calls_delete_session_pg_with_owner_scope(self, client):
+        sr = client.post("/api/v1/lab/session/start", json={})
+        session_id = sr.json()["session_id"]
+
+        with patch("api.utils.lab_agent.delete_session_pg", AsyncMock(return_value=True)) as mock_del:
+            r = client.delete(f"/api/v1/lab/session/{session_id}")
+        assert r.status_code == 200
+        mock_del.assert_awaited_once_with(session_id, _TEST_USER_A)
+
+    def test_delete_works_for_a_session_no_longer_in_memory(self):
+        """A resumed-from-Postgres-only chat (old, past Redis's TTL, API
+        already restarted) must still be deletable, not just ones that
+        happen to still be in the in-memory _SESSIONS dict."""
+        from fastapi import FastAPI
+        from api.routes.lab_assistant import router
+
+        app = FastAPI()
+        app.include_router(router, prefix="/api/v1")
+        with patch("api.middleware.jwt_auth.get_current_user_from_request", side_effect=_fake_user_a):
+            local_client = TestClient(app)
+            with patch("api.utils.lab_agent.delete_session_pg", AsyncMock(return_value=True)):
+                r = local_client.delete("/api/v1/lab/session/never-was-in-memory-xyz")
+        assert r.status_code == 200
+        assert r.json()["closed"] is True
+
+    def test_delete_404_when_absent_everywhere(self):
+        from fastapi import FastAPI
+        from api.routes.lab_assistant import router
+
+        app = FastAPI()
+        app.include_router(router, prefix="/api/v1")
+        with patch("api.middleware.jwt_auth.get_current_user_from_request", side_effect=_fake_user_a):
+            local_client = TestClient(app)
+            with patch("api.utils.lab_agent.delete_session_pg", AsyncMock(return_value=False)):
+                r = local_client.delete("/api/v1/lab/session/truly-nowhere-xyz")
+        assert r.status_code == 404
+
+
+class TestResolveSessionFallsBackToPostgres:
+    def test_get_session_resumes_from_postgres_when_not_in_memory(self):
+        """GET must be able to load a chat that's aged out of memory/Redis
+        but still exists in the durable Postgres record -- the whole point
+        of persisting it there."""
+        from fastapi import FastAPI
+        from api.routes.lab_assistant import router
+        from api.utils.lab_agent import AgentSession, AgentMode, UserLevel
+
+        app = FastAPI()
+        app.include_router(router, prefix="/api/v1")
+
+        resumed = AgentSession(
+            session_id="resumed-abc", user_id=_TEST_USER_A, mode=AgentMode.MANUAL,
+            user_level=UserLevel.PROFESSIONAL,
+            history=[{"role": "user", "content": "old question"},
+                     {"role": "assistant", "content": "old answer"}],
+            total_turns=1, account_id=_TEST_USER_A,
+        )
+        with patch("api.middleware.jwt_auth.get_current_user_from_request", side_effect=_fake_user_a):
+            local_client = TestClient(app)
+            with patch("api.utils.lab_agent.get_session_from_pg", AsyncMock(return_value=resumed)):
+                r = local_client.get("/api/v1/lab/session/resumed-abc")
+        assert r.status_code == 200
+        assert len(r.json()["history"]) == 2
 
 
 # ─── Tier gating (2026-08-03) ─────────────────────────────────────────────────

@@ -6,9 +6,21 @@ Endpoints:
   POST /lab/session/{id}/ask          — надіслати повідомлення агенту
   GET  /lab/session/{id}              — стан сесії +历史 повідомлень
   PUT  /lab/session/{id}/mode         — змінити режим без перезапуску
-  DELETE /lab/session/{id}            — закрити сесію
+  PUT  /lab/session/{id}/complete     — позначити завершеною (лишається в історії)
+  GET  /lab/sessions                  — список власних чат-сесій (кабінет/дашборд)
+  DELETE /lab/session/{id}            — назавжди видалити сесію
   POST /lab/auto/run                  — повністю автономний pipeline
   GET  /lab/capabilities              — опис агента та режимів
+
+Durable chat history (2026-08-15): sessions used to live only in memory
+(_SESSIONS) + Redis with a 24h TTL — both wiped on API container restart,
+and Redis expires a conversation even if it's still relevant. Now every
+turn also upserts into PostgreSQL's lab_chat_sessions table (see
+lab_chat_sessions_001 migration, api/utils/lab_agent.py::_persist_session_pg),
+which never expires on its own. GET /lab/session/{id} and POST .../ask both
+fall back to this durable record when the session isn't in memory — see
+_resolve_session() below — so an old chat can be resumed after a restart
+or after Redis's TTL, not just abandoned.
 
 Auth + tier gating (2026-08-03): every session is now bound to the real
 authenticated caller (get_current_user_from_request) — previously
@@ -107,6 +119,18 @@ def _check_owner(session: AgentSession, user_id: str) -> None:
         )
 
 
+async def _resolve_session(session_id: str, user_id: str) -> AgentSession | None:
+    """Memory first (hot path), then the durable Postgres record — covers
+    resuming a chat after a container restart or after it's aged out of
+    Redis. Scoped to user_id at the Postgres query level, so this can
+    never rehydrate another user's session."""
+    session = get_session(session_id)
+    if session is not None:
+        return session
+    from api.utils.lab_agent import get_session_from_pg
+    return await get_session_from_pg(session_id, user_id)
+
+
 # ─── Pydantic models ──────────────────────────────────────────────────────────
 
 class StartSessionRequest(BaseModel):
@@ -136,7 +160,7 @@ class AutoRunRequest(BaseModel):
 
 
 class SaveCredentialRequest(BaseModel):
-    provider: str = Field(..., description="anthropic | gemini | openai | qwen | kimi")
+    provider: str = Field(..., description="anthropic | gemini | openai | qwen | kimi | openrouter")
     api_key: str = Field(..., min_length=8, max_length=512,
                          description="Ваш власний ключ провайдера — зберігається зашифрованим")
     model_override: Optional[str] = Field(None, max_length=128)
@@ -210,7 +234,7 @@ async def ask(session_id: str, body: AskRequest, request: Request):
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
-    session = get_session(session_id)
+    session = await _resolve_session(session_id, user_id)
     if not session:
         raise HTTPException(status_code=404, detail=f"Сесія не знайдена: {session_id!r}")
     _check_owner(session, user_id)
@@ -240,7 +264,7 @@ async def get_session_info(session_id: str, request: Request):
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
-    session = get_session(session_id)
+    session = await _resolve_session(session_id, user_id)
     if not session:
         raise HTTPException(status_code=404, detail=f"Сесія не знайдена: {session_id!r}")
     _check_owner(session, user_id)
@@ -264,7 +288,7 @@ async def change_mode(session_id: str, body: ChangeModeRequest, request: Request
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
-    session = get_session(session_id)
+    session = await _resolve_session(session_id, user_id)
     if not session:
         raise HTTPException(status_code=404, detail=f"Сесія не знайдена: {session_id!r}")
     _check_owner(session, user_id)
@@ -283,26 +307,94 @@ async def change_mode(session_id: str, body: ChangeModeRequest, request: Request
     }
 
 
+@router.put("/lab/session/{session_id}/complete")
+async def complete_session(session_id: str, request: Request):
+    """
+    Позначити сесію завершеною — БЕЗ видалення.
+
+    На відміну від DELETE (нижче), розмова лишається в /lab/sessions як
+    іменований запис в історії; просто перестає рахуватись "активною".
+    Це основний спосіб "закрити" чат — client-side "End Session" мав
+    раніше викликати DELETE, що назавжди стирало розмову; тепер це дві
+    окремі, явні дії.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from api.utils.lab_agent import complete_session_pg
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    session = await _resolve_session(session_id, user_id)
+    if not session:
+        raise HTTPException(status_code=404, detail=f"Сесія не знайдена: {session_id!r}")
+    _check_owner(session, user_id)
+
+    ok = await complete_session_pg(session_id, user_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail=f"Сесія не знайдена: {session_id!r}")
+
+    return {
+        "session_id": session_id,
+        "status": "completed",
+        "total_turns": session.total_turns,
+        "errors_detected": session.error_count,
+    }
+
+
+@router.get("/lab/sessions")
+async def list_sessions(request: Request):
+    """
+    Список власних чат-сесій користувача — найновіші перші.
+
+    Дані для "кабінету як дашборду активності": іменовані записи розмов,
+    незалежно від того, активні вони чи вже позначені завершеними.
+    Ніколи не показує сесії інших користувачів (WHERE user_id = :uid у
+    самому SQL-запиті).
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    from api.utils.lab_agent import list_sessions_pg
+
+    user = await get_current_user(request)
+    user_id = user.get("user_id", user.get("sub", ""))
+
+    sessions = await list_sessions_pg(user_id)
+    return {"sessions": sessions}
+
+
 @router.delete("/lab/session/{session_id}")
 async def close_session(session_id: str, request: Request):
-    """Закрити та видалити сесію."""
+    """
+    Назавжди видалити сесію (з пам'яті, Redis TTL сам згасне, і з Postgres).
+
+    Це окрема, явна дія від /complete вище — більшість користувачів
+    просто завершують чат (і він лишається в історії); це для випадку,
+    коли розмову справді треба прибрати з кабінету.
+    """
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
-    from api.utils.lab_agent import _SESSIONS
+    from api.utils.lab_agent import _SESSIONS, _SESSION_LOCKS, delete_session_pg
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
     session = _SESSIONS.get(session_id)
-    if not session:
+    if session is not None:
+        _check_owner(session, user_id)
+        total_turns = session.total_turns
+        error_count = session.error_count
+        del _SESSIONS[session_id]
+        _SESSION_LOCKS.pop(session_id, None)
+    else:
+        total_turns = error_count = None
+
+    deleted = await delete_session_pg(session_id, user_id)
+    if session is None and not deleted:
         raise HTTPException(status_code=404, detail=f"Сесія не знайдена: {session_id!r}")
-    _check_owner(session, user_id)
-    del _SESSIONS[session_id]
 
     return {
         "session_id": session_id,
         "closed": True,
-        "total_turns": session.total_turns,
-        "errors_detected": session.error_count,
+        "total_turns": total_turns,
+        "errors_detected": error_count,
     }
 
 
@@ -501,16 +593,19 @@ async def capabilities():
         ],
         "llm_backend": (
             "BYOK — bring your own key (Anthropic Claude / Google Gemini / "
-            "OpenAI / Qwen / Kimi). Configure via POST /lab/credentials; "
-            "the key is encrypted at rest (AES-256-GCM) and never returned "
-            "by any endpoint after creation. Without a configured key, "
-            "falls back to a deterministic rule-based responder (no LLM)."
+            "OpenAI / Qwen / Kimi / OpenRouter). Configure via POST "
+            "/lab/credentials; the key is encrypted at rest (AES-256-GCM) "
+            "and never returned by any endpoint after creation. Without a "
+            "configured key, falls back to a deterministic rule-based "
+            "responder (no LLM)."
         ),
         "endpoints": [
             {"path": "/lab/session/start",      "method": "POST"},
             {"path": "/lab/session/{id}/ask",   "method": "POST"},
             {"path": "/lab/session/{id}",       "method": "GET"},
             {"path": "/lab/session/{id}/mode",  "method": "PUT"},
+            {"path": "/lab/session/{id}/complete", "method": "PUT"},
+            {"path": "/lab/sessions",           "method": "GET"},
             {"path": "/lab/session/{id}",       "method": "DELETE"},
             {"path": "/lab/auto/run",           "method": "POST"},
             {"path": "/lab/credentials",        "method": "POST"},
