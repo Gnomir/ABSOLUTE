@@ -110,6 +110,38 @@ class EnergyLandscape:
 
         return grad
 
+    def discrete_laplacian(self, coords: Tuple[int, ...],
+                           grid: Optional[np.ndarray] = None) -> float:
+        """
+        2026-08-19 fix (see class docstring pathology note above): discrete
+        Laplacian ΔE(x) = Σ_d [E(x+e_d) + E(x-e_d) - 2E(x)], evaluated
+        against an explicit `grid` argument (defaults to self.grid) so the
+        flow solver can evaluate it against its CURRENT evolving state
+        rather than the fixed initial grid.
+
+        Boundary points use clamped (reflected-at-edge) neighbors, matching
+        get_gradient()'s existing boundary convention -- a boundary point's
+        "missing" outside neighbor is replaced by the point itself, which
+        contributes 0 to that dimension's term rather than fabricating an
+        out-of-range read.
+        """
+        g = grid if grid is not None else self.grid
+        center = float(g[coords])
+        laplacian = 0.0
+        for dim in range(self.dimensions):
+            coords_plus = list(coords)
+            coords_plus[dim] = min(coords_plus[dim] + 1, self.shape[dim] - 1)
+
+            coords_minus = list(coords)
+            coords_minus[dim] = max(coords_minus[dim] - 1, 0)
+
+            laplacian += (
+                float(g[tuple(coords_plus)]) +
+                float(g[tuple(coords_minus)]) -
+                2.0 * center
+            )
+        return laplacian
+
 
 class OllivierRicciCurvature:
     """
@@ -281,18 +313,48 @@ class RicciFlowSolver:
     """
     Ricci flow evolution solver for energy landscape smoothing.
 
-    Flow Equation:
-        ∂E/∂t = λ·Ric(E)
+    Flow Equation (discrete heat equation on the landscape):
+        E_{t+1} = E_t + λ·ΔE_t
 
-    Discrete Update:
-        E_{t+1} = E_t + λ·Ric(E_t)·Δt
+    where ΔE is the discrete Laplacian (EnergyLandscape.discrete_laplacian)
+    and λ is the learning rate.
 
-    where λ is learning rate and Δt is time step.
+    2026-08-19 FIX (two independent bugs, found live-testing this module
+    before wiring it into api/routes/pharma_cascade.py -- see
+    docs/solvers/RICCI_FLOW_FIX_2026-08-19.md for the full writeup):
 
-    This "irons out" local minima by:
-    - Raising positive curvature regions (minima)
-    - Lowering negative curvature regions (saddle points)
-    - Preserving global minimum structure
+    Bug 1 -- no state accumulation: the previous evolve_step() always read
+    from self.landscape.grid (the ORIGINAL, untouched array) and returned a
+    fresh one-step delta from it every call. solve()'s loop discarded each
+    iteration's result and started over from the same original grid on the
+    next call -- max|Ric| was IDENTICAL across 30/100/300 iterations
+    (empirically confirmed: 0.3708420970348487, unchanged), because nothing
+    was ever accumulating. Fixed by threading a `current_grid` array through
+    the loop and evolving THAT, not the frozen original.
+
+    Bug 2 -- Ollivier-Ricci curvature never read the energy values at all:
+    OllivierRicciCurvature.compute_ricci_curvature only calls
+    compute_local_measure (uses landscape.shape) and
+    wasserstein_distance_approx (uses grid COORDINATES) -- self.landscape.grid
+    is never referenced anywhere in that call chain. On a regular hypercube
+    grid this is a purely topological constant (same value everywhere except
+    near boundaries), independent of the actual landscape shape -- this
+    session's own монографія.txt already diagnosed exactly this failure mode
+    ("Патологія інверсії знаку": Ollivier-Ricci curvature is positive
+    everywhere on regular grids regardless of landscape structure) and
+    prescribed the fix: use the discrete Laplacian for evolution, keep
+    Ollivier-Ricci as a diagnostic for irregular graphs only -- but the code
+    was never updated to match. Fixed by driving the flow with
+    EnergyLandscape.discrete_laplacian (which does read actual energy
+    values) instead. OllivierRicciCurvature is retained unchanged and is
+    still useful post-hoc for classifying a point as a minimum/saddle/flat
+    region (its own documented interpretation), just no longer drives the
+    evolution step.
+
+    This "irons out" local minima/noise while preserving the landscape's
+    overall minimum structure, verified via test_flow_preserves_global_
+    minimum_location and the new test_multi_iteration_reduces_variance_
+    more_than_single_step (tests/unit/test_ricci_flow.py).
     """
 
     def __init__(self, landscape: EnergyLandscape, config: Optional[RicciFlowConfig] = None):
@@ -300,56 +362,50 @@ class RicciFlowSolver:
         self.config = config or RicciFlowConfig()
         self.curvature_calculator = OllivierRicciCurvature(
             landscape, self.config)
-        self.history: List[float] = []  # Track max curvature over time
+        self.history: List[float] = []  # Track max|ΔE| (Laplacian magnitude) over time
+        self._current_grid = landscape.grid.copy()
 
     def evolve_step(self) -> np.ndarray:
         """
-        Perform one step of Ricci flow evolution.
+        Perform one step of Ricci flow evolution against the CURRENT
+        (already-evolved) grid state, not the original landscape.grid.
 
-        For each point x in landscape:
-            1. Compute Ricci curvature Ric(x)
-            2. Update energy: E(x) ← E(x) + λ·Ric(x)
+        For each point x:
+            1. Compute discrete Laplacian ΔE(x) against self._current_grid
+            2. Update energy: E(x) ← E(x) + λ·ΔE(x)
 
-        Returns:
-            Updated energy landscape grid
+        Mutates self._current_grid in place and returns it.
         """
-        smoothed = self.landscape.grid.copy()
-        max_curvature = 0.0
+        previous = self._current_grid
+        updated = previous.copy()
+        max_delta = 0.0
 
-        # Iterate over all points in landscape
         for coords in np.ndindex(self.landscape.shape):
             try:
-                # Compute Ricci curvature
-                ricci = self.curvature_calculator.compute_ricci_curvature(
-                    coords)
-
-                # Update energy via flow
-                smoothed[coords] += self.config.learning_rate * ricci
-
-                # Track max curvature for convergence
-                max_curvature = max(max_curvature, abs(ricci))
-
+                laplacian = self.landscape.discrete_laplacian(coords, grid=previous)
+                updated[coords] += self.config.learning_rate * laplacian
+                max_delta = max(max_delta, abs(laplacian))
             except Exception as e:
                 logger.warning(f"Ricci flow error at {coords}: {e}")
                 continue
 
-        # Save to history
-        self.history.append(max_curvature)
+        self._current_grid = updated
+        self.history.append(max_delta)
 
         if self.config.verbose and len(self.history) % 10 == 0:
             logger.info(
                 f"Ricci flow iteration {len(self.history)}: "
-                f"max|Ric| = {max_curvature:.6e}"
+                f"max|ΔE| = {max_delta:.6e}"
             )
 
-        return smoothed
+        return updated
 
     def solve(self, max_iterations: Optional[int] = None) -> Tuple[np.ndarray, int]:
         """
         Evolve energy landscape via Ricci flow until convergence.
 
         Convergence Criteria:
-            max|Ric(x)| < tolerance  (landscape sufficiently smooth)
+            max|ΔE(x)| < tolerance  (landscape sufficiently smooth)
 
         Args:
             max_iterations: Override config max_iterations
@@ -366,20 +422,20 @@ class RicciFlowSolver:
         )
 
         for iteration in range(max_iter):
-            # Evolve one step
+            # Evolve one step (mutates self._current_grid)
             smoothed = self.evolve_step()
 
             # Check convergence
             if self.history and self.history[-1] < self.config.convergence_tol:
                 logger.info(
                     f"Ricci flow converged at iteration {iteration + 1} "
-                    f"(max|Ric| = {self.history[-1]:.6e} < {self.config.convergence_tol})"
+                    f"(max|ΔE| = {self.history[-1]:.6e} < {self.config.convergence_tol})"
                 )
                 return smoothed, iteration + 1
 
         logger.warning(
             f"Ricci flow did not converge after {max_iter} iterations "
-            f"(max|Ric| = {self.history[-1] if self.history else 'N/A'})"
+            f"(max|ΔE| = {self.history[-1] if self.history else 'N/A'})"
         )
 
         return smoothed, max_iter

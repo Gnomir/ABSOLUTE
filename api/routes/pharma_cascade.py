@@ -128,6 +128,14 @@ class CascadeScreenRequest(BaseModel):
     top_k_final: int = Field(20, ge=1, le=500,
                              description="Max candidates in final output")
     certify: bool = Field(False, description="Include EU AI Act certificate")
+    smooth_landscape: bool = Field(
+        False,
+        description="Opt-in (2026-08-19): Ricci-flow diagnostic analysis of "
+                     "the final candidate score landscape (MW x LogP grid) -- "
+                     "reports whether the top candidate sits in a genuinely "
+                     "stable regional optimum or an isolated scoring-noise "
+                     "spike. Never changes which compounds were selected."
+    )
 
 
 class CascadeScreenResponse(BaseModel):
@@ -150,6 +158,7 @@ class CascadeScreenResponse(BaseModel):
     data_source: str = "synthetic_demonstration"
     data_source_note: str = _SYNTHETIC_DATA_SOURCE_NOTE
     reproducibility_receipt: Optional[dict] = None
+    landscape_analysis: Optional[dict] = None  # set only when smooth_landscape=True
 
 
 class CascadeRetrieveResponse(BaseModel):
@@ -386,6 +395,118 @@ def _cascade_pipeline(
     return stage_results, top_candidates, survivors
 
 
+# ── Landscape smoothness analysis (Ricci Flow, opt-in) ─────────────────────────
+# 2026-08-19: core/ricci_flow.py was designed for protein-folding dihedral-angle
+# grids (Chief Architect, 2026-05-06) and had zero API wiring anywhere -- found
+# during the 13.04-20.04 folder audit. Before connecting it here, live-testing
+# uncovered and fixed two real bugs in the module itself (state never
+# accumulated across iterations; Ollivier-Ricci curvature never read the actual
+# energy values -- see core/ricci_flow.py::RicciFlowSolver's docstring for the
+# full writeup). This adapts the now-verified module to the cascade's compound
+# list by binning top_candidates onto a small MW x LogP grid of cascade_score
+# and treating -score as "energy" (Ricci flow preserves the energy MINIMUM's
+# location, i.e. the score MAXIMUM here).
+_LANDSCAPE_MIN_CANDIDATES = 6  # below this, grid binning is not meaningful
+
+
+def _analyze_landscape_smoothness(top_candidates: List[dict]) -> Optional[dict]:
+    """
+    Diagnostic (never changes which compounds were selected): bins the
+    cascade's final candidates onto an MW x LogP grid of cascade_score,
+    smooths it via Ricci flow, and reports whether the top-ranked
+    candidate's neighborhood is a genuinely stable regional optimum or an
+    isolated scoring-noise spike that a nearby, unselected compound could
+    just as easily have produced.
+
+    Returns None when there are too few candidates for grid binning to be
+    meaningful (rather than fabricating a diagnostic from noise).
+    """
+    n = len(top_candidates)
+    if n < _LANDSCAPE_MIN_CANDIDATES:
+        return None
+
+    mws = [c["mw"] for c in top_candidates if c.get("mw") is not None]
+    logps = [c["logp"] for c in top_candidates if c.get("logp") is not None]
+    if len(mws) < _LANDSCAPE_MIN_CANDIDATES or len(logps) < _LANDSCAPE_MIN_CANDIDATES:
+        return None
+
+    from core.ricci_flow import ricci_flow_smooth, EnergyLandscape
+
+    grid_n = max(2, min(6, int(round(math.sqrt(n)))))
+    mw_lo, mw_hi = min(mws), max(mws)
+    logp_lo, logp_hi = min(logps), max(logps)
+    mw_span = (mw_hi - mw_lo) or 1.0
+    logp_span = (logp_hi - logp_lo) or 1.0
+
+    grid_sum = np.zeros((grid_n, grid_n))
+    grid_count = np.zeros((grid_n, grid_n))
+    mean_score = sum(c["cascade_score"] for c in top_candidates) / n
+
+    def _cell(cpd: dict) -> Tuple[int, int]:
+        i = min(grid_n - 1, int((cpd["mw"] - mw_lo) / mw_span * grid_n))
+        j = min(grid_n - 1, int((cpd["logp"] - logp_lo) / logp_span * grid_n))
+        return i, j
+
+    for cpd in top_candidates:
+        i, j = _cell(cpd)
+        grid_sum[i, j] += cpd["cascade_score"]
+        grid_count[i, j] += 1
+
+    score_grid = np.where(grid_count > 0, grid_sum / np.maximum(grid_count, 1), mean_score)
+    energy_grid = -score_grid  # Ricci flow preserves the ENERGY minimum -> score maximum
+
+    best_cell_before = np.unravel_index(np.argmin(energy_grid), energy_grid.shape)
+    top_candidate_cell = _cell(top_candidates[0])  # top_candidates is already rank-sorted
+
+    smoothed, iterations, history = ricci_flow_smooth(
+        energy_grid, max_iterations=100, learning_rate=0.01, neighborhood_radius=1,
+    )
+    best_cell_after = np.unravel_index(np.argmin(smoothed), smoothed.shape)
+
+    var_before = float(np.var(energy_grid))
+    var_after = float(np.var(smoothed))
+    variance_reduction_pct = round((1.0 - var_after / var_before) * 100, 2) if var_before > 0 else 0.0
+
+    # Post-hoc diagnostic classification at the winner's cell.
+    #
+    # 2026-08-19: originally used OllivierRicciCurvature here (монографія.txt's
+    # own prescription: "use the discrete Laplacian for evolution, keep
+    # Ollivier-Ricci as a diagnostic" -- but that prescription is specifically
+    # for IRREGULAR graphs; this is a REGULAR MW x LogP grid). Live-testing
+    # this exact usage caught the SAME root problem found earlier in
+    # RicciFlowSolver: OllivierRicciCurvature.compute_ricci_curvature never
+    # reads the actual energy values at all (only coordinates/grid shape --
+    # see core/ricci_flow.py), so on a regular grid it is a purely
+    # topological constant, independent of whether the winner is a genuine
+    # local optimum of the SCORE landscape -- confirmed via a regression
+    # test that planted a real, well-supported local optimum and got back
+    # "saddle_transition" regardless. Replaced with the discrete Laplacian
+    # sign at the winner's cell (evaluated on the raw, pre-smoothing energy
+    # grid): ΔE > 0 means neighbors are all higher-energy (lower-score) --
+    # a genuine local minimum of energy / maximum of score. ΔE < 0 means
+    # at least one neighbor scores better -- an unstable position. This
+    # actually reads the score values, unlike Ollivier-Ricci here.
+    landscape = EnergyLandscape(energy_grid)
+    winner_laplacian = landscape.discrete_laplacian(top_candidate_cell)
+
+    return {
+        "method": "ricci_flow_landscape_smoothing",
+        "note": "Diagnostic only -- does not change which compounds were selected.",
+        "grid_size": f"{grid_n}x{grid_n}",
+        "descriptor_axes": ["mw", "logp"],
+        "iterations": iterations,
+        "converged": history[-1] < 1e-6 if history else False,
+        "variance_reduction_pct": variance_reduction_pct,
+        "top_candidate_grid_cell_stable": bool(top_candidate_cell == best_cell_after),
+        "global_best_cell_shifted_under_smoothing": bool(best_cell_before != best_cell_after),
+        "winner_curvature_class": (
+            "local_optimum" if winner_laplacian > 0.01
+            else "saddle_transition" if winner_laplacian < -0.01
+            else "flat_region"
+        ),
+    }
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 async def _gate_free_tier(request: Request, endpoint: str) -> None:
@@ -526,6 +647,11 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
     )
     integrity_hash = cascade_receipt["receipt_hash"][:24]
 
+    # ── Landscape smoothness analysis (optional, Ricci flow) ────────────────
+    landscape_analysis = None
+    if body.smooth_landscape:
+        landscape_analysis = _analyze_landscape_smoothness(top_candidates)
+
     total_ms = round((time.perf_counter() - t_total) * 1000, 3)
 
     result = {
@@ -542,6 +668,7 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
         "reproducibility_receipt": cascade_receipt,
         "data_source": "synthetic_demonstration",
         "data_source_note": _SYNTHETIC_DATA_SOURCE_NOTE,
+        "landscape_analysis": landscape_analysis,
     }
 
     _fifo_set(_cascade_results, _CASCADE_RESULTS_MAX, cascade_id, {

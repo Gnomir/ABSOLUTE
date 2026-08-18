@@ -12,7 +12,7 @@ import math
 import pytest
 import numpy as np
 
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
 
 from core.ricci_flow import (
     EnergyLandscape,
@@ -176,7 +176,15 @@ class TestRicciFlowSolver:
         return grid
 
     def test_solver_reduces_variance(self):
-        """Ricci flow MUST reduce energy variance (smoothing invariant)."""
+        """Ricci flow MUST reduce energy variance (smoothing invariant).
+
+        2026-08-19: tightened from `* 1.1` (allowed a 10% variance
+        INCREASE and still pass) to a strict `<=` -- the loose version
+        would have passed even with the pre-fix bug (evolve_step() never
+        accumulating state across iterations, see RicciFlowSolver's class
+        docstring), since a single un-accumulated step's variance change
+        was small enough to stay under the 10% margin. Caught live while
+        testing before wiring this module into pharma_cascade.py."""
         grid = self._make_rough_landscape()
         original_variance = np.var(grid)
 
@@ -187,8 +195,62 @@ class TestRicciFlowSolver:
         smoothed, iters = solver.solve()
         smoothed_variance = np.var(smoothed)
 
-        assert smoothed_variance <= original_variance * 1.1, (
+        assert smoothed_variance <= original_variance, (
             f"Variance INCREASED: {original_variance:.4f} → {smoothed_variance:.4f}")
+
+    def test_multi_iteration_reduces_variance_more_than_single_step(self):
+        """Regression test for the 2026-08-19 state-accumulation bug: 10
+        iterations must reduce variance strictly MORE than 1 iteration.
+        Before the fix, evolve_step() always read from the original
+        (never-updated) grid, so every iteration recomputed the exact same
+        one-step delta -- max|ΔE| was IDENTICAL across 1/10/100 iterations
+        and this assertion would have failed (both sides equal)."""
+        grid = self._make_rough_landscape()
+        original_variance = np.var(grid)
+
+        ls_one = EnergyLandscape(grid)
+        solver_one = RicciFlowSolver(ls_one, RicciFlowConfig(
+            max_iterations=1, learning_rate=0.01, neighborhood_radius=1))
+        smoothed_one, _ = solver_one.solve()
+        reduction_one = 1.0 - np.var(smoothed_one) / original_variance
+
+        ls_ten = EnergyLandscape(grid)
+        solver_ten = RicciFlowSolver(ls_ten, RicciFlowConfig(
+            max_iterations=10, learning_rate=0.01, neighborhood_radius=1))
+        smoothed_ten, _ = solver_ten.solve()
+        reduction_ten = 1.0 - np.var(smoothed_ten) / original_variance
+
+        assert reduction_ten > reduction_one, (
+            f"10 iterations ({reduction_ten:.4f}) did not reduce variance "
+            f"more than 1 iteration ({reduction_one:.4f}) -- state is not "
+            f"accumulating across iterations."
+        )
+
+    def test_laplacian_zero_on_flat_landscape(self):
+        """Discrete Laplacian of a constant grid is exactly 0 everywhere
+        (E(x+e)+E(x-e)-2E(x) = c+c-2c = 0), independent of boundary
+        clamping -- a direct check on the new discrete_laplacian method."""
+        grid = np.full((6, 6), 3.5)
+        ls = EnergyLandscape(grid)
+        for coords in np.ndindex(grid.shape):
+            assert ls.discrete_laplacian(coords) == pytest.approx(0.0)
+
+    def test_laplacian_reads_updated_grid_not_original(self):
+        """discrete_laplacian must evaluate against the `grid` argument
+        when given one, not silently fall back to self.grid -- this is
+        exactly the capability RicciFlowSolver relies on to evolve its
+        current state instead of the frozen original."""
+        original = np.array([[1.0, 1.0, 1.0],
+                              [1.0, 1.0, 1.0],
+                              [1.0, 1.0, 1.0]])
+        ls = EnergyLandscape(original)
+        modified = np.array([[1.0, 1.0, 1.0],
+                              [1.0, 5.0, 1.0],
+                              [1.0, 1.0, 1.0]])
+        # Center point: against `original` (flat) -> 0; against `modified`
+        # (spike at center) -> strongly negative (center is a local max).
+        assert ls.discrete_laplacian((1, 1), grid=original) == pytest.approx(0.0)
+        assert ls.discrete_laplacian((1, 1), grid=modified) < -1.0
 
     def test_solver_converges(self):
         """Solver must terminate within max_iterations."""
