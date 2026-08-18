@@ -787,7 +787,18 @@ def create_app() -> FastAPI:
             },
             "architecture": {
                 "tiers": 4,
-                "tier_labels": ["L1_Rust_Native", "L2_WASM_SIMD128", "L3_BigDecimal", "L0_Python_Fallback"],
+                # 2026-08-19 fix: previously "L1_Rust_Native"/"L2_WASM_SIMD128"/
+                # "L3_BigDecimal"/"L0_Python_Fallback" -- didn't match
+                # kernel/types.py::EngineType's real canonical values,
+                # flagged in a 2026-07-16 audit (13.04-20.04/Виявлені
+                # неточності.txt). Aligned to the actual routing enum;
+                # Python fallback is a separate backup path, not one of
+                # the 4 production tiers, so it's noted rather than listed.
+                "tier_labels": [
+                    "rust_native", "asymptotic_crossover",
+                    "wasm_log_tensor", "wasm_unlimited_sovereign",
+                ],
+                "fallback": "python (Decimal, backup for all 4 tiers, not a separate tier)",
                 "routing": "Poincaré Disk Metric R(N) = tanh(log₂(N+1)/10)",
             },
             "mathematical_foundation": {

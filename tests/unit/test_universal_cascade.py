@@ -62,8 +62,10 @@ class TestTemplateRegistry:
     def test_five_templates_present(self):
         assert set(_TEMPLATES.keys()) == {"pharma", "antibiotic", "antiviral", "materials", "genomics"}
 
-    def test_pharma_three_stages(self):
-        assert len(_TEMPLATES["pharma"]["stages"]) == 3
+    def test_pharma_four_stages(self):
+        # 2026-08-19: gained a sector_prune stage 0 (Paper #21 geometric
+        # pre-filter, core/topological_sector_pruning.py).
+        assert len(_TEMPLATES["pharma"]["stages"]) == 4
 
     def test_materials_two_stages_no_vqe(self):
         stages = _TEMPLATES["materials"]["stages"]
@@ -220,7 +222,7 @@ class TestStandardMode:
         resp = _client.post("/universal-cascade/screen", json={"mode": "STANDARD", "template": "pharma"})
         job = resp.json()["job"]
         assert "stage_results" in job
-        assert len(job["stage_results"]) == 3  # pharma: 3 stages
+        assert len(job["stage_results"]) == 4  # pharma: 4 stages (sector_prune + lipinski + admet + vqe)
 
     def test_standard_materials_two_stages(self):
         resp = _client.post("/universal-cascade/screen", json={"mode": "STANDARD", "template": "materials"})
@@ -401,10 +403,10 @@ class TestTemplatesEndpoint:
         assert resp.status_code == 200
         assert resp.json()["total"] == 5
 
-    def test_pharma_three_stages_in_response(self):
+    def test_pharma_four_stages_in_response(self):
         resp = _client.get("/universal-cascade/templates")
         pharma = resp.json()["templates"]["pharma"]
-        assert pharma["n_stages"] == 3
+        assert pharma["n_stages"] == 4
 
     def test_all_modes_listed(self):
         resp = _client.get("/universal-cascade/templates")

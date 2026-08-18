@@ -7,13 +7,17 @@ THE INSIGHT (Mironov M.V., session 167):
   Traditional single-pass screening evaluates all M compounds on all D features.
   Cascade screening is stage-wise elimination:
 
-  Stage 1 (Lipinski)  : 100% → 50-30%  fast RO5 filter, 4 cheap features
-  Stage 2 (ADMET)     : 50%  → 10-7%   binding affinity + full ADMET
-  Stage 3 (VQE)       : 10%  → 3-2%    VQE composite, most expensive — run LAST
+  Stage 0 (Sector Prune): 100% → 20%    O(1)/compound geometric pre-filter
+                                         (Paper #21 hypersphere invariant,
+                                         wired in 2026-08-19 — see
+                                         core/topological_sector_pruning.py)
+  Stage 1 (Lipinski)  : 20%  → 10-6%   fast RO5 filter, 4 cheap features
+  Stage 2 (ADMET)     : 10%  → 2-1.4%  binding affinity + full ADMET
+  Stage 3 (VQE)       : 2%   → 0.6-0.4% VQE composite, most expensive — run LAST
 
-  Total evaluations: N×D₁ + 0.4N×D₂ + 0.085N×D₃  vs  N×(D₁+D₂+D₃) classical
-  Cascade speedup: ~3-4× fewer total feature evaluations.
-  Combined with O(√N) Precognition: √N × cascade_factor total evaluations.
+  Total evaluations: N×D₀ + 0.2N×D₁ + 0.08N×D₂ + 0.017N×D₃  vs  N×(D₀+D₁+D₂+D₃)
+  classical. Combined with O(√N) Precognition: √N × cascade_factor total
+  evaluations.
 
 Each stage uses the O(1) AQOE amplitude as a base weighting term, meaning
 the scoring direction is fixed in O(1) time regardless of compound count.
@@ -48,6 +52,7 @@ from api.routes.pharma_discovery import (
     _generate_compound_library,
     _precognition_sample,
 )
+from core.topological_sector_pruning import sector_similarity_score
 from api.utils.eu_ai_act import assess_article9, issue_certificate
 from api.routes.pharma import _persist_pharma_history
 
@@ -57,9 +62,10 @@ router = APIRouter()
 
 _CASCADE_RESULTS_MAX = 5_000
 _DEFAULT_STAGE_CONFIGS = [
-    {"stage_type": "lipinski", "min_score": 0.50, "top_k_pct": 50.0},
-    {"stage_type": "admet",    "min_score": 0.40, "top_k_pct": 15.0},
-    {"stage_type": "vqe",      "min_score": 0.55, "top_k_pct": 30.0},
+    {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
+    {"stage_type": "lipinski",     "min_score": 0.50, "top_k_pct": 50.0},
+    {"stage_type": "admet",        "min_score": 0.40, "top_k_pct": 15.0},
+    {"stage_type": "vqe",          "min_score": 0.55, "top_k_pct": 30.0},
 ]
 
 _cascade_results: OrderedDict[str, dict] = OrderedDict()
@@ -98,8 +104,9 @@ class StageConfig(BaseModel):
     @field_validator("stage_type")
     @classmethod
     def _val_stage_type(cls, v: str) -> str:
-        if v not in ("lipinski", "admet", "vqe"):
-            raise ValueError("stage_type must be 'lipinski', 'admet', or 'vqe'")
+        if v not in ("sector_prune", "lipinski", "admet", "vqe"):
+            raise ValueError(
+                "stage_type must be 'sector_prune', 'lipinski', 'admet', or 'vqe'")
         return v
 
 
@@ -152,6 +159,24 @@ class CascadeRetrieveResponse(BaseModel):
 
 
 # ── Stage scoring functions ───────────────────────────────────────────────────
+
+def _score_sector_pruning_stage(cpd: dict, amp: float) -> Tuple[float, Optional[str]]:
+    """
+    Stage 0: Topological Sector Pruning (2026-08-19, Paper #21 geometric
+    pre-filter — core/topological_sector_pruning.py). Cheap O(1)-per-compound
+    cosine-similarity check against an idealized drug-like reference profile.
+    Runs before the more expensive Lipinski/ADMET/VQE stages to reduce their
+    input honestly (directional proximity only), not to replace their scoring.
+
+    This is the same validated geometry as core/molecular_simulation_sentinel.py's
+    P3/P4/P7 probes, previously wired only into a health-check self-test on
+    synthetic H2/LiH benchmarks — never applied to an actual compound list
+    until this stage.
+    """
+    score = sector_similarity_score(cpd)
+    reason = None if score >= 0.5 else "outside_relevant_sector"
+    return round(score, 6), reason
+
 
 def _score_lipinski_stage(cpd: dict, amp: float) -> Tuple[float, Optional[str]]:
     """
@@ -233,9 +258,10 @@ def _score_vqe_stage(cpd: dict, amp: float) -> Tuple[float, Optional[str]]:
 
 
 _STAGE_SCORERS = {
-    "lipinski": _score_lipinski_stage,
-    "admet":    _score_admet_stage,
-    "vqe":      _score_vqe_stage,
+    "sector_prune": _score_sector_pruning_stage,
+    "lipinski":     _score_lipinski_stage,
+    "admet":        _score_admet_stage,
+    "vqe":          _score_vqe_stage,
 }
 
 
@@ -400,10 +426,11 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
     Applies a configurable sequence of filters to progressively narrow
     a large compound library to a small set of high-quality candidates.
 
-    Default cascade (3 stages):
-      Stage 1 Lipinski : 100% → ~50%  (fast RO5 + Veber)
-      Stage 2 ADMET    : ~50% → ~10%  (full ADMET + binding affinity)
-      Stage 3 VQE      : ~10% → ~3%   (composite VQE + QED proxy)
+    Default cascade (4 stages):
+      Stage 0 Sector Prune : 100% → ~20% (Paper #21 geometric pre-filter, O(1)/compound)
+      Stage 1 Lipinski     : ~20% → ~10% (fast RO5 + Veber)
+      Stage 2 ADMET        : ~10% → ~2%  (full ADMET + binding affinity)
+      Stage 3 VQE          : ~2%  → ~0.6% (composite VQE + QED proxy)
     """
     await _gate_free_tier(request, "/pharma/cascade-screen")
     t_total = time.perf_counter()
@@ -558,7 +585,7 @@ def get_cascade_result(cascade_id: str):
 async def cascade_benchmark(request: Request):
     """
     Benchmark cascade throughput for standard library sizes.
-    Uses default 3-stage config (lipinski → admet → vqe).
+    Uses default 4-stage config (sector_prune → lipinski → admet → vqe).
     """
     await _gate_free_tier(request, "/pharma/cascade-screen/benchmark")
     results = []

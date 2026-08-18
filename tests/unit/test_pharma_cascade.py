@@ -13,6 +13,7 @@ os.environ["TEST_MODE"] = "true"
 import pytest
 
 from api.routes.pharma_cascade import (
+    _score_sector_pruning_stage,
     _score_lipinski_stage,
     _score_admet_stage,
     _score_vqe_stage,
@@ -78,6 +79,32 @@ def _bad_cpd(idx: int = 0) -> dict:
         "rot_bonds": 15,
         "tpsa": 180.0,
     }
+
+
+# ── TestSectorPruneStageScorer ────────────────────────────────────────────────
+# 2026-08-19: Stage 0, wired from core/topological_sector_pruning.py (Paper #21
+# geometric pre-filter, previously a health-check self-test only).
+
+class TestSectorPruneStageScorer:
+    def test_compound_near_ideal_profile_scores_high(self):
+        score, reason = _score_sector_pruning_stage(_good_cpd(), amp=0.9)
+        assert score > 0.5
+        assert reason is None
+
+    def test_compound_far_from_ideal_profile_scores_lower(self):
+        good_score, _ = _score_sector_pruning_stage(_good_cpd(), amp=0.9)
+        bad_score, _ = _score_sector_pruning_stage(_bad_cpd(), amp=0.9)
+        assert bad_score < good_score
+
+    def test_score_range_0_to_1(self):
+        score, _ = _score_sector_pruning_stage(_good_cpd(), amp=0.9)
+        assert 0.0 <= score <= 1.0
+
+    def test_registered_as_valid_stage_type(self):
+        # Must not raise -- confirms "sector_prune" passes StageConfig's
+        # field_validator alongside lipinski/admet/vqe.
+        cfg = StageConfig(stage_type="sector_prune", min_score=0.5, top_k_pct=20.0)
+        assert cfg.stage_type == "sector_prune"
 
 
 # ── TestLipinskiStageScorer ───────────────────────────────────────────────────
@@ -241,7 +268,9 @@ class TestCascadePipeline:
         stage_results, _, _ = _cascade_pipeline(
             cpds, self._default_stages(), amp=0.9, top_k_final=10
         )
-        assert len(stage_results) == 3
+        # 2026-08-19: default cascade gained a sector_prune stage 0
+        # (Paper #21 geometric pre-filter, core/topological_sector_pruning.py).
+        assert len(stage_results) == 4
 
     def test_cascade_reduces_compound_count(self):
         n = 1000
@@ -325,7 +354,7 @@ class TestCascadeEndpoint:
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
         data = r.json()
         assert "stage_results" in data
-        assert len(data["stage_results"]) == 3  # default 3 stages
+        assert len(data["stage_results"]) == 4  # default 4 stages (sector_prune + lipinski + admet + vqe)
 
     def test_response_has_top_candidates(self):
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
@@ -351,9 +380,10 @@ class TestCascadeEndpoint:
     def test_default_stages_applied(self):
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
         stages = r.json()["stage_results"]
-        assert stages[0]["stage_type"] == "lipinski"
-        assert stages[1]["stage_type"] == "admet"
-        assert stages[2]["stage_type"] == "vqe"
+        assert stages[0]["stage_type"] == "sector_prune"
+        assert stages[1]["stage_type"] == "lipinski"
+        assert stages[2]["stage_type"] == "admet"
+        assert stages[3]["stage_type"] == "vqe"
 
     def test_custom_stages_respected(self):
         body = self._base_request()

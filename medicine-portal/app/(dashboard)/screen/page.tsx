@@ -1088,7 +1088,7 @@ function SelectivityTab() {
 // ─── Tab: Cascade multi-stage screening ───────────────────────────────────────
 
 const CASCADE_STAGE_LABEL: Record<string, string> = {
-  lipinski: 'LIPINSKI', admet: 'ADMET', vqe: 'VQE',
+  sector_prune: 'ГЕОМЕТРИЧНИЙ ФІЛЬТР', lipinski: 'LIPINSKI', admet: 'ADMET', vqe: 'VQE',
 };
 
 function CascadeTab() {
@@ -1130,7 +1130,7 @@ function CascadeTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={panelStyle}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
-          Багатоетапний каскад: Lipinski (100%→~50%) → ADMET (~50%→~10%) → VQE (~10%→~3%). Кожен наступний, дорожчий етап рахується лише для тих, хто пройшов попередній — швидкість без втрати якості відбору.
+          Багатоетапний каскад: Геометричний фільтр (100%→~20%, Paper #21) → Lipinski (~20%→~10%) → ADMET (~10%→~2%) → VQE (~2%→~0.6%). Кожен наступний, дорожчий етап рахується лише для тих, хто пройшов попередній — швидкість без втрати якості відбору.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
           <div>

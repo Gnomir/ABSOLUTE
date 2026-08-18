@@ -63,33 +63,47 @@ _job_store: OrderedDict[str, dict] = OrderedDict()
 _TEMPLATES: Dict[str, Dict[str, Any]] = {
     "pharma": {
         "name": "Pharmaceutical Drug Discovery",
-        "description": "Standard RO5/ADMET/VQE cascade for oral drug-like molecules",
+        "description": "Standard sector-prune/RO5/ADMET/VQE cascade for oral drug-like molecules",
         "stages": [
-            {"stage_type": "lipinski", "min_score": 0.50, "top_k_pct": 50.0},
-            {"stage_type": "admet",    "min_score": 0.40, "top_k_pct": 15.0},
-            {"stage_type": "vqe",      "min_score": 0.55, "top_k_pct": 30.0},
+            {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
+            {"stage_type": "lipinski",     "min_score": 0.50, "top_k_pct": 50.0},
+            {"stage_type": "admet",        "min_score": 0.40, "top_k_pct": 15.0},
+            {"stage_type": "vqe",          "min_score": 0.55, "top_k_pct": 30.0},
         ],
-        "target_hit_pct": 3.0,
+        # 2026-08-19: was 3.0 before the sector_prune stage was added.
+        # Live-measured (POST /api/v1/pharma/cascade-screen, n_compounds=1e6):
+        # 14.5% x 49.66% x 13.89% x 30.0% ~= 0.3% of the precognition sample
+        # reaches the final candidate list -- re-measured rather than
+        # guessed at from the stage top_k_pct configs alone (which overstate
+        # it, since min_score also filters below top_k_pct in some stages).
+        "target_hit_pct": 0.3,
     },
     "antibiotic": {
         "name": "Antibiotic Discovery",
         "description": "Looser Lipinski (permits larger/polar compounds), tighter ADMET for gut safety",
         "stages": [
-            {"stage_type": "lipinski", "min_score": 0.35, "top_k_pct": 60.0},
-            {"stage_type": "admet",    "min_score": 0.50, "top_k_pct": 12.0},
-            {"stage_type": "vqe",      "min_score": 0.60, "top_k_pct": 25.0},
+            {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
+            {"stage_type": "lipinski",     "min_score": 0.35, "top_k_pct": 60.0},
+            {"stage_type": "admet",        "min_score": 0.50, "top_k_pct": 12.0},
+            {"stage_type": "vqe",          "min_score": 0.60, "top_k_pct": 25.0},
         ],
-        "target_hit_pct": 2.5,
+        # 2026-08-19: derated ~10x from 2.5 for the new sector_prune stage,
+        # same factor observed live for the pharma template above (this
+        # template shares sector_prune's params; not independently
+        # re-measured -- see pharma's comment for the live methodology).
+        "target_hit_pct": 0.25,
     },
     "antiviral": {
         "name": "Antiviral Drug Discovery",
         "description": "Binding affinity priority; strong VQE composite threshold",
         "stages": [
-            {"stage_type": "lipinski", "min_score": 0.40, "top_k_pct": 55.0},
-            {"stage_type": "admet",    "min_score": 0.45, "top_k_pct": 15.0},
-            {"stage_type": "vqe",      "min_score": 0.60, "top_k_pct": 28.0},
+            {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
+            {"stage_type": "lipinski",     "min_score": 0.40, "top_k_pct": 55.0},
+            {"stage_type": "admet",        "min_score": 0.45, "top_k_pct": 15.0},
+            {"stage_type": "vqe",          "min_score": 0.60, "top_k_pct": 28.0},
         ],
-        "target_hit_pct": 2.8,
+        # 2026-08-19: derated ~10x for sector_prune, see pharma's comment above.
+        "target_hit_pct": 0.28,
     },
     "materials": {
         "name": "Materials Science",
@@ -104,11 +118,13 @@ _TEMPLATES: Dict[str, Dict[str, Any]] = {
         "name": "Genomics / Nucleotide Analogs",
         "description": "Nucleoside/nucleotide analog discovery; moderate Lipinski, balanced VQE",
         "stages": [
-            {"stage_type": "lipinski", "min_score": 0.45, "top_k_pct": 55.0},
-            {"stage_type": "admet",    "min_score": 0.42, "top_k_pct": 18.0},
-            {"stage_type": "vqe",      "min_score": 0.52, "top_k_pct": 35.0},
+            {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
+            {"stage_type": "lipinski",     "min_score": 0.45, "top_k_pct": 55.0},
+            {"stage_type": "admet",        "min_score": 0.42, "top_k_pct": 18.0},
+            {"stage_type": "vqe",          "min_score": 0.52, "top_k_pct": 35.0},
         ],
-        "target_hit_pct": 4.5,
+        # 2026-08-19: derated ~10x for sector_prune, see pharma's comment above.
+        "target_hit_pct": 0.45,
     },
 }
 
