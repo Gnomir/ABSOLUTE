@@ -229,6 +229,13 @@ class TestRealLibraryMode:
         assert "your real compound_library" in r.breakthrough_note.lower() \
             or "real" in r.breakthrough_note.lower()
 
+    async def test_precognition_method_is_theta_score_ranked(self):
+        r = await run_discovery_pipeline(
+            "EGFR", 999_999_999, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert r.precognition_method == "theta_score_ranked"
+
     async def test_small_library_sample_has_no_anomaly_check(self):
         # 20 real rows -> sqrt(20)=4 sampled, below MIN_SAMPLES_FOR_DETECTION
         # (10) -- anomaly detection must not run (would be a fabricated
@@ -250,16 +257,101 @@ class TestRealLibraryMode:
         assert exc_info.value.status_code == 404
 
 
+class TestThetaScorePrecognitionRecall:
+    """2026-08-18: proves the theta-score Stage 1 fix (replacing ORDER BY
+    RANDOM()) actually changes behavior, not just that the SQL runs.
+    Seeds a library where a small minority of compounds are genuinely
+    high-quality (fully Lipinski/Veber compliant) among a majority of
+    fully-violating ones, at a ratio where a random sqrt(N) draw would very
+    likely miss most of the good ones (expected good-in-sample under pure
+    random draw = n_sample * n_good / n_total = 10 * 5 / 100 = 0.5).
+    Deterministic theta-score ranking must recover ALL of them, every run
+    (not just on average) -- the same recall property verified standalone in
+    docs/solvers/AMPLITUDE_SELECTOR_WRAP_EXPERIMENT_2026-08-18.md part 3."""
+
+    _USER = "theta_score_recall_test_user"
+
+    @pytest.fixture(autouse=True)
+    async def _seed_mixed_quality_library(self):
+        from api.db.database import AsyncSessionLocal, engine
+        from sqlalchemy import text as sql_text
+
+        await engine.dispose()
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM compound_library WHERE user_id = :uid"), {"uid": self._USER})
+            # 95 fully Lipinski/Veber-VIOLATING compounds (theta-score ~0)
+            for i in range(95):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      (:uid, 'mixed-lib', :name, 'CCO', 600.0, 6.0, 6, 11, 15, 150.0, FALSE)
+                """), {"uid": self._USER, "name": f"BAD_{i}"})
+            # 5 fully Lipinski/Veber-COMPLIANT compounds (theta-score = max)
+            for i in range(5):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      (:uid, 'mixed-lib', :name, 'CCO', 300.0, 2.5, 1, 2, 3, 60.0, TRUE)
+                """), {"uid": self._USER, "name": f"GOOD_{i}"})
+            await session.commit()
+        await engine.dispose()
+
+    async def test_all_good_compounds_survive_precognition_every_run(self):
+        # 100 rows -> sqrt(100) = 10 sampled: exactly enough room for the 5
+        # GOOD compounds to fit if (and only if) they're actually ranked
+        # above the 95 BAD ones, not drawn at random.
+        for _ in range(3):  # repeat runs -- must be deterministic, not lucky
+            r = await run_discovery_pipeline(
+                "EGFR", 999_999_999, 512, False, "test", top_k=5,
+                user_id=self._USER, library_id="mixed-lib",
+            )
+            assert r.n_precognition == 10
+            # lead_compounds is only top_k=5 of the 10 sampled; re-fetch
+            # directly to inspect the full 10-compound sample and confirm
+            # ALL 5 GOOD_* are in it, not just whichever made top_k.
+            from api.routes.pharma_discovery import _fetch_real_library_sample
+            _, sample = await _fetch_real_library_sample(self._USER, "mixed-lib")
+            sampled_names = {c["compound_id"] for c in sample}
+            good_recovered = sum(1 for n in sampled_names if n.startswith("GOOD_"))
+            assert good_recovered == 5, (
+                f"theta-score ranking should deterministically recover all 5 "
+                f"GOOD compounds out of 100 (95 bad), got {good_recovered}/5 "
+                f"in sample={sorted(sampled_names)}"
+            )
+            # And they must rank ABOVE the bad ones (highest theta_score first).
+            # Exact values: GOOD (lip=1.0, veber=1.0) -> S=1.0 -> theta=asin(1)=pi/2≈1.5708.
+            # BAD (lip=0.0, veber=0.5 -- Veber's floor is 0.5, never 0 even on
+            # full violation) -> S=0.2 -> theta=asin(sqrt(0.2))≈0.4636. Assert
+            # the real gap between them rather than a guessed absolute cutoff.
+            good_thetas = [c["theta_score"] for c in sample if c["compound_id"].startswith("GOOD_")]
+            bad_thetas = [c["theta_score"] for c in sample if c["compound_id"].startswith("BAD_")]
+            assert good_thetas and bad_thetas
+            assert min(good_thetas) > max(bad_thetas), (
+                f"every GOOD theta_score must rank above every BAD one: "
+                f"good={good_thetas} bad={bad_thetas}"
+            )
+            assert all(t == pytest.approx(math.pi / 2, abs=1e-3) for t in good_thetas)
+            assert all(t == pytest.approx(math.asin(math.sqrt(0.2)), abs=1e-3) for t in bad_thetas)
+
+
 class TestRealLibraryAnomalyDetection:
     """2026-08-04: compound_anomaly_sentinel wired into the real-library path
     (part of the reasoning in its own docstring: 'a genuinely atypical
     candidate worth a closer look' -- this is where a real user's own real
-    compounds actually flow through). Sampling is ORDER BY RANDOM() in SQL,
-    so WHICH specific compound gets flagged is not deterministic across runs
-    -- these tests verify the wiring/structure (does the summary appear with
-    the right shape, gated on the right threshold), not the underlying
-    detection algorithm's per-compound correctness (already covered
-    deterministically in test_compound_anomaly_sentinel.py)."""
+    compounds actually flow through). Sampling was ORDER BY RANDOM() in SQL
+    until 2026-08-18 (replaced with deterministic theta-score ranking, see
+    _THETA_SCORE_SQL_EXPR in pharma_discovery.py) -- these tests still verify
+    the wiring/structure (does the summary appear with the right shape, gated
+    on the right threshold) rather than pinning exact compound identities, not
+    because sampling is random anymore but because that wasn't this test
+    class's concern; the underlying detection algorithm's per-compound
+    correctness is covered deterministically in test_compound_anomaly_sentinel.py."""
 
     _USER = "anomaly_test_user"
 

@@ -77,6 +77,7 @@ from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
     MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
 )
+from core.theta_lut import fast_asin
 
 router = APIRouter()
 
@@ -111,17 +112,53 @@ async def _gate_free_tier(request: Request, endpoint: str) -> None:
         )
 
 
+# θ-score Stage 1 (2026-08-18): replaces the previous ORDER BY RANDOM() draw.
+# Root cause + fix verified in docs/solvers/AMPLITUDE_SELECTOR_WRAP_EXPERIMENT_
+# 2026-08-18.md (part 3) / docs/strategic/UNIFIED_INVENTION_STACK_2026-08-18.md:
+# a random sqrt(N) sample gives NO guarantee the true best compounds are among
+# the ones Stage 3 ever gets to score -- for a library where good hits are rare
+# (the realistic case), a random draw can miss them entirely. theta = arcsin(
+# sqrt(S)) is a strictly monotonic function of the composite quality proxy S
+# (Twierdzenie 4.1 in the dissertation: sqrt and arcsin are each strictly
+# increasing on their domains), so ranking by theta is mathematically identical
+# to ranking by S itself -- this is why the SQL below can ORDER BY the S
+# expression directly (computing arcsin server-side would not change the
+# resulting order) while still being, in substance, the theta-score mechanism:
+# an O(1)-per-compound monotonic quality score, computed BEFORE any rounding
+# step, used to select the region Stage 3 will exactly score. S itself reuses
+# the exact same Lipinski/Veber formulas Stage 3 already trusts (_lipinski_score
+# / _veber_score below), so precognition and final scoring agree on what
+# "quality" means instead of using two different criteria.
+_THETA_SCORE_SQL_EXPR = """
+    (
+        (1.0 - (
+            (CASE WHEN COALESCE(mw, 300.0) > 500 THEN 1 ELSE 0 END) +
+            (CASE WHEN COALESCE(logp, 2.5) > 5 THEN 1 ELSE 0 END) +
+            (CASE WHEN COALESCE(hbd, 0) > 5 THEN 1 ELSE 0 END) +
+            (CASE WHEN COALESCE(hba, 0) > 10 THEN 1 ELSE 0 END)
+        ) / 4.0) * 0.6
+        +
+        (CASE WHEN COALESCE(rotatable_bonds, 0) <= 10
+              AND COALESCE(tpsa, 60.0) <= 140 THEN 1.0 ELSE 0.5 END) * 0.4
+    )
+"""
+
+
 async def _fetch_real_library_sample(
     user_id: str, library_id: Optional[str]
 ) -> Tuple[int, List[Dict]]:
-    """Sample sqrt(N) real compounds from the user's uploaded compound_library.
+    """Sample sqrt(N) real compounds from the user's uploaded compound_library,
+    ranked by the theta-score Stage 1 mechanism (see _THETA_SCORE_SQL_EXPR
+    above) instead of a random draw.
 
     Returns (real_total_count, sampled_compounds) where sampled_compounds is
     already in the internal shape _score_compound_library/_admet_score expect
-    (mw/logp/hbd/hba/rot_bonds/tpsa). Unlike _generate_compound_library, every
-    row here is a real, previously-uploaded compound (see api/routes/pharma_library.py)
-    — real_total_count is a genuine COUNT(*), and the sample is a genuine random
-    subset of it, not a synthesized stand-in.
+    (mw/logp/hbd/hba/rot_bonds/tpsa), plus a `theta_score` field for audit
+    transparency. Unlike _generate_compound_library, every row here is a real,
+    previously-uploaded compound (see api/routes/pharma_library.py) —
+    real_total_count is a genuine COUNT(*), and the sample is the top-sqrt(N)
+    of it by theta-score, not a synthesized stand-in and no longer a blind
+    random subset.
     """
     conditions = ["user_id = :user_id"]
     params: dict = {"user_id": user_id}
@@ -141,10 +178,11 @@ async def _fetch_real_library_sample(
         n_sample = max(1, int(math.sqrt(real_total)))
         rows = await session.execute(
             _sql_text(f"""
-                SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, tpsa
+                SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, tpsa,
+                       {_THETA_SCORE_SQL_EXPR} AS theta_rank_s
                 FROM compound_library
                 WHERE {where}
-                ORDER BY RANDOM()
+                ORDER BY theta_rank_s DESC
                 LIMIT :n_sample
             """), {**params, "n_sample": n_sample}
         )
@@ -158,6 +196,12 @@ async def _fetch_real_library_sample(
                 "hba": int(r.hba) if r.hba is not None else 0,
                 "rot_bonds": int(r.rotatable_bonds) if r.rotatable_bonds is not None else 0,
                 "tpsa": float(r.tpsa) if r.tpsa is not None else 60.0,
+                # Real theta = arcsin(sqrt(S)) via the project's O(1) LUT
+                # (core/theta_lut.py::fast_asin) -- computed only on the
+                # already-selected top-sqrt(N) rows for audit/receipt
+                # transparency; the SELECT above ranks by S directly since
+                # theta(S) is monotonic and would not change the order.
+                "theta_score": round(fast_asin(min(1.0, max(0.0, float(r.theta_rank_s))) ** 0.5), 6),
             }
             for r in rows
         ]
@@ -375,6 +419,13 @@ class DiscoveryResult:
     # calibration pattern.
     amplitude_saturated: bool = False
     amplitude_note: Optional[str] = None
+    # 2026-08-18: precognition sampling used to be ORDER BY RANDOM() for real
+    # libraries (no guarantee the true best compounds ever reached Stage 3
+    # scoring) -- replaced with theta-score ranking (_THETA_SCORE_SQL_EXPR),
+    # see docs/solvers/AMPLITUDE_SELECTOR_WRAP_EXPERIMENT_2026-08-18.md part 3.
+    # "synthetic_formulaic": nothing to rank-select FROM in synthetic mode --
+    # _generate_compound_library directly produces exactly n_sample points.
+    precognition_method: str = "theta_score_ranked"
     # 2026-08-15: added so the caller (virtual_screening) can pass real
     # engine/amplitude values into _persist_pharma_history's history row,
     # instead of the dashboard-facing history entry silently omitting them
@@ -483,6 +534,10 @@ async def run_discovery_pipeline(
     else:
         n_sample = _precognition_sample(n_compounds, amp)
         compounds = _generate_compound_library(n_sample, amp, seed_smiles)
+    precognition_method = (
+        "theta_score_ranked" if data_source == "real_compound_library"
+        else "synthetic_formulaic"
+    )
     savings_pct = round((1 - n_sample / n_compounds) * 100, 2) if n_compounds else 0.0
     stage_times["precognition_ms"] = round(
         (time.perf_counter() - t0) * 1000, 3)
@@ -645,6 +700,7 @@ async def run_discovery_pipeline(
         total_time_ms=total_ms,
         breakthrough_note=note,
         data_source=data_source,
+        precognition_method=precognition_method,
         compound_anomalies=compound_anomaly_summary,
         amplitude_saturated=amplitude_saturated,
         amplitude_note=(
@@ -761,6 +817,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "target": result.target,
         "status": "CERTIFIED" if result.certificate else "VERIFIED",
         "data_source": result.data_source,
+        "precognition_method": result.precognition_method,
         "n_screened": result.n_screened,
         "n_evaluated": result.n_precognition,
         "savings_pct": result.savings_pct,

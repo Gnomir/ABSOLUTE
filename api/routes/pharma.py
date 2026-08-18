@@ -1390,6 +1390,14 @@ class BudgetSelectResponse(BaseModel):
     is_feasible: bool
     mean_pairwise_similarity: float
     elapsed_ms: float
+    # 2026-08-18: theta-score Stage 1 pre-filter (core/budget_hit_selector.py)
+    # narrows compounds_considered down to n_scored_for_diversity BEFORE the
+    # O(n^2) similarity matrix / SA search, when compounds_considered is
+    # large enough for it to matter. Equal to compounds_considered whenever
+    # no pre-filter was applied (the common case for realistic request
+    # sizes) -- disclosed so callers can tell the two apart rather than
+    # silently changing which hits were eligible for selection.
+    n_scored_for_diversity: int
 
 
 @router.post("/pharma/screen/select-budget", response_model=BudgetSelectResponse)
@@ -1440,6 +1448,7 @@ async def select_budget(body: BudgetSelectRequest):
         is_feasible=result.is_feasible,
         mean_pairwise_similarity=result.mean_pairwise_similarity,
         elapsed_ms=result.elapsed_ms,
+        n_scored_for_diversity=result.n_after_prefilter,
     )
 
 

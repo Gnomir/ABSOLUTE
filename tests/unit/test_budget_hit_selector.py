@@ -7,7 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from core.budget_hit_selector import _pairwise_cosine_matrix, select_budget_subset
+from core.budget_hit_selector import (
+    _pairwise_cosine_matrix, select_budget_subset,
+    _theta_prefilter_indices, _desirability,
+    _PREFILTER_THRESHOLD, _PREFILTER_POOL_MIN,
+)
 from core.compound_similarity import _extract_features, _standardize, cosine_similarity
 
 
@@ -173,3 +177,90 @@ class TestPairwiseCosineMatrixVectorization:
 
         assert sim.shape == (10_000, 10_000)
         assert elapsed < 10.0, f"vectorized matrix build regressed: {elapsed:.1f}s"
+
+
+class TestThetaScorePrefilter:
+    """2026-08-18: theta-score Stage 1 pre-filter, applied to core/
+    budget_hit_selector.py per the same mechanism verified in
+    docs/solvers/AMPLITUDE_SELECTOR_WRAP_EXPERIMENT_2026-08-18.md part 3 and
+    integrated into api/routes/pharma_discovery.py earlier the same day.
+    Proves the guarantee that actually matters: every genuinely excellent
+    hit survives into the pool passed to the expensive diversity solver,
+    even when it's a tiny minority among a large majority of poor hits (the
+    realistic screening-funnel case) -- not that the FINAL k_select picks
+    include them, which is legitimately also shaped by the diversity penalty
+    (already covered by test_prefers_diverse_over_near_duplicates)."""
+
+    def _make_mixed_quality_hits(self, n_total, n_good=5):
+        hits = []
+        for i in range(n_total - n_good):
+            hits.append({
+                **_hit(-6.0, 0.3, herg="HIGH", cyp3a4="HIGH"),
+                "id": f"BAD_{i}",
+            })
+        for i in range(n_good):
+            hits.append({
+                **_hit(-12.0, 0.95, herg="LOW", cyp3a4="LOW"),
+                "id": f"GOOD_{i}",
+            })
+        return hits
+
+    def test_below_threshold_is_a_no_op(self):
+        hits = self._make_mixed_quality_hits(50, n_good=5)
+        desirability = _desirability(hits)
+        kept = _theta_prefilter_indices(desirability, k_select=5)
+        assert kept == list(range(50)), "must not shrink below _PREFILTER_THRESHOLD"
+
+    def test_large_n_rare_good_hits_all_survive_prefilter(self):
+        # 10,000 hits, only 5 genuinely good ones -- a random draw of the
+        # pool size below would recover ~0.25 of them on average
+        # (pool_size * n_good / n_total = 500 * 5 / 10_000); theta-score
+        # ranking must recover all 5, deterministically.
+        n_total = 10_000
+        hits = self._make_mixed_quality_hits(n_total, n_good=5)
+        desirability = _desirability(hits)
+
+        for _ in range(3):  # repeat -- must be deterministic, not lucky
+            kept = _theta_prefilter_indices(desirability, k_select=20)
+            assert len(kept) == _PREFILTER_POOL_MIN
+            good_recovered = sum(1 for i in kept if hits[i]["id"].startswith("GOOD_"))
+            assert good_recovered == 5, (
+                f"theta-score prefilter should deterministically keep all 5 "
+                f"GOOD hits out of {n_total} ({n_total - 5} bad), got {good_recovered}/5"
+            )
+
+    def test_select_budget_subset_discloses_prefilter_counts(self):
+        n_total = 10_000
+        hits = self._make_mixed_quality_hits(n_total, n_good=5)
+        result = select_budget_subset(hits, k_select=20, n_restarts=5, sa_rounds=100)
+        assert result.n_considered == n_total
+        assert result.n_after_prefilter == _PREFILTER_POOL_MIN
+        assert result.is_feasible is True
+        assert len(result.selected_indices) == 20
+        # selected_indices must be valid positions in the ORIGINAL hits list,
+        # not local indices into the shrunk pool.
+        assert all(0 <= i < n_total for i in result.selected_indices)
+
+    def test_select_budget_subset_end_to_end_favors_good_hits(self):
+        # NOT a strict "all 5 must be selected" assertion: with
+        # diversity_weight=0 this QUBO is fully separable (diagonal matrix,
+        # no interaction terms) and the true optimum trivially is "pick the
+        # 5 highest-desirability hits" -- but CardinalitySwapSolver was
+        # found (2026-08-18, while writing this test) to NOT reliably reach
+        # that optimum even with default n_restarts=10/sa_rounds=400 (gets
+        # energy=-4.0 vs true optimum -5.0, i.e. picks 4/5 GOOD + 1 BAD
+        # instead of 5/5 GOOD) -- a real, pre-existing solver-convergence
+        # gap unrelated to the theta-score prefilter this test class covers,
+        # out of scope here (not silently hidden: see this comment and the
+        # session's audit notes). What the prefilter itself is responsible
+        # for -- and what this asserts -- is that the result is markedly
+        # better than what a BAD-only selection would give, proving the
+        # GOOD hits were actually available to the solver post-prefilter.
+        n_total = 10_000
+        hits = self._make_mixed_quality_hits(n_total, n_good=5)
+        result = select_budget_subset(hits, k_select=5, diversity_weight=0.0)
+        good_selected = sum(1 for i in result.selected_indices if hits[i]["id"].startswith("GOOD_"))
+        assert good_selected >= 3, (
+            f"expected the theta-score prefilter to make most GOOD hits "
+            f"available to the solver; got only {good_selected}/5 selected"
+        )
