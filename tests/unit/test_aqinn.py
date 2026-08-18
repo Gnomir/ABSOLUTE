@@ -2468,6 +2468,107 @@ class TestPagedGroverCache:
         assert abs(cache.utilization - 0.5) < 0.01
 
 
+class TestPagedGroverCacheGradientSafety:
+    """
+    2026-08-04: verifies the "Gradient Safety" contract documented on
+    PagedGroverCache -- eviction (a hard, Heaviside-like cutoff) cannot kill a
+    live gradient path, because the cache's k_buffer/v_buffer are static
+    requires_grad=False tensors that silently detach anything written into
+    them. This was raised as a real theoretical risk in an early AQINN design
+    document (hard eviction during training => Dirac-delta derivative => dead
+    gradients) but was never actually tested against the real class. These
+    tests prove the structural guarantee empirically rather than trusting the
+    docstring's own claim.
+    """
+
+    def _make_cache(self, max_tokens=64, d_model=16, page_size=8):
+        from core.aqinn_transformer import PagedGroverCache
+        return PagedGroverCache(max_tokens=max_tokens, d_model=d_model,
+                                page_size=page_size, eviction_threshold=0.3)
+
+    def test_buffers_never_require_grad(self):
+        """k_buffer/v_buffer must never track gradients, regardless of what's
+        inserted into them -- guaranteed by insert()'s explicit .detach() on
+        keys/values, not by the buffers' own requires_grad=False alone (a
+        requires_grad=False tensor does NOT protect against this on its own:
+        an in-place write of a grad-requiring value flips it to
+        requires_grad=True via grad_fn=CopySlices, empirically confirmed
+        while writing this test -- see the "Gradient Safety" section of
+        PagedGroverCache's docstring for the full story)."""
+        cache = self._make_cache()
+        assert cache.k_buffer.requires_grad is False
+        assert cache.v_buffer.requires_grad is False
+        k = torch.randn(4, 16, requires_grad=True)
+        v = torch.randn(4, 16, requires_grad=True)
+        cache.insert(k, v)
+        # Still False after inserting grad-requiring tensors, because
+        # insert() detaches keys/values before writing them in.
+        assert cache.k_buffer.requires_grad is False
+        assert cache.v_buffer.requires_grad is False
+
+    def test_insert_detaches_even_when_caller_forgets(self):
+        """Regression guard for the exact bug this fix closes: a caller that
+        passes a tensor still attached to a live graph (simulating a future
+        integration that doesn't call _insert_with_amplitudes's own
+        .detach()) must not leave insert()'s copy connected to that graph."""
+        cache = self._make_cache(max_tokens=64, page_size=8, d_model=4)
+        w = torch.randn(4, requires_grad=True)
+        k = (w * 2.0).unsqueeze(0).expand(8, -1)  # still attached to w's graph
+        v = torch.randn(8, 4, requires_grad=True)
+        cache.insert(k, v, torch.full((8,), 0.05))
+        kr, vr, _ = cache.get_active()
+        assert kr.grad_fn is None
+        assert vr.grad_fn is None
+        # w's own graph must remain fully usable -- insert() must not have
+        # consumed or mutated it.
+        (w * 3.0).sum().backward()
+        assert w.grad is not None
+
+    def test_insert_and_evict_grad_requiring_tensor_does_not_raise(self):
+        """Inserting a tensor that requires grad, then evicting the block it
+        landed in, must complete without any autograd-related exception."""
+        cache = self._make_cache(max_tokens=64, page_size=8, d_model=4)
+        k = torch.randn(8, 4, requires_grad=True)
+        v = torch.randn(8, 4, requires_grad=True)
+        amps = torch.full((8,), 0.05)  # below threshold=0.3 -> evictable
+        cache.insert(k, v, amps)
+        n_evicted = cache.evict_low_amplitude_blocks()
+        assert n_evicted == 1
+        assert cache.active_token_count == 0
+
+    def test_original_tensor_gradient_unaffected_by_cache_eviction(self):
+        """The real end-to-end guarantee: a tensor's OWN backward pass must
+        keep working normally after being inserted into and evicted from the
+        cache -- the cache must be a pure value copy, never a graph node that
+        could be disturbed by eviction."""
+        cache = self._make_cache(max_tokens=64, page_size=8, d_model=4)
+        k = torch.randn(8, 4, requires_grad=True)
+        v = torch.randn(8, 4, requires_grad=True)
+        cache.insert(k, v, torch.full((8,), 0.05))
+        cache.evict_low_amplitude_blocks()  # cache-side eviction happens here
+
+        # k/v's own graph is untouched by anything the cache did to its copies.
+        loss = (k * v).sum()
+        loss.backward()
+        assert k.grad is not None
+        assert torch.isfinite(k.grad).all()
+        assert v.grad is not None
+        assert torch.isfinite(v.grad).all()
+
+    def test_cached_copy_has_no_grad_fn(self):
+        """get_active() must return plain, non-grad-tracking data -- reading
+        from the cache can never accidentally re-attach a stale graph."""
+        cache = self._make_cache(max_tokens=64, page_size=8, d_model=4)
+        k = torch.randn(4, 4, requires_grad=True)
+        v = torch.randn(4, 4, requires_grad=True)
+        cache.insert(k, v)
+        kr, vr, _ = cache.get_active()
+        assert kr.requires_grad is False
+        assert kr.grad_fn is None
+        assert vr.requires_grad is False
+        assert vr.grad_fn is None
+
+
 # ── Rev.3: Quantum Temperature + AQUA-3 Kernel ───────────────────────────────
 
 

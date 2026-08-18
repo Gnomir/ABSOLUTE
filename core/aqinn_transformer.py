@@ -293,6 +293,28 @@ class PagedGroverCache:
         cache.insert(keys, values, amplitudes)
         k, v, mask = cache.get_active()
         n_evicted = cache.evict_low_amplitude_blocks(threshold=1e-4)
+
+    Gradient Safety (verified + fixed 2026-08-04, see tests/unit/test_aqinn.py::
+    TestPagedGroverCacheGradientSafety):
+        An early design document for this architecture raised a real concern:
+        hard eviction (a Heaviside-step cutoff) has a Dirac-delta derivative,
+        so evicting a token mid-training would zero its gradient permanently
+        ("dead neurons"). Empirically testing the ORIGINAL assumption that
+        static requires_grad=False buffers would automatically protect against
+        this turned out to be WRONG: writing a requires_grad=True tensor into
+        k_buffer/v_buffer via in-place slice assignment does not silently
+        detach it -- PyTorch's autograd instead flips the buffer itself to
+        requires_grad=True (grad_fn=CopySlices), growing the graph across
+        every future insert into that slot and risking a version-counter
+        RuntimeError if backward() were later attempted through overwritten
+        data. insert() therefore now calls keys.detach()/values.detach()
+        explicitly and unconditionally, before anything is written to the
+        buffers -- this makes the safety guarantee true by construction
+        (a real code contract), not dependent on every caller (present or
+        future) remembering to detach first the way the one current caller,
+        _insert_with_amplitudes below, already happens to. With this fix,
+        eviction can never cut a live gradient path, making a training/eval
+        mode flag unnecessary here.
     """
 
     def __init__(
@@ -372,6 +394,23 @@ class PagedGroverCache:
         Returns:
             Number of blocks evicted to make room.
         """
+        # Gradient safety (2026-08-04, see class docstring): detach here,
+        # unconditionally, regardless of whether the caller already did.
+        # Empirically verified this is NOT redundant -- writing a
+        # requires_grad=True tensor into k_buffer/v_buffer via in-place slice
+        # assignment does NOT silently detach; it flips the buffer itself to
+        # requires_grad=True (grad_fn=CopySlices), which would (a) grow the
+        # autograd graph across every future insert into the same
+        # pre-allocated buffer, and (b) raise a version-counter RuntimeError
+        # if backward() were ever attempted after that slot gets overwritten.
+        # The only current real caller (_insert_with_amplitudes) already
+        # detaches before calling insert(), so this was previously correct
+        # only by caller discipline, not by construction -- detaching here
+        # makes the class's own documented safety guarantee actually true
+        # regardless of what any caller (present or future) passes in.
+        keys = keys.detach()
+        values = values.detach()
+
         if keys.dim() == 1:
             keys = keys.unsqueeze(0)
             values = values.unsqueeze(0)

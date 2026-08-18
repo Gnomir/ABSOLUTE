@@ -89,6 +89,70 @@ class AQUAToxicityPredictor:
         probs = torch.sigmoid(logits)[0].tolist()
         return {task: round(float(p), 6) for task, p in zip(self.tasks, probs)}
 
+    def predict_with_explanation(self, smiles: str) -> Dict:
+        """Same prediction as predict(), plus real per-token attention
+        weight from the model's own last GroverMultiHeadAttention layer.
+
+        2026-08-15: closes a documented real gap (docs/AQOE/"Потреби які ми
+        можемо забезпечити.txt" §2.2 — "ринку потрібні ADMET-моделі, які
+        пояснюють власні рішення"). GroverMultiHeadAttention.forward()
+        already computed a real per-key attention amplitude
+        (return_amplitudes=True) -- it was just never threaded through
+        AQUAEncoderLayer/AQUAClassifier or surfaced by this predictor.
+        No retraining needed: the checkpoint's learned weights are
+        unchanged, this only exposes an already-computed intermediate
+        tensor from the forward pass.
+
+        Honest scope: this is the real attention the model's last encoder
+        layer paid to each input token -- a genuine signal from the model's
+        own computation, not a fabricated heatmap. It is NOT a formal
+        causal attribution method (unlike SHAP/Integrated Gradients) --
+        attention weight shows what the model looked at, not proof that a
+        token caused the prediction. Treat as a research-stage explainability
+        signal, same caveat tier as the underlying predictions themselves.
+        """
+        torch = self._torch
+        raw_tokens = self.tokenizer._tokenize(smiles)
+        ids = self.tokenizer.encode(smiles, self.max_len)
+        x = torch.tensor([ids], dtype=torch.long)
+        pad_mask = (x == self._pad_idx)
+        with torch.no_grad():
+            logits, per_key_amp = self.model(x, pad_mask, return_amplitudes=True)
+        probs = torch.sigmoid(logits)[0].tolist()
+        predictions = {task: round(float(p), 6) for task, p in zip(self.tasks, probs)}
+
+        amp = per_key_amp.tolist()
+        # Position 0 is always <CLS> (see SmilesTokenizer.encode); positions
+        # 1..len(raw_tokens) are the real SMILES tokens; the rest is <PAD>.
+        # Only the real tokens are chemically meaningful to a researcher.
+        n_real = min(len(raw_tokens), self.max_len - 1)
+        weights = amp[1: 1 + n_real]
+        w_min, w_max = (min(weights), max(weights)) if weights else (0.0, 0.0)
+        w_range = (w_max - w_min) or 1.0
+        token_importance = [
+            {
+                "position": i,
+                "token": raw_tokens[i],
+                "attention_weight": round(float(w), 6),
+                "relative_importance": round(float((w - w_min) / w_range), 4),
+            }
+            for i, w in enumerate(weights)
+        ]
+
+        return {
+            "predictions": predictions,
+            "token_importance": token_importance,
+            "explanation_method": "last-layer GroverMultiHeadAttention amplitude "
+                                   "(cos²(2εθ)), averaged over batch/heads/query",
+            "explanation_note": (
+                "Real attention weight the model paid to each SMILES token when "
+                "producing this prediction -- not a formal causal attribution "
+                "(SHAP/Integrated Gradients). relative_importance is min-max "
+                "normalized within this molecule only, for visual ranking, not "
+                "cross-molecule comparison."
+            ),
+        }
+
     @property
     def model_info(self) -> Dict:
         return {

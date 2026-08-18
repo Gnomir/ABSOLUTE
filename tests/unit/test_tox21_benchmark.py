@@ -227,6 +227,34 @@ class TestAQUAEncoderLayer:
         assert x.grad is not None
         assert torch.isfinite(x.grad).all()
 
+    def test_return_amplitudes_false_is_unchanged_bare_tensor(self):
+        """2026-08-15: default path must stay byte-for-byte the pre-XAI
+        contract -- a bare tensor, not a tuple."""
+        layer = AQUAEncoderLayer(d_model=32, n_heads=4, d_ff=64, n_qubits=4)
+        x = torch.randn(2, 8, 32)
+        out = layer(x)
+        assert torch.is_tensor(out)
+        assert out.shape == (2, 8, 32)
+
+    def test_return_amplitudes_true_returns_tuple_with_per_key_amp(self):
+        layer = AQUAEncoderLayer(d_model=32, n_heads=4, d_ff=64, n_qubits=4)
+        x = torch.randn(2, 8, 32)
+        out, amp = layer(x, return_amplitudes=True)
+        assert out.shape == (2, 8, 32)
+        assert amp.shape == (8,)  # (seq_len,) — averaged over batch/heads/query
+
+    def test_return_amplitudes_does_not_change_output(self):
+        """Requesting amplitudes is pure introspection -- must not perturb
+        the actual forward computation. eval() mode (dropout off) so both
+        calls are directly comparable."""
+        layer = AQUAEncoderLayer(d_model=32, n_heads=4, d_ff=64, n_qubits=4)
+        layer.eval()
+        x = torch.randn(2, 8, 32)
+        with torch.no_grad():
+            out_plain = layer(x)
+            out_with_amp, _ = layer(x, return_amplitudes=True)
+        assert torch.allclose(out_plain, out_with_amp)
+
 
 # ── BaselineClassifier ────────────────────────────────────────────────────────
 
@@ -328,6 +356,32 @@ class TestAQUAClassifier:
         grads = [p.grad for p in m.parameters() if p.requires_grad and p.grad is not None]
         assert len(grads) > 0
         assert all(torch.isfinite(g).all() for g in grads)
+
+    def test_return_amplitudes_false_is_unchanged_bare_tensor(self):
+        m = self._model()
+        x = torch.randint(3, 50, (4, 30))
+        logits = m(x)
+        assert torch.is_tensor(logits)
+        assert logits.shape == (4, 12)
+
+    def test_return_amplitudes_true_returns_last_layer_amp(self):
+        m = self._model()
+        x = torch.randint(3, 50, (4, 30))
+        logits, amp = m(x, return_amplitudes=True)
+        assert logits.shape == (4, 12)
+        assert amp.shape == (30,)
+
+    def test_return_amplitudes_does_not_change_logits(self):
+        """Same correctness property as the encoder layer: introspection
+        must be side-effect-free on the actual predictions. eval() mode
+        (dropout off) so both calls are directly comparable."""
+        m = self._model()
+        m.eval()
+        x = torch.randint(3, 50, (2, 15))
+        with torch.no_grad():
+            logits_plain = m(x)
+            logits_with_amp, _ = m(x, return_amplitudes=True)
+        assert torch.allclose(logits_plain, logits_with_amp)
 
 
 # ── BenchmarkResult ───────────────────────────────────────────────────────────

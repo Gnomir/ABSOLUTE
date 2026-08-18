@@ -243,6 +243,89 @@ class GroverProjectionLayer(nn.Module):
             return self.eta
         return cast(torch.Tensor, self._eta)
 
+    def set_n_qubits(self, new_n_qubits: int) -> None:
+        """
+        Update the dimensionality parameter after construction, recomputing
+        theta to match.
+
+        2026-08-04: added for plateau-triggered N-Annealing curricula, where
+        a controller EXTERNALLY (discretely, not via gradient descent) grows
+        a model's attention resolution between epochs. Without this, n_qubits
+        was fixed for the module's lifetime -- theta is computed once in
+        __init__ and never revisited, so any external "N" a training loop
+        tracked separately (e.g. a trainer's own learned N parameter) had no
+        way to actually reach this layer's real computation; changing it
+        would have been decorative only.
+
+        Only valid for the non-learnable-theta path (the default, and the
+        one this curriculum use case targets) -- if learnable_theta=True,
+        theta is already a gradient-optimized nn.Parameter and an external
+        discrete override would fight the optimizer; raise instead of
+        silently doing something confusing.
+        """
+        if self._learnable:
+            raise RuntimeError(
+                "set_n_qubits() is not valid when learnable_theta=True -- "
+                "theta is a gradient-learned parameter in that mode; use a "
+                "non-learnable GroverProjectionLayer for externally-driven "
+                "(curriculum) dimensionality control."
+            )
+        if new_n_qubits < 0:
+            new_n_qubits = abs(new_n_qubits)
+        self.n_qubits = new_n_qubits
+        new_theta = _compute_theta(new_n_qubits)
+        self._theta = torch.tensor(
+            new_theta, dtype=self._theta.dtype, device=self._theta.device
+        )
+
+    def pull_theta_toward(self, target_n_qubits: int, blend: float) -> None:
+        """
+        Softly interpolate theta toward the value implied by target_n_qubits,
+        without jumping there instantly.
+
+        2026-08-04: added after a real, measured CPU experiment (20 epochs,
+        plateau-triggered curriculum vs a fixed-N control -- see
+        docs/reports/AQUA_TRAINING_JOURNAL.md's "Plateau-Triggered N-Annealing
+        Curriculum" section) showed instant set_n_qubits() jumps cause a sharp,
+        real one-epoch loss regression every time (+6.2%, +3.4%, ... measured,
+        not estimated) -- the rest of the network (FFN, embeddings) is
+        co-adapted to the OLD attention landscape and has to re-adapt from
+        scratch after each abrupt jump. ABSOLUTE_COLAB/benchmarks/
+        nlp_aqua_benchmark.py already solves exactly this for its own
+        (different) dynamic-growth mechanism via a soft auxiliary pull toward
+        a new log_theta target over 2 epochs -- this mirrors that same,
+        already-validated idea for the non-learnable-theta path used here:
+        interpolate in LOG-theta space (theta decays exponentially in
+        n_qubits, so log-space blending is the natural choice, matching the
+        reference script's own choice) rather than blending raw theta or
+        jumping straight to the integer n_qubits.
+
+        Args:
+            target_n_qubits: the eventual n_qubits value being pulled toward.
+            blend: interpolation fraction in [0, 1]. 0 = stay at current
+                theta. 1 = fully arrived (equivalent to calling
+                set_n_qubits(target_n_qubits) directly). Call once per epoch
+                during a caller-managed pull window with increasing blend
+                (e.g. 1/pull_epochs, 2/pull_epochs, ..., 1.0).
+        """
+        if self._learnable:
+            raise RuntimeError(
+                "pull_theta_toward() is not valid when learnable_theta=True "
+                "-- same restriction as set_n_qubits(), see its docstring."
+            )
+        blend = max(0.0, min(1.0, blend))
+        current_theta = float(self._theta)
+        target_theta = _compute_theta(target_n_qubits)
+        log_blended = (
+            (1.0 - blend) * math.log(max(current_theta, 1e-300))
+            + blend * math.log(max(target_theta, 1e-300))
+        )
+        self._theta = torch.tensor(
+            math.exp(log_blended), dtype=self._theta.dtype, device=self._theta.device
+        )
+        if blend >= 1.0:
+            self.n_qubits = target_n_qubits
+
     def forward(
         self,
         epsilon: torch.Tensor,

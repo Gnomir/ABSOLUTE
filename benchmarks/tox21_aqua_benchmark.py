@@ -298,17 +298,29 @@ class AQUAEncoderLayer(nn.Module):
         self.dropout = nn.Dropout(dropout)
         self.activation = nn.GELU()
 
-    def forward(self, src: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self, src: torch.Tensor, return_amplitudes: bool = False
+    ):
         """
         Args:
             src: (batch, seq_len, d_model)
+            return_amplitudes: If True, also return this layer's per-key
+                Grover attention amplitude (see GroverMultiHeadAttention.
+                forward) — used for post-hoc explainability, not training.
         Returns:
-            (batch, seq_len, d_model)
+            (batch, seq_len, d_model), or (that, per_key_amp) if
+            return_amplitudes=True.
         """
-        attn_out = self.self_attn(src, src, src)
+        if return_amplitudes:
+            attn_out, per_key_amp = self.self_attn(
+                src, src, src, return_amplitudes=True)
+        else:
+            attn_out = self.self_attn(src, src, src)
         src = self.norm1(src + self.dropout(attn_out))
         ffn_out = self.linear2(self.dropout(self.activation(self.linear1(src))))
         src = self.norm2(src + self.dropout(ffn_out))
+        if return_amplitudes:
+            return src, per_key_amp
         return src
 
 
@@ -405,18 +417,31 @@ class AQUAClassifier(nn.Module):
         self,
         x: torch.Tensor,
         pad_mask: Optional[torch.Tensor] = None,
-    ) -> torch.Tensor:
+        return_amplitudes: bool = False,
+    ):
         """
         Args:
             x       : (batch, seq_len) token IDs
             pad_mask: (batch, seq_len) True where padding (used for pooling only)
+            return_amplitudes: If True, also return the LAST encoder layer's
+                per-key Grover attention amplitude — shape (seq_len,), the
+                real attention the model's final layer paid to each input
+                token, averaged over batch/heads/query positions (see
+                GroverMultiHeadAttention.forward's return_amplitudes). This
+                is inference-time introspection only; it does not affect
+                logits and is detached from the autograd graph.
         Returns:
-            logits  : (batch, n_tasks)
+            logits  : (batch, n_tasks), or (logits, per_key_amp) if
+                return_amplitudes=True.
         """
         emb = self.pos_enc(self.embedding(x))
         src = emb
+        last_amp = None
         for layer in self.layers:
-            src = layer(src)
+            if return_amplitudes:
+                src, last_amp = layer(src, return_amplitudes=True)
+            else:
+                src = layer(src)
         src = self.norm(src)
         # Mean pool (padding masked)
         if pad_mask is not None:
@@ -424,7 +449,10 @@ class AQUAClassifier(nn.Module):
             pooled = (src * valid).sum(1) / valid.sum(1).clamp(min=1.0)
         else:
             pooled = src.mean(1)
-        return self.classifier(pooled)
+        logits = self.classifier(pooled)
+        if return_amplitudes:
+            return logits, last_amp
+        return logits
 
     def count_params(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
