@@ -144,7 +144,20 @@ def _rdkit_descriptors(smiles: str) -> Optional[Dict[str, Any]]:
             }
         return {
             "smiles": smiles,
-            "mw":        round(Descriptors.ExactMolWt(mol), 4),
+            # 2026-08-19: was Descriptors.ExactMolWt(mol) -- that's the
+            # MONOISOTOPIC mass (most-abundant-isotope atomic weights, e.g.
+            # aspirin=180.0423), not the standard "molecular weight" used
+            # throughout pharma/Lipinski scoring (average atomic weights,
+            # e.g. aspirin=180.159 -- matches PubChem's listed MW and this
+            # module's own _MASS table above, which already uses average
+            # weights correctly). Live-verified: the two only agree to ~3
+            # sig figs for small molecules and diverge further as atom
+            # count grows, which matters here specifically because
+            # api/routes/pharma_chem_validate.py's _lipinski_validation()
+            # thresholds this value at MW<=500 -- a systematically
+            # under-reported MW could misclassify real compounds near that
+            # boundary as Lipinski-compliant when they are not.
+            "mw":        round(Descriptors.MolWt(mol), 4),
             "logp":      round(Descriptors.MolLogP(mol), 4),
             "hbd":       rdMolDescriptors.CalcNumHBD(mol),
             "hba":       rdMolDescriptors.CalcNumHBA(mol),
