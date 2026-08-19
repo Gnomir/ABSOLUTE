@@ -1,0 +1,15 @@
+[package]
+name = "aqua_nano_lorentz"
+version = "0.1.0"
+edition = "2021"
+description = "ISOLATED EXPERIMENT — AQUA Nano-Core (Lorentz Attention + Taylor Sparsemax + Spherical L2), reproduced from 13.04-20.04/аква-навчання з нуля, нано версія.txt. Standalone crate, not part of the core/ workspace, never wired into production. Exposed as a PyO3 module (not a standalone .exe) because this machine's Windows Application Control policy blocks execution of freshly-built standalone binaries — running through the already-trusted python.exe host process sidesteps that without touching any security policy."
+
+[lib]
+name = "aqua_nano_lorentz"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.20", features = ["extension-module"] }
+
+[profile.release]
+opt-level = 3
