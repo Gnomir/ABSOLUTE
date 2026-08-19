@@ -23,33 +23,44 @@ export PYTHONIOENCODING=utf-8
 
 Then prefix ALL Python commands with this setting.
 
-**Rust build environment (Windows, no MSVC):**
+**Rust build environment (Windows, MSVC):**
 
-MSVC (`cl.exe`) та Windows SDK не встановлені. Використовується GNU toolchain + MinGW-w64:
+**Оновлено 19.08.2026:** MSVC Build Tools 2022 (VC.Tools.x86.x64) тепер встановлено — GNU/MinGW-workaround нижче більше не потрібен і сам MinGW/LLVM на цій машині вже відсутні (перевірено `rustup target list --installed` — лише `wasm32-unknown-unknown` + `x86_64-pc-windows-msvc`). Використовуйте MSVC:
 
 ```bash
-# MinGW встановлено через Chocolatey:
-# choco install mingw -y   (одноразово, вже встановлено)
-# PATH: C:\ProgramData\mingw64\mingw64\bin
+# Перекомпілювати WASM (host-тулчейн не важливий для wasm32-unknown-unknown):
+cd core/omega_core_src
+cargo build --target wasm32-unknown-unknown --release
+cp target/wasm32-unknown-unknown/release/omega_core.wasm ../omega_core.wasm
 
-# dlltool symlink (одноразово в bash сесії):
+# Перекомпілювати Native Extension (.pyd) — той самий проєктний venv, MSVC target:
+cd core/native_extension
+VIRTUAL_ENV="D:\A.B.S.O.L.U.T.E\.venv" "D:\A.B.S.O.L.U.T.E\.venv\Scripts\python.exe" \
+  -m maturin develop --release --target x86_64-pc-windows-msvc
+# maturin встановлює редагований пакет у .venv/Lib/site-packages/omega_core_native/ —
+# але імпорт резолвиться на кореневий omega_core_native.pyd (sys.path пріоритет), тож скопіюйте:
+cp .venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.pyd \
+   omega_core_native.pyd
+```
+
+Живо перевірено (сесія 19.08.2026, `audit/findings/J.md` J-19): чиста збірка обома шляхами, 0 помилок (лише warnings), 10604/10774 тестів зелено після перебудови (170 провалів — вже задокументований непов'язаний бэклог, 0 перетинів із wasm/native/amplitude).
+
+**Застаріла інформація нижче (GNU/MinGW) — залишено для довідки, якщо MSVC Build Tools колись видалять:**
+
+```bash
+# MinGW встановлювався через Chocolatey (choco install mingw -y), PATH: C:\ProgramData\mingw64\mingw64\bin
 export PATH="/c/ProgramData/mingw64/mingw64/bin:$PATH"
-ln -sf "/c/Program Files/LLVM/bin/llvm-dlltool.exe" /usr/bin/dlltool.exe  # якщо ще нема
+ln -sf "/c/Program Files/LLVM/bin/llvm-dlltool.exe" /usr/bin/dlltool.exe  # dlltool symlink, одноразово
 
-# Перекомпілювати WASM:
 cd core/omega_core_src
 cargo +stable-x86_64-pc-windows-gnu build --target wasm32-unknown-unknown --release
 cp target/wasm32-unknown-unknown/release/omega_core.wasm ../omega_core.wasm
 
-# Перекомпілювати Native Extension (.pyd):
-export PATH="/c/ProgramData/mingw64/mingw64/bin:$PATH"
 cd core/native_extension
 VIRTUAL_ENV="$(pwd)/.venv" maturin develop --release --target x86_64-pc-windows-gnu
 cp .venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.pyd \
    ../../omega_core_native/omega_core_native.cp311-win_amd64.pyd
 ```
-
-**Чому GNU, а не MSVC:** MSVC `link.exe` відсутній (VS18 папка порожня, Windows SDK без Lib). GNU toolchain через MinGW-w64 генерує сумісний з Python 3.11 `.pyd`.
 
 ---
 
