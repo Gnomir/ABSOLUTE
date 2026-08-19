@@ -225,6 +225,7 @@ fn run_training(epochs: usize, learning_rate: f32) -> PyResult<Vec<(usize, f32)>
 #[pymodule]
 fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(run_training, m)?)?;
+    m.add_function(wrap_pyfunction!(run_adaptive_training, m)?)?;
     Ok(())
 }
 
@@ -244,7 +245,9 @@ fn field<'a>(model: &'a mut AquaNanoModel, which: &WeightMatrix) -> &'a mut Vec<
 /// Функція збурення ваг (навчання без Autograd) — та сама математика й та сама
 /// послідовність кроків (вперед / назад / відкат), що й у чернетці; лише
 /// доступ до полів моделі йде через короткоживучі запозичення замість
-/// одночасного mut+immut запозичення `model`.
+/// одночасного mut+immut запозичення `model`. Повертає `true`, якщо хоч одна
+/// вага реально покращила Loss цього виклику (потрібно для адаптивного
+/// контуру нижче — Правка.txt).
 fn perturb_and_update(
     model: &mut AquaNanoModel,
     which: WeightMatrix,
@@ -252,8 +255,9 @@ fn perturb_and_update(
     target: &[f32],
     lr: f32,
     base_loss: f32
-) {
+) -> bool {
     let mut best_loss = base_loss;
+    let mut improved = false;
     let original_weights = field(model, &which).clone();
     let len = original_weights.len();
 
@@ -266,6 +270,7 @@ fn perturb_and_update(
 
         if loss_plus < best_loss {
             best_loss = loss_plus;
+            improved = true;
             continue; // Залишаємо покращення
         }
 
@@ -276,9 +281,94 @@ fn perturb_and_update(
 
         if loss_minus < best_loss {
             best_loss = loss_minus;
+            improved = true;
         } else {
             // Якщо нічого не допомогло - повертаємо як було
             field(model, &which)[i] = original_weights[i];
         }
     }
+    improved
+}
+
+/// Вносить мікро-ентропію у простір ваг, щоб виштовхнути точку з локального
+/// мінімуму / сідлової точки (Правка.txt: "Сейсмічний поштовх" / "Просторова
+/// ентропія" — усі три варіанти в документі описують той самий механізм).
+fn apply_micro_noise(weights: &mut [f32], scale: f32) {
+    for w in weights.iter_mut() {
+        *w += (rand_f32() - 0.5) * 2.0 * scale;
+    }
+}
+
+// === АДАПТИВНИЙ ЦИКЛ НАВЧАННЯ (Правка.txt) ===
+//
+// Реконciliація трьох майже-ідентичних варіантів у документі (Architect /
+// Геометр / Rusty — той самий механізм: LR decay на плато + noise injection
+// на сідловій точці, з дрібними розбіжностями в параметрах):
+//   - decay_factor: 0.8 (Architect, Rusty) обрано замість 0.618 (Геометр,
+//     золотий переріз) — більшість (2 з 3), і "Rusty"-варіант явно написаний
+//     під мою вже наявну структуру (WeightMatrix-селектор, той самий, що я
+//     вже збудував для J-борг-фіксу компіляції).
+//   - lr reset після шуму: initial_lr * 0.5 (Rusty, масштабується разом з
+//     переданим initial_lr) замість жорсткого 0.02 (Architect/Геометр) —
+//     принциповіше, не хардкод.
+//   - "прискорення" (lr *= 1.05 при покращенні) — присутнє лише у варіанті
+//     Architect; включено, оскільки не суперечить іншим двом (вони просто
+//     не згадали цю гілку, не виключили її).
+#[pyfunction]
+fn run_adaptive_training(epochs: usize, initial_lr: f32) -> PyResult<Vec<(usize, f32, f32)>> {
+    println!("==================================================");
+    println!(" AQUA NANO-TRAINER — ADAPTIVE (LR decay + noise) ");
+    println!("==================================================");
+
+    let mut model = AquaNanoModel::new(1.0, 0.5);
+    let input_tokens: Vec<f32> = (0..SEQ_LEN * D_HEAD).map(|_| rand_f32()).collect();
+    let target_tokens: Vec<f32> = (0..SEQ_LEN * D_HEAD).map(|_| rand_f32()).collect();
+
+    let mut lr = initial_lr;
+    let min_lr = 0.0001;
+    let decay_factor = 0.8;
+
+    println!("[INFO] Старт адаптивного навчання. Епох: {}", epochs);
+    let start_time = Instant::now();
+
+    // (epoch, loss, lr) — lr включено, щоб бачити реальну динаміку кроку.
+    let mut history: Vec<(usize, f32, f32)> = Vec::with_capacity(epochs);
+    let mut noise_events = 0usize;
+
+    for epoch in 1..=epochs {
+        let mut output = vec![0.0; SEQ_LEN * D_HEAD];
+        model.forward(&input_tokens, &mut output);
+        let current_loss = calc_loss(&output, &target_tokens);
+        history.push((epoch, current_loss, lr));
+
+        if epoch == 1 || epoch % 10 == 0 {
+            println!("Епоха {:03} | LR: {:.6} | MSE Loss: {:.6}", epoch, lr, current_loss);
+        }
+
+        let mut improvements = 0u32;
+        if perturb_and_update(&mut model, WeightMatrix::Q, &input_tokens, &target_tokens, lr, current_loss) { improvements += 1; }
+        if perturb_and_update(&mut model, WeightMatrix::K, &input_tokens, &target_tokens, lr, current_loss) { improvements += 1; }
+        if perturb_and_update(&mut model, WeightMatrix::V, &input_tokens, &target_tokens, lr, current_loss) { improvements += 1; }
+
+        if improvements == 0 {
+            lr *= decay_factor;
+            if lr < min_lr {
+                println!(">> [Епоха {}] Плато/сідлова точка. Впорскування мікро-шуму...", epoch);
+                apply_micro_noise(&mut model.w_q, 0.01);
+                apply_micro_noise(&mut model.w_k, 0.01);
+                apply_micro_noise(&mut model.w_v, 0.01);
+                lr = initial_lr * 0.5;
+                noise_events += 1;
+            }
+        } else {
+            lr = (lr * 1.05).min(0.1);
+        }
+    }
+
+    let elapsed = start_time.elapsed();
+    println!("==================================================");
+    println!("[SUCCESS] Адаптивне навчання завершено за {:.2?}", elapsed);
+    println!("Кількість шумових поштовхів: {}", noise_events);
+
+    Ok(history)
 }
