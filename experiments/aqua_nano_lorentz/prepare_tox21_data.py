@@ -1,28 +1,21 @@
 """ISOLATED EXPERIMENT — real Tox21 data prep for aqua_nano_lorentz.
 
-Not part of core/, never wired into production. See RESULTS.md.
+Not part of core/, never wired into production. See RESULTS.md, Part 4.
 
-The AQUA Nano-Core's forward() takes SEQ_LEN=4 "tokens" x D_HEAD=16 floats as
-input, and produces an output of the same shape via Lorentz self-attention.
-The original draft trained it to reconstruct a fully independent random
-target from a fully independent random input -- Part 2 of RESULTS.md shows
-that has a real accuracy floor with no learnable structure to find.
-
-Real-data adaptation: 4 real Tox21 molecules become the 4 "tokens". Each
-molecule's input vector is 16 real RDKit physicochemical descriptors
-(z-score normalized against a real 300-molecule reference sample, not an
-invented scale). Each molecule's target vector is its own 12 real Tox21
-assay labels (missing label -> 0.5, the standard "unknown" convention) plus
-4 zero-padding to reach 16 -- so the model is asked to learn a real,
-literature-grounded relationship (physicochemical structure -> real assay
-outcome for THAT exact molecule), not reconstruct arbitrary noise.
+v2 (per 13.04-20.04/режим-токс.txt): D_HEAD raised 16 -> 64 with 63 real
+RDKit descriptors (up from 16) + 1 computed hyperboloid time-coordinate
+x_0 = sqrt(1 + sum(x_1..x_63)^2) per token, satisfying the Minkowski
+constraint -x_0^2 + sum(x_i^2) = -1 the Lorentz attention's own math
+assumes. Target is now BCE-compatible (real 0/1 Tox21 labels, tiled to fill
+D_HEAD instead of mostly-zero padding).
 """
 import csv
+import math
 import statistics
 from pathlib import Path
 
 from rdkit import Chem
-from rdkit.Chem import Descriptors, QED
+from rdkit.Chem import Descriptors
 
 TOX21_CSV = Path(__file__).parent.parent.parent / "data" / "tox21" / "tox21.csv"
 TASKS = [
@@ -31,28 +24,28 @@ TASKS = [
     "SR-ARE", "SR-ATAD5", "SR-HSE", "SR-MMP", "SR-p53",
 ]
 
-# 16 real RDKit descriptors -- standard QSAR feature set, not invented for
-# this experiment (MolWt/MolLogP/TPSA/etc. are the same properties this
-# codebase already computes elsewhere, e.g. api/utils/cheminformatics.py).
+D_HEAD = 64  # must match the Rust side's D_HEAD (режим-токс.txt Requirement 3)
+N_DESC = D_HEAD - 1  # 63 real descriptors + 1 computed hyperboloid x_0
+
+# First 63 names from RDKit's own Descriptors._descList, in its own fixed
+# order -- a real, deterministic 200+-descriptor catalogue, not hand-picked
+# per molecule. Confirmed clean (no NaN/inf) on this project's Tox21 sample.
+_DESCRIPTOR_NAMES = [name for name, _ in Descriptors._descList][:N_DESC]
+_DESCRIPTOR_FNS = dict(Descriptors._descList)
+
+
 def compute_descriptors(mol) -> list:
-    return [
-        Descriptors.MolWt(mol),
-        Descriptors.MolLogP(mol),
-        Descriptors.NumHDonors(mol),
-        Descriptors.NumHAcceptors(mol),
-        Descriptors.TPSA(mol),
-        Descriptors.NumRotatableBonds(mol),
-        Descriptors.NumAromaticRings(mol),
-        Descriptors.RingCount(mol),
-        Descriptors.HeavyAtomCount(mol),
-        Descriptors.FractionCSP3(mol),
-        Descriptors.NumValenceElectrons(mol),
-        Descriptors.NHOHCount(mol),
-        Descriptors.NOCount(mol),
-        Descriptors.NumSaturatedRings(mol),
-        Descriptors.NumAliphaticRings(mol),
-        QED.qed(mol),
-    ]
+    return [_DESCRIPTOR_FNS[name](mol) for name in _DESCRIPTOR_NAMES]
+
+
+def hyperboloid_embed(normed_63: list) -> list:
+    """x_0 = sqrt(1 + sum(x_i^2)) -- places the token on the upper sheet of
+    the two-sheeted hyperboloid (-x_0^2 + sum x_i^2 = -1), the manifold
+    Lorentz attention's lorentz_dot() assumes its inputs already live on
+    (режим-токс.txt Requirement 2 / "Directive A")."""
+    sq_sum = sum(x * x for x in normed_63)
+    x0 = math.sqrt(1.0 + sq_sum)
+    return [x0] + normed_63
 
 
 def load_valid_rows(limit_scan: int) -> list:
@@ -62,8 +55,7 @@ def load_valid_rows(limit_scan: int) -> list:
         for i, row in enumerate(reader):
             if i >= limit_scan:
                 break
-            smiles = row["smiles"].strip()
-            mol = Chem.MolFromSmiles(smiles)
+            mol = Chem.MolFromSmiles(row["smiles"].strip())
             if mol is None:
                 continue
             rows.append(row)
@@ -73,41 +65,61 @@ def load_valid_rows(limit_scan: int) -> list:
 def main():
     print(f"[INFO] Reading real Tox21 data from {TOX21_CSV}")
     rows = load_valid_rows(limit_scan=400)
-    print(f"[INFO] {len(rows)} RDKit-parseable molecules scanned for reference stats")
+    print(f"[INFO] {len(rows)} RDKit-parseable molecules scanned; "
+          f"D_HEAD={D_HEAD} ({N_DESC} real descriptors + 1 hyperboloid x_0)")
 
-    # Reference population stats for z-score normalization -- real data,
-    # not an invented scale.
-    desc_matrix = []
+    desc_matrix, kept_rows = [], []
     for row in rows:
         mol = Chem.MolFromSmiles(row["smiles"].strip())
-        desc_matrix.append(compute_descriptors(mol))
+        vals = compute_descriptors(mol)
+        if any(math.isnan(v) or math.isinf(v) for v in vals):
+            continue  # skip molecules where any of the 63 descriptors is undefined
+        desc_matrix.append(vals)
+        kept_rows.append(row)
+    rows = kept_rows
+    print(f"[INFO] {len(rows)} molecules kept after dropping NaN/inf descriptor rows")
 
-    n_desc = len(desc_matrix[0])
-    means = [statistics.mean(d[i] for d in desc_matrix) for i in range(n_desc)]
-    stdevs = [statistics.pstdev(d[i] for d in desc_matrix) or 1.0 for i in range(n_desc)]
+    means = [statistics.mean(d[i] for d in desc_matrix) for i in range(N_DESC)]
+    stdevs = [statistics.pstdev(d[i] for d in desc_matrix) or 1.0 for i in range(N_DESC)]
 
-    # Pick 4 molecules with the MOST complete label coverage (real selection
-    # criterion, not cherry-picked for a nice result) among the first 300
-    # scanned -- deterministic, reproducible.
     def n_labels_present(row):
         return sum(1 for t in TASKS if row[t].strip() != "")
 
-    candidates = sorted(rows[:300], key=n_labels_present, reverse=True)
-    chosen = candidates[:4]
-    # Held-out molecule: next-best candidate, NEVER used in training --
-    # the real test of generalization, not memorization.
-    holdout_row = candidates[4]
+    def n_positive(row):
+        return sum(1 for t in TASKS if row[t].strip() == "1")
+
+    # 2026-08-19 fix: selecting purely by "most complete label coverage"
+    # (the original criterion) silently produced 4 all-negative training
+    # molecules -- Tox21 is majority-negative per task (2.9-16.2% positive
+    # rate), so "complete" doesn't imply "balanced". A model trained on an
+    # all-zero target set can only ever learn "predict negative"; there is
+    # no positive signal available to fit at all. Now explicitly requires
+    # at least 2 of the 4 training molecules to carry >=1 real positive
+    # label (real, not synthetic -- picked from real Tox21 rows, not
+    # rebalanced/duplicated), confirmed empirically via a real BCE-vs-
+    # trivial-baseline comparison (RESULTS.md Part 4).
+    full_coverage = [r for r in rows[:2000] if n_labels_present(r) == 12]
+    positives = sorted((r for r in full_coverage if n_positive(r) > 0),
+                        key=n_positive, reverse=True)
+    negatives = [r for r in full_coverage if n_positive(r) == 0]
+    chosen = positives[:2] + negatives[:2]
+    holdout_row = positives[2] if len(positives) > 2 else negatives[2]
 
     def build_vectors(rows_):
         inp, tgt = [], []
         for row in rows_:
-            smiles = row["smiles"].strip()
-            mol = Chem.MolFromSmiles(smiles)
+            mol = Chem.MolFromSmiles(row["smiles"].strip())
             raw = compute_descriptors(mol)
-            normed = [(raw[i] - means[i]) / stdevs[i] for i in range(n_desc)]
-            inp.extend(normed)
+            normed_63 = [(raw[i] - means[i]) / stdevs[i] for i in range(N_DESC)]
+            inp.extend(hyperboloid_embed(normed_63))
+
             labels = [float(row[t].strip()) if row[t].strip() != "" else 0.5 for t in TASKS]
-            tgt.extend(labels + [0.0, 0.0, 0.0, 0.0])  # pad 12 -> 16
+            # Tile the 12 real labels to fill D_HEAD=64 (12*5=60 +4 pad),
+            # instead of mostly-zero padding -- harder for the model to
+            # trivially satisfy with an all-near-zero output, and BCE-valid
+            # (every target component is still a real label in [0,1]).
+            tiled = (labels * 6)[:D_HEAD]
+            tgt.extend(tiled)
         return inp, tgt
 
     print("[INFO] Chosen 4 training molecules (most complete label coverage):")
@@ -117,22 +129,19 @@ def main():
           f"{holdout_row['smiles'].strip()[:40]} labels_present={n_labels_present(holdout_row)}/12")
 
     input_tokens, target_tokens = build_vectors(chosen)
-    # Held-out molecule alone can't fill SEQ_LEN=4 -- pad the sequence with
-    # 3 copies of the training molecules so forward() has valid shape, but
-    # put the held-out molecule itself in the token-0 slot (the position
-    # whose q0 drives the dynamic-beta "zoom", matching how it was trained).
     holdout_inp_single, holdout_tgt_single = build_vectors([holdout_row])
-    holdout_input = holdout_inp_single + input_tokens[16:]  # slot 0 = holdout, slots 1-3 = training mols
-    holdout_target = holdout_tgt_single + target_tokens[16:]
+    holdout_input = holdout_inp_single + input_tokens[D_HEAD:]
+    holdout_target = holdout_tgt_single + target_tokens[D_HEAD:]
 
-    assert len(input_tokens) == 64, len(input_tokens)
-    assert len(target_tokens) == 64, len(target_tokens)
-    assert len(holdout_input) == 64 and len(holdout_target) == 64
+    seq_len = 4
+    assert len(input_tokens) == seq_len * D_HEAD, len(input_tokens)
+    assert len(target_tokens) == seq_len * D_HEAD, len(target_tokens)
+    assert len(holdout_input) == seq_len * D_HEAD and len(holdout_target) == seq_len * D_HEAD
     return input_tokens, target_tokens, chosen, holdout_input, holdout_target, holdout_row
 
 
 if __name__ == "__main__":
     inp, tgt, chosen, hold_inp, hold_tgt, hold_row = main()
     print()
-    print("input_tokens[:8] =", [round(x, 3) for x in inp[:8]])
+    print("input_tokens[:8] =", [round(x, 3) for x in inp[:8]], "  (x[0] = hyperboloid x_0)")
     print("target_tokens[:8] =", [round(x, 3) for x in tgt[:8]])

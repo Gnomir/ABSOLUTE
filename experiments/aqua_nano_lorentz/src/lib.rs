@@ -16,16 +16,22 @@
 
 use std::time::Instant;
 use pyo3::prelude::*;
+use rayon::prelude::*;
 
 /// ГРИФ: ЦІЛКОМ ТАЄМНО
 /// AQUA NANO-TRAINER v1.0 (BARE-METAL CPU)
 /// Архітектура: Lorentz Attention + Dynamic Beta + Taylor Sparsemax + Spherical L2
 
-const D_HEAD: usize = 16;         // Нано-розмірність для швидкої ітерації
+// D_HEAD піднято 16 -> 64 (режим-токс.txt, Вимога 3 / Directive Б): загальна
+// константа для й синтетичного MSE-шляху (run_training/run_adaptive_training,
+// самі генерують дані потрібного розміру — не ламається), й реального
+// BCE+Rayon-шляху нижче (Частина 4 RESULTS.md).
+const D_HEAD: usize = 64;
 const SEQ_LEN: usize = 4;         // Довжина контексту
 const TAYLOR_CUTOFF: f32 = -1.595;// Топологічний горизонт подій (Sparsemax)
 
 /// Плоска структура ядра для максимальної утилізації L1-кешу CPU
+#[derive(Clone)]
 pub struct AquaNanoModel {
     pub w_q: Vec<f32>,
     pub w_k: Vec<f32>,
@@ -156,6 +162,19 @@ fn calc_loss(pred: &[f32], target: &[f32]) -> f32 {
         .sum::<f32>() / pred.len() as f32
 }
 
+/// Binary Cross-Entropy (режим-токс.txt, Вимога 1): Tox21 — бінарна
+/// класифікація (токсична/ні), MSE математично не відповідає гауссівському
+/// припущенню для 0/1-міток. sigmoid(pred) стискає вихід у [0,1] перед BCE.
+fn calc_bce_loss(pred: &[f32], target: &[f32]) -> f32 {
+    let mut loss = 0.0;
+    for (p, t) in pred.iter().zip(target.iter()) {
+        let p_sig = 1.0 / (1.0 + (-p).exp());
+        let p_safe = p_sig.clamp(1e-7, 1.0 - 1e-7);
+        loss -= t * p_safe.ln() + (1.0 - t) * (1.0 - p_safe).ln();
+    }
+    loss / pred.len() as f32
+}
+
 /// Швидкий генератор випадкових чисел (Xorshift)
 static mut SEED: u32 = 1337;
 fn rand_f32() -> f32 {
@@ -228,6 +247,8 @@ fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(run_adaptive_training, m)?)?;
     m.add_function(wrap_pyfunction!(run_adaptive_training_real_data, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_holdout, m)?)?;
+    m.add_function(wrap_pyfunction!(run_bce_training_real_data, m)?)?;
+    m.add_function(wrap_pyfunction!(evaluate_holdout_bce, m)?)?;
     Ok(())
 }
 
@@ -424,4 +445,164 @@ fn run_adaptive_core(
     println!("Кількість шумових поштовхів: {}", noise_events);
 
     Ok((history, model.w_q, model.w_k, model.w_v))
+}
+
+// === ЧАСТИНА 4 (режим-токс.txt): BCE + Rayon для реальних Tox21-даних ===
+//
+// Директиви документа реалізовано:
+//   - Вимога 1 / В: BCE замість MSE (calc_bce_loss вище).
+//   - Вимога 2 / А: гіперболоїдне вкладення x_0 = sqrt(1+Σx_i²) — виконується
+//     на Python-стороні (prepare_tox21_data.py::hyperboloid_embed), ОДИН РАЗ
+//     на підготовку батчу, а не всередині forward() — саме так, як вимагала
+//     Директива 2 Rusty ("Precomputation") нижче.
+//   - Вимога 3 / Б: D_HEAD 16->64 (глобальна константа вище).
+//   - Директива 3 Rusty: Rayon par_iter() для незалежної перевірки кожної
+//     ваги (embarrassingly parallel — кожен кандидат стартує з одного й
+//     того самого base_loss, відкат гарантує відсутність взаємного впливу).
+//
+// Свідомо НЕ реалізовано (задокументовано, не замовчано): Директива 1
+// Rusty (zero-copy PyReadonlyArray1<f32> через rust-numpy) — на 4-5
+// молекулах датасету жодного вимірного приросту продуктивності це не дає
+// (мілісекунди на весь прогін), а додає реальну складність (нову
+// залежність, unsafe-межу FFI без нагальної потреби). Vec<f32> лишається,
+// PyO3 і так копіює лише малий буфер.
+
+/// Rayon-паралельна версія perturb_and_update: кожна вага перевіряється
+/// незалежно від тієї самої базової точки (клон моделі на потік), переможці
+/// збираються і застосовуються одним пакетом. Повертає кількість реальних
+/// покращень (для того самого LR-decay/noise-injection контуру, що й раніше).
+fn perturb_field_parallel(
+    model: &AquaNanoModel,
+    which: &WeightMatrix,
+    input: &[f32],
+    target: &[f32],
+    lr: f32,
+    base_loss: f32,
+) -> (Vec<f32>, usize) {
+    let original = match which {
+        WeightMatrix::Q => &model.w_q,
+        WeightMatrix::K => &model.w_k,
+        WeightMatrix::V => &model.w_v,
+    }.clone();
+
+    let updates: Vec<f32> = original.par_iter().enumerate().map(|(i, &w_val)| {
+        let mut local = model.clone();
+        let field = match which {
+            WeightMatrix::Q => &mut local.w_q,
+            WeightMatrix::K => &mut local.w_k,
+            WeightMatrix::V => &mut local.w_v,
+        };
+        field[i] = w_val + lr;
+        let mut test_out = vec![0.0; SEQ_LEN * D_HEAD];
+        local.forward(input, &mut test_out);
+        let loss_plus = calc_bce_loss(&test_out, target);
+        if loss_plus < base_loss {
+            return w_val + lr;
+        }
+
+        let field = match which {
+            WeightMatrix::Q => &mut local.w_q,
+            WeightMatrix::K => &mut local.w_k,
+            WeightMatrix::V => &mut local.w_v,
+        };
+        field[i] = w_val - lr;
+        local.forward(input, &mut test_out);
+        let loss_minus = calc_bce_loss(&test_out, target);
+        if loss_minus < base_loss {
+            return w_val - lr;
+        }
+        w_val
+    }).collect();
+
+    let improvements = updates.iter().zip(original.iter()).filter(|(u, o)| (**u - **o).abs() > 1e-12).count();
+    (updates, improvements)
+}
+
+/// Реальний адаптивний цикл (LR decay + noise) на реальних Tox21-даних, з
+/// BCE-функцією втрат і Rayon-паралелізованим пошуком по вагах.
+/// `input`/`target` мають прийти вже гіперболоїдно вкладеними
+/// (prepare_tox21_data.py) — SEQ_LEN*D_HEAD = 4*64 = 256 елементів кожен.
+#[pyfunction]
+fn run_bce_training_real_data(
+    epochs: usize,
+    initial_lr: f32,
+    input_tokens: Vec<f32>,
+    target_tokens: Vec<f32>,
+) -> PyResult<(Vec<(usize, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+    if input_tokens.len() != SEQ_LEN * D_HEAD || target_tokens.len() != SEQ_LEN * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "input/target must each have {} elements (SEQ_LEN={} * D_HEAD={}), got {} and {}",
+            SEQ_LEN * D_HEAD, SEQ_LEN, D_HEAD, input_tokens.len(), target_tokens.len()
+        )));
+    }
+
+    println!("==================================================");
+    println!(" AQUA NANO-TRAINER — REAL TOX21 (BCE + Rayon, D_HEAD=64) ");
+    println!("==================================================");
+
+    let mut model = AquaNanoModel::new(1.0, 0.5);
+    let mut lr = initial_lr;
+    let min_lr = 0.0001;
+    let decay_factor = 0.8;
+
+    println!("[INFO] Старт. Епох: {}, потоків Rayon: {}", epochs, rayon::current_num_threads());
+    let start_time = Instant::now();
+
+    let mut history: Vec<(usize, f32, f32)> = Vec::with_capacity(epochs);
+    let mut noise_events = 0usize;
+
+    for epoch in 1..=epochs {
+        let mut output = vec![0.0; SEQ_LEN * D_HEAD];
+        model.forward(&input_tokens, &mut output);
+        let current_loss = calc_bce_loss(&output, &target_tokens);
+        history.push((epoch, current_loss, lr));
+
+        if epoch == 1 || epoch % 10 == 0 {
+            println!("Епоха {:03} | LR: {:.6} | BCE Loss: {:.6}", epoch, lr, current_loss);
+        }
+
+        let (q_updates, q_imp) = perturb_field_parallel(&model, &WeightMatrix::Q, &input_tokens, &target_tokens, lr, current_loss);
+        model.w_q = q_updates;
+        let (k_updates, k_imp) = perturb_field_parallel(&model, &WeightMatrix::K, &input_tokens, &target_tokens, lr, current_loss);
+        model.w_k = k_updates;
+        let (v_updates, v_imp) = perturb_field_parallel(&model, &WeightMatrix::V, &input_tokens, &target_tokens, lr, current_loss);
+        model.w_v = v_updates;
+
+        let improvements = q_imp + k_imp + v_imp;
+        if improvements == 0 {
+            lr *= decay_factor;
+            if lr < min_lr {
+                println!(">> [Епоха {}] Плато/сідлова точка. Впорскування мікро-шуму...", epoch);
+                apply_micro_noise(&mut model.w_q, 0.01);
+                apply_micro_noise(&mut model.w_k, 0.01);
+                apply_micro_noise(&mut model.w_v, 0.01);
+                lr = initial_lr * 0.5;
+                noise_events += 1;
+            }
+        } else {
+            lr = (lr * 1.05).min(0.1);
+        }
+    }
+
+    let elapsed = start_time.elapsed();
+    println!("==================================================");
+    println!("[SUCCESS] Завершено за {:.2?}. Шумових поштовхів: {}", elapsed, noise_events);
+
+    Ok((history, model.w_q, model.w_k, model.w_v))
+}
+
+/// Той самий held-out тест, що й evaluate_holdout(), але з BCE замість MSE
+/// (справедливе порівняння для binary-classification цілей Tox21).
+#[pyfunction]
+fn evaluate_holdout_bce(
+    w_q: Vec<f32>, w_k: Vec<f32>, w_v: Vec<f32>,
+    input_tokens: Vec<f32>, target_tokens: Vec<f32>,
+) -> PyResult<f32> {
+    if input_tokens.len() != SEQ_LEN * D_HEAD || target_tokens.len() != SEQ_LEN * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err("input/target must be SEQ_LEN*D_HEAD long"));
+    }
+    let model = AquaNanoModel { w_q, w_k, w_v, beta_base: 1.0, gamma: 0.5 };
+    let mut output = vec![0.0; SEQ_LEN * D_HEAD];
+    model.forward(&input_tokens, &mut output);
+    Ok(calc_bce_loss(&output, &target_tokens))
 }
