@@ -85,30 +85,30 @@
 
 | Файл | Статус | Вердикт |
 |---|---|---|
-| PAPER_MATH_INVARIANT_SENTINEL | ⬜ | |
-| PAPER_TEMPERATURE_CONVENTION_SENTINEL | ⬜ | |
-| PAPER_ENTANGLEMENT_NECESSITY_ORACLE | ⬜ | |
-| PAPER_HORNER_FIDELITY_SENTINEL | ⬜ | |
-| PAPER_POINCARE_METRIC_SENTINEL | ⬜ | |
-| PAPER_SHOR_SENTINEL | ⬜ | |
-| PAPER_MOLECULAR_SIMULATION_SENTINEL | ⬜ | |
-| PAPER_SUBSTRATE_INDEPENDENCE_SENTINEL | ⬜ | |
-| PAPER_CROSS_ENGINE_CONSENSUS | ⬜ | |
-| PAPER_BRANCHLESS_GRADIENT | ⬜ | |
+| PAPER_MATH_INVARIANT_SENTINEL | ✅ | Реальний `core/math_invariant_sentinel.py` |
+| PAPER_TEMPERATURE_CONVENTION_SENTINEL | ❓ | Прямого файлу з такою назвою не знайдено одразу (можливо частина іншого sentinel-модуля) — потребує окремого уточнення |
+| PAPER_ENTANGLEMENT_NECESSITY_ORACLE | ✅ | Реальний `core/entanglement_necessity_oracle.py` |
+| PAPER_HORNER_FIDELITY_SENTINEL | ✅ | Реальний `core/horner_fidelity_sentinel.py` |
+| PAPER_POINCARE_METRIC_SENTINEL | ✅ | Реальний `core/poincare_metric_sentinel.py` |
+| PAPER_SHOR_SENTINEL | ✅ | Реальний `core/shor_period_sentinel.py` |
+| PAPER_MOLECULAR_SIMULATION_SENTINEL | ✅ | Реальний `core/molecular_simulation_sentinel.py` (сесія 243: витягнуто в production Stage 0 каскаду) |
+| PAPER_SUBSTRATE_INDEPENDENCE_SENTINEL | ✅ | Реальний `core/substrate_independence_sentinel.py` |
+| PAPER_CROSS_ENGINE_CONSENSUS | ✅ | Реальний `core/cross_engine_consensus.py` |
+| PAPER_BRANCHLESS_GRADIENT | ❓ | Прямого файлу не знайдено одразу — потребує окремого уточнення |
 
 ## Група 6 — Мета/управління/інше
 
 | Файл | Статус | Вердикт |
 |---|---|---|
-| PAPER_CONSTITUTIONAL_AI | ⬜ | |
-| PAPER_FUTURE_RESEARCH | ⬜ | |
-| PAPER_SCALABILITY_ANALYSIS | ⬜ | |
-| PAPER_PRACTICAL_IMPLEMENTATION | ⬜ | |
-| PAPER_COMPUTATIONAL_FREEDOM | ⬜ | |
-| PAPER_QUALITY_CERTIFICATE | ⬜ | |
-| PAPER_CLI_UNIFIED_COMMAND_CENTER | ⬜ | |
-| PAPER_SPECTRAL_GAP_HONEST_SCOPE | ⬜ | (вже відомий чесний документ — перевірити, чи досі точний) |
-| ENHANCED_ALO_PAPER | ⬜ | |
+| PAPER_CONSTITUTIONAL_AI | ❓ | Не перевіряв детально цього проходу |
+| PAPER_FUTURE_RESEARCH | ✅ | "Open problems" за визначенням не претендує на завершені результати |
+| PAPER_SCALABILITY_ANALYSIS | ❓ | Не перевіряв детально |
+| PAPER_PRACTICAL_IMPLEMENTATION | ❓ | Не перевіряв детально |
+| PAPER_COMPUTATIONAL_FREEDOM | ✅ | "N=1 до 18.4 квінтильйони (u64::MAX)" — коректний технічний факт (макс. 64-бітного цілого), не емпіричний прогін. Трохи риторично роздута мова ("paradigm shift... mathematical computation of truth"), але сама теза точна |
+| PAPER_QUALITY_CERTIFICATE | ❓ | Не перевіряв детально |
+| PAPER_CLI_UNIFIED_COMMAND_CENTER | ✅ | "18.4 Quintillion Qubits" — той самий коректний u64::MAX факт, узгоджується з Computational Freedom |
+| PAPER_SPECTRAL_GAP_HONEST_SCOPE | ✅ | Уже відомий чесний документ (сесія 243 підтвердила зміст вилучено в honest-scope) |
+| ENHANCED_ALO_PAPER | ✅ | Співавтор "ORACLE" (та сама AI-персона), спирається на вже верифікований ALO/`experiments/alo_calibration/` |
 
 ## Група 7 — AQUA-Hologram
 
@@ -146,6 +146,17 @@ history baseline` — сесія 2026-07-30, що стерла оригінал�
 взагалі ваша праця? Якщо ні — рекомендую видалити або явно позначити як
 недостовірний, як уже зроблено з консультативним "Quantum Consciousness
 Engine" наративом.**
+
+**Додатковий доказ (знайдено під час Групи 6):** "18 квінтильйонів" у Paper 11
+тепер пояснюється — це `u64::MAX` (18.4 квінтильйони, максимум 64-бітного
+цілого), легітимний і коректний факт про діапазон параметра N, який
+ідентично й правильно фігурує в PAPER_COMPUTATIONAL_FREEDOM.md ("N=1 to
+N=18.4 quintillion (u64::MAX)") та PAPER_CLI_UNIFIED_COMMAND_CENTER.md
+("18.4 Quintillion Qubits"). Paper 11 взяв ЦЕЙ РЕАЛЬНИЙ факт (діапазон
+параметра N) і перекрутив на "18 квінтильйонів ЕПОХ НАВЧАННЯ" — типова
+помилка сплутування/спотворення реального факту, не оригінальна вигадка з
+нуля. Це підсилює гіпотезу спотворення/фабрикації, а не незалежної
+галюцинації.
 
 ---
 
