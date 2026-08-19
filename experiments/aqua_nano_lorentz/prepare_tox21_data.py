@@ -140,6 +140,77 @@ def main():
     return input_tokens, target_tokens, chosen, holdout_input, holdout_target, holdout_row
 
 
+def prepare_batch(n_train: int = 150, n_holdout: int = 40, scan_limit: int = 2000):
+    """Part 5 (фінал.txt): a real batch of N molecules instead of 4 -- each
+    molecule is ONE token (seq_len=1, see lib.rs Part 5 comment for why),
+    real 12-dim target (NOT tiled to 64 -- the whole point of the Linear
+    Readout Head is that it maps D_HEAD->NUM_LABELS itself), plus a real
+    mask array (1.0 = real Tox21 label present, 0.0 = missing) instead of
+    silently treating missing labels as p=0.5 like Parts 3/4 did.
+    """
+    print(f"[INFO] Reading real Tox21 data from {TOX21_CSV}")
+    rows = load_valid_rows(limit_scan=scan_limit)
+    print(f"[INFO] {len(rows)} RDKit-parseable molecules scanned")
+
+    desc_matrix, kept_rows = [], []
+    for row in rows:
+        mol = Chem.MolFromSmiles(row["smiles"].strip())
+        vals = compute_descriptors(mol)
+        if any(math.isnan(v) or math.isinf(v) for v in vals):
+            continue
+        desc_matrix.append(vals)
+        kept_rows.append(row)
+    rows = kept_rows
+    print(f"[INFO] {len(rows)} molecules kept after dropping NaN/inf descriptor rows")
+
+    means = [statistics.mean(d[i] for d in desc_matrix) for i in range(N_DESC)]
+    stdevs = [statistics.pstdev(d[i] for d in desc_matrix) or 1.0 for i in range(N_DESC)]
+
+    need = n_train + n_holdout
+    if len(rows) < need:
+        raise ValueError(f"only {len(rows)} usable rows, need {need}")
+
+    # Deterministic split: first n_train rows (in the real CSV's own order,
+    # not shuffled/cherry-picked) train, next n_holdout are held out.
+    train_rows = rows[:n_train]
+    holdout_rows = rows[n_train:n_train + n_holdout]
+
+    def build_batch(rows_):
+        inp, tgt, msk = [], [], []
+        for row in rows_:
+            mol = Chem.MolFromSmiles(row["smiles"].strip())
+            raw = compute_descriptors(mol)
+            normed_63 = [(raw[i] - means[i]) / stdevs[i] for i in range(N_DESC)]
+            inp.extend(hyperboloid_embed(normed_63))  # 1 token = D_HEAD values
+
+            for t in TASKS:
+                v = row[t].strip()
+                if v == "":
+                    tgt.append(0.0)  # value irrelevant when mask=0
+                    msk.append(0.0)
+                else:
+                    tgt.append(float(v))
+                    msk.append(1.0)
+        return inp, tgt, msk
+
+    train_inp, train_tgt, train_msk = build_batch(train_rows)
+    hold_inp, hold_tgt, hold_msk = build_batch(holdout_rows)
+
+    n_pos_train = sum(1 for row in train_rows for t in TASKS if row[t].strip() == "1")
+    n_labeled_train = sum(1 for row in train_rows for t in TASKS if row[t].strip() != "")
+    n_pos_hold = sum(1 for row in holdout_rows for t in TASKS if row[t].strip() == "1")
+    n_labeled_hold = sum(1 for row in holdout_rows for t in TASKS if row[t].strip() != "")
+    print(f"[INFO] TRAIN: {n_train} molecules, {n_pos_train}/{n_labeled_train} "
+          f"real positive labels ({100*n_pos_train/n_labeled_train:.1f}%)")
+    print(f"[INFO] HOLDOUT: {n_holdout} molecules, {n_pos_hold}/{n_labeled_hold} "
+          f"real positive labels ({100*n_pos_hold/n_labeled_hold:.1f}%)")
+
+    assert len(train_inp) == n_train * D_HEAD
+    assert len(train_tgt) == len(train_msk) == n_train * len(TASKS)
+    return (train_inp, train_tgt, train_msk, n_train,
+            hold_inp, hold_tgt, hold_msk, n_holdout)
+
+
 if __name__ == "__main__":
     inp, tgt, chosen, hold_inp, hold_tgt, hold_row = main()
     print()
