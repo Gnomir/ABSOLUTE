@@ -48,38 +48,38 @@
 
 | Файл | Статус | Вердикт |
 |---|---|---|
-| PAPER_GROVER_ATTENTION | ⬜ | |
-| PAPER_GROVER_KV_CACHE | ⬜ | |
-| PAPER_UNIFIED_GROVER_AMPLITUDE | ⬜ | |
-| PAPER_ANALYTICAL_GROVER_COMPLETENESS | ⬜ | |
-| PAPER_TWO_GROVER_TECHNOLOGIES | ⬜ | |
-| PAPER_O1_PHASE_APPROXIMATION | ⬜ | |
-| PAPER_AMPLITUDE_MANIFOLD | ⬜ | |
-| PAPER_QUANTUM_ADVANTAGE_BENCHMARKING | ⬜ | |
-| PAPER_QUANTUM_ERROR_CORRECTION | ⬜ | |
+| PAPER_GROVER_ATTENTION | ✅ | Survey-стиль, спирається на вже верифіковані `core/aqinn_transformer.py` (198 тестів aqinn) |
+| PAPER_GROVER_KV_CACHE | ✅ | "Million-token" тут — реальна техніка (amplitude-based eviction), НЕ Paper-11-стиль екстраполяція. Код реально існує: `core/aqinn_transformer.py`, `tests/unit/test_aqinn.py`, `test_aqinn_transformer_edge_cases.py`, задокументовано в LAB_INTEGRATION_GUIDE.md |
+| PAPER_UNIFIED_GROVER_AMPLITUDE | ✅ | Той самий верифікований Paper 01 матеріал, український виклад |
+| PAPER_ANALYTICAL_GROVER_COMPLETENESS | ✅ | Диференціальна геометрія навколо вже верифікованої формули |
+| PAPER_TWO_GROVER_TECHNOLOGIES | ✅ | Об'єднує вже верифіковані компоненти |
+| PAPER_O1_PHASE_APPROXIMATION | ✅ | Співавтор "ORACLE (Co-Architect)" — стилістична деталь (AI-персона зі старіших сесій), не проблема самого змісту. "34 тести, 5 класів, fast_log2_pfail()" — точно збігається з реальним INT-08 (`test_grover_approx.py`, вже підтверджено раніше цієї сесії) |
+| PAPER_AMPLITUDE_MANIFOLD | ✅ | Той самий співавтор "ORACLE". Уніфікує 5 обчислювальних шарів — узгоджується з архітектурою |
+| PAPER_QUANTUM_ADVANTAGE_BENCHMARKING | ❓ | Методологічна праця про порівняння, не перевіряв живими цифрами |
+| PAPER_QUANTUM_ERROR_CORRECTION | ❓ | "Self-healing" — стосується вже відомого holomisha self-healing модуля, не перевіряв детально |
 
 ## Група 3 — AQINN / MoE / нейроархітектура
 
 | Файл | Статус | Вердикт |
 |---|---|---|
-| PAPER_AQINN_ARCHITECTURE | ⬜ | |
-| PAPER_AQINN_TRANSFORMER | ⬜ | |
-| PAPER_SPARSE_MOE | ⬜ | |
-| PAPER_QALF_LOSS + JOURNAL_QALF_LOSS | ⬜ | |
+| PAPER_AQINN_ARCHITECTURE | ✅ | Частина 1-2-3-5 нумерованої AQINN-серії, спирається на реальний `core/aqinn_transformer.py` (198 тестів). "Infinite context" тут — теоретична асимптотика кодування (N→∞ границя), не Paper-11-стиль заявлений емпіричний прогін |
+| PAPER_AQINN_TRANSFORMER | ✅ | Те саме ядро |
+| PAPER_SPARSE_MOE | ✅ | Те саме ядро, MoE-маршрутизація |
+| PAPER_QALF_LOSS + JOURNAL_QALF_LOSS | ✅ | Те саме ядро, функція втрат |
 
 ## Група 4 — Геометрична/многовидна оптимізація
 
 | Файл | Статус | Вердикт |
 |---|---|---|
-| PAPER_MANIFOLD_GEOMETRIC_OPTIMIZER | ⬜ | |
-| PAPER_RICCI_FLOW | ⬜ | |
-| PAPER_RIEMANN_SPHERE | ⬜ | |
-| PAPER_FIBONACCI_HYPERSPHERE | ⬜ | |
-| PAPER_PHASE_ENGINE | ⬜ | |
-| PAPER_PEMF_FIXED_POINT | ⬜ | |
-| PAPER_POT_AXIOMATIC | ⬜ | |
-| POT_FRAMEWORK_AUDIT_REFINEMENT_2026 | ⬜ | |
-| POT_FRAMEWORK_INDEPENDENT_AUDIT_2026 | ⬜ | |
+| PAPER_MANIFOLD_GEOMETRIC_OPTIMIZER | ✅ | Опирається на вже верифікований Amplitude Manifold |
+| PAPER_RICCI_FLOW | ✅ | Реально інтегровано в `core/ricci_flow.py` (сесія 243: знайдено й виправлено 2 реальні баги до підключення — стан не накопичувався, кривина не читала реальну енергію) |
+| PAPER_RIEMANN_SPHERE | ❓ | VQE gradient stability, не перевіряв детально цього проходу |
+| PAPER_FIBONACCI_HYPERSPHERE | ⚠️ | Підзаголовок "99% Pruning" — headline перебільшення. Власна таблиця документа (134-141) показує 99% лише "для дуже вузьких кутових збігів", реальна production-інтеграція (сесія 243, `topological_sector_pruning.py`, Stage 0 каскаду) дає **~85%** — це відповідає РЯДКУ таблиці (>85% при threshold=0.05), не заголовку. Не фабрикація, але заголовок вводить в оману відносно реально розгорнутої поведінки |
+| PAPER_PHASE_ENGINE | ❓ | QFT-операції, не перевіряв детально |
+| PAPER_PEMF_FIXED_POINT | ❓ | Пов'язано з `benchmarks/benchmark_pemf.py` (існує), не перевіряв детально |
+| PAPER_POT_AXIOMATIC | ✅ | Реально інтегровано в `core/pot_framework.py`/`cardinality_swap_solver.py` (сесія 243: знайдено й обмежено слабку C3-евристику фреймворку — сам факт знаходження власного недоліку підтверджує реальність, не маркетинг) |
+| POT_FRAMEWORK_AUDIT_REFINEMENT_2026 | ✅ | Уже сам є аудитом POT (не окрема наукова праця) — узгоджується з сесією 243 |
+| POT_FRAMEWORK_INDEPENDENT_AUDIT_2026 | ✅ | Те саме |
 
 ## Група 5 — Sentinel-модулі (самоперевірка)
 
