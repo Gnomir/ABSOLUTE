@@ -251,6 +251,7 @@ fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_holdout_bce, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_holdout_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(run_readout_head_training_reg, m)?)?;
     Ok(())
 }
 
@@ -912,4 +913,158 @@ fn evaluate_holdout_v2(
     let num_molecules = targets.len() / NUM_LABELS;
     let model = AquaNanoModelV2 { w_q, w_k, w_v, w_out, b_out, beta_base: 1.0, gamma: 0.5 };
     Ok(evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len))
+}
+
+// === Part 5b (partner follow-up, 2026-08-19): larger dataset + L2 weight
+// decay ===
+//
+// Part 5 (RESULTS.md) found real learning (train BCE 0.140 < baseline 0.243)
+// but real overfitting (holdout BCE 0.427 > baseline 0.292) on 150 molecules
+// vs ~13K trainable params (~86:1). Two independent mitigations, both real:
+// (1) a bigger training set (fewer params per example), (2) L2 weight decay
+// on w_q/w_k/w_v/w_out (NOT b_out -- biases are conventionally excluded from
+// weight decay; b_out is exactly the "confidently-negative baseline logit"
+// this whole architecture exists to let the model reach).
+//
+// Mean squared weight (not raw sum) so `l2_lambda` stays roughly comparable
+// across different-sized weight blocks (Q/K/V at D_HEAD*D_HEAD=4096 each vs
+// w_out at D_HEAD*NUM_LABELS=768) instead of being dominated by whichever
+// block is largest.
+fn calc_l2_penalty(model: &AquaNanoModelV2) -> f32 {
+    let sum_sq: f32 = model.w_q.iter().chain(model.w_k.iter())
+        .chain(model.w_v.iter()).chain(model.w_out.iter())
+        .map(|w| w * w).sum();
+    let n = (model.w_q.len() + model.w_k.len() + model.w_v.len() + model.w_out.len()) as f32;
+    sum_sq / n
+}
+
+/// Same greedy per-field search as perturb_field_v2_parallel, but the
+/// accept/reject decision is made on `bce + l2_lambda * mean(w^2)` (the real
+/// training objective when regularizing), not on bare BCE. `which == OutB`
+/// skips the penalty (biases are unregularized) -- the field's own
+/// contribution to `calc_l2_penalty` is always 0 for OutB regardless, this
+/// guard is just documentation of that intent at the call site.
+fn perturb_field_v2_parallel_reg(
+    model: &AquaNanoModelV2, which: &WeightTargetV2,
+    inp: &[f32], tgt: &[f32], msk: &[f32], num_mols: usize, seq_len: usize,
+    lr: f32, base_total: f32, l2_lambda: f32,
+) -> (Vec<f32>, usize) {
+    let original = match which {
+        WeightTargetV2::Q => &model.w_q, WeightTargetV2::K => &model.w_k,
+        WeightTargetV2::V => &model.w_v, WeightTargetV2::OutW => &model.w_out,
+        WeightTargetV2::OutB => &model.b_out,
+    }.clone();
+
+    let updates: Vec<f32> = original.par_iter().enumerate().map(|(i, &w_val)| {
+        let mut local = model.clone();
+        let set = |m: &mut AquaNanoModelV2, v: f32| match which {
+            WeightTargetV2::Q => m.w_q[i] = v, WeightTargetV2::K => m.w_k[i] = v,
+            WeightTargetV2::V => m.w_v[i] = v, WeightTargetV2::OutW => m.w_out[i] = v,
+            WeightTargetV2::OutB => m.b_out[i] = v,
+        };
+        let total_of = |m: &AquaNanoModelV2| {
+            evaluate_batch_v2(m, inp, tgt, msk, num_mols, seq_len) + l2_lambda * calc_l2_penalty(m)
+        };
+
+        set(&mut local, w_val + lr);
+        let total_plus = total_of(&local);
+        if total_plus < base_total { return w_val + lr; }
+
+        set(&mut local, w_val - lr);
+        let total_minus = total_of(&local);
+        if total_minus < base_total { return w_val - lr; }
+        w_val
+    }).collect();
+
+    let improvements = updates.iter().zip(original.iter()).filter(|(u, o)| (**u - **o).abs() > 1e-12).count();
+    (updates, improvements)
+}
+
+/// Part 5b entry point: same adaptive LR-decay+noise loop and the Part 5
+/// stale-base_loss fix (running_loss re-evaluated after every applied
+/// field), but the accept/reject objective is `bce + l2_lambda * mean(w^2)`
+/// instead of bare bce. History records BOTH the pure BCE (comparable to
+/// Part 5 / baselines) and the regularized total (what the optimizer
+/// actually minimized), so a caller can tell them apart.
+#[pyfunction]
+fn run_readout_head_training_reg(
+    epochs: usize,
+    initial_lr: f32,
+    inputs: Vec<f32>,
+    targets: Vec<f32>,
+    masks: Vec<f32>,
+    seq_len: usize,
+    l2_lambda: f32,
+) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+    let num_molecules = targets.len() / NUM_LABELS;
+    if inputs.len() != num_molecules * seq_len * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
+            inputs.len(), num_molecules, seq_len, D_HEAD
+        )));
+    }
+
+    println!("==================================================");
+    println!(" AQUA NANO-TRAINER V2b -- L2-REGULARIZED READOUT HEAD ");
+    println!("==================================================");
+    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, NUM_LABELS={}, l2_lambda={}, threads={}",
+        num_molecules, seq_len, D_HEAD, NUM_LABELS, l2_lambda, rayon::current_num_threads());
+
+    let mut model = AquaNanoModelV2::new(1.0, 0.5);
+    let mut lr = initial_lr;
+    let min_lr = 0.0001;
+    let decay_factor = 0.8;
+    let start_time = Instant::now();
+
+    let mut history: Vec<(usize, f32, f32, f32)> = Vec::with_capacity(epochs);
+    let mut noise_events = 0usize;
+
+    for epoch in 1..=epochs {
+        let bce_loss = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len);
+        let l2 = calc_l2_penalty(&model);
+        let mut running_total = bce_loss + l2_lambda * l2;
+        history.push((epoch, bce_loss, running_total, lr));
+
+        if epoch == 1 || epoch % 10 == 0 {
+            println!("Epoch {:03} | LR: {:.6} | BCE: {:.6} | L2pen: {:.6} | Total: {:.6}",
+                epoch, lr, bce_loss, l2_lambda * l2, running_total);
+        }
+
+        let (ob_upd, ob_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::OutB, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
+        model.b_out = ob_upd;
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        let (ow_upd, ow_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::OutW, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
+        model.w_out = ow_upd;
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        let (q_upd, q_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::Q, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
+        model.w_q = q_upd;
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        let (k_upd, k_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::K, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
+        model.w_k = k_upd;
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        let (v_upd, v_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
+        model.w_v = v_upd;
+
+        let improvements = ob_imp + ow_imp + q_imp + k_imp + v_imp;
+        if improvements == 0 {
+            lr *= decay_factor;
+            if lr < min_lr {
+                println!(">> [Epoch {}] Plateau. Injecting micro-noise...", epoch);
+                apply_micro_noise(&mut model.w_q, 0.01);
+                apply_micro_noise(&mut model.w_k, 0.01);
+                apply_micro_noise(&mut model.w_v, 0.01);
+                apply_micro_noise(&mut model.w_out, 0.01);
+                lr = initial_lr * 0.5;
+                noise_events += 1;
+            }
+        } else {
+            lr = (lr * 1.05).min(0.1);
+        }
+    }
+
+    let elapsed = start_time.elapsed();
+    println!("==================================================");
+    println!("[SUCCESS] Done in {:.2?}. Noise injections: {}", elapsed, noise_events);
+
+    Ok((history, model.w_q, model.w_k, model.w_v, model.w_out, model.b_out))
 }
