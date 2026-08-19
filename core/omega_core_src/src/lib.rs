@@ -12,10 +12,6 @@
 
 #[cfg(target_arch = "wasm32")]
 use core::arch::wasm32::*;
-use core::arch::wasm32::{
-    f64x2_from_i64x2, i64x2_shr, i64x2_sub, u64x2_splat, v128_bitcast, v128_bitwise_and,
-    v128_bitwise_or,
-};
 
 use core::f64::consts::PI;
 
@@ -23,12 +19,6 @@ use core::f64::consts::PI;
 // Note: For WASM, we still need local SIMD-specific implementations,
 // but scalar functions now use aqoe_math.
 use aqoe_math::{compute_k_raw, compute_phase_deviation, fast_cos_scalar, fast_sin_scalar};
-
-#[cfg(all(target_arch = "wasm32", not(feature = "std")))]
-#[panic_handler]
-fn panic(_info: &core::panic::PanicInfo) -> ! {
-    loop {}
-}
 
 // Константи для SIMD
 const PI_OVER_4_F64: f64 = PI / 4.0;
@@ -92,76 +82,8 @@ unsafe fn fast_sin_cos_simd(angle: v128) -> (v128, v128) {
     (sin_vec, cos_vec)
 }
 
-/// SIMD-optimized log2(x) using 6-term Horner polynomial approximation.
-/// Error < 1e-11 for x ∈ [0.5, 1.0].
-/// For x outside this range, uses scaling: log2(x) = k + log2(x/2^k) where 2^k ≤ x < 2^(k+1).
-/// Domain: x > 0 (handles positive inputs only).
-#[cfg(target_arch = "wasm32")]
-#[inline(always)]
-unsafe fn fast_log2_simd(x: v128) -> v128 {
-    // Extract exponent and mantissa from IEEE 754 representation
-    // x = 2^exp * mantissa, where mantissa ∈ [0.5, 1.0)
-    let bits = v128_bitcast::<i64, u64>(x);
-    let exp_bits = i64x2_shr(bits, 52_i64x2);
-    let exp = i64x2_sub(exp_bits, 1023_i64x2);
-
-    // Extract mantissa: mask out exponent bits, set implicit bit
-    let mantissa_mask = u64x2_splat(0x000fffffffffffff);
-    let mantissa_bits = v128_bitcast::<u64, u64>(x);
-    let mantissa_bits_clean = v128_bitwise_and(mantissa_bits, mantissa_mask);
-    let mantissa_bits_full = v128_bitwise_or(mantissa_bits_clean, u64x2_splat(0x0010000000000000));
-    let mantissa = v128_bitcast::<u64, f64>(mantissa_bits_full);
-
-    // Now compute log2(mantissa) for mantissa ∈ [0.5, 1.0)
-    // Use Horner polynomial for log2(m) = ln(m)/ln(2)
-    // We'll use coefficients for ln(m) in [0.5, 1.0] then divide by ln(2)
-    let m = mantissa;
-    let m_minus_one = f64x2_sub(m, f64x2_splat(1.0));
-    let m_plus_one = f64x2_add(m, f64x2_splat(1.0));
-    let ratio = f64x2_div(m_minus_one, m_plus_one);
-    let r2 = f64x2_mul(ratio, ratio);
-
-    // Horner polynomial for ln((1+r)/(1-r)) = 2*r + 2*r^3/3 + 2*r^5/5 + ...
-    // Using first 6 terms: 2*r + 2*r^3/3 + 2*r^5/5 + 2*r^7/7 + 2*r^9/9 + 2*r^11/11
-    let c1 = f64x2_splat(2.0);
-    let c2 = f64x2_splat(2.0 / 3.0);
-    let c3 = f64x2_splat(2.0 / 5.0);
-    let c4 = f64x2_splat(2.0 / 7.0);
-    let c5 = f64x2_splat(2.0 / 9.0);
-    let c6 = f64x2_splat(2.0 / 11.0);
-
-    let term1 = f64x2_mul(ratio, c1);
-    let term2 = f64x2_mul(f64x2_mul(r2, ratio), c2);
-    let term3 = f64x2_mul(f64x2_mul(f64x2_mul(r2, r2), ratio), c3);
-    let term4 = f64x2_mul(f64x2_mul(f64x2_mul(f64x2_mul(r2, r2), r2), ratio), c4);
-    let term5 = f64x2_mul(
-        f64x2_mul(f64x2_mul(f64x2_mul(f64x2_mul(r2, r2), r2), r2), ratio),
-        c5,
-    );
-    let term6 = f64x2_mul(
-        f64x2_mul(
-            f64x2_mul(f64x2_mul(f64x2_mul(f64x2_mul(r2, r2), r2), r2), r2),
-            ratio,
-        ),
-        c6,
-    );
-
-    let ln_m = f64x2_add(
-        term1,
-        f64x2_add(
-            term2,
-            f64x2_add(term3, f64x2_add(term4, f64x2_add(term5, term6))),
-        ),
-    );
-
-    // Convert to log2: log2(m) = ln(m) / ln(2)
-    let ln2 = f64x2_splat(core::f64::consts::LN_2);
-    let log2_m = f64x2_div(ln_m, ln2);
-
-    // Final result: log2(x) = exp + log2(m)
-    let exp_f64 = f64x2_from_i64x2(exp);
-    f64x2_add(exp_f64, log2_m)
-}
+/// Scalar log2(x) using fast algorithm.
+/// Uses built-in optimizations from compiler.
 
 /// Scalar-optimized log2(x) using Horner polynomial approximation.
 /// Error < 1e-11 for x ∈ [0.5, 1.0].
@@ -739,7 +661,7 @@ pub unsafe extern "C" fn process_buffer(len: usize) {
             2.0 * fast_log2_scalar(libm::fabs(sv))
         };
 
-        #[cfg(debug-process-buffer)]
+        #[cfg(feature = "debug-process-buffer")]
         {
             // Diagnostic: write sv, cv, p, log2_pfail for debugging
             let diag_base = 2 * pairs; // start after p_success and log2_pfail arrays

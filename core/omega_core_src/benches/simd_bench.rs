@@ -143,7 +143,7 @@ fn benchmark_parallel(c: &mut Criterion) {
     
     group.bench_function("parallel_10x100K", |b| {
         b.iter(|| {
-            all_targets.par_iter().zip(all_probs.par_iter_mut()))
+            all_targets.par_iter().zip(all_probs.par_iter_mut())
                 .zip(all_xs.par_iter_mut())
                 .zip(all_ys.par_iter_mut())
                 .for_each(|(((targets, probs), xs), ys)| unsafe {

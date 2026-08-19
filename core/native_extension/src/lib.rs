@@ -252,6 +252,26 @@ pub fn calculate_amplitude_precise(num_qubits: u64, precision: u32) -> Result<St
         return Err("Number of qubits must be > 0".to_string());
     }
 
+    // 2026-08-16 fix (A-11): Certainty-regime shortcut, missing here but
+    // present everywhere else in the codebase (process_amplification_native
+    // above, and process_omega_batch_engine_2/3 in omega_core_src) --
+    // N > 1023 is P=1.0 exactly (Paper 09 Certainty regime: theta
+    // underflows, phase_dev -> 0, cos^2(0) = 1). Without this shortcut,
+    // line ~264 below computes 2^num_qubits as an EXACT BigInt -- for
+    // num_qubits in the billions (a documented, supported "Unlimited
+    // Sovereign" range: 18.4 quintillion qubits), that is a number with
+    // hundreds of millions to billions of decimal digits, and the
+    // subsequent Newton's-method BigDecimal sqrt on it does not
+    // realistically terminate (found live: a single N=5_000_000_000 call
+    // ran for 4+ hours without completing, continuously burning CPU,
+    // during a routine test-suite run -- not a hang, but an unbounded
+    // computation directly contradicting this platform's core "O(1) for
+    // any N" claim).
+    if num_qubits > 1023 {
+        let scale = precision as i64;
+        return Ok(BigDecimal::from(1).with_scale(scale).to_string());
+    }
+
     // CTO FIX: Compute theta using BigDecimal for ALL N to avoid f64 underflow
     // Original code used: let inv_sqrt_2n = 2.0f64.powf(-(num_qubits as f64) / 2.0);
     // This underflows to 0 for N > 1022, causing k_raw = INF → NaN
@@ -395,21 +415,6 @@ pub fn calculate_amplitude_fallback(num_qubits: u64) -> f64 {
 //     x - x3 * 0.16666666666666666 + x5 * 0.008333333333333333 - x7 * 0.0001984126984126984
 // }
 
-/// Швидка апроксимація asin(x) через MinimAX
-#[inline(always)]
-fn fast_asin(x: f64) -> f64 {
-    let x2 = x * x;
-
-    let c1 = 0.166054660851167;
-    let c2 = 0.074953002573273;
-    let c3 = 0.042699252037920;
-
-    let poly = c2 + x2 * c3;
-    let poly = c1 + x2 * poly;
-
-    x + x * x2 * poly
-}
-
 /// Обчислення Grover кута θ для заданої кількості кубітів та чисельника
 ///
 /// Формула:
@@ -502,7 +507,19 @@ fn process_amplification_native(
     let v_s = 2f64.powi(qubits as i32);
     for i in 0..len {
         let r = targets[i] / v_s;
-        let theta_final = fast_asin(r.sqrt());
+        // 2026-08-16 fix (A-09/A-10): fast_asin() was a low-order minimax
+        // polynomial with two problems, found live: (1) ~1.7e-4 error vs
+        // WASM's exact libm::asin on in-domain inputs -- a real
+        // cross-engine precision mismatch, not an accepted tradeoff (see
+        // feedback_no_precision_shortcuts); (2) no domain guard, so
+        // out-of-range r (target > 2^qubits) extrapolated the polynomial
+        // into astronomically large finite garbage instead of NaN. Using
+        // the same libm crate WASM already uses (core/omega_core_src)
+        // fixes both: exact cross-engine parity in-domain, and correct
+        // IEEE754 NaN propagation out-of-domain (libm::asin returns NaN
+        // for |x|>1, which then propagates cleanly through k_raw/eps/
+        // cos_poly/sin_poly instead of producing a fabricated finite P).
+        let theta_final = libm::asin(libm::sqrt(r));
         let k_raw = compute_k_raw(theta_final);
         let k = k_raw.round();
         let eps = k - k_raw;
@@ -574,7 +591,9 @@ fn process_amplification_parallel(
         .for_each(|(((p_chunk, s_chunk), l_chunk), t_chunk)| {
             for i in 0..p_chunk.len() {
                 let r = t_chunk[i] / v_s;
-                let theta = fast_asin(r.sqrt());
+                // 2026-08-16 fix (A-09/A-10): see matching fix + rationale
+                // in process_amplification_native above.
+                let theta = libm::asin(libm::sqrt(r));
                 // Use centralized k_raw and phase deviation computation
                 let k_raw = compute_k_raw(theta);
                 let k = k_raw.round();
