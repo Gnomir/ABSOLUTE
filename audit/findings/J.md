@@ -667,3 +667,15 @@ MaxCut/SetCover/SAT/GraphColoring, нуль підключень до pharma-д�
 - `AQUAToxicityPredictor.predict_with_explanation()` (усередині контейнера, `docker exec`) — реальні per-token attention weights для аспірину, 21 токен, узгоджено з реальними Tox21-передбаченнями.
 
 **Знайдено й закомічено окремо (commit `ef6fcad`):** фронтенд-половина тієї ж роботи — `medicine-portal/app/(dashboard)/assistant/page.tsx` (628 рядків: markdown-рендеринг замість сирого `<pre>`, "Ваші чати" дашборд на `/lab/sessions`, resume старого чату, complete/delete розділені, Enter-to-send) + `package.json`/`package-lock.json` (нові `react-markdown`/`remark-gfm`). Окремо, серйозніше: `medicine-portal/Dockerfile` + `.dockerignore` — файли, які РЕАЛЬНО збирають живий контейнер `absolute-web` (публічний сайт на :3000), самі ніколи не були в git (той самий патерн, що й `merge_003_consolidate_heads.py`). `docker compose build web` пройшов повністю з кешу — підтверджено, що вже запущений 4-годинний контейнер уже обслуговує саме цей код; live-перевірено через `docker exec absolute-web grep` по `.next/static/chunks/*.js` — `react-markdown`/`remark-gfm`/`"Ваші чати"`/`lab/sessions` реально присутні в задеплоєному бандлі.
+
+---
+
+### FINDING J-17 ✅ ВИПРАВЛЕНО 19.08.2026 — `TestCircuitBreakerMemoryLeak` падав; застарілий тест, не продакшн-баг
+
+**Контекст:** побіжна знахідка під час фіксу шляхів `E:\`→`D:\` (J-16), задокументована як відкрита, не виправлена одразу. Партнер: "Продовжуй іншим напрямком" — обрано самостійно закрити саме цю відкриту знахідку, а не почати нову.
+
+**Дослідження показало: НЕ баг у продакшн-коді.** `EngineCircuitBreaker` (`api/routes/_engine_shared.py`) — навмисний 3-станий breaker (`CLOSED → OPEN → HALF_OPEN → CLOSED`, згідно з власним докстрінгом класу). `test_boundedlist_cleared_not_replaced`/`test_boundedlist_retains_bounded_behavior` (`tests/test_critical_fixes.py`) написані під СТАРІШИЙ 2-станий дизайн: припускали, що сплив cooldown сам по собі одразу закриває circuit і очищує `failure_timestamps`. Реальна поведінка: `is_open()` після спливу cooldown переводить у `HALF_OPEN` і повертає `False` — але `failure_timestamps` навмисно НЕ очищується, доки `half_open_max_probes` (за замовчуванням 2) реальних викликів `record_success()` не підтвердять справжнє відновлення двигуна. Очищення одразу на спливі cooldown (те, що очікував тест) було б реальним ризиком — транзиентне "відновлення-і-негайний-повторний-збій" мовчки забуло б попередню історію збоїв. Другий тест додатково мав захардкоджений `max_expected=10`, тоді як реальний конструктор — `BoundedList(max_size=1000)`.
+
+**Виправлення:** тести переписано під реальну, перевірену читанням `_engine_shared.py` поведінку (HALF_OPEN не очищує, `record_success()`×`half_open_max_probes` очищує; реальний `max_size` через `cb.failure_timestamps.max_size`, не хардкод). Жодних змін у продакшн-коді — сам breaker уже працював коректно.
+
+**Перевірено:** 11/11 тестів `tests/test_critical_fixes.py` зелено (2 pre-existing skip, не пов'язані).
