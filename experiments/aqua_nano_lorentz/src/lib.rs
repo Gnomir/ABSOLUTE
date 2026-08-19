@@ -226,6 +226,8 @@ fn run_training(epochs: usize, learning_rate: f32) -> PyResult<Vec<(usize, f32)>
 fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(run_training, m)?)?;
     m.add_function(wrap_pyfunction!(run_adaptive_training, m)?)?;
+    m.add_function(wrap_pyfunction!(run_adaptive_training_real_data, m)?)?;
+    m.add_function(wrap_pyfunction!(evaluate_holdout, m)?)?;
     Ok(())
 }
 
@@ -315,14 +317,65 @@ fn apply_micro_noise(weights: &mut [f32], scale: f32) {
 //     Architect; включено, оскільки не суперечить іншим двом (вони просто
 //     не згадали цю гілку, не виключили її).
 #[pyfunction]
-fn run_adaptive_training(epochs: usize, initial_lr: f32) -> PyResult<Vec<(usize, f32, f32)>> {
+fn run_adaptive_training(epochs: usize, initial_lr: f32) -> PyResult<(Vec<(usize, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+    let input_tokens: Vec<f32> = (0..SEQ_LEN * D_HEAD).map(|_| rand_f32()).collect();
+    let target_tokens: Vec<f32> = (0..SEQ_LEN * D_HEAD).map(|_| rand_f32()).collect();
+    run_adaptive_core(epochs, initial_lr, input_tokens, target_tokens)
+}
+
+/// Той самий адаптивний контур (LR decay + noise injection), але на РЕАЛЬНИХ
+/// даних Tox21 замість синтетичного шуму — партнер: "переходь на реальні дані
+/// Tox21". Python-сторона (prepare_tox21_data.py) готує 4 реальні молекули
+/// (16 реальних z-scored RDKit-дескрипторів кожна = input) і їхні реальні 12
+/// міток токсичності + 4 нулі-доповнення (= target); тут лише прокидається
+/// далі в той самий, незмінений цикл навчання.
+#[pyfunction]
+fn run_adaptive_training_real_data(
+    epochs: usize,
+    initial_lr: f32,
+    input_tokens: Vec<f32>,
+    target_tokens: Vec<f32>,
+) -> PyResult<(Vec<(usize, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+    if input_tokens.len() != SEQ_LEN * D_HEAD || target_tokens.len() != SEQ_LEN * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "input_tokens and target_tokens must each have {} elements (SEQ_LEN={} * D_HEAD={}), got {} and {}",
+            SEQ_LEN * D_HEAD, SEQ_LEN, D_HEAD, input_tokens.len(), target_tokens.len()
+        )));
+    }
+    run_adaptive_core(epochs, initial_lr, input_tokens, target_tokens)
+}
+
+/// Оцінює ВЖЕ НАВЧЕНУ модель (передані ваги) на НОВИХ даних без жодного
+/// подальшого навчання — справжній тест узагальнення, а не перенавчання.
+/// Потрібен окремо від run_adaptive_training_real_data, бо 4 приклади й 768
+/// параметрів (3×16×16) практично гарантують запам'ятовування навчальних
+/// точок; near-zero train loss саме по собі нічого не доводить про
+/// узагальнення на молекули поза навчальним набором.
+#[pyfunction]
+fn evaluate_holdout(
+    w_q: Vec<f32>, w_k: Vec<f32>, w_v: Vec<f32>,
+    input_tokens: Vec<f32>, target_tokens: Vec<f32>,
+) -> PyResult<f32> {
+    if input_tokens.len() != SEQ_LEN * D_HEAD || target_tokens.len() != SEQ_LEN * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err("input/target must be SEQ_LEN*D_HEAD long"));
+    }
+    let model = AquaNanoModel { w_q, w_k, w_v, beta_base: 1.0, gamma: 0.5 };
+    let mut output = vec![0.0; SEQ_LEN * D_HEAD];
+    model.forward(&input_tokens, &mut output);
+    Ok(calc_loss(&output, &target_tokens))
+}
+
+fn run_adaptive_core(
+    epochs: usize,
+    initial_lr: f32,
+    input_tokens: Vec<f32>,
+    target_tokens: Vec<f32>,
+) -> PyResult<(Vec<(usize, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>)> {
     println!("==================================================");
     println!(" AQUA NANO-TRAINER — ADAPTIVE (LR decay + noise) ");
     println!("==================================================");
 
     let mut model = AquaNanoModel::new(1.0, 0.5);
-    let input_tokens: Vec<f32> = (0..SEQ_LEN * D_HEAD).map(|_| rand_f32()).collect();
-    let target_tokens: Vec<f32> = (0..SEQ_LEN * D_HEAD).map(|_| rand_f32()).collect();
 
     let mut lr = initial_lr;
     let min_lr = 0.0001;
@@ -370,5 +423,5 @@ fn run_adaptive_training(epochs: usize, initial_lr: f32) -> PyResult<Vec<(usize,
     println!("[SUCCESS] Адаптивне навчання завершено за {:.2?}", elapsed);
     println!("Кількість шумових поштовхів: {}", noise_events);
 
-    Ok(history)
+    Ok((history, model.w_q, model.w_k, model.w_v))
 }
