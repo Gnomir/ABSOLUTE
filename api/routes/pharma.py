@@ -1126,6 +1126,17 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         best_e = best_hit["binding_energy_kcal_mol"]
         best_ic50 = best_hit["ic50_nm"]
         best_pic50 = best_hit["pic50"]
+    elif n > 0:
+        # 2026-08-20: no compound crossed binding_threshold_kcal, but
+        # `binding_energies` was already computed for all n compounds above
+        # (line ~1003) before the threshold filter -- report the REAL best
+        # among everything screened instead of a fake 0.0. 0.0 kcal/mol is
+        # itself a plausible real binding energy, so silently defaulting to
+        # it made "no hits met your threshold" indistinguishable from "we
+        # measured exactly zero" in the dashboard's summary card.
+        best_e = round(float(np.min(binding_energies)), 4)
+        best_ic50 = round(_ic50_from_dg(best_e), 3)
+        best_pic50 = _pic50_from_dg(best_e)
     else:
         best_e = best_ic50 = best_pic50 = 0.0
     potent_count = sum(1 for h in hits if h["pic50"] >= 7.0)
