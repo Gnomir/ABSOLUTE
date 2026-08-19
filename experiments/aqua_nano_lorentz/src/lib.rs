@@ -243,6 +243,18 @@ fn run_training(epochs: usize, learning_rate: f32) -> PyResult<Vec<(usize, f32)>
 
 #[pymodule]
 fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
+    // 2026-08-19 (partner report: laptop hard-froze at N>1000 molecules,
+    // Ctrl+Alt+Del unresponsive, forced power-button reboot). Defense in
+    // depth on top of the ForwardScratch allocation fix (the likely actual
+    // root cause): cap Rayon's global pool well below all logical cores so
+    // a future large training run can never saturate every core on a
+    // laptop the partner is actively using. Best-effort -- build_global()
+    // can only succeed once per process; ignore Err (already built), never
+    // fail module import over this.
+    let logical_cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let cap = (logical_cores / 2).clamp(2, 6);
+    let _ = rayon::ThreadPoolBuilder::new().num_threads(cap).build_global();
+
     m.add_function(wrap_pyfunction!(run_training, m)?)?;
     m.add_function(wrap_pyfunction!(run_adaptive_training, m)?)?;
     m.add_function(wrap_pyfunction!(run_adaptive_training_real_data, m)?)?;
@@ -654,6 +666,35 @@ struct AquaNanoModelV2 {
     gamma: f32,
 }
 
+/// Reusable scratch buffers for forward_single_molecule -- allocated ONCE
+/// per evaluate_batch_v2 call and reused across every molecule in the
+/// batch, instead of forward_single_molecule allocating 7 fresh Vecs on
+/// every single call (see the 2026-08-19 comment on forward_single_molecule
+/// for why this matters at N>~1000 molecules).
+struct ForwardScratch {
+    q_proj: Vec<f32>,
+    k_proj: Vec<f32>,
+    v_proj: Vec<f32>,
+    attn_out: Vec<f32>,
+    raw_scores: Vec<f32>,
+    exp_vals: Vec<f32>,
+    pooled: Vec<f32>,
+}
+
+impl ForwardScratch {
+    fn new(seq_len: usize) -> Self {
+        Self {
+            q_proj: vec![0.0; seq_len * D_HEAD],
+            k_proj: vec![0.0; seq_len * D_HEAD],
+            v_proj: vec![0.0; seq_len * D_HEAD],
+            attn_out: vec![0.0; seq_len * D_HEAD],
+            raw_scores: vec![0.0; seq_len],
+            exp_vals: vec![0.0; seq_len],
+            pooled: vec![0.0; D_HEAD],
+        }
+    }
+}
+
 impl AquaNanoModelV2 {
     fn new(beta_base: f32, gamma: f32) -> Self {
         let init_w = |size: usize| (0..size).map(|_| (rand_f32() - 0.5) * 0.1).collect();
@@ -675,23 +716,58 @@ impl AquaNanoModelV2 {
         sum
     }
 
-    fn forward_single_molecule(&self, input: &[f32], seq_len: usize, logits: &mut [f32]) {
-        let mut q_proj = vec![0.0; seq_len * D_HEAD];
-        let mut k_proj = vec![0.0; seq_len * D_HEAD];
-        let mut v_proj = vec![0.0; seq_len * D_HEAD];
+    // 2026-08-19 (partner report: full-system freeze at N>1000 molecules,
+    // forced hard reboot -- Ctrl+Alt+Del unresponsive). Root-caused, not
+    // superstition: this function used to `vec![0.0; ...]` 7 fresh heap
+    // allocations on EVERY call, and it's called once per molecule inside
+    // evaluate_batch_v2's hot loop, which itself is called up to ~26,000
+    // times per epoch (once per weight-candidate x up to 2 directions x 5
+    // fields) inside perturb_field_v2_parallel(_reg). At N=1200 molecules
+    // that's roughly 1200 x 7 x 26,000 x 60 epochs ~= 13 BILLION heap
+    // allocations for one training run (vs ~3.3B at the N=300 scale that
+    // ran fine) -- allocator churn at that volume, compounded across 12
+    // Rayon threads, is a real, plausible cause of the reported hang, not
+    // dataset size itself. Fixed by moving every buffer this function needs
+    // into `ForwardScratch`, allocated ONCE per evaluate_batch_v2 call and
+    // reused across all N molecules -- 7 allocations total instead of 7*N.
+    // Buffers that accumulate (`attn_out`, `pooled`) or are conditionally
+    // written (`exp_vals`, when y < TAYLOR_CUTOFF) are explicitly zeroed
+    // each call so stale values from a PREVIOUS molecule's forward pass
+    // can never leak into this one -- the original fresh-vec version got
+    // this for free from zero-init; reuse does not, and getting this wrong
+    // would silently corrupt training, not just crash, so every accumulate-
+    // or conditionally-written buffer below is cleared before use.
+    fn forward_single_molecule(&self, input: &[f32], seq_len: usize, logits: &mut [f32], scratch: &mut ForwardScratch) {
+        let q_proj = &mut scratch.q_proj;
+        let k_proj = &mut scratch.k_proj;
+        let v_proj = &mut scratch.v_proj;
+        // CORRECTNESS FIX (2026-08-19, caught by re-running the known-good
+        // Part 5b sanity check before any further scale-up -- it silently
+        // broke: HOLDOUT went from a real 0.3828 to a nonsensical 2.7530).
+        // matmul() does `c[i*n+j] += ...` -- it ACCUMULATES into its output,
+        // it does not overwrite. The original fresh-`vec![0.0; ...]` code
+        // got a clean zero start for free every call; these reused scratch
+        // buffers do not, so without this explicit clear each molecule's
+        // projection kept adding onto the previous molecule's leftover
+        // values for the rest of the batch. Same reasoning as the
+        // attn_out/exp_vals/pooled clears already in this function.
+        for x in q_proj.iter_mut() { *x = 0.0; }
+        for x in k_proj.iter_mut() { *x = 0.0; }
+        for x in v_proj.iter_mut() { *x = 0.0; }
 
-        matmul(input, &self.w_q, &mut q_proj, seq_len, D_HEAD, D_HEAD);
-        matmul(input, &self.w_k, &mut k_proj, seq_len, D_HEAD, D_HEAD);
-        matmul(input, &self.w_v, &mut v_proj, seq_len, D_HEAD, D_HEAD);
+        matmul(input, &self.w_q, q_proj, seq_len, D_HEAD, D_HEAD);
+        matmul(input, &self.w_k, k_proj, seq_len, D_HEAD, D_HEAD);
+        matmul(input, &self.w_v, v_proj, seq_len, D_HEAD, D_HEAD);
 
-        let mut attn_out = vec![0.0; seq_len * D_HEAD];
+        let attn_out = &mut scratch.attn_out;
+        for x in attn_out.iter_mut() { *x = 0.0; } // accumulated via += below, must start at 0
 
         for i in 0..seq_len {
             let q_slice = &q_proj[i * D_HEAD..(i + 1) * D_HEAD];
             let q0_safe = q_slice[0].max(1.0);
             let beta_i = self.beta_base + self.gamma * q0_safe.acosh();
 
-            let mut raw_scores = vec![0.0; seq_len];
+            let raw_scores = &mut scratch.raw_scores;
             let mut max_score = f32::MIN;
 
             for j in 0..seq_len {
@@ -703,7 +779,8 @@ impl AquaNanoModelV2 {
             }
 
             let mut sum_exp = 0.0;
-            let mut exp_vals = vec![0.0; seq_len];
+            let exp_vals = &mut scratch.exp_vals;
+            for x in exp_vals.iter_mut() { *x = 0.0; } // conditionally written below, must reset
             for j in 0..seq_len {
                 let y = raw_scores[j] - max_score;
                 if y >= TAYLOR_CUTOFF {
@@ -728,7 +805,8 @@ impl AquaNanoModelV2 {
             for d in 0..D_HEAD { out_slice[d] = (out_slice[d] / l2_anchor) * target_radius; }
         }
 
-        let mut pooled = vec![0.0; D_HEAD];
+        let pooled = &mut scratch.pooled;
+        for x in pooled.iter_mut() { *x = 0.0; } // accumulated via += below, must start at 0
         for i in 0..seq_len {
             for d in 0..D_HEAD {
                 pooled[d] += attn_out[i * D_HEAD + d] / (seq_len as f32);
@@ -764,11 +842,12 @@ fn calc_bce_loss_masked(logits: &[f32], targets: &[f32], mask: &[f32]) -> f32 {
 fn evaluate_batch_v2(model: &AquaNanoModelV2, inp: &[f32], tgt: &[f32], msk: &[f32], num_mols: usize, seq_len: usize) -> f32 {
     let mut total = 0.0;
     let mut logits = vec![0.0; NUM_LABELS];
+    let mut scratch = ForwardScratch::new(seq_len); // allocated once, reused for all num_mols molecules
     for m in 0..num_mols {
         let mol_inp = &inp[m * seq_len * D_HEAD..(m + 1) * seq_len * D_HEAD];
         let mol_tgt = &tgt[m * NUM_LABELS..(m + 1) * NUM_LABELS];
         let mol_msk = &msk[m * NUM_LABELS..(m + 1) * NUM_LABELS];
-        model.forward_single_molecule(mol_inp, seq_len, &mut logits);
+        model.forward_single_molecule(mol_inp, seq_len, &mut logits, &mut scratch);
         total += calc_bce_loss_masked(&logits, mol_tgt, mol_msk);
     }
     total / num_mols as f32
