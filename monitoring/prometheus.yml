@@ -56,3 +56,20 @@ scrape_configs:
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
+
+  # ── Windows host metrics (windows_exporter, runs on host, NOT in Docker) ──
+  # host.docker.internal — Docker Desktop's DNS name for the Windows host,
+  # required because Prometheus itself runs inside a container and localhost
+  # there means the container, not the host. Added 2026-08-19 to diagnose an
+  # unpredictable CPU-throttling issue affecting long-running background
+  # Python processes (see experiments/aqua_nano_lorentz/RESULTS.md Part 8) —
+  # windows_exporter's `process` collector exposes per-process CPU time and
+  # cmdline, useful for spotting the pattern even though it has no direct
+  # "Efficiency Mode" / power-throttling metric.
+  - job_name: 'windows-host'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['host.docker.internal:9182']
+        labels:
+          service: 'windows-host'
+          component: 'infrastructure'
