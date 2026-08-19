@@ -115,32 +115,50 @@ class TestCircuitBreakerMemoryLeak:
     """Test that circuit breaker properly clears BoundedList without memory leak."""
 
     def test_boundedlist_cleared_not_replaced(self):
-        """Verify BoundedList.clear() is called instead of replacement with []."""
-        from api.routes._engine_shared import EngineCircuitBreaker
-        from collections import deque
+        """Verify BoundedList.clear() is called instead of replacement with [].
 
-        # Create circuit breaker with small window for testing
+        2026-08-19 fix: this test predated EngineCircuitBreaker's 3-state
+        design (CLOSED -> OPEN -> HALF_OPEN -> CLOSED, see class docstring)
+        and asserted the old 2-state assumption that cooldown expiry alone
+        closes the circuit and clears failure_timestamps immediately. Real
+        behavior (is_open(), lines ~434-443): once circuit_open_until has
+        passed, the circuit moves to HALF_OPEN and returns False from
+        is_open() -- but failure_timestamps is deliberately NOT cleared yet,
+        because HALF_OPEN hasn't proven the engine actually recovered.
+        record_success() (called on real successful requests during
+        HALF_OPEN) only closes the circuit and clears failure_timestamps
+        after half_open_max_probes consecutive successes (default 2) --
+        this is the real protection against a memory leak, not the cooldown
+        expiry alone. Root-caused by reading _engine_shared.py directly,
+        not by trusting the original test's docstring.
+        """
+        from api.routes._engine_shared import EngineCircuitBreaker
+
         cb = EngineCircuitBreaker(
             max_failures=3, window_seconds=60, cooldown_seconds=10)
 
-        # Record initial type
         initial_type = type(cb.failure_timestamps)
 
-        # Simulate failures to open circuit
         for i in range(3):
             cb.record_failure()
 
         assert cb.is_open() == True, "Circuit should be OPEN after max failures"
 
-        # Wait for cooldown (mock time)
         import time
         with patch('time.time', return_value=time.time() + 15):
-            # Check circuit - should close and clear
+            # Cooldown expired -- circuit moves to HALF_OPEN, not CLOSED yet.
             is_open = cb.is_open()
+            assert is_open == False, "HALF_OPEN allows probe requests through (is_open() == False)"
+            assert cb._state == "HALF_OPEN", "Circuit should be HALF_OPEN right after cooldown, not CLOSED"
+            # Not cleared yet -- recovery hasn't been proven by a real probe success.
+            assert len(cb.failure_timestamps) == 3, \
+                "failure_timestamps must stay intact through HALF_OPEN until a probe actually succeeds"
 
-        # After cooldown, circuit should be closed
-        # The fix ensures BoundedList is cleared, not replaced
-        assert is_open == False, "Circuit should be CLOSED after cooldown"
+            # half_open_max_probes defaults to 2 -- record that many real successes.
+            for _ in range(cb.half_open_max_probes):
+                cb.record_success()
+
+        assert cb._state == "CLOSED", "Circuit should be CLOSED after enough probe successes"
 
         # Verify failure_timestamps is still a BoundedList (not plain list)
         assert type(cb.failure_timestamps) == initial_type, \
@@ -153,29 +171,40 @@ class TestCircuitBreakerMemoryLeak:
         print("[PASS] Circuit breaker properly clears BoundedList without memory leak")
 
     def test_boundedlist_retains_bounded_behavior(self):
-        """Verify BoundedList still enforces max size after circuit reset."""
+        """Verify BoundedList still enforces its real max_size after circuit reset.
+
+        2026-08-19 fix: hardcoded max_expected=10 assumed BoundedList(maxlen=10),
+        but EngineCircuitBreaker actually constructs
+        failure_timestamps = BoundedList(max_size=1000) (see __init__). Also
+        fixed the same HALF_OPEN-vs-CLOSED assumption as the sibling test
+        above -- a bare is_open() call after cooldown does not "trigger
+        close" by itself.
+        """
         from api.routes._engine_shared import EngineCircuitBreaker
 
         cb = EngineCircuitBreaker(
             max_failures=3, window_seconds=60, cooldown_seconds=1)
 
-        # Open circuit
+        real_max_size = cb.failure_timestamps.max_size
+
+        # Open circuit, then move it through HALF_OPEN -> CLOSED for real.
         for i in range(3):
             cb.record_failure()
 
-        # Close circuit after cooldown
         import time
         with patch('time.time', return_value=time.time() + 5):
-            cb.is_open()  # Triggers close
+            cb.is_open()  # OPEN -> HALF_OPEN
+            for _ in range(cb.half_open_max_probes):
+                cb.record_success()  # HALF_OPEN -> CLOSED, clears failure_timestamps
 
-        # Record new failures - should still be bounded
-        for i in range(10):
+        assert len(cb.failure_timestamps) == 0, "Circuit should have cleared failure_timestamps on close"
+
+        # Record more failures than the real bound -- must never exceed it.
+        for i in range(real_max_size + 50):
             cb.record_failure()
 
-        # Should never exceed max_failures + buffer
-        max_expected = 10  # BoundedList(maxlen=10)
-        assert len(cb.failure_timestamps) <= max_expected, \
-            f"BoundedList exceeded max size: {len(cb.failure_timestamps)} > {max_expected}"
+        assert len(cb.failure_timestamps) <= real_max_size, \
+            f"BoundedList exceeded its real max_size: {len(cb.failure_timestamps)} > {real_max_size}"
 
         print("[PASS] BoundedList retains bounded behavior after circuit reset")
 
