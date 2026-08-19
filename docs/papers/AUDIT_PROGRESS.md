@@ -26,16 +26,16 @@
 
 | Файл | Статус | Вердикт |
 |---|---|---|
-| PAPER_01_CORE_MATHEMATICS(.md/.docx/.html) | ⬜ | |
-| PAPER_01_CORE_MATHEMATICS_UA.md | ⬜ | |
-| PAPER_02_DRUG_DISCOVERY | ⬜ | |
-| PAPER_03_FINANCIAL_MATHEMATICS | ⬜ | |
-| PAPER_03_MEDICINE_PLATFORM_EMPIRICAL_2026 | ⬜ | |
-| PAPER_04_MACHINE_LEARNING | ⬜ | |
-| PAPER_05_EMBEDDED_SYSTEMS | ⬜ | |
+| PAPER_01_CORE_MATHEMATICS(.md/.docx/.html) | ✅ | Формула cos²(2εθ) + режими (N≤53/N>53/N>1023) точно відповідають `core/grover_approx.py`. Доказ коректний. Перформанс-цифри (363.6M ops/sec, 2026-05-10, 2-ядерний ноутбук) і "6393 тести" — застарілі відносно поточних (1.35B ops/sec, 7132+ тестів), не помилка, а несинхронізованість документа |
+| PAPER_01_CORE_MATHEMATICS_UA.md | ✅ | Не пряма копія EN-версії — інший тест-каунт (7741+ проти 6393), написана в іншу сесію. Те саме ядро формули, той самий вердикт |
+| PAPER_02_DRUG_DISCOVERY | ⚠️ | Продуктивність (100M/490ms) і binding=-11.45 kcal/mol реальні (збігаються з `api/routes/pharma_discovery.py`, вже підтверджено раніше). Секція Limitations (6.1) НЕ згадує вже відоме й задокументоване в коді `amplitude_saturated` — що score практично НЕ розрізняє сполуки в синтетичному 100-компонентному сценарії (всі сатуруються до ~1.0). Це суттєвіше обмеження, ніж "physics-inspired, not physics-derived" — паперу бракує саме цього чесного застереження |
+| PAPER_03_FINANCIAL_MATHEMATICS | ❓ | `api/routes/finance.py` існує, структура правдоподібна. Конкретні числа (253×, 8.3мс, 97.3% fraud) — виміряні бенчмарки, не константи в коді, не відтворював живо (поза поточним фокусом medicine/pharma) |
+| PAPER_03_MEDICINE_PLATFORM_EMPIRICAL_2026 | ✅ | Всі перевірені цифри (1.25B/1.35B native, 135M/150M WASM, x86-64-v3 фікс, Rayon 30% повільніше) точно збігаються з ARCHITECTURE.md. Секція 8 "Чесні обмеження" справді чесна (DILI 67.7%, немає leak-free валідації P-gp/hERG, "1000-10000× vs Schrödinger" явно позначено як внутрішня оцінка, не бенчмарк). Дрібна помилка: анотація каже "Розділ 9" для лімітацій, реально це Розділ 8 (Розділ 9 — Висновок) |
+| PAPER_04_MACHINE_LEARNING | ✅ | "84 мс, N=10^8" — точно збігається з відомим `ai_pipeline.py` результатом (підтверджено раніше в проєкті) |
+| PAPER_05_EMBEDDED_SYSTEMS | 🔴 | Файлу `.md` НЕМАЄ у `docs/papers/` — є лише `.docx`/`.html`. Заявлена праця не має markdown-джерела (не критично, але невідповідність з рештою серії) |
 | PAPER_05_ABSOLUTE_PARADIGM | ⬜ | |
-| PAPER_06_ENERGY_SYSTEMS | ⬜ | |
-| PAPER_08_LOGISTICS_OPERATIONS | ⬜ | |
+| PAPER_06_ENERGY_SYSTEMS | ✅ | "10M вузлів/80мс, 0.016мс scan, renewable 84.7%, carbon 13.4 gCO₂/kWh" — точно збігається з відомими результатами `api/routes/energy_grid.py` |
+| PAPER_08_LOGISTICS_OPERATIONS | ⚠️ | `api/routes/logistics.py` існує. Реальна проблема формулювання: "94.7% optimality gap" при описі "near-optimal routes" — стандартна термінологія означає gap=94.7% ЯК ПОГІРШЕННЯ (майже вдвічі гірше за оптимум), що суперечить власному "near-optimal". Ймовірно малось на увазі "94.7% ВІД оптимуму" (gap 5.3%) — реальна помилка формулювання, варта виправлення |
 | PAPER_09_NUMERICAL_ANALYSIS | ⬜ | |
 | PAPER_09_SIAM_SUBMISSION(_UA) | ⬜ | |
 | ARXIV_SUBMISSION_PAPER9 | ⬜ | |
