@@ -264,6 +264,7 @@ fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(run_readout_head_training, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_holdout_v2, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_reg, m)?)?;
+    m.add_function(wrap_pyfunction!(run_readout_head_training_gs, m)?)?;
     Ok(())
 }
 
@@ -1123,6 +1124,168 @@ fn run_readout_head_training_reg(
         running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
         let (v_upd, v_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
         model.w_v = v_upd;
+
+        let improvements = ob_imp + ow_imp + q_imp + k_imp + v_imp;
+        if improvements == 0 {
+            lr *= decay_factor;
+            if lr < min_lr {
+                println!(">> [Epoch {}] Plateau. Injecting micro-noise...", epoch);
+                apply_micro_noise(&mut model.w_q, 0.01);
+                apply_micro_noise(&mut model.w_k, 0.01);
+                apply_micro_noise(&mut model.w_v, 0.01);
+                apply_micro_noise(&mut model.w_out, 0.01);
+                lr = initial_lr * 0.5;
+                noise_events += 1;
+            }
+        } else {
+            lr = (lr * 1.05).min(0.1);
+        }
+    }
+
+    let elapsed = start_time.elapsed();
+    println!("==================================================");
+    println!("[SUCCESS] Done in {:.2?}. Noise injections: {}", elapsed, noise_events);
+
+    Ok((history, model.w_q, model.w_k, model.w_v, model.w_out, model.b_out))
+}
+
+// === Part 8 (partner: "продовжуємо AQUA Nano-Core") -- test the Jacobi
+// instability hypothesis flagged (not confirmed) in Parts 6/7 ===
+//
+// perturb_field_v2_parallel_reg tests every weight in a field independently
+// in parallel against ONE base_total snapshot taken before any of them
+// move, then applies all "locally improving" steps at once (Jacobi-style
+// parallel coordinate descent). A step that's an improvement in isolation
+// is not guaranteed to still be an improvement once thousands of other
+// simultaneous steps are also applied -- this held up fine at N<=300 but
+// Part 6 (N=1000) showed real BCE oscillation and a first-ever train
+// regression below baseline, hypothesized (not tested) to be this exact
+// mechanism breaking down on a bigger, more varied batch.
+//
+// Fix under test: chunk each field into blocks of `chunk_size` weights.
+// Within a chunk, weights are still tested in parallel (keeps most of
+// Rayon's speedup) against one base_total -- but base_total is
+// RE-EVALUATED from the model's real current state before every chunk,
+// and each chunk's accepted updates are applied to the real model before
+// the next chunk starts. This is "blocked Gauss-Seidel": strictly more
+// sequential (thus more truthful) than full-field Jacobi, strictly more
+// parallel (thus tractable at N=1000+) than one-weight-at-a-time
+// Gauss-Seidel, which would be too slow to run at this N.
+fn perturb_field_v2_chunked(
+    model: &mut AquaNanoModelV2, which: &WeightTargetV2,
+    inp: &[f32], tgt: &[f32], msk: &[f32], num_mols: usize, seq_len: usize,
+    lr: f32, l2_lambda: f32, chunk_size: usize,
+) -> usize {
+    let field_len = match which {
+        WeightTargetV2::Q => model.w_q.len(), WeightTargetV2::K => model.w_k.len(),
+        WeightTargetV2::V => model.w_v.len(), WeightTargetV2::OutW => model.w_out.len(),
+        WeightTargetV2::OutB => model.b_out.len(),
+    };
+    fn field_ref<'a>(m: &'a AquaNanoModelV2, which: &WeightTargetV2) -> &'a [f32] { match which {
+        WeightTargetV2::Q => &m.w_q, WeightTargetV2::K => &m.w_k,
+        WeightTargetV2::V => &m.w_v, WeightTargetV2::OutW => &m.w_out,
+        WeightTargetV2::OutB => &m.b_out,
+    }}
+    let set = |m: &mut AquaNanoModelV2, i: usize, v: f32| match which {
+        WeightTargetV2::Q => m.w_q[i] = v, WeightTargetV2::K => m.w_k[i] = v,
+        WeightTargetV2::V => m.w_v[i] = v, WeightTargetV2::OutW => m.w_out[i] = v,
+        WeightTargetV2::OutB => m.b_out[i] = v,
+    };
+
+    let mut total_improvements = 0usize;
+    let mut start = 0usize;
+    while start < field_len {
+        let end = (start + chunk_size).min(field_len);
+        let original_chunk: Vec<f32> = field_ref(model, which)[start..end].to_vec();
+        let base_total = evaluate_batch_v2(model, inp, tgt, msk, num_mols, seq_len)
+            + l2_lambda * calc_l2_penalty(model);
+
+        let updates: Vec<f32> = original_chunk.par_iter().enumerate().map(|(local_i, &w_val)| {
+            let i = start + local_i;
+            let mut local = model.clone();
+            let total_of = |m: &AquaNanoModelV2| {
+                evaluate_batch_v2(m, inp, tgt, msk, num_mols, seq_len) + l2_lambda * calc_l2_penalty(m)
+            };
+
+            set(&mut local, i, w_val + lr);
+            let total_plus = total_of(&local);
+            if total_plus < base_total { return w_val + lr; }
+
+            set(&mut local, i, w_val - lr);
+            let total_minus = total_of(&local);
+            if total_minus < base_total { return w_val - lr; }
+            w_val
+        }).collect();
+
+        for (local_i, &v) in updates.iter().enumerate() {
+            set(model, start + local_i, v);
+        }
+        total_improvements += updates.iter().zip(original_chunk.iter())
+            .filter(|(u, o)| (**u - **o).abs() > 1e-12).count();
+        start = end;
+    }
+    total_improvements
+}
+
+/// Part 8 entry point: identical adaptive LR-decay+noise loop to
+/// run_readout_head_training_reg, but each field's weights are updated via
+/// perturb_field_v2_chunked (blocked Gauss-Seidel) instead of
+/// perturb_field_v2_parallel_reg (full-field Jacobi). `chunk_size` is
+/// exposed so the same field-size can be tested at chunk_size=field_len
+/// (should reduce to Jacobi-equivalent behavior, for a sanity check against
+/// Part 5b's already-known numbers) down to small chunks (more
+/// Gauss-Seidel-like, more re-basing, slower).
+#[pyfunction]
+fn run_readout_head_training_gs(
+    epochs: usize,
+    initial_lr: f32,
+    inputs: Vec<f32>,
+    targets: Vec<f32>,
+    masks: Vec<f32>,
+    seq_len: usize,
+    l2_lambda: f32,
+    chunk_size: usize,
+) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+    let num_molecules = targets.len() / NUM_LABELS;
+    if inputs.len() != num_molecules * seq_len * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
+            inputs.len(), num_molecules, seq_len, D_HEAD
+        )));
+    }
+    let chunk = chunk_size.max(1);
+
+    println!("==================================================");
+    println!(" AQUA NANO-TRAINER V2c -- BLOCKED GAUSS-SEIDEL READOUT HEAD ");
+    println!("==================================================");
+    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, NUM_LABELS={}, l2_lambda={}, chunk_size={}, threads={}",
+        num_molecules, seq_len, D_HEAD, NUM_LABELS, l2_lambda, chunk, rayon::current_num_threads());
+
+    let mut model = AquaNanoModelV2::new(1.0, 0.5);
+    let mut lr = initial_lr;
+    let min_lr = 0.0001;
+    let decay_factor = 0.8;
+    let start_time = Instant::now();
+
+    let mut history: Vec<(usize, f32, f32, f32)> = Vec::with_capacity(epochs);
+    let mut noise_events = 0usize;
+
+    for epoch in 1..=epochs {
+        let bce_loss = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len);
+        let l2 = calc_l2_penalty(&model);
+        let total = bce_loss + l2_lambda * l2;
+        history.push((epoch, bce_loss, total, lr));
+
+        if epoch == 1 || epoch % 10 == 0 {
+            println!("Epoch {:03} | LR: {:.6} | BCE: {:.6} | L2pen: {:.6} | Total: {:.6}",
+                epoch, lr, bce_loss, l2_lambda * l2, total);
+        }
+
+        let ob_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutB, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
+        let ow_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutW, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
+        let q_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::Q, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
+        let k_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::K, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
+        let v_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
 
         let improvements = ob_imp + ow_imp + q_imp + k_imp + v_imp;
         if improvements == 0 {
