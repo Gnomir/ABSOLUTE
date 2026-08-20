@@ -451,6 +451,36 @@ git/CLAUDE.md історія змін як доказ §6, Prometheus/Alertmanag
   1/9 `requires_manufacturer_input`; виправлений текст `legalStatus.note`
   підтверджено реальним `certify`-викликом. Коміт `c10b1f7`.
 
+### K-18 — Етап 3: `generate_declaration_of_conformity_template()` ✅ ЗРОБЛЕНО, задеплоєно, live-verified
+Завершення технічного рівня дорожньої карти AI Act Evidence Compliance
+(Етапи 1-3, `docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md`).
+Той самий принцип, що й K-17: перед кодом — звірка реального тексту
+Annex V (EU declaration of conformity) з регламентом, не з пам'яті.
+Підтверджено: 8 пронумерованих пунктів (ідентифікація системи, дані
+провайдера, заява відповідальності, підтвердження відповідності,
+GDPR-застосовність, посилання на стандарти, деталі оцінки відповідності,
+блок підпису).
+**Реалізація:** `generate_declaration_of_conformity_template()` заповнює
+реальні пункти (system_id, ідентичність провайдера, реальний статус
+відповідності з живого assessment, реальні стандарти з живого
+сертифіката) і чесно лишає `null` з тегом `requires_manufacturer_input`
+там, де рішення юридично належить виробнику (заява відповідальності,
+GDPR, підпис) — жодного вигаданого значення для полів, які платформа
+фізично не може знати. Підключено опційним полем
+`include_declaration_template` на вже існуючий `POST /compliance/
+article9/certify` (той самий перевірений патерн, що й K-16's
+`include_evidence_package`, без нового кешу сертифікатів).
+2 нових тести, 53/53 `test_compliance.py`.
+- Живо curl на редеплойнутому контейнері (реальний assess → certify):
+  усі 8 пунктів Annex V коректно присутні — 5 реальних значень
+  (включно з `"Compliant with 13/13 Article 9 checks passed"`), 3 чесно
+  `null` з `requires_manufacturer_input`. Коміт `c5772fb`.
+**Підсумок дорожньої карти:** Етапи 1-3 (технічний рівень) повністю
+завершені за одну сесію (20.08.2026) — `build_evidence_package()` (K-16),
+`analyze_annex_iv_gap()` (K-17), `generate_declaration_of_conformity_
+template()` (K-18). Етапи 4-5 (публікація схеми, контакт з реальними
+Notified Bodies) — свідомо заблоковані без окремого дозволу партнера.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
