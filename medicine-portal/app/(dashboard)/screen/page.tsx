@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Layers, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -285,6 +285,75 @@ interface CascadeResponse {
     items: Record<string, { value: unknown; source: string }>;
   } | null;
 }
+
+// POST /universal-cascade/screen (api/routes/universal_cascade.py) --
+// generalized cascade_screen across 5 domain templates + 5 modes. Shares
+// _cascade_pipeline with cascade_screen, so stage_results/top_candidates/
+// evidence artifacts are the identical shapes as CascadeResponse above.
+interface UniversalCascadeRound {
+  round: number;
+  min_score_delta: number;
+  top_k_factor: number;
+  n_survivors: number;
+  survival_pct: number;
+  top_candidates: CascadeCandidate[];
+  stage_results: CascadeStageResult[];
+  processing_ms: number;
+}
+
+interface UniversalCascadeJob {
+  job_id: string;
+  mode: string;
+  template: string;
+  template_name: string;
+  target: string;
+  total_input: number;
+  precognition_sample: number;
+  amplitude: number;
+  engine_used: string;
+  stage_results?: CascadeStageResult[];
+  top_candidates?: CascadeCandidate[];
+  n_survivors?: number;
+  cascade_efficiency?: {
+    total_screened: number;
+    final_candidates: number;
+    final_pct_of_library: number;
+    reduction_factor: string;
+    stage_retention_chain: string;
+    target_hit_pct: number | null;
+    engine_used: string;
+  };
+  // ITERATIVE mode only
+  n_rounds?: number;
+  rounds?: UniversalCascadeRound[];
+  iterative_summary?: { progressive_tightening: number[] };
+  processing_ms: number;
+  integrity_hash: string;
+  reproducibility_receipt: ReproducibilityReceipt | null;
+  eu_ai_act_cert: { certificate_id: string; risk_level: string; immutable_hash: string } | null;
+  evidence_package: CascadeResponse['evidence_package'];
+  annex_iv_gap_analysis: CascadeResponse['annex_iv_gap_analysis'];
+  declaration_of_conformity_template: CascadeResponse['declaration_of_conformity_template'];
+}
+
+interface UniversalCascadeResponse {
+  status: string;
+  job: UniversalCascadeJob;
+}
+
+const UCF_TEMPLATES: Array<{ id: string; name: string; description: string }> = [
+  { id: 'pharma', name: 'Фармацевтика', description: 'Стандартний каскад для пероральних лікоподібних молекул' },
+  { id: 'antibiotic', name: 'Антибіотики', description: "Послаблений Lipinski (більші/полярні сполуки), жорсткіший ADMET" },
+  { id: 'antiviral', name: 'Противірусні', description: 'Пріоритет зв\'язування, строгий VQE-поріг' },
+  { id: 'materials', name: 'Матеріалознавство', description: '2-етапний фільтр (Lipinski+ADMET), без VQE — для не-лікарських сполук' },
+  { id: 'genomics', name: 'Геноміка', description: 'Нуклеозидні/нуклеотидні аналоги' },
+];
+
+const UCF_MODES: Array<{ id: string; label: string }> = [
+  { id: 'STANDARD', label: 'STANDARD' },
+  { id: 'ITERATIVE', label: 'ITERATIVE (3 раунди)' },
+  { id: 'CALIBRATE', label: 'CALIBRATE' },
+];
 
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
@@ -1306,6 +1375,239 @@ function CascadeTab() {
   );
 }
 
+// ─── Tab: Universal cascade (5 domain templates × 5 modes) ─────────────────
+
+function UniversalCascadeTab() {
+  const [template, setTemplate] = useState('pharma');
+  const [mode, setMode] = useState('STANDARD');
+  const [target, setTarget] = useState('');
+  const [nCompounds, setNCompounds] = useState('10000');
+  const [topKFinal, setTopKFinal] = useState('20');
+  const [certify, setCertify] = useState(false);
+  const [complianceArtifacts, setComplianceArtifacts] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<UniversalCascadeJob | null>(null);
+
+  async function run() {
+    const n = Number(nCompounds);
+    if (!Number.isFinite(n) || n < 100 || n > 1_000_000) {
+      setError('Розмір бібліотеки має бути від 100 до 1 000 000'); return;
+    }
+    const topK = Number(topKFinal);
+    if (!Number.isFinite(topK) || topK < 1 || topK > 500) {
+      setError('Кількість фінальних кандидатів — від 1 до 500'); return;
+    }
+
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post<UniversalCascadeResponse>('/universal-cascade/screen', {
+        template,
+        mode,
+        n_compounds: n,
+        target: target.trim() || 'Без мішені',
+        top_k_final: topK,
+        certify,
+        include_evidence_package: complianceArtifacts,
+        include_ai_components: complianceArtifacts,
+        include_gap_analysis: complianceArtifacts,
+        include_declaration_template: complianceArtifacts,
+      });
+      setResult(r.data.job);
+    } catch (err: unknown) {
+      setError(apiErrMsg(err, 'Не вдалося виконати універсальний каскад'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          Той самий каскадний рушій (`_cascade_pipeline`), параметризований під 5 доменних шаблонів і 5 режимів роботи — від одного проходу (STANDARD) до 3 раундів прогресивного звуження (ITERATIVE) чи негативного контролю на відкинутих сполуках (CALIBRATE).
+        </p>
+
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>ШАБЛОН ДОМЕНУ</div>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          {UCF_TEMPLATES.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setTemplate(t.id)}
+              title={t.description}
+              style={{
+                padding: '0.4rem 0.75rem', cursor: 'pointer',
+                background: template === t.id ? 'var(--cyan)' : 'transparent',
+                color: template === t.id ? 'var(--bg-void)' : 'var(--text-secondary)',
+                border: `1px solid ${template === t.id ? 'var(--cyan)' : 'var(--border)'}`,
+                fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+              }}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>РЕЖИМ</div>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+          {UCF_MODES.map(m => (
+            <button
+              key={m.id}
+              onClick={() => setMode(m.id)}
+              style={{
+                padding: '0.4rem 0.75rem', cursor: 'pointer',
+                background: mode === m.id ? 'var(--mint)' : 'transparent',
+                color: mode === m.id ? 'var(--bg-void)' : 'var(--text-secondary)',
+                border: `1px solid ${mode === m.id ? 'var(--mint)' : 'var(--border)'}`,
+                fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>МІШЕНЬ (НАЗВА, ДОВІЛЬНА)</div>
+            <input value={target} onChange={e => setTarget(e.target.value)} placeholder="напр. EGFR" style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>РОЗМІР БІБЛІОТЕКИ</div>
+            <input type="number" min={100} max={1_000_000} value={nCompounds} onChange={e => setNCompounds(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>ФІНАЛЬНИХ КАНДИДАТІВ</div>
+            <input type="number" min={1} max={500} value={topKFinal} onChange={e => setTopKFinal(e.target.value)} style={inputStyle} />
+          </div>
+        </div>
+
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} />
+          Додати сертифікат EU AI Act Article 9
+        </label>
+        <label
+          title={certify
+            ? "Артефакти доказовості відповідності (НЕ офіційний сертифікат): AI-компоненти з реальними метриками, покриття Annex IV, шаблон Декларації Annex V"
+            : "Потребує увімкненого сертифіката EU AI Act Article 9"}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.9rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: certify ? 'var(--text-secondary)' : 'var(--text-dim)', cursor: certify ? 'pointer' : 'not-allowed' }}
+        >
+          <input type="checkbox" checked={complianceArtifacts} disabled={!certify} onChange={e => setComplianceArtifacts(e.target.checked)} />
+          Пакет доказовості (Annex IV/V)
+        </label>
+
+        <button onClick={run} disabled={loading} style={primaryBtnStyle(loading)}>
+          {loading ? <Loader2 size={14} /> : <FlaskConical size={14} />} ЗАПУСТИТИ УНІВЕРСАЛЬНИЙ КАСКАД
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            {[
+              { label: 'ID ДЖОБИ', value: result.job_id },
+              { label: 'ШАБЛОН', value: result.template_name },
+              { label: 'РЕЖИМ', value: result.mode },
+              { label: 'ЗРАЗОК (√N)', value: result.precognition_sample.toLocaleString() },
+              { label: 'ЧАС', value: `${result.processing_ms.toFixed(1)} мс` },
+            ].map(f => (
+              <div key={f.label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{f.label}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.value}</div>
+              </div>
+            ))}
+          </div>
+
+          {result.cascade_efficiency && (
+            <div style={panelStyle}>
+              <div className="section-label" style={{ marginBottom: '0.6rem' }}>ЕФЕКТИВНІСТЬ КАСКАДУ</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                {result.cascade_efficiency.total_screened.toLocaleString()} → {result.cascade_efficiency.final_candidates.toLocaleString()}{' '}
+                ({result.cascade_efficiency.reduction_factor}, {result.cascade_efficiency.stage_retention_chain})
+              </div>
+            </div>
+          )}
+
+          {result.top_candidates && result.top_candidates.length > 0 && (
+            <div style={panelStyle}>
+              <div className="section-label" style={{ marginBottom: '0.6rem' }}>ФІНАЛЬНІ КАНДИДАТИ (ТОП {result.top_candidates.length})</div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                      {['#', 'ID', 'БАЛ КАСКАДУ', 'MW', 'LOGP', 'PIC50', 'POTENCY', 'QED', 'HERG'].map(h => (
+                        <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.top_candidates.map(c => (
+                      <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{c.rank}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{c.compound_id}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{c.cascade_score}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.mw ?? '—'}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.logp ?? '—'}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.pic50.toFixed(2)}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)', fontSize: '0.56rem' }}>{c.potency_class.replace('_', ' ')}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.qed_score.toFixed(2)}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: c.herg_risk === 'HIGH' ? 'var(--red)' : c.herg_risk === 'MEDIUM' ? 'var(--amber)' : 'var(--mint)' }}>{c.herg_risk}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {result.rounds && (
+            <div style={panelStyle}>
+              <div className="section-label" style={{ marginBottom: '0.6rem' }}>ITERATIVE — {result.n_rounds} РАУНДИ</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {result.rounds.map(r => (
+                  <div key={r.round} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--cyan)', minWidth: '80px' }}>
+                      Раунд {r.round}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                      {r.n_survivors} виживших ({r.survival_pct}%)
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                      Δmin_score={r.min_score_delta} · ×top_k={r.top_k_factor} · {r.processing_ms} мс
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {result.eu_ai_act_cert && (
+            <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
+                <Award size={14} style={{ color: 'var(--mint)' }} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)' }}>EU AI ACT — {result.eu_ai_act_cert.certificate_id}</span>
+              </div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                Ризик: {result.eu_ai_act_cert.risk_level}
+              </div>
+            </div>
+          )}
+
+          <ComplianceEvidencePanel
+            evidencePackage={result.evidence_package}
+            gapAnalysis={result.annex_iv_gap_analysis}
+            declarationTemplate={result.declaration_of_conformity_template}
+          />
+
+          <ReceiptBadge receipt={result.reproducibility_receipt} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PhysChemTab() {
   const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
   const [phTarget, setPhTarget] = useState('7.4');
@@ -1587,7 +1889,7 @@ function SdfTab() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade';
+type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade' | 'ucf';
 
 export default function ScreenPage() {
   const [tab, setTab] = useState<TabId>('screen');
@@ -1611,6 +1913,7 @@ export default function ScreenPage() {
           { id: 'physchem' as const, label: 'ФІЗИКО-ХІМІЯ', icon: Droplets },
           { id: 'sdf' as const, label: 'SDF-ФАЙЛ', icon: Upload },
           { id: 'cascade' as const, label: 'КАСКАД', icon: FlaskConical },
+          { id: 'ucf' as const, label: 'УНІВЕРСАЛЬНИЙ КАСКАД', icon: Layers },
         ].map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)} style={{
             padding: '0.55rem 1rem', background: 'transparent',
@@ -1629,6 +1932,7 @@ export default function ScreenPage() {
       {tab === 'physchem' && <PhysChemTab />}
       {tab === 'sdf' && <SdfTab />}
       {tab === 'cascade' && <CascadeTab />}
+      {tab === 'ucf' && <UniversalCascadeTab />}
     </div>
   );
 }
