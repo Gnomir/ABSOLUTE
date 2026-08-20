@@ -229,6 +229,19 @@ interface CascadeCandidate {
   hba: number | null;
   rot_bonds: number | null;
   tpsa: number | null;
+  // 2026-08-20: same medicinal-chemistry fields /pharma/screen has always
+  // returned, wired into the cascade pipeline too. No sa_score here --
+  // this endpoint is always synthetic_demonstration (no SMILES, ever).
+  binding_affinity_kcal_mol: number;
+  ic50_nm: number;
+  pic50: number;
+  potency_class: 'ULTRA_POTENT' | 'VERY_POTENT' | 'POTENT' | 'MODERATE' | 'WEAK' | 'INACTIVE';
+  qed_score: number;
+  herg_risk: 'LOW' | 'MEDIUM' | 'HIGH';
+  cyp3a4_risk: 'LOW' | 'MEDIUM' | 'HIGH';
+  size_class: string;
+  oral_bioavailability_class: string;
+  pains_alert: { type: string; count: number; details: string[] };
 }
 
 interface CascadeResponse {
@@ -1206,7 +1219,7 @@ function CascadeTab() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                    {['#', 'ID', 'БАЛ КАСКАДУ', 'MW', 'LOGP', 'HBD', 'HBA'].map(h => (
+                    {['#', 'ID', 'БАЛ КАСКАДУ', 'MW', 'LOGP', 'HBD', 'HBA', 'PIC50', 'POTENCY', 'QED', 'HERG'].map(h => (
                       <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
                     ))}
                   </tr>
@@ -1215,12 +1228,21 @@ function CascadeTab() {
                   {result.top_candidates.map(c => (
                     <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{c.rank}</td>
-                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{c.compound_id}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>
+                        {c.compound_id}
+                        {c.pains_alert?.type !== 'NONE' && (
+                          <span title={`PAINS alert: ${c.pains_alert.details.join(', ')} (property-based approximation — confirm with SMARTS/RDKit)`} style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>
+                        )}
+                      </td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{c.cascade_score}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.mw ?? '—'}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.logp ?? '—'}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.hbd ?? '—'}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.hba ?? '—'}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }} title={`IC50 = ${c.ic50_nm.toFixed(1)} nM`}>{c.pic50.toFixed(2)}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)', fontSize: '0.56rem' }}>{c.potency_class.replace('_', ' ')}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{c.qed_score.toFixed(2)}</td>
+                      <td style={{ padding: '0.4rem 0.5rem', color: c.herg_risk === 'HIGH' ? 'var(--red)' : c.herg_risk === 'MEDIUM' ? 'var(--amber)' : 'var(--mint)' }}>{c.herg_risk}</td>
                     </tr>
                   ))}
                 </tbody>
