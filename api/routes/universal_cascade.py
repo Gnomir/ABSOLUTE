@@ -50,7 +50,13 @@ from api.routes.pharma_cascade import (
     StageConfig,
 )
 from api.routes.pharma_discovery import _generate_compound_library, _precognition_sample
-from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.utils.eu_ai_act import (
+    analyze_annex_iv_gap,
+    assess_article9,
+    build_evidence_package,
+    generate_declaration_of_conformity_template,
+    issue_certificate,
+)
 
 router = APIRouter()
 
@@ -285,6 +291,18 @@ class UCFRequest(BaseModel):
                             "discovery/screen and /pharma/cascade-screen offer. "
                             "Never fails the request: any failure surfaces as a "
                             "disclosed reason in blockchain_anchor instead.")
+    include_evidence_package: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "structured compliance-evidence document.")
+    include_ai_components: bool = Field(
+        False, description="With include_evidence_package=True, also attach real "
+                            "held-out ADMET model metrics.")
+    include_gap_analysis: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "real Annex IV coverage inventory.")
+    include_declaration_template: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "fill-in-the-real-parts Annex V declaration template.")
 
     @field_validator("template")
     @classmethod
@@ -437,6 +455,9 @@ async def universal_screen(body: UCFRequest):
 
     # ── EU AI Act cert (optional) ─────────────────────────────────────────────
     cert = None
+    evidence_package = None
+    gap_analysis = None
+    declaration_template = None
     if body.certify:
         assessment = assess_article9(system_id=job_id, domain="pharma")
         if assessment.compliant:
@@ -447,7 +468,29 @@ async def universal_screen(body: UCFRequest):
                 "risk_level": cert_obj.risk_level,
                 "immutable_hash": cert_obj.immutable_hash,
             }
+            if body.include_evidence_package:
+                from core.reproducibility_receipt import compute_receipt as _cr
+                ep_receipt = _cr(
+                    method="universal_cascade_certify",
+                    inputs={"job_id": job_id, "template": body.template, "target": body.target},
+                    output={"certificate_id": cert_obj.certificate_id,
+                            "immutable_hash": cert_obj.immutable_hash},
+                )
+                evidence_package = build_evidence_package(
+                    certificate=cert_obj, assessment=assessment,
+                    reproducibility_receipt=ep_receipt,
+                    include_ai_components=body.include_ai_components,
+                )
+            if body.include_gap_analysis:
+                gap_analysis = analyze_annex_iv_gap(assessment)
+            if body.include_declaration_template:
+                declaration_template = generate_declaration_of_conformity_template(
+                    assessment=assessment, certificate=cert_obj,
+                )
     result["eu_ai_act_cert"] = cert
+    result["evidence_package"] = evidence_package
+    result["annex_iv_gap_analysis"] = gap_analysis
+    result["declaration_of_conformity_template"] = declaration_template
 
     # ── Finalize ──────────────────────────────────────────────────────────────
     total_ms = round((time.perf_counter() - t_total) * 1000, 3)

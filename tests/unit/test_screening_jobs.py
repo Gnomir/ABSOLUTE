@@ -22,7 +22,9 @@ class _Payload:
     """Duck-typed stand-in for pharma_library.ScreenLibraryRequest."""
     def __init__(self, library_id=None, qubits=256, max_mw=500.0, max_logp=5.0,
                  max_hbd=5, max_hba=10, lipinski_only=False,
-                 binding_threshold_kcal=-7.0, certify=False, anchor_on_chain=False):
+                 binding_threshold_kcal=-7.0, certify=False, anchor_on_chain=False,
+                 include_evidence_package=False, include_ai_components=False,
+                 include_gap_analysis=False, include_declaration_template=False):
         self.library_id = library_id
         self.qubits = qubits
         self.max_mw = max_mw
@@ -33,6 +35,10 @@ class _Payload:
         self.binding_threshold_kcal = binding_threshold_kcal
         self.certify = certify
         self.anchor_on_chain = anchor_on_chain
+        self.include_evidence_package = include_evidence_package
+        self.include_ai_components = include_ai_components
+        self.include_gap_analysis = include_gap_analysis
+        self.include_declaration_template = include_declaration_template
 
     def model_dump(self):
         return dict(self.__dict__)
@@ -165,6 +171,33 @@ class TestExecuteLibraryScreen:
         assert result["certificate"] is not None
         assert "certificate_id" in result["certificate"]
         assert "immutable_hash" in result["certificate"]
+        assert result["evidence_package"] is None
+        assert result["annex_iv_gap_analysis"] is None
+        assert result["declaration_of_conformity_template"] is None
+
+    @pytest.mark.asyncio
+    async def test_certify_true_with_compliance_artifacts(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": 1, "name": "C1", "smiles": "CCO", "mw": 250.0,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True}]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen(
+                    "user@example.com", _Payload(
+                        certify=True, include_evidence_package=True,
+                        include_ai_components=True, include_gap_analysis=True,
+                        include_declaration_template=True,
+                    ))
+
+        assert result["evidence_package"]["legalStatus"]["isOfficialCertificate"] is False
+        assert (result["evidence_package"]["internalComplianceRecord"]["recordId"]
+                == result["certificate"]["certificate_id"])
+        assert len(result["annex_iv_gap_analysis"]["sections"]) == 9
+        assert "Annex V" in result["declaration_of_conformity_template"]["annexReference"]
 
     @pytest.mark.asyncio
     async def test_receipt_deterministic_for_identical_inputs(self):

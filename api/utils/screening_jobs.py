@@ -28,7 +28,13 @@ import numpy as np
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
-from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.utils.eu_ai_act import (
+    analyze_annex_iv_gap,
+    assess_article9,
+    build_evidence_package,
+    generate_declaration_of_conformity_template,
+    issue_certificate,
+)
 from core.reproducibility_receipt import compute_receipt
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
@@ -150,6 +156,9 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
             "certificate": None,
             "compound_anomalies": None,
             "blockchain_anchor": None,
+            "evidence_package": None,
+            "annex_iv_gap_analysis": None,
+            "declaration_of_conformity_template": None,
         }
 
     mw_filtered = mw_array[filtered_indices]
@@ -243,6 +252,9 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
     )
 
     cert = None
+    evidence_package = None
+    gap_analysis = None
+    declaration_template = None
     if getattr(payload, "certify", False):
         assessment = assess_article9(system_id=screen_id, domain="pharma")
         if assessment.compliant:
@@ -255,6 +267,24 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
                 "overall_score": cert_obj.overall_score,
                 "immutable_hash": cert_obj.immutable_hash,
             }
+            if getattr(payload, "include_evidence_package", False):
+                ep_receipt = compute_receipt(
+                    method="pharma_library_screen_certify",
+                    inputs={"screen_id": screen_id, "library_id": payload.library_id},
+                    output={"certificate_id": cert_obj.certificate_id,
+                            "immutable_hash": cert_obj.immutable_hash},
+                )
+                evidence_package = build_evidence_package(
+                    certificate=cert_obj, assessment=assessment,
+                    reproducibility_receipt=ep_receipt,
+                    include_ai_components=getattr(payload, "include_ai_components", False),
+                )
+            if getattr(payload, "include_gap_analysis", False):
+                gap_analysis = analyze_annex_iv_gap(assessment)
+            if getattr(payload, "include_declaration_template", False):
+                declaration_template = generate_declaration_of_conformity_template(
+                    assessment=assessment, certificate=cert_obj,
+                )
 
     # 2026-08-20 (same pass): POST /pharma/discovery/screen offers
     # anchor_on_chain; this sibling endpoint already computes an identical
@@ -281,6 +311,9 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
         "certificate": cert,
         "compound_anomalies": compound_anomalies,
         "blockchain_anchor": blockchain_anchor,
+        "evidence_package": evidence_package,
+        "annex_iv_gap_analysis": gap_analysis,
+        "declaration_of_conformity_template": declaration_template,
     }
 
 

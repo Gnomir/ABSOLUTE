@@ -395,6 +395,25 @@ class TestScreenEndpoint:
         job_id = resp.json()["job"]["job_id"]
         assert job_id in _job_store
 
+    def test_compliance_artifacts_off_by_default(self):
+        resp = _client.post("/universal-cascade/screen", json={"mode": "STANDARD", "certify": True})
+        job = resp.json()["job"]
+        assert job["eu_ai_act_cert"] is not None
+        assert job["evidence_package"] is None
+        assert job["annex_iv_gap_analysis"] is None
+        assert job["declaration_of_conformity_template"] is None
+
+    def test_compliance_artifacts_included_when_requested(self):
+        resp = _client.post("/universal-cascade/screen", json={
+            "mode": "STANDARD", "certify": True,
+            "include_evidence_package": True, "include_ai_components": True,
+            "include_gap_analysis": True, "include_declaration_template": True,
+        })
+        job = resp.json()["job"]
+        assert job["evidence_package"]["legalStatus"]["isOfficialCertificate"] is False
+        assert len(job["annex_iv_gap_analysis"]["sections"]) == 9
+        assert "Annex V" in job["declaration_of_conformity_template"]["annexReference"]
+
 
 # ── TestTemplatesEndpoint (3) ─────────────────────────────────────────────────
 

@@ -321,6 +321,18 @@ class ScreenLibraryRequest(BaseModel):
                             "discovery/screen offers. Never fails the request: any "
                             "failure surfaces as a disclosed reason in "
                             "blockchain_anchor instead.")
+    include_evidence_package: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "structured compliance-evidence document.")
+    include_ai_components: bool = Field(
+        False, description="With include_evidence_package=True, also attach real "
+                            "held-out ADMET model metrics.")
+    include_gap_analysis: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "real Annex IV coverage inventory.")
+    include_declaration_template: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "fill-in-the-real-parts Annex V declaration template.")
 
 
 @router.post("/pharma/library/screen")

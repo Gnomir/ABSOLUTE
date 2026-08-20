@@ -572,6 +572,25 @@ class TestCascadeEndpoint:
         assert "%" in chain
         assert "→" in chain
 
+    def test_compliance_artifacts_off_by_default(self):
+        r = _client.post("/pharma/cascade-screen", json=self._base_request(certify=True))
+        assert r.json()["eu_ai_act_cert"] is not None
+        assert r.json()["evidence_package"] is None
+        assert r.json()["annex_iv_gap_analysis"] is None
+        assert r.json()["declaration_of_conformity_template"] is None
+
+    def test_compliance_artifacts_included_when_requested(self):
+        r = _client.post("/pharma/cascade-screen", json=self._base_request(
+            certify=True, include_evidence_package=True, include_ai_components=True,
+            include_gap_analysis=True, include_declaration_template=True,
+        ))
+        body = r.json()
+        assert body["evidence_package"]["legalStatus"]["isOfficialCertificate"] is False
+        assert (body["evidence_package"]["internalComplianceRecord"]["recordId"]
+                == body["eu_ai_act_cert"]["certificate_id"])
+        assert len(body["annex_iv_gap_analysis"]["sections"]) == 9
+        assert "Annex V" in body["declaration_of_conformity_template"]["annexReference"]
+
     def test_smooth_landscape_default_off(self):
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
         assert r.json()["landscape_analysis"] is None

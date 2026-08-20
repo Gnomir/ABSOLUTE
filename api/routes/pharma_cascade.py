@@ -54,7 +54,13 @@ from api.routes.pharma_discovery import (
     _try_anchor_receipt,
 )
 from core.topological_sector_pruning import sector_similarity_score
-from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.utils.eu_ai_act import (
+    analyze_annex_iv_gap,
+    assess_article9,
+    build_evidence_package,
+    generate_declaration_of_conformity_template,
+    issue_certificate,
+)
 from api.routes.pharma import (
     _persist_pharma_history,
     _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
@@ -149,6 +155,19 @@ class CascadeScreenRequest(BaseModel):
                             "by POST /pharma/discovery/screen. Never fails the "
                             "request: any failure surfaces as a disclosed reason in "
                             "blockchain_anchor instead.")
+    include_evidence_package: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "structured compliance-evidence document -- same as "
+                            "POST /pharma/discovery/screen's include_evidence_package.")
+    include_ai_components: bool = Field(
+        False, description="With include_evidence_package=True, also attach real "
+                            "held-out ADMET model metrics.")
+    include_gap_analysis: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "real Annex IV coverage inventory.")
+    include_declaration_template: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "fill-in-the-real-parts Annex V declaration template.")
 
 
 class CascadeScreenResponse(BaseModel):
@@ -173,6 +192,9 @@ class CascadeScreenResponse(BaseModel):
     reproducibility_receipt: Optional[dict] = None
     landscape_analysis: Optional[dict] = None  # set only when smooth_landscape=True
     blockchain_anchor: Optional[dict] = None  # set only when anchor_on_chain=True
+    evidence_package: Optional[dict] = None  # set only when include_evidence_package=True
+    annex_iv_gap_analysis: Optional[dict] = None  # set only when include_gap_analysis=True
+    declaration_of_conformity_template: Optional[dict] = None  # set only when include_declaration_template=True
 
 
 class CascadeRetrieveResponse(BaseModel):
@@ -639,6 +661,9 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
 
     # ── EU AI Act certification (optional) ────────────────────────────────────
     cert = None
+    evidence_package = None
+    gap_analysis = None
+    declaration_template = None
     if body.certify:
         assessment = assess_article9(system_id=cascade_id, domain="pharma")
         if assessment.compliant:
@@ -651,6 +676,25 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
                 "overall_score": cert_obj.overall_score,
                 "immutable_hash": cert_obj.immutable_hash,
             }
+            if body.include_evidence_package:
+                from core.reproducibility_receipt import compute_receipt as _cr
+                ep_receipt = _cr(
+                    method="pharma_cascade_screen_certify",
+                    inputs={"cascade_id": cascade_id, "target": body.target},
+                    output={"certificate_id": cert_obj.certificate_id,
+                            "immutable_hash": cert_obj.immutable_hash},
+                )
+                evidence_package = build_evidence_package(
+                    certificate=cert_obj, assessment=assessment,
+                    reproducibility_receipt=ep_receipt,
+                    include_ai_components=body.include_ai_components,
+                )
+            if body.include_gap_analysis:
+                gap_analysis = analyze_annex_iv_gap(assessment)
+            if body.include_declaration_template:
+                declaration_template = generate_declaration_of_conformity_template(
+                    assessment=assessment, certificate=cert_obj,
+                )
 
     # ── Reproducibility receipt ──────────────────────────────────────────────
     # 2026-08-17 (found live-auditing this endpoint): the old "integrity_hash"
@@ -726,6 +770,9 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
         "data_source_note": _SYNTHETIC_DATA_SOURCE_NOTE,
         "landscape_analysis": landscape_analysis,
         "blockchain_anchor": blockchain_anchor,
+        "evidence_package": evidence_package,
+        "annex_iv_gap_analysis": gap_analysis,
+        "declaration_of_conformity_template": declaration_template,
     }
 
     _fifo_set(_cascade_results, _CASCADE_RESULTS_MAX, cascade_id, {
