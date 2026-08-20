@@ -334,7 +334,7 @@ cascade_screen). 86/86 у 2 пов'язаних файлах.
 
 ---
 
-### K-15 — Blockchain-анкоринг був лише в одному пайплайні з чотирьох 🔵 код готовий, тести зелені, деплой у процесі
+### K-15 — Blockchain-анкоринг був лише в одному пайплайні з чотирьох ✅ ЗРОБЛЕНО, задеплоєно, live-verified (3 реальні транзакції)
 Той самий "чек всіх cross-cutting можливостей" (K-14) виявив: `anchor_on_chain`
 існував лише в `pharma_discovery_screen` (K-03/K-04/K-05 цієї сесії) — хоча
 `cascade_screen`, `universal_cascade`, і тепер (K-13) `execute_library_screen`
@@ -353,9 +353,66 @@ import щоб уникнути потенційного circular import).
 9 нових тестів (3 файли × [default не анкорує, anchor_on_chain=true
 реально викликає registry, збій чесно розкривається а не валить запит]).
 284/284 у 5 пов'язаних файлах.
-- **TODO:** дочекатись `docker compose build api` (b1k6jdo7p), deploy,
-  живо curl на всі 3 нові точки з `anchor_on_chain=true` — підтвердити
-  реальні транзакції на Polygon Amoy (не мок).
+- Живо curl на всі 3 нові точки з `anchor_on_chain=true` — 3 реальні
+  транзакції на Polygon Amoy (не мок): `cascade_screen`
+  (`0xdc78e35e...`), `universal_cascade` (`0x7576d968...`),
+  `library-screen` (`0x7f45d601...`). Одна незалежно підтверджена через
+  `amoy.polygonscan.com` — status success, час 2026-08-20 18:00:07 UTC.
+  Коміт `178b87d`.
+
+---
+
+### K-16 — Термінологічне перевищення: `certify()` описувався як "офіційний сертифікат" ✅ ЗРОБЛЕНО, задеплоєно, live-verified
+Партнер точно вказав на юридичну неточність у щойно опублікованому науковому
+рефераті (`docs/papers/PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md`) і в
+самому API: `certify()`/`issue_certificate()` описувались мовою "видає
+сертифікат EU AI Act Article 9" — насправді право видавати офіційний
+сертифікат за маршрутом Module B/D належить виключно Notified Body,
+десигнованому національним компетентним органом (стаття 43, Annex VII).
+Платформа — SaaS-продукт, не Notified Body. Партнер також запропонував
+повний `ai_act_evidence_schema v0.1` (JSON-LD) — власний приклад payload
+містив вигадані компоненти (`GFlowNet`+Equivariant Diffusion, ChemBERTa-2-
+77M, AWS p4d.24xlarge/8×A100, Strateos wet-lab) — жодного з них немає в
+реальному коді; повторення цього на рівні "офіційного прикладу схеми"
+відтворило б точно ту саму помилку, яку партнер щойно виправив.
+**Фікс (підтверджено партнером через AskUserQuestion — grounded, code-only,
+без репозиторію/PyPI/контакту з реальними Notified Bodies):**
+- `api/utils/eu_ai_act.py::build_evidence_package()` — новий опційний
+  вихідний формат, що пакує вже видані `certificate`+`assessment` у
+  структурований `EvidencePackage` з явним полем
+  `legalStatus.isOfficialCertificate: False` і дослівним юридичним
+  уточненням прямо в самому артефакті (не лише в документації).
+  `aiComponents` читає РЕАЛЬНІ held-out метрики RandomForest BBB/P-gp/hERG/
+  DILI напряму з `core/ml_models/{cns_penetration,dili_herg}_metadata.json`
+  (файли, які пишуть реальні тренувальні скрипти) — повертає `[]`, а не
+  вигадані записи, якщо файл метаданих відсутній у конкретному деплойменті.
+- `api/routes/compliance.py`'s `POST /compliance/article9/certify` —
+  нові опційні поля запиту `include_evidence_package`/
+  `include_ai_components`, нове поле відповіді `evidence_package`
+  (`None` за замовчуванням — існуюча поведінка не змінена).
+- Термінологію також виправлено в самому рефераті (§5.4/§6.3/§7.3/вступ/
+  §5.1: "сертифікат" → "артефакт доказовості відповідності" + окремий
+  юридичний абзац).
+- `docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md` — нова
+  дорожня карта: Етап 0 (термінологія, готово) → Етап 1 (цей фікс,
+  готово) → Етап 2 (`gap_analyzer`, технічний) → Етап 3
+  (`self_assessment_autopilot`, технічний) → Етап 4/5 (публікація
+  схеми/контакт з реальними Notified Bodies — явно позначені як бізнес/
+  юридичний рівень, що вимагає окремого дозволу партнера, не
+  автоматичне продовження).
+3 нових тести (`legalStatus` присутній і коректний, реальні AI-компоненти
+з правильним джерелом метаданих, `evidence_package=None` за замовчуванням).
+48/48 `test_compliance.py` проходять.
+- Живо curl (реальний JWT + `X-License-Key: UNLIMITED-TEST-KEY-DEV`):
+  `POST /compliance/article9/assess` (pharma, qubits=512) →
+  `POST /compliance/article9/certify?include_evidence_package=true&
+  include_ai_components=true` — реальна відповідь містить
+  `legalStatus.isOfficialCertificate: false`, `internalComplianceRecord.
+  recordId` = справжній `certificate_id`, реальний `reproducibility.
+  receipt_hash`, і рівно 4 `aiComponents` із метриками, що ТОЧНО
+  збігаються з уже опублікованим рефератом: BBB 89.17%/ROC-AUC 0.9593,
+  P-gp 73.83%/0.8111, hERG 79.16%/0.8786, DILI 67.73%/0.6841 — прочитано
+  з реальних чекпойнт-метаданих, не хардкод. Коміт `5e948a0`.
 
 ---
 
