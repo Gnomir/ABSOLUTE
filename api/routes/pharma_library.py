@@ -40,7 +40,7 @@ from api.routes._engine_shared import _check_domain_license_or_credit
 from api.utils.cheminformatics import render_structure_2d
 from api.utils.org_manager import resolve_account_id
 from api.utils.screening_jobs import (
-    execute_library_screen, create_job, get_job, run_screen_job,
+    execute_library_screen, create_job, get_job, list_jobs, run_screen_job,
 )
 from core.compound_similarity import find_similar_compounds
 
@@ -367,6 +367,29 @@ async def submit_screen_library_job(payload: ScreenLibraryJobRequest,
 
     return {"status": "ok", "job_id": job_id, "job_status": "queued",
             "library_size": row_count}
+
+
+@router.get("/pharma/library/screen/jobs")
+async def list_screen_library_jobs(
+    request: Request,
+    limit: int = 20,
+    offset: int = 0,
+):
+    """Screening-run history for the caller's account, newest first.
+
+    Was missing entirely: the account could submit async jobs and poll one
+    by job_id, but had no way to browse past runs — the job_id, once lost
+    client-side, was unrecoverable even though every run was already
+    durably stored in Postgres. Excludes each job's full request_params/
+    result JSON (use GET .../jobs/{job_id} for that) to keep the list
+    cheap regardless of how large an individual screen's payload was.
+    """
+    account_id = await resolve_account_id(request)
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+
+    jobs = await list_jobs(account_id, limit=limit, offset=offset)
+    return {"status": "ok", "jobs": jobs, "count": len(jobs)}
 
 
 @router.get("/pharma/library/screen/jobs/{job_id}")

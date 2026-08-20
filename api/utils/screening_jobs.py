@@ -194,6 +194,39 @@ async def get_job(job_id: str) -> Optional[dict]:
     }
 
 
+async def list_jobs(account_id: str, limit: int = 20, offset: int = 0) -> list[dict]:
+    """Job history for one account, newest first.
+
+    `screening_jobs` was created with an `idx_screening_jobs_account (account_id,
+    created_at DESC)` index specifically for this query, but no endpoint ever
+    read it back — GET /pharma/library/screen/jobs/{job_id} only supports
+    looking up a single, already-known job_id. `result`/`request_params` are
+    excluded here (full JSON blobs, fine for a single-job GET but wasteful for
+    a list) — callers wanting the full result still go through get_job().
+    """
+    async with AsyncSessionLocal() as session:
+        rows = await session.execute(text("""
+            SELECT id, status, created_at, started_at, completed_at, error
+            FROM screening_jobs
+            WHERE account_id = :account_id
+            ORDER BY created_at DESC
+            LIMIT :limit OFFSET :offset
+        """), {"account_id": account_id, "limit": limit, "offset": offset})
+        records = rows.fetchall()
+
+    return [
+        {
+            "job_id": r._mapping["id"],
+            "status": r._mapping["status"],
+            "created_at": _isoformat(r._mapping["created_at"]),
+            "started_at": _isoformat(r._mapping["started_at"]),
+            "completed_at": _isoformat(r._mapping["completed_at"]),
+            "error": r._mapping["error"],
+        }
+        for r in records
+    ]
+
+
 async def mark_running(job_id: str) -> None:
     async with AsyncSessionLocal() as session:
         await session.execute(text("""

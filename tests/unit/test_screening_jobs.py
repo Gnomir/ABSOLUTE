@@ -160,6 +160,48 @@ class TestJobCrud:
         assert job["status"] == "completed"
 
 
+    @pytest.mark.asyncio
+    async def test_list_jobs_orders_newest_first_and_excludes_payload(self):
+        from api.utils import screening_jobs
+
+        rows = [
+            {"id": "job-2", "status": "completed", "created_at": None,
+             "started_at": None, "completed_at": None, "error": None},
+            {"id": "job-1", "status": "failed", "created_at": None,
+             "started_at": None, "completed_at": None, "error": "boom"},
+        ]
+        result = MagicMock()
+        result.fetchall.return_value = [MagicMock(_mapping=r) for r in rows]
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal", return_value=session):
+            jobs = await screening_jobs.list_jobs("user@example.com", limit=20, offset=0)
+
+        assert [j["job_id"] for j in jobs] == ["job-2", "job-1"]
+        assert "request_params" not in jobs[0] and "result" not in jobs[0]
+        bound_params = session.execute.call_args[0][1]
+        assert bound_params == {"account_id": "user@example.com", "limit": 20, "offset": 0}
+
+    @pytest.mark.asyncio
+    async def test_list_jobs_empty_returns_empty_list(self):
+        from api.utils import screening_jobs
+
+        result = MagicMock()
+        result.fetchall.return_value = []
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal", return_value=session):
+            jobs = await screening_jobs.list_jobs("nobody@example.com")
+
+        assert jobs == []
+
+
 # ─── run_screen_job ──────────────────────────────────────────────────────
 
 class TestRunScreenJob:

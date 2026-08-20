@@ -641,6 +641,47 @@ class TestScreenJobEndpoints:
         assert resp.status_code == 200
         assert resp.json()["status"] == "completed"
 
+    def test_list_jobs_returns_history_for_caller(self, client):
+        history = [
+            {"job_id": "job-2", "status": "completed", "error": None,
+             "created_at": "2026-08-20T10:00:00", "started_at": "2026-08-20T10:00:01",
+             "completed_at": "2026-08-20T10:00:02"},
+            {"job_id": "job-1", "status": "failed", "error": "boom",
+             "created_at": "2026-08-19T10:00:00", "started_at": "2026-08-19T10:00:01",
+             "completed_at": "2026-08-19T10:00:02"},
+        ]
+        with patch("api.routes.pharma_library.list_jobs",
+                   AsyncMock(return_value=history)) as mock_list:
+            resp = client.get(
+                "/api/v1/pharma/library/screen/jobs",
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["count"] == 2
+        assert data["jobs"][0]["job_id"] == "job-2"
+        mock_list.assert_awaited_once_with(_DEFAULT_TEST_USER, limit=20, offset=0)
+
+    def test_list_jobs_clamps_limit_to_100(self, client):
+        with patch("api.routes.pharma_library.list_jobs",
+                   AsyncMock(return_value=[])) as mock_list:
+            resp = client.get(
+                "/api/v1/pharma/library/screen/jobs?limit=999&offset=-5",
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        mock_list.assert_awaited_once_with(_DEFAULT_TEST_USER, limit=100, offset=0)
+
+    def test_list_jobs_empty_history(self, client):
+        with patch("api.routes.pharma_library.list_jobs",
+                   AsyncMock(return_value=[])):
+            resp = client.get(
+                "/api/v1/pharma/library/screen/jobs",
+                headers={"X-License-Key": "test-key"},
+            )
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok", "jobs": [], "count": 0}
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Section 7b — Similar Compounds Endpoint (2026-08-01, core/compound_similarity.py)
