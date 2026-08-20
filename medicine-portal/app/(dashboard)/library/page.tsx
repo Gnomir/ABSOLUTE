@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Award, CheckCircle2, Columns3, Loader2, Search, Sparkles, Trash2, X,
+  Award, CheckCircle2, Clock, Columns3, FlaskConical, Loader2, Search, Sparkles, Trash2, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
+import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 
 // ─── Types (matching api/routes/pharma_library.py response shapes exactly) ───
 
@@ -77,6 +78,73 @@ const VERDICT_COLOR: Record<string, string> = {
   PROMISING: 'var(--mint)', BORDERLINE: 'var(--amber)', POOR: 'var(--red)',
 };
 
+// POST /pharma/library/screen (api/utils/screening_jobs.py::execute_
+// library_screen) -- bulk Lipinski/binding filter over the account's
+// REAL uploaded compounds. Had zero frontend presence before this
+// (grep-confirmed, K-20/K-21) despite being covered by tests since K-01.
+interface LibraryHit {
+  id: string;
+  compound_id: number;
+  smiles: string | null;
+  binding_energy_kcal_mol: number;
+  drug_likeness_score: number;
+  lipinski_compliant: boolean;
+  mw: number;
+  logp: number;
+  hbd: number;
+  hba: number;
+  rot_bonds: number;
+  ic50_nm: number;
+  pic50: number;
+  potency_class: string;
+  qed_score: number;
+  herg_risk: 'LOW' | 'MEDIUM' | 'HIGH';
+  cyp3a4_risk: 'LOW' | 'MEDIUM' | 'HIGH';
+  is_anomalous?: boolean;
+  anomaly_score?: number;
+}
+
+interface LibraryScreenResponse {
+  status: string;
+  quantum_engine: string;
+  qubits_used: number;
+  library_size: number;
+  after_lipinski_filter: number;
+  hits: LibraryHit[];
+  best_binding_energy: number;
+  hit_rate_pct: number;
+  computation_time_ms: number;
+  reproducibility_receipt: { receipt_hash: string; code_version: string } | null;
+  certificate: EuAiActCert | null;
+  compound_anomalies: { n_checked: number; n_anomalous: number; anomalous_compound_ids: number[] } | null;
+  blockchain_anchor: { anchored: true; tx_hash: string; contract_address: string } | { anchored: false; reason: string } | null;
+  evidence_package: {
+    legalStatus: { isOfficialCertificate: false; note: string };
+    aiComponents: Array<{ componentId: string; heldOutAccuracy: number | null; heldOutRocAuc: number | null }>;
+  } | null;
+  annex_iv_gap_analysis: {
+    annexReference: string;
+    sections: Array<{ section: string; title: string; status: 'covered' | 'partial' | 'requires_manufacturer_input'; evidence: string; gap: string | null }>;
+    summary: { total: number; covered: number; partial: number; requires_manufacturer_input: number };
+  } | null;
+  declaration_of_conformity_template: {
+    annexReference: string;
+    items: Record<string, { value: unknown; source: string }>;
+  } | null;
+}
+
+// GET /pharma/library/screen/jobs (K-01) -- account's run history.
+// Excludes request_params/result (list is intentionally cheap); this UI
+// only shows what's actually returned, not a fabricated hit-rate column.
+interface ScreenJobHistoryEntry {
+  job_id: string;
+  status: string;
+  created_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  error: string | null;
+}
+
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
   border: '1px solid var(--border)',
@@ -129,6 +197,67 @@ export default function LibraryPage() {
   const [compareCertify, setCompareCertify] = useState(false);
   const [compareCert, setCompareCert] = useState<EuAiActCert | null>(null);
   const MAX_COMPARE = 6;
+
+  // Library screen (POST /pharma/library/screen) — bulk filter over the
+  // account's real uploaded compounds. Separate from the search/browse
+  // list above: this runs the actual vectorized MW/LogP/binding scan, not
+  // a text/Lipinski-only client-side filter.
+  const [screenMaxMw, setScreenMaxMw] = useState('500');
+  const [screenMaxLogp, setScreenMaxLogp] = useState('5');
+  const [screenMaxHbd, setScreenMaxHbd] = useState('5');
+  const [screenMaxHba, setScreenMaxHba] = useState('10');
+  const [screenLipinskiOnly, setScreenLipinskiOnly] = useState(false);
+  const [screenBindingThreshold, setScreenBindingThreshold] = useState('-7');
+  const [screenLibraryId, setScreenLibraryId] = useState('');
+  const [screenCertify, setScreenCertify] = useState(false);
+  const [screenComplianceArtifacts, setScreenComplianceArtifacts] = useState(false);
+  const [screenLoading, setScreenLoading] = useState(false);
+  const [screenError, setScreenError] = useState<string | null>(null);
+  const [screenResult, setScreenResult] = useState<LibraryScreenResponse | null>(null);
+
+  const [jobHistory, setJobHistory] = useState<ScreenJobHistoryEntry[] | null>(null);
+  const [jobHistoryLoading, setJobHistoryLoading] = useState(false);
+
+  async function runLibraryScreen() {
+    setScreenLoading(true); setScreenError(null); setScreenResult(null);
+    try {
+      const r = await apiClient.post<LibraryScreenResponse>('/pharma/library/screen', {
+        library_id: screenLibraryId || undefined,
+        qubits: 512,
+        max_mw: Number(screenMaxMw),
+        max_logp: Number(screenMaxLogp),
+        max_hbd: Number(screenMaxHbd),
+        max_hba: Number(screenMaxHba),
+        lipinski_only: screenLipinskiOnly,
+        binding_threshold_kcal: Number(screenBindingThreshold),
+        certify: screenCertify,
+        include_evidence_package: screenComplianceArtifacts,
+        include_ai_components: screenComplianceArtifacts,
+        include_gap_analysis: screenComplianceArtifacts,
+        include_declaration_template: screenComplianceArtifacts,
+      });
+      setScreenResult(r.data);
+      loadJobHistory();
+    } catch (err: unknown) {
+      setScreenError(extractApiError(err, 'Не вдалось виконати скринінг бібліотеки'));
+    } finally {
+      setScreenLoading(false);
+    }
+  }
+
+  const loadJobHistory = useCallback(async () => {
+    setJobHistoryLoading(true);
+    try {
+      const r = await apiClient.get('/pharma/library/screen/jobs', { params: { limit: 10 } });
+      setJobHistory(r.data.jobs ?? []);
+    } catch {
+      setJobHistory(null);
+    } finally {
+      setJobHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadJobHistory(); }, [loadJobHistory]);
 
   function toggleSelected(id: number) {
     setSelected(prev => {
@@ -302,6 +431,174 @@ export default function LibraryPage() {
         <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
           Обов&apos;язкові колонки: name, smiles. Опційно: formula, mw, logp, hbd, hba, rotatable_bonds, tpsa, source, notes. До 10 000 рядків.
         </div>
+      </div>
+
+      {/* Library screen — bulk filter over real uploaded compounds */}
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.6rem' }}>СКРИНІНГ БІБЛІОТЕКИ</div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', lineHeight: 1.5, margin: '0 0 0.9rem' }}>
+          Векторизований фільтр MW/LogP/HBD/HBA + пороговий binding-скор проти реальних завантажених сполук — не текстовий пошук вище, а справжній прогін.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.6rem', marginBottom: '0.75rem' }}>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX MW</div>
+            <input type="number" value={screenMaxMw} onChange={e => setScreenMaxMw(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX LOGP</div>
+            <input type="number" value={screenMaxLogp} onChange={e => setScreenMaxLogp(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX HBD</div>
+            <input type="number" value={screenMaxHbd} onChange={e => setScreenMaxHbd(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX HBA</div>
+            <input type="number" value={screenMaxHba} onChange={e => setScreenMaxHba(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>BINDING ПОРІГ (KCAL/MOL)</div>
+            <input type="number" value={screenBindingThreshold} onChange={e => setScreenBindingThreshold(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>LIBRARY_ID (ОПЦІЙНО)</div>
+            <input
+              value={screenLibraryId}
+              onChange={e => setScreenLibraryId(e.target.value)}
+              placeholder="усі бібліотеки"
+              list="library-id-options"
+              style={inputStyle}
+            />
+            <datalist id="library-id-options">
+              {stats?.libraries.map(l => <option key={l.library_id} value={l.library_id} />)}
+            </datalist>
+          </div>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={screenLipinskiOnly} onChange={e => setScreenLipinskiOnly(e.target.checked)} />
+          ЛИШЕ LIPINSKI-СУМІСНІ
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={screenCertify} onChange={e => setScreenCertify(e.target.checked)} />
+          EU AI ACT СЕРТИФІКАТ
+        </label>
+        <label
+          title={screenCertify
+            ? "Артефакти доказовості відповідності (НЕ офіційний сертифікат): AI-компоненти з реальними метриками, покриття Annex IV, шаблон Декларації Annex V"
+            : "Потребує увімкненого сертифіката EU AI Act Article 9"}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.9rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: screenCertify ? 'var(--text-secondary)' : 'var(--text-dim)', cursor: screenCertify ? 'pointer' : 'not-allowed' }}
+        >
+          <input type="checkbox" checked={screenComplianceArtifacts} disabled={!screenCertify} onChange={e => setScreenComplianceArtifacts(e.target.checked)} />
+          ПАКЕТ ДОКАЗОВОСТІ (ANNEX IV/V)
+        </label>
+        <button
+          onClick={runLibraryScreen}
+          disabled={screenLoading}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem',
+            background: 'var(--mint)', border: 'none', color: 'var(--bg-void)',
+            fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
+            cursor: 'pointer', opacity: screenLoading ? 0.5 : 1,
+          }}
+        >
+          {screenLoading ? <Loader2 size={13} /> : <FlaskConical size={13} />} ЗАПУСТИТИ СКРИНІНГ
+        </button>
+        {screenError && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{screenError}</div>}
+
+        {screenResult && (
+          <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.6rem' }}>
+              {[
+                { label: 'ПРОСКАНОВАНО', value: screenResult.library_size.toLocaleString() },
+                { label: 'ПРОЙШЛИ LIPINSKI', value: screenResult.after_lipinski_filter.toLocaleString() },
+                { label: 'ХІТІВ', value: screenResult.hits.length.toLocaleString() },
+                { label: 'HIT RATE', value: `${screenResult.hit_rate_pct}%` },
+                { label: 'НАЙКРАЩИЙ BINDING', value: `${screenResult.best_binding_energy} kcal/mol` },
+                { label: 'ЧАС', value: `${screenResult.computation_time_ms.toFixed(1)} мс` },
+              ].map(f => (
+                <div key={f.label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                  <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{f.label}</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.value}</div>
+                </div>
+              ))}
+            </div>
+
+            {screenResult.hits.length > 0 && (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                      {['НАЗВА', 'BINDING', 'MW', 'LOGP', 'PIC50', 'POTENCY', 'QED', 'HERG'].map(h => (
+                        <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {screenResult.hits.slice(0, 50).map(h => (
+                      <tr key={h.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>
+                          {h.id}
+                          {h.is_anomalous && <span title="Isolation Forest: статистичний викид у цій бібліотеці" style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>}
+                        </td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{h.binding_energy_kcal_mol}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{h.mw}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{h.logp}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{h.pic50.toFixed(2)}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)', fontSize: '0.56rem' }}>{h.potency_class.replace('_', ' ')}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{h.qed_score.toFixed(2)}</td>
+                        <td style={{ padding: '0.4rem 0.5rem', color: h.herg_risk === 'HIGH' ? 'var(--red)' : h.herg_risk === 'MEDIUM' ? 'var(--amber)' : 'var(--mint)' }}>{h.herg_risk}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {screenResult.certificate && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                <Award size={13} style={{ color: 'var(--mint)' }} /> EU AI Act — {screenResult.certificate.certificate_id}
+              </div>
+            )}
+
+            <ComplianceEvidencePanel
+              evidencePackage={screenResult.evidence_package}
+              gapAnalysis={screenResult.annex_iv_gap_analysis}
+              declarationTemplate={screenResult.declaration_of_conformity_template}
+            />
+
+            {screenResult.reproducibility_receipt && (
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                SHA-256: {screenResult.reproducibility_receipt.receipt_hash.slice(0, 24)}…
+              </div>
+            )}
+          </div>
+        )}
+
+        {jobHistory && jobHistory.length > 0 && (
+          <div style={{ marginTop: '1.25rem', borderTop: '1px solid var(--border)', paddingTop: '0.9rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
+              <Clock size={13} style={{ color: 'var(--text-dim)' }} />
+              <span className="section-label">ІСТОРІЯ ЗАПУСКІВ</span>
+              {jobHistoryLoading && <Loader2 size={11} style={{ color: 'var(--text-dim)' }} />}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+              {jobHistory.map(j => (
+                <div key={j.job_id} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                  <span style={{
+                    color: j.status === 'completed' ? 'var(--mint)' : j.status === 'failed' ? 'var(--red)' : 'var(--amber)',
+                    border: `1px solid ${j.status === 'completed' ? 'var(--mint)' : j.status === 'failed' ? 'var(--red)' : 'var(--amber)'}`,
+                    padding: '0.1rem 0.35rem', minWidth: '70px', textAlign: 'center',
+                  }}>
+                    {j.status}
+                  </span>
+                  <span style={{ color: 'var(--text-dim)' }}>{j.job_id}</span>
+                  <span style={{ color: 'var(--text-dim)' }}>{j.created_at ?? '—'}</span>
+                  {j.error && <span style={{ color: 'var(--red)' }}>{j.error}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Search + list */}
