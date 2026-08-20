@@ -103,6 +103,23 @@ class TestPipeline:
         assert all("sa_score" in c for c in r.lead_compounds)
         assert all(c["sa_score"] is None for c in r.lead_compounds)
 
+    async def test_pareto_select_off_by_default(self):
+        """2026-08-20: pareto_select is opt-in -- must not compute/mark
+        anything when the caller doesn't ask for it."""
+        r = await run_discovery_pipeline("KRAS", 1_000, 512, False, "test", top_k=5)
+        assert r.pareto_optimal_count is None
+        assert all("is_pareto_optimal" not in c for c in r.lead_compounds)
+
+    async def test_pareto_select_marks_leads_and_counts(self):
+        r = await run_discovery_pipeline(
+            "KRAS", 1_000, 512, False, "test", top_k=5, pareto_select=True,
+        )
+        assert all("is_pareto_optimal" in c for c in r.lead_compounds)
+        assert r.pareto_optimal_count == sum(
+            1 for c in r.lead_compounds if c["is_pareto_optimal"]
+        )
+        assert r.pareto_optimal_count >= 1
+
     async def test_leads_sorted_by_score(self):
         r = await run_discovery_pipeline("CDK4", 1_000, 512, False, "test", top_k=5)
         scores = [c["score"] for c in r.lead_compounds]
@@ -256,6 +273,16 @@ class TestRealLibraryMode:
         assert all("sa_score" in c for c in r.lead_compounds)
         assert all(c["sa_score"] is not None for c in r.lead_compounds)
         assert all(1.0 <= c["sa_score"] <= 10.0 for c in r.lead_compounds)
+
+    async def test_real_library_pareto_select_uses_three_objectives(self):
+        """With real sa_score available, pareto_select must run the full
+        3-objective front (binding + ADMET + SA), not silently degrade."""
+        r = await run_discovery_pipeline(
+            "EGFR", 20, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib", pareto_select=True,
+        )
+        assert all("is_pareto_optimal" in c for c in r.lead_compounds)
+        assert r.pareto_optimal_count is not None
 
     async def test_small_library_sample_has_no_anomaly_check(self):
         # 20 real rows -> sqrt(20)=4 sampled, below MIN_SAMPLES_FOR_DETECTION

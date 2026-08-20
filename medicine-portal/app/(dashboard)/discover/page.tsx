@@ -22,6 +22,11 @@ interface LeadCompound {
   binding_affinity_kcal_mol: number;
   lipinski_compliant: boolean;
   admet: { absorption: number; distribution: number; metabolism: number; excretion: number; toxicity: number; overall: number };
+  // core/pareto_hit_selector.py::pareto_front_discovery — only present when
+  // the request opted into pareto_select. null for synthetic-demo compounds
+  // (no smiles), a real number (1=easy, 10=hard) for use_real_library leads.
+  sa_score?: number | null;
+  is_pareto_optimal?: boolean;
 }
 
 interface DiscoveryResponse {
@@ -43,6 +48,9 @@ interface DiscoveryResponse {
   amplitude_saturated: boolean;
   amplitude_note?: string | null;
   reproducibility_receipt: ReproducibilityReceipt | null;
+  // core/pareto_hit_selector.py::pareto_front_discovery, opt-in via
+  // pareto_select. null when not requested.
+  pareto_optimal_count: number | null;
   // api/routes/pharma_discovery.py::_try_anchor_receipt — opt-in real
   // on-chain anchor of reproducibility_receipt on Polygon Amoy. Never
   // fails the request: every outcome (anchored, not configured, contract
@@ -135,6 +143,7 @@ export default function DiscoverPage() {
   const [topK, setTopK] = useState(10);
   const [certify, setCertify] = useState(true);
   const [anchorOnChain, setAnchorOnChain] = useState(false);
+  const [paretoSelect, setParetoSelect] = useState(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<DiscoveryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +191,7 @@ export default function DiscoverPage() {
         top_k: topK,
         use_real_library: useRealLibrary,
         anchor_on_chain: anchorOnChain,
+        pareto_select: paretoSelect,
       });
       setResult(r.data);
     } catch (err: unknown) {
@@ -482,6 +492,13 @@ export default function DiscoverPage() {
                 <input type="checkbox" checked={anchorOnChain} onChange={e => setAnchorOnChain(e.target.checked)} />
                 АНКОРУВАТИ В BLOCKCHAIN
               </label>
+              <label
+                title="Позначає ліди, яких не перевершує жоден інший лід одразу за зв'язуванням, ADMET і синтетичною доступністю — справжній Pareto-фронт, не єдина зважена оцінка"
+                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer', alignSelf: 'end', paddingBottom: '0.3rem' }}
+              >
+                <input type="checkbox" checked={paretoSelect} onChange={e => setParetoSelect(e.target.checked)} />
+                MPO PARETO-ВІДБІР
+              </label>
             </div>
 
             <button
@@ -521,6 +538,9 @@ export default function DiscoverPage() {
                     ['ЕКОНОМІЯ', `${result.savings_pct}%`],
                     ['ЧАС', `${result.total_time_ms.toFixed(1)} мс`],
                     ['ВПЕВНЕНІСТЬ', `${(result.holomisha_certainty * 100).toFixed(2)}%`],
+                    ...(result.pareto_optimal_count !== null
+                      ? [['PARETO-ОПТИМАЛЬНІ', `${result.pareto_optimal_count} / ${result.lead_compounds.length}`]]
+                      : []),
                   ].map(([label, value]) => (
                     <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
                       <div className="section-label" style={{ marginBottom: '0.25rem', fontSize: '0.5rem' }}>{label}</div>
@@ -545,7 +565,11 @@ export default function DiscoverPage() {
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                        {['ID', 'MW', 'LOGP', 'BINDING (KCAL/MOL)', 'LIPINSKI', 'ADMET'].map(h => (
+                        {[
+                          'ID', 'MW', 'LOGP', 'BINDING (KCAL/MOL)', 'LIPINSKI', 'ADMET',
+                          ...(result.lead_compounds.some(c => c.sa_score != null) ? ['SA'] : []),
+                          ...(paretoSelect ? ['PARETO'] : []),
+                        ].map(h => (
                           <th key={h} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
                         ))}
                       </tr>
@@ -559,6 +583,16 @@ export default function DiscoverPage() {
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', fontWeight: 700 }}>{c.binding_affinity_kcal_mol}</td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: c.lipinski_compliant ? 'var(--mint)' : 'var(--red)' }}>{c.lipinski_compliant ? '✓' : '✗'}</td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{(c.admet.overall * 100).toFixed(1)}%</td>
+                          {result.lead_compounds.some(lc => lc.sa_score != null) && (
+                            <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
+                              {c.sa_score != null ? c.sa_score.toFixed(1) : '—'}
+                            </td>
+                          )}
+                          {paretoSelect && (
+                            <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: c.is_pareto_optimal ? 'var(--mint)' : 'var(--text-dim)', fontWeight: c.is_pareto_optimal ? 700 : 400 }}>
+                              {c.is_pareto_optimal ? '★ optimal' : '—'}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>

@@ -168,6 +168,38 @@ retry, реальний regression-тест на точний сценарій G
 
 ---
 
+### K-09 — SAScore існував, але не в discovery-пайплайні ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+Партнер надіслав повний текст свого власного gap-аналізу з чату
+`12e6c125` (17.08.2026) — таблиця "яких інструментів не вистачає, щоб
+винайти ліки". Один пункт зі списку "❌ synthetic_accessibility (SAScore)"
+виявився хибним: `api/utils/cheminformatics.py::calculate_sa_score()`
+(справжній RDKit Contrib/SA_Score, алгоритм Ertl & Schuffenhauer) уже
+існував і був підключений до `/pharma/screen` + `/pharma/admet` — але
+НІКОЛИ не був підключений до `pharma_discovery_screen` (саме той пайплайн,
+про який ішлося в чаті).
+**Фікс:** `sa_score` тепер у кожному `lead_compounds[i]` — `None` для
+синтетичної демонстрації (немає SMILES, той самий чесний паттерн, що й
+`data_source`), реальне число для `use_real_library=true`. 2 нових тести
+(61/61 `test_pharma_discovery.py` зелені). Живо: завантажив Aspirin +
+Gefitinib у реальну бібліотеку → `sa_score: 1.58` (коректно низький —
+обидва відомі, легкосинтезовані препарати). Коміт `8081063`.
+
+**Решта списку з gap-аналізу партнера — чесна оцінка, без дій:**
+- `mpo_optimizer` (Pareto по potency/ADMET/SA) — **реалістично, наступний
+  крок**: усі 3 метрики тепер реально обчислюються per-lead, лишається
+  побудувати ранжування. Не зроблено — чекає підтвердження пріоритету.
+- `molecular_docking`/MD/FEP — технічно можливо (AutoDock Vina тощо), але
+  великий окремий захід (3D-конформери, підготовка рецептора, новий бінарник).
+- `retrosynthesis_planner`, `de_novo_design` — потребують натренованих
+  ML-моделей/реакційних корпусів, яких немає в цьому репо; чесна фейкова
+  імітація неприйнятна.
+- `patent_search`/FTO, `clinical_trial_simulator`, `batch_record`/GMP,
+  `safety_signal_detection` — потребують зовнішніх даних/інфраструктури
+  (патентні бази, FAERS/EudraVigilance, GMP QMS), яких немає в проєкті;
+  поза межами "computational pre-project" рамки, яку сам чат чесно визначив.
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив

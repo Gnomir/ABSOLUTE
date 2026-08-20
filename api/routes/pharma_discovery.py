@@ -51,7 +51,12 @@ Scientific basis (pure mathematics, no simulation):
   - Lipinski Rule of Five: MW<500, LogP<5, HBD<5, HBA<10
   - Veber rules: RotBonds<10, TPSA<140
   - Binding affinity proxy: amplitude × molecular_weight_score × lipophilicity
-  - ADMET: multi-dimensional Pareto scoring via fractal depth
+  - ADMET: multi-dimensional weighted scoring (absorption/distribution/
+    metabolism/excretion/toxicity, see _admet_score()) -- a single composite
+    number, not itself a Pareto front. Genuine Pareto-optimal multi-parameter
+    selection across binding/ADMET/synthetic-accessibility is opt-in via
+    pareto_select (core/pareto_hit_selector.py::pareto_front_discovery),
+    added 2026-08-20 -- see Lead Optimization above.
 """
 from __future__ import annotations
 
@@ -74,6 +79,7 @@ from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
 from api.routes.pharma import _persist_pharma_history
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
+from core.pareto_hit_selector import pareto_front_discovery as _pareto_front_discovery
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
     MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
@@ -485,6 +491,12 @@ class DiscoveryResult:
     # requested; when requested, always a dict disclosing either the real
     # tx_hash/contract or an honest reason it didn't happen (never raises).
     blockchain_anchor: Optional[Dict] = None
+    # 2026-08-20: opt-in multi-parameter (Pareto) selection -- see the
+    # pareto_select block above. None when not requested; otherwise each
+    # lead_compounds[i] also carries is_pareto_optimal, and this is the count
+    # of leads on the front (2-objective binding+ADMET for synthetic-demo
+    # runs, 3-objective binding+ADMET+sa_score for use_real_library runs).
+    pareto_optimal_count: Optional[int] = None
 
 
 async def run_discovery_pipeline(
@@ -498,6 +510,7 @@ async def run_discovery_pipeline(
     user_id: Optional[str] = None,
     library_id: Optional[str] = None,
     anchor_on_chain: bool = False,
+    pareto_select: bool = False,
 ) -> DiscoveryResult:
     """
     Full Drug Discovery Pipeline — O(√M·D) total complexity.
@@ -667,6 +680,20 @@ async def run_discovery_pipeline(
     best_admet = lead_compounds[0]["admet"] if lead_compounds else {}
     stage_times["admet_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
+    # ── Optional: multi-parameter (Pareto) selection ────────────────────────
+    # 2026-08-20: this module's own docstring claimed "Lead Optimization --
+    # Pareto-optimal candidates by efficacy/safety" since it was written, but
+    # no Pareto computation existed anywhere here -- flagged by a user's own
+    # gap-analysis chat (lab_chat_sessions) listing an MPO tool as missing.
+    # Reuses core/pareto_hit_selector.py's dominance core (already powering
+    # /pharma/screen's pareto_select) via a discovery-specific objective set.
+    pareto_optimal_count: Optional[int] = None
+    if pareto_select and lead_compounds:
+        pareto_mask = _pareto_front_discovery(lead_compounds)
+        for lead, is_optimal in zip(lead_compounds, pareto_mask):
+            lead["is_pareto_optimal"] = is_optimal
+        pareto_optimal_count = sum(1 for m in pareto_mask if m)
+
     # ── Stage 6: EU AI Act + FDA/EMA cert ────────────────────────────────────
     cert_dict = None
     if certify:
@@ -794,6 +821,7 @@ async def run_discovery_pipeline(
         amplitude=amp,
         reproducibility_receipt=discovery_receipt,
         blockchain_anchor=blockchain_anchor,
+        pareto_optimal_count=pareto_optimal_count,
     )
 
 
@@ -828,6 +856,13 @@ class DiscoveryRequest(BaseModel):
                             "module isn't configured in this deployment, or the on-chain call "
                             "fails for any reason, the response's blockchain_anchor field "
                             "discloses why instead.")
+    pareto_select: bool = Field(
+        False, description="If True, mark each lead_compounds[i] with is_pareto_optimal: "
+                            "no other lead in this batch beats it on every objective at once "
+                            "(binding affinity, ADMET overall, and synthetic accessibility when "
+                            "available). A genuine multi-parameter Pareto front "
+                            "(core/pareto_hit_selector.py) rather than a single weighted score, "
+                            "which would hide the real trade-offs between leads.")
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -853,7 +888,8 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
     **Scientific basis:**
     - Lipinski Rule of Five (oral bioavailability)
     - Veber rules (permeability)
-    - ADMET multi-dimensional Pareto scoring
+    - ADMET multi-dimensional weighted scoring; optional genuine Pareto-optimal
+      selection across binding/ADMET/SA via `pareto_select`
     - Binding affinity proxy: amplitude × MW × logP scoring
     """
     await _gate_free_tier(request, "/pharma/discovery/screen")
@@ -874,6 +910,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         user_id=user_id,
         library_id=body.library_id,
         anchor_on_chain=body.anchor_on_chain,
+        pareto_select=body.pareto_select,
     )
 
     # 2026-08-15: this endpoint computed a real EU AI Act certificate
@@ -917,6 +954,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "amplitude_note": result.amplitude_note,
         "reproducibility_receipt": result.reproducibility_receipt,
         "blockchain_anchor": result.blockchain_anchor,
+        "pareto_optimal_count": result.pareto_optimal_count,
     }
 
 
