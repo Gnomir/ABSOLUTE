@@ -303,6 +303,17 @@ class ScreenLibraryRequest(BaseModel):
     lipinski_only: bool = False
     binding_threshold_kcal: float = Field(-7.0,
                                           description="Min binding energy (kcal/mol)")
+    # 2026-08-20 (partner: "deepen existing tools for everyone"): this is
+    # real uploaded-library screening -- unlike its synthetic-demo siblings
+    # (pharma_discovery_screen, cascade_screen), it operates on a real
+    # scientist's own compounds, yet was the only major screening pipeline
+    # with neither a reproducibility receipt nor EU AI Act certification.
+    # reproducibility_receipt is now always computed (cheap, pure hashing,
+    # same guarantee /pharma/screen and /pharma/discovery/screen already
+    # give); certify stays opt-in since it runs a real Article 9 assessment.
+    certify: bool = Field(
+        False, description="Issue an EU AI Act Article 9 compliance certificate "
+                            "for this screening run")
 
 
 @router.post("/pharma/library/screen")

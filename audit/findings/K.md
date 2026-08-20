@@ -242,7 +242,7 @@ inline ⚠ PAINS-індикатор). Живо перевірено і curl, і 
 
 ---
 
-### K-12 — Та сама медхім-глибина в 2 інших флагманських пайплайнах 🔵 код готовий, тести зелені, деплой у процесі
+### K-12 — Та сама медхім-глибина в 2 інших флагманських пайплайнах ✅ ЗРОБЛЕНО, задеплоєно, live-verified (curl + браузер)
 "Продовжуємо поглиблюватись... для усіх" — систематично перевірив ІНШІ
 скринінг-пайплайни на той самий дефіцит: `grep` показав 0 медхім-полів
 у `pharma_cascade.py`, `universal_cascade.py`, `api/utils/screening_jobs.py`.
@@ -263,9 +263,42 @@ inline ⚠ PAINS-індикатор). Живо перевірено і curl, і 
   повного списку хітів (може бути до 1,000,000 рядків) — щоб не додати
   O(бібліотека) Python-прохід. 2 нових тести, 14/14 зелені.
 - **Разом:** 386/386 тестів у 6 пов'язаних файлах.
-- **TODO:** дочекатись `docker compose build api` (b3k87bsfg), deploy,
-  живо curl на `/pharma/library/screen` з реальною завантаженою бібліотекою
-  — підтвердити реальний `sa_score` + повний профіль на топ-хітах.
+- Живо curl: `/pharma/cascade-screen` (синтетика, POTENT/QED/hERG без
+  sa_score) і `/pharma/library/screen` з реальною бібліотекою
+  (Aspirin/Ibuprofen/Caffeine/Gefitinib — правильні sa_score/potency/hERG
+  для кожного).
+- Фронтенд: `screen/page.tsx`'s вкладка КАСКАД тепер теж показує PIC50/
+  POTENCY/QED/HERG + inline ⚠ PAINS — живо перевірено в браузері,
+  реальний прогін показав CPD_00000036 коректно PIC50=7.67/POTENT/
+  QED=0.73/hERG=MEDIUM.
+- Коміти `19bde85` (backend) + `bb7f40a` (frontend).
+
+---
+
+### K-13 — Реальна бібліотека користувача не мала ані reproducibility receipt, ані сертифікації 🔵 код готовий, тести зелені, деплой у процесі
+Продовжуючи "поглиблюватись для усіх" — систематично перевірив, чи всі
+флагманські пайплайни мають однаковий набір гарантій (не лише медхім-поля
+з K-12, а й сам "Compliance-as-a-Service" пропозиційний шар). Виявив:
+`pharma_discovery_screen`, `cascade_screen`, `/pharma/screen` — усі мають
+і reproducibility receipt (SHA-256), і опційну EU AI Act сертифікацію.
+`api/utils/screening_jobs.py::execute_library_screen` (спільне ядро і для
+sync `/pharma/library/screen`, і для async job-шляху — САМЕ той ендпоінт,
+що працює з РЕАЛЬНИМИ завантаженими сполуками користувача, не синтетикою)
+— не мав НІ ТОГО, НІ ІНШОГО.
+**Фікс:** `ScreenLibraryRequest` отримав поле `certify` (успадковується
+`ScreenLibraryJobRequest` автоматично). `execute_library_screen` тепер
+завжди рахує `reproducibility_receipt` (дешево, чисте хешування) і, якщо
+`certify=true`, видає реальний EU AI Act Article 9 сертифікат — той самий
+паттерн, що вже в `cascade_screen`. Хешується лише детерміністичний вміст
+(top_hits не несе wall-clock полів, на відміну від cascade, де довелось
+окремо це виправляти).
+5 нових тестів (always-present receipt, certify=true видає сертифікат,
+детермінізм receipt_hash при однакових вводах — regression-guard проти
+того самого класу багів, що вже був знайдений і виправлений у
+cascade_screen). 86/86 у 2 пов'язаних файлах.
+- **TODO:** дочекатись `docker compose build api` (bvu0wcn8z), deploy,
+  живо curl на `/pharma/library/screen?certify=true` з реальною
+  бібліотекою — підтвердити реальний сертифікат + receipt.
 
 ---
 

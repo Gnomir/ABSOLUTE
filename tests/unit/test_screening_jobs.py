@@ -22,7 +22,7 @@ class _Payload:
     """Duck-typed stand-in for pharma_library.ScreenLibraryRequest."""
     def __init__(self, library_id=None, qubits=256, max_mw=500.0, max_logp=5.0,
                  max_hbd=5, max_hba=10, lipinski_only=False,
-                 binding_threshold_kcal=-7.0):
+                 binding_threshold_kcal=-7.0, certify=False):
         self.library_id = library_id
         self.qubits = qubits
         self.max_mw = max_mw
@@ -31,6 +31,7 @@ class _Payload:
         self.max_hba = max_hba
         self.lipinski_only = lipinski_only
         self.binding_threshold_kcal = binding_threshold_kcal
+        self.certify = certify
 
     def model_dump(self):
         return dict(self.__dict__)
@@ -121,6 +122,70 @@ class TestExecuteLibraryScreen:
             # Real SMILES in this fixture -> sa_score must be a real number.
             assert h["sa_score"] is not None
             assert 1.0 <= h["sa_score"] <= 10.0
+
+    @pytest.mark.asyncio
+    async def test_reproducibility_receipt_always_present(self):
+        """2026-08-20: unlike its synthetic-demo siblings (pharma_discovery_
+        screen, cascade_screen, /pharma/screen), this endpoint -- the one
+        that screens a scientist's actual uploaded compounds -- had no
+        reproducibility receipt at all. Always computed now, regardless of
+        certify."""
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": 1, "name": "C1", "smiles": "CCO", "mw": 250.0,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True}]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen("user@example.com", _Payload())
+
+        receipt = result["reproducibility_receipt"]
+        assert receipt is not None
+        assert receipt["method"] == "pharma_library_screen"
+        assert "receipt_hash" in receipt
+        assert result["certificate"] is None  # certify=False by default
+
+    @pytest.mark.asyncio
+    async def test_certify_true_issues_certificate(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": 1, "name": "C1", "smiles": "CCO", "mw": 250.0,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True}]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen(
+                    "user@example.com", _Payload(certify=True))
+
+        assert result["certificate"] is not None
+        assert "certificate_id" in result["certificate"]
+        assert "immutable_hash" in result["certificate"]
+
+    @pytest.mark.asyncio
+    async def test_receipt_deterministic_for_identical_inputs(self):
+        """Same inputs -> same receipt_hash. Regression guard against the
+        exact bug class already found+fixed in cascade_screen (random ID or
+        wall-clock timing baked into the hashed payload)."""
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": 1, "name": "C1", "smiles": "CCO", "mw": 250.0,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True}]
+        # Fresh session/row-iterator per call -- a single shared mock's
+        # __iter__ is one-shot and would starve the second call.
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   side_effect=lambda: _rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                r1 = await execute_library_screen("user@example.com", _Payload())
+                r2 = await execute_library_screen("user@example.com", _Payload())
+
+        assert r1["reproducibility_receipt"]["receipt_hash"] == \
+            r2["reproducibility_receipt"]["receipt_hash"]
 
     @pytest.mark.asyncio
     async def test_hits_sa_score_none_without_smiles(self):

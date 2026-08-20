@@ -28,6 +28,8 @@ import numpy as np
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
+from api.utils.eu_ai_act import assess_article9, issue_certificate
+from core.reproducibility_receipt import compute_receipt
 from api.routes.pharma import (
     _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
     _herg_risk_level, _cyp3a4_risk_level, _drug_size_class,
@@ -117,6 +119,10 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
             "best_binding_energy": 0.0,
             "hit_rate_pct": 0.0,
             "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
+            # Consistent response shape whether or not any hits were found --
+            # nothing to certify/receipt for an empty run.
+            "reproducibility_receipt": None,
+            "certificate": None,
         }
 
     mw_filtered = mw_array[filtered_indices]
@@ -175,6 +181,39 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
         h["pains_alert"] = _pains_alert(h["mw"], h["logp"], h["hbd"], h["hba"], h["rot_bonds"])
         h["sa_score"] = _calculate_sa_score(h["smiles"]) if h.get("smiles") else None
 
+    # 2026-08-20 (same audit pass): unlike its synthetic-demo siblings
+    # (pharma_discovery_screen, cascade_screen, /pharma/screen), this
+    # endpoint -- the one that screens a scientist's actual uploaded
+    # compounds -- had neither a reproducibility receipt nor EU AI Act
+    # certification support. reproducibility_receipt is always computed
+    # (cheap, pure hashing); certify stays opt-in (runs a real Article 9
+    # assessment). Hashes only deterministic content -- top_hits carries no
+    # wall-clock timing field, so nothing needs stripping before hashing
+    # (unlike cascade_screen's stage_results, which did).
+    screen_id = f"LIBSCREEN_{uuid.uuid4().hex[:8].upper()}"
+    receipt = compute_receipt(
+        method="pharma_library_screen",
+        inputs={"library_id": payload.library_id, "qubits": payload.qubits,
+                "max_mw": payload.max_mw, "max_logp": payload.max_logp,
+                "max_hbd": payload.max_hbd, "max_hba": payload.max_hba,
+                "binding_threshold_kcal": payload.binding_threshold_kcal},
+        output={"hits": top_hits, "best_binding_energy": best},
+    )
+
+    cert = None
+    if getattr(payload, "certify", False):
+        assessment = assess_article9(system_id=screen_id, domain="pharma")
+        if assessment.compliant:
+            cert_obj = issue_certificate(assessment, screen_id, 1.0)
+            cert = {
+                "certificate_id": cert_obj.certificate_id,
+                "issued_at": cert_obj.issued_at,
+                "domain": cert_obj.domain,
+                "risk_level": cert_obj.risk_level,
+                "overall_score": cert_obj.overall_score,
+                "immutable_hash": cert_obj.immutable_hash,
+            }
+
     return {
         "status": "ok",
         "quantum_engine": engine,
@@ -185,6 +224,8 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
         "best_binding_energy": best,
         "hit_rate_pct": round(len(hits) / max(1, len(compounds)) * 100, 1),
         "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
+        "reproducibility_receipt": receipt,
+        "certificate": cert,
     }
 
 
