@@ -6,6 +6,7 @@ RealityForge Ω-7 MAXIMA | Author: Mironov Mykhailo Viktorovych
 Endpoints:
   POST /compliance/article9/assess   — Run Article 9 risk assessment
   GET  /compliance/article9/report/{system_id} — Retrieve report
+  GET  /compliance/article9/gap-analysis/{assessment_id} — Annex IV coverage inventory
   POST /compliance/article9/certify  — Issue formal certificate
   GET  /compliance/standards          — List supported standards
   GET  /compliance/domains            — List supported AI domains
@@ -22,6 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.utils.eu_ai_act import (
     AISystemDomain,
     RiskLevel,
+    analyze_annex_iv_gap,
     assess_article9,
     build_evidence_package,
     format_compliance_report,
@@ -213,6 +215,30 @@ async def article9_report(assessment_id: str) -> Dict[str, Any]:
     return format_compliance_report(cached["assessment"])
 
 
+@router.get("/compliance/article9/gap-analysis/{assessment_id}", tags=["compliance"])
+async def article9_gap_analysis(assessment_id: str) -> Dict[str, Any]:
+    """
+    Inventory this system's real coverage against Annex IV (Technical
+    documentation referred to in Article 11(1), Regulation (EU) 2024/1689)
+    -- 9 sections, each mapped to real platform evidence where it exists,
+    and honestly marked `requires_manufacturer_input` where completing it
+    is a provider decision (e.g. signing the Article 47 declaration) rather
+    than something a computation can produce.
+
+    Requires a prior successful assessment (assessment_id from /assess).
+    This is not itself the technical documentation file Article 11(1)
+    requires -- it is a real, code-grounded checklist of what's already
+    covered and what isn't, so a manufacturer knows exactly what's left.
+    """
+    cached = _assessment_cache.get(assessment_id)
+    if not cached:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Assessment '{assessment_id}' not found. Run POST /compliance/article9/assess first.",
+        )
+    return analyze_annex_iv_gap(cached["assessment"])
+
+
 @router.post("/compliance/article9/certify", response_model=CertifyResponse, tags=["compliance"])
 async def article9_certify(req: CertifyRequest, request: Request):
     """
@@ -229,11 +255,12 @@ async def article9_certify(req: CertifyRequest, request: Request):
 
     **Legal note:** this is evidence in support of certification, not an
     EU AI Act certificate itself -- only a Notified Body, designated by a
-    national competent authority under Article 43 (Module B/D, Annex VII),
-    may issue one. Set `include_evidence_package=true` for a structured
-    document that states this explicitly and packages the evidence for
-    either a manufacturer self-assessment (Annex VII Declaration of
-    Conformity) or a Notified Body's own audit.
+    national competent authority under Article 43 (Module B/D, Annex VII --
+    QMS + technical documentation assessment), may issue one. Set
+    `include_evidence_package=true` for a structured document that states
+    this explicitly and packages the evidence for either a manufacturer's
+    own Declaration of Conformity (Annex V, internal-control route Annex VI)
+    or a Notified Body's own audit.
     """
     cached = _assessment_cache.get(req.assessment_id)
     if not cached:

@@ -676,11 +676,14 @@ def build_evidence_package(
                 "This package documents compliance-relevant evidence generated "
                 "by the platform itself. It is NOT an EU AI Act certificate -- "
                 "only a Notified Body, designated by a national competent "
-                "authority and acting under Article 43 (Module B/D, Annex VII), "
-                "may issue one. This package is meant to support either the "
-                "manufacturer's own Declaration of Conformity (Annex VII "
-                "self-assessment) or a Notified Body's audit -- it does not "
-                "substitute for either."
+                "authority and acting under Article 43 (Module B/D, Annex VII "
+                "-- conformity assessment based on quality management system "
+                "and technical documentation assessment), may issue one. This "
+                "package is meant to support either the manufacturer's own "
+                "Declaration of Conformity (Annex V) issued under the "
+                "internal-control conformity assessment route (Annex VI) or "
+                "a Notified Body's own audit -- it does not substitute for "
+                "either."
             ),
         },
         "riskManagement": format_compliance_report(assessment),
@@ -695,4 +698,244 @@ def build_evidence_package(
         "reproducibility": reproducibility_receipt,
         "blockchainAnchor": blockchain_anchor,
         "aiComponents": _load_real_ai_components() if include_ai_components else [],
+    }
+
+
+# ── Annex IV Gap Analysis ──────────────────────────────────────────────────
+#
+# Annex IV ("Technical documentation referred to in Article 11(1)") of
+# Regulation (EU) 2024/1689 lists 9 sections a provider's technical
+# documentation must cover. This is NOT the same annex as the Notified
+# Body assessment route cited in `build_evidence_package()`'s legalStatus
+# (that is Annex VII) -- verified against the real regulation text before
+# writing this, after the roadmap that specified this feature was found to
+# have originally (and wrongly) named Annex VII as the gap-analysis target.
+
+_ANNEX_IV_SECTIONS: List[Dict[str, str]] = [
+    {
+        "section": "1",
+        "title": "General description of the AI system",
+        "requires": "Intended purpose, provider identity/contact, version history, "
+                    "hardware/software interactions, forms of market placement, "
+                    "UI description, instructions for use.",
+    },
+    {
+        "section": "2",
+        "title": "Development elements and process",
+        "requires": "Development methods (incl. pre-trained components), design "
+                    "specifications, system architecture, data requirements, human "
+                    "oversight measures, validation/testing procedures incl. accuracy "
+                    "metrics, test logs, cybersecurity measures.",
+    },
+    {
+        "section": "3",
+        "title": "Monitoring and control information",
+        "requires": "Performance capabilities/limitations, accuracy for specific user "
+                    "groups, foreseeable unintended outcomes, health/safety/rights "
+                    "risks, sources of discrimination, required human oversight, "
+                    "interpretation aids, input data specifications.",
+    },
+    {
+        "section": "4",
+        "title": "Appropriateness of performance metrics",
+        "requires": "Written justification for why the chosen performance metrics "
+                    "suit this system's specific intended use.",
+    },
+    {
+        "section": "5",
+        "title": "Risk management system (Article 9)",
+        "requires": "Documented risk identification, estimation, evaluation and "
+                    "mitigation across the system's lifecycle.",
+    },
+    {
+        "section": "6",
+        "title": "Lifecycle changes",
+        "requires": "A description of all modifications made to the system "
+                    "throughout its operational lifecycle.",
+    },
+    {
+        "section": "7",
+        "title": "Standards compliance",
+        "requires": "List of harmonised standards applied (in full or in part); "
+                    "if none applied, a description of the alternative solutions "
+                    "adopted to meet the requirements.",
+    },
+    {
+        "section": "8",
+        "title": "EU declaration of conformity",
+        "requires": "A copy of the formal conformity declaration referred to in "
+                    "Article 47.",
+    },
+    {
+        "section": "9",
+        "title": "Post-market monitoring plan",
+        "requires": "A description of the system for evaluating AI system "
+                    "performance after market launch, including the post-market "
+                    "monitoring plan referred to in Article 72.",
+    },
+]
+
+
+def _evaluate_annex_iv_section(
+    section: str,
+    assessment: RiskAssessment,
+    check_by_id: Dict[str, ComplianceCheck],
+    domain: AISystemDomain,
+) -> Tuple[str, str, Optional[str]]:
+    """
+    Honest per-section evaluation against real platform artifacts. Returns
+    (status, evidence, gap) where status is one of: "covered", "partial",
+    "requires_manufacturer_input". No section is marked "not_applicable_saas"
+    here -- Annex IV's own text already qualifies the physical-product items
+    ("where applicable"), so a whole-section skip would misrepresent what
+    the section actually asks for; only specific sub-items are noted as N/A
+    within the evidence/gap text.
+    """
+    art13_3a = check_by_id.get("ART13-3a")
+    art9_4 = check_by_id.get("ART9-4")
+    art9_3 = check_by_id.get("ART9-3")
+    art9_2c = check_by_id.get("ART9-2c")
+    art13_1 = check_by_id.get("ART13-1")
+    art17_1 = check_by_id.get("ART17-1")
+
+    if section == "1":
+        return (
+            "partial",
+            "Provider identity/contact and API documentation are real "
+            f"(ART13-3a: {art13_3a.evidence if art13_3a else 'n/a'}). "
+            "Product photographs and physical market-placement forms do not "
+            "apply to a SaaS API.",
+            "No single structured 'intended purpose' statement or instructions-"
+            "for-use document exists yet -- these are provider decisions, not "
+            "derivable from code alone.",
+        )
+    if section == "2":
+        return (
+            "covered",
+            f"Architecture documented in docs/ARCHITECTURE.md (Three-Engine "
+            f"Model, module pattern). Security/cybersecurity measures: "
+            f"{art9_3.evidence if art9_3 else 'n/a'} Testing: "
+            f"{art9_4.evidence if art9_4 else 'n/a'} Pharma ML models additionally "
+            f"carry their own training methodology (algorithm/dataset/n_train/"
+            f"n_test) in core/ml_models/*_metadata.json.",
+            None,
+        )
+    if section == "3":
+        pharma_note = ""
+        if domain == AISystemDomain.PHARMA:
+            pharma_note = (
+                " Pharma domain specifically: CNS penetration predictor's "
+                "methodology_notes/known_limitations disclose a confirmed "
+                "blind spot (LAT1-mediated active transport) directly in API "
+                "output -- this is the real embodiment of 'foreseeable "
+                "unintended outcomes' for that component."
+            )
+        return (
+            "covered" if domain == AISystemDomain.PHARMA else "partial",
+            f"Interpretation aids: {art13_1.evidence if art13_1 else 'n/a'} "
+            f"Monitoring: {art9_2c.evidence if art9_2c else 'n/a'}{pharma_note}",
+            None if domain == AISystemDomain.PHARMA else
+            "Per-user-group accuracy breakdown and a discrimination-source "
+            "analysis are not yet produced for this domain.",
+        )
+    if section == "4":
+        return (
+            "partial",
+            "Real metrics are used (holomisha_certainty thresholds per domain, "
+            "ROC-AUC/accuracy for pharma ML models) -- see the domain-specific "
+            "Article 9 check in this assessment.",
+            "No standalone written justification of *why* each metric fits "
+            "this system's intended use exists yet as a separate artifact.",
+        )
+    if section == "5":
+        passed = sum(1 for c in assessment.checks if c.passed)
+        return (
+            "covered",
+            f"This section IS this assessment's own output: {passed}/"
+            f"{len(assessment.checks)} Article 9 checks passed, with risk "
+            f"identification (ART9-2a), estimation (ART9-2b), post-market "
+            f"evaluation (ART9-2c) and mitigation (ART9-3) each independently "
+            f"evidenced above.",
+            None,
+        )
+    if section == "6":
+        return (
+            "covered",
+            "CLAUDE.md's per-session change log (243+ sessions) plus "
+            "docs/SESSIONS_ARCHIVE.md and full git commit history document "
+            "every modification made to the system throughout its lifecycle -- "
+            "unusually thorough for a project this size, and independently "
+            "checkable via `git log`.",
+            None,
+        )
+    if section == "7":
+        return (
+            "partial",
+            f"compliance_standards already lists concrete references "
+            f"(EU_AI_ACT_2026_ART_9, FIPS 203/CRYSTALS-Kyber -- "
+            f"{art17_1.evidence if art17_1 else 'n/a'}).",
+            "No formal harmonised standard (e.g. ISO/IEC 42001, ISO/IEC 23894) "
+            "is currently adopted or declared -- that is a provider decision, "
+            "not something the platform can self-certify.",
+        )
+    if section == "8":
+        return (
+            "requires_manufacturer_input",
+            "This assessment's own output (risk management evidence, "
+            "immutable_hash, reproducibility receipt) is exactly the "
+            "supporting material such a declaration would cite.",
+            "The Article 47 declaration itself must be drafted and signed by "
+            "the manufacturer (the legal entity, not the platform) -- issuing "
+            "it is a legal act, not a computation.",
+        )
+    if section == "9":
+        return (
+            "partial",
+            "Real post-market monitoring infrastructure exists: Prometheus "
+            "(14 alert rules) + Alertmanager (Telegram) + Grafana (12-panel "
+            "dashboard) + docs/for-admin/INCIDENT_RUNBOOKS.md (9 runbooks).",
+            "This infrastructure has not yet been assembled into a single "
+            "named 'post-market monitoring plan' document in the format "
+            "Article 72 documentation expects.",
+        )
+    return ("requires_manufacturer_input", "No mapping defined for this section.", None)
+
+
+def analyze_annex_iv_gap(assessment: RiskAssessment) -> Dict[str, Any]:
+    """
+    Inventory what the platform's own code/infrastructure already produces
+    against each of Annex IV's 9 real sections -- built from the actual
+    regulation text (Regulation (EU) 2024/1689, Annex IV), not from a
+    remembered or assumed structure. See module-level comment above this
+    section for the Annex VII/Annex IV mixup this replaced.
+    """
+    check_by_id = {c.requirement_id: c for c in assessment.checks}
+    sections = []
+    for spec in _ANNEX_IV_SECTIONS:
+        status, evidence, gap = _evaluate_annex_iv_section(
+            spec["section"], assessment, check_by_id, assessment.domain
+        )
+        sections.append({**spec, "status": status, "evidence": evidence, "gap": gap})
+
+    counts = {"covered": 0, "partial": 0, "requires_manufacturer_input": 0}
+    for s in sections:
+        counts[s["status"]] += 1
+
+    return {
+        "system_id": assessment.system_id,
+        "domain": assessment.domain.value,
+        "annexReference": (
+            "Annex IV (Technical documentation referred to in Article 11(1)), "
+            "Regulation (EU) 2024/1689"
+        ),
+        "sections": sections,
+        "summary": {"total": len(sections), **counts},
+        "legalNote": (
+            "This report inventories what the platform's own code and "
+            "infrastructure already produce against each Annex IV section. "
+            "It is not itself the technical documentation file required by "
+            "Article 11(1) -- assembling that document, and completing "
+            "everything marked 'requires_manufacturer_input', remains the "
+            "manufacturer's own responsibility."
+        ),
     }

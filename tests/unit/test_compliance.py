@@ -457,6 +457,51 @@ class TestComplianceEndpoints:
             assert c["metadataSource"].startswith("core/ml_models/")
             assert 0.0 <= c["heldOutAccuracy"] <= 1.0
 
+    def test_gap_analysis_unknown_assessment_returns_404(self, client):
+        r = client.get("/api/v1/compliance/article9/gap-analysis/nonexistent-xyz")
+        assert r.status_code == 404
+
+    def test_gap_analysis_covers_all_9_annex_iv_sections(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "gap-001", "domain": "finance", "qubits": 512,
+            "has_logging": True, "has_human_oversight": True,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.get(f"/api/v1/compliance/article9/gap-analysis/{assessment_id}")
+        assert r2.status_code == 200
+        body = r2.json()
+        assert body["system_id"] == "gap-001"
+        assert "Annex IV" in body["annexReference"]
+        assert "Article 11(1)" in body["annexReference"]
+        sections = body["sections"]
+        assert len(sections) == 9
+        assert [s["section"] for s in sections] == [str(i) for i in range(1, 10)]
+        for s in sections:
+            assert s["status"] in ("covered", "partial", "requires_manufacturer_input")
+            assert s["evidence"]
+        # section 8 (EU declaration of conformity) can never be "covered" by
+        # a platform alone -- issuing it is a legal act by the manufacturer.
+        section_8 = next(s for s in sections if s["section"] == "8")
+        assert section_8["status"] == "requires_manufacturer_input"
+        total = body["summary"]["total"]
+        assert total == 9
+        assert (body["summary"]["covered"] + body["summary"]["partial"]
+                + body["summary"]["requires_manufacturer_input"]) == total
+
+    def test_gap_analysis_pharma_domain_covers_section_3(self, client):
+        """Pharma's honest ADMET methodology_notes/known_limitations disclosure
+        is real evidence for Annex IV §3 (monitoring/foreseeable outcomes) --
+        confirm the domain-specific branch actually fires."""
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "gap-pharma-001", "domain": "pharma", "qubits": 512,
+            "has_logging": True, "has_human_oversight": True,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.get(f"/api/v1/compliance/article9/gap-analysis/{assessment_id}")
+        section_3 = next(s for s in r2.json()["sections"] if s["section"] == "3")
+        assert section_3["status"] == "covered"
+        assert "LAT1" in section_3["evidence"]
+
     def test_certify_system_id_mismatch_rejected(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
             "system_id": "real-system",
