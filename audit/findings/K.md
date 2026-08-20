@@ -500,12 +500,18 @@ Notified Bodies) — свідомо заблоковані без окремог
       залишається неперевіреним доти, доки PubChem не відновиться —
       **не баг цієї сесії, зовнішня залежність**. Перевірити пізніше:
       `docker exec absolute-api python -c "..."` (той самий виклик вище).
-- [ ] Продовжити пошук інших реальних, невикористаних backend-можливостей без
+- [x] Продовжити пошук інших реальних, невикористаних backend-можливостей без
       фронтенд-презентації (та сама категорія бага, що й K-03) — перевірити
       `/reproducibility/verify-plate-layout` уже підключено (так, verifyPlateLayout
-      в discover/page.tsx) — інші кандидати ще не перевірені:
-      `/pharma/screen/selectivity*`, `/genomics/crispr-screen`,
-      `/pharma-chem/protein-batch`.
+      в discover/page.tsx) — **перевірено 20.08.2026, усі 3 кандидати вже
+      підключені, гапу немає:** `/pharma-chem/protein-batch` →
+      `ask/page.tsx:309` (Lab Assistant), `/genomics/crispr-screen` →
+      `genomics/page.tsx:302`, `/pharma/screen/selectivity-smiles` (реальний
+      SMILES-варіант, той що має значення для реальних сполук користувача)
+      → `screen/page.tsx:1007`. Non-SMILES `/pharma/screen/selectivity` —
+      навмисно "тонкий" синтетичний варіант, уже оцінений у K-13 як не-баг
+      (чесний докстрінг, не дублює PAINS/anomaly/pareto шар). Цей TODO
+      закрито без знахідок.
 
 ---
 
