@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, Eye, FileCheck2, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
+import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 
 // ─── Types (matching api/routes/pharma.py response shapes exactly) ───────────
 
@@ -1292,51 +1293,11 @@ function CascadeTab() {
             </div>
           )}
 
-          {result.evidence_package && (
-            <div style={panelStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-                <FileCheck2 size={14} style={{ color: 'var(--cyan)' }} />
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>ПАКЕТ ДОКАЗОВОСТІ ВІДПОВІДНОСТІ</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.53rem', color: 'var(--amber)', border: '1px solid var(--amber)', padding: '0.05rem 0.35rem' }}>не офіційний сертифікат</span>
-              </div>
-              {result.annex_iv_gap_analysis && (
-                <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
-                  {result.annex_iv_gap_analysis.sections.map(s => (
-                    <span
-                      key={s.section}
-                      title={`§${s.section} ${s.title}: ${s.evidence}${s.gap ? ' — ' + s.gap : ''}`}
-                      style={{
-                        fontFamily: 'var(--font-mono)', fontSize: '0.55rem', padding: '0.1rem 0.35rem', cursor: 'help',
-                        color: s.status === 'covered' ? 'var(--mint)' : s.status === 'partial' ? 'var(--amber)' : 'var(--text-dim)',
-                        border: `1px solid ${s.status === 'covered' ? 'var(--mint)' : s.status === 'partial' ? 'var(--amber)' : 'var(--border)'}`,
-                      }}
-                    >
-                      §{s.section}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {result.declaration_of_conformity_template && (
-                <details>
-                  <summary style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', cursor: 'pointer' }}>
-                    {result.declaration_of_conformity_template.annexReference} — шаблон декларації
-                  </summary>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.4rem' }}>
-                    <tbody>
-                      {Object.entries(result.declaration_of_conformity_template.items).map(([key, item]) => (
-                        <tr key={key}>
-                          <td style={{ padding: '0.15rem 0.5rem 0.15rem 0', verticalAlign: 'top', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{key}</td>
-                          <td style={{ padding: '0.15rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.57rem', color: item.value == null ? 'var(--text-dim)' : 'var(--text-primary)' }}>
-                            {item.value == null ? 'заповнити виробнику' : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </details>
-              )}
-            </div>
-          )}
+          <ComplianceEvidencePanel
+            evidencePackage={result.evidence_package}
+            gapAnalysis={result.annex_iv_gap_analysis}
+            declarationTemplate={result.declaration_of_conformity_template}
+          />
 
           <ReceiptBadge receipt={result.reproducibility_receipt} />
         </div>
