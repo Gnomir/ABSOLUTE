@@ -920,6 +920,31 @@ async def _execute_tool(tool_name: str, tool_input: dict, account_id: Optional[s
                 return {"error": f"Molecule not found: {tool_input['molecule']}", "found": False}
             result = mol.to_dict()
             result["found"] = True
+
+            # 2026-08-20: run_admet was declared on this tool's schema and
+            # advertised to users in the assistant's own chat replies
+            # ("pharma_lookup (run_admet=true) -> Прогноз абсорбції,
+            # токсичності..."), but this handler never read the flag or
+            # called anything ADMET-related -- confirmed by reading real
+            # Lab Assistant chat history (lab_chat_sessions), where a user
+            # asking for Gefitinib's ADMET got told it "failed because
+            # PubChem didn't return a CID" -- a wrong self-diagnosis by the
+            # LLM; the real cause was that run_admet was a complete no-op
+            # regardless of CID resolution. Wired to the same
+            # /pharma/admet-smiles endpoint the SDK/web UI use, keyed off
+            # the SMILES this resolver already found.
+            if tool_input.get("run_admet") and mol.smiles:
+                async with httpx.AsyncClient(timeout=_LAB_HTTP_TIMEOUT) as c:
+                    admet_r = await c.post(
+                        f"{_LAB_API_BASE}/pharma/admet-smiles",
+                        json={"smiles": mol.smiles, "name": mol.name or tool_input["molecule"]},
+                        headers=_LAB_API_HEADERS,
+                    )
+                    if admet_r.status_code < 400:
+                        result["admet"] = admet_r.json()
+                    else:
+                        result["admet_error"] = f"HTTP {admet_r.status_code}: {admet_r.text[:200]}"
+
             return result
 
         elif tool_name == "protein_lookup":

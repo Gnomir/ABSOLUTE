@@ -226,9 +226,73 @@ class TestToolExecution:
         from api.utils.molecule_resolver import MoleculeInfo
         mol = MoleculeInfo(cid=2244, name="Aspirin", smiles="CC(=O)Oc1ccccc1C(=O)O",
                            formula="C9H8O4", mw=180.16, source="pubchem")
-        with patch("api.utils.lab_agent._execute_tool",
-                   AsyncMock(return_value={"found": True, "cid": 2244, "formula": "C9H8O4"})):
+        with patch("api.utils.molecule_resolver.resolve", AsyncMock(return_value=mol)):
             result = await _execute_tool("pharma_lookup", {"molecule": "Aspirin"})
+        assert result["found"] is True
+        assert result["cid"] == 2244
+        assert result["formula"] == "C9H8O4"
+
+    # 2026-08-20: run_admet was declared on the pharma_lookup tool schema and
+    # advertised in the assistant's own chat replies, but the handler never
+    # read the flag -- confirmed by reading real Lab Assistant chat history
+    # (lab_chat_sessions), where a user's ADMET request for Gefitinib got a
+    # wrong self-diagnosis ("PubChem didn't return a CID") instead of the
+    # real cause (run_admet was a complete no-op).
+    @pytest.mark.asyncio
+    async def test_pharma_lookup_run_admet_true_merges_admet_data(self):
+        from api.utils.lab_agent import _execute_tool
+        from api.utils.molecule_resolver import MoleculeInfo
+        mol = MoleculeInfo(cid=2244, name="Aspirin", smiles="CC(=O)Oc1ccccc1C(=O)O",
+                           formula="C9H8O4", mw=180.16, source="pubchem")
+        admet_response = MagicMock(status_code=200)
+        admet_response.json.return_value = {"status": "success", "absorption_pct": 78.5}
+        mock_client = AsyncMock()
+        mock_client.post = AsyncMock(return_value=admet_response)
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.molecule_resolver.resolve", AsyncMock(return_value=mol)):
+            with patch("api.utils.lab_agent.httpx.AsyncClient", return_value=mock_client):
+                result = await _execute_tool("pharma_lookup", {"molecule": "Aspirin", "run_admet": True})
+
+        assert result["found"] is True
+        assert result["admet"] == {"status": "success", "absorption_pct": 78.5}
+        assert "admet_error" not in result
+        called_url = mock_client.post.call_args[0][0]
+        assert called_url.endswith("/pharma/admet-smiles")
+        assert mock_client.post.call_args[1]["json"]["smiles"] == mol.smiles
+
+    @pytest.mark.asyncio
+    async def test_pharma_lookup_run_admet_http_error_surfaces_not_silent(self):
+        from api.utils.lab_agent import _execute_tool
+        from api.utils.molecule_resolver import MoleculeInfo
+        mol = MoleculeInfo(cid=2244, name="Aspirin", smiles="CC(=O)Oc1ccccc1C(=O)O",
+                           formula="C9H8O4", mw=180.16, source="pubchem")
+        admet_response = MagicMock(status_code=503, text="ADMET engine unavailable")
+        mock_client = AsyncMock()
+        mock_client.post = AsyncMock(return_value=admet_response)
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.utils.molecule_resolver.resolve", AsyncMock(return_value=mol)):
+            with patch("api.utils.lab_agent.httpx.AsyncClient", return_value=mock_client):
+                result = await _execute_tool("pharma_lookup", {"molecule": "Aspirin", "run_admet": True})
+
+        assert "admet" not in result
+        assert "503" in result["admet_error"]
+
+    @pytest.mark.asyncio
+    async def test_pharma_lookup_without_run_admet_never_calls_admet_endpoint(self):
+        from api.utils.lab_agent import _execute_tool
+        from api.utils.molecule_resolver import MoleculeInfo
+        mol = MoleculeInfo(cid=2244, name="Aspirin", smiles="CC(=O)Oc1ccccc1C(=O)O",
+                           formula="C9H8O4", mw=180.16, source="pubchem")
+        with patch("api.utils.molecule_resolver.resolve", AsyncMock(return_value=mol)):
+            with patch("api.utils.lab_agent.httpx.AsyncClient") as mock_cls:
+                result = await _execute_tool("pharma_lookup", {"molecule": "Aspirin"})
+
+        assert "admet" not in result
+        mock_cls.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_aqoe_compute_returns_amplitude(self):

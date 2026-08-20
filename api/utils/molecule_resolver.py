@@ -134,6 +134,38 @@ async def _cache_set(key: str, info: MoleculeInfo) -> None:
 
 _PROPS = "IsomericSMILES,CanonicalSMILES,MolecularFormula,MolecularWeight,IUPACName"
 
+# 2026-08-20: found reading real Lab Assistant chat history
+# (lab_chat_sessions) that a live PubChem lookup for a genuinely real,
+# well-known drug (Gefitinib) failed with "HTTP/1.1 503 PUGREST.ServerBusy"
+# -- NCBI's own documented rate-limit signal (not "this molecule doesn't
+# exist"), and every call site here treated any non-200 as a dead end with
+# zero retry. A transient upstream busy response was indistinguishable from
+# a real "not found" to the end user. 2 retries with a short backoff is
+# NCBI's own recommended handling for 503/PUGREST.ServerBusy.
+_RETRY_STATUSES = frozenset({503})
+_MAX_RETRIES = 2
+_RETRY_BACKOFF_S = 0.5
+
+
+async def _get_with_retry(http: httpx.AsyncClient, url: str) -> httpx.Response:
+    r = await http.get(url)
+    for attempt in range(_MAX_RETRIES):
+        if r.status_code not in _RETRY_STATUSES:
+            return r
+        await asyncio.sleep(_RETRY_BACKOFF_S * (attempt + 1))
+        r = await http.get(url)
+    return r
+
+
+async def _post_with_retry(http: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
+    r = await http.post(url, **kwargs)
+    for attempt in range(_MAX_RETRIES):
+        if r.status_code not in _RETRY_STATUSES:
+            return r
+        await asyncio.sleep(_RETRY_BACKOFF_S * (attempt + 1))
+        r = await http.post(url, **kwargs)
+    return r
+
 
 def _extract_smiles(row: dict) -> str:
     return (
@@ -145,7 +177,7 @@ def _extract_smiles(row: dict) -> str:
 
 
 async def _fetch_by_cid(cid: int, http: httpx.AsyncClient) -> Optional[dict]:
-    r = await http.get(f"{_PUBCHEM}/compound/cid/{cid}/property/{_PROPS}/JSON")
+    r = await _get_with_retry(http, f"{_PUBCHEM}/compound/cid/{cid}/property/{_PROPS}/JSON")
     if r.status_code != 200:
         return None
     rows = r.json().get("PropertyTable", {}).get("Properties", [])
@@ -153,8 +185,8 @@ async def _fetch_by_cid(cid: int, http: httpx.AsyncClient) -> Optional[dict]:
 
 
 async def _cid_from_name(name: str, http: httpx.AsyncClient) -> Optional[int]:
-    r = await http.get(
-        f"{_PUBCHEM}/compound/name/{httpx.URL(name).path}/cids/JSON"
+    r = await _get_with_retry(
+        http, f"{_PUBCHEM}/compound/name/{httpx.URL(name).path}/cids/JSON"
     )
     if r.status_code != 200:
         return None
@@ -163,8 +195,8 @@ async def _cid_from_name(name: str, http: httpx.AsyncClient) -> Optional[int]:
 
 
 async def _cid_from_smiles(smiles: str, http: httpx.AsyncClient) -> Optional[int]:
-    r = await http.post(
-        f"{_PUBCHEM}/compound/smiles/cids/JSON",
+    r = await _post_with_retry(
+        http, f"{_PUBCHEM}/compound/smiles/cids/JSON",
         data={"smiles": smiles},
     )
     if r.status_code != 200:
@@ -213,8 +245,8 @@ async def _resolve_from_pubchem(text: str, input_type: str) -> MoleculeInfo:
             elif input_type in ("name", "formula"):
                 cid = await _cid_from_name(text.strip(), http)
             elif input_type == "inchi":
-                r = await http.post(
-                    f"{_PUBCHEM}/compound/inchi/cids/JSON",
+                r = await _post_with_retry(
+                    http, f"{_PUBCHEM}/compound/inchi/cids/JSON",
                     data={"inchi": text},
                 )
                 if r.status_code == 200:
