@@ -481,6 +481,34 @@ article9/certify` (той самий перевірений патерн, що �
 template()` (K-18). Етапи 4-5 (публікація схеми, контакт з реальними
 Notified Bodies) — свідомо заблоковані без окремого дозволу партнера.
 
+### K-19 — K-16/17/18 мали нуль фронтенд-презентації (та сама категорія бага, що й K-03) ✅ ЗРОБЛЕНО, задеплоєно, live-verified (браузер + curl)
+Після завершення технічного рівня AI Act Evidence roadmap (K-16/17/18) —
+перевірка за тим самим принципом, що й K-03/K-06/K-15: `grep` по
+`medicine-portal/` на `evidence_package`/`gap-analysis`/
+`declaration_template` = 0 збігів. Реальна, живо перевірена можливість
+існувала лише в API, нуль презентації на сайті.
+**Фікс:** `pharma_discovery.py`'s `run_discovery_pipeline()` Stage 6 уже
+рахує реальні `assessment`/`cert` у скоупі — додано 4 опційних поля
+(`include_evidence_package`, `include_ai_components`, `include_gap_
+analysis`, `include_declaration_template`), що перевикористовують той
+самий сертифікований прогін, без окремого round-trip до `/compliance/
+article9/*`. Той самий opt-in принцип, що й `anchor_on_chain` (K-15).
+`discover/page.tsx` — новий чекбокс "ПАКЕТ ДОКАЗОВОСТІ (ANNEX IV/V)"
+(вимкнений без EU AI Act сертифіката) + панель результату: legalStatus-
+попередження, реальні AI-компоненти, кольорова стрічка §1-9 Annex IV
+(covered/partial/manufacturer-gated), розгортна таблиця Annex V.
+7 нових тестів, 69/69 `test_pharma_discovery.py` (122/122 разом з
+`test_compliance.py`).
+- Живо: curl на реальний `/pharma/discovery/screen` з усіма 4 прапорцями
+  (4 реальних AI-компоненти, 4/9 covered + 4/9 partial + 1/9
+  manufacturer-gated, усі 8 пунктів Annex V) → потім реальна браузерна
+  сесія на `localhost:3000/discover` — чекбокс, панель, кольорові
+  Annex IV бейджі, розгортна Annex V таблиця — усе рендериться і
+  заповнюється коректно на живому прогоні (pipeline `PD_9AE15079`,
+  сертифікат `0a235f0217155ed5da59ff65c60816c8`). Коміт `e02c071`.
+**Це закриває весь ланцюжок K-16→K-19** (реальна можливість → юридична
+точність → фронтенд-презентація) за одну сесію.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
