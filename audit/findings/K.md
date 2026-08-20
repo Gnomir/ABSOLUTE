@@ -200,6 +200,75 @@ Gefitinib у реальну бібліотеку → `sa_score: 1.58` (коре�
 
 ---
 
+### K-10 — `mpo_optimizer` — реальний Pareto-фронт, не вигаданий ✅ ЗРОБЛЕНО, live-verified
+Партнер підтвердив ("так") — побудувати єдиний реалістичний пункт зі
+списку K-09. Виявилось: `core/pareto_hit_selector.py` уже мав справжнє
+Pareto-домінування (живило `/pharma/screen`'s `pareto_select`), а
+`pharma_discovery.py`'s власний docstring роками стверджував "Lead
+Optimization — Pareto-optimal candidates" — без жодної реалізації.
+**Фікс:** узагальнив спільне ядро (`_pareto_mask`), додав
+`pareto_front_discovery()` з власним набором об'єктивів цього пайплайну
+(binding + ADMET overall + sa_score, деградує до 2 об'єктивів у
+синтетичному режимі — той самий чесний паттерн). Виправив 2 застарілі
+рядки docstring, що плутали ADMET-формулу (зважена сума) із "Pareto".
+Opt-in `pareto_select` на ендпоінті, `is_pareto_optimal` на кожному ліді,
+`pareto_optimal_count` у відповіді. Підключено на сайті (чекбокс, колонка
+PARETO, бейдж-лічильник).
+**9 нових тестів** + живо перевірено ДВІЧІ: curl (2-об'єктивний
+синтетичний режим і 3-об'єктивний режим з реальними Aspirin/Gefitinib/
+Ibuprofen/Caffeine — коректний фронт в обох) і повний браузерний цикл на
+`localhost:3000/discover` (чекбокс → "PARETO-ОПТИМАЛЬНІ 1/10" → правильно
+позначений лід у таблиці). Коміт `fe46a8b`.
+
+---
+
+### K-11 — Партнер: не зовнішні інтеграції, поглибити наявні інструменти ✅ ЗРОБЛЕНО, live-verified
+Партнер відхилив пропозицію зовнішніх інтеграцій (openFDA/PatentsView/
+AutoDock Vina) — "Ми розширимо вже існуючі інструменти. Додавши інші
+функціональні можливості, щоб розкрити глибину". Аудит показав:
+`pharma.py`'s `/pharma/screen` роками мав багату медхім-модель
+(IC50/pIC50, QED, potency class, hERG/CYP3A4 risk, size class, oral
+bioavailability class, PAINS alerts) — а `pharma_discovery_screen`
+(флагманська Discovery-сторінка + інструмент Lab Assistant) віддавав лише
+один композитний `admet.overall`.
+**Фікс:** усі 9 функцій із `pharma.py` перевикористано як є (не
+переписано) в `pharma_discovery.py`: `ic50_nm`, `pic50`, `potency_class`,
+`qed_score`, `herg_risk`, `cyp3a4_risk`, `size_class`,
+`oral_bioavailability_class`, `pains_alert` — тепер на кожному
+`lead_compounds[i]`. Підключено на сайті (колонки PIC50/POTENCY/QED/HERG +
+inline ⚠ PAINS-індикатор). Живо перевірено і curl, і реальним браузером —
+конкретна сполука коректно позначена VERY_POTENT/QED 0.90/MEDIUM hERG,
+інша — CHELATOR PAINS-алерт. Коміт `684d162`.
+
+---
+
+### K-12 — Та сама медхім-глибина в 2 інших флагманських пайплайнах 🔵 код готовий, тести зелені, деплой у процесі
+"Продовжуємо поглиблюватись... для усіх" — систематично перевірив ІНШІ
+скринінг-пайплайни на той самий дефіцит: `grep` показав 0 медхім-полів
+у `pharma_cascade.py`, `universal_cascade.py`, `api/utils/screening_jobs.py`.
+- **`pharma_cascade.py`** (`_cascade_pipeline`'s `top_candidates`) — усі 9
+  полів додано (без `sa_score`: цей ендпоінт назавжди `synthetic_
+  demonstration`, чесно задокументовано, SMILES ніколи немає). 1 новий
+  тест, 68/68 зелені.
+- **`universal_cascade.py`** — reuses `_cascade_pipeline` напряму →
+  автоматично успадкував фікс, нуль додаткової роботи. 55/55 зелені
+  (regression-перевірка, не нова робота).
+- **`api/utils/screening_jobs.py`** (`execute_library_screen`, спільне
+  ядро і для `POST /pharma/library/screen`, і для async job-шляху) — усі
+  9 полів + `sa_score` (тут SMILES РЕАЛЬНІ — реальна завантажена
+  бібліотека користувача). Попутно знайдено: `rotatable_bonds` вибирався
+  з SQL, але НІКОЛИ не перетворювався на масив і мовчки губився — виправлено
+  заодно (потрібен для QED/oral-bioavailability/PAINS). Обчислення
+  застосовано лише до фінальних top-50 (після сортування/обрізання), не до
+  повного списку хітів (може бути до 1,000,000 рядків) — щоб не додати
+  O(бібліотека) Python-прохід. 2 нових тести, 14/14 зелені.
+- **Разом:** 386/386 тестів у 6 пов'язаних файлах.
+- **TODO:** дочекатись `docker compose build api` (b3k87bsfg), deploy,
+  живо curl на `/pharma/library/screen` з реальною завантаженою бібліотекою
+  — підтвердити реальний `sa_score` + повний профіль на топ-хітах.
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив

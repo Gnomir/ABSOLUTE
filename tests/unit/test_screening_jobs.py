@@ -80,6 +80,66 @@ class TestExecuteLibraryScreen:
         assert energies == sorted(energies)
 
     @pytest.mark.asyncio
+    async def test_hits_carry_full_medchem_profile(self):
+        """2026-08-20: pharma.py's /pharma/screen has long carried real
+        IC50/pIC50/QED/potency-class/hERG/CYP3A4/size-class/oral-
+        bioavailability-class/PAINS/SA scoring -- this endpoint (real
+        uploaded-library screening, shared by both the sync
+        /pharma/library/screen and the async job path) only ever returned
+        binding_energy + a generic drug_likeness_score. Reused pharma.py's
+        own functions, not reimplemented. Also regression-covers
+        rotatable_bonds, which the SQL query already selected but the code
+        silently dropped before this fix."""
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [
+            {"id": i, "name": f"C{i}", "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+             "mw": 200 + i * 10, "logp": 2.0, "hbd": 1, "hba": 2,
+             "rotatable_bonds": 3, "lipinski_pass": True}
+            for i in range(5)
+        ]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen("user@example.com", _Payload())
+
+        assert result["hits"], "fixture should produce at least one hit"
+        for h in result["hits"]:
+            assert h["rot_bonds"] == 3
+            assert h["ic50_nm"] > 0
+            assert h["pic50"] > 0
+            assert h["potency_class"] in {
+                "ULTRA_POTENT", "VERY_POTENT", "POTENT", "MODERATE", "WEAK", "INACTIVE"}
+            assert 0.0 < h["qed_score"] <= 1.0
+            assert h["herg_risk"] in {"LOW", "MEDIUM", "HIGH"}
+            assert h["cyp3a4_risk"] in {"LOW", "MEDIUM", "HIGH"}
+            assert h["size_class"] in {"FRAGMENT", "LEAD_LIKE", "DRUG_LIKE", "BEYOND_RO5"}
+            assert h["oral_bioavailability_class"] in {
+                "CLASS_I_HIGH", "CLASS_II_MEDIUM", "CLASS_III_LOW"}
+            assert "type" in h["pains_alert"] and "count" in h["pains_alert"]
+            # Real SMILES in this fixture -> sa_score must be a real number.
+            assert h["sa_score"] is not None
+            assert 1.0 <= h["sa_score"] <= 10.0
+
+    @pytest.mark.asyncio
+    async def test_hits_sa_score_none_without_smiles(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [
+            {"id": 1, "name": "C1", "smiles": None, "mw": 250.0, "logp": 2.0,
+             "hbd": 1, "hba": 2, "rotatable_bonds": 3, "lipinski_pass": True}
+        ]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen("user@example.com", _Payload())
+
+        if result["hits"]:
+            assert result["hits"][0]["sa_score"] is None
+
+    @pytest.mark.asyncio
     async def test_row_limit_bound_param_used_not_old_5000_literal(self):
         """Regression: the artificial LIMIT 5000 cap is gone — the query
         binds _MAX_SCREEN_LIBRARY_ROWS (1_000_000) as a parameter."""

@@ -28,6 +28,12 @@ import numpy as np
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
+from api.routes.pharma import (
+    _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
+    _herg_risk_level, _cyp3a4_risk_level, _drug_size_class,
+    _oral_bioavailability_class, _pains_alert,
+)
+from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +89,10 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
     logp_array = np.array([(c.get("logp") or 2.5) for c in compounds], dtype=np.float32)
     hbd_array = np.array([(c.get("hbd") or 0) for c in compounds], dtype=np.float32)
     hba_array = np.array([(c.get("hba") or 0) for c in compounds], dtype=np.float32)
+    # 2026-08-20: rotatable_bonds was already selected by the SQL query above
+    # but silently dropped here -- never turned into an array, never reached
+    # any hit. Needed for QED/oral-bioavailability/PAINS below.
+    rot_array = np.array([(c.get("rotatable_bonds") or 0) for c in compounds], dtype=np.float32)
     id_array = [c["id"] for c in compounds]
     name_array = [c["name"] for c in compounds]
     smiles_array = [c.get("smiles") for c in compounds]
@@ -132,10 +142,38 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
             "lipinski_compliant": lipinski_array[orig_idx],
             "mw": float(mw_array[orig_idx]),
             "logp": float(logp_array[orig_idx]),
+            "hbd": int(hbd_array[orig_idx]),
+            "hba": int(hba_array[orig_idx]),
+            "rot_bonds": int(rot_array[orig_idx]),
         })
 
     hits.sort(key=lambda h: h["binding_energy_kcal_mol"])
     best = hits[0]["binding_energy_kcal_mol"] if hits else 0.0
+    top_hits = hits[:50]
+
+    # 2026-08-20 (partner: "deepen existing tools, not new external
+    # integrations"): pharma.py's /pharma/screen has long carried real
+    # IC50/pIC50/QED/potency-class/hERG/CYP3A4-risk/size-class/oral-
+    # bioavailability-class/PAINS/SA scoring -- this endpoint (real
+    # uploaded-library screening, used by both the sync and async/job
+    # paths) only ever returned binding_energy + a generic drug_likeness_
+    # score. Computed only for the top 50 already returned (not the full
+    # hit list, which can be up to _MAX_SCREEN_LIBRARY_ROWS=1,000,000 rows)
+    # to keep this proportionate to the existing per-hit dict-building cost
+    # rather than adding an O(library size) Python-level pass.
+    for h in top_hits:
+        pic50 = _pic50_from_dg(h["binding_energy_kcal_mol"])
+        h["ic50_nm"] = round(_ic50_from_dg(h["binding_energy_kcal_mol"]), 3)
+        h["pic50"] = pic50
+        h["potency_class"] = _drug_potency_class(pic50)
+        h["qed_score"] = _qed_score(h["mw"], h["logp"], h["hbd"], h["hba"], h["rot_bonds"])
+        h["herg_risk"] = _herg_risk_level(h["mw"], h["logp"], h["hbd"])
+        h["cyp3a4_risk"] = _cyp3a4_risk_level(h["mw"], h["logp"])
+        h["size_class"] = _drug_size_class(h["mw"])
+        h["oral_bioavailability_class"] = _oral_bioavailability_class(
+            h["mw"], h["logp"], h["hbd"], h["hba"], h["rot_bonds"])
+        h["pains_alert"] = _pains_alert(h["mw"], h["logp"], h["hbd"], h["hba"], h["rot_bonds"])
+        h["sa_score"] = _calculate_sa_score(h["smiles"]) if h.get("smiles") else None
 
     return {
         "status": "ok",
@@ -143,7 +181,7 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
         "qubits_used": payload.qubits,
         "library_size": len(compounds),
         "after_lipinski_filter": int(np.sum(lipinski_mask)),
-        "hits": hits[:50],
+        "hits": top_hits,
         "best_binding_energy": best,
         "hit_rate_pct": round(len(hits) / max(1, len(compounds)) * 100, 1),
         "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),

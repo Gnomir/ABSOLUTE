@@ -297,6 +297,32 @@ class TestCascadePipeline:
         for i, c in enumerate(top_candidates, 1):
             assert c["rank"] == i
 
+    def test_top_candidates_carry_full_medchem_profile(self):
+        """2026-08-20: pharma.py's /pharma/screen has long carried real
+        IC50/pIC50/QED/potency-class/hERG/CYP3A4/size-class/oral-
+        bioavailability-class/PAINS scoring -- this endpoint (the other
+        flagship screening pipeline, alongside pharma_discovery_screen,
+        which got the same treatment earlier the same pass) only ever
+        exposed cascade_score + raw descriptors. Reused pharma.py's own
+        functions, not reimplemented."""
+        cpds = [_good_cpd(i) for i in range(200)]
+        _, top_candidates, _ = _cascade_pipeline(
+            cpds, self._default_stages(), amp=0.9, top_k_final=5
+        )
+        for c in top_candidates:
+            assert c["ic50_nm"] > 0
+            assert c["pic50"] > 0
+            assert c["potency_class"] in {
+                "ULTRA_POTENT", "VERY_POTENT", "POTENT", "MODERATE", "WEAK", "INACTIVE"}
+            assert 0.0 < c["qed_score"] <= 1.0
+            assert c["herg_risk"] in {"LOW", "MEDIUM", "HIGH"}
+            assert c["cyp3a4_risk"] in {"LOW", "MEDIUM", "HIGH"}
+            assert c["size_class"] in {"FRAGMENT", "LEAD_LIKE", "DRUG_LIKE", "BEYOND_RO5"}
+            assert c["oral_bioavailability_class"] in {
+                "CLASS_I_HIGH", "CLASS_II_MEDIUM", "CLASS_III_LOW"}
+            assert "type" in c["pains_alert"] and "count" in c["pains_alert"]
+            assert "sa_score" not in c  # never applicable -- always synthetic here
+
     def test_top_candidates_have_cascade_score(self):
         cpds = [_good_cpd(i) for i in range(200)]
         _, top_candidates, _ = _cascade_pipeline(

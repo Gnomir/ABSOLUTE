@@ -54,7 +54,12 @@ from api.routes.pharma_discovery import (
 )
 from core.topological_sector_pruning import sector_similarity_score
 from api.utils.eu_ai_act import assess_article9, issue_certificate
-from api.routes.pharma import _persist_pharma_history
+from api.routes.pharma import (
+    _persist_pharma_history,
+    _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
+    _herg_risk_level, _cyp3a4_risk_level, _drug_size_class,
+    _oral_bioavailability_class, _pains_alert,
+)
 
 router = APIRouter()
 
@@ -379,6 +384,26 @@ def _cascade_pipeline(
             if key in cpd:
                 stage_scores[cfg.stage_type] = cpd[key]
 
+        # 2026-08-20 (partner: "deepen existing tools, not new external
+        # integrations"): pharma.py's /pharma/screen has long carried real
+        # IC50/pIC50/QED/potency-class/hERG/CYP3A4-risk/size-class/oral-
+        # bioavailability-class/PAINS scoring; pharma_discovery_screen got
+        # the same treatment earlier this pass. This endpoint (the other
+        # flagship screening pipeline) only ever exposed cascade_score +
+        # raw descriptors. sa_score deliberately NOT added here -- this
+        # endpoint is always synthetic_demonstration (no real-library mode
+        # at all, see _SYNTHETIC_DATA_SOURCE_NOTE above), so a SMILES-based
+        # score would be permanently None, unlike pharma_discovery.py where
+        # it's real for use_real_library runs.
+        mw_f = float(cpd.get("mw") or 0.0)
+        logp_f = float(cpd.get("logp") or 0.0)
+        hbd_i = int(cpd.get("hbd") or 0)
+        hba_i = int(cpd.get("hba") or 0)
+        rotb_i = int(cpd.get("rot_bonds") or 0)
+        binding_score = _binding_affinity_score(mw_f, logp_f, amp)
+        binding_affinity_kcal_mol = round(-6.0 - binding_score * 6.0, 2)
+        pic50 = _pic50_from_dg(binding_affinity_kcal_mol)
+
         top_candidates.append({
             "rank": rank,
             "compound_id": cpd.get("compound_id", f"CPD_{rank:06d}"),
@@ -390,6 +415,17 @@ def _cascade_pipeline(
             "hba": cpd.get("hba"),
             "rot_bonds": cpd.get("rot_bonds"),
             "tpsa": cpd.get("tpsa"),
+            "binding_affinity_kcal_mol": binding_affinity_kcal_mol,
+            "ic50_nm": round(_ic50_from_dg(binding_affinity_kcal_mol), 3),
+            "pic50": pic50,
+            "potency_class": _drug_potency_class(pic50),
+            "qed_score": _qed_score(mw_f, logp_f, hbd_i, hba_i, rotb_i),
+            "herg_risk": _herg_risk_level(mw_f, logp_f, hbd_i),
+            "cyp3a4_risk": _cyp3a4_risk_level(mw_f, logp_f),
+            "size_class": _drug_size_class(mw_f),
+            "oral_bioavailability_class": _oral_bioavailability_class(
+                mw_f, logp_f, hbd_i, hba_i, rotb_i),
+            "pains_alert": _pains_alert(mw_f, logp_f, hbd_i, hba_i, rotb_i),
         })
 
     return stage_results, top_candidates, survivors
