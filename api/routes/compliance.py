@@ -23,6 +23,7 @@ from api.utils.eu_ai_act import (
     AISystemDomain,
     RiskLevel,
     assess_article9,
+    build_evidence_package,
     format_compliance_report,
     issue_certificate,
 )
@@ -64,6 +65,20 @@ class AssessRequest(BaseModel):
 class CertifyRequest(BaseModel):
     system_id: str = Field(..., min_length=1, max_length=128)
     assessment_id: str = Field(..., description="ID returned from /assess")
+    include_evidence_package: bool = Field(
+        False, description="If True, attach a structured compliance-evidence "
+                            "document (api/utils/eu_ai_act.py::build_evidence_"
+                            "package) alongside the certificate -- an explicit, "
+                            "machine-readable statement that this platform "
+                            "output is evidence in support of certification, "
+                            "not an EU AI Act certificate itself (only a "
+                            "Notified Body may issue one, Article 43).")
+    include_ai_components: bool = Field(
+        False, description="With include_evidence_package=True, also attach "
+                            "real held-out accuracy/ROC-AUC for the pharma "
+                            "domain's RandomForest ADMET models (BBB/P-gp/"
+                            "hERG/DILI), read from their own on-disk metadata "
+                            "files -- not meaningful outside domain='pharma'.")
 
 
 class AssessResponse(BaseModel):
@@ -96,6 +111,7 @@ class CertifyResponse(BaseModel):
     immutable_hash: str
     checks_passed: int
     checks_total: int
+    evidence_package: Optional[Dict[str, Any]] = None
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -200,16 +216,24 @@ async def article9_report(assessment_id: str) -> Dict[str, Any]:
 @router.post("/compliance/article9/certify", response_model=CertifyResponse, tags=["compliance"])
 async def article9_certify(req: CertifyRequest, request: Request):
     """
-    Issue a formal EU AI Act Article 9 compliance certificate.
+    Generate this platform's internal Article 9 compliance-evidence record.
 
     Requires a prior successful assessment (assessment_id from /assess).
-    The certificate includes:
+    The record includes:
     - SHA-256 immutable hash covering all fields
     - O(1) amplitude proof from A.B.S.O.L.U.T.E.
     - Energy disclosure per Article 72
     - Compliance standards list (EU AI Act + FIPS 203)
 
     **Cannot be issued if assessment score < 90% or system is not compliant.**
+
+    **Legal note:** this is evidence in support of certification, not an
+    EU AI Act certificate itself -- only a Notified Body, designated by a
+    national competent authority under Article 43 (Module B/D, Annex VII),
+    may issue one. Set `include_evidence_package=true` for a structured
+    document that states this explicitly and packages the evidence for
+    either a manufacturer self-assessment (Annex VII Declaration of
+    Conformity) or a Notified Body's own audit.
     """
     cached = _assessment_cache.get(req.assessment_id)
     if not cached:
@@ -240,6 +264,22 @@ async def article9_certify(req: CertifyRequest, request: Request):
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
+    evidence_package = None
+    if req.include_evidence_package:
+        from core.reproducibility_receipt import compute_receipt
+        evidence_receipt = compute_receipt(
+            method="compliance_article9_certify",
+            inputs={"system_id": req.system_id, "domain": assessment.domain.value},
+            output={"certificate_id": cert.certificate_id,
+                    "immutable_hash": cert.immutable_hash},
+        )
+        evidence_package = build_evidence_package(
+            certificate=cert,
+            assessment=assessment,
+            reproducibility_receipt=evidence_receipt,
+            include_ai_components=req.include_ai_components,
+        )
+
     return CertifyResponse(
         certificate_id=cert.certificate_id,
         system_id=cert.system_id,
@@ -257,6 +297,7 @@ async def article9_certify(req: CertifyRequest, request: Request):
         immutable_hash=cert.immutable_hash,
         checks_passed=cert.checks_passed,
         checks_total=cert.checks_total,
+        evidence_package=evidence_package,
     )
 
 

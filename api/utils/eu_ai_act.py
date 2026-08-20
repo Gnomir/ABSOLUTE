@@ -570,3 +570,129 @@ def format_compliance_report(assessment: RiskAssessment) -> Dict[str, Any]:
             "total": len(assessment.checks),
         },
     }
+
+
+# ── Evidence Package (v0.1) ─────────────────────────────────────────────────
+# 2026-08-20: added after the partner pointed out a real terminology risk --
+# `certificate`/`issue_certificate` above describe themselves with language
+# ("certificate", "issuer") that reads as an officially issued EU AI Act
+# certificate. Only a Notified Body, designated by a national competent
+# authority and acting under the Module B/D route (Article 43 + Annex VII),
+# can issue one of those. What this platform actually produces is evidence
+# in support of either route (manufacturer self-assessment, or material
+# handed to a Notified Body's own audit) -- this function packages that
+# evidence honestly, under its own vocabulary, and never claims to BE the
+# certificate.
+#
+# Every field below is either read from an existing, already-computed
+# object (ComplianceCertificate/RiskAssessment/reproducibility_receipt/
+# blockchain_anchor) or loaded from a real on-disk model-metadata file
+# (core/ml_models/*_metadata.json, written by the actual training scripts).
+# Nothing here is invented -- there is no hardware/version list of AI
+# components that don't exist in this codebase (unlike the illustrative
+# GFlowNet/ChemBERTa-2-77M/AWS-A100 example the partner's own draft schema
+# used to explain the JSON-LD shape).
+
+_EVIDENCE_SCHEMA_VERSION = "0.1"
+
+# Real, on-disk model metadata -- never hardcoded numbers, so this can't
+# silently drift from the actual trained checkpoints it describes.
+_MODEL_METADATA_FILES: Dict[str, str] = {
+    "cns_penetration": "core/ml_models/cns_penetration_metadata.json",
+    "dili_herg": "core/ml_models/dili_herg_metadata.json",
+}
+
+
+def _load_real_ai_components() -> List[Dict[str, Any]]:
+    """Real RandomForest ADMET components, described from their own
+    on-disk metadata files -- returns [] (not fabricated entries) if a
+    metadata file is missing in this deployment, e.g. a slimmed-down
+    non-pharma build."""
+    import os
+
+    components: List[Dict[str, Any]] = []
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+    for group_id, rel_path in _MODEL_METADATA_FILES.items():
+        abs_path = os.path.join(base_dir, rel_path)
+        if not os.path.isfile(abs_path):
+            continue
+        try:
+            with open(abs_path, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            continue
+
+        for model_key, model_meta in meta.items():
+            if not model_key.endswith("_model") or not isinstance(model_meta, dict):
+                continue
+            components.append({
+                "componentId": f"{group_id}.{model_key}",
+                "algorithm": model_meta.get("algorithm"),
+                "dataset": model_meta.get("dataset"),
+                "heldOutAccuracy": model_meta.get("accuracy"),
+                "heldOutRocAuc": model_meta.get("roc_auc"),
+                "nTrain": model_meta.get("n_train"),
+                "nTest": model_meta.get("n_test"),
+                "trainedAt": meta.get("trained_at"),
+                "validationMethodology": meta.get("methodology_source"),
+                "knownLimitations": meta.get("known_limitations", []),
+                "metadataSource": rel_path,
+            })
+    return components
+
+
+def build_evidence_package(
+    certificate: ComplianceCertificate,
+    assessment: RiskAssessment,
+    reproducibility_receipt: Optional[Dict[str, Any]] = None,
+    blockchain_anchor: Optional[Dict[str, Any]] = None,
+    include_ai_components: bool = False,
+) -> Dict[str, Any]:
+    """
+    Package an already-issued ComplianceCertificate + its RiskAssessment
+    (and, when available, this run's reproducibility_receipt/
+    blockchain_anchor) into a structured compliance-evidence document.
+
+    This is NOT an EU AI Act certificate. See `legalStatus` in the
+    returned dict -- it says so explicitly, in the artifact itself, not
+    only in this docstring.
+
+    include_ai_components: when True, attaches real held-out metrics for
+    the platform's RandomForest ADMET models (BBB/P-gp/hERG/DILI), read
+    from their own on-disk metadata files. Off by default -- most callers
+    (non-pharma domains, or pharma runs that didn't use these specific
+    models) shouldn't get pharma-specific model metadata attached.
+    """
+    return {
+        "@context": {
+            "@vocab": "https://absolute-platform.internal/schema/compliance-evidence/v0.1#",
+        },
+        "@type": "EvidencePackage",
+        "schemaVersion": _EVIDENCE_SCHEMA_VERSION,
+        "legalStatus": {
+            "isOfficialCertificate": False,
+            "note": (
+                "This package documents compliance-relevant evidence generated "
+                "by the platform itself. It is NOT an EU AI Act certificate -- "
+                "only a Notified Body, designated by a national competent "
+                "authority and acting under Article 43 (Module B/D, Annex VII), "
+                "may issue one. This package is meant to support either the "
+                "manufacturer's own Declaration of Conformity (Annex VII "
+                "self-assessment) or a Notified Body's audit -- it does not "
+                "substitute for either."
+            ),
+        },
+        "riskManagement": format_compliance_report(assessment),
+        "internalComplianceRecord": {
+            "recordId": certificate.certificate_id,
+            "issuedAt": certificate.issued_at,
+            "validUntil": certificate.valid_until,
+            "standardsReferenced": certificate.compliance_standards,
+            "energyReport": certificate.energy_report,
+            "immutableHash": certificate.immutable_hash,
+        },
+        "reproducibility": reproducibility_receipt,
+        "blockchainAnchor": blockchain_anchor,
+        "aiComponents": _load_real_ai_components() if include_ai_components else [],
+    }

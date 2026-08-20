@@ -403,6 +403,60 @@ class TestComplianceEndpoints:
         assert cert["energy_kwh"] < 1.0
         assert cert["co2_kg"] < 1.0
 
+    def test_certify_evidence_package_off_by_default(self, client):
+        """2026-08-20: certify() language read as an officially issued EU
+        AI Act certificate -- only a Notified Body may issue one (Article
+        43, Module B/D, Annex VII). evidence_package is opt-in and, when
+        omitted, must be absent, not a half-filled placeholder."""
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "evidence-default-001", "domain": "finance", "qubits": 512,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "evidence-default-001", "assessment_id": assessment_id,
+        })
+        assert r2.status_code == 200
+        assert r2.json()["evidence_package"] is None
+
+    def test_certify_evidence_package_states_legal_status(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "evidence-legal-001", "domain": "pharma", "qubits": 512,
+            "has_logging": True, "has_human_oversight": True,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "evidence-legal-001", "assessment_id": assessment_id,
+            "include_evidence_package": True,
+        })
+        assert r2.status_code == 200
+        pkg = r2.json()["evidence_package"]
+        assert pkg is not None
+        assert pkg["legalStatus"]["isOfficialCertificate"] is False
+        assert "Notified Body" in pkg["legalStatus"]["note"]
+        assert pkg["riskManagement"]["system_id"] == "evidence-legal-001"
+        assert pkg["internalComplianceRecord"]["recordId"] == r2.json()["certificate_id"]
+        assert pkg["reproducibility"]["receipt_hash"]
+        assert pkg["aiComponents"] == []  # include_ai_components not requested
+
+    def test_certify_evidence_package_with_real_ai_components(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "evidence-ai-001", "domain": "pharma", "qubits": 512,
+            "has_logging": True, "has_human_oversight": True,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "evidence-ai-001", "assessment_id": assessment_id,
+            "include_evidence_package": True, "include_ai_components": True,
+        })
+        pkg = r2.json()["evidence_package"]
+        components = pkg["aiComponents"]
+        assert len(components) > 0
+        for c in components:
+            # Real metrics only -- never a fabricated model name/version.
+            assert c["componentId"]
+            assert c["metadataSource"].startswith("core/ml_models/")
+            assert 0.0 <= c["heldOutAccuracy"] <= 1.0
+
     def test_certify_system_id_mismatch_rejected(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
             "system_id": "real-system",
