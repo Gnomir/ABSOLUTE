@@ -102,25 +102,48 @@ absolute-api python -c "from license_server.receipt_registry import ..."`)
 
 ---
 
-## В процесі / наступні кроки (якщо сесія перерветься — почни звідси)
+## Завершено цим заходом (K-01 … K-05)
 
-- [x] `docker compose build web` (b22fx4vos) — done, exit 0, чекбокс і панель
-      підтверджені живо через браузер на `localhost:3000/discover`.
-- [ ] Дочекатись `docker compose build api` (task b2e4jw095) — фікс K-04,
-      потім `docker compose up -d api`, живо: `docker exec absolute-api
-      python -c "from license_server.receipt_registry import
-      ReceiptAnchorRegistry"` без помилки, і повний цикл через браузер —
-      чекбокс "АНКОРУВАТИ В BLOCKCHAIN" + справжній `tx_hash` з посиланням
-      на `amoy.polygonscan.com`, не повідомлення про недоступність модуля.
+- [x] K-01 — `screening_jobs` history endpoint. Коміт `0af1d3d`.
+- [x] K-02 — самовиправлення хибної "Фази 2" в артефакті.
+- [x] K-03 — blockchain-toggle на `/discover`. Live-verified через браузер.
+- [x] K-04 — `.dockerignore` + `requirements.docker.txt` фікс. Live-verified:
+      `docker exec absolute-api python -c "from license_server.receipt_registry
+      import ReceiptAnchorRegistry"` — без помилки.
+- [x] K-05 — `tx_hash` `0x`-префікс. Live-verified: реальна транзакція
+      `0xc311faaf6640e547eed79c9c79d23a01c3cf2a51dfb6a58e0fa2f6df7d043832`
+      на Polygon Amoy, підтверджено НЕЗАЛЕЖНО через WebFetch на
+      `amoy.polygonscan.com` — status success, правильний контракт,
+      timestamp 2026-08-20T08:38:05Z.
+- [x] Усе закомічено разом: `6d1015f`.
+- [x] Артефакт оновлено новою секцією 07 з посиланням на реальну tx.
+
+### K-06 — Публічний "Live Accuracy" бейдж на сторінці логіну 🔵 код готовий, деплой у процесі
+`GET /pharma-chem/validate/badge` (публічний, без авторизації, кеш 6г) існував
+у API з 16.08.2026 з явним коментарем "Partner decision on whether to actually
+surface this badge publicly is a separate, unmade business call" — 0 згадок
+у фронтенді. Живий виклик показав **verdict: NEEDS_REVIEW, overall_score
+48.7%**, одна властивість (HOMO-LUMO gap) з від'ємною кореляцією (r=-0.36).
+Партнер прямо запитаний (AskUserQuestion) — обрав "Публікувати як є" (чесна
+цифра, узгоджено з дисципліною розкриття проєкту, не лише коли вигідно).
+- `medicine-portal/app/(auth)/login/page.tsx` — новий блок під формою логіну:
+  verdict-пілюля (колір за verdict: mint/amber/red), overall_score, N,
+  per-property Pearson r (кожен зі своїм кольором за силою кореляції), і
+  дослівна методологічна примітка з API.
+- **TODO:** дочекатись `docker compose build web` (bahkyj238), deploy,
+  live-verify через curl/браузер що блок реально рендериться на `/login`
+  з реальними живими цифрами (не hardcoded).
+
+---
+
+## Наступні кроки (якщо сесія перерветься — почни звідси)
+
 - [ ] Продовжити пошук інших реальних, невикористаних backend-можливостей без
       фронтенд-презентації (та сама категорія бага, що й K-03) — перевірити
       `/reproducibility/verify-plate-layout` уже підключено (так, verifyPlateLayout
       в discover/page.tsx) — інші кандидати ще не перевірені:
       `/pharma-chem/validate/badge`, `/pharma/screen/selectivity*`,
       `/genomics/crispr-screen`, `/pharma-chem/protein-batch`.
-- [ ] Після live-verify — git commit фронтенд-зміни (medicine-portal).
-- [ ] Оновити артефакт (claude.ai/code/artifact/e4b306e3-...) новою секцією
-      про K-03 після живої перевірки (не раніше — не публікувати неперевірене).
 
 ---
 

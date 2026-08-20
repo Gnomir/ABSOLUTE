@@ -4,10 +4,38 @@ import apiClient, { setCSRFToken } from '@/lib/api-client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, Lock, Terminal } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+
+// GET /pharma-chem/validate/badge (api/routes/pharma_chem_validate.py) — public,
+// no-auth, cached 6h. Blind validation against 48 named reference compounds,
+// deliberately shown as-is (including a weak/negative per-property r) rather
+// than only when flattering: matches this platform's disclosure discipline
+// (amplitude_saturated, target_match, etc.) elsewhere in the API/UI.
+interface ValidationBadge {
+    verdict: 'VALIDATED' | 'PARTIAL' | 'NEEDS_REVIEW';
+    overall_score: number;
+    n_molecules: number;
+    per_property_summary: Record<string, { pearson_r: number | null; n: number | null }>;
+    computed_at: string;
+    methodology_url: string;
+    note: string;
+}
+
+const VERDICT_COLOR: Record<ValidationBadge['verdict'], string> = {
+    VALIDATED: 'var(--mint)',
+    PARTIAL: 'var(--amber)',
+    NEEDS_REVIEW: 'var(--red)',
+};
+
+const PROPERTY_LABELS: Record<string, string> = {
+    ground_state_energy_hartree: 'Ground-state energy',
+    ionization_potential_ev: 'Ionization potential',
+    homo_lumo_gap_ev: 'HOMO-LUMO gap',
+    mean_electronegativity: 'Electronegativity',
+};
 
 const loginSchema = z.object({
     user_id: z.string()
@@ -54,10 +82,17 @@ const errorStyle: React.CSSProperties = {
 export default function LoginPage() {
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
+    const [badge, setBadge] = useState<ValidationBadge | null>(null);
 
     const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
     });
+
+    useEffect(() => {
+        apiClient.get('/pharma-chem/validate/badge')
+            .then(r => setBadge(r.data))
+            .catch(() => setBadge(null)); // never block login on this
+    }, []);
 
     const onSubmit = async (data: LoginFormData) => {
         try {
@@ -198,6 +233,43 @@ export default function LoginPage() {
                     60% REVENUE → COME BACK ALIVE FOUNDATION · ЗСУ
                 </div>
             </div>
+
+            {badge && (
+                <div style={{
+                    marginTop: '1.5rem',
+                    paddingTop: '1rem',
+                    borderTop: '1px solid var(--border)',
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                        <span style={{
+                            fontFamily: 'var(--font-mono)', fontSize: '0.56rem', fontWeight: 700,
+                            letterSpacing: '0.08em', color: VERDICT_COLOR[badge.verdict],
+                            border: `1px solid ${VERDICT_COLOR[badge.verdict]}`, padding: '0.15rem 0.5rem',
+                        }}>
+                            {badge.verdict.replace('_', ' ')}
+                        </span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
+                            LIVE ACCURACY: {(badge.overall_score * 100).toFixed(1)}% · N={badge.n_molecules}
+                        </span>
+                    </div>
+                    <div style={{
+                        display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.3rem 0.8rem',
+                        fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginBottom: '0.5rem',
+                    }}>
+                        {Object.entries(badge.per_property_summary).map(([prop, m]) => (
+                            <div key={prop} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span>{PROPERTY_LABELS[prop] ?? prop}</span>
+                                <span style={{ color: m.pearson_r != null && m.pearson_r >= 0.7 ? 'var(--mint)' : m.pearson_r != null && m.pearson_r >= 0 ? 'var(--amber)' : 'var(--red)' }}>
+                                    r={m.pearson_r?.toFixed(2) ?? 'n/a'}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.48rem', color: 'var(--text-dim)', lineHeight: 1.5, textAlign: 'center' }}>
+                        {badge.note}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
