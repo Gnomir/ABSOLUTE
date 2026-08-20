@@ -43,6 +43,11 @@ interface DiscoveryResponse {
   amplitude_saturated: boolean;
   amplitude_note?: string | null;
   reproducibility_receipt: ReproducibilityReceipt | null;
+  // api/routes/pharma_discovery.py::_try_anchor_receipt — opt-in real
+  // on-chain anchor of reproducibility_receipt on Polygon Amoy. Never
+  // fails the request: every outcome (anchored, not configured, contract
+  // reverted, unexpected error) comes back as this disclosed shape.
+  blockchain_anchor: { anchored: true; tx_hash: string; contract_address: string } | { anchored: false; reason: string } | null;
 }
 
 interface BenchmarkResponse {
@@ -129,6 +134,7 @@ export default function DiscoverPage() {
   const [nCompounds, setNCompounds] = useState(1_000_000);
   const [topK, setTopK] = useState(10);
   const [certify, setCertify] = useState(true);
+  const [anchorOnChain, setAnchorOnChain] = useState(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<DiscoveryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -175,6 +181,7 @@ export default function DiscoverPage() {
         system_id: `discover-${target.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
         top_k: topK,
         use_real_library: useRealLibrary,
+        anchor_on_chain: anchorOnChain,
       });
       setResult(r.data);
     } catch (err: unknown) {
@@ -468,6 +475,13 @@ export default function DiscoverPage() {
                 <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} />
                 EU AI ACT СЕРТИФІКАТ
               </label>
+              <label
+                title="Анкорує SHA-256 ресіпт відтворюваності реальною транзакцією в блокчейні Polygon Amoy — незалежний, публічно перевірний доказ для регулятора (не потребує довіри до нас)"
+                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer', alignSelf: 'end', paddingBottom: '0.3rem' }}
+              >
+                <input type="checkbox" checked={anchorOnChain} onChange={e => setAnchorOnChain(e.target.checked)} />
+                АНКОРУВАТИ В BLOCKCHAIN
+              </label>
             </div>
 
             <button
@@ -573,6 +587,32 @@ export default function DiscoverPage() {
                   <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>
                     code={result.reproducibility_receipt.code_version}
                   </span>
+                </div>
+              )}
+
+              {result.blockchain_anchor && (
+                <div style={{ ...panelStyle, borderLeft: `3px solid ${result.blockchain_anchor.anchored ? 'var(--mint)' : 'var(--amber)'}`, display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                    POLYGON AMOY АНКОР:
+                  </span>
+                  {result.blockchain_anchor.anchored ? (
+                    <>
+                      <a
+                        href={`https://amoy.polygonscan.com/tx/${result.blockchain_anchor.tx_hash}`}
+                        target="_blank" rel="noopener noreferrer"
+                        style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--mint)', fontWeight: 600, textDecoration: 'underline' }}
+                      >
+                        {result.blockchain_anchor.tx_hash.slice(0, 18)}… ↗
+                      </a>
+                      <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+                        contract={result.blockchain_anchor.contract_address.slice(0, 10)}…
+                      </span>
+                    </>
+                  ) : (
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                      не заанкоровано — {result.blockchain_anchor.reason}
+                    </span>
+                  )}
                 </div>
               )}
             </>

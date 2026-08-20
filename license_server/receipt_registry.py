@@ -195,7 +195,15 @@ class ReceiptAnchorRegistry:
         if receipt.status != 1:
             raise RuntimeError("Receipt anchoring failed")
 
-        return receipt.transactionHash.hex()
+        # 2026-08-20: HexBytes.hex() in the installed web3/hexbytes version
+        # returns WITHOUT a "0x" prefix (live-confirmed against a real
+        # Polygon Amoy transaction) -- every caller that builds an explorer
+        # URL or otherwise treats this as a canonical Ethereum tx hash got a
+        # malformed value. The existing unit test's mock (`hex=lambda: "0x"
+        # + "f" * 64`) baked in the wrong assumption and stayed green through
+        # this bug -- fixed alongside this change.
+        tx_hash_hex = receipt.transactionHash.hex()
+        return tx_hash_hex if tx_hash_hex.startswith("0x") else "0x" + tx_hash_hex
 
     async def verify_anchor(self, receipt_hash_hex: str) -> Dict:
         """

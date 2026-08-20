@@ -1,6 +1,12 @@
-# A.B.S.O.L.U.T.E. — Docker production dependencies (no torch/CUDA)
-# torch + sentence-transformers excluded: ~5GB CUDA not needed in API container
-# Knowledge base embeddings use lightweight fallback when torch unavailable
+# A.B.S.O.L.U.T.E. — Docker production dependencies
+# torch: CPU-only wheel (~190MB, not the ~5GB CUDA build) — needed live by
+# core/aqua_toxicity_predictor.py (/pharma/toxicity-predict, real trained
+# Tox21 model) and core/embedding_service.py (knowledge-base embeddings).
+# 2026-08-11: confirmed both were dead in the deployed container without
+# this (toxicity-predict returned 503; embedding_service hung/fell back).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.13.0+cpu
+sentence-transformers>=2.2.2
 
 # Core API
 numpy>=1.26.4,<2.0.0
@@ -52,6 +58,10 @@ requests>=2.31.0
 # Anthropic Claude API (Lab Assistant + Claude Admin Assistant)
 anthropic>=0.30.0
 
+# OpenAI-compatible client (Lab Assistant BYOK: OpenAI / Qwen / Kimi / OpenRouter presets
+# all share this one SDK via api/utils/llm_providers.py::OpenAICompatibleProvider)
+openai>=1.40.0
+
 # ML (Isolation Forest — core/compound_anomaly_sentinel.py, /pharma/screen anomaly detection)
 scikit-learn>=1.4.0
 
@@ -60,6 +70,15 @@ scikit-learn>=1.4.0
 # which had been silently falling back to the pure-Python "Core B" engine — rdkit was
 # never actually installed in this image before 2026-08-03)
 rdkit>=2024.3.1
+
+# Blockchain (Polygon Amoy reproducibility-receipt anchoring —
+# license_server/receipt_registry.py, imported by api/routes/blockchain.py +
+# pharma_discovery.py's anchor_on_chain. Was entirely missing from this file
+# -- get_receipt_registry() always raised "module unavailable" in the built
+# image, live-confirmed 2026-08-20, ModuleNotFoundError for both
+# license_server itself (see .dockerignore) and web3/eth_account.)
+web3>=7.0.0
+eth-account>=0.13.0
 
 # Testing (needed for healthcheck scripts)
 pytest>=8.3.0

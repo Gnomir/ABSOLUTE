@@ -44,6 +44,10 @@ verify_*.py
 test_*.py
 failing_tests_investigation/
 benchmarks/
+# core/aqua_toxicity_predictor.py (/pharma/toxicity-predict) imports
+# SmilesTokenizer/AQUAClassifier from this specific file at runtime —
+# whitelisted the same way holomisha/server/adapters/*.py were (2026-08-10).
+!benchmarks/tox21_aqua_benchmark.py
 
 # Docs (not needed in container)
 docs/
@@ -174,7 +178,19 @@ examples/
 firmware/
 img/
 lancedb_ai_school/
-license_server/
+license_server/*
+# 2026-08-20: api/routes/blockchain.py + pharma_discovery.py's anchor_on_chain
+# import license_server.receipt_registry at runtime -- excluding the whole
+# directory meant the api image always hit "module unavailable" for every
+# on-chain anchor attempt (confirmed live: ModuleNotFoundError inside the
+# running absolute-api container), independent of whether web3/eth-account
+# were even installed. receipt_registry.py only imports web3/eth_account +
+# stdlib (no other license_server.* modules), so re-including just this one
+# file (plus __init__.py, required for `from license_server.X import Y` to
+# resolve as a package) keeps the rest of license_server/ (its own FastAPI
+# app, routes, docs) out of the api image as originally intended.
+!license_server/__init__.py
+!license_server/receipt_registry.py
 reports/
 demonstration/
 test/

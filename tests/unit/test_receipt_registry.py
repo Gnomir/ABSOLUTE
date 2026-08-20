@@ -110,8 +110,12 @@ class TestAnchorReceipt:
         registry.web3 = MagicMock()
         registry.web3.eth.get_transaction_count.return_value = 5
         registry.web3.eth.gas_price = 1_000_000_000
+        # Real HexBytes.hex() (the installed web3/hexbytes version) returns
+        # WITHOUT a "0x" prefix -- mocking it with the prefix already baked
+        # in let a real formatting bug (missing "0x" in the returned
+        # tx_hash) stay hidden behind a green test. See receipt_registry.py.
         registry.web3.eth.wait_for_transaction_receipt.return_value = MagicMock(
-            status=1, transactionHash=MagicMock(hex=lambda: "0x" + "f" * 64)
+            status=1, transactionHash=MagicMock(hex=lambda: "f" * 64)
         )
         registry.account.sign_transaction.return_value = MagicMock(raw_transaction=b"signed")
 

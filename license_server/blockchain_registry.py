@@ -147,7 +147,13 @@ class BlockchainLicenseRegistry:
         if receipt.status != 1:
             raise RuntimeError("License registration failed")
         
-        return receipt.transactionHash.hex()
+        # 2026-08-20: HexBytes.hex() (installed web3/hexbytes version)
+        # returns WITHOUT a "0x" prefix -- same bug found+fixed live in
+        # receipt_registry.py::anchor_receipt(). Not yet deployed (no
+        # LICENSE_REGISTRY_CONTRACT configured), fixed for correctness
+        # before first use rather than left for a future live incident.
+        h = receipt.transactionHash.hex()
+        return h if h.startswith("0x") else "0x" + h
     
     async def validate_license(self, license_key: str) -> Dict:
         """
@@ -207,7 +213,13 @@ class BlockchainLicenseRegistry:
         
         receipt = self.web3.eth.wait_for_transaction_receipt(tx_hash)
         
-        return receipt.transactionHash.hex()
+        # 2026-08-20: HexBytes.hex() (installed web3/hexbytes version)
+        # returns WITHOUT a "0x" prefix -- same bug found+fixed live in
+        # receipt_registry.py::anchor_receipt(). Not yet deployed (no
+        # LICENSE_REGISTRY_CONTRACT configured), fixed for correctness
+        # before first use rather than left for a future live incident.
+        h = receipt.transactionHash.hex()
+        return h if h.startswith("0x") else "0x" + h
     
     async def revoke_license(self, license_key: str) -> str:
         """
@@ -239,7 +251,13 @@ class BlockchainLicenseRegistry:
         
         receipt = self.web3.eth.wait_for_transaction_receipt(tx_hash)
         
-        return receipt.transactionHash.hex()
+        # 2026-08-20: HexBytes.hex() (installed web3/hexbytes version)
+        # returns WITHOUT a "0x" prefix -- same bug found+fixed live in
+        # receipt_registry.py::anchor_receipt(). Not yet deployed (no
+        # LICENSE_REGISTRY_CONTRACT configured), fixed for correctness
+        # before first use rather than left for a future live incident.
+        h = receipt.transactionHash.hex()
+        return h if h.startswith("0x") else "0x" + h
     
     async def record_usage(
         self,
@@ -280,7 +298,8 @@ class BlockchainLicenseRegistry:
             signed_tx.rawTransaction
         )
         
-        return tx_hash.hex()
+        h = tx_hash.hex()
+        return h if h.startswith("0x") else "0x" + h
     
     def is_license_valid_on_chain(self, license_key: str) -> bool:
         """
