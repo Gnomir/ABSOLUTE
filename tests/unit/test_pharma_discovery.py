@@ -103,6 +103,29 @@ class TestPipeline:
         assert all("sa_score" in c for c in r.lead_compounds)
         assert all(c["sa_score"] is None for c in r.lead_compounds)
 
+    async def test_leads_carry_full_medchem_profile(self):
+        """2026-08-20: pharma.py's /pharma/screen has long carried real
+        IC50/pIC50/QED/potency-class/hERG/CYP3A4/size-class/oral-
+        bioavailability-class/PAINS scoring -- pharma_discovery_screen (the
+        flagship Discovery page + Lab Assistant tool) only ever exposed a
+        single composite admet.overall number. Reused pharma.py's own
+        functions, not reimplemented -- this checks they're wired and
+        return sane values, not the underlying formulas (already covered
+        by test_pharma.py)."""
+        r = await run_discovery_pipeline("KRAS", 1_000, 512, False, "test", top_k=5)
+        for c in r.lead_compounds:
+            assert c["ic50_nm"] > 0
+            assert c["pic50"] > 0
+            assert c["potency_class"] in {
+                "ULTRA_POTENT", "VERY_POTENT", "POTENT", "MODERATE", "WEAK", "INACTIVE"}
+            assert 0.0 < c["qed_score"] <= 1.0
+            assert c["herg_risk"] in {"LOW", "MEDIUM", "HIGH"}
+            assert c["cyp3a4_risk"] in {"LOW", "MEDIUM", "HIGH"}
+            assert c["size_class"] in {"FRAGMENT", "LEAD_LIKE", "DRUG_LIKE", "BEYOND_RO5"}
+            assert c["oral_bioavailability_class"] in {
+                "CLASS_I_HIGH", "CLASS_II_MEDIUM", "CLASS_III_LOW"}
+            assert "type" in c["pains_alert"] and "count" in c["pains_alert"]
+
     async def test_pareto_select_off_by_default(self):
         """2026-08-20: pareto_select is opt-in -- must not compute/mark
         anything when the caller doesn't ask for it."""

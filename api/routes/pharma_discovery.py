@@ -77,7 +77,12 @@ from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
 from api.utils.eu_ai_act import assess_article9, issue_certificate
 from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
-from api.routes.pharma import _persist_pharma_history
+from api.routes.pharma import (
+    _persist_pharma_history,
+    _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
+    _herg_risk_level, _cyp3a4_risk_level, _drug_size_class,
+    _oral_bioavailability_class, _pains_alert,
+)
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from core.pareto_hit_selector import pareto_front_discovery as _pareto_front_discovery
 from core.compound_anomaly_sentinel import (
@@ -659,10 +664,37 @@ async def run_discovery_pipeline(
             # key -- see data_source honesty note above), real for
             # use_real_library=True runs.
             sa_score = _calculate_sa_score(c["smiles"]) if c.get("smiles") else None
+            binding_affinity = round(-6.0 - score * 6.0, 2)
+
+            # 2026-08-20 (same audit pass): pharma.py's /pharma/screen has
+            # carried real IC50/pIC50/QED/potency-class/hERG/CYP3A4/size-
+            # class/oral-bioavailability-class/PAINS scoring for a long
+            # time -- this pipeline (the flagship Discovery page and Lab
+            # Assistant's pharma_discovery_screen tool) only ever exposed a
+            # single composite "admet.overall" number. All of these are
+            # pure functions of descriptors already computed above (mw/
+            # logp/hbd/hba/rotb) plus this lead's own binding affinity --
+            # reused as-is, not reimplemented, so they carry the same
+            # references/validation as the screen endpoint's version.
+            mw_f, logp_f, hbd_i, hba_i, rotb_i = (
+                float(mw_array[i]), float(logp_array[i]),
+                int(hbd_array[i]), int(hba_array[i]), int(rot_array[i]),
+            )
+            pic50 = _pic50_from_dg(binding_affinity)
             lead = {
                 **c,
                 "score": round(score, 6),
-                "binding_affinity_kcal_mol": round(-6.0 - score * 6.0, 2),
+                "binding_affinity_kcal_mol": binding_affinity,
+                "ic50_nm": round(_ic50_from_dg(binding_affinity), 3),
+                "pic50": pic50,
+                "potency_class": _drug_potency_class(pic50),
+                "qed_score": _qed_score(mw_f, logp_f, hbd_i, hba_i, rotb_i),
+                "herg_risk": _herg_risk_level(mw_f, logp_f, hbd_i),
+                "cyp3a4_risk": _cyp3a4_risk_level(mw_f, logp_f),
+                "size_class": _drug_size_class(mw_f),
+                "oral_bioavailability_class": _oral_bioavailability_class(
+                    mw_f, logp_f, hbd_i, hba_i, rotb_i),
+                "pains_alert": _pains_alert(mw_f, logp_f, hbd_i, hba_i, rotb_i),
                 "lipinski_compliant": float(1.0 - (
                     (mw_array[i] > 500) + (logp_array[i] > 5) +
                     (hbd_array[i] > 5) + (hba_array[i] > 10)

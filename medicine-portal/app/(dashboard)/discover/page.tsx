@@ -27,6 +27,17 @@ interface LeadCompound {
   // (no smiles), a real number (1=easy, 10=hard) for use_real_library leads.
   sa_score?: number | null;
   is_pareto_optimal?: boolean;
+  // 2026-08-20: same medicinal-chemistry fields /pharma/screen has always
+  // returned (api/routes/pharma.py), wired into this pipeline's leads too.
+  ic50_nm: number;
+  pic50: number;
+  potency_class: 'ULTRA_POTENT' | 'VERY_POTENT' | 'POTENT' | 'MODERATE' | 'WEAK' | 'INACTIVE';
+  qed_score: number;
+  herg_risk: 'LOW' | 'MEDIUM' | 'HIGH';
+  cyp3a4_risk: 'LOW' | 'MEDIUM' | 'HIGH';
+  size_class: string;
+  oral_bioavailability_class: string;
+  pains_alert: { type: string; count: number; details: string[] };
 }
 
 interface DiscoveryResponse {
@@ -567,6 +578,7 @@ export default function DiscoverPage() {
                       <tr style={{ borderBottom: '1px solid var(--border)' }}>
                         {[
                           'ID', 'MW', 'LOGP', 'BINDING (KCAL/MOL)', 'LIPINSKI', 'ADMET',
+                          'PIC50', 'POTENCY', 'QED', 'HERG',
                           ...(result.lead_compounds.some(c => c.sa_score != null) ? ['SA'] : []),
                           ...(paretoSelect ? ['PARETO'] : []),
                         ].map(h => (
@@ -577,12 +589,21 @@ export default function DiscoverPage() {
                     <tbody>
                       {result.lead_compounds.map((c, i) => (
                         <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
-                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>{c.compound_id}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                            {c.compound_id}
+                            {c.pains_alert?.type !== 'NONE' && (
+                              <span title={`PAINS alert: ${c.pains_alert.details.join(', ')} (property-based approximation — confirm with SMARTS/RDKit)`} style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>
+                            )}
+                          </td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{c.mw}</td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{c.logp}</td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', fontWeight: 700 }}>{c.binding_affinity_kcal_mol}</td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: c.lipinski_compliant ? 'var(--mint)' : 'var(--red)' }}>{c.lipinski_compliant ? '✓' : '✗'}</td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{(c.admet.overall * 100).toFixed(1)}%</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }} title={`IC50 = ${c.ic50_nm.toFixed(1)} nM`}>{c.pic50.toFixed(2)}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>{c.potency_class.replace('_', ' ')}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{c.qed_score.toFixed(2)}</td>
+                          <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: c.herg_risk === 'HIGH' ? 'var(--red)' : c.herg_risk === 'MEDIUM' ? 'var(--amber)' : 'var(--mint)' }}>{c.herg_risk}</td>
                           {result.lead_compounds.some(lc => lc.sa_score != null) && (
                             <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
                               {c.sa_score != null ? c.sa_score.toFixed(1) : '—'}
