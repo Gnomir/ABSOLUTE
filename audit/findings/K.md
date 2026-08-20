@@ -275,7 +275,7 @@ inline ⚠ PAINS-індикатор). Живо перевірено і curl, і 
 
 ---
 
-### K-13 — Реальна бібліотека користувача не мала ані reproducibility receipt, ані сертифікації 🔵 код готовий, тести зелені, деплой у процесі
+### K-13 — Реальна бібліотека користувача не мала ані reproducibility receipt, ані сертифікації ✅ ЗРОБЛЕНО, задеплоєно, live-verified
 Продовжуючи "поглиблюватись для усіх" — систематично перевірив, чи всі
 флагманські пайплайни мають однаковий набір гарантій (не лише медхім-поля
 з K-12, а й сам "Compliance-as-a-Service" пропозиційний шар). Виявив:
@@ -296,9 +296,40 @@ sync `/pharma/library/screen`, і для async job-шляху — САМЕ то�
 детермінізм receipt_hash при однакових вводах — regression-guard проти
 того самого класу багів, що вже був знайдений і виправлений у
 cascade_screen). 86/86 у 2 пов'язаних файлах.
-- **TODO:** дочекатись `docker compose build api` (bvu0wcn8z), deploy,
-  живо curl на `/pharma/library/screen?certify=true` з реальною
-  бібліотекою — підтвердити реальний сертифікат + receipt.
+- Живо curl `certify=true` проти реальної завантаженої бібліотеки:
+  реальний `certificate_id` (`ac808c43...`), `immutable_hash`, і
+  `reproducibility_receipt` з реальним `receipt_hash`. Коміт `a2ae6c5`.
+- Перевірено (не гап): pharma_chem.py/pharma_chem_validate.py — інший
+  домен (квантова хімія фіксованих 24 молекул, не hit-ranking) — медхім-
+  поля тут недоречні. selectivity_screening і select_budget в pharma.py —
+  навмисно "тонкі" за власним, чесним докстрінгом (не дублюють PAINS/
+  toxicity шар), не баг. genomics_pipeline.py — інший домен взагалі.
+
+---
+
+### K-14 — Аномалія-детекція реальних сполук — була лише в 1 з 2 місць, де реально потрібна 🔵 код готовий, тести зелені, деплой у процесі
+Систематична перевірка cross-cutting можливостей (не лише медхім K-12, а
+й `is_anomalous`, `anchor_on_chain`, sector-prune, `smooth_landscape`) по
+всіх pharma-пайплайнах. Ключове усвідомлення: аномалія-детекція
+(`core/compound_anomaly_sentinel.py`, Isolation Forest) навмисно НЕ
+працює на синтетичних даних (чесний коментар у pharma_discovery.py:
+"outlier не має хімічного сенсу для аналітично згенерованих заглушок") —
+тому `pharma_cascade.py`/`universal_cascade.py` (завжди синтетика) свідомо
+НЕ кандидати на цей фікс, на відміну від медхім-полів. Але
+`execute_library_screen` (реальні завантажені сполуки, завжди) — це
+буквально той випадок, для якого перевірку створено, а вона там
+НІКОЛИ не працювала.
+**Фікс:** аномалія-детекція тепер працює над усім отриманим батчем (та
+сама популяція, що й pharma_discovery.py перевіряє), з тим самим guard'ом
+`MIN_SAMPLES_FOR_DETECTION=10`. Кожен хіт отримує `is_anomalous`/
+`anomaly_score`/`anomaly_contributing_features`; топ-рівень відповіді —
+`compound_anomalies` (n_checked/n_anomalous/anomalous_compound_ids), той
+самий формат, що й у discovery. 4 нових тести (немає полів при <10 зразків,
+реальний вкинутий outlier коректно позначений на рівні всієї популяції,
+звичайний хіт коректно `is_anomalous=False`). 88/88 у 2 файлах.
+- **TODO:** дочекатись `docker compose build api` (bea7cb5nk), deploy,
+  живо curl з реальною бібліотекою (нормальні + один явно екстремальний
+  запис) — підтвердити реальне спрацювання Isolation Forest.
 
 ---
 

@@ -188,6 +188,63 @@ class TestExecuteLibraryScreen:
             r2["reproducibility_receipt"]["receipt_hash"]
 
     @pytest.mark.asyncio
+    async def test_anomaly_fields_absent_below_min_samples(self):
+        """2026-08-20: pharma_discovery_screen runs statistical outlier
+        detection over real compounds -- deliberately never over synthetic
+        ones, since 'outlier' isn't chemically meaningful for analytically-
+        generated stand-ins. execute_library_screen only ever screens real
+        uploaded compounds, so it's exactly the case that check is for --
+        but never ran it. Below MIN_SAMPLES_FOR_DETECTION (10), skipped
+        entirely (matches core/compound_anomaly_sentinel.py's own guard)."""
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": i, "name": f"C{i}", "smiles": "CCO", "mw": 250.0 + i,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True} for i in range(5)]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen("user@example.com", _Payload())
+
+        assert result["compound_anomalies"] is None
+        for h in result["hits"]:
+            assert "is_anomalous" not in h
+
+    @pytest.mark.asyncio
+    async def test_anomaly_detected_for_real_outlier_in_large_batch(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        normal = [{"id": i, "name": f"C{i}", "smiles": "CCO", "mw": 300.0,
+                   "logp": 2.5, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                   "lipinski_pass": True} for i in range(12)]
+        outlier = {"id": 999, "name": "Outlier", "smiles": "CCO", "mw": 5000.0,
+                   "logp": 40.0, "hbd": 30, "hba": 40, "rotatable_bonds": 50,
+                   "lipinski_pass": False}
+        comps = normal + [outlier]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen(
+                    "user@example.com",
+                    _Payload(max_mw=10000.0, max_logp=100.0, max_hbd=100, max_hba=100,
+                             binding_threshold_kcal=0.0))
+
+        # Anomaly detection runs over the full fetched batch, independent of
+        # which compounds clear the binding-energy hit threshold -- assert
+        # at that population level rather than assuming the outlier (whose
+        # extreme descriptors also tank its binding-score formula) becomes
+        # a hit itself.
+        assert result["compound_anomalies"] is not None
+        assert result["compound_anomalies"]["n_checked"] == 13
+        assert 999 in result["compound_anomalies"]["anomalous_compound_ids"]
+        # A normal compound (not the outlier) that does clear the binding
+        # threshold must carry the annotation too, correctly False.
+        normal_hit = next(h for h in result["hits"] if h["compound_id"] != 999)
+        assert normal_hit["is_anomalous"] is False
+
+    @pytest.mark.asyncio
     async def test_hits_sa_score_none_without_smiles(self):
         from api.utils.screening_jobs import execute_library_screen
 

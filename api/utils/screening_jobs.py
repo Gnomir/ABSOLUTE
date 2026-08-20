@@ -30,6 +30,10 @@ from sqlalchemy import text
 from api.db.database import AsyncSessionLocal
 from api.utils.eu_ai_act import assess_article9, issue_certificate
 from core.reproducibility_receipt import compute_receipt
+from core.compound_anomaly_sentinel import (
+    detect_anomalies as _detect_compound_anomalies,
+    MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
+)
 from api.routes.pharma import (
     _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
     _herg_risk_level, _cyp3a4_risk_level, _drug_size_class,
@@ -82,6 +86,27 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
     if not compounds:
         raise ValueError("No compounds found for this library")
 
+    # 2026-08-20 (same "deepen existing tools" pass): pharma_discovery_screen
+    # runs statistical outlier detection (core/compound_anomaly_sentinel.py)
+    # over its real-library sample -- deliberately NOT over synthetic-demo
+    # compounds, since "outlier" isn't a chemically meaningful signal for
+    # analytically-generated stand-ins (see that module's own comment).
+    # execute_library_screen only ever operates on real uploaded compounds,
+    # so it's exactly the case that check is FOR -- yet it never ran here.
+    # Run over the full fetched batch (same population pharma_discovery.py
+    # checks), not just the eventual top-50 hits, so a malformed/outlier
+    # compound is flagged even if it never becomes a top pick.
+    anomaly_by_id: dict = {}
+    if len(compounds) >= _ANOMALY_MIN_SAMPLES:
+        anomaly_features = [
+            {"molecular_weight": c.get("mw") or 300, "logp": c.get("logp") or 2.5,
+             "hbd": c.get("hbd") or 0, "hba": c.get("hba") or 0,
+             "rotatable_bonds": c.get("rotatable_bonds") or 0}
+            for c in compounds
+        ]
+        anomaly_results = _detect_compound_anomalies(anomaly_features)
+        anomaly_by_id = {c["id"]: r for c, r in zip(compounds, anomaly_results)}
+
     from api.routes._engine_shared import _amplitude
     prob, x, y, engine = _amplitude(payload.qubits)
 
@@ -123,6 +148,7 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
             # nothing to certify/receipt for an empty run.
             "reproducibility_receipt": None,
             "certificate": None,
+            "compound_anomalies": None,
         }
 
     mw_filtered = mw_array[filtered_indices]
@@ -180,6 +206,21 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
             h["mw"], h["logp"], h["hbd"], h["hba"], h["rot_bonds"])
         h["pains_alert"] = _pains_alert(h["mw"], h["logp"], h["hbd"], h["hba"], h["rot_bonds"])
         h["sa_score"] = _calculate_sa_score(h["smiles"]) if h.get("smiles") else None
+        anomaly = anomaly_by_id.get(h["compound_id"])
+        if anomaly is not None:
+            h["is_anomalous"] = anomaly.is_anomalous
+            h["anomaly_score"] = anomaly.anomaly_score
+            h["anomaly_contributing_features"] = anomaly.contributing_features
+
+    compound_anomalies = None
+    if anomaly_by_id:
+        compound_anomalies = {
+            "n_checked": len(anomaly_by_id),
+            "n_anomalous": sum(1 for r in anomaly_by_id.values() if r.is_anomalous),
+            "anomalous_compound_ids": [
+                cid for cid, r in anomaly_by_id.items() if r.is_anomalous
+            ],
+        }
 
     # 2026-08-20 (same audit pass): unlike its synthetic-demo siblings
     # (pharma_discovery_screen, cascade_screen, /pharma/screen), this
@@ -226,6 +267,7 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
         "computation_time_ms": round((time.perf_counter() - t0) * 1000, 2),
         "reproducibility_receipt": receipt,
         "certificate": cert,
+        "compound_anomalies": compound_anomalies,
     }
 
 
