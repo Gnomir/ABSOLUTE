@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, Eye, FileCheck2, FlaskConical, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -267,6 +267,22 @@ interface CascadeResponse {
   data_source: string;
   data_source_note: string;
   reproducibility_receipt: ReproducibilityReceipt | null;
+  // api/utils/eu_ai_act.py -- opt-in via include_evidence_package/
+  // include_gap_analysis/include_declaration_template (same shape as
+  // discover/page.tsx's DiscoveryResponse). null unless requested.
+  evidence_package: {
+    legalStatus: { isOfficialCertificate: false; note: string };
+    aiComponents: Array<{ componentId: string; heldOutAccuracy: number | null; heldOutRocAuc: number | null }>;
+  } | null;
+  annex_iv_gap_analysis: {
+    annexReference: string;
+    sections: Array<{ section: string; title: string; status: 'covered' | 'partial' | 'requires_manufacturer_input'; evidence: string; gap: string | null }>;
+    summary: { total: number; covered: number; partial: number; requires_manufacturer_input: number };
+  } | null;
+  declaration_of_conformity_template: {
+    annexReference: string;
+    items: Record<string, { value: unknown; source: string }>;
+  } | null;
 }
 
 const panelStyle: React.CSSProperties = {
@@ -1109,6 +1125,7 @@ function CascadeTab() {
   const [nCompounds, setNCompounds] = useState('10000');
   const [topKFinal, setTopKFinal] = useState('20');
   const [certify, setCertify] = useState(false);
+  const [complianceArtifacts, setComplianceArtifacts] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CascadeResponse | null>(null);
@@ -1130,6 +1147,10 @@ function CascadeTab() {
         target: target.trim() || 'Без мішені',
         top_k_final: topK,
         certify,
+        include_evidence_package: complianceArtifacts,
+        include_ai_components: complianceArtifacts,
+        include_gap_analysis: complianceArtifacts,
+        include_declaration_template: complianceArtifacts,
       });
       setResult(r.data);
     } catch (err: unknown) {
@@ -1159,9 +1180,18 @@ function CascadeTab() {
             <input type="number" min={1} max={500} value={topKFinal} onChange={e => setTopKFinal(e.target.value)} style={inputStyle} />
           </div>
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.9rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
           <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} />
           Додати сертифікат EU AI Act Article 9
+        </label>
+        <label
+          title={certify
+            ? "Артефакти доказовості відповідності (НЕ офіційний сертифікат): AI-компоненти з реальними метриками, покриття Annex IV, шаблон Декларації Annex V"
+            : "Потребує увімкненого сертифіката EU AI Act Article 9"}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.9rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: certify ? 'var(--text-secondary)' : 'var(--text-dim)', cursor: certify ? 'pointer' : 'not-allowed' }}
+        >
+          <input type="checkbox" checked={complianceArtifacts} disabled={!certify} onChange={e => setComplianceArtifacts(e.target.checked)} />
+          Пакет доказовості (Annex IV/V)
         </label>
         <button onClick={run} disabled={loading} style={primaryBtnStyle(loading)}>
           {loading ? <Loader2 size={14} /> : <FlaskConical size={14} />} ЗАПУСТИТИ КАСКАД
@@ -1259,6 +1289,52 @@ function CascadeTab() {
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
                 Ризик: {result.eu_ai_act_cert.risk_level} · Оцінка: {result.eu_ai_act_cert.overall_score}
               </div>
+            </div>
+          )}
+
+          {result.evidence_package && (
+            <div style={panelStyle}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                <FileCheck2 size={14} style={{ color: 'var(--cyan)' }} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>ПАКЕТ ДОКАЗОВОСТІ ВІДПОВІДНОСТІ</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.53rem', color: 'var(--amber)', border: '1px solid var(--amber)', padding: '0.05rem 0.35rem' }}>не офіційний сертифікат</span>
+              </div>
+              {result.annex_iv_gap_analysis && (
+                <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
+                  {result.annex_iv_gap_analysis.sections.map(s => (
+                    <span
+                      key={s.section}
+                      title={`§${s.section} ${s.title}: ${s.evidence}${s.gap ? ' — ' + s.gap : ''}`}
+                      style={{
+                        fontFamily: 'var(--font-mono)', fontSize: '0.55rem', padding: '0.1rem 0.35rem', cursor: 'help',
+                        color: s.status === 'covered' ? 'var(--mint)' : s.status === 'partial' ? 'var(--amber)' : 'var(--text-dim)',
+                        border: `1px solid ${s.status === 'covered' ? 'var(--mint)' : s.status === 'partial' ? 'var(--amber)' : 'var(--border)'}`,
+                      }}
+                    >
+                      §{s.section}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {result.declaration_of_conformity_template && (
+                <details>
+                  <summary style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', cursor: 'pointer' }}>
+                    {result.declaration_of_conformity_template.annexReference} — шаблон декларації
+                  </summary>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.4rem' }}>
+                    <tbody>
+                      {Object.entries(result.declaration_of_conformity_template.items).map(([key, item]) => (
+                        <tr key={key}>
+                          <td style={{ padding: '0.15rem 0.5rem 0.15rem 0', verticalAlign: 'top', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{key}</td>
+                          <td style={{ padding: '0.15rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.57rem', color: item.value == null ? 'var(--text-dim)' : 'var(--text-primary)' }}>
+                            {item.value == null ? 'заповнити виробнику' : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              )}
             </div>
           )}
 
