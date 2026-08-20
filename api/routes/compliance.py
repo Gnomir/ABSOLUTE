@@ -27,6 +27,7 @@ from api.utils.eu_ai_act import (
     assess_article9,
     build_evidence_package,
     format_compliance_report,
+    generate_declaration_of_conformity_template,
     issue_certificate,
 )
 from api.routes._engine_shared import (
@@ -81,6 +82,14 @@ class CertifyRequest(BaseModel):
                             "domain's RandomForest ADMET models (BBB/P-gp/"
                             "hERG/DILI), read from their own on-disk metadata "
                             "files -- not meaningful outside domain='pharma'.")
+    include_declaration_template: bool = Field(
+        False, description="If True, attach a fill-in-the-real-parts Annex V "
+                            "(EU declaration of conformity) template -- issued "
+                            "under the internal-control route (Annex VI), not "
+                            "the Notified Body route (Annex VII). Fields the "
+                            "platform cannot determine (GDPR applicability, "
+                            "signature) are explicitly marked "
+                            "requires_manufacturer_input, not fabricated.")
 
 
 class AssessResponse(BaseModel):
@@ -114,6 +123,7 @@ class CertifyResponse(BaseModel):
     checks_passed: int
     checks_total: int
     evidence_package: Optional[Dict[str, Any]] = None
+    declaration_template: Optional[Dict[str, Any]] = None
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -307,6 +317,12 @@ async def article9_certify(req: CertifyRequest, request: Request):
             include_ai_components=req.include_ai_components,
         )
 
+    declaration_template = None
+    if req.include_declaration_template:
+        declaration_template = generate_declaration_of_conformity_template(
+            assessment=assessment, certificate=cert,
+        )
+
     return CertifyResponse(
         certificate_id=cert.certificate_id,
         system_id=cert.system_id,
@@ -325,6 +341,7 @@ async def article9_certify(req: CertifyRequest, request: Request):
         checks_passed=cert.checks_passed,
         checks_total=cert.checks_total,
         evidence_package=evidence_package,
+        declaration_template=declaration_template,
     )
 
 

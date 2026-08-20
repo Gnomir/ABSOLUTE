@@ -939,3 +939,105 @@ def analyze_annex_iv_gap(assessment: RiskAssessment) -> Dict[str, Any]:
             "manufacturer's own responsibility."
         ),
     }
+
+
+# ── Annex V Declaration of Conformity Template (self_assessment_autopilot) ──
+#
+# Annex V ("EU declaration of conformity") of Regulation (EU) 2024/1689
+# requires exactly 8 numbered items (verified against the real regulation
+# text, same discipline as Annex IV above). This is issued under the
+# internal-control conformity assessment route (Annex VI) -- the real
+# self-assessment path -- NOT the Annex VII Notified Body route.
+
+def generate_declaration_of_conformity_template(
+    assessment: RiskAssessment,
+    certificate: Optional[ComplianceCertificate] = None,
+) -> Dict[str, Any]:
+    """
+    Fill a real Annex V template with whatever this platform's own
+    assessment/certificate genuinely knows, and leave the rest honestly
+    blank with `requires_manufacturer_input`.
+
+    This function does NOT issue a declaration -- issuing one is a legal
+    act belonging to the manufacturer alone (Annex V item 8: signature).
+    It only assembles the parts that are real, verifiable platform output.
+    """
+    checks_passed = sum(1 for c in assessment.checks if c.passed)
+    checks_total = len(assessment.checks)
+
+    if assessment.compliant:
+        compliance_value = (
+            f"Compliant with {checks_passed}/{checks_total} Article 9 checks "
+            f"passed (overall_score={assessment.overall_score:.4f})."
+        )
+    else:
+        compliance_value = (
+            f"NOT ready to declare conformity -- only {checks_passed}/"
+            f"{checks_total} Article 9 checks passed "
+            f"(overall_score={assessment.overall_score:.4f}). Do not issue "
+            f"a declaration until the assessment is compliant."
+        )
+
+    return {
+        "@type": "DeclarationOfConformityTemplate",
+        "annexReference": "Annex V (EU declaration of conformity), Regulation (EU) 2024/1689",
+        "conformityAssessmentRoute": (
+            "Annex VI -- conformity assessment based on internal control "
+            "(self-assessment). This template does not reflect the Annex "
+            "VII Notified Body route -- that route requires the Notified "
+            "Body itself to issue its own certificate under Article 43."
+        ),
+        "items": {
+            "1_systemIdentification": {
+                "value": f"{assessment.system_id} (domain: {assessment.domain.value})",
+                "source": "real -- from this Article 9 assessment",
+            },
+            "2_providerDetails": {
+                "value": "Mironov Mykhailo Viktorovych, Ukraine -- "
+                         "RealityForge Ω-7 MAXIMA / A.B.S.O.L.U.T.E.",
+                "source": "real -- matches ART13-3a evidence",
+            },
+            "3_responsibilityStatement": {
+                "value": None,
+                "source": "requires_manufacturer_input -- issued under the sole "
+                          "responsibility of the provider; this is a legal "
+                          "statement, not a computed value",
+            },
+            "4_complianceConfirmation": {
+                "value": compliance_value,
+                "source": "real -- from this Article 9 assessment",
+            },
+            "5_dataProtectionCompliance": {
+                "value": None,
+                "source": "requires_manufacturer_input -- whether GDPR applies, "
+                          "and to what data, depends on what a specific "
+                          "deployment actually processes; not derivable from "
+                          "this generic assessment",
+            },
+            "6_standardsReference": {
+                "value": certificate.compliance_standards if certificate else None,
+                "source": ("real -- from the issued certificate's "
+                           "compliance_standards" if certificate else
+                           "unavailable -- issue a certificate first "
+                           "(POST /compliance/article9/certify)"),
+            },
+            "7_conformityAssessmentDetails": {
+                "value": "N/A -- internal-control route (Annex VI); no "
+                         "Notified Body was involved in this assessment.",
+                "source": "real -- this platform never claims Notified Body involvement",
+            },
+            "8_signatureBlock": {
+                "value": None,
+                "source": "requires_manufacturer_input -- issue location/date, "
+                          "signatory name/function, and signature must be "
+                          "provided and executed by the manufacturer",
+            },
+        },
+        "legalNote": (
+            "This is a fill-in-the-real-parts template, not an issued "
+            "declaration. Signing and issuing an Annex V declaration is a "
+            "legal act belonging to the manufacturer -- fields marked "
+            "requires_manufacturer_input must be completed by them, not "
+            "inferred or fabricated by this platform."
+        ),
+    }

@@ -502,6 +502,45 @@ class TestComplianceEndpoints:
         assert section_3["status"] == "covered"
         assert "LAT1" in section_3["evidence"]
 
+    def test_declaration_template_off_by_default(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "decl-default-001", "domain": "finance", "qubits": 512,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "decl-default-001", "assessment_id": assessment_id,
+        })
+        assert r2.json()["declaration_template"] is None
+
+    def test_declaration_template_has_8_annex_v_items(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "decl-001", "domain": "pharma", "qubits": 512,
+            "has_logging": True, "has_human_oversight": True,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "decl-001", "assessment_id": assessment_id,
+            "include_declaration_template": True,
+        })
+        assert r2.status_code == 200
+        tpl = r2.json()["declaration_template"]
+        assert tpl is not None
+        assert "Annex V" in tpl["annexReference"]
+        assert "Annex VI" in tpl["conformityAssessmentRoute"]
+        items = tpl["items"]
+        assert len(items) == 8
+        # Real, derivable fields must be filled in, not blank.
+        assert items["1_systemIdentification"]["value"] == "decl-001 (domain: pharma)"
+        assert items["2_providerDetails"]["value"]
+        assert "Compliant" in items["4_complianceConfirmation"]["value"]
+        assert items["6_standardsReference"]["value"] == r2.json()["compliance_standards"]
+        # Fields only a legal person can supply must stay honestly blank.
+        assert items["3_responsibilityStatement"]["value"] is None
+        assert items["5_dataProtectionCompliance"]["value"] is None
+        assert items["8_signatureBlock"]["value"] is None
+        for key in ("3_responsibilityStatement", "5_dataProtectionCompliance", "8_signatureBlock"):
+            assert "requires_manufacturer_input" in items[key]["source"]
+
     def test_certify_system_id_mismatch_rejected(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
             "system_id": "real-system",
