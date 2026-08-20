@@ -149,6 +149,7 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
             "reproducibility_receipt": None,
             "certificate": None,
             "compound_anomalies": None,
+            "blockchain_anchor": None,
         }
 
     mw_filtered = mw_array[filtered_indices]
@@ -255,6 +256,17 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
                 "immutable_hash": cert_obj.immutable_hash,
             }
 
+    # 2026-08-20 (same pass): POST /pharma/discovery/screen offers
+    # anchor_on_chain; this sibling endpoint already computes an identical
+    # reproducibility_receipt but never let a caller anchor it. Reuses
+    # pharma_discovery.py's _try_anchor_receipt as-is (generic over any
+    # receipt dict) -- local import to avoid a module-load-time circular
+    # import between pharma_discovery.py and this module.
+    blockchain_anchor = None
+    if getattr(payload, "anchor_on_chain", False):
+        from api.routes.pharma_discovery import _try_anchor_receipt
+        blockchain_anchor = await _try_anchor_receipt(receipt)
+
     return {
         "status": "ok",
         "quantum_engine": engine,
@@ -268,6 +280,7 @@ async def execute_library_screen(account_id: str, payload: Any) -> dict:
         "reproducibility_receipt": receipt,
         "certificate": cert,
         "compound_anomalies": compound_anomalies,
+        "blockchain_anchor": blockchain_anchor,
     }
 
 

@@ -314,6 +314,13 @@ class ScreenLibraryRequest(BaseModel):
     certify: bool = Field(
         False, description="Issue an EU AI Act Article 9 compliance certificate "
                             "for this screening run")
+    anchor_on_chain: bool = Field(
+        False, description="If True, anchor this run's reproducibility_receipt on "
+                            "Polygon (license_server/receipt_registry.py) after "
+                            "computing it -- same opt-in guarantee POST /pharma/"
+                            "discovery/screen offers. Never fails the request: any "
+                            "failure surfaces as a disclosed reason in "
+                            "blockchain_anchor instead.")
 
 
 @router.post("/pharma/library/screen")

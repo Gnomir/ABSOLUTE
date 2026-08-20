@@ -22,7 +22,7 @@ class _Payload:
     """Duck-typed stand-in for pharma_library.ScreenLibraryRequest."""
     def __init__(self, library_id=None, qubits=256, max_mw=500.0, max_logp=5.0,
                  max_hbd=5, max_hba=10, lipinski_only=False,
-                 binding_threshold_kcal=-7.0, certify=False):
+                 binding_threshold_kcal=-7.0, certify=False, anchor_on_chain=False):
         self.library_id = library_id
         self.qubits = qubits
         self.max_mw = max_mw
@@ -32,6 +32,7 @@ class _Payload:
         self.lipinski_only = lipinski_only
         self.binding_threshold_kcal = binding_threshold_kcal
         self.certify = certify
+        self.anchor_on_chain = anchor_on_chain
 
     def model_dump(self):
         return dict(self.__dict__)
@@ -243,6 +244,49 @@ class TestExecuteLibraryScreen:
         # threshold must carry the annotation too, correctly False.
         normal_hit = next(h for h in result["hits"] if h["compound_id"] != 999)
         assert normal_hit["is_anomalous"] is False
+
+    @pytest.mark.asyncio
+    async def test_anchor_on_chain_default_does_not_anchor(self):
+        """2026-08-20: pharma_discovery_screen and cascade_screen both offer
+        anchor_on_chain; this endpoint computes an identical
+        reproducibility_receipt but never let a caller anchor it."""
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": 1, "name": "C1", "smiles": "CCO", "mw": 250.0,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True}]
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                result = await execute_library_screen("user@example.com", _Payload())
+
+        assert result["blockchain_anchor"] is None
+
+    @pytest.mark.asyncio
+    async def test_anchor_on_chain_true_calls_registry(self):
+        from api.utils.screening_jobs import execute_library_screen
+
+        comps = [{"id": 1, "name": "C1", "smiles": "CCO", "mw": 250.0,
+                  "logp": 2.0, "hbd": 1, "hba": 2, "rotatable_bonds": 3,
+                  "lipinski_pass": True}]
+        mock_registry = AsyncMock()
+        mock_registry.anchor_receipt = AsyncMock(return_value="0x" + "c" * 64)
+        mock_registry.contract_address = "0x" + "3" * 40
+
+        with patch("api.utils.screening_jobs.AsyncSessionLocal",
+                   return_value=_rows_session(comps)):
+            with patch("api.routes._engine_shared._amplitude",
+                       return_value=(0.85, 0.2, 0.9, "rust_native")):
+                with patch("api.routes.blockchain.get_receipt_registry",
+                           return_value=mock_registry):
+                    result = await execute_library_screen(
+                        "user@example.com", _Payload(anchor_on_chain=True))
+
+        anchor = result["blockchain_anchor"]
+        assert anchor is not None
+        assert anchor["anchored"] is True
+        assert anchor["tx_hash"] == "0x" + "c" * 64
 
     @pytest.mark.asyncio
     async def test_hits_sa_score_none_without_smiles(self):

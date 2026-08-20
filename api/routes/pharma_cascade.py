@@ -51,6 +51,7 @@ from api.routes.pharma_discovery import (
     _admet_score,
     _generate_compound_library,
     _precognition_sample,
+    _try_anchor_receipt,
 )
 from core.topological_sector_pruning import sector_similarity_score
 from api.utils.eu_ai_act import assess_article9, issue_certificate
@@ -141,6 +142,13 @@ class CascadeScreenRequest(BaseModel):
                      "stable regional optimum or an isolated scoring-noise "
                      "spike. Never changes which compounds were selected."
     )
+    anchor_on_chain: bool = Field(
+        False, description="If True, anchor this run's reproducibility_receipt on "
+                            "Polygon (license_server/receipt_registry.py) after "
+                            "computing it -- same opt-in guarantee already offered "
+                            "by POST /pharma/discovery/screen. Never fails the "
+                            "request: any failure surfaces as a disclosed reason in "
+                            "blockchain_anchor instead.")
 
 
 class CascadeScreenResponse(BaseModel):
@@ -164,6 +172,7 @@ class CascadeScreenResponse(BaseModel):
     data_source_note: str = _SYNTHETIC_DATA_SOURCE_NOTE
     reproducibility_receipt: Optional[dict] = None
     landscape_analysis: Optional[dict] = None  # set only when smooth_landscape=True
+    blockchain_anchor: Optional[dict] = None  # set only when anchor_on_chain=True
 
 
 class CascadeRetrieveResponse(BaseModel):
@@ -688,6 +697,17 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
     if body.smooth_landscape:
         landscape_analysis = _analyze_landscape_smoothness(top_candidates)
 
+    # ── Blockchain anchor (optional) ─────────────────────────────────────────
+    # 2026-08-20 (same "deepen existing tools" pass): POST /pharma/discovery/
+    # screen offers anchor_on_chain -- a real Polygon transaction proving
+    # this exact reproducibility_receipt existed at this time -- but this
+    # sibling endpoint never did, despite already computing an identical
+    # receipt. Reuses _try_anchor_receipt as-is (generic over any receipt
+    # dict); same never-fails-the-request guarantee.
+    blockchain_anchor = None
+    if body.anchor_on_chain:
+        blockchain_anchor = await _try_anchor_receipt(cascade_receipt)
+
     total_ms = round((time.perf_counter() - t_total) * 1000, 3)
 
     result = {
@@ -705,6 +725,7 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
         "data_source": "synthetic_demonstration",
         "data_source_note": _SYNTHETIC_DATA_SOURCE_NOTE,
         "landscape_analysis": landscape_analysis,
+        "blockchain_anchor": blockchain_anchor,
     }
 
     _fifo_set(_cascade_results, _CASCADE_RESULTS_MAX, cascade_id, {

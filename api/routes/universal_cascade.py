@@ -278,6 +278,13 @@ class UCFRequest(BaseModel):
         None, description="Required for CUSTOM mode — list of {stage_type, min_score, top_k_pct}")
     top_k_final: int   = Field(20, ge=1, le=500)
     certify: bool = Field(False)
+    anchor_on_chain: bool = Field(
+        False, description="If True, anchor this run's reproducibility_receipt on "
+                            "Polygon (license_server/receipt_registry.py) after "
+                            "computing it -- same opt-in guarantee POST /pharma/"
+                            "discovery/screen and /pharma/cascade-screen offer. "
+                            "Never fails the request: any failure surfaces as a "
+                            "disclosed reason in blockchain_anchor instead.")
 
     @field_validator("template")
     @classmethod
@@ -298,7 +305,7 @@ class UCFRequest(BaseModel):
 # ── POST /universal-cascade/screen ────────────────────────────────────────────
 
 @router.post("/universal-cascade/screen", status_code=200)
-def universal_screen(body: UCFRequest):
+async def universal_screen(body: UCFRequest):
     """
     Universal Cascade Filter — domain-agnostic molecular screening.
 
@@ -484,6 +491,16 @@ def universal_screen(body: UCFRequest):
     result["reproducibility_receipt"] = universal_receipt
     result["processing_ms"] = total_ms
     result["run_at"] = now_iso
+
+    # 2026-08-20 (same "deepen existing tools" pass): pharma_discovery_screen
+    # and cascade_screen both offer anchor_on_chain; this endpoint already
+    # computes an identical reproducibility_receipt but never let a caller
+    # anchor it. Reuses _try_anchor_receipt as-is (generic over any receipt
+    # dict).
+    result["blockchain_anchor"] = None
+    if body.anchor_on_chain:
+        from api.routes.pharma_discovery import _try_anchor_receipt
+        result["blockchain_anchor"] = await _try_anchor_receipt(universal_receipt)
 
     _fifo_set(_job_store, _JOB_STORE_MAX, job_id, {"stored_at": now_iso, "result": result})
 

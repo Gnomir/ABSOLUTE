@@ -15,6 +15,7 @@ import os
 os.environ["TEST_MODE"] = "true"
 
 import pytest
+from unittest.mock import patch, AsyncMock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -425,3 +426,42 @@ class TestRetrieveEndpoint:
         body = get.json()
         assert body["status"] == "success"
         assert body["job_id"] == job_id
+
+
+# ── TestAnchorOnChain (3) ──────────────────────────────────────────────────────
+# 2026-08-20: pharma_discovery_screen and cascade_screen both offer
+# anchor_on_chain; this endpoint computes an identical reproducibility_
+# receipt but never let a caller anchor it. Mocks the registry so tests
+# never make a real network call or spend gas.
+
+class TestAnchorOnChain:
+    def test_default_does_not_anchor(self):
+        r = _client.post("/universal-cascade/screen", json={"mode": "STANDARD"})
+        assert r.json()["job"]["blockchain_anchor"] is None
+
+    def test_anchor_on_chain_true_calls_registry(self):
+        mock_registry = AsyncMock()
+        mock_registry.anchor_receipt = AsyncMock(return_value="0x" + "b" * 64)
+        mock_registry.contract_address = "0x" + "2" * 40
+
+        with patch("api.routes.blockchain.get_receipt_registry", return_value=mock_registry):
+            r = _client.post("/universal-cascade/screen",
+                             json={"mode": "STANDARD", "anchor_on_chain": True})
+
+        anchor = r.json()["job"]["blockchain_anchor"]
+        assert anchor is not None
+        assert anchor["anchored"] is True
+        assert anchor["tx_hash"] == "0x" + "b" * 64
+
+    def test_anchor_failure_disclosed_not_raised(self):
+        from fastapi import HTTPException
+
+        with patch("api.routes.blockchain.get_receipt_registry",
+                   side_effect=HTTPException(503, "not configured")):
+            r = _client.post("/universal-cascade/screen",
+                             json={"mode": "STANDARD", "anchor_on_chain": True})
+
+        assert r.status_code == 200
+        anchor = r.json()["job"]["blockchain_anchor"]
+        assert anchor["anchored"] is False
+        assert "reason" in anchor
