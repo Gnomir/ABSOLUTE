@@ -74,7 +74,13 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text as _sql_text
 
 from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
-from api.utils.eu_ai_act import assess_article9, issue_certificate
+from api.utils.eu_ai_act import (
+    analyze_annex_iv_gap,
+    assess_article9,
+    build_evidence_package,
+    generate_declaration_of_conformity_template,
+    issue_certificate,
+)
 from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
 from api.routes.pharma import (
@@ -502,6 +508,14 @@ class DiscoveryResult:
     # of leads on the front (2-objective binding+ADMET for synthetic-demo
     # runs, 3-objective binding+ADMET+sa_score for use_real_library runs).
     pareto_optimal_count: Optional[int] = None
+    # 2026-08-21: opt-in compliance-evidence artifacts built from the SAME
+    # assessment/certificate this pipeline already computes in Stage 6 --
+    # no extra round trip to /compliance/article9/*. See api/utils/
+    # eu_ai_act.py for what each one actually contains; None unless
+    # explicitly requested (or certify=False / assessment not compliant).
+    evidence_package: Optional[Dict] = None
+    annex_iv_gap_analysis: Optional[Dict] = None
+    declaration_of_conformity_template: Optional[Dict] = None
 
 
 async def run_discovery_pipeline(
@@ -516,6 +530,10 @@ async def run_discovery_pipeline(
     library_id: Optional[str] = None,
     anchor_on_chain: bool = False,
     pareto_select: bool = False,
+    include_evidence_package: bool = False,
+    include_ai_components: bool = False,
+    include_gap_analysis: bool = False,
+    include_declaration_template: bool = False,
 ) -> DiscoveryResult:
     """
     Full Drug Discovery Pipeline — O(√M·D) total complexity.
@@ -728,6 +746,9 @@ async def run_discovery_pipeline(
 
     # ── Stage 6: EU AI Act + FDA/EMA cert ────────────────────────────────────
     cert_dict = None
+    evidence_package_dict = None
+    gap_analysis_dict = None
+    declaration_template_dict = None
     if certify:
         t0 = time.perf_counter()
         assessment = assess_article9(
@@ -751,6 +772,25 @@ async def run_discovery_pipeline(
                     "EMA Guideline on computerised systems."
                 ),
             }
+            if include_evidence_package:
+                from core.reproducibility_receipt import compute_receipt
+                evidence_receipt = compute_receipt(
+                    method="pharma_discovery_screen_certify",
+                    inputs={"system_id": system_id, "target": target},
+                    output={"certificate_id": cert.certificate_id,
+                            "immutable_hash": cert.immutable_hash},
+                )
+                evidence_package_dict = build_evidence_package(
+                    certificate=cert, assessment=assessment,
+                    reproducibility_receipt=evidence_receipt,
+                    include_ai_components=include_ai_components,
+                )
+            if include_gap_analysis:
+                gap_analysis_dict = analyze_annex_iv_gap(assessment)
+            if include_declaration_template:
+                declaration_template_dict = generate_declaration_of_conformity_template(
+                    assessment=assessment, certificate=cert,
+                )
         stage_times["certification_ms"] = round(
             (time.perf_counter() - t0) * 1000, 3)
 
@@ -854,6 +894,9 @@ async def run_discovery_pipeline(
         reproducibility_receipt=discovery_receipt,
         blockchain_anchor=blockchain_anchor,
         pareto_optimal_count=pareto_optimal_count,
+        evidence_package=evidence_package_dict,
+        annex_iv_gap_analysis=gap_analysis_dict,
+        declaration_of_conformity_template=declaration_template_dict,
     )
 
 
@@ -895,6 +938,26 @@ class DiscoveryRequest(BaseModel):
                             "available). A genuine multi-parameter Pareto front "
                             "(core/pareto_hit_selector.py) rather than a single weighted score, "
                             "which would hide the real trade-offs between leads.")
+    include_evidence_package: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "structured compliance-evidence document (api/utils/eu_ai_act.py"
+                            "::build_evidence_package) -- explicit legalStatus stating this is "
+                            "NOT an official EU AI Act certificate (only a Notified Body may "
+                            "issue one, Article 43).")
+    include_ai_components: bool = Field(
+        False, description="With include_evidence_package=True, also attach real held-out "
+                            "accuracy/ROC-AUC for the pharma domain's RandomForest ADMET "
+                            "models, read from their own on-disk metadata files.")
+    include_gap_analysis: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a real "
+                            "Annex IV (Technical documentation) coverage inventory -- what "
+                            "the platform's own code/infra already covers vs. what needs "
+                            "manufacturer input.")
+    include_declaration_template: bool = Field(
+        False, description="With certify=True and a compliant assessment, attach a "
+                            "fill-in-the-real-parts Annex V (EU declaration of conformity) "
+                            "template -- fields only the manufacturer can supply are left "
+                            "honestly blank, not fabricated.")
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -943,6 +1006,10 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         library_id=body.library_id,
         anchor_on_chain=body.anchor_on_chain,
         pareto_select=body.pareto_select,
+        include_evidence_package=body.include_evidence_package,
+        include_ai_components=body.include_ai_components,
+        include_gap_analysis=body.include_gap_analysis,
+        include_declaration_template=body.include_declaration_template,
     )
 
     # 2026-08-15: this endpoint computed a real EU AI Act certificate
@@ -987,6 +1054,9 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "reproducibility_receipt": result.reproducibility_receipt,
         "blockchain_anchor": result.blockchain_anchor,
         "pareto_optimal_count": result.pareto_optimal_count,
+        "evidence_package": result.evidence_package,
+        "annex_iv_gap_analysis": result.annex_iv_gap_analysis,
+        "declaration_of_conformity_template": result.declaration_of_conformity_template,
     }
 
 

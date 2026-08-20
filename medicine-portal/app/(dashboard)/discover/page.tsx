@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Award, Beaker, CheckCircle2, Gauge, Loader2, Target, Zap,
+  Award, Beaker, CheckCircle2, FileCheck2, Gauge, Loader2, Target, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 
@@ -67,6 +67,23 @@ interface DiscoveryResponse {
   // fails the request: every outcome (anchored, not configured, contract
   // reverted, unexpected error) comes back as this disclosed shape.
   blockchain_anchor: { anchored: true; tx_hash: string; contract_address: string } | { anchored: false; reason: string } | null;
+  // api/utils/eu_ai_act.py -- opt-in via include_evidence_package/
+  // include_gap_analysis/include_declaration_template. All three are
+  // built from the SAME certificate/assessment above, not a separate
+  // call -- null unless requested (or certify=False / not compliant).
+  evidence_package: {
+    legalStatus: { isOfficialCertificate: false; note: string };
+    aiComponents: Array<{ componentId: string; heldOutAccuracy: number | null; heldOutRocAuc: number | null }>;
+  } | null;
+  annex_iv_gap_analysis: {
+    annexReference: string;
+    sections: Array<{ section: string; title: string; status: 'covered' | 'partial' | 'requires_manufacturer_input'; evidence: string; gap: string | null }>;
+    summary: { total: number; covered: number; partial: number; requires_manufacturer_input: number };
+  } | null;
+  declaration_of_conformity_template: {
+    annexReference: string;
+    items: Record<string, { value: unknown; source: string }>;
+  } | null;
 }
 
 interface BenchmarkResponse {
@@ -155,6 +172,7 @@ export default function DiscoverPage() {
   const [certify, setCertify] = useState(true);
   const [anchorOnChain, setAnchorOnChain] = useState(false);
   const [paretoSelect, setParetoSelect] = useState(false);
+  const [complianceArtifacts, setComplianceArtifacts] = useState(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<DiscoveryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,6 +221,10 @@ export default function DiscoverPage() {
         use_real_library: useRealLibrary,
         anchor_on_chain: anchorOnChain,
         pareto_select: paretoSelect,
+        include_evidence_package: complianceArtifacts,
+        include_ai_components: complianceArtifacts,
+        include_gap_analysis: complianceArtifacts,
+        include_declaration_template: complianceArtifacts,
       });
       setResult(r.data);
     } catch (err: unknown) {
@@ -510,6 +532,15 @@ export default function DiscoverPage() {
                 <input type="checkbox" checked={paretoSelect} onChange={e => setParetoSelect(e.target.checked)} />
                 MPO PARETO-ВІДБІР
               </label>
+              <label
+                title={certify
+                  ? "Артефакти доказовості відповідності (НЕ офіційний сертифікат — його видає лише Notified Body): AI-компоненти з реальними held-out метриками, покриття Annex IV (технічна документація), шаблон Декларації відповідності Annex V"
+                  : "Потребує увімкненого EU AI ACT СЕРТИФІКАТ"}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: certify ? 'var(--text-secondary)' : 'var(--text-dim)', cursor: certify ? 'pointer' : 'not-allowed', alignSelf: 'end', paddingBottom: '0.3rem' }}
+              >
+                <input type="checkbox" checked={complianceArtifacts} disabled={!certify} onChange={e => setComplianceArtifacts(e.target.checked)} />
+                ПАКЕТ ДОКАЗОВОСТІ (ANNEX IV/V)
+              </label>
             </div>
 
             <button
@@ -628,6 +659,81 @@ export default function DiscoverPage() {
                     Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
                   </div>
                   <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
+                </div>
+              )}
+
+              {result.evidence_package && (
+                <div style={panelStyle}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
+                    <FileCheck2 size={16} style={{ color: 'var(--cyan)', flexShrink: 0 }} />
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                      ПАКЕТ ДОКАЗОВОСТІ ВІДПОВІДНОСТІ
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--amber)', border: '1px solid var(--amber)', padding: '0.05rem 0.4rem' }}>
+                      не офіційний сертифікат
+                    </span>
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', lineHeight: 1.5 }}>
+                    {result.evidence_package.legalStatus.note}
+                  </div>
+                  {result.evidence_package.aiComponents.length > 0 && (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '0.75rem' }}>
+                      <tbody>
+                        {result.evidence_package.aiComponents.map(c => (
+                          <tr key={c.componentId}>
+                            <td style={{ padding: '0.2rem 0.6rem 0.2rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>{c.componentId}</td>
+                            <td style={{ padding: '0.2rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-primary)' }}>
+                              {c.heldOutAccuracy != null ? `accuracy=${(c.heldOutAccuracy * 100).toFixed(2)}%` : '—'}
+                              {c.heldOutRocAuc != null ? ` · ROC-AUC=${c.heldOutRocAuc.toFixed(4)}` : ''}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {result.annex_iv_gap_analysis && (
+                    <div style={{ marginBottom: '0.75rem' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginBottom: '0.4rem' }}>
+                        {result.annex_iv_gap_analysis.annexReference} — {result.annex_iv_gap_analysis.summary.covered}/{result.annex_iv_gap_analysis.summary.total} covered,{' '}
+                        {result.annex_iv_gap_analysis.summary.partial}/{result.annex_iv_gap_analysis.summary.total} partial,{' '}
+                        {result.annex_iv_gap_analysis.summary.requires_manufacturer_input}/{result.annex_iv_gap_analysis.summary.total} потребує виробника
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                        {result.annex_iv_gap_analysis.sections.map(s => (
+                          <span
+                            key={s.section}
+                            title={`§${s.section} ${s.title}: ${s.evidence}${s.gap ? ' — ' + s.gap : ''}`}
+                            style={{
+                              fontFamily: 'var(--font-mono)', fontSize: '0.58rem', padding: '0.15rem 0.4rem', cursor: 'help',
+                              color: s.status === 'covered' ? 'var(--mint)' : s.status === 'partial' ? 'var(--amber)' : 'var(--text-dim)',
+                              border: `1px solid ${s.status === 'covered' ? 'var(--mint)' : s.status === 'partial' ? 'var(--amber)' : 'var(--border)'}`,
+                            }}
+                          >
+                            §{s.section}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {result.declaration_of_conformity_template && (
+                    <details>
+                      <summary style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', cursor: 'pointer' }}>
+                        {result.declaration_of_conformity_template.annexReference} — шаблон декларації
+                      </summary>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.5rem' }}>
+                        <tbody>
+                          {Object.entries(result.declaration_of_conformity_template.items).map(([key, item]) => (
+                            <tr key={key}>
+                              <td style={{ padding: '0.2rem 0.6rem 0.2rem 0', verticalAlign: 'top', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{key}</td>
+                              <td style={{ padding: '0.2rem 0', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: item.value == null ? 'var(--text-dim)' : 'var(--text-primary)' }}>
+                                {item.value == null ? 'заповнити виробнику' : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </details>
+                  )}
                 </div>
               )}
 

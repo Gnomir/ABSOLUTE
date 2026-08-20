@@ -170,6 +170,46 @@ class TestPipeline:
         assert r.precision_proof["deterministic"] is True
         assert len(r.precision_proof["proof_hash"]) == 64
 
+    async def test_compliance_artifacts_off_by_default(self):
+        """2026-08-21: evidence_package/gap_analysis/declaration_template
+        are opt-in even when certify=True -- must stay None unless asked."""
+        r = await run_discovery_pipeline("EGFR", 1_000, 512, True, "pharma-sys")
+        assert r.certificate is not None
+        assert r.evidence_package is None
+        assert r.annex_iv_gap_analysis is None
+        assert r.declaration_of_conformity_template is None
+
+    async def test_compliance_artifacts_reuse_same_certified_run(self):
+        """All three opt-in artifacts must come from the SAME assessment/
+        certificate this pipeline already computes in Stage 6, not a
+        separate call -- confirmed by matching certificate_id/system_id."""
+        r = await run_discovery_pipeline(
+            "EGFR", 1_000, 512, True, "pharma-sys",
+            include_evidence_package=True, include_ai_components=True,
+            include_gap_analysis=True, include_declaration_template=True,
+        )
+        assert r.certificate is not None
+        assert r.evidence_package["legalStatus"]["isOfficialCertificate"] is False
+        assert (r.evidence_package["internalComplianceRecord"]["recordId"]
+                == r.certificate["certificate_id"])
+        assert len(r.evidence_package["aiComponents"]) > 0
+        assert r.annex_iv_gap_analysis["system_id"] == "pharma-sys"
+        assert len(r.annex_iv_gap_analysis["sections"]) == 9
+        assert (r.declaration_of_conformity_template["items"]
+                ["6_standardsReference"]["value"]
+                == r.certificate["compliance_standards"])
+
+    async def test_compliance_artifacts_stay_none_when_not_certified(self):
+        r = await run_discovery_pipeline(
+            "EGFR", 1_000, 512, False, "pharma-sys",
+            include_evidence_package=True, include_gap_analysis=True,
+            include_declaration_template=True,
+        )
+        assert r.certificate is None
+        assert r.evidence_package is None
+        assert r.annex_iv_gap_analysis is None
+        assert r.declaration_of_conformity_template is None
+
 
 class TestAmplitudeSaturationDisclosure:
     """2026-08-12 (independent audit finding, applied): amp = _dominant(x, y)
@@ -650,6 +690,20 @@ class TestEndpoints:
         body = r.json()
         assert body["status"] == "CERTIFIED"
         assert body["certificate"] is not None
+
+    def test_screen_certified_with_compliance_artifacts(self, client):
+        r = client.post("/api/v1/pharma/discovery/screen", json={
+            "target": "BCL-2", "n_compounds": 1_000, "qubits": 512,
+            "certify": True, "system_id": "certified-pharma",
+            "include_evidence_package": True, "include_ai_components": True,
+            "include_gap_analysis": True, "include_declaration_template": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["certificate"] is not None
+        assert body["evidence_package"]["legalStatus"]["isOfficialCertificate"] is False
+        assert len(body["annex_iv_gap_analysis"]["sections"]) == 9
+        assert "Annex V" in body["declaration_of_conformity_template"]["annexReference"]
 
     def test_benchmark_endpoint(self, client):
         r = client.post("/api/v1/pharma/discovery/benchmark")
