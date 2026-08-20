@@ -96,6 +96,13 @@ class TestPipeline:
         assert all("admet" in c for c in r.lead_compounds)
         assert all("binding_affinity_kcal_mol" in c for c in r.lead_compounds)
 
+    async def test_synthetic_mode_sa_score_is_none(self):
+        """2026-08-20: sa_score is present but None for synthetic-demo leads
+        (no real SMILES to score) -- same honesty pattern as data_source."""
+        r = await run_discovery_pipeline("KRAS", 1_000, 512, False, "test", top_k=5)
+        assert all("sa_score" in c for c in r.lead_compounds)
+        assert all(c["sa_score"] is None for c in r.lead_compounds)
+
     async def test_leads_sorted_by_score(self):
         r = await run_discovery_pipeline("CDK4", 1_000, 512, False, "test", top_k=5)
         scores = [c["score"] for c in r.lead_compounds]
@@ -235,6 +242,20 @@ class TestRealLibraryMode:
             user_id="pytest-user", library_id="test-lib",
         )
         assert r.precognition_method == "theta_score_ranked"
+
+    async def test_real_library_sa_score_computed_from_real_smiles(self):
+        """2026-08-20: found reading real Lab Assistant chat history that a
+        user's own gap-analysis listed synthetic accessibility scoring as
+        missing from this pipeline -- it existed in cheminformatics.py, just
+        was never wired in here. All seeded compounds share smiles='CCO'
+        (ethanol) -- a real, valid, trivially-scoreable structure."""
+        r = await run_discovery_pipeline(
+            "EGFR", 20, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert all("sa_score" in c for c in r.lead_compounds)
+        assert all(c["sa_score"] is not None for c in r.lead_compounds)
+        assert all(1.0 <= c["sa_score"] <= 10.0 for c in r.lead_compounds)
 
     async def test_small_library_sample_has_no_anomaly_check(self):
         # 20 real rows -> sqrt(20)=4 sampled, below MIN_SAMPLES_FOR_DETECTION

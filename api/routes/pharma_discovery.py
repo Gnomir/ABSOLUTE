@@ -73,6 +73,7 @@ from api.utils.eu_ai_act import assess_article9, issue_certificate
 from api.utils.org_manager import resolve_account_id
 from api.db.database import AsyncSessionLocal
 from api.routes.pharma import _persist_pharma_history
+from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
     MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
@@ -635,6 +636,16 @@ async def run_discovery_pipeline(
                 int(rot_array[i]), float(tpsa_array[i]),
                 amp
             )
+            # 2026-08-20: found reading real Lab Assistant chat history --
+            # a user's own gap-analysis (12e6c125, 17.08.2026) listed
+            # "synthetic_accessibility (SAScore)" as a missing tool. It
+            # wasn't missing: api/utils/cheminformatics.py::calculate_sa_score
+            # (RDKit's own Ertl & Schuffenhauer Contrib/SA_Score module) was
+            # already wired into /pharma/screen and /pharma/admet, just never
+            # into this pipeline. None for synthetic-demo runs (no `smiles`
+            # key -- see data_source honesty note above), real for
+            # use_real_library=True runs.
+            sa_score = _calculate_sa_score(c["smiles"]) if c.get("smiles") else None
             lead = {
                 **c,
                 "score": round(score, 6),
@@ -644,6 +655,7 @@ async def run_discovery_pipeline(
                     (hbd_array[i] > 5) + (hba_array[i] > 10)
                 ) / 4.0) >= 0.75,
                 "admet": admet,
+                "sa_score": sa_score,
             }
             anomaly = anomaly_by_compound_id.get(c.get("compound_id"))
             if anomaly is not None:
