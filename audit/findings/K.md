@@ -1269,6 +1269,37 @@ GET URL — видалено весь fetch+blob-механізм: модуль�
 починається з `/api/v1/pharma/library/structure/preview`, 0 із 3 —
 `blob:`. Коміт `d7bccfd`.
 
+### K-50 — `web-platform`: той самий K-31-баг (blob-посилання без appendChild) — 9 місць, 8 файлів ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified — свідомий виняток за межі medicine/pharma
+Партнер попросив перевірити всю кодову базу на схожі `blob:`-проблеми
+після K-49 (`medicine-portal`). Поза `medicine-portal` жодного
+`<img src="blob:">` не знайдено — але в `web-platform`
+(`web-platform/app/(dashboard)/*`) знайдено **той самий клас багу, що
+K-31**: 9 місць створюють `<a href="blob:...">` і одразу `.click()`
+**без** `document.body.appendChild(a)` спочатку — той самий сценарій,
+де браузер деколи навігує вкладку на сиру blob-адресу замість
+завантаження файлу.
+
+Партнер явно підтвердив вихід за стандартний обсяг сесії
+(`feedback_stay_in_scope`, medicine/pharma only) саме для цього фіксу
+(AskUserQuestion → "Так, виправити всі 8").
+
+**9 місць, 8 файлів:** `uit/page.tsx::exportResult()` (також бракувало
+`URL.revokeObjectURL()`), `chemistry/page.tsx` (TXT-звіт),
+`logistics/page.tsx::exportJSON()`, `government/page.tsx::exportJSON()`,
+`finance/page.tsx` (3 кнопки: fraud-report/portfolio/risk-report),
+`security/page.tsx` (audit-log), `admin/revenue/page.tsx` (CSV
+підписок), `pharma/page.tsx` (лише catch-гілка fallback CSV —
+основний шлях уже мав `appendChild`).
+
+**Фікс:** усі 9 → `appendChild → click → remove → revokeObjectURL`, той
+самий патерн, що вже підтверджений робочим у `medicine-portal`.
+
+**Live:** `npx tsc --noEmit` чисто на всіх 8 файлах, `next build`
+успішний (частина Docker-збірки); перебудовано й передеплоєно
+`absolute-web-platform`, реальний Fraud Detection → Export JSON у
+браузері — вкладка лишилась на `/finance`, жодної навігації на
+`blob:`-адресу. Коміт `75b6f2c`.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
