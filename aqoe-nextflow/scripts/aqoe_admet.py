@@ -58,10 +58,21 @@ def _write_csv(rows: List[Dict[str, Any]], path: str) -> None:
         writer.writerows(rows)
 
 
+# 2026-08-21 fix: 9 of these 15 field names never existed on the real
+# /pharma/admet-smiles response (api/routes/pharma.py) -- the fallback
+# loop below (line ~89) already re-adds any real field under its own
+# name when it isn't already a row key, so real data was never actually
+# lost, but every one of these wrong names still added a permanently
+# empty, misleading duplicate column alongside the real one. Corrected
+# to the real field names (herg_risk was already right); solubility,
+# permeability, logP, mw, hbd, hba, tpsa dropped entirely -- none of
+# them exist in the ADMET response at all (pure physicochemical
+# descriptors, would need a separate /pharma/physicochemistry-smiles
+# call), so they could only ever have been empty.
 _ADMET_FIELDS = [
-    "absorption", "distribution", "metabolism", "excretion", "toxicity",
-    "bioavailability", "solubility", "permeability", "herg_risk",
-    "bbb_penetration", "logP", "mw", "hbd", "hba", "tpsa",
+    "caco2_class", "vd_l_kg", "metabolic_stability", "excretion_route",
+    "hepatotoxicity_risk", "estimated_bioavailability_pct", "herg_risk",
+    "bbb_class",
 ]
 
 def _flatten_admet(smiles: str, data: Dict[str, Any], base_row: Dict[str, str]) -> Dict[str, Any]:

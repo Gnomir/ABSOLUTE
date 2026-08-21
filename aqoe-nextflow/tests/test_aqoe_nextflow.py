@@ -293,7 +293,28 @@ class TestAqoeAdmet:
         data = {"absorption": 0.8, "herg_risk": "low"}
         row = _flatten_admet("CCO", data, base)
         assert row["score"] == "0.9"
+        # "absorption" isn't a real /pharma/admet-smiles field, but the
+        # fallback loop still preserves any unclaimed top-level field
+        # under its own name -- exercised here deliberately, not because
+        # "absorption" is a real key.
         assert row["absorption"] == 0.8
+
+    def test_flatten_admet_maps_real_fields(self):
+        # 2026-08-21 (K-40): _ADMET_FIELDS now uses the real
+        # /pharma/admet-smiles field names (api/routes/pharma.py) -- this
+        # locks in that the corrected list actually captures real data,
+        # not just relying on the fallback loop.
+        base = {"smiles": "CCO"}
+        data = {
+            "caco2_class": "HIGH", "vd_l_kg": 0.60,
+            "metabolic_stability": "MEDIUM", "excretion_route": "RENAL",
+            "hepatotoxicity_risk": "LOW", "estimated_bioavailability_pct": 82.0,
+            "herg_risk": "LOW", "bbb_class": "CNS-",
+        }
+        row = _flatten_admet("CCO", data, base)
+        assert row["caco2_class"] == "HIGH"
+        assert row["bbb_class"] == "CNS-"
+        assert row["estimated_bioavailability_pct"] == 82.0
 
 
 # ── Nextflow / Snakemake pipeline structure ────────────────────────────────────
