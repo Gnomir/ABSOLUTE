@@ -862,6 +862,31 @@ download, і в такому разі відбувається fallback-наві
   навігувався на `blob:`. TypeScript компілюється чисто. Коміт
   `57624b6`.
 
+### K-32 — `aqoe-cli`'s флагманський `screen`/`admet` — реальний 422 проти живого API ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+Живо перевіряючи `aqoe-cli` перед документуванням його в науковій статті
+(партнер попросив оновити доктрину включно з CLI/SDK-екосистемою) —
+запустив ТОЧНО задокументований у власному README приклад
+(`aqoe screen "SMILES1,SMILES2,SMILES3" --target EGFR`) проти реального
+`absolute-api` — реальний **422**. 2 накладені баги: (1) `_load_smiles()`
+ніколи не розбивала рядок по комі — весь рядок трактувався як ОДНА
+SMILES ("Screening 1 compound(s)" замість 3); (2) `cmd_screen`/`cmd_admet`
+викликали `POST /pharma/screen`/`/pharma/admet` (Compound-об'єктні
+ендпоінти, що вимагають `molecular_weight` тощо) з голими SMILES-
+рядками — правильні цілі, вже задокументовані в самому `pharma.py` як
+"SDK-facing endpoint", — `POST /pharma/screen-smiles`/`/pharma/admet-
+smiles`. Жоден наявний тест не перевіряв реальний шлях/тіло запиту
+(лише парсинг аргументів) — той самий клас гапу, що й
+`feedback_empirical_verification_over_blame`.
+**Фікс:** `_load_smiles()` тепер розбиває по комі; обидві команди
+викликають правильні `*-smiles` ендпоінти з коректним тілом запиту.
+3 нових тести, що перевіряють реальний `urllib.request.Request` (URL +
+JSON-тіло), не лише факт виклику `urlopen`. 87/87 (84+3).
+- Живо проти реального контейнера: `aqoe screen "Aspirin-SMILES,
+  Gefitinib-SMILES" --target EGFR --no-lipinski` тепер повертає реальний
+  хіт (Gefitinib, `target_similarity=1.0`, POTENT) замість 422; `aqoe
+  admet "Aspirin-SMILES"` повертає повний реальний ADMET-профіль. Коміт
+  `6ec6fce`.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
