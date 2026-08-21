@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Award, CheckCircle2, Clock, Columns3, FlaskConical, Loader2, Search, Sparkles, Trash2, X,
+  Award, CheckCircle2, Clock, Columns3, Download, FlaskConical, Loader2, Search, Sparkles, Trash2, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -353,6 +353,55 @@ export default function LibraryPage() {
     }
   }
 
+  // GET /pharma/library/export -- real, tested, had no download button
+  // anywhere: a scientist who uploaded compounds had no way to get them
+  // back out. Same blob+ObjectURL pattern MoleculeStructure.tsx already
+  // uses for authenticated binary downloads through apiClient (cookies +
+  // CSRF header), not a bare <a href> that would skip both.
+  const [exportingLibraryId, setExportingLibraryId] = useState<string | null>(null);
+
+  async function handleExport(libraryId?: string) {
+    setExportingLibraryId(libraryId ?? '__all__');
+    try {
+      const r = await apiClient.get('/pharma/library/export', {
+        params: libraryId ? { library_id: libraryId } : undefined,
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(r.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `library_${libraryId ?? 'all'}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setUploadMsg(`Помилка: ${extractApiError(err, 'не вдалось експортувати бібліотеку')}`);
+    } finally {
+      setExportingLibraryId(null);
+    }
+  }
+
+  // DELETE /pharma/library/batch/{library_id} -- real, tested bulk-delete;
+  // previously only per-compound handleDelete existed, so removing a bad
+  // upload of thousands of rows meant clicking delete thousands of times.
+  const [deletingLibraryId, setDeletingLibraryId] = useState<string | null>(null);
+
+  async function handleDeleteLibrary(libraryId: string) {
+    if (!window.confirm(`Видалити всю бібліотеку "${libraryId}" (усі сполуки в ній) незворотно?`)) return;
+    setDeletingLibraryId(libraryId);
+    try {
+      await apiClient.delete(`/pharma/library/batch/${libraryId}`);
+      if (screenLibraryId === libraryId) setScreenLibraryId('');
+      loadStats();
+      loadList();
+    } catch (err: unknown) {
+      setUploadMsg(`Помилка: ${extractApiError(err, 'не вдалось видалити бібліотеку')}`);
+    } finally {
+      setDeletingLibraryId(null);
+    }
+  }
+
   async function handleDelete(id: number) {
     try {
       await apiClient.delete(`/pharma/library/${id}`);
@@ -405,6 +454,49 @@ export default function LibraryPage() {
           </div>
         ))}
       </div>
+
+      {/* Libraries — export/delete per library_id. LibraryStats.libraries
+          was already fetched (used only as a hidden datalist above) but
+          never actually shown to the user. */}
+      {stats && stats.libraries.length > 0 && (
+        <div style={panelStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+            <div className="section-label">МОЇ БІБЛІОТЕКИ</div>
+            <button
+              onClick={() => handleExport()}
+              disabled={exportingLibraryId !== null}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', background: 'transparent', border: '1px solid var(--cyan)', color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: 'pointer', opacity: exportingLibraryId !== null ? 0.5 : 1 }}
+            >
+              {exportingLibraryId === '__all__' ? <Loader2 size={12} /> : <Download size={12} />} ЕКСПОРТУВАТИ ВСЕ (CSV)
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {stats.libraries.map(l => (
+              <div key={l.library_id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.4rem' }}>
+                <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{l.library_id}</span>
+                <span style={{ color: 'var(--text-dim)' }}>{l.count} сполук</span>
+                <span style={{ color: 'var(--text-dim)' }}>{l.created_at ?? '—'}</span>
+                <button
+                  onClick={() => handleExport(l.library_id)}
+                  disabled={exportingLibraryId !== null}
+                  title="Експортувати цю бібліотеку в CSV"
+                  style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.5rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', cursor: 'pointer' }}
+                >
+                  {exportingLibraryId === l.library_id ? <Loader2 size={11} /> : <Download size={11} />} CSV
+                </button>
+                <button
+                  onClick={() => handleDeleteLibrary(l.library_id)}
+                  disabled={deletingLibraryId !== null}
+                  title="Видалити всю цю бібліотеку незворотно"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.5rem', background: 'transparent', border: '1px solid var(--red)', color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', cursor: 'pointer' }}
+                >
+                  {deletingLibraryId === l.library_id ? <Loader2 size={11} /> : <Trash2 size={11} />}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Upload */}
       <div style={panelStyle}>
