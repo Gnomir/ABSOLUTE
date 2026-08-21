@@ -3,11 +3,11 @@
 
   <Metadata>
     <Name>AQOE ADMET</Name>
-    <Description>Predicts full ADMET profile (QED, BBB penetration, Caco-2, BCS class, plasma protein binding, half-life, hepatotoxicity risk) for each molecule using the AQOE quantum engine.</Description>
+    <Description>Predicts full ADMET profile (BBB penetration, Caco-2, BCS class, plasma protein binding, half-life, hepatotoxicity risk, overall verdict) for each molecule using the AQOE quantum engine.</Description>
     <Author>RealityForge / AQOE</Author>
     <Version>1.0.0</Version>
     <Category>AQOE</Category>
-    <Keywords>ADMET, QED, BBB, Caco-2, BCS, toxicity, drug discovery</Keywords>
+    <Keywords>ADMET, BBB, Caco-2, BCS, toxicity, drug discovery</Keywords>
   </Metadata>
 
   <Ports>
@@ -31,15 +31,17 @@
     </Property>
   </Properties>
 
-  <!-- Properties appended to each molecule:
-       aqoe_qed              — Drug-likeness score (0–1)
-       aqoe_bbb              — Blood-brain barrier penetration (yes/no)
-       aqoe_caco2_class      — Caco-2 permeability (high/medium/low)
+  <!-- Properties appended to each molecule (2026-08-21: corrected to match
+       the real /pharma/admet-smiles response fields; aqoe_qed removed,
+       QED is a screening-result field, never part of the ADMET response,
+       so it could only ever have been written empty):
+       aqoe_bbb              — Blood-brain barrier penetration (CNS+/CNS-)
+       aqoe_caco2_class      — Caco-2 permeability (HIGH/MEDIUM/LOW)
        aqoe_bcs_class        — BCS classification (I/II/III/IV)
        aqoe_ppb_pct          — Plasma protein binding (%)
        aqoe_half_life_h      — Metabolic half-life (hours)
-       aqoe_hepatotoxicity_risk — Liver toxicity risk (low/medium/high)
-       aqoe_overall_risk     — Combined ADMET risk (low/medium/high)
+       aqoe_hepatotoxicity_risk — Liver toxicity risk (LOW/MEDIUM/HIGH)
+       aqoe_overall_risk     — Overall ADMET verdict (PROMISING/BORDERLINE/POOR)
   -->
 
   <Script Language="Python" Path="AQOE_ADMET.py"/>

@@ -21,9 +21,24 @@ except ImportError:
 COMPONENT_NAME = "AQOE ADMET"
 VERSION = "1.0.0"
 
+# 2026-08-21 fix: real /pharma/admet-smiles response (api/routes/pharma.py)
+# never had "qed" (that's a screening-result field, not an ADMET one --
+# dropped, an aqoe_qed column that could only ever be empty would be more
+# misleading than not having it), "bbb" (real field: bbb_class), "ppb_pct"
+# (real field: plasma_protein_binding_pct), "half_life_h" (real field:
+# estimated_half_life_h), or "overall_risk" (closest real field: verdict,
+# a POOR/MODERATE/GOOD-style category). Output PP property names
+# (aqoe_bbb, aqoe_ppb_pct, aqoe_half_life_h, aqoe_overall_risk) are kept
+# unchanged so existing Pipeline Pilot protocols referencing them by name
+# don't break -- only the source field read from the API response changes.
 _ADMET_FIELDS = (
-    "qed", "bbb", "caco2_class", "bcs_class",
-    "ppb_pct", "half_life_h", "hepatotoxicity_risk", "overall_risk",
+    ("bbb", "bbb_class"),
+    ("caco2_class", "caco2_class"),
+    ("bcs_class", "bcs_class"),
+    ("ppb_pct", "plasma_protein_binding_pct"),
+    ("half_life_h", "estimated_half_life_h"),
+    ("hepatotoxicity_risk", "hepatotoxicity_risk"),
+    ("overall_risk", "verdict"),
 )
 
 
@@ -60,8 +75,8 @@ def run_admet(comp_api, record_iter, http_fn=None):
             data = client.admet(smiles)
         except Exception:
             data = {}
-        for field in _ADMET_FIELDS:
-            record[f"aqoe_{field}"] = data.get(field, "")
+        for out_field, src_field in _ADMET_FIELDS:
+            record[f"aqoe_{out_field}"] = data.get(src_field, "")
         out.append(record)
 
     return out
@@ -87,6 +102,6 @@ if _PP_AVAILABLE:
             except Exception as exc:
                 self._api.SetStatus(f"AQOE warning: {exc}")
                 data = {}
-            for field in _ADMET_FIELDS:
-                record.SetPropertyValue(f"aqoe_{field}", data.get(field, ""))
+            for out_field, src_field in _ADMET_FIELDS:
+                record.SetPropertyValue(f"aqoe_{out_field}", data.get(src_field, ""))
             self._api.AddToOutputPortByName("Output", record)

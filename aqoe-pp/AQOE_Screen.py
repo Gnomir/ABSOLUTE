@@ -63,15 +63,25 @@ def run_screen(comp_api, record_iter, http_fn=None):
             hits = data.get("hits", [])
             # Primary lookup: exact SMILES key; fallback: positional index
             hits_map = {h.get("smiles", ""): h for h in hits}
+            engine = data.get("quantum_engine", "")
         except Exception:
-            hits, hits_map = [], {}
+            hits, hits_map, engine = [], {}, ""
+        # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles (see
+        # api/routes/pharma.py's hit_entry dict) never had "probability",
+        # "qed", "admet_risk", or a per-hit "engine" -- these silently read
+        # as the fallback default on every real call. candidate_score is
+        # the closest real per-hit composite [0,1] score; qed_score is the
+        # real field name; herg_risk is the one per-hit risk signal actually
+        # present without a separate ADMET call (narrower than "admet_risk"
+        # implies -- it is specifically cardiac hERG risk, not full ADMET);
+        # the compute engine label is per-batch (quantum_engine), not per-hit.
         for idx, (rec, smi) in enumerate(zip(buf_records, buf_smiles)):
             hit = hits_map.get(smi) or (hits[idx] if idx < len(hits) else {})
-            rec["aqoe_probability"] = hit.get("probability", 0.0)
+            rec["aqoe_probability"] = hit.get("candidate_score", 0.0)
             rec["aqoe_ic50_nm"]     = hit.get("ic50_nm", 0.0)
-            rec["aqoe_qed"]         = hit.get("qed", 0.0)
-            rec["aqoe_admet_risk"]  = hit.get("admet_risk", "")
-            rec["aqoe_engine"]      = hit.get("engine", "")
+            rec["aqoe_qed"]         = hit.get("qed_score", 0.0)
+            rec["aqoe_admet_risk"]  = hit.get("herg_risk", "")
+            rec["aqoe_engine"]      = engine
             out.append(rec)
         buf_records.clear()
         buf_smiles.clear()
@@ -127,16 +137,17 @@ if _PP_AVAILABLE:
             try:
                 data = self._client.screen(self._buf_smi, self._target, self._top_hits)
                 hits_map = {h.get("smiles", ""): h for h in data.get("hits", [])}
+                engine = data.get("quantum_engine", "")
             except Exception as exc:
                 self._api.SetStatus(f"AQOE warning: {exc}")
-                hits_map = {}
+                hits_map, engine = {}, ""
             for rec, smi in zip(self._buf_rec, self._buf_smi):
                 hit = hits_map.get(smi, {})
-                rec.SetPropertyValue("aqoe_probability", hit.get("probability", 0.0))
+                rec.SetPropertyValue("aqoe_probability", hit.get("candidate_score", 0.0))
                 rec.SetPropertyValue("aqoe_ic50_nm",     hit.get("ic50_nm", 0.0))
-                rec.SetPropertyValue("aqoe_qed",         hit.get("qed", 0.0))
-                rec.SetPropertyValue("aqoe_admet_risk",  hit.get("admet_risk", ""))
-                rec.SetPropertyValue("aqoe_engine",      hit.get("engine", ""))
+                rec.SetPropertyValue("aqoe_qed",         hit.get("qed_score", 0.0))
+                rec.SetPropertyValue("aqoe_admet_risk",  hit.get("herg_risk", ""))
+                rec.SetPropertyValue("aqoe_engine",      engine)
                 self._api.AddToOutputPortByName("Output", rec)
             self._buf_rec.clear()
             self._buf_smi.clear()

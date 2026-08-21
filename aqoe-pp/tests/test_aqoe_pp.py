@@ -203,13 +203,26 @@ def _make_api(overrides=None):
     return MockCompApi(defaults)
 
 def test_run_screen_basic():
-    resp = json.dumps({"hits": [{"smiles": "CC", "ic50_nm": 55.0, "qed": 0.7, "probability": 0.85, "admet_risk": "low", "engine": "rust_native"}]})
+    # 2026-08-21: mock now uses the REAL /pharma/screen-smiles hit_entry
+    # field names (api/routes/pharma.py) -- the old mock ("qed",
+    # "probability", "admet_risk", per-hit "engine") encoded the same
+    # wrong assumption as the real bug this fixes (K-35): none of those
+    # keys exist on a real hit, so every one silently fell back to its
+    # default (0.0/"") on every real call.
+    resp = json.dumps({
+        "quantum_engine": "rust_native",
+        "hits": [{"smiles": "CC", "ic50_nm": 55.0, "qed_score": 0.7,
+                   "candidate_score": 0.85, "herg_risk": "LOW"}],
+    })
     http = MockQueue([(200, resp)])
     records = [{"SMILES": "CC", "Name": "methane"}]
     out = run_screen(_make_api(), iter(records), http)
     assert len(out) == 1
     assert out[0]["aqoe_ic50_nm"] == 55.0
     assert out[0]["aqoe_qed"] == 0.7
+    assert out[0]["aqoe_probability"] == 0.85
+    assert out[0]["aqoe_admet_risk"] == "LOW"
+    assert out[0]["aqoe_engine"] == "rust_native"
 
 def test_run_screen_missing_smiles_marked_failed():
     records = [{"Name": "no smiles here"}]
@@ -243,13 +256,18 @@ def test_run_screen_api_error_gives_zero_scores():
 from AQOE_ADMET import run_admet
 
 def test_run_admet_basic():
-    resp = json.dumps({"qed": 0.81, "overall_risk": "low", "bbb": "yes"})
+    # 2026-08-21: mock now uses the REAL /pharma/admet-smiles field names
+    # (bbb_class, verdict) -- the old mock ("qed", "overall_risk": "low",
+    # "bbb": "yes") encoded the same wrong assumption as the real bug this
+    # fixes (K-35): those keys never existed in the real response, so
+    # run_admet's data.get(field, "") always silently fell through to "".
+    resp = json.dumps({"bbb_class": "CNS+", "verdict": "BORDERLINE"})
     http = MockQueue([(200, resp), (200, resp)])
     records = [{"SMILES": "CC"}, {"SMILES": "c1ccccc1"}]
     out = run_admet(_make_api(), iter(records), http)
     assert len(out) == 2
-    assert out[0]["aqoe_qed"] == 0.81
-    assert out[0]["aqoe_overall_risk"] == "low"
+    assert out[0]["aqoe_bbb"] == "CNS+"
+    assert out[0]["aqoe_overall_risk"] == "BORDERLINE"
 
 def test_run_admet_missing_smiles_marked_failed():
     records = [{"Name": "no smiles"}]
@@ -258,14 +276,15 @@ def test_run_admet_missing_smiles_marked_failed():
 
 def test_run_admet_all_fields_written():
     resp = json.dumps({
-        "qed": 0.8, "bbb": "yes", "caco2_class": "high",
-        "bcs_class": "I", "ppb_pct": 90.0, "half_life_h": 8.0,
-        "hepatotoxicity_risk": "low", "overall_risk": "low",
+        "bbb_class": "CNS+", "caco2_class": "HIGH",
+        "bcs_class": "I", "plasma_protein_binding_pct": 90.0,
+        "estimated_half_life_h": 8.0,
+        "hepatotoxicity_risk": "LOW", "verdict": "PROMISING",
     })
     http = MockQueue([(200, resp)])
     out = run_admet(_make_api(), iter([{"SMILES": "CC"}]), http)
     expected_keys = {
-        "aqoe_qed", "aqoe_bbb", "aqoe_caco2_class", "aqoe_bcs_class",
+        "aqoe_bbb", "aqoe_caco2_class", "aqoe_bcs_class",
         "aqoe_ppb_pct", "aqoe_half_life_h", "aqoe_hepatotoxicity_risk", "aqoe_overall_risk",
     }
     assert expected_keys.issubset(out[0].keys())
