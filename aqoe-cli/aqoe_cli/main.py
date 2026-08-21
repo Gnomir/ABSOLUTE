@@ -193,8 +193,10 @@ def _load_smiles(source: str) -> list[str]:
             _die(f"No SMILES found in {source}")
         return smiles
     else:
-        # Treat as a raw SMILES string
-        return [source.strip()]
+        # Treat as one or more comma-separated SMILES strings (README's own
+        # documented usage: `aqoe screen "SMILES1,SMILES2,SMILES3" --target X`).
+        # A bare SMILES with no comma still works — it just yields one item.
+        return [s.strip() for s in source.split(",") if s.strip()]
 
 
 # ---------------------------------------------------------------------------
@@ -209,9 +211,8 @@ def cmd_screen(args) -> None:
     if not args.quiet:
         print(f"Screening {n} compound(s) against {args.target}...", file=sys.stderr)
 
-    result = _api_call("POST", "/pharma/screen", {
+    result = _api_call("POST", "/pharma/screen-smiles", {
         "compounds": smiles,
-        "n_compounds": n,
         "target_protein": args.target,
         "top_hits": args.top,
         "apply_lipinski_filter": not args.no_lipinski,
@@ -235,7 +236,7 @@ def cmd_screen(args) -> None:
         )
 
     if not args.quiet and not args.json:
-        cert = result.get("certificate_hash") or result.get("immutable_hash")
+        cert = (result.get("eu_ai_act_cert") or {}).get("immutable_hash")
         if cert:
             print(f"\ncert: {cert}", file=sys.stderr)
         print(f"hits: {len(hits)}", file=sys.stderr)
@@ -247,10 +248,8 @@ def cmd_admet(args) -> None:
     if not args.quiet:
         print(f"ADMET profile for: {smiles[:60]}...", file=sys.stderr)
 
-    result = _api_call("POST", "/pharma/admet", {
-        "compounds": [smiles],
-        "n_compounds": 1,
-        "target_protein": "ADMET",
+    result = _api_call("POST", "/pharma/admet-smiles", {
+        "smiles": smiles,
     })
 
     if args.json:

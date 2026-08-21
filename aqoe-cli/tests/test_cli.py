@@ -554,5 +554,76 @@ class TestCertifyCommand(unittest.TestCase):
         self.assertEqual(parsed["certificate_id"], "sha256:xyz")
 
 
+# ---------------------------------------------------------------------------
+# TestScreenAdmetHitCorrectEndpoint
+#
+# 2026-08-21: cmd_screen/cmd_admet called /pharma/screen and /pharma/admet
+# (the Compound-object-based, molecular_weight-required endpoints) with bare
+# SMILES strings -- live-confirmed 422 against the real API for the README's
+# own documented `aqoe screen "SMILES1,SMILES2" --target X` example. The
+# right targets are /pharma/screen-smiles and /pharma/admet-smiles (SDK-
+# facing, SMILES-native). No prior test exercised the actual request path/
+# body, only argument parsing -- these assert on the real urllib.request.
+# Request object, not just that urlopen was called.
+# ---------------------------------------------------------------------------
+
+class TestScreenAdmetHitCorrectEndpoint(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+
+    def _capture_request(self, response_data: dict):
+        """Returns (mock_urlopen, captured) where captured[-1] is the last
+        urllib.request.Request object passed to urlopen."""
+        import json as _json
+        captured = []
+
+        def mock_urlopen(req, timeout=None):
+            captured.append(req)
+            mock_resp = MagicMock()
+            mock_resp.__enter__ = lambda s: s
+            mock_resp.__exit__ = MagicMock(return_value=False)
+            mock_resp.read.return_value = _json.dumps(response_data).encode()
+            return mock_resp
+
+        return mock_urlopen, captured
+
+    def test_screen_calls_screen_smiles_endpoint_with_split_compounds(self):
+        from aqoe_cli.main import cmd_screen
+        mock_urlopen, captured = self._capture_request({"hits": [], "eu_ai_act_cert": None})
+        args = self.parser.parse_args([
+            "screen", "CC(=O)Oc1ccccc1C(=O)O,CCO,c1ccccc1", "--target", "EGFR", "--quiet",
+        ])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_screen(args)
+        req = captured[-1]
+        self.assertTrue(req.full_url.endswith("/pharma/screen-smiles"))
+        body = json.loads(req.data)
+        self.assertEqual(body["compounds"], ["CC(=O)Oc1ccccc1C(=O)O", "CCO", "c1ccccc1"])
+        self.assertEqual(body["target_protein"], "EGFR")
+
+    def test_screen_single_smiles_no_comma(self):
+        from aqoe_cli.main import cmd_screen
+        mock_urlopen, captured = self._capture_request({"hits": [], "eu_ai_act_cert": None})
+        args = self.parser.parse_args(["screen", "CCO", "--target", "COX2", "--quiet"])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_screen(args)
+        body = json.loads(captured[-1].data)
+        self.assertEqual(body["compounds"], ["CCO"])
+
+    def test_admet_calls_admet_smiles_endpoint_with_flat_body(self):
+        from aqoe_cli.main import cmd_admet
+        mock_urlopen, captured = self._capture_request({"status": "success", "bbb_class": "CNS+"})
+        args = self.parser.parse_args(["admet", "CC(=O)Oc1ccccc1C(=O)O", "--quiet"])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_admet(args)
+        req = captured[-1]
+        self.assertTrue(req.full_url.endswith("/pharma/admet-smiles"))
+        body = json.loads(req.data)
+        self.assertEqual(body, {"smiles": "CC(=O)Oc1ccccc1C(=O)O"})
+
+
 if __name__ == "__main__":
     unittest.main()
