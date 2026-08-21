@@ -1237,6 +1237,38 @@ Benchling: `{aqoe_score: 0.753, absorption: 'HIGH', toxicity: 'HIGH',
 herg_risk: 'LOW'}` — усі реальні значення, раніше завжди порожні.
 Коміт `227ba92`.
 
+### K-49 — medicine-portal: структурні картинки сполук показували blob: замість справжнього URL ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+Партнер повідомив живо: зображення структури Aspirin у DevTools мало
+`src="blob:http://localhost:3000/..."` — непридатну для шерингу,
+некопійовану адресу.
+
+**Корінь:** `MoleculeStructure.tsx` завантажував картинку через `POST
+/pharma/library/structure/preview` (JSON-тіло з smiles/format/width/
+height, `responseType:'blob'`) і обгортав відповідь у
+`URL.createObjectURL()` — єдина причина була в тому, що бекенд-
+ендпоінт приймав лише POST-тіло, тож не було стабільного URL для
+прямого `<img src>`.
+
+**Фікс:** додано `GET /pharma/library/structure/preview` (query-
+параметрний близнюк POST, той самий `render_structure_2d()`) —
+ендпоінт свідомо не авторизований (як і POST-версія — не прив'язаний
+до користувача), тож простий `<img>`-запит браузера безпечний без
+жодного auth-заголовка. `MoleculeStructure.tsx` переписано на прямий
+GET URL — видалено весь fetch+blob-механізм: модульний кеш URL і
+`URL.revokeObjectURL()` при розмонтуванні більше не потрібні (тепер
+це робота звичайного HTTP-кешу браузера); loading/error-стани керуються
+`onLoad`/`onError` самого `<img>`.
+
+7 нових бекенд-тестів (GET-варіант: валідне зображення, без auth-
+заголовка, svg-формат, межі width/height, невалідний/відсутній SMILES).
+76/76 тестів.
+
+**Live:** перебудовано й передеплоєно `absolute-api`+`absolute-web`,
+реальний скринінг (Ibuprofen/Aspirin/Paracetamol/Caffeine/Naproxen
+проти ACE2) у браузері — усі 3 рядки-хіти мають `img.src`, що
+починається з `/api/v1/pharma/library/structure/preview`, 0 із 3 —
+`blob:`. Коміт `d7bccfd`.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
