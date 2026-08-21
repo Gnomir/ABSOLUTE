@@ -171,7 +171,7 @@ def _aqoe_mock_fn():
         b = json.loads(body)
         smiles = b.get("compounds", [])
         hits = [
-            {"smiles": smi, "score": 0.9 - i * 0.05, "rank": i + 1}
+            {"smiles": smi, "candidate_score": 0.9 - i * 0.05, "rank": i + 1}
             for i, smi in enumerate(smiles[:3])
         ]
         return 200, json.dumps({"hits": hits})
@@ -221,6 +221,15 @@ class TestGenedataPipeline:
         with open(out_csv, newline="", encoding="utf-8") as fh:
             header = next(csv.reader(fh))
         assert "screener_experiment_id" in header
+
+    def test_pipeline_csv_aqoe_score_uses_candidate_score_value(self, tmp_path):
+        # regression for 2026-08-21 fix: hit_entry has no "score" field,
+        # only "candidate_score" -- aqoe_score was previously always blank.
+        _, out_csv = self._run(tmp_path)
+        with open(out_csv, newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        assert any(r["aqoe_score"] not in ("", "0", "0.0") for r in rows)
+        assert rows[0]["aqoe_score"] == "0.9"
 
     def test_pipeline_summary_aqoe_hits(self, tmp_path):
         summary, _ = self._run(tmp_path)

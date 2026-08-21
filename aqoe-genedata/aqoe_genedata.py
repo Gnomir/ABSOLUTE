@@ -179,11 +179,16 @@ class GenedataClient:
             log_fn(f"[genedata] ERROR creating experiment: {exc}")
             return {"experiment_id": "", "uploaded": 0, "failed": 0, "errors": 1}
 
+        # 2026-08-21 fix: fall back to the real per-hit field
+        # "candidate_score" (api/routes/pharma.py), not the nonexistent
+        # "score" -- callers that pass a raw, un-enriched hit_entry
+        # (rather than a pipeline-enriched dict with "aqoe_score"
+        # already set) would otherwise always get 0.0 here.
         compounds = [
             {
                 "smiles": h.get("smiles", ""),
                 "name": h.get("name", h.get("id", "")),
-                "aqoe_score": float(h.get("aqoe_score", h.get("score", 0.0))),
+                "aqoe_score": float(h.get("aqoe_score", h.get("candidate_score", 0.0))),
             }
             for h in hits
             if h.get("smiles", "").strip()
