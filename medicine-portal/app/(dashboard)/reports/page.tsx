@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   Award, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Download, FileCheck2,
-  FlaskConical, Loader2, ShieldCheck, X,
+  FlaskConical, Loader2, Search, ShieldCheck, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 
@@ -433,6 +433,28 @@ function ValidationTab() {
     } finally { setLoading(false); }
   }
 
+  // GET /pharma-chem/validate/{run_id} -- same permalink pattern as
+  // CascadeTab's loadById (screen/page.tsx): every validation run was
+  // already stored server-side, retrievable by validation_id, with zero UI.
+  const [loadId, setLoadId] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadLoading, setLoadLoading] = useState(false);
+
+  async function loadById() {
+    const id = loadId.trim();
+    if (!id) return;
+    setLoadLoading(true); setLoadError(null);
+    try {
+      const r = await apiClient.get(`/pharma-chem/validate/${id}`);
+      setResult(r.data.result);
+      setError(null);
+    } catch (err: unknown) {
+      setLoadError(extractApiError(err, `Валідацію "${id}" не знайдено`));
+    } finally {
+      setLoadLoading(false);
+    }
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       <div style={panelStyle}>
@@ -440,6 +462,22 @@ function ValidationTab() {
           Сліпий прогін обчислювального рушія (VQE, електронегативність, потенціал іонізації) проти 48 реальних референсних молекул
           з опублікованих джерел — рушій НЕ бачить еталонні значення під час обчислення, порівняння відбувається лише після.
         </p>
+        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+          <input
+            value={loadId}
+            onChange={e => setLoadId(e.target.value)}
+            placeholder="ID валідації — завантажити попередній результат"
+            style={{ ...inputStyle, maxWidth: '340px' }}
+          />
+          <button
+            onClick={loadById}
+            disabled={loadLoading || !loadId.trim()}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.7rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, cursor: loadLoading || !loadId.trim() ? 'not-allowed' : 'pointer', opacity: loadLoading || !loadId.trim() ? 0.5 : 1 }}
+          >
+            {loadLoading ? <Loader2 size={11} /> : <Search size={11} />} ЗАВАНТАЖИТИ
+          </button>
+          {loadError && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--red)' }}>{loadError}</span>}
+        </div>
         <button
           onClick={toggleDataset}
           style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.7rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, cursor: 'pointer', marginBottom: '0.75rem' }}

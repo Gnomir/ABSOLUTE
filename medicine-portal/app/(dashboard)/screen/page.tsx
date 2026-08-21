@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Gauge, Layers, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Gauge, Layers, Loader2, Search, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -1200,6 +1200,30 @@ function CascadeTab() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CascadeResponse | null>(null);
 
+  // GET /pharma/cascade/{cascade_id} -- every cascade_screen run was
+  // already stored server-side (FIFO, up to _CASCADE_RESULTS_MAX) for
+  // exactly this: reloading a past result by its ID. Existed, tested,
+  // zero UI -- the cascade_id shown after a run was effectively a
+  // dead-end string nobody could do anything with.
+  const [loadId, setLoadId] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadLoading, setLoadLoading] = useState(false);
+
+  async function loadById() {
+    const id = loadId.trim();
+    if (!id) return;
+    setLoadLoading(true); setLoadError(null);
+    try {
+      const r = await apiClient.get<{ cascade_id: string; stored_at: string; result: CascadeResponse }>(`/pharma/cascade/${id}`);
+      setResult(r.data.result);
+      setError(null);
+    } catch (err: unknown) {
+      setLoadError(apiErrMsg(err, `Каскад "${id}" не знайдено`));
+    } finally {
+      setLoadLoading(false);
+    }
+  }
+
   async function run() {
     const n = Number(nCompounds);
     if (!Number.isFinite(n) || n < 100 || n > 1_000_000) {
@@ -1236,6 +1260,22 @@ function CascadeTab() {
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
           Багатоетапний каскад: Геометричний фільтр (100%→~20%, Paper #21) → Lipinski (~20%→~10%) → ADMET (~10%→~2%) → VQE (~2%→~0.6%). Кожен наступний, дорожчий етап рахується лише для тих, хто пройшов попередній — швидкість без втрати якості відбору.
         </p>
+        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+          <input
+            value={loadId}
+            onChange={e => setLoadId(e.target.value)}
+            placeholder="CAS_XXXXXXXX — завантажити попередній результат за ID"
+            style={{ ...inputStyle, maxWidth: '340px' }}
+          />
+          <button
+            onClick={loadById}
+            disabled={loadLoading || !loadId.trim()}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: '0.4rem 0.75rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: loadLoading || !loadId.trim() ? 'not-allowed' : 'pointer', opacity: loadLoading || !loadId.trim() ? 0.5 : 1 }}
+          >
+            {loadLoading ? <Loader2 size={12} /> : <Search size={12} />} ЗАВАНТАЖИТИ
+          </button>
+          {loadError && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--red)' }}>{loadError}</span>}
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
           <div>
             <div className="section-label" style={{ marginBottom: '0.4rem' }}>МІШЕНЬ (НАЗВА, ДОВІЛЬНА)</div>
@@ -1389,6 +1429,27 @@ function UniversalCascadeTab() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UniversalCascadeJob | null>(null);
 
+  // GET /universal-cascade/{job_id} -- same permalink pattern as
+  // CascadeTab's loadById above.
+  const [loadId, setLoadId] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadLoading, setLoadLoading] = useState(false);
+
+  async function loadById() {
+    const id = loadId.trim();
+    if (!id) return;
+    setLoadLoading(true); setLoadError(null);
+    try {
+      const r = await apiClient.get<{ status: string; job_id: string; stored_at: string; result: UniversalCascadeJob }>(`/universal-cascade/${id}`);
+      setResult(r.data.result);
+      setError(null);
+    } catch (err: unknown) {
+      setLoadError(apiErrMsg(err, `Джобу "${id}" не знайдено`));
+    } finally {
+      setLoadLoading(false);
+    }
+  }
+
   async function run() {
     const n = Number(nCompounds);
     if (!Number.isFinite(n) || n < 100 || n > 1_000_000) {
@@ -1427,6 +1488,22 @@ function UniversalCascadeTab() {
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
           Той самий каскадний рушій (`_cascade_pipeline`), параметризований під 5 доменних шаблонів і 5 режимів роботи — від одного проходу (STANDARD) до 3 раундів прогресивного звуження (ITERATIVE) чи негативного контролю на відкинутих сполуках (CALIBRATE).
         </p>
+        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+          <input
+            value={loadId}
+            onChange={e => setLoadId(e.target.value)}
+            placeholder="UCF_XXXXXXXX — завантажити попередній результат за ID"
+            style={{ ...inputStyle, maxWidth: '340px' }}
+          />
+          <button
+            onClick={loadById}
+            disabled={loadLoading || !loadId.trim()}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: '0.4rem 0.75rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: loadLoading || !loadId.trim() ? 'not-allowed' : 'pointer', opacity: loadLoading || !loadId.trim() ? 0.5 : 1 }}
+          >
+            {loadLoading ? <Loader2 size={12} /> : <Search size={12} />} ЗАВАНТАЖИТИ
+          </button>
+          {loadError && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--red)' }}>{loadError}</span>}
+        </div>
 
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>ШАБЛОН ДОМЕНУ</div>
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>

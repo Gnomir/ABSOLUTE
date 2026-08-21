@@ -141,6 +141,67 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+// GET /genomics/job/{job_id} -- every operation below already stores its
+// result in a shared FIFO keyed by job_id (api/routes/genomics_pipeline.py
+// ::_fifo_set), real and tested, with zero UI. One store serves all 4
+// tools, distinguished by the result's own "endpoint" tag -- this hook
+// checks that tag so pasting a codon-optimization ID into the RNA-fold
+// tab fails honestly instead of rendering the wrong shape.
+function useLoadJobById<T>(expectedEndpoint: string, onLoaded: (job: T) => void) {
+  const [loadId, setLoadId] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadLoading, setLoadLoading] = useState(false);
+
+  async function loadById() {
+    const id = loadId.trim();
+    if (!id) return;
+    setLoadLoading(true); setLoadError(null);
+    try {
+      const r = await apiClient.get(`/genomics/job/${id}`);
+      const job = r.data.job;
+      if (job?.endpoint !== expectedEndpoint) {
+        setLoadError(`ID "${id}" належить іншому інструменту (${job?.endpoint ?? 'невідомо'})`);
+        return;
+      }
+      onLoaded(job as T);
+    } catch (err: unknown) {
+      setLoadError(extractApiError(err, `Результат "${id}" не знайдено`));
+    } finally {
+      setLoadLoading(false);
+    }
+  }
+
+  return { loadId, setLoadId, loadError, loadLoading, loadById };
+}
+
+function LoadByIdBar({ loadId, setLoadId, loadError, loadLoading, loadById, placeholder }: {
+  loadId: string;
+  setLoadId: (v: string) => void;
+  loadError: string | null;
+  loadLoading: boolean;
+  loadById: () => void;
+  placeholder: string;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+      <input
+        value={loadId}
+        onChange={e => setLoadId(e.target.value)}
+        placeholder={placeholder}
+        style={{ ...inputStyle, maxWidth: '340px' }}
+      />
+      <button
+        onClick={loadById}
+        disabled={loadLoading || !loadId.trim()}
+        style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: '0.4rem 0.75rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: loadLoading || !loadId.trim() ? 'not-allowed' : 'pointer', opacity: loadLoading || !loadId.trim() ? 0.5 : 1 }}
+      >
+        {loadLoading ? <Loader2 size={12} /> : <Search size={12} />} ЗАВАНТАЖИТИ
+      </button>
+      {loadError && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--red)' }}>{loadError}</span>}
+    </div>
+  );
+}
+
 // ─── Tool 1: Codon Optimization ────────────────────────────────────────────────
 
 const ORGANISMS = [
@@ -155,6 +216,7 @@ function CodonOptTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CodonOptJob | null>(null);
+  const loadJob = useLoadJobById<CodonOptJob>('codon_optimize', job => { setResult(job); setError(null); });
 
   async function run() {
     const seq = sequence.trim().toUpperCase();
@@ -170,6 +232,7 @@ function CodonOptTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <LoadByIdBar {...loadJob} placeholder="gen-co-XXXXXXXX — завантажити попередній результат" />
       <div style={panelStyle}>
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОСЛІДОВНІСТЬ ДНК (ACGT)</div>
         <textarea value={sequence} onChange={e => setSequence(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
@@ -224,6 +287,7 @@ function RnaFoldTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RnaFoldJob | null>(null);
+  const loadJob = useLoadJobById<RnaFoldJob>('rna_fold', job => { setResult(job); setError(null); });
 
   async function run() {
     const seq = sequence.trim().toUpperCase();
@@ -239,6 +303,7 @@ function RnaFoldTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <LoadByIdBar {...loadJob} placeholder="gen-rf-XXXXXXXX — завантажити попередній результат" />
       <div style={panelStyle}>
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОСЛІДОВНІСТЬ (ДНК АБО РНК)</div>
         <textarea value={sequence} onChange={e => setSequence(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
@@ -290,6 +355,7 @@ function CrisprTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CrisprJob | null>(null);
+  const loadJob = useLoadJobById<CrisprJob>('crispr_screen', job => { setResult(job); setError(null); });
 
   async function run() {
     const seq = target.trim().toUpperCase();
@@ -310,6 +376,7 @@ function CrisprTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <LoadByIdBar {...loadJob} placeholder="gen-cr-XXXXXXXX — завантажити попередній результат" />
       <div style={panelStyle}>
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>ЦІЛЬОВА ПОСЛІДОВНІСТЬ ДНК (≥23 НТ)</div>
         <textarea value={target} onChange={e => setTarget(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
@@ -397,6 +464,7 @@ function AnalyzeTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeJob | null>(null);
+  const loadJob = useLoadJobById<AnalyzeJob>('sequence_analyze', job => { setResult(job); setError(null); });
 
   async function run() {
     const seq = sequence.trim();
@@ -412,6 +480,7 @@ function AnalyzeTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <LoadByIdBar {...loadJob} placeholder="gen-an-XXXXXXXX — завантажити попередній результат" />
       <div style={panelStyle}>
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>ПОСЛІДОВНІСТЬ (ТИП ВИЗНАЧИТЬСЯ АВТОМАТИЧНО — ДНК / РНК / БІЛОК)</div>
         <textarea value={sequence} onChange={e => setSequence(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace' }} />
