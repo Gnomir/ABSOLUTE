@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
-  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Layers, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
+  Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Gauge, Layers, Loader2, Shield, ShieldCheck, Sparkles, Target, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -1608,6 +1608,102 @@ function UniversalCascadeTab() {
   );
 }
 
+// ─── Tab: cascade benchmark (POST /pharma/cascade-screen/benchmark) ────────
+// Same O(1) throughput demo pattern discover/page.tsx already offers for
+// pharma_discovery_screen, but for cascade_screen -- real, tested, had zero
+// UI (found auditing api/routes/pharma_cascade.py against this page).
+
+interface CascadeBenchmarkResponse {
+  benchmark: Array<{
+    n_library: number;
+    n_sampled: number;
+    n_final: number;
+    final_pct: number;
+    total_ms: number;
+    compounds_per_sec: number;
+  }>;
+  default_stages: Array<{ stage_type: string; min_score: number; top_k_pct: number }>;
+  cascade_note: string;
+}
+
+function CascadeBenchmarkTab() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CascadeBenchmarkResponse | null>(null);
+
+  async function run() {
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post<CascadeBenchmarkResponse>('/pharma/cascade-screen/benchmark');
+      setResult(r.data);
+    } catch (err: unknown) {
+      setError(apiErrMsg(err, 'Не вдалося виконати бенчмарк каскаду'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={panelStyle}>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
+          Реальний прогін каскаду на 3 стандартних розмірах бібліотеки (1К/10К/100К) з дефолтним 4-етапним конфігом — показує пропускну здатність, не оцінку.
+        </p>
+        <button onClick={run} disabled={loading} style={primaryBtnStyle(loading)}>
+          {loading ? <Loader2 size={14} /> : <Gauge size={14} />} ЗАПУСТИТИ БЕНЧМАРК
+        </button>
+      </div>
+
+      {error && <ErrBox msg={error} />}
+
+      {result && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={panelStyle}>
+            <div className="section-label" style={{ marginBottom: '0.6rem' }}>ПРОПУСКНА ЗДАТНІСТЬ</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.65rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                    {['РОЗМІР БІБЛІОТЕКИ', 'ЗРАЗОК (√N)', 'ФІНАЛЬНИХ', 'ФІНАЛЬНИЙ %', 'ЧАС', 'СПОЛУК/СЕК'].map(h => (
+                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.6rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.benchmark.map(r => (
+                    <tr key={r.n_library} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-primary)', fontWeight: 600 }}>{r.n_library.toLocaleString()}</td>
+                      <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>{r.n_sampled.toLocaleString()}</td>
+                      <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>{r.n_final}</td>
+                      <td style={{ padding: '0.5rem 0.6rem', color: 'var(--mint)' }}>{r.final_pct}%</td>
+                      <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>{r.total_ms.toFixed(1)} мс</td>
+                      <td style={{ padding: '0.5rem 0.6rem', color: 'var(--cyan)', fontWeight: 700 }}>{r.compounds_per_sec.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={{ ...panelStyle, borderLeft: '3px solid var(--amber)' }}>
+            <div className="section-label" style={{ marginBottom: '0.4rem' }}>КАСКАД ЗА ЗАМОВЧУВАННЯМ</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+              {result.cascade_note}
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              {result.default_stages.map((s, i) => (
+                <span key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', padding: '0.2rem 0.5rem', border: '1px solid var(--border)', color: 'var(--text-dim)' }}>
+                  {CASCADE_STAGE_LABEL[s.stage_type] ?? s.stage_type}: min={s.min_score}, top_k={s.top_k_pct}%
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PhysChemTab() {
   const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
   const [phTarget, setPhTarget] = useState('7.4');
@@ -1889,7 +1985,7 @@ function SdfTab() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade' | 'ucf';
+type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade' | 'ucf' | 'cascade_bench';
 
 export default function ScreenPage() {
   const [tab, setTab] = useState<TabId>('screen');
@@ -1914,6 +2010,7 @@ export default function ScreenPage() {
           { id: 'sdf' as const, label: 'SDF-ФАЙЛ', icon: Upload },
           { id: 'cascade' as const, label: 'КАСКАД', icon: FlaskConical },
           { id: 'ucf' as const, label: 'УНІВЕРСАЛЬНИЙ КАСКАД', icon: Layers },
+          { id: 'cascade_bench' as const, label: 'БЕНЧМАРК КАСКАДУ', icon: Gauge },
         ].map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)} style={{
             padding: '0.55rem 1rem', background: 'transparent',
@@ -1933,6 +2030,7 @@ export default function ScreenPage() {
       {tab === 'sdf' && <SdfTab />}
       {tab === 'cascade' && <CascadeTab />}
       {tab === 'ucf' && <UniversalCascadeTab />}
+      {tab === 'cascade_bench' && <CascadeBenchmarkTab />}
     </div>
   );
 }

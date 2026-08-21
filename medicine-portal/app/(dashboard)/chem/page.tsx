@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  Activity, Atom, Beaker, CheckCircle2, Dna, GitCompareArrows, Layers, Loader2,
+  Activity, Atom, Beaker, CheckCircle2, Dna, Flame, GitCompareArrows, Layers, Loader2,
   Magnet, Thermometer, Waves, X, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
@@ -419,7 +419,7 @@ function BondsKineticsTab() {
 // reaction_enthalpy, electronegativity, ionization_potential) — found while
 // auditing api/routes/chemistry.py::_VALID_OPERATIONS against this page.
 
-type AdvOp = 'binding_energy' | 'dynamics' | 'reaction_enthalpy' | 'electronegativity' | 'ionization_potential' | 'mol_properties';
+type AdvOp = 'binding_energy' | 'dynamics' | 'reaction_enthalpy' | 'electronegativity' | 'ionization_potential' | 'mol_properties' | 'reaction_full';
 
 function BindingEnergyPanel() {
   const [mol1, setMol1] = useState('H2O');
@@ -733,6 +733,97 @@ function MolPropertiesPanel() {
   );
 }
 
+// POST /pharma-chem/reaction -- combines the same reaction_enthalpy +
+// reaction_kinetics operations already exposed above as ONE report
+// (Hess's Law + Arrhenius kinetics + a synthesized spontaneity_hint) in a
+// single call, instead of the user manually cross-referencing 2 separate
+// tabs. Real, tested, had zero UI (found auditing api/routes/pharma_chem.py
+// against this page).
+function FullReactionPanel() {
+  const [reactants, setReactants] = useState('CH4\nO2');
+  const [products, setProducts] = useState('CO2\nH2O');
+  const [tempK, setTempK] = useState(298.15);
+  const [label, setLabel] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Record<string, any> | null>(null);
+
+  async function run() {
+    const r1 = reactants.split('\n').map(s => s.trim()).filter(Boolean);
+    const p1 = products.split('\n').map(s => s.trim()).filter(Boolean);
+    if (r1.length === 0 || p1.length === 0) { setError('Вкажіть хоча б один реагент і один продукт'); return; }
+    setLoading(true); setError(null); setResult(null);
+    try {
+      const r = await apiClient.post('/pharma-chem/reaction', {
+        reactants: r1, products: p1, temperature_k: tempK,
+        reaction_label: label.trim() || undefined,
+      });
+      setResult(r.data.report);
+    } catch (err: unknown) {
+      setError(extractApiError(err, 'Не вдалося виконати повний аналіз реакції'));
+    } finally { setLoading(false); }
+  }
+
+  return (
+    <div style={panelStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+        <Flame size={13} style={{ color: 'var(--amber)' }} />
+        <span className="section-label">ПОВНИЙ АНАЛІЗ РЕАКЦІЇ (ЕНТАЛЬПІЯ + КІНЕТИКА)</span>
+      </div>
+      <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', lineHeight: 1.5, margin: '0 0 0.75rem' }}>
+        Той самий закон Гесса й рівняння Ареніуса, що й у сусідніх вкладках — одним викликом, одним звітом, з прогнозом самодовільності.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.6rem' }}>
+        <div>
+          <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>РЕАГЕНТИ (ПО ОДНОМУ НА РЯДОК)</div>
+          <textarea value={reactants} onChange={e => setReactants(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
+        </div>
+        <div>
+          <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>ПРОДУКТИ (ПО ОДНОМУ НА РЯДОК)</div>
+          <textarea value={products} onChange={e => setProducts(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.6rem', marginBottom: '0.75rem' }}>
+        <div>
+          <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>ТЕМПЕРАТУРА (K)</div>
+          <input type="number" value={tempK} onChange={e => setTempK(Number(e.target.value))} style={inputStyle} />
+        </div>
+        <div>
+          <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>НАЗВА РЕАКЦІЇ (ОПЦІЙНО)</div>
+          <input value={label} onChange={e => setLabel(e.target.value)} placeholder="напр. Горіння метану" style={inputStyle} />
+        </div>
+      </div>
+      <button onClick={run} disabled={loading} style={{ padding: '0.5rem 1.1rem', background: 'transparent', border: '1px solid var(--amber)', color: 'var(--amber)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+        {loading ? <Loader2 size={12} /> : <Flame size={12} />} ПРОАНАЛІЗУВАТИ
+      </button>
+      {error && <div style={{ marginTop: '0.6rem' }}><ErrBox msg={error} /></div>}
+      {result && (
+        <>
+          <div style={{ marginTop: '0.9rem', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            {result.reaction}
+          </div>
+          <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>ТЕРМОДИНАМІКА</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem', marginTop: '0.4rem', marginBottom: '0.75rem' }}>
+            <Field label="ΔH (ккал/моль)" value={Number(result.thermodynamics.delta_h_kcal).toFixed(2)} />
+            <Field label="ΔH (кДж/моль)" value={Number(result.thermodynamics.delta_h_kj).toFixed(2)} />
+            <Field label="ZPE-ПОПРАВКА" value={`${Number(result.thermodynamics.zpe_correction_kj).toFixed(2)} кДж`} />
+            <Field label="ЕКЗОТЕРМІЧНА" value={result.thermodynamics.exothermic ? <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--mint)' }}><CheckCircle2 size={13} /> Так</span> : 'Ні'} />
+            <Field label="ПРОГНОЗ" value={String(result.thermodynamics.spontaneity_hint)} />
+          </div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>КІНЕТИКА</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem', marginTop: '0.4rem' }}>
+            <Field label="ЕНЕРГІЯ АКТИВАЦІЇ" value={`${Number(result.kinetics.activation_energy_kcal).toFixed(2)} ккал/моль`} />
+            <Field label="КОНСТАНТА ШВИДКОСТІ" value={String(result.kinetics.rate_constant_sci)} />
+            <Field label="ПЕРІОД НАПІВРОЗПАДУ" value={`${result.kinetics.half_life_s} с`} />
+            <Field label="ΔG (ккал/моль)" value={Number(result.kinetics.delta_g_kcal).toFixed(2)} />
+            <Field label="ТУНЕЛЬНА ПОПРАВКА" value={Number(result.kinetics.tunneling_correction).toFixed(3)} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function AdvancedChemTab() {
   const [op, setOp] = useState<AdvOp>('binding_energy');
 
@@ -740,6 +831,7 @@ function AdvancedChemTab() {
     { id: 'binding_energy', label: "ЕНЕРГІЯ ЗВ'ЯЗУВАННЯ", icon: Magnet },
     { id: 'dynamics', label: 'ДИНАМІКА', icon: Waves },
     { id: 'reaction_enthalpy', label: 'ЕНТАЛЬПІЯ РЕАКЦІЇ', icon: Activity },
+    { id: 'reaction_full', label: 'ПОВНИЙ АНАЛІЗ РЕАКЦІЇ', icon: Flame },
     { id: 'electronegativity', label: 'ЕЛЕКТРОНЕГАТИВНІСТЬ', icon: GitCompareArrows },
     { id: 'ionization_potential', label: 'ПОТЕНЦІАЛ ІОНІЗАЦІЇ', icon: Zap },
     { id: 'mol_properties', label: 'КОМБІНОВАНИЙ ПРОФІЛЬ', icon: Layers },
@@ -763,6 +855,7 @@ function AdvancedChemTab() {
       {op === 'binding_energy' && <BindingEnergyPanel />}
       {op === 'dynamics' && <DynamicsPanel />}
       {op === 'reaction_enthalpy' && <ReactionEnthalpyPanel />}
+      {op === 'reaction_full' && <FullReactionPanel />}
       {op === 'electronegativity' && <ElectronegativityPanel />}
       {op === 'ionization_potential' && <IonizationPotentialPanel />}
       {op === 'mol_properties' && <MolPropertiesPanel />}
