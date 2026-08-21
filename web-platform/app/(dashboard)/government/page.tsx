@@ -2581,7 +2581,9 @@ export default function GovernmentPage() {
         const a = document.createElement('a');
         a.href = url;
         a.download = `${prefix}-${Date.now()}.json`;
+        document.body.appendChild(a);
         a.click();
+        a.remove();
         URL.revokeObjectURL(url);
     }
 

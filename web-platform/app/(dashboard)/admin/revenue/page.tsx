@@ -139,7 +139,9 @@ export default function AdminRevenue() {
         const a = document.createElement('a');
         a.href = url;
         a.download = `subscriptions_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
         a.click();
+        a.remove();
         URL.revokeObjectURL(url);
     };
 

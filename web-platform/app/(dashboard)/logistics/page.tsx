@@ -300,7 +300,8 @@ function QubitSelect({ value, onChange }: { value: number; onChange: (v: number)
 function exportJSON(data: TabResult, prefix: string) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
-  a.href = url; a.download = `${prefix}-${Date.now()}.json`; a.click();
+  a.href = url; a.download = `${prefix}-${Date.now()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 }
 

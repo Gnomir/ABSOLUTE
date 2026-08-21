@@ -466,7 +466,9 @@ function FraudTab({
                     const a = document.createElement('a');
                     a.href = url;
                     a.download = `fraud-report-${Date.now()}.json`;
+                    document.body.appendChild(a);
                     a.click();
+                    a.remove();
                     URL.revokeObjectURL(url);
                   }}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'none', border: '1px solid var(--border)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', padding: '0.45rem 0.75rem' }}
@@ -666,7 +668,9 @@ function PortfolioTab({
                     const a = document.createElement('a');
                     a.href = url;
                     a.download = `portfolio-${Date.now()}.json`;
+                    document.body.appendChild(a);
                     a.click();
+                    a.remove();
                     URL.revokeObjectURL(url);
                   }}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'none', border: '1px solid var(--border)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', padding: '0.45rem 0.75rem' }}
@@ -854,7 +858,9 @@ function RiskTab({
                     const a = document.createElement('a');
                     a.href = url;
                     a.download = `risk-report-${Date.now()}.json`;
+                    document.body.appendChild(a);
                     a.click();
+                    a.remove();
                     URL.revokeObjectURL(url);
                   }}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'none', border: '1px solid var(--border)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', padding: '0.45rem 0.75rem' }}

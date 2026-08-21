@@ -592,7 +592,10 @@ function SynthesizeTabContent({ synthPipeline, historyManager }: SynthTabProps) 
     const a    = document.createElement('a');
     a.href     = url;
     a.download = `uit-synthesis-${domain}-${result.synthesis_id}.json`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   const computeResult = synthPipeline.state.result?.compute ?? null;

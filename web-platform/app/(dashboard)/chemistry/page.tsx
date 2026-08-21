@@ -186,7 +186,9 @@ function ResultPanel({ result }: { result: ChemResult }) {
     const a = document.createElement('a');
     a.href = url;
     a.download = `chemistry_${result.operation}_${Date.now()}.txt`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
   }
 

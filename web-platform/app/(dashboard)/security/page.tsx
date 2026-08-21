@@ -383,7 +383,9 @@ function AuditTrailTab() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `security_audit_${Date.now()}.ndjson`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
     } finally {
       setExporting(false);

@@ -775,7 +775,8 @@ export default function PharmaPage() {
       const blob = new Blob([header + rows], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url; link.download = `drug-screen-${screenTarget}-${Date.now()}-fallback.csv`; link.click();
+      link.href = url; link.download = `drug-screen-${screenTarget}-${Date.now()}-fallback.csv`;
+      document.body.appendChild(link); link.click(); link.remove();
       URL.revokeObjectURL(url);
     }
   }
