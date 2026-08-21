@@ -3,7 +3,24 @@
 **Date:** 2026-05-19  
 **Author:** Mironov Mykhailo Viktorovych (CTO & Lead System Architect)  
 **Classification:** ULTRA-SECRET  
-**Status:** ✅ ARCHITECTURE DESIGNED
+**Status:** ✅ ARCHITECTURE DESIGNED — ⛔ NOT PURSUED (removed 2026-08-21)
+
+> **2026-08-21 update:** `api/routes/compliance_versioning.py` (the file this
+> report designed) sat unwired for 3 months — never imported anywhere
+> (confirmed by `grep`), never given the Alembic migration/cert-builder
+> integration this report's own "Short-Term (Recommended)" section called
+> for, and its `full_id` scheme (e.g. `EU_AI_ACT_2026_ART_9_RISK_
+> MANAGEMENT_V1`) had already drifted from what `issue_certificate()`
+> actually emits (`EU_AI_ACT_2026_ART_9`). The registry itself never held
+> more than one version of any standard — the regulatory-change trigger
+> this design anticipated never happened. Per the project's own
+> no-speculative-code discipline, removed rather than wired in: building
+> the missing DB migration + hash-versioning + cert-builder integration now
+> would be solving a problem that hasn't occurred, using an ID scheme
+> that's already stale. If a real EU AI Act standard revision does happen,
+> a versioning layer should be designed against that actual change, not
+> resurrected from this prototype. Kept here as the historical design
+> record. See `audit/findings/K.md` K-27.
 
 ---
 

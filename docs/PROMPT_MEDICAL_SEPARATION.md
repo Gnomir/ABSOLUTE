@@ -84,7 +84,7 @@ git checkout -b medica-main
 
 | Шар | Файли |
 |---|---|
-| API-роути | `api/routes/pharma.py`, `pharma_cascade.py`, `pharma_chem.py`, `pharma_chem_validate.py`, `pharma_discovery.py`, `pharma_library.py`, `pharma_sdf.py`, `chemistry.py`, `genomics_pipeline.py`, `lab_assistant.py`, `universal_cascade.py`, `compliance.py`, `compliance_versioning.py` |
+| API-роути | `api/routes/pharma.py`, `pharma_cascade.py`, `pharma_chem.py`, `pharma_chem_validate.py`, `pharma_discovery.py`, `pharma_library.py`, `pharma_sdf.py`, `chemistry.py`, `genomics_pipeline.py`, `lab_assistant.py`, `universal_cascade.py`, `compliance.py` |
 | Спільна інфраструктура API | `_engine_shared.py`, `auth.py`, `license.py`, `organizations.py`, `subscriptions.py`, `credits.py`, `admin.py`, `developer.py`, `marketplace.py`, `aqoe_certified.py`, `aqoe_marketplace.py`, `stripe_connect.py`, `batch.py`, `compute*.py`, `knowledge_base.py`, `module_config.py`, `engine_settings.py`, `telemetry.py`, `prometheus_metrics.py`, `publication_pack.py` |
 | Двигуни | `engines/vita_engine.py`, `pharma_adapter.py`, `chemistry_adapter.py`, `conformational_amplitude_engine.py`, `quantum_binding_energy_calculator.py`, `quantum_hamiltonian_builder.py`, `wasm_bridge.py`, `omega_core.wasm` |
 | Ядро (медичний зріз) | `core/molecular_simulation_sentinel.py`, `molecular_screening_sentinel.py`, `molecular_screening.py`, `compound_anomaly_sentinel.py`, `compound_similarity.py`, `aqua_toxicity_predictor.py`, `pareto_hit_selector.py`, `budget_hit_selector.py`, `pharma_formula_invariant_sentinel.py`, `pharma_endpoint_health_sentinel.py`, `cardinality_swap_solver.py` |
