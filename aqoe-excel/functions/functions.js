@@ -62,16 +62,24 @@ function numOrError(value, fallback) {
  * O(1) quantum amplitude computation.
  * @customfunction
  * @param {number} qubits Mathematical dimensionality (1 – 5,000,000,000)
- * @param {number} [target=1.0] Target amplitude (default 1.0)
  * @returns {number} Quantum probability amplitude (0–1)
  */
-async function COMPUTE(qubits, target) {
+async function COMPUTE(qubits) {
+  // 2026-08-21 fix: real /optimize (api/routes/optimize.py::OptimizeRequest)
+  // requires `engine` (logistics|finance|general) and `qubit_count` -- this
+  // sent `qubits`/`target`, neither of which the model accepts, causing a
+  // real 422 (missing required fields `engine`, `qubit_count`) on every
+  // call. `target` is accepted by no OptimizeRequest field and is silently
+  // ignored server-side even when present, so the parameter is dropped.
+  // The real response nests the amplitude under result.probability, not
+  // top-level data.probability (top-level "engine" just echoes back the
+  // request's engine="general", not the compute engine label).
   try {
     const data = await callAqoe("POST", "/optimize", {
-      qubits: Math.round(qubits),
-      target: target !== undefined ? target : 1.0,
+      engine: "general",
+      qubit_count: Math.round(qubits),
     });
-    return numOrError(data.probability);
+    return numOrError((data.result || {}).probability);
   } catch (e) {
     return CustomFunctions.Error.VALUE;
   }
@@ -118,17 +126,37 @@ async function QED(smiles) {
     });
     const hits = data.hits || [];
     if (hits.length === 0) return 0;
-    return numOrError(hits[0].qed, 0);
+    // 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+    // (api/routes/pharma.py) has no "qed" field -- the real name is
+    // "qed_score". This silently returned 0 for every real compound.
+    return numOrError(hits[0].qed_score, 0);
   } catch (e) {
     return CustomFunctions.Error.VALUE;
   }
 }
 
+// 2026-08-21 fix: the real /pharma/admet-smiles response (api/routes/
+// pharma.py) never had "bbb", "ppb_pct", "half_life_h", or "overall_risk"
+// as top-level keys (real names: bbb_class, plasma_protein_binding_pct,
+// estimated_half_life_h, verdict) -- data[prop] silently returned undefined
+// -> "" for every one of the JSDoc's own documented property names except
+// caco2_class/bcs_class/hepatotoxicity_risk. "qed" was dropped entirely --
+// QED is a screening-result field, never part of the ADMET response, so it
+// could only ever have resolved to "". Short, friendly names are kept
+// working via this alias map rather than forcing callers to learn the raw
+// API field names.
+const _ADMET_ALIASES = {
+  bbb: "bbb_class",
+  ppb_pct: "plasma_protein_binding_pct",
+  half_life_h: "estimated_half_life_h",
+  overall_risk: "verdict",
+};
+
 /**
  * Predict an ADMET property for a compound.
  * @customfunction
  * @param {string} smiles SMILES string
- * @param {string} [property="overall_risk"] Property: qed | bbb | caco2_class | bcs_class | ppb_pct | half_life_h | hepatotoxicity_risk | overall_risk
+ * @param {string} [property="overall_risk"] Property: bbb | caco2_class | bcs_class | ppb_pct | half_life_h | hepatotoxicity_risk | overall_risk
  * @returns {string|number} Property value
  */
 async function ADMET(smiles, property) {
@@ -138,7 +166,8 @@ async function ADMET(smiles, property) {
       smiles: smiles.trim(),
     });
     const prop = (property || "overall_risk").toLowerCase();
-    const val = data[prop];
+    const realField = _ADMET_ALIASES[prop] || prop;
+    const val = data[realField];
     if (val === undefined) return "";
     return val;
   } catch (e) {

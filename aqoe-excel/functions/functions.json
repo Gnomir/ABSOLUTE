@@ -5,8 +5,7 @@
       "name": "COMPUTE",
       "description": "O(1) quantum amplitude computation. Returns probability (0–1).",
       "parameters": [
-        { "name": "qubits", "description": "Mathematical dimensionality (1 – 5B)", "type": "number" },
-        { "name": "target", "description": "Target amplitude (default 1.0)", "type": "number", "optional": true }
+        { "name": "qubits", "description": "Mathematical dimensionality (1 – 5B)", "type": "number" }
       ],
       "result": { "type": "number" }
     },
@@ -32,7 +31,7 @@
     {
       "id": "ADMET",
       "name": "ADMET",
-      "description": "Predict ADMET property: qed | bbb | caco2_class | bcs_class | ppb_pct | half_life_h | hepatotoxicity_risk | overall_risk",
+      "description": "Predict ADMET property: bbb | caco2_class | bcs_class | ppb_pct | half_life_h | hepatotoxicity_risk | overall_risk",
       "parameters": [
         { "name": "smiles",   "description": "SMILES string", "type": "string" },
         { "name": "property", "description": "Property name (default: overall_risk)", "type": "string", "optional": true }
