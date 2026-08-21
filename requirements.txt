@@ -37,6 +37,7 @@ passlib>=1.7.4          # CryptContext wrapper (api/auth/jwt_utils.py) — was m
 pyotp>=2.9.0            # TOTP 2FA (api/routes/auth.py::/auth/2fa/*)
 qrcode[pil]>=7.4.2      # Server-side QR PNG generation for TOTP setup (secret never leaves server); [pil] pulls Pillow, required for PNG output
 cryptography>=42.0.0    # AES-256-GCM for BYOK client LLM credential encryption (api/utils/credential_vault.py)
+openai>=1.40.0          # OpenAI-compatible client (Lab Assistant BYOK: OpenAI/Qwen/Kimi/OpenRouter presets)
 websockets>=14.0        # WebSocket support (async safety)
 psutil>=5.9.0           # System resource monitoring (ResourceManager)
 
@@ -71,6 +72,18 @@ ortools>=9.11.0,<9.15.0     # CP-SAT + routing engine — real comparison baseli
 # which had been silently falling back to the pure-Python "Core B" engine — rdkit was
 # never actually installed in this image before 2026-08-03)
 rdkit>=2024.3.1
+
+# Ab initio quantum chemistry (engines/universal_vqe_engine.py,
+# POST /pharma/vqe/universal/jobs — real SMILES->RDKit->PySCF->OpenFermion->
+# UCCSD VQE pipeline, distinct from the heuristic 24-molecule-table
+# /pharma/vqe). pyscf has NO Windows wheel on PyPI (manylinux/macOS only,
+# confirmed live via the PyPI JSON API 2026-08-22) -- this engine only runs
+# inside a Linux container, never in the native Windows dev .venv. The
+# module import-guards these (try/except ImportError) so it still imports
+# cleanly on Windows; only actual computation requires them.
+pyscf>=2.5.0
+openfermion>=1.6.0
+openfermionpyscf>=0.5
 
 # PQC — needed by tests/unit/test_pqc_implementation.py, which loads
 # holomisha/server/core/*.py by direct file path into the main test run

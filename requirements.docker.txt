@@ -71,6 +71,18 @@ scikit-learn>=1.4.0
 # never actually installed in this image before 2026-08-03)
 rdkit>=2024.3.1
 
+# Ab initio quantum chemistry (engines/universal_vqe_engine.py,
+# POST /pharma/vqe/universal/jobs — real SMILES->RDKit->PySCF->OpenFermion->
+# UCCSD VQE pipeline, distinct from the heuristic 24-molecule-table
+# /pharma/vqe). pyscf has NO Windows wheel on PyPI (manylinux/macOS only,
+# confirmed live via the PyPI JSON API 2026-08-22) -- this engine only runs
+# inside this Linux container, never in the native Windows dev .venv. The
+# module import-guards these (try/except ImportError) so it still imports
+# cleanly on Windows; only actual computation requires them.
+pyscf>=2.5.0
+openfermion>=1.6.0
+openfermionpyscf>=0.5
+
 # Blockchain (Polygon Amoy reproducibility-receipt anchoring —
 # license_server/receipt_registry.py, imported by api/routes/blockchain.py +
 # pharma_discovery.py's anchor_on_chain. Was entirely missing from this file

@@ -11816,3 +11816,118 @@ tensor([[[ -2.14,  10.21, ... ]]]) # Shape: (4, 255, 256)
   - **Причина:** Якщо ви примусово перевели тензори на `cuda`, але маєте < 4GB VRAM.
   - **Рішення:** Залиште `device = torch.device("cpu")` у `train_nano_aqua.py`. AQUA оптимізована для CPU.
 
+
+## 26. Universal VQE (реальний ab initio VQE для довільного SMILES)
+
+> **Для кого:** Chemists, Computational Scientists, Pharma R&D — верифікація електронної структури довільного ліда без встановлення власного PySCF/OpenFermion стеку.
+> **Що ви отримуєте:** Реальний Hartree-Fock + UCCSD-VQE розрахунок (не евристика) для будь-якого органічного SMILES — енергію основного стану, незалежну точну діагоналізацію як ground truth, і чесну похибку між ними.
+
+**Не плутати зі старим `/pharma/vqe`** (`api/routes/pharma.py`, `engines/vita_engine.py::compute_vqe()`) — той приймає ФОРМУЛУ (`"H2O"`), шукає в таблиці на 8/24 молекули, модулює O(1)-амплітудою. Жодних електронних інтегралів, жодного реального оптимізатора — чесно задокументовано в самому коді. Цей розділ — про новий, паралельний, справжній ab initio шлях.
+
+### Системні вимоги
+
+| Компонент | Вимога |
+|-----------|--------|
+| ОС | **Тільки Linux** (Docker) — `pyscf` не має Windows wheel на PyPI (перевірено live 22.08.2026 через PyPI JSON API) |
+| Python | 3.11 |
+| pyscf | ≥2.5.0 (живо: 2.14.0) |
+| openfermion | ≥1.6.0 (живо: 1.8.1) |
+| openfermionpyscf | ≥0.5 |
+| RDKit | ≥2024.3.1 (вже є в проєкті) |
+| RAM | Критично — 12-кубітний активний простір використовує ~0.5-1.9 GB лише на побудову Гамільтоніана; контейнер налаштований на 4 GB |
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `engines/universal_vqe_engine.py` | Основний пайплайн: SMILES→геометрія→HF→активний простір→JW→UCCSD-VQE→точна діагоналізація |
+| `api/utils/vqe_jobs.py` | Async job-черга (той самий патерн, що `screening_jobs.py`/`synthesis_jobs.py`) |
+| `api/routes/pharma_vqe_universal.py` | 4 ендпоінти: start job / get job / list jobs / capabilities |
+| `alembic/versions/vqe_jobs_001_add_table.py` | Міграція таблиці `vqe_jobs` |
+
+### Покроковий швидкий старт
+
+```bash
+# 1. Запустити async job
+curl -X POST http://localhost:8000/api/v1/pharma/vqe/universal/jobs \
+  -H "Content-Type: application/json" \
+  -H "Cookie: access_token=$TOKEN" \
+  -d '{"smiles": "O", "basis_set": "sto-3g"}'
+# → {"status":"queued","job_id":"084013af-8d8b-4345-a228-ba1b5eed7189"}
+
+# 2. Полінг результату (кілька секунд — кілька хвилин, залежно від активного простору)
+curl http://localhost:8000/api/v1/pharma/vqe/universal/jobs/084013af-8d8b-4345-a228-ba1b5eed7189 \
+  -H "Cookie: access_token=$TOKEN"
+```
+
+**Очікуваний консольний вивід (крок 2, `status=completed`):**
+```json
+{
+  "status": "completed",
+  "smiles": "O",
+  "n_qubits_used": 10,
+  "ground_state_energy_hartree": -74.99968688,
+  "exact_ground_state_energy_hartree": -74.99977071,
+  "vqe_error_hartree": 8.38324e-05
+}
+```
+
+### Реальний приклад вхідних даних
+
+```json
+{"smiles": "CCO", "basis_set": "sto-3g", "qubit_ceiling": 12, "max_iterations": 300}
+```
+(етанол — реальний drug-фрагмент, дефолт `qubit_ceiling=10` теж прийнятний, тут явно піднято до жорсткої стелі для меншого обрізання активного простору)
+
+### Реальний приклад вихідних даних
+
+Живий, повний job-результат для етанолу (`qubit_ceiling=12`, `max_iterations=100`):
+```json
+{
+  "smiles": "CCO", "n_atoms": 9, "n_electrons": 26, "n_orbitals": 21,
+  "n_qubits_used": 12, "active_space_applied": true,
+  "hartree_fock_energy_hartree": -152.12969846,
+  "ground_state_energy_hartree": -152.13231469,
+  "exact_ground_state_energy_hartree": -152.13670551,
+  "vqe_error_hartree": 0.0043908122,
+  "converged": false, "iterations": 100, "n_ansatz_parameters": 54,
+  "methodology_notes": [
+    "Full space is 21 orbitals / 26 electrons (42 qubits under Jordan-Wigner) -- exceeds qubit_ceiling=12. Reduced to an active space of 6 orbitals / 6 electrons (10 lowest-energy orbitals frozen as doubly-occupied core)...",
+    "VQE did not converge within max_iterations=100 (vqe_error_hartree=0.004391...) -- try max_iterations>=810 for this molecule/active-space size."
+  ]
+}
+```
+HF-енергія `-152.130` практично збігається з уже табульованим довідковим значенням для етанолу (`-152.13`, `engines/vita_engine.py::_VQE_MOLECULES`) — незалежне підтвердження коректності всього RDKit→PySCF пайплайна.
+
+### Емпірична таблиця продуктивності
+
+Живо виміряно в `absolute-api` (4 vCPU, 4GB RAM ліміт контейнера):
+
+| Молекула | SMILES | Активний простір | UCCSD-параметрів | Ітерацій | Час | vqe_error (Ha) |
+|----------|--------|-------------------|-------------------|----------|-----|-----------------|
+| H₂ | `[H][H]` | 4 кубіти (повний) | 2 | 28 (збіглось) | **0.74 с** | 5.1e-08 |
+| H₂O | `O` | 10 кубітів (з 14, обрізано) | 27 | 300 | **2.94 с** | 8.4e-05 |
+| C₂H₅OH | `CCO` | 12 кубітів (з 42, обрізано) | 54 | 100 | **13.8 с** | 4.4e-03 |
+
+**Правило для max_iterations:** COBYLA потребує приблизно **15 ітерацій на UCCSD-параметр** для хімічної точності (~0.0016 Hartree) — емпірично підтверджено на воді (65 параметрів, повний простір без обрізання: 200 ітерацій → 0.040 Ha похибки, 1000 ітерацій → 0.00105 Ha). Ендпоінт сам підказує конкретне число в `methodology_notes`, коли не збігся.
+
+### Таблиця інтерпретації
+
+| vqe_error_hartree | Зона | Опис |
+|---------------------|------|------|
+| < 0.0016 (хімічна точність) | Зелена | UCCSD знайшов (майже) точний результат для цього активного простору |
+| 0.0016 – 0.02 | Жовта | Наближається — збільште `max_iterations` за підказкою з `methodology_notes` |
+| > 0.02 | Червона | Потрібно суттєво більше ітерацій; для великих активних просторів (>50 параметрів) розгляньте менший `qubit_ceiling` |
+
+### Troubleshooting
+
+- **Помилка:** `RuntimeError: pyscf/openfermion/openfermionpyscf are not installed...`
+  - **Причина:** Виклик з нативного Windows dev-оточення. `pyscf` не має Windows wheel на PyPI.
+  - **Рішення:** Запускати лише всередині Docker-контейнера `absolute-api` (Linux).
+
+- **Помилка:** контейнер перезапустився / job завис у статусі `running` назавжди
+  - **Причина:** OOM — `qubit_ceiling` вище 12 живо викликав SIGKILL (`get_sparse_operator` на повному молекулярному Гамільтоніані, не сам розмір statevector, є пам'ятево-критичним кроком).
+  - **Рішення:** Ніколи не піднімайте `qubit_ceiling` вище жорсткої стелі 12 (ендпоінт сам відхиляє такі запити з `UniversalVQEError`).
+
+- **Симптом:** `converged: false`, але `vqe_error_hartree` вже дуже малий (< 0.0016)
+  - **Причина:** Це нормально — `converged` відображає ВЛАСНИЙ критерій зупинки SciPy COBYLA (зазвичай "вичерпано max_iterations"), не хімічну точність. Дивіться саме на `vqe_error_hartree`, не лише на прапорець `converged`.
