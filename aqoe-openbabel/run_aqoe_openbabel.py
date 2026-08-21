@@ -125,6 +125,11 @@ def run_openbabel_pipeline(
                 (r for r in rows if r.get(smiles_col, "") == hit.get("smiles", "")), {}
             )
             hit.setdefault("name", row.get(name_col, ""))
+        # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+        # (api/routes/pharma.py) has no "aqoe_score" field -- this
+        # pipeline never set it at all, so the output CSV's aqoe_score
+        # column was always blank. Real field: "candidate_score".
+        hit.setdefault("aqoe_score", round(float(hit.get("candidate_score", 0.0)), 6))
 
     # ── Step 3: OpenBabel conversion ───────────────────────────────────────
     ob = OpenBabelClient(
