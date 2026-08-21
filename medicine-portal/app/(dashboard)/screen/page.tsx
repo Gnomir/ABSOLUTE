@@ -854,7 +854,9 @@ function ScreeningTab() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `aqoe_screening_hits.${exportFormat}`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
     } catch (err: unknown) {
       setExportError(apiErrMsg(err, 'Не вдалося експортувати'));
@@ -1952,7 +1954,9 @@ function SdfTab() {
         const a = document.createElement('a');
         a.href = url;
         a.download = `aqoe_${mode}.${format}`;
+        document.body.appendChild(a);
         a.click();
+        a.remove();
         URL.revokeObjectURL(url);
         setDownloadMsg(`Файл aqoe_${mode}.${format} завантажено`);
       }

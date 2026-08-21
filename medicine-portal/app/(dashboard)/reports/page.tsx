@@ -243,7 +243,9 @@ function ComplianceTab() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `${certificate.certificate_id}.json`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
   }
 
