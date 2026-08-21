@@ -980,6 +980,154 @@ jazzy-watching-corbato.md`) явно передбачав зупинку сам�
 випадку: "якщо перші 5 чисті — доповісти чесно й зупинитись, не
 форсувати проходження решти 10 без ознак реальної проблеми."
 
+**Уточнення (K-36…K-43 нижче):** K-34 звіряв лише ЗАПИТ (ендпоінт +
+тіло) — цю частину справді коректна в усіх перевірених пакетах. Але
+партнер попросив продовжити й довести до кінця всю екосистему
+(«доопрацюй усі лабораторні інтегації, згідно з поточним станом
+системи»), і подальша перевірка ВІДПОВІДІ (як клієнтський код читає
+поля з реальної JSON-відповіді) виявила той самий клас багу, що K-32,
+у 8 з цих самих пакетів — просто на рівень нижче: не «неправильний
+ендпоінт», а «неправильна назва поля у відповіді». Both classes share
+the same root cause (`feedback_empirical_verification_over_blame`):
+`dict.get(field, default)` ніколи не падає, і мок-тести кодували ту
+саму хибну назву поля, що й баг.
+
+### K-35 — `aqoe-pp` `AQOE_Compute` — неправильна форма запиту `/optimize` ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`aqoe-pp/aqoe_http.py::compute()` відправляв `{"qubits": ..., "target":
+...}` — реальна `OptimizeRequest` (`api/routes/optimize.py`) вимагає
+`{"engine": "general"|"logistics"|"finance", "qubit_count": int}` (без
+дефолтів, без поля `target` взагалі — Pydantic мовчки відкидає
+невідомі поля). Response-парсинг також читав `data.get("probability"/
+"engine")` на верхньому рівні, хоча для `engine="general"` вони
+вкладені в `result.probability`/`result.quantum_engine`, а верхній
+`engine` — це просто echo запиту, не реальний двигун.
+**Фікс:** запит → `{"engine": "general", "qubit_count": int(qubits)}`;
+парсинг → `data.get("result", {}).get("probability"/"quantum_engine")`.
+4 тести оновлено на реальну форму. Живо: `Qubits=512` →
+`aqoe_probability=1.0, aqoe_engine='asymptotic_crossover'` (раніше
+завжди 0.0/помилка). Коміт `7bb97e4`.
+
+### K-36 — `aqoe-pp` `AQOE_ADMET`/`AQOE_Screen` — неіснуючі назви полів відповіді ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`_ADMET_FIELDS` читав назви, яких ніколи не було на реальній
+`/pharma/admet-smiles` відповіді (включно з `qed` — QED є лише в
+screen, не в ADMET). `AQOE_Screen` читав `hit.get("probability")` /
+`hit.get("qed")` / `hit.get("admet_risk")` замість реальних
+`candidate_score`/`qed_score`/`herg_risk`, і рахував "двигун" по
+кожному хіту, хоча `quantum_engine` — поле рівня БАТЧУ, не хіту.
+**Фікс:** `_ADMET_FIELDS` → список `(вихідна_назва, реальне_поле)`;
+`AQOE_Screen` → `candidate_score`/`qed_score`/`herg_risk`, двигун
+читається раз на батч. Виправлено й XML-документацію (`AQOE_ADMET.xml`
+мала неприпустимий `--` у коментарі — окрема дрібна помилка,
+виправлена по дорозі). Живо на Gefitinib: `aqoe_qed=0.826,
+aqoe_bbb='CNS-', aqoe_overall_risk='POOR'`. Коміт `cf593f1`.
+
+### K-37 — `aqoe-knime` — той самий клас багу, що K-36, продубльований у KNIME-вузлах ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`knime_extension.py`'s `AqoeScreenNode`/`AqoeAdmetNode` мали ідентичні
+неправильні назви полів, що й K-36 (незалежна копія того самого коду,
+не спільний скелет). Той самий фікс застосовано: `candidate_score`/
+`qed_score`/`herg_risk` для screen, реальні ADMET-назви для admet-вузла
+(колонка `aqoe_qed` видалена — QED не існує в ADMET-відповіді).
+30/30 тестів (запущено через власний `aqoe-knime/.venv`, бо основний
+venv проєкту не має `pandas`). Живо через ручний харнес, що заглушує
+модуль `knime.extension`: реальні значення Gefitinib на обох вузлах.
+Коміт `49e5fc6`.
+
+### K-38 — `aqoe-excel` — Office custom functions читали ті самі неіснуючі поля ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`COMPUTE(qubits, target)` мав параметр `target`, якого немає в
+`OptimizeRequest`; `QED()` читав `hits[0].qed` замість `qed_score`;
+`ADMET()` мав `qed` у переліку доступних властивостей (не існує) і
+читав властивості напряму без відображення на реальні назви
+(`bbb`→`bbb_class`, `ppb_pct`→`plasma_protein_binding_pct` тощо).
+**Фікс:** прибрано `target`-параметр із `COMPUTE`; `QED()` →
+`qed_score`; `ADMET()` отримав мапу псевдонімів. Для цього пакета
+немає JS-тестового набору взагалі (окрема, реальна прогалина, не
+закрита в межах цього фіксу). Живо перевірено через Node.js-харнес,
+що заглушує `localStorage`/`CustomFunctions` і виконує реальний
+`functions.js`: `COMPUTE(512)=1, QED(gefitinib)=0.826,
+ADMET(gefitinib,'bbb')='CNS-', ADMET(gefitinib)='POOR'`. Коміт
+`e670059`.
+
+### K-39 — `aqoe-schrodinger` Canvas — 10 з 11 ADMET-колонок мали вигадані назви ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+Найгірший варіант цього класу багу: `_ADMET_MAP` мав загальні
+ADME-категорійні назви (`absorption`, `distribution`, `metabolism`,
+`logP`, `mw`, `solubility` тощо), яких НІКОЛИ не було на реальній
+відповіді — лише `herg_risk` був правильним. **Фікс:** реальне
+відображення (`AQOE_Absorption→caco2_class,
+AQOE_Distribution→vd_l_kg, AQOE_Toxicity→hepatotoxicity_risk` тощо);
+колонки `AQOE_LogP`/`AQOE_MW`/`AQOE_Solubility` видалено повністю
+(чисті фізико-хімічні дескриптори, яких немає в ADMET-відповіді).
+Попередні тести перевіряли лише НАЯВНІСТЬ колонок, ніколи не значення
+— додано `test_canvas_columns_have_real_values_not_blank`. 62/62.
+Живо на Gefitinib: `AQOE_Absorption=HIGH, AQOE_Toxicity=HIGH,
+AQOE_BBB=CNS-`. Коміт `6e57720`.
+
+### K-40 — `aqoe-nextflow` ADMET-скрипт — 9 з 15 назв полів неіснуючі (менш критично) ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+Той самий клас, але менш руйнівний: `_flatten_admet()` мав fallback-
+цикл, що вже дописував будь-яке реальне неврахований поле під власною
+назвою — дані не губились, лише дублювались під оманливими порожніми
+колонками. Виправлено `_ADMET_FIELDS` на реальні 8 назв; solubility/
+permeability/logP/mw/hbd/hba/tpsa видалено (не існують в ADMET).
+40/40. Живо: `caco2_class=HIGH, vd_l_kg=1.68, bbb_class=CNS-` +
+methodology_notes/improvement_suggestions коректно протікають через
+fallback. Коміт `4b738b9`.
+
+### K-41 — `aqoe-spotfire` — `"score"` замість `"candidate_score"` + JSL-скрипт бив у неіснуючий ендпоінт ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`aqoe_jmp.py` та `aqoe_spotfire.py` сортували й читали
+`hit.get("score", 0)` — реального поля `score` не існує, лише
+`candidate_score`; сортування було no-op, `AQOE_Score` завжди 0.0.
+**Гірший, третій, незалежний баг у тому самому пакеті:**
+`aqoe_jmp.jsl` (чистий JSL-скрипт, що б'є напряму в API, минаючи
+`aqoe_http.py`) бив у **`/api/v1/screen`, якого не існує** (реальний
+шлях — `/api/v1/pharma/screen-smiles`, кожен запуск повертав 404), і
+відправляв тіло з полем `"target"` замість реального `"target_protein"`
+(Pydantic мовчки відкидав, скрін завжди йшов проти дефолтного
+"unknown"-таргету). Наявний тест `test_jsl_has_screen_endpoint`
+буквально стверджував правильність зламаного URL.
+**Фікс:** усі три файли → `candidate_score`; JSL → правильний URL +
+`target_protein`. Тест, що стверджував зламаний URL, виправлено;
+додано 4 нових regression-тести (значення score, реальний ендпоінт,
+`candidate_score`-поле, `target_protein`-поле в тілі). 62/62. Живо:
+`POST /api/v1/pharma/screen-smiles` з `target_protein=EGFR` →
+`candidate_score=0.753`, target echo коректний. Коміт `b03a4bd`.
+
+### K-42 — `aqoe-chemdraw` — той самий `"score"`-баг у AQOE→ChemDraw→Dotmatics пайплайні ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`run_aqoe_cdot.py::_aqoe_screen()` сортував і читав `hit.get("score",
+0)` — той самий баг, що K-41. `aqoe_dotmatics.py`/`aqoe_chemdraw.py`
+виявились чистими (перший просто передає готовий словник, другий
+звертається до ВЛАСНОГО стороннього ChemDraw Direct API, не до
+нашого бекенду). **Фікс:** `candidate_score`. 6 застарілих моків у
+тестах виправлено; попередні тести перевіряли лише структуру summary,
+ніколи не саме значення `aqoe_score` — додано новий тест на реальне
+значення напряму через `_aqoe_screen()`. 68/68 (66+2). Живо на
+Gefitinib: `aqoe_score=0.753, aqoe_rank=1`. Коміт `8895e6e`.
+
+### K-43 — `aqoe-livedesign` — той самий `"score"`-баг + втрачений `herg_risk` в AQOE→LiveDesign→Benchling пайплайні ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+`run_aqoe_pipeline.py::_aqoe_screen()` — той самий `"score"`-баг, що
+K-41/K-42. **Побіжна знахідка:** та сама функція будувала збагачений
+словник хіта заново й ПРИ ЦЬОМУ губила `herg_risk`, який
+`/pharma/screen-smiles` вже повертає на рівні хіта — через це колонка
+`herg_risk` у Benchling-таблиці результатів (`aqoe_benchling.py`,
+`hit.get("herg_risk", "")`) була постійно порожньою, хоча дані були за
+один рядок коду. **Фікс:** `candidate_score` + передача `herg_risk`
+через результат.
+**Задокументовано, НЕ виправлено (свідомо, окремий обсяг роботи):** та
+сама Benchling-таблиця також має колонки `absorption`/`toxicity`
+(`hit.get("absorption"/"toxicity", "")`) — в пайплайні НІЧОГО ніколи
+не обчислює й не додає ці поля (знадобився б окремий виклик
+`/pharma/admet-smiles`, якого пайплайн не робить), тож вони порожні за
+конструкцією, а не через неправильну назву. Це реальна прогалина —
+цілком реальна backend-можливість (`admet-smiles`) з нульовим
+з'єднанням, той самий клас, що весь цей аудит — але це нова
+інтеграційна поверхня (новий HTTP-виклик, нове протягування
+base_url/api_key через 3 файли), не однорядковий фікс назви поля.
+Свідомо не розширюю обсяг цього фіксу мовчки — залишаю як окремий
+backlog-пункт для майбутньої сесії.
+`_aqoe_screen()` до цього фіксу не мала ЖОДНОГО поведінкового тесту
+(лише перевірка, що назва функції є підрядком у файлі) — додано
+`http_fn`-ін'єкцію (раніше завжди бив у реальну мережу) + 3 реальних
+тести. 74/74 (71+3). Живо на Gefitinib: `aqoe_score=0.753,
+aqoe_rank=1, herg_risk='LOW'`. Коміт `4cfaadc`.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
