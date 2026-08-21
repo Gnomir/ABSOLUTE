@@ -1122,3 +1122,56 @@ class TestStructurePreviewEndpoint:
             headers={"X-License-Key": "test-key"},
         )
         assert resp.status_code == 422
+
+
+class TestStructurePreviewGetEndpoint:
+    """2026-08-22: GET variant so MoleculeStructure.tsx can use a plain
+    <img src="..."> instead of fetch()+blob:-URL (reported live: a bare
+    "blob:http://localhost:3000/..." address visible on a rendered Aspirin
+    structure)."""
+
+    def test_valid_smiles_returns_image(self, client):
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}",
+        )
+        assert resp.status_code == 200
+        assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_no_auth_header_required(self, client):
+        # This is the whole point of switching to a plain <img src> -- the
+        # browser cannot attach an Authorization header to an <img> request,
+        # so this endpoint must stay genuinely unauthenticated (same as the
+        # POST version, which never scopes to a user either).
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}",
+        )
+        assert resp.status_code == 200
+
+    def test_svg_format(self, client):
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}&format=svg",
+        )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/svg+xml"
+
+    def test_width_height_respected(self, client):
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}&width=200&height=200",
+        )
+        assert resp.status_code == 200
+
+    def test_width_below_minimum_rejected(self, client):
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}&width=50",
+        )
+        assert resp.status_code == 422
+
+    def test_invalid_smiles_returns_400(self, client):
+        resp = client.get(
+            "/api/v1/pharma/library/structure/preview?smiles=not+a+smiles+!!!",
+        )
+        assert resp.status_code == 400
+
+    def test_missing_smiles_returns_422(self, client):
+        resp = client.get("/api/v1/pharma/library/structure/preview")
+        assert resp.status_code == 422

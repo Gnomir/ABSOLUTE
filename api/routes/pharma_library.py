@@ -15,7 +15,9 @@ Endpoints:
   GET    /api/v1/pharma/library/stats         — library statistics
   GET    /api/v1/pharma/library/export        — export as CSV
   GET    /api/v1/pharma/library/{id}/structure — 2D structure image (png/svg, 2026-08-03)
-  POST   /api/v1/pharma/library/structure/preview — 2D image for an arbitrary SMILES
+  GET    /api/v1/pharma/library/structure/preview — same, arbitrary SMILES via query params
+                                                      (2026-08-22, embeddable directly as <img src>)
+  POST   /api/v1/pharma/library/structure/preview — same, request body (kept for existing callers)
 
 Author: Inventor Mironov Mykhailo Viktorovych
 """
@@ -686,6 +688,30 @@ async def preview_structure(payload: StructurePreviewRequest, request: Request):
         raise HTTPException(503, str(e))
 
     return Response(content=image_bytes, media_type=_MEDIA_TYPES[payload.format])
+
+
+@router.get("/pharma/library/structure/preview")
+async def preview_structure_get(
+    smiles: str = Query(..., min_length=1, max_length=2000),
+    format: str = Query("png", pattern="^(png|svg)$"),
+    width: int = Query(400, ge=100, le=1000),
+    height: int = Query(400, ge=100, le=1000),
+):
+    """Same as the POST version above, but a plain GET so it can be used
+    directly as an <img src="..."> — no fetch()+blob:-URL indirection needed
+    on the frontend. Added 2026-08-22: MoleculeStructure.tsx had to fetch the
+    POST body-based version and wrap the response in URL.createObjectURL(),
+    which shows up as a bare, unshareable "blob:http://..." address in
+    DevTools/right-click. This endpoint is stateless and unauthenticated by
+    design (same as the POST version), so a plain image request is safe."""
+    try:
+        image_bytes = render_structure_2d(smiles, fmt=format, width=width, height=height)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+
+    return Response(content=image_bytes, media_type=_MEDIA_TYPES[format])
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

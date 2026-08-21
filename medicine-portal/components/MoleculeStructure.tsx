@@ -7,18 +7,20 @@
 // chemists read structures, not SMILES strings; a compound table with no
 // pictures is not how any real cheminformatics tool presents results.
 //
-// Module-level cache: many rows on the same page (a hit table, a library
-// grid) often re-render the same SMILES — cache by "smiles|size" so a
-// re-render or tab-switch doesn't re-fetch an image already in hand. Object
-// URLs are revoked when a component unmounts (imperative cleanup in the
-// effect below), not when evicted from this cache, since a cached URL may
-// still be in use by another mounted instance.
+// 2026-08-22: switched from POST + fetch(responseType:'blob') +
+// URL.createObjectURL() to a plain GET <img src>. The blob: approach left a
+// bare, unshareable "blob:http://localhost:3000/..." address visible in
+// DevTools/right-click-copy-image — reported live by the partner on a
+// rendered Aspirin structure. The backend already had a GET query-param
+// variant of this endpoint added for exactly this purpose
+// (GET /pharma/library/structure/preview) — it's stateless and
+// unauthenticated by design, so the browser can request it directly with no
+// auth header, no manual fetch, and no object-URL lifecycle to manage. This
+// also deletes the module-level cache and unmount-revoke logic below: the
+// browser's own HTTP cache now does that job.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { FlaskConical } from 'lucide-react';
-import apiClient from '@/lib/api-client';
-
-const _cache = new Map<string, string>();
 
 interface MoleculeStructureProps {
   smiles?: string | null;
@@ -27,51 +29,16 @@ interface MoleculeStructureProps {
 }
 
 export function MoleculeStructure({ smiles, size = 96, title }: MoleculeStructureProps) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const ownUrlRef = useRef<string | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  const [loaded, setLoaded] = React.useState(false);
 
-  useEffect(() => {
-    setFailed(false);
-    if (!smiles) { setUrl(null); return; }
-
-    const key = `${smiles}|${size}`;
-    const cached = _cache.get(key);
-    if (cached) { setUrl(cached); return; }
-
-    // Backend enforces width/height >= 100 (StructurePreviewRequest); a plain
-    // size*2 (retina) drops below that for any thumbnail under 50px and the
-    // request 422s — confirmed live (48px row thumbnail -> 96px -> rejected).
-    const renderSize = Math.max(100, size * 2);
-    let cancelled = false;
-    apiClient.post('/pharma/library/structure/preview',
-      { smiles, format: 'png', width: renderSize, height: renderSize },
-      { responseType: 'blob' },
-    ).then(res => {
-      if (cancelled) return;
-      const objUrl = URL.createObjectURL(res.data);
-      _cache.set(key, objUrl);
-      ownUrlRef.current = objUrl;
-      setUrl(objUrl);
-    }).catch(() => {
-      if (!cancelled) setFailed(true);
-    });
-
-    return () => { cancelled = true; };
-  }, [smiles, size]);
-
-  useEffect(() => () => {
-    // Only revoke URLs this instance itself fetched (not cache hits reused
-    // elsewhere) — otherwise a second mounted row referencing the same
-    // cached URL would break when the first one unmounts.
-    if (ownUrlRef.current) URL.revokeObjectURL(ownUrlRef.current);
-  }, []);
+  React.useEffect(() => { setFailed(false); setLoaded(false); }, [smiles]);
 
   const boxStyle: React.CSSProperties = {
     width: size, height: size, flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: 'var(--bg-void)', border: '1px solid var(--border)',
-    borderRadius: '0.375rem', overflow: 'hidden',
+    borderRadius: '0.375rem', overflow: 'hidden', position: 'relative',
   };
 
   if (!smiles || failed) {
@@ -82,14 +49,28 @@ export function MoleculeStructure({ smiles, size = 96, title }: MoleculeStructur
     );
   }
 
-  if (!url) {
-    return <div style={{ ...boxStyle, animation: 'pulse 1.5s ease-in-out infinite' }} />;
-  }
+  // Backend enforces width/height >= 100 (StructurePreviewRequest); a plain
+  // size*2 (retina) drops below that for any thumbnail under 50px and the
+  // request 422s — confirmed live (48px row thumbnail -> 96px -> rejected).
+  const renderSize = Math.max(100, size * 2);
+  const src = `/api/v1/pharma/library/structure/preview?smiles=${encodeURIComponent(smiles)}`
+    + `&format=png&width=${renderSize}&height=${renderSize}`;
 
   return (
     <div style={boxStyle}>
+      {!loaded && (
+        <div style={{ position: 'absolute', inset: 0, animation: 'pulse 1.5s ease-in-out infinite' }} />
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element -- backend-rendered PNG, not a Next.js static asset */}
-      <img src={url} alt={title ?? smiles} width={size} height={size} style={{ objectFit: 'contain' }} />
+      <img
+        src={src}
+        alt={title ?? smiles}
+        width={size}
+        height={size}
+        style={{ objectFit: 'contain', opacity: loaded ? 1 : 0 }}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+      />
     </div>
   );
 }
