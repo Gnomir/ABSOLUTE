@@ -346,6 +346,27 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
     fetchPastSessions();
   }
 
+  // PUT /lab/session/{id}/mode -- existed, tested, zero UI: switching an
+  // ACTIVE session's mode (e.g. manual -> semi_auto) without losing chat
+  // history. Before this, the only way to change mode was completeSession()
+  // + start a brand-new session, discarding the whole conversation.
+  const [modeSwitching, setModeSwitching] = useState(false);
+  const [modeSwitchError, setModeSwitchError] = useState<string | null>(null);
+
+  async function switchMode(newMode: AgentMode) {
+    if (!session || session.mode === newMode) return;
+    setModeSwitching(true); setModeSwitchError(null);
+    try {
+      await apiClient.put(`/lab/session/${session.session_id}/mode`, { mode: newMode });
+      setSession({ ...session, mode: newMode });
+      setSessionMode(newMode);
+    } catch (err: unknown) {
+      setModeSwitchError(extractApiError(err, 'Не вдалося змінити режим'));
+    } finally {
+      setModeSwitching(false);
+    }
+  }
+
   async function deleteSession(e: React.MouseEvent, sessionId: string) {
     e.stopPropagation();
     try {
@@ -619,6 +640,24 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
             }}>
               {session.mode}
             </span>
+            {(['manual', 'semi_auto'] as AgentMode[]).filter(m => m !== session.mode).map(m => (
+              <button
+                key={m}
+                onClick={() => switchMode(m)}
+                disabled={modeSwitching}
+                title="Змінити режим без втрати історії розмови"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.25rem',
+                  fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)',
+                  border: '1px dashed var(--border)', background: 'none',
+                  padding: '0.1rem 0.5rem', borderRadius: '4px',
+                  cursor: modeSwitching ? 'not-allowed' : 'pointer', opacity: modeSwitching ? 0.5 : 1,
+                }}
+              >
+                {modeSwitching ? <Loader2 size={10} /> : <RefreshCw size={10} />} → {m}
+              </button>
+            ))}
+            {modeSwitchError && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{modeSwitchError}</span>}
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', padding: '0.1rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border)', color: 'var(--text-dim)' }}>
               {session.user_level}
             </span>
