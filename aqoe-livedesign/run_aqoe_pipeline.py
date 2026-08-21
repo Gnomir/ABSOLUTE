@@ -41,6 +41,7 @@ def _aqoe_screen(
     base_url:    str,
     api_key:     str,
     batch_size:  int = 1000,
+    http_fn=None,
     log_fn=None,
 ) -> List[Dict]:
     """Call AQOE /screen endpoint in batches; return enriched compound dicts."""
@@ -48,7 +49,7 @@ def _aqoe_screen(
 
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable: {base_url}")
 
@@ -62,7 +63,11 @@ def _aqoe_screen(
         all_hits.extend(hits)
 
     # keep top_hits globally, sort by score desc
-    all_hits.sort(key=lambda h: h.get("score", 0), reverse=True)
+    # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+    # (api/routes/pharma.py) has no "score" field -- the real per-hit
+    # composite [0,1] score is "candidate_score". This made the sort a
+    # no-op and aqoe_score always 0.0.
+    all_hits.sort(key=lambda h: h.get("candidate_score", 0), reverse=True)
     all_hits = all_hits[:top_hits]
 
     # merge back with original compound metadata
@@ -75,8 +80,12 @@ def _aqoe_screen(
             **original,
             "smiles":     smiles,
             "name":       original.get("name", hit.get("name", f"hit_{rank}")),
-            "aqoe_score": round(float(hit.get("score", 0.0)), 6),
+            "aqoe_score": round(float(hit.get("candidate_score", 0.0)), 6),
             "aqoe_rank":  rank,
+            # herg_risk is already computed per-hit by /pharma/screen-smiles
+            # (api/routes/pharma.py) -- carry it through so
+            # aqoe_benchling.py's results table isn't permanently blank.
+            "herg_risk":  hit.get("herg_risk", ""),
         })
 
     _log(f"[aqoe] top {len(result)} hits selected")
@@ -102,6 +111,9 @@ def run_pipeline(
     bl_project:  str = "",
     bl_folder:   str = "",
     log_fn=None,
+    _aqoe_http_fn=None,
+    _ld_http_fn=None,
+    _bl_http_fn=None,
 ) -> Dict:
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
@@ -111,7 +123,8 @@ def run_pipeline(
     _log(f"[pipeline] loaded {len(compounds)} compounds from {input_csv}")
 
     # 2. AQOE screen
-    hits = _aqoe_screen(compounds, target, top_hits, aqoe_url, aqoe_key, log_fn=log_fn)
+    hits = _aqoe_screen(compounds, target, top_hits, aqoe_url, aqoe_key,
+                        http_fn=_aqoe_http_fn, log_fn=log_fn)
 
     # 3. LiveDesign
     from aqoe_livedesign import run_livedesign
@@ -122,6 +135,7 @@ def run_pipeline(
         base_url=ld_url,
         username=ld_username,
         password=ld_password,
+        http_fn=_ld_http_fn,
         log_fn=log_fn,
     )
 
@@ -135,6 +149,7 @@ def run_pipeline(
         project_id=bl_project,
         folder_id=bl_folder,
         target=target,
+        http_fn=_bl_http_fn,
         log_fn=log_fn,
     )
 

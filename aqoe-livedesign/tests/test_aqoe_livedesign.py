@@ -546,6 +546,62 @@ class TestPipelineStructure:
 
     def test_aqoe_rank_column_name_canonical(self):
         assert "AQOE_Rank" in self._read("aqoe_livedesign.py")
+
+
+# ── _aqoe_screen behavior ────────────────────────────────────────────────────────
+# regression for 2026-08-21 fix: hit_entry from /pharma/screen-smiles has no
+# "score" field, only "candidate_score" -- this function's sort and aqoe_score
+# assignment previously used the wrong name (always 0.0, sort was a no-op).
+# It also dropped the per-hit "herg_risk" that /pharma/screen-smiles already
+# returns, leaving aqoe_benchling.py's results-table column permanently blank.
+
+from run_aqoe_pipeline import _aqoe_screen
+
+
+class TestAqoeScreenFunction:
+    def _screen_mock(self, hits):
+        def _fn(method, url, headers, body):
+            if not body:
+                return 200, json.dumps({"status": "ok"})
+            return 200, json.dumps({"hits": hits})
+        return _fn
+
+    def test_aqoe_score_uses_candidate_score_value(self):
+        hits = [
+            {"smiles": "CC", "candidate_score": 0.42, "herg_risk": "LOW"},
+            {"smiles": "CCC", "candidate_score": 0.91, "herg_risk": "HIGH"},
+        ]
+        result = _aqoe_screen(
+            [{"smiles": "CC"}, {"smiles": "CCC"}], "EGFR", 10,
+            "http://aqoe", "", http_fn=self._screen_mock(hits),
+        )
+        by_smiles = {r["smiles"]: r for r in result}
+        assert by_smiles["CC"]["aqoe_score"] == 0.42
+        assert by_smiles["CCC"]["aqoe_score"] == 0.91
+
+    def test_ranks_hits_by_candidate_score_descending(self):
+        hits = [
+            {"smiles": "CC", "candidate_score": 0.10},
+            {"smiles": "CCC", "candidate_score": 0.99},
+        ]
+        result = _aqoe_screen(
+            [{"smiles": "CC"}, {"smiles": "CCC"}], "EGFR", 10,
+            "http://aqoe", "", http_fn=self._screen_mock(hits),
+        )
+        assert result[0]["smiles"] == "CCC"
+        assert result[0]["aqoe_rank"] == 1
+        assert result[1]["smiles"] == "CC"
+        assert result[1]["aqoe_rank"] == 2
+
+    def test_carries_through_herg_risk_from_screen_hit(self):
+        hits = [{"smiles": "CC", "candidate_score": 0.5, "herg_risk": "LOW"}]
+        result = _aqoe_screen(
+            [{"smiles": "CC"}], "EGFR", 10, "http://aqoe", "",
+            http_fn=self._screen_mock(hits),
+        )
+        assert result[0]["herg_risk"] == "LOW"
+
+
 def test_screen_hits_the_real_pharma_endpoint():
     """Regression test (2026-08-04): this client previously posted to
     /api/v1/screen with field "target", neither of which exists on the real
