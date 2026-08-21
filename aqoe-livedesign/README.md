@@ -161,7 +161,11 @@ smiles,name,aqoe_score,aqoe_rank[,absorption,toxicity,herg_risk,...]
 - `name` — compound identifier (required for Benchling registry)
 - `aqoe_score` — float 0–1 from AQOE screen (required for LiveDesign descriptors)
 - `aqoe_rank` — integer (required for LiveDesign)
-- Optional ADMET columns are forwarded to Benchling entry table: `absorption`, `toxicity`, `herg_risk`
+- `absorption`, `toxicity`, `herg_risk` — ADMET columns in the Benchling entry table. When run
+  through `run_aqoe_pipeline.py`'s full pipeline these are computed automatically per hit
+  (`herg_risk` from the AQOE screen, `absorption`/`toxicity` from a per-hit `/pharma/admet-smiles`
+  call) — you do not need to supply them in the input CSV. If calling `run_benchling_register()`
+  directly with your own hit dicts, these fields are simply forwarded when present.
 
 ## AQOE Score Interpretation
 

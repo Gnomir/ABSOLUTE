@@ -602,6 +602,126 @@ class TestAqoeScreenFunction:
         assert result[0]["herg_risk"] == "LOW"
 
 
+# ── _aqoe_admet_enrich behavior ──────────────────────────────────────────────────
+# 2026-08-21: closes the gap flagged (but deliberately not fixed) alongside the
+# _aqoe_screen fix above -- aqoe_benchling.py's results table has always had
+# "absorption"/"toxicity" columns that nothing in this pipeline ever populated.
+
+from run_aqoe_pipeline import _aqoe_admet_enrich
+
+
+class TestAqoeAdmetEnrichFunction:
+    def _admet_mock(self, by_smiles):
+        def _fn(method, url, headers, body):
+            if not body:
+                return 200, json.dumps({"status": "ok"})
+            req = json.loads(body)
+            data = by_smiles.get(req.get("smiles", ""), {})
+            return 200, json.dumps(data)
+        return _fn
+
+    def test_sets_absorption_from_caco2_class(self):
+        hits = [{"smiles": "CC"}]
+        _aqoe_admet_enrich(
+            hits, "http://aqoe", "",
+            http_fn=self._admet_mock({"CC": {"caco2_class": "HIGH", "hepatotoxicity_risk": "LOW"}}),
+        )
+        assert hits[0]["absorption"] == "HIGH"
+
+    def test_sets_toxicity_from_hepatotoxicity_risk(self):
+        hits = [{"smiles": "CC"}]
+        _aqoe_admet_enrich(
+            hits, "http://aqoe", "",
+            http_fn=self._admet_mock({"CC": {"caco2_class": "HIGH", "hepatotoxicity_risk": "LOW"}}),
+        )
+        assert hits[0]["toxicity"] == "LOW"
+
+    def test_per_hit_admet_failure_leaves_others_intact(self):
+        hits = [{"smiles": "BAD"}, {"smiles": "CC"}]
+        def _fn(method, url, headers, body):
+            if not body:
+                return 200, json.dumps({"status": "ok"})
+            req = json.loads(body)
+            if req.get("smiles") == "BAD":
+                return 500, json.dumps({"error": "boom"})
+            return 200, json.dumps({"caco2_class": "HIGH", "hepatotoxicity_risk": "LOW"})
+        _aqoe_admet_enrich(hits, "http://aqoe", "", http_fn=_fn)
+        assert hits[0]["absorption"] == ""
+        assert hits[1]["absorption"] == "HIGH"
+
+    def test_no_smiles_leaves_blank_fields(self):
+        hits = [{"smiles": ""}]
+        _aqoe_admet_enrich(hits, "http://aqoe", "", http_fn=self._admet_mock({}))
+        assert hits[0]["absorption"] == ""
+        assert hits[0]["toxicity"] == ""
+
+
+class TestRunPipelineAdmetWiring:
+    """End-to-end: confirm run_pipeline() actually wires ADMET enrichment
+    into the Benchling results table, not just that the isolated function
+    works in unit tests."""
+
+    def _aqoe_full_mock(self):
+        def _fn(method, url, headers, body):
+            if not body:
+                return 200, json.dumps({"status": "ok"})
+            req = json.loads(body)
+            if "compounds" in req:
+                hits = [{"smiles": s, "candidate_score": 0.9, "herg_risk": "LOW"}
+                        for s in req["compounds"]]
+                return 200, json.dumps({"hits": hits})
+            if "smiles" in req:
+                return 200, json.dumps({"caco2_class": "HIGH", "hepatotoxicity_risk": "LOW"})
+            return 404, "not found"
+        return _fn
+
+    def test_benchling_row_has_real_absorption_toxicity(self, tmp_path):
+        from run_aqoe_pipeline import run_pipeline
+
+        csv_path = tmp_path / "compounds.csv"
+        csv_path.write_text("smiles,name\nCC,ethane\n", encoding="utf-8")
+
+        bl_payloads: List[str] = []
+        def _bl_fn(method, url, headers, body):
+            if body:
+                bl_payloads.append(body)
+            return _bl_mock()(method, url, headers, body)
+
+        run_pipeline(
+            input_csv=str(csv_path), target="EGFR", top_hits=10,
+            aqoe_url="http://aqoe", aqoe_key="",
+            ld_url="http://ld", ld_username="u", ld_password="p",
+            ld_project="PROJ-042", ld_model="MODEL-007",
+            bl_url="http://bl", bl_key="sk_abc", bl_notebook="NB-001",
+            _aqoe_http_fn=self._aqoe_full_mock(),
+            _ld_http_fn=_ld_mock(),
+            _bl_http_fn=_bl_fn,
+        )
+
+        patch_payload = next(p for p in bl_payloads if "aqoe_results_table" in p)
+        rows = json.loads(patch_payload)["fields"]["aqoe_results_table"]
+        assert rows[0]["absorption"] == "HIGH"
+        assert rows[0]["toxicity"] == "LOW"
+
+    def test_summary_reports_admet_enriched_count(self, tmp_path):
+        from run_aqoe_pipeline import run_pipeline
+
+        csv_path = tmp_path / "compounds.csv"
+        csv_path.write_text("smiles,name\nCC,ethane\n", encoding="utf-8")
+
+        summary = run_pipeline(
+            input_csv=str(csv_path), target="EGFR", top_hits=10,
+            aqoe_url="http://aqoe", aqoe_key="",
+            ld_url="http://ld", ld_username="u", ld_password="p",
+            ld_project="PROJ-042", ld_model="MODEL-007",
+            bl_url="http://bl", bl_key="sk_abc", bl_notebook="NB-001",
+            _aqoe_http_fn=self._aqoe_full_mock(),
+            _ld_http_fn=_ld_mock(),
+            _bl_http_fn=_bl_mock(),
+        )
+        assert summary["admet_enriched"] == 1
+
+
 def test_screen_hits_the_real_pharma_endpoint():
     """Regression test (2026-08-04): this client previously posted to
     /api/v1/screen with field "target", neither of which exists on the real

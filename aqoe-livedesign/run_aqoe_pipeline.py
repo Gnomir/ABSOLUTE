@@ -3,8 +3,9 @@ Full AQOE → LiveDesign → Benchling pipeline.
 
 Pipeline:
   1. AQOE Screen   — score compound library, get top hits
-  2. LiveDesign    — register hits in project model with AQOE scores as live descriptors
-  3. Benchling ELN — create notebook entry with molecule IDs and results table
+  2. AQOE ADMET    — enrich hits with absorption/toxicity (per-hit)
+  3. LiveDesign    — register hits in project model with AQOE scores as live descriptors
+  4. Benchling ELN — create notebook entry with molecule IDs and results table
 
 Usage:
   python run_aqoe_pipeline.py \\
@@ -92,6 +93,52 @@ def _aqoe_screen(
     return result
 
 
+# ── AQOE ADMET enrichment step ───────────────────────────────────────────────────
+# 2026-08-21: aqoe_benchling.py's results table has always had "absorption"
+# and "toxicity" columns (hit.get("absorption"/"toxicity", "")), but nothing
+# in this pipeline ever set them -- a real backend capability
+# (/pharma/admet-smiles) with zero connection, the same audit pattern as the
+# rest of this session. AqoeHttpClient.admet() only takes one SMILES per
+# call, so hits are enriched one at a time; a per-hit failure is logged and
+# leaves that hit's fields blank rather than failing the whole pipeline
+# (same resilience pattern as aqoe_chemdraw.py's enrich_with_chemdraw()).
+
+def _aqoe_admet_enrich(
+    hits:      List[Dict],
+    base_url:  str,
+    api_key:   str,
+    http_fn=None,
+    log_fn=None,
+) -> List[Dict]:
+    """Enrich hits in place with "absorption" (Caco-2 class) and "toxicity"
+    (hepatotoxicity risk) from /pharma/admet-smiles. Returns the same list."""
+    from aqoe_http import AqoeHttpClient
+
+    def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
+
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    enriched = 0
+    for hit in hits:
+        smiles = hit.get("smiles", "")
+        if not smiles:
+            hit.setdefault("absorption", "")
+            hit.setdefault("toxicity", "")
+            continue
+        try:
+            data = client.admet(smiles)
+        except RuntimeError as exc:
+            _log(f"[aqoe] WARNING: ADMET failed for {smiles[:40]}: {exc}")
+            hit.setdefault("absorption", "")
+            hit.setdefault("toxicity", "")
+            continue
+        hit["absorption"] = data.get("caco2_class", "")
+        hit["toxicity"] = data.get("hepatotoxicity_risk", "")
+        enriched += 1
+
+    _log(f"[aqoe] ADMET: enriched {enriched}/{len(hits)} hits")
+    return hits
+
+
 # ── main pipeline ──────────────────────────────────────────────────────────────
 
 def run_pipeline(
@@ -126,6 +173,10 @@ def run_pipeline(
     hits = _aqoe_screen(compounds, target, top_hits, aqoe_url, aqoe_key,
                         http_fn=_aqoe_http_fn, log_fn=log_fn)
 
+    # 2b. AQOE ADMET enrichment (absorption/toxicity for the Benchling table)
+    hits = _aqoe_admet_enrich(hits, aqoe_url, aqoe_key,
+                              http_fn=_aqoe_http_fn, log_fn=log_fn)
+
     # 3. LiveDesign
     from aqoe_livedesign import run_livedesign
     ld_count, ld_ids = run_livedesign(
@@ -156,6 +207,7 @@ def run_pipeline(
     summary = {
         "input_compounds":    len(compounds),
         "aqoe_hits":          len(hits),
+        "admet_enriched":     sum(1 for h in hits if h.get("absorption") or h.get("toxicity")),
         "livedesign_updated": ld_count,
         "livedesign_ids":     ld_ids[:5],
         "benchling_molecules": bl_count,
