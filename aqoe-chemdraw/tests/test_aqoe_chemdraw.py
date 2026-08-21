@@ -494,8 +494,8 @@ class TestCombinedPipeline:
         )
 
         aqoe_hits = [
-            {"smiles": "CC", "score": 0.95},
-            {"smiles": "CCC", "score": 0.88},
+            {"smiles": "CC", "candidate_score": 0.95},
+            {"smiles": "CCC", "candidate_score": 0.88},
         ]
 
         def _aqoe_http(method, url, headers, body):
@@ -522,6 +522,28 @@ class TestCombinedPipeline:
         )
         assert isinstance(summary, dict)
 
+    def test_run_cdot_pipeline_aqoe_score_uses_candidate_score_value(self, tmp_path):
+        # regression for 2026-08-21 fix: hit_entry has no "score" field,
+        # only "candidate_score" -- aqoe_score must not silently be 0.0.
+        from run_aqoe_cdot import _aqoe_screen
+
+        compounds = [{"smiles": "CC", "name": "ethane"}, {"smiles": "CCC", "name": "propane"}]
+        aqoe_hits = [
+            {"smiles": "CC", "candidate_score": 0.95},
+            {"smiles": "CCC", "candidate_score": 0.30},
+        ]
+
+        def _aqoe_http(method, url, headers, body):
+            if "/health" in url:
+                return 200, ""
+            return 200, json.dumps({"hits": aqoe_hits})
+
+        result = _aqoe_screen(compounds, "EGFR", 10, "http://aqoe", "aqoe_test_xxx",
+                              http_fn=_aqoe_http)
+        assert result[0]["smiles"] == "CC"
+        assert result[0]["aqoe_score"] == 0.95
+        assert result[0]["aqoe_rank"] == 1
+
     def test_run_cdot_pipeline_has_input_compounds_key(self, tmp_path):
         from run_aqoe_cdot import run_cdot_pipeline
 
@@ -531,7 +553,7 @@ class TestCombinedPipeline:
         def _aqoe_http(method, url, headers, body):
             if "/health" in url:
                 return 200, ""
-            return 200, json.dumps({"hits": [{"smiles": "CC", "score": 0.91}]})
+            return 200, json.dumps({"hits": [{"smiles": "CC", "candidate_score": 0.91}]})
 
         summary = run_cdot_pipeline(
             input_csv=str(csv_path),
@@ -559,7 +581,7 @@ class TestCombinedPipeline:
         def _aqoe_http(method, url, headers, body):
             if "/health" in url:
                 return 200, ""
-            return 200, json.dumps({"hits": [{"smiles": "CC", "score": 0.91}]})
+            return 200, json.dumps({"hits": [{"smiles": "CC", "candidate_score": 0.91}]})
 
         summary = run_cdot_pipeline(
             input_csv=str(csv_path),
@@ -587,7 +609,7 @@ class TestCombinedPipeline:
         def _aqoe_http(method, url, headers, body):
             if "/health" in url:
                 return 200, ""
-            return 200, json.dumps({"hits": [{"smiles": "CC", "score": 0.91}]})
+            return 200, json.dumps({"hits": [{"smiles": "CC", "candidate_score": 0.91}]})
 
         summary = run_cdot_pipeline(
             input_csv=str(csv_path),
@@ -615,7 +637,7 @@ class TestCombinedPipeline:
         def _aqoe_http(method, url, headers, body):
             if "/health" in url:
                 return 200, ""
-            return 200, json.dumps({"hits": [{"smiles": "CC", "score": 0.91}]})
+            return 200, json.dumps({"hits": [{"smiles": "CC", "candidate_score": 0.91}]})
 
         summary = run_cdot_pipeline(
             input_csv=str(csv_path),

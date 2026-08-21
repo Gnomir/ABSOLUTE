@@ -55,7 +55,11 @@ def _aqoe_screen(
         hits = client.screen(smiles_list[i: i + batch_size], target=target, top_hits=top_hits)  # noqa: E501
         all_hits.extend(hits)
 
-    all_hits.sort(key=lambda h: h.get("score", 0), reverse=True)
+    # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+    # (api/routes/pharma.py) has no "score" field -- the real per-hit
+    # composite [0,1] score is "candidate_score". This made the sort a
+    # no-op and aqoe_score always 0.0.
+    all_hits.sort(key=lambda h: h.get("candidate_score", 0), reverse=True)
     all_hits = all_hits[:top_hits]
 
     smiles_to_cpd = {c["smiles"]: c for c in compounds if c.get("smiles")}
@@ -67,7 +71,7 @@ def _aqoe_screen(
             **orig,
             "smiles":     smi,
             "name":       orig.get("name", f"hit_{rank}"),
-            "aqoe_score": round(float(hit.get("score", 0.0)), 6),
+            "aqoe_score": round(float(hit.get("candidate_score", 0.0)), 6),
             "aqoe_rank":  rank,
         })
 
