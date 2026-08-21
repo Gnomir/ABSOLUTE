@@ -65,9 +65,13 @@ For( i = 1, i <= N Items(smiles_list), i++,
 );
 smiles_json = Concat(smiles_json, "]");
 
+/* 2026-08-21 fix: field is "target_protein", not "target" -- the
+   real ScreenSmilesRequest model (api/routes/pharma.py) has no
+   "target" field, so this value was silently dropped by Pydantic
+   and every screen ran against the "unknown" default target. */
 request_body = Concat(
     "{\"compounds\":", smiles_json,
-    ",\"target\":\"", aqoe_target,
+    ",\"target_protein\":\"", aqoe_target,
     "\",\"top_hits\":", Char(top_hits), "}"
 );
 
@@ -83,8 +87,11 @@ If( Starts With(aqoe_api_key, "aqoe_"),
 );
 auth_header["Content-Type"] = "application/json";
 
-/* ── Call AQOE /api/v1/screen ───────────────────────────────── */
-screen_url = Concat(aqoe_base_url, "/api/v1/screen");
+/* ── Call AQOE /api/v1/pharma/screen-smiles ────────────────────
+   2026-08-21 fix: "/api/v1/screen" does not exist on the real API
+   (api/routes/pharma.py registers "/pharma/screen-smiles" under
+   the "/api/v1" prefix) -- every run of this script 404'd. */
+screen_url = Concat(aqoe_base_url, "/api/v1/pharma/screen-smiles");
 
 response = HTTP Request(
     URL( screen_url ),
@@ -105,11 +112,14 @@ resp_obj = Parse JSON(HTTP Response Body(response));
 hits     = resp_obj["hits"];
 
 /* ── Build score lookup: smiles → {score, rank} ─────────────── */
+/* 2026-08-21 fix: hit_entry has no "score" field, only
+   "candidate_score" (api/routes/pharma.py) -- this always wrote
+   missing (JSL Empty()) into AQOE_Score. */
 score_map = Associative Array();
 rank_map  = Associative Array();
 For( hi = 1, hi <= N Items(hits), hi++,
     hit_smiles = hits[hi]["smiles"];
-    score_map[hit_smiles] = hits[hi]["score"];
+    score_map[hit_smiles] = hits[hi]["candidate_score"];
     rank_map[hit_smiles]  = hi
 );
 

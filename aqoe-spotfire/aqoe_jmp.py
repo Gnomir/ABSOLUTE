@@ -88,10 +88,15 @@ def enrich_jmp_csv(
         all_hits.extend(hits)
 
     # build score lookup: smiles → (score, rank)
-    all_hits.sort(key=lambda h: h.get("score", 0), reverse=True)
+    # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+    # (api/routes/pharma.py) has no "score" field -- the real per-hit
+    # composite [0,1] score is "candidate_score". This made the sort a
+    # no-op (every hit compared equal at the 0 fallback) and AQOE_Score
+    # always 0.0.
+    all_hits.sort(key=lambda h: h.get("candidate_score", 0), reverse=True)
     score_map: Dict[str, Tuple[float, int]] = {}
     for rank, hit in enumerate(all_hits[:top_hits], 1):
-        score_map[hit.get("smiles", "")] = (round(float(hit.get("score", 0.0)), 6), rank)
+        score_map[hit.get("smiles", "")] = (round(float(hit.get("candidate_score", 0.0)), 6), rank)
 
     # enrich rows
     out_fieldnames = fieldnames + ["AQOE_Score", "AQOE_Rank", "AQOE_Target"]

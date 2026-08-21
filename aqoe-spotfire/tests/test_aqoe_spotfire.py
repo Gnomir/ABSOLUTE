@@ -119,7 +119,7 @@ def _aqoe_mock():
             return 200, json.dumps({"status": "ok"})
         b = json.loads(body)
         compounds = b.get("compounds", [])
-        hits = [{"smiles": s, "score": 0.9 - i * 0.05, "rank": i + 1}
+        hits = [{"smiles": s, "candidate_score": 0.9 - i * 0.05, "rank": i + 1}
                 for i, s in enumerate(compounds)]
         return 200, json.dumps({"hits": hits})
     return _fn
@@ -238,6 +238,21 @@ class TestRunSpotfire:
                      sf_http_fn=_sf_fn, aqoe_http_fn=_aqoe_mock())
         assert any("AQOE_Score" in p for p in payloads)
 
+    def test_run_spotfire_aqoe_score_uses_candidate_score_value(self):
+        # regression for 2026-08-21 fix: hit_entry has no "score" field,
+        # only "candidate_score" -- AQOE_Score must carry the real value,
+        # not the 0.0 fallback.
+        payloads = []
+        def _sf_fn(method, url, headers, body):
+            if body:
+                payloads.append(body)
+            return _sf_mock()(method, url, headers, body)
+        run_spotfire(_SAMPLE_CPDS, _ANALYSIS_ID,
+                     sf_http_fn=_sf_fn, aqoe_http_fn=_aqoe_mock())
+        table_payload = next(p for p in payloads if "AQOE_Score" in p)
+        rows = json.loads(table_payload)["rows"]
+        assert any(r["AQOE_Score"] != 0.0 for r in rows)
+
     def test_run_spotfire_logs_analysis_verified(self):
         logs = []
         run_spotfire(_SAMPLE_CPDS, _ANALYSIS_ID,
@@ -265,7 +280,7 @@ class TestJmpBridge:
                 return 200, json.dumps({"status": "ok"})
             b = json.loads(body)
             compounds = b.get("compounds", [])
-            hits = [{"smiles": s, "score": 0.85 - i * 0.03, "rank": i + 1}
+            hits = [{"smiles": s, "candidate_score": 0.85 - i * 0.03, "rank": i + 1}
                     for i, s in enumerate(compounds) if s.strip()]
             return 200, json.dumps({"hits": hits})
         return _fn
@@ -306,6 +321,16 @@ class TestJmpBridge:
         with open(out_csv, newline="") as f:
             header = next(csv.reader(f))
         assert "AQOE_Rank" in header
+
+    def test_enrich_aqoe_score_uses_candidate_score_value(self, tmp_path):
+        # regression for 2026-08-21 fix: hit_entry has no "score" field,
+        # only "candidate_score" -- AQOE_Score must not be blank/0.0.
+        in_csv = FIXTURES / "test_compounds.csv"
+        out_csv = tmp_path / "enriched.csv"
+        enrich_jmp_csv(str(in_csv), str(out_csv), http_fn=self._mock_screen())
+        with open(out_csv, newline="") as f:
+            rows = list(csv.DictReader(f))
+        assert any(r["AQOE_Score"] not in ("", "0", "0.0") for r in rows)
 
     def test_enrich_preserves_original_cols(self, tmp_path):
         in_csv = FIXTURES / "test_compounds.csv"
@@ -349,12 +374,29 @@ class TestJmpBridge:
         assert "HTTP Request" in content
 
     def test_jsl_has_screen_endpoint(self):
+        # regression for 2026-08-21 fix: "/api/v1/screen" doesn't exist on
+        # the real API (404) -- real path is "/api/v1/pharma/screen-smiles"
+        # (api/routes/pharma.py).
         content = (ROOT / "aqoe_jmp.jsl").read_text(encoding="utf-8")
-        assert "/api/v1/screen" in content
+        assert "/api/v1/pharma/screen-smiles" in content
+        assert 'aqoe_base_url, "/api/v1/screen")' not in content
 
     def test_jsl_handles_aqoe_score_column(self):
         content = (ROOT / "aqoe_jmp.jsl").read_text(encoding="utf-8")
         assert "AQOE_Score" in content
+
+    def test_jsl_reads_candidate_score_field(self):
+        # regression for 2026-08-21 fix: hit_entry has no "score" field,
+        # only "candidate_score".
+        content = (ROOT / "aqoe_jmp.jsl").read_text(encoding="utf-8")
+        assert '["candidate_score"]' in content
+
+    def test_jsl_sends_target_protein_field(self):
+        # regression for 2026-08-21 fix: ScreenSmilesRequest has no
+        # "target" field, only "target_protein" -- the old body silently
+        # dropped the target and always screened against "unknown".
+        content = (ROOT / "aqoe_jmp.jsl").read_text(encoding="utf-8")
+        assert '\\"target_protein\\"' in content
 
 
 # ── analytics pipeline structure ───────────────────────────────────────────────

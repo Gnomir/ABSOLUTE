@@ -179,16 +179,20 @@ def run_spotfire(
     _log(f"[spotfire] AQOE returned {len(hits)} hits")
 
     # build rows for Spotfire
+    # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+    # (api/routes/pharma.py) has no "score" field -- the real per-hit
+    # composite [0,1] score is "candidate_score". This made the sort a
+    # no-op and AQOE_Score always 0.0.
     smiles_to_cpd = {c["smiles"]: c for c in valid}
     rows: List[Dict] = []
-    for rank, hit in enumerate(sorted(hits, key=lambda h: h.get("score", 0), reverse=True), 1):
+    for rank, hit in enumerate(sorted(hits, key=lambda h: h.get("candidate_score", 0), reverse=True), 1):
         smi  = hit.get("smiles", "")
         orig = smiles_to_cpd.get(smi, {})
         rows.append({
             **orig,
             "SMILES":     smi,
             "Name":       orig.get("name", hit.get("name", f"hit_{rank}")),
-            "AQOE_Score": round(float(hit.get("score", 0.0)), 6),
+            "AQOE_Score": round(float(hit.get("candidate_score", 0.0)), 6),
             "AQOE_Rank":  rank,
             "AQOE_Target": target,
         })
