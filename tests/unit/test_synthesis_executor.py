@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""
+Tests for core/synthesis_executor.py — worklist generation + honest
+not-configured provider submission stub.
+
+Covers:
+  - generate_worklist: real-SMILES rows built correctly, candidates without
+    a usable SMILES excluded and counted (never silently dropped), unknown
+    provider rejected
+  - _try_submit_synthesis_order: always submitted=False in this deployment
+    (no env var set), still False even if the env var IS set (no real
+    client exists to use it with), unknown provider rejected, never raises
+"""
+import os
+import pytest
+
+os.environ.setdefault("TEST_MODE", "true")
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+
+from core.synthesis_executor import generate_worklist, _try_submit_synthesis_order
+
+
+class TestGenerateWorklist:
+    def test_builds_rows_for_real_smiles_candidates(self):
+        candidates = [
+            {"compound_id": "c0", "name": "Aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O"},
+            {"compound_id": "c1", "name": "Caffeine", "smiles": "Cn1cnc2c1c(=O)n(C)c(=O)n2C"},
+        ]
+        result = generate_worklist(candidates, "strateos")
+        assert result["provider"] == "strateos"
+        assert result["n_entries"] == 2
+        assert result["n_skipped_no_smiles"] == 0
+        assert result["rows"][0]["sample_id"] == "w0"
+        assert result["rows"][0]["smiles"] == "CC(=O)Oc1ccccc1C(=O)O"
+        assert result["rows"][0]["name"] == "Aspirin"
+        assert result["rows"][0]["priority"] == "normal"
+
+    def test_excludes_and_counts_candidates_without_smiles(self):
+        candidates = [
+            {"compound_id": "c0", "name": "Real", "smiles": "CCO"},
+            {"compound_id": "c1", "name": "NoSmiles", "smiles": None},
+            {"compound_id": "c2", "name": "Blank", "smiles": "   "},
+        ]
+        result = generate_worklist(candidates, "emerald")
+        assert result["n_entries"] == 1
+        assert result["n_skipped_no_smiles"] == 2
+        assert result["rows"][0]["compound_id"] == "c0"
+
+    def test_all_candidates_missing_smiles_yields_empty_worklist(self):
+        candidates = [{"compound_id": "c0", "name": "Synthetic", "smiles": None}]
+        result = generate_worklist(candidates, "strateos")
+        assert result["n_entries"] == 0
+        assert result["n_skipped_no_smiles"] == 1
+        assert result["rows"] == []
+
+    def test_unknown_provider_raises(self):
+        with pytest.raises(ValueError):
+            generate_worklist([{"smiles": "CCO"}], "not_a_real_provider")
+
+    def test_optional_fields_carried_through(self):
+        candidates = [{
+            "compound_id": "c0", "name": "X", "smiles": "CCO",
+            "quantity_mg": 5.0, "priority": "high", "protocol_reference": "PROTO-1",
+        }]
+        row = generate_worklist(candidates, "strateos")["rows"][0]
+        assert row["quantity_mg"] == 5.0
+        assert row["priority"] == "high"
+        assert row["protocol_reference"] == "PROTO-1"
+
+
+class TestTrySubmitSynthesisOrder:
+    @pytest.mark.asyncio
+    async def test_not_configured_when_env_var_absent(self, monkeypatch):
+        monkeypatch.delenv("STRATEOS_API_KEY", raising=False)
+        result = await _try_submit_synthesis_order("strateos", [{"smiles": "CCO"}])
+        assert result["submitted"] is False
+        assert "not configured" in result["reason"]
+
+    @pytest.mark.asyncio
+    async def test_still_not_submitted_even_if_env_var_present(self, monkeypatch):
+        # Honest by design: presence of a key alone must never fabricate a
+        # real submission -- no HTTP client exists yet to use it with (see
+        # core/synthesis_executor.py module docstring).
+        monkeypatch.setenv("EMERALD_API_KEY", "fake_key_for_test")
+        result = await _try_submit_synthesis_order("emerald", [{"smiles": "CCO"}])
+        assert result["submitted"] is False
+        assert "no real" in result["reason"]
+
+    @pytest.mark.asyncio
+    async def test_unknown_provider_returns_false_not_raise(self):
+        result = await _try_submit_synthesis_order("unknown_provider", [])
+        assert result["submitted"] is False
+        assert "unknown provider" in result["reason"]
+
+    @pytest.mark.asyncio
+    async def test_both_valid_providers_never_raise(self, monkeypatch):
+        monkeypatch.delenv("STRATEOS_API_KEY", raising=False)
+        monkeypatch.delenv("EMERALD_API_KEY", raising=False)
+        for provider in ("strateos", "emerald"):
+            result = await _try_submit_synthesis_order(provider, [{"smiles": "CCO"}])
+            assert result["submitted"] is False
+            assert isinstance(result["reason"], str) and result["reason"]

@@ -104,6 +104,7 @@ from api.routes import aqoe_certified as aqoe_certified_routes
 from api.routes import holomisha_certify as holomisha_certify_routes
 from api.routes import stripe_connect as stripe_connect_routes
 from api.routes import pharma_library as pharma_library_routes
+from api.routes import synthesis as synthesis_routes
 from api.routes import pharma_sdf as pharma_sdf_routes
 from api.routes import security as security_routes
 from api.routes import admin_ecosystem as admin_ecosystem_routes
@@ -608,6 +609,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         pharma_library_routes.router, prefix="/api/v1", tags=["pharma_library"]
+    )
+    app.include_router(
+        synthesis_routes.router, prefix="/api/v1", tags=["synthesis"]
     )
     app.include_router(
         pharma_sdf_routes.router, prefix="/api/v1", tags=["pharma-sdf"]

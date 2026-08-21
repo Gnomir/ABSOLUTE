@@ -585,6 +585,7 @@ async def capabilities():
             {"name": "pharma_discovery_screen", "source": "O(1) oracle + Precognition virtual HTS screening"},
             {"name": "plate_layout",      "source": "QAP-solved HTS plate layout — real Tanimoto + real well geometry"},
             {"name": "verify_reproducibility", "source": "Live server-side recomputation proof for plate_layout results"},
+            {"name": "synthesis_executor",     "source": "STUB — Strateos/Emerald worklist export + job tracker; no real provider connection in this deployment"},
         ],
         "ethical_guardrails": [
             "medical_non_diagnostic — computational estimates, not medical advice",

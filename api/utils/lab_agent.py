@@ -459,6 +459,7 @@ CAPABILITIES (call these tools):
 - pharma_discovery_screen: virtual HTS screening for a drug target (O(1) oracle + Precognition + ADMET)
 - plate_layout: HTS plate-layout optimization (real Tanimoto + real well geometry, QAP-solved) — needs real SMILES, chain from pharma_discovery_screen(use_real_library=True) or list_my_compounds
 - verify_reproducibility: proves a prior plate_layout result by live server-side recomputation
+- synthesis_executor: STUB — exports a portable Strateos/Emerald worklist file + trackable job from real-SMILES candidates; no real provider connection exists in this deployment, always honestly discloses that
 
 RESPONSE FORMAT: JSON-first for data, plain technical text for explanations.
 Never oversimplify. Trust that the user understands the domain."""
@@ -830,6 +831,43 @@ TOOL_DEFINITIONS = [
             "required": ["smiles_list", "claimed_output_hash"],
         },
     },
+    {
+        "name": "synthesis_executor",
+        "description": (
+            "STUB -- generates a portable worklist file for a cloud robotic synthesis "
+            "lab (Strateos or Emerald Cloud Lab) from candidate compounds, and creates a "
+            "trackable job. There is NO real connection to a Strateos or Emerald account "
+            "in this deployment (neither has a publicly verifiable simple REST contract "
+            "to target honestly -- Strateos uses Autoprotocol, Emerald uses SLL) -- the "
+            "job is always recorded as 'not_configured', never a fabricated success. "
+            "The generated worklist file (download via GET .../export) is real and usable "
+            "for manual handoff into the provider's own portal. Requires REAL SMILES "
+            "strings (e.g. from pharma_discovery_screen with use_real_library=True, or "
+            "from list_my_compounds) -- same discipline as plate_layout."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "candidates": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "compound_id": {"type": "string"},
+                            "name": {"type": "string"},
+                            "smiles": {"type": "string"},
+                        },
+                    },
+                    "description": "Real-SMILES compound candidates, e.g. from a prior pharma_discovery_screen(use_real_library=True) or list_my_compounds call in this session",
+                },
+                "provider": {
+                    "type": "string", "enum": ["strateos", "emerald"],
+                    "description": "Target cloud-lab provider label for the worklist",
+                },
+            },
+            "required": ["candidates", "provider"],
+        },
+    },
 ]
 
 
@@ -1188,6 +1226,60 @@ async def _execute_tool(tool_name: str, tool_input: dict, account_id: Optional[s
                     return {"error": f"HTTP {r.status_code}", "detail": r.text[:300]}
                 return r.json()
 
+        elif tool_name == "synthesis_executor":
+            # Direct call, not an internal HTTP round-trip (unlike plate_layout/
+            # verify_reproducibility above): account_id must come from the
+            # resolved session, never from tool_input -- same discipline as
+            # list_my_compounds. A prompt-injection attempt could not redirect
+            # this to another account's job history even if it tried.
+            if not account_id:
+                return {"error": "no account context for this session"}
+            from core.reproducibility_receipt import compute_receipt
+            from core.synthesis_executor import generate_worklist, _try_submit_synthesis_order
+            from api.utils.synthesis_jobs import create_job as _create_synthesis_job
+
+            provider = tool_input.get("provider")
+            candidates = tool_input.get("candidates") or []
+            if provider not in ("strateos", "emerald"):
+                return {"error": "provider must be 'strateos' or 'emerald'"}
+
+            built = generate_worklist(candidates, provider)
+            if built["n_entries"] == 0:
+                return {
+                    "error": f"No candidate had a usable SMILES "
+                             f"({built['n_skipped_no_smiles']} skipped) -- pass "
+                             f"compounds from pharma_discovery_screen"
+                             f"(use_real_library=True) or list_my_compounds"
+                }
+            receipt = compute_receipt(
+                method="synthesis_executor_worklist",
+                inputs={"provider": provider, "n_candidates": len(candidates)},
+                output={"n_entries": built["n_entries"], "rows": built["rows"]},
+            )
+            submit_result = await _try_submit_synthesis_order(provider, built["rows"])
+            job_id = await _create_synthesis_job(
+                account_id=account_id,
+                provider=provider,
+                status="submitted" if submit_result["submitted"] else "not_configured",
+                worklist_rows=built["rows"],
+                n_entries=built["n_entries"],
+                n_skipped_no_smiles=built["n_skipped_no_smiles"],
+                provider_configured=submit_result["submitted"],
+                reproducibility_receipt=receipt,
+                callback_url=None,
+            )
+            return {
+                "job_id": job_id,
+                "job_status": "submitted" if submit_result["submitted"] else "not_configured",
+                "provider": provider,
+                "provider_configured": submit_result["submitted"],
+                "provider_note": submit_result["reason"],
+                "n_entries": built["n_entries"],
+                "n_skipped_no_smiles": built["n_skipped_no_smiles"],
+                "reproducibility_receipt": receipt,
+                "export_endpoint": f"/api/v1/pharma/synthesis/worklist/{job_id}/export",
+            }
+
         return {"error": f"Unknown tool: {tool_name}"}
     except Exception as exc:
         logger.warning("tool %s error: %s", tool_name, exc)
@@ -1404,13 +1496,15 @@ def _format_help_response(session: AgentSession) -> str:
         f"AQOE Lab Assistant | mode={session.mode.value} | level={session.user_level.value}\n"
         f"Tools: pharma_lookup, protein_lookup, aqoe_compute, chemistry, optimize, certify,\n"
         f"       security_audit, list_my_compounds, pharma_discovery_screen, plate_layout,\n"
-        f"       verify_reproducibility\n"
+        f"       verify_reproducibility, synthesis_executor\n"
         f"  chemistry ops: vqe_compute, bond_analysis, reaction_kinetics, electronegativity,\n"
         f"                 ionization_potential, reaction_enthalpy, mol_properties\n"
         f"  optimize domains: logistics, finance, pharma, defense, government\n"
         f"  pharma_discovery_screen -> plate_layout -> verify_reproducibility: real SMILES\n"
         f"    needed for plate_layout, only present when pharma_discovery_screen is called\n"
         f"    with use_real_library=True against your own uploaded compounds\n"
+        f"  synthesis_executor: STUB, generates a Strateos/Emerald worklist file from real-\n"
+        f"    SMILES candidates; no real provider connection exists in this deployment\n"
         f"API: POST /lab/session/{{id}}/ask"
     )
 

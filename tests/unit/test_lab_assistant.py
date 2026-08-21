@@ -379,6 +379,79 @@ class TestNewDiscoveryTools:
         assert isinstance(result, dict)
 
 
+# ─── synthesis_executor (STUB): worklist export + status polling ───────────
+#
+# 2026-08-21: unlike plate_layout/verify_reproducibility (internal httpx
+# call to a real running endpoint), synthesis_executor calls
+# core/synthesis_executor.py + api/utils/synthesis_jobs.create_job()
+# directly, so create_job is mocked here rather than hitting a real DB
+# connection -- account_id must come from the resolved session (same
+# discipline as list_my_compounds), never from tool_input.
+
+class TestSynthesisExecutorTool:
+    def test_registered_in_tool_definitions(self):
+        from api.utils.lab_agent import TOOL_DEFINITIONS
+        names = {t["name"] for t in TOOL_DEFINITIONS}
+        assert "synthesis_executor" in names
+
+    @pytest.mark.asyncio
+    async def test_no_account_context_returns_error(self):
+        from api.utils.lab_agent import _execute_tool
+        result = await _execute_tool(
+            "synthesis_executor",
+            {"provider": "strateos", "candidates": [{"smiles": "CCO"}]},
+            account_id=None,
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_invalid_provider_returns_error(self):
+        from api.utils.lab_agent import _execute_tool
+        result = await _execute_tool(
+            "synthesis_executor",
+            {"provider": "not_a_provider", "candidates": [{"smiles": "CCO"}]},
+            account_id="user@example.com",
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_no_usable_smiles_returns_error(self):
+        from api.utils.lab_agent import _execute_tool
+        result = await _execute_tool(
+            "synthesis_executor",
+            {"provider": "strateos", "candidates": [{"smiles": None}]},
+            account_id="user@example.com",
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_happy_path_creates_job_scoped_to_caller_account(self):
+        from api.utils.lab_agent import _execute_tool
+
+        with patch(
+            "api.utils.synthesis_jobs.create_job",
+            new=AsyncMock(return_value="job-abc123"),
+        ) as mock_create:
+            result = await _execute_tool(
+                "synthesis_executor",
+                {
+                    "provider": "emerald",
+                    "candidates": [{"compound_id": "c0", "name": "Gefitinib",
+                                     "smiles": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1"}],
+                },
+                account_id="researcher@example.com",
+            )
+
+        assert result["job_id"] == "job-abc123"
+        assert result["job_status"] == "not_configured"
+        assert result["provider_configured"] is False
+        assert result["n_entries"] == 1
+        assert "reproducibility_receipt" in result
+        # account_id came from the resolved session param, never tool_input
+        _, kwargs = mock_create.call_args
+        assert kwargs["account_id"] == "researcher@example.com"
+
+
 class TestBoundedPreview:
     """core-less generic util living in lab_agent.py -- caps tool-result
     previews so the visible action log can't dump huge blobs into the UI."""
@@ -1179,6 +1252,8 @@ class TestCapabilitiesAPI:
         assert "pharma_discovery_screen" in tool_names
         assert "plate_layout" in tool_names
         assert "verify_reproducibility" in tool_names
+        # New this session: synthesis_executor STUB (audit/findings/K.md K-33)
+        assert "synthesis_executor" in tool_names
 
     def test_capabilities_version(self, client):
         r = client.get("/api/v1/lab/capabilities")
