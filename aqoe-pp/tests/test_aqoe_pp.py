@@ -170,11 +170,13 @@ def test_compute_sends_qubits():
     calls = []
     def capture(method, url, headers, body):
         calls.append(json.loads(body) if body else {})
-        return 200, '{"probability": 0.95, "engine": "rust_native"}'
+        return 200, '{"status": "success", "engine": "general", "qubit_count": 512, "result": {"probability": 0.95, "quantum_engine": "rust_native"}, "computation_time": 0.001, "confidence": 0.95}'
     client = AqoeHttpClient("http://x", "", capture)
     data = client.compute(512)
-    assert calls[0]["qubits"] == 512
-    assert data["probability"] == 0.95
+    assert calls[0]["engine"] == "general"
+    assert calls[0]["qubit_count"] == 512
+    assert "target" not in calls[0]
+    assert data["result"]["probability"] == 0.95
 
 def test_client_raises_on_http_error():
     client = AqoeHttpClient("http://x", "", MockQueue([(401, "Unauthorized")]))
@@ -282,7 +284,9 @@ def _make_compute_api(overrides=None):
     return MockCompApi(defaults)
 
 def test_run_compute_basic():
-    resp = json.dumps({"probability": 0.9375, "engine": "rust_native"})
+    resp = json.dumps({"status": "success", "engine": "general", "qubit_count": 512,
+                        "result": {"probability": 0.9375, "quantum_engine": "rust_native"},
+                        "computation_time": 0.001, "confidence": 0.9375})
     http = MockQueue([(200, resp)])
     records = [{"Qubits": 512}]
     out = run_compute(_make_compute_api(), iter(records), http)
@@ -293,19 +297,19 @@ def test_run_compute_uses_default_qubits_when_missing():
     calls = []
     def http(method, url, headers, body):
         calls.append(json.loads(body))
-        return 200, '{"probability": 0.5, "engine": "wasm"}'
+        return 200, '{"status": "success", "engine": "general", "qubit_count": 2048, "result": {"probability": 0.5, "quantum_engine": "wasm"}, "computation_time": 0.001, "confidence": 0.5}'
     records = [{"Name": "no qubits prop"}]
     run_compute(_make_compute_api({"DefaultQubits": "2048"}), iter(records), http)
-    assert calls[0]["qubits"] == 2048
+    assert calls[0]["qubit_count"] == 2048
 
 def test_run_compute_invalid_qubit_value_falls_back():
     calls = []
     def http(method, url, headers, body):
         calls.append(json.loads(body))
-        return 200, '{"probability": 0.5, "engine": "wasm"}'
+        return 200, '{"status": "success", "engine": "general", "qubit_count": 512, "result": {"probability": 0.5, "quantum_engine": "wasm"}, "computation_time": 0.001, "confidence": 0.5}'
     records = [{"Qubits": "not_a_number"}]
     run_compute(_make_compute_api({"DefaultQubits": "512"}), iter(records), http)
-    assert calls[0]["qubits"] == 512
+    assert calls[0]["qubit_count"] == 512
 
 def test_run_compute_api_error_gives_zero():
     http = MockQueue([(503, "unavailable")])

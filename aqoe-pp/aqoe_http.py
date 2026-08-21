@@ -74,7 +74,13 @@ class AqoeHttpClient:
         return self._call("POST", "/pharma/admet-smiles", {"smiles": smiles})
 
     def compute(self, qubits: int, target: float = 1.0) -> Dict[str, Any]:
+        # 2026-08-21 fix: real /optimize (api/routes/optimize.py::OptimizeRequest)
+        # requires `engine` (logistics|finance|general) and `qubit_count` -- this
+        # was sending `qubits`/`target`, neither of which the model accepts,
+        # causing a real 422 (missing required fields `engine`, `qubit_count`).
+        # `target` is accepted by no OptimizeRequest field and is silently
+        # ignored server-side even when present, so it is no longer sent.
         return self._call("POST", "/optimize", {
-            "qubits": int(qubits),
-            "target": float(target),
+            "engine": "general",
+            "qubit_count": int(qubits),
         })

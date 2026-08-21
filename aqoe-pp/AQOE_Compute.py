@@ -57,8 +57,14 @@ def run_compute(comp_api, record_iter, http_fn=None):
             qubits = default_qubits
         try:
             data = client.compute(qubits, amplitude_target)
-            record["aqoe_probability"] = data.get("probability", 0.0)
-            record["aqoe_engine"]      = data.get("engine", "")
+            # 2026-08-21 fix: /optimize's real response nests the amplitude
+            # under result.{probability,quantum_engine} (OptimizeResponse in
+            # api/routes/optimize.py) -- the top level only has status/engine
+            # (echoes the request's engine="general", not the compute engine
+            # label)/qubit_count/result/computation_time/confidence.
+            result = data.get("result", {}) or {}
+            record["aqoe_probability"] = result.get("probability", 0.0)
+            record["aqoe_engine"]      = result.get("quantum_engine", "")
         except Exception:
             record["aqoe_probability"] = 0.0
             record["aqoe_engine"]      = "error"
@@ -87,8 +93,9 @@ if _PP_AVAILABLE:
                 qubits = self._default_qubits
             try:
                 data = self._client.compute(qubits, self._amp_target)
-                record.SetPropertyValue("aqoe_probability", data.get("probability", 0.0))
-                record.SetPropertyValue("aqoe_engine",      data.get("engine", ""))
+                result = data.get("result", {}) or {}
+                record.SetPropertyValue("aqoe_probability", result.get("probability", 0.0))
+                record.SetPropertyValue("aqoe_engine",      result.get("quantum_engine", ""))
             except Exception as exc:
                 self._api.SetStatus(f"AQOE warning: {exc}")
                 record.SetPropertyValue("aqoe_probability", 0.0)
