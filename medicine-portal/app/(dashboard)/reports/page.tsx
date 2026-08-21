@@ -6,6 +6,7 @@ import {
   FlaskConical, Loader2, Search, ShieldCheck, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 
 // ─── Types (matching api/routes/compliance.py response shapes exactly) ───────
 
@@ -348,9 +349,12 @@ function ComplianceTab() {
                 <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>НЕЗМІННИЙ SHA-256 ВІДБИТОК</div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-primary)', wordBreak: 'break-all' }}>{certificate.immutable_hash}</div>
               </div>
-              <button onClick={downloadCertificate} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: '1px solid var(--mint)', color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, padding: '0.5rem 1rem', cursor: 'pointer' }}>
-                <Download size={13} /> ЗАВАНТАЖИТИ JSON
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button onClick={downloadCertificate} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: '1px solid var(--mint)', color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, padding: '0.5rem 1rem', cursor: 'pointer' }}>
+                  <Download size={13} /> ЗАВАНТАЖИТИ JSON
+                </button>
+                <PublicationPackButtons certificateHash={certificate.immutable_hash} computationType="custom" />
+              </div>
             </div>
           )}
         </>

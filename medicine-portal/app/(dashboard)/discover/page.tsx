@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
+import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 
 // ─── Types (matching api/routes/pharma_discovery.py exactly) ───
 
@@ -659,7 +660,14 @@ export default function DiscoverPage() {
                   <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
                     Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
                   </div>
-                  <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
+                  <div style={{ marginLeft: 'auto' }}>
+                    <PublicationPackButtons
+                      certificateHash={result.certificate.immutable_hash}
+                      computationType="virtual_screening"
+                      resultSummary={result.lead_compounds[0] ? `Top hit: ${result.lead_compounds[0].compound_id}, binding=${result.lead_compounds[0].binding_affinity_kcal_mol} kcal/mol` : undefined}
+                    />
+                  </div>
                 </div>
               )}
 

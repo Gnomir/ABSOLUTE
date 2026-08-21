@@ -7,6 +7,7 @@ import {
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
+import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 
 // ─── Types (matching api/routes/pharma_library.py response shapes exactly) ───
 
@@ -647,8 +648,11 @@ export default function LibraryPage() {
             )}
 
             {screenResult.certificate && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
                 <Award size={13} style={{ color: 'var(--mint)' }} /> EU AI Act — {screenResult.certificate.certificate_id}
+                <div style={{ marginLeft: 'auto' }}>
+                  <PublicationPackButtons certificateHash={screenResult.certificate.immutable_hash} computationType="virtual_screening" />
+                </div>
               </div>
             )}
 
@@ -903,7 +907,10 @@ export default function LibraryPage() {
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
                   Сертифікат <b>{compareCert.certificate_id}</b> — доведена детермінованість (не прогноз), не лише передбачення
                 </div>
-                <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{compareCert.immutable_hash.slice(0, 24)}…</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{compareCert.immutable_hash.slice(0, 24)}…</span>
+                <div style={{ marginLeft: 'auto' }}>
+                  <PublicationPackButtons certificateHash={compareCert.immutable_hash} computationType="custom" />
+                </div>
               </div>
             ) : (
               <div style={{ marginTop: '0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>

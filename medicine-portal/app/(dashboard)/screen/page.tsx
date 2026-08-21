@@ -8,6 +8,7 @@ import {
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
+import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 
 // ─── Types (matching api/routes/pharma.py response shapes exactly) ───────────
 
@@ -263,7 +264,7 @@ interface CascadeResponse {
     amplitude: number;
   };
   processing_ms: number;
-  eu_ai_act_cert: { certificate_id: string; risk_level: string; overall_score: number } | null;
+  eu_ai_act_cert: { certificate_id: string; risk_level: string; overall_score: number; immutable_hash: string } | null;
   integrity_hash: string;
   data_source: string;
   data_source_note: string;
@@ -979,7 +980,10 @@ function ScreeningTab() {
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
                   Сертифікат <b>{result.eu_ai_act_cert.certificate_id}</b> — доведена детермінованість найкращого хіта, не лише прогноз
                 </div>
-                <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.eu_ai_act_cert.immutable_hash.slice(0, 24)}…</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.eu_ai_act_cert.immutable_hash.slice(0, 24)}…</span>
+                <div style={{ marginLeft: 'auto' }}>
+                  <PublicationPackButtons certificateHash={result.eu_ai_act_cert.immutable_hash} computationType="virtual_screening" />
+                </div>
               </div>
             ) : (
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
@@ -1392,9 +1396,12 @@ function CascadeTab() {
 
           {result.eu_ai_act_cert && (
             <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
                 <Award size={14} style={{ color: 'var(--mint)' }} />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)' }}>EU AI ACT — {result.eu_ai_act_cert.certificate_id}</span>
+                <div style={{ marginLeft: 'auto' }}>
+                  <PublicationPackButtons certificateHash={result.eu_ai_act_cert.immutable_hash} computationType="virtual_screening" />
+                </div>
               </div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
                 Ризик: {result.eu_ai_act_cert.risk_level} · Оцінка: {result.eu_ai_act_cert.overall_score}
@@ -1662,9 +1669,12 @@ function UniversalCascadeTab() {
 
           {result.eu_ai_act_cert && (
             <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
                 <Award size={14} style={{ color: 'var(--mint)' }} />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)' }}>EU AI ACT — {result.eu_ai_act_cert.certificate_id}</span>
+                <div style={{ marginLeft: 'auto' }}>
+                  <PublicationPackButtons certificateHash={result.eu_ai_act_cert.immutable_hash} computationType="virtual_screening" />
+                </div>
               </div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
                 Ризик: {result.eu_ai_act_cert.risk_level}
