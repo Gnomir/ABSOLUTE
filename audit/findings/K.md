@@ -887,6 +887,66 @@ JSON-тіло), не лише факт виклику `urlopen`. 87/87 (84+3).
   admet "Aspirin-SMILES"` повертає повний реальний ADMET-профіль. Коміт
   `6ec6fce`.
 
+### K-33 — synthesis_executor stub: Strateos/Emerald worklist export + status polling ✅ РЕАЛІЗОВАНО, задеплоєно, live-verified
+Партнерів roadmap-пункт (з чату Lab Assistant): "Реалізувати
+synthesis_executor stub для Strateos/Emerald (worklist export + status
+polling) — unblocks closed loop." Замикає цикл: обчислювальний скринінг
+(Discovery/Library, реальні сполуки) → топ-кандидати → worklist для
+фізичного синтезу в хмарній робото-лабораторії → відстеження статусу.
+
+**Дослідження перед кодом (Plan Mode, 2 паралельні Explore-агенти + 1
+WebSearch-агент):** у репозиторії немає жодного файлу з
+`synthesis_executor`/`worklist`/Strateos/Emerald — виключно усний пункт
+з чату. **Strateos вже одного разу згадувався в проєкті й був
+відхилений саме як вигаданий компонент** (партнерів приклад payload з
+"Strateos wet-lab" відхилено, бо "жодного з них немає в реальному
+коді" — той самий `docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_
+2026.md`). Real-world перевірка підтвердила: ні Strateos (Autoprotocol,
+package/container-орієнтований), ні Emerald (Symbolic Lab Language) не
+мають публічно верифікованого простого "прийми список сполук"
+REST-контракту — чесно побудувати "реальний" клієнт до жодного з двох
+неможливо.
+
+**Рішення:** реальний, повнофункціональний генератор і трекер worklist
+(CSV дійсно генерується/зберігається/статус дійсно опитується) із
+чесно позначеним, завжди-`False` хук-точкою для реальної відправки —
+`core/synthesis_executor.py::_try_submit_synthesis_order()` дзеркалить
+`_try_anchor_receipt()` (blockchain-анкоринг): навіть якщо
+`STRATEOS_API_KEY`/`EMERALD_API_KEY` встановлено, чесно повертає
+`submitted: False` — жодного HTTP-клієнта, який міг би зфальшувати
+успіх, не існує.
+
+**Реалізація:**
+- `core/synthesis_executor.py` — `generate_worklist()` (SMILES-фільтр,
+  рахує й виключає записи без реального SMILES, той самий принцип, що
+  й `plate_layout`'s "Requires REAL SMILES strings"), `_try_submit_
+  synthesis_order()`.
+- `api/utils/synthesis_jobs.py` + нова таблиця `synthesis_jobs`
+  (Alembic-міграція, той самий шейп, що `screening_jobs`) —
+  `create_job`/`get_job` (власник-скоуповано)/`list_jobs`.
+- `api/routes/synthesis.py` — `POST /pharma/synthesis/worklist`, `GET
+  .../worklist/{id}` (статус-полінг), `GET .../worklist/{id}/export`
+  (реальний CSV), `GET .../jobs` (історія).
+- 12-й інструмент AI Lab Assistant (`api/utils/lab_agent.py`) —
+  `account_id` окремим параметром від `tool_input` (той самий
+  анти-prompt-injection принцип, що й `list_my_compounds`).
+- **Побіжна знахідка й фікс:** `GET /lab/capabilities` має власний
+  вручну дубльований список інструментів (той самий клас дрейфу, що
+  вже задокументований коментарем самого `test_capabilities_has_all_
+  tools`) — новий інструмент був відсутній там, доки не додано.
+
+25 нових тестів (14 core/jobs, 5 tool-dispatch, 6 нових assert).
+**282/282 тестів** у всіх дотичних файлах, 0 регресій.
+
+- Живо: реальний `POST /pharma/discovery/screen(use_real_library=true)`
+  → реальний лід Aspirin → `POST /pharma/synthesis/worklist` → реальний
+  `job_id`, `provider_configured: false`, чесна причина, реальний
+  reproducibility receipt → `GET .../worklist/{id}` статус-полінг →
+  `GET .../export` повернув реальний валідний CSV → `GET .../jobs`
+  показав джобу → підтверджено персистентність після повного redeploy
+  `api`-контейнера → `GET /lab/capabilities` тепер живо показує
+  `synthesis_executor`. Коміт `02c2c73`.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
