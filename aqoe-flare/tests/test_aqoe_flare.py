@@ -18,7 +18,10 @@ def _aqoe_mock_fn(method, url, headers, body):
         return 200, json.dumps({"status": "ok"})
     compounds = json.loads(body).get("compounds", [])
     top = json.loads(body).get("top_hits", 2)
-    hits = compounds[:top]
+    # real /pharma/screen-smiles hit_entry shape (api/routes/pharma.py) --
+    # a dict with "candidate_score", never a bare SMILES string.
+    hits = [{"smiles": s, "candidate_score": round(0.95 - i * 0.05, 4)}
+            for i, s in enumerate(compounds[:top])]
     return 200, json.dumps({"hits": hits})
 
 
@@ -181,6 +184,21 @@ class TestFlarePipeline:
             with open(out, encoding="utf-8") as fh:
                 rows = list(csv.DictReader(fh))
             assert "flare_ligand_id" in rows[0]
+
+    def test_csv_aqoe_score_reflects_real_candidate_score(self):
+        # regression for 2026-08-21 fix: aqoe_score was a fabricated
+        # placeholder (0.95, 0.94, ...) unrelated to any real API data --
+        # must now come from the real per-hit "candidate_score" field.
+        from run_aqoe_flare import run_flare_pipeline
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
+            with open(out, encoding="utf-8") as fh:
+                rows = list(csv.DictReader(fh))
+        assert rows[0]["aqoe_score"] == "0.95"
+        assert rows[1]["aqoe_score"] == "0.9"
 
     def test_summary_aqoe_hits(self):
         from run_aqoe_flare import run_flare_pipeline

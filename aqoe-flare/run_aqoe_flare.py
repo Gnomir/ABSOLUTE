@@ -50,11 +50,16 @@ def run_flare_pipeline(
     compounds = [r[smiles_col] for r in rows]
     hits_raw = aqoe.screen(compounds, target, top_hits)
 
+    # 2026-08-21 fix: aqoe_score was a fabricated placeholder
+    # (0.95, 0.94, 0.93, ... by array position) that never read anything
+    # from the real API response -- the real per-hit composite [0,1]
+    # score is "candidate_score" (api/routes/pharma.py's hit_entry).
     name_map = {r[smiles_col]: r.get("Name", r.get("name", "")) for r in rows}
     hits = []
     for i, h in enumerate(hits_raw, 1):
         smiles = h if isinstance(h, str) else h.get("smiles", "")
-        hits.append({"smiles": smiles, "name": name_map.get(smiles, ""), "aqoe_score": round(0.95 - (i - 1) * 0.01, 4), "aqoe_rank": i})
+        score = 0.0 if isinstance(h, str) else round(float(h.get("candidate_score", 0.0)), 4)
+        hits.append({"smiles": smiles, "name": name_map.get(smiles, ""), "aqoe_score": score, "aqoe_rank": i})
     log_fn(f"[pipeline] AQOE: {len(compounds)} → {len(hits)} hits")
 
     if not hits:
