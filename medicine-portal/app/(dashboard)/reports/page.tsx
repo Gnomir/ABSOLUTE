@@ -368,12 +368,60 @@ function ComplianceTab() {
 // answer to "chym my krashchi za konkurentiv": not a claimed accuracy number,
 // a reproducible one, run on demand, against citable literature values.
 
+// GET /pharma-chem/validate/dataset -- the actual 48 named reference
+// molecules ValidationTab's blind run is scored against. Existed on the
+// backend, zero UI: the page showed aggregate RMSE/Pearson-r and a
+// per-property citation string (reference_sources below), but never the
+// underlying per-molecule reference values themselves -- a scientist
+// couldn't check which 48 compounds, or what known value each one was
+// compared against, without reading the source code. Static data, no
+// compute cost, so no explicit certify/compliance gating needed here.
+interface ReferenceMolecule {
+  formula: string;
+  mol_class: string;
+  drug_name: string | null;
+  n_electrons: number;
+  ref_energy_hartree: number | null;
+  ref_ip_ev: number | null;
+  ref_en: number | null;
+  ref_homo_lumo_ev: number | null;
+  smiles: string | null;
+  lipinski_pass: boolean | null;
+  has_energy_ref: boolean;
+}
+
+interface ReferenceDataset {
+  total: number;
+  by_class: Record<string, number>;
+  molecules: ReferenceMolecule[];
+  reference_sources: Record<string, string>;
+}
+
 function ValidationTab() {
   const [subset, setSubset] = useState<string | null>(null);
   const [basisSet, setBasisSet] = useState<'sto-3g' | '6-31g' | 'cc-pvdz'>('sto-3g');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ValidationResult | null>(null);
+
+  const [datasetOpen, setDatasetOpen] = useState(false);
+  const [dataset, setDataset] = useState<ReferenceDataset | null>(null);
+  const [datasetLoading, setDatasetLoading] = useState(false);
+
+  async function toggleDataset() {
+    if (datasetOpen) { setDatasetOpen(false); return; }
+    setDatasetOpen(true);
+    if (dataset) return;
+    setDatasetLoading(true);
+    try {
+      const r = await apiClient.get<ReferenceDataset>('/pharma-chem/validate/dataset');
+      setDataset(r.data);
+    } catch {
+      setDataset(null);
+    } finally {
+      setDatasetLoading(false);
+    }
+  }
 
   async function run() {
     setLoading(true); setError(null); setResult(null);
@@ -389,9 +437,49 @@ function ValidationTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       <div style={panelStyle}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
-          Сліпий прогін обчислювального рушія (VQE, електронегативність, потенціал іонізації) проти 40 реальних референсних молекул
+          Сліпий прогін обчислювального рушія (VQE, електронегативність, потенціал іонізації) проти 48 реальних референсних молекул
           з опублікованих джерел — рушій НЕ бачить еталонні значення під час обчислення, порівняння відбувається лише після.
         </p>
+        <button
+          onClick={toggleDataset}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.7rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, cursor: 'pointer', marginBottom: '0.75rem' }}
+        >
+          {datasetLoading ? <Loader2 size={11} /> : (datasetOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />)} РЕФЕРЕНСНИЙ ДАТАСЕТ (48 МОЛЕКУЛ)
+        </button>
+        {datasetOpen && dataset && (
+          <div style={{ marginBottom: '0.9rem', border: '1px solid var(--border)', padding: '0.75rem' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginBottom: '0.5rem' }}>
+              {dataset.total} молекул · {Object.entries(dataset.by_class).map(([c, n]) => `${c}: ${n}`).join(' · ')}
+            </div>
+            <div style={{ overflowX: 'auto', maxHeight: '320px', overflowY: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                    {['ФОРМУЛА', 'КЛАС', 'ПРЕПАРАТ', 'E (Ha)', 'IP (еВ)', 'HOMO-LUMO (еВ)', 'EN', 'LIPINSKI'].map(h => (
+                      <th key={h} style={{ textAlign: 'left', padding: '0.3rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700, position: 'sticky', top: 0, background: 'var(--bg-panel)' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {dataset.molecules.map(m => (
+                    <tr key={m.formula + (m.smiles ?? '')} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-primary)' }}>{m.formula}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-secondary)' }}>{m.mol_class}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-secondary)' }}>{m.drug_name ?? '—'}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-dim)' }}>{m.ref_energy_hartree ?? '—'}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-dim)' }}>{m.ref_ip_ev ?? '—'}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-dim)' }}>{m.ref_homo_lumo_ev ?? '—'}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-dim)' }}>{m.ref_en ?? '—'}</td>
+                      <td style={{ padding: '0.3rem 0.5rem', color: m.lipinski_pass ? 'var(--mint)' : m.lipinski_pass === false ? 'var(--red)' : 'var(--text-dim)' }}>
+                        {m.lipinski_pass == null ? '—' : (m.lipinski_pass ? 'так' : 'ні')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
           {SUBSET_OPTIONS.map(s => (
             <button key={s.label} onClick={() => setSubset(s.id)} style={{
