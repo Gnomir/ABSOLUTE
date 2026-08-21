@@ -53,7 +53,25 @@ Root cause: wasmtime-py bridge overhead (~0.75ms/call) is fixed per-call regardl
 
 ### Multi-Worker WASM Singleton
 
-Production runs gunicorn with `--preload` (`Dockerfile.prod`). WASM JIT is initialized in the master process before `fork()` — all 4 workers inherit it via copy-on-write. Saves ~300–400MB RAM vs 4× independent inits.
+**2026-08-22 REVERTED — `--preload` removed from `Dockerfile.prod`.** The
+scheme below (shared WASM JIT via copy-on-write) was the design intent and
+worked for a long time by luck, but is not actually fork-safe: live-
+diagnosed as a reproducible post-fork deadlock (`/proc/<pid>/wchan` on the
+stuck worker showed `futex_do_wait` with an open fd to
+`/memfd:wasm-memory-image` — a lock/thread inherited from the master at
+fork() time, never released in the child). Confirmed empirically: the
+identical image with only `--preload` removed served `/health` in <0.4s at
+worker counts 1–4; with `--preload`, every worker hung on its first request
+and was SIGKILLed on gunicorn's own timeout, in an endless crash loop. Each
+of the 4 workers now performs its own independent WASM engine init — RAM
+cost measured at ~1.85GB total for 4 workers at idle (comfortably under the
+container's 4GB limit), vs. the ~300-400MB saved by the old scheme described
+below, which is no longer in effect.
+
+Production ran gunicorn with `--preload` (`Dockerfile.prod`) until
+2026-08-22. WASM JIT was initialized in the master process before `fork()`
+— all 4 workers inherited it via copy-on-write, saving ~300–400MB RAM vs 4×
+independent inits. This is now historical — see the note above.
 
 `api/routes/_engine_shared.py` calls `_warm_wasm_engine()` at module import. This is guarded:
 ```python

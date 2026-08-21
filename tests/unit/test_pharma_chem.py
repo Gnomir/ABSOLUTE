@@ -67,8 +67,12 @@ class TestComputeVQE:
         assert 0.0 <= r["amplitude"] <= 1.0
 
     def test_caffeine(self, vita):
+        # 2026-08-22 fix: n_electrons was 68 (table's own long-standing
+        # error, corrected by a real ab initio audit -- see
+        # engines/vita_engine.py::_VQE_MOLECULES's comment). Caffeine's
+        # real atomic-number sum is 102 (8*6 C + 10*1 H + 4*7 N + 2*8 O).
         r = vita.compute_vqe("C8H10N4O2")
-        assert r["n_electrons"] == 68
+        assert r["n_electrons"] == 102
         assert r["qubits_used"] <= 1023  # capped at Rust max
 
 

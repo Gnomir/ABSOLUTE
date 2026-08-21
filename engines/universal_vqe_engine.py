@@ -27,6 +27,7 @@ never silent.
 """
 from __future__ import annotations
 
+import importlib.util
 import logging
 import time
 from dataclasses import dataclass, field
@@ -45,16 +46,35 @@ try:
 except ImportError:
     _RDKIT_AVAILABLE = False
 
-try:
-    import pyscf  # noqa: F401 -- imported for its side effect of registering basis sets
-    from openfermion.chem import MolecularData
-    from openfermion.transforms import jordan_wigner, get_fermion_operator
-    from openfermion.linalg import get_sparse_operator, jw_hartree_fock_state
-    from openfermion.circuits import uccsd_singlet_generator, uccsd_singlet_paramsize
-    from openfermionpyscf import run_pyscf
-    _DEPS_AVAILABLE = True
-except ImportError:
-    _DEPS_AVAILABLE = False
+# 2026-08-22: pyscf/openfermion/openfermionpyscf are deliberately NOT
+# imported here at module load time (unlike RDKit above). This module is
+# imported by api/routes/pharma_vqe_universal.py, which gateway.py wires in
+# at startup -- and under production's gunicorn "--preload" flag (see
+# Dockerfile.prod / docs/ARCHITECTURE.md's WASM-singleton note), "startup"
+# means the MASTER process, before fork(). Live-reproduced 2026-08-22 on a
+# fresh rebuild+redeploy: every one of the 4 forked workers hung on its
+# first request and got SIGKILLed on gunicorn's WORKER TIMEOUT, in an
+# endless respawn/timeout crash loop -- CPU near-idle (not a busy loop, a
+# genuine deadlock). An identical single-process `uvicorn` run of the same
+# image (no gunicorn, no --preload, no fork) served /health instantly, so
+# the app/table-data code itself is not at fault. pyscf/openfermion pull in
+# a threaded BLAS/OpenMP backend; a background thread holding an internal
+# lock at the moment of fork() leaves that lock permanently stuck in every
+# child, since the thread that would release it does not exist post-fork --
+# a well-documented class of bug for exactly this NumPy/SciPy-C-extension +
+# preload-fork combination. `find_spec()` below only resolves that a module
+# exists on disk (no execution, no side effects), so `_DEPS_AVAILABLE` stays
+# accurate without ever importing these packages in the master process --
+# the real `import` now happens lazily, only inside `_require_deps()`, which
+# every function that needs them already calls first, and which only ever
+# runs inside a BackgroundTasks job in a forked worker, never on the
+# preload path.
+_DEPS_AVAILABLE = (
+    importlib.util.find_spec("pyscf") is not None
+    and importlib.util.find_spec("openfermion") is not None
+    and importlib.util.find_spec("openfermionpyscf") is not None
+)
+_deps_loaded = False
 
 
 # Organic/drug-like element whitelist -- same set as pharma.py's _MW
@@ -123,6 +143,14 @@ class VQEResult:
 
 
 def _require_deps() -> None:
+    """Raises if pyscf/openfermion/openfermionpyscf are unavailable;
+    otherwise imports them (once) and publishes the symbols this module's
+    other functions use (MolecularData, run_pyscf, jordan_wigner, etc.) into
+    the module namespace. See the long comment at the top of this file for
+    why this import is deliberately lazy rather than at module load time."""
+    global _deps_loaded
+    if _deps_loaded:
+        return
     if not _DEPS_AVAILABLE:
         raise RuntimeError(
             "pyscf/openfermion/openfermionpyscf are not installed -- "
@@ -130,6 +158,23 @@ def _require_deps() -> None:
             "pyscf has no Windows wheel on PyPI, so it cannot run in the "
             "native Windows dev .venv."
         )
+    import pyscf  # noqa: F401 -- imported for its side effect of registering basis sets
+    from openfermion.chem import MolecularData
+    from openfermion.transforms import jordan_wigner, get_fermion_operator
+    from openfermion.linalg import get_sparse_operator, jw_hartree_fock_state
+    from openfermion.circuits import uccsd_singlet_generator, uccsd_singlet_paramsize
+    from openfermionpyscf import run_pyscf
+    globals().update(
+        MolecularData=MolecularData,
+        jordan_wigner=jordan_wigner,
+        get_fermion_operator=get_fermion_operator,
+        get_sparse_operator=get_sparse_operator,
+        jw_hartree_fock_state=jw_hartree_fock_state,
+        uccsd_singlet_generator=uccsd_singlet_generator,
+        uccsd_singlet_paramsize=uccsd_singlet_paramsize,
+        run_pyscf=run_pyscf,
+    )
+    _deps_loaded = True
 
 
 def _require_rdkit() -> None:

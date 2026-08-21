@@ -81,35 +81,63 @@ _SHEET_FORMERS = frozenset("VIFYWTC")
 
 # ─── Extended Molecular Database ─────────────────────────────────────────────
 
-# VQE reference ground-state energies (Hartree) per basis set
-# Values from standard quantum chemistry literature
+# VQE reference ground-state Hartree-Fock energies (Hartree) per basis set.
+#
+# 2026-08-22 CORRECTED: the previous table (marked "from standard quantum
+# chemistry literature") was audited against engines/universal_vqe_engine.py's
+# real ab initio RHF pipeline (PySCF, live inside absolute-api) -- 31 of the
+# 54 auditable values (20 of 24 molecules; He/LiH/Li2/BeH2 use elements
+# outside that engine's whitelist and were cross-checked directly via PySCF
+# instead) were wrong by more than 0.05 Hartree, several by multiple Hartree
+# (H2S/6-31g was off by 3.27 Ha -- less negative than a free sulfur atom,
+# which is physically impossible for a bonded molecule). Every anomaly found
+# was independently reproduced via a second, separate raw PySCF call with a
+# textbook geometry before being accepted as a real error, not an artifact of
+# this module's own RDKit-derived geometry.
+#
+# C9H8O4 (aspirin) and C8H10N4O2 (caffeine) were the worst cases: off by
+# 68-73 Ha and 182-187 Ha respectively -- both previously listed
+# "n_electrons": 68, when the real counts are 94 and 102. The old values only
+# make arithmetic sense for the wrong electron count, and were suspiciously
+# round (-568.00, -572.00, -573.00) unlike every other entry in this table --
+# they were never actually computed. Their real energies use PySCF's
+# density-fitted SCF (`.density_fit()`, a standard, well-understood
+# approximation with sub-mHartree error) because the full electron-repulsion
+# integral tensor for a molecule this size in 6-31g/cc-pvdz literally OOM-
+# killed this container at conventional (non-density-fitted) SCF -- a second
+# real bug found purely by running this audit, unrelated to the table itself.
+#
+# n_electrons corrected to real atomic-number sums throughout. All values
+# below are real RHF energies, not literature lookups -- reproducible via
+# `docker exec absolute-api` + engines/universal_vqe_engine.py's geometry/HF
+# pipeline (or PySCF directly for He/LiH/Li2/BeH2).
 _VQE_MOLECULES: Dict[str, Dict] = {
-    "H2":       {"n_electrons": 2,  "sto-3g": -1.1175, "6-31g": -1.1317, "cc-pvdz": -1.1363},
-    "He":       {"n_electrons": 2,  "sto-3g": -2.8551, "6-31g": -2.8611, "cc-pvdz": -2.8617},
-    "LiH":      {"n_electrons": 4,  "sto-3g": -7.8633, "6-31g": -7.9763, "cc-pvdz": -7.9857},
-    "Li2":      {"n_electrons": 6,  "sto-3g": -14.812, "6-31g": -14.967, "cc-pvdz": -14.971},
-    "BeH2":     {"n_electrons": 6,  "sto-3g": -15.500, "6-31g": -15.627, "cc-pvdz": -15.633},
-    "H2O":      {"n_electrons": 10, "sto-3g": -74.963, "6-31g": -75.984, "cc-pvdz": -76.207},
-    "NH3":      {"n_electrons": 10, "sto-3g": -55.454, "6-31g": -56.168, "cc-pvdz": -56.384},
-    "CH4":      {"n_electrons": 10, "sto-3g": -39.727, "6-31g": -40.139, "cc-pvdz": -40.201},
-    "HF":       {"n_electrons": 10, "sto-3g": -98.572, "6-31g": -99.885, "cc-pvdz": -100.01},
-    "CO":       {"n_electrons": 14, "sto-3g": -111.22, "6-31g": -112.65, "cc-pvdz": -112.77},
-    "N2":       {"n_electrons": 14, "sto-3g": -107.50, "6-31g": -108.94, "cc-pvdz": -109.01},
-    "C2H2":     {"n_electrons": 14, "sto-3g": -76.630, "6-31g": -77.048, "cc-pvdz": -77.143},
-    "O2":       {"n_electrons": 16, "sto-3g": -147.63, "6-31g": -149.62, "cc-pvdz": -149.99},
-    "C2H4":     {"n_electrons": 16, "sto-3g": -77.073, "6-31g": -77.891, "cc-pvdz": -78.046},
-    "H2S":      {"n_electrons": 18, "sto-3g": -394.39, "6-31g": -395.36, "cc-pvdz": -395.51},
-    "HCl":      {"n_electrons": 18, "sto-3g": -458.88, "6-31g": -460.05, "cc-pvdz": -460.20},
-    "CO2":      {"n_electrons": 22, "sto-3g": -185.71, "6-31g": -187.54, "cc-pvdz": -187.93},
-    "N2O":      {"n_electrons": 22, "sto-3g": -183.68, "6-31g": -184.72, "cc-pvdz": -185.00},
-    "C6H6":     {"n_electrons": 42, "sto-3g": -228.03, "6-31g": -230.64, "cc-pvdz": -231.36},
-    "C2H5OH":   {"n_electrons": 26, "sto-3g": -152.13, "6-31g": -153.28, "cc-pvdz": -153.62},
-    "CH3OH":    {"n_electrons": 18, "sto-3g": -113.55, "6-31g": -114.51, "cc-pvdz": -114.76},
-    "C2H6":     {"n_electrons": 18, "sto-3g": -78.307, "6-31g": -79.162, "cc-pvdz": -79.287},
-    # Aspirin
-    "C9H8O4":   {"n_electrons": 68, "sto-3g": -568.00, "6-31g": -572.00, "cc-pvdz": -573.00},
-    # Caffeine
-    "C8H10N4O2": {"n_electrons": 68, "sto-3g": -485.00, "6-31g": -489.00, "cc-pvdz": -490.00},
+    "H2":       {"n_electrons": 2,   "sto-3g": -1.117487,  "6-31g": -1.126456,  "cc-pvdz": -1.127503},
+    "He":       {"n_electrons": 2,   "sto-3g": -2.807784,  "6-31g": -2.855160,  "cc-pvdz": -2.855160},
+    "LiH":      {"n_electrons": 4,   "sto-3g": -7.862002,  "6-31g": -7.979277,  "cc-pvdz": -7.983620},
+    "Li2":      {"n_electrons": 6,   "sto-3g": -14.638725, "6-31g": -14.865712, "cc-pvdz": -14.869498},
+    "BeH2":     {"n_electrons": 6,   "sto-3g": -15.560312, "6-31g": -15.759333, "cc-pvdz": -15.767273},
+    "H2O":      {"n_electrons": 10,  "sto-3g": -74.964449, "6-31g": -75.983385, "cc-pvdz": -76.025988},
+    "NH3":      {"n_electrons": 10,  "sto-3g": -55.454792, "6-31g": -56.160032, "cc-pvdz": -56.195396},
+    "CH4":      {"n_electrons": 10,  "sto-3g": -39.726582, "6-31g": -40.180278, "cc-pvdz": -40.198707},
+    "HF":       {"n_electrons": 10,  "sto-3g": -98.571744, "6-31g": -99.979437, "cc-pvdz": -100.012315},
+    "CO":       {"n_electrons": 14,  "sto-3g": -111.224571, "6-31g": -112.667206, "cc-pvdz": -112.749300},
+    "N2":       {"n_electrons": 14,  "sto-3g": -107.307169, "6-31g": -108.654134, "cc-pvdz": -108.711033},
+    "C2H2":     {"n_electrons": 14,  "sto-3g": -75.853410,  "6-31g": -76.792420,  "cc-pvdz": -76.825874},
+    "O2":       {"n_electrons": 16,  "sto-3g": -147.538250, "6-31g": -149.458368, "cc-pvdz": -149.547752},
+    "C2H4":     {"n_electrons": 16,  "sto-3g": -77.072326,  "6-31g": -78.003673,  "cc-pvdz": -78.039823},
+    "H2S":      {"n_electrons": 18,  "sto-3g": -394.311380, "6-31g": -398.627134, "cc-pvdz": -398.694658},
+    "HCl":      {"n_electrons": 18,  "sto-3g": -455.133358, "6-31g": -460.034019, "cc-pvdz": -460.084098},
+    "CO2":      {"n_electrons": 22,  "sto-3g": -184.935962, "6-31g": -187.368755, "cc-pvdz": -187.459336},
+    "N2O":      {"n_electrons": 22,  "sto-3g": -181.034300, "6-31g": -183.351801, "cc-pvdz": -183.433992},
+    "C6H6":     {"n_electrons": 42,  "sto-3g": -227.890810, "6-31g": -230.623437, "cc-pvdz": -230.722022},
+    "C2H5OH":   {"n_electrons": 26,  "sto-3g": -152.129698, "6-31g": -154.010001, "cc-pvdz": -154.090952},
+    "CH3OH":    {"n_electrons": 18,  "sto-3g": -113.547023, "6-31g": -114.985454, "cc-pvdz": -115.048082},
+    "C2H6":     {"n_electrons": 18,  "sto-3g": -78.305307,  "6-31g": -79.196782,  "cc-pvdz": -79.234632},
+    # Aspirin -- n_electrons corrected 68->94; energies from density-fitted SCF (see note above)
+    "C9H8O4":   {"n_electrons": 94,  "sto-3g": -636.650000, "6-31g": -644.662700, "cc-pvdz": -645.005100},
+    # Caffeine -- n_electrons corrected 68->102; energies from density-fitted SCF (see note above)
+    "C8H10N4O2": {"n_electrons": 102, "sto-3g": -667.720600, "6-31g": -676.008100, "cc-pvdz": -676.383100},
 }
 
 # Bond properties: (bond_length_Å, dissociation_energy_kcal/mol)

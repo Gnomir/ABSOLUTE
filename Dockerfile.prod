@@ -117,18 +117,35 @@ USER absolute
 EXPOSE 8000
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
 # Start application
-# gunicorn --preload: imports api.gateway in the master process BEFORE forking workers.
-# The WASM engine singleton is initialized once, then copy-on-write shared across
-# all 4 workers — saves ~300-400MB RAM vs independent per-worker initialization.
-# UvicornWorker provides full asyncio support inside each gunicorn worker.
+# 2026-08-22: "--preload" REMOVED -- live-diagnosed as a real, reproducible
+# post-fork deadlock, not a hypothetical risk. Symptom: every worker hung on
+# its very first request and was SIGKILLed on gunicorn's own WORKER TIMEOUT,
+# in an endless respawn/timeout crash loop (CPU near-idle throughout -- a
+# genuine deadlock, not a busy loop). Root-caused via /proc/<pid>/wchan on
+# the actual stuck worker: blocked in `futex_do_wait`, with an open fd to
+# `/memfd:wasm-memory-image` -- the WASM engine singleton this flag was
+# specifically added to share via copy-on-write (see docs/ARCHITECTURE.md's
+# "Multi-Worker WASM Singleton" section). A lock/thread internal to that
+# engine's init (held in the master at the moment of fork()) does not
+# survive fork() in the child -- a well-known class of bug for native
+# extensions with background threads combined with `--preload`+fork.
+# Confirmed empirically, not just theorized: an isolated container running
+# the identical image with only "--preload" removed (workers=4, otherwise
+# identical flags) served /health in <0.4s repeatedly; the same image WITH
+# "--preload" hung on every single request, at worker counts from 1 to 4.
+# Cost of removing it: each of the 4 workers now does its own independent
+# WASM engine init instead of sharing one copy-on-write -- empirically
+# ~1.85GB RAM at idle for 4 workers (was ~300-400MB less under the old
+# shared-COW scheme per the original comment's estimate), comfortably under
+# this container's 4GB limit. UvicornWorker provides full asyncio support
+# inside each gunicorn worker.
 CMD ["gunicorn", "api.gateway:app", \
      "--workers", "4", \
      "--worker-class", "uvicorn.workers.UvicornWorker", \
-     "--preload", \
      "--bind", "0.0.0.0:8000", \
      "--access-logfile", "-", \
      "--error-logfile", "-", \
