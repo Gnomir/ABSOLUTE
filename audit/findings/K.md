@@ -793,6 +793,27 @@ session/{session_id}/mode`. Реальний, реалізований і док
   бейдж оновився на `manual`, уся історія чату лишилась відрендереною
   (`history_preserved`). TypeScript компілюється чисто. Коміт `d3520ca`.
 
+### K-29 — Publication Pack (`POST /publish/certificate` + `/publish/bibtex`) — платна фіча, 0 UI ✅ ЗРОБЛЕНО, задеплоєно, live-verified
+Продовження аудиту. `api/routes/publication_pack.py` — реальний,
+завершений генератор публікаційного PDF-сертифіката (EU AI Act Art.9,
+SHA-256, математичне обґрунтування, BibTeX-блок) + окремий
+`/publish/bibtex` (BibTeX + methods-параграф для статті) — платна фіча
+(€49/сертифікат, `/publish/info`), нуль фронтенду. Водночас 6 місць у
+4 файлах (`discover`, `library` ×2, `reports`, `screen` ×2) уже
+показували `immutable_hash` реального щойно виданого сертифіката —
+готовий вхід для кнопок був, самих кнопок не було.
+**Фікс:** спільний `PublicationPackButtons.tsx` (PDF — blob+ObjectURL,
+той самий патерн, що й `handleExport` у `library/page.tsx`; BibTeX —
+копіювання в буфер), підключено у всіх 6 місцях. Попутно виправлено
+застарілий TS-тип `CascadeResponse.eu_ai_act_cert` у `screen/page.tsx`
+— бракувало `immutable_hash`, хоча реальний бекенд (`pharma_cascade.py`)
+завжди його повертає.
+- Живо: реальний прогін Discovery з `EU AI Act сертифікат` увімкнено →
+  натиснуто PDF → `POST /api/v1/publish/certificate` → 200 (підтверджено
+  окремим curl — дійсний PDF, 1 сторінка, ~2KB) → натиснуто BibTeX →
+  `POST /api/v1/publish/bibtex` → 200, UI показав галочку "скопійовано".
+  TypeScript компілюється чисто. Коміт `58e5c3a`.
+
 ---
 
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
