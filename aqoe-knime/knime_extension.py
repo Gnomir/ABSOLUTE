@@ -128,11 +128,13 @@ class AqoeScreenNode:
         }
 
         hits_map: dict = {}
+        engine = ""
         try:
             resp = requests.post(url, json=payload, headers=headers,
                                  timeout=self.timeout_sec)
             resp.raise_for_status()
             data = resp.json()
+            engine = data.get("quantum_engine", "")
             for hit in data.get("hits", []):
                 smi = hit.get("smiles", "")
                 if smi:
@@ -140,15 +142,25 @@ class AqoeScreenNode:
         except Exception as exc:
             exec_context.set_warning(f"AQOE API error: {exc}")
 
+        # 2026-08-21 fix: a hit_entry from /pharma/screen-smiles
+        # (api/routes/pharma.py) never had "probability", "qed",
+        # "admet_risk", or a per-hit "engine" -- all four silently fell
+        # back to their default (0.0/"") on every real call. Same class
+        # of bug as aqoe-pp's AQOE_Screen.py (K-36): candidate_score is
+        # the closest real per-hit composite [0,1] score, qed_score is
+        # the real field name, herg_risk is the one per-hit risk signal
+        # actually present without a separate ADMET call (narrower than
+        # "admet_risk" implies), and the engine label is per-batch
+        # (quantum_engine), not per-hit.
         rows = []
         for smi in smiles_list:
             hit = hits_map.get(smi, {})
             rows.append({
-                "aqoe_probability": float(hit.get("probability", 0.0)),
+                "aqoe_probability": float(hit.get("candidate_score", 0.0)),
                 "aqoe_ic50_nm":     float(hit.get("ic50_nm", 0.0)),
-                "aqoe_qed":         float(hit.get("qed", 0.0)),
-                "aqoe_admet_risk":  str(hit.get("admet_risk", "")),
-                "aqoe_engine":      str(hit.get("engine", "")),
+                "aqoe_qed":         float(hit.get("qed_score", 0.0)),
+                "aqoe_admet_risk":  str(hit.get("herg_risk", "")),
+                "aqoe_engine":      engine,
             })
 
         result_df = pd.concat(
@@ -208,7 +220,10 @@ class AqoeAdmetNode:
         is_advanced=True,
     )
 
-    # ADMET output columns
+    # ADMET output columns. 2026-08-21: aqoe_qed dropped -- QED was never
+    # part of the /pharma/admet-smiles response (it's a screening-result
+    # field), so this column could only ever have been written 0.0. See
+    # K-36 for the same fix already applied to aqoe-pp.
     _ADMET_COLS = [
         ("aqoe_caco2_class",    knext.string()),
         ("aqoe_bcs_class",      knext.string()),
@@ -218,7 +233,6 @@ class AqoeAdmetNode:
         ("aqoe_vd_l_kg",        knext.double()),
         ("aqoe_hepato_risk",    knext.string()),
         ("aqoe_overall_risk",   knext.string()),
-        ("aqoe_qed",            knext.double()),
         ("aqoe_engine",         knext.string()),
     ]
 
@@ -264,20 +278,26 @@ class AqoeAdmetNode:
             "aqoe_bbb_penetrant": "", "aqoe_ppb_pct": 0.0,
             "aqoe_half_life_h": 0.0, "aqoe_vd_l_kg": 0.0,
             "aqoe_hepato_risk": "", "aqoe_overall_risk": "",
-            "aqoe_qed": 0.0, "aqoe_engine": "",
+            "aqoe_engine": "",
         }
 
     @staticmethod
     def _extract_row(data: dict) -> dict:
+        # 2026-08-21 fix: bbb_penetrant/ppb_pct/half_life_h/overall_risk/
+        # engine never existed on the real /pharma/admet-smiles response
+        # (api/routes/pharma.py) -- all silently read as their fallback
+        # default on every real call. Real field names: bbb_class,
+        # plasma_protein_binding_pct, estimated_half_life_h, verdict
+        # (PROMISING/BORDERLINE/POOR), quantum_engine. caco2_class,
+        # bcs_class, vd_l_kg, hepatotoxicity_risk were already correct.
         return {
             "aqoe_caco2_class":  str(data.get("caco2_class", "")),
             "aqoe_bcs_class":    str(data.get("bcs_class", "")),
-            "aqoe_bbb_penetrant":str(data.get("bbb_penetrant", "")),
-            "aqoe_ppb_pct":      float(data.get("ppb_pct", 0.0)),
-            "aqoe_half_life_h":  float(data.get("half_life_h", 0.0)),
+            "aqoe_bbb_penetrant":str(data.get("bbb_class", "")),
+            "aqoe_ppb_pct":      float(data.get("plasma_protein_binding_pct", 0.0)),
+            "aqoe_half_life_h":  float(data.get("estimated_half_life_h", 0.0)),
             "aqoe_vd_l_kg":      float(data.get("vd_l_kg", 0.0)),
             "aqoe_hepato_risk":  str(data.get("hepatotoxicity_risk", "")),
-            "aqoe_overall_risk": str(data.get("overall_risk", "")),
-            "aqoe_qed":          float(data.get("qed_score", 0.0)),
-            "aqoe_engine":       str(data.get("engine", "")),
+            "aqoe_overall_risk": str(data.get("verdict", "")),
+            "aqoe_engine":       str(data.get("quantum_engine", "")),
         }
