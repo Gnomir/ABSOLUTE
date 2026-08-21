@@ -85,17 +85,18 @@ AQOE columns added:
 
 | Column | Description |
 |--------|-------------|
-| `AQOE_Absorption` | Oral absorption probability |
-| `AQOE_Distribution` | Plasma protein binding |
-| `AQOE_Metabolism` | CYP3A4 substrate probability |
-| `AQOE_Excretion` | Renal clearance prediction |
-| `AQOE_Toxicity` | AMES / hERG combined score |
-| `AQOE_Bioavailability` | Oral bioavailability (F) |
+| `AQOE_Absorption` | Caco-2 permeability class (HIGH/MEDIUM/LOW) |
+| `AQOE_Distribution` | Volume of distribution (L/kg) |
+| `AQOE_Metabolism` | Metabolic stability (HIGH/MEDIUM/LOW) |
+| `AQOE_Excretion` | Excretion route (RENAL/HEPATIC/MIXED) |
+| `AQOE_Toxicity` | Hepatotoxicity risk (LOW/MEDIUM/HIGH) |
+| `AQOE_Bioavailability` | Estimated oral bioavailability (%) |
 | `AQOE_hERG_Risk` | low / medium / high |
-| `AQOE_LogP` | Lipophilicity |
-| `AQOE_MW` | Molecular weight (Da) |
-| `AQOE_BBB` | Blood-brain barrier penetration |
-| `AQOE_Solubility` | Aqueous solubility class |
+| `AQOE_BBB` | Blood-brain barrier penetration (CNS+/CNS-) |
+
+(2026-08-21: `AQOE_LogP`/`AQOE_MW`/`AQOE_Solubility` removed --
+`/pharma/admet-smiles` never returns logP, MW, or solubility; use
+Canvas's own built-in properties for those.)
 
 ## Input SDF Requirements
 

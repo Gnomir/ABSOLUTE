@@ -211,15 +211,21 @@ from aqoe_canvas import run_canvas, _find_smiles_col, _ADMET_MAP
 
 class TestCanvas:
     def _mock(self):
+        # 2026-08-21: mock now uses the REAL /pharma/admet-smiles field
+        # names (api/routes/pharma.py) -- the old mock ("absorption",
+        # "distribution", "toxicity", "logP", "bbb_penetration", etc.)
+        # encoded the same wrong assumption as the real bug this fixes:
+        # 10 of 11 of those keys never existed in the real response, so
+        # every AQOE_* column except AQOE_hERG_Risk was silently written
+        # empty on every real call.
         def _fn(method, url, headers, body):
             if not body:
                 return 200, json.dumps({"status": "ok"})
             data = {
-                "absorption": 0.75, "distribution": 0.60,
-                "metabolism": 0.55, "excretion": 0.80,
-                "toxicity": 0.10, "bioavailability": 0.82,
-                "herg_risk": "low", "logP": 2.1, "mw": 194.0,
-                "bbb_penetration": 0.40, "solubility": "moderate",
+                "caco2_class": "HIGH", "vd_l_kg": 0.60,
+                "metabolic_stability": "MEDIUM", "excretion_route": "RENAL",
+                "hepatotoxicity_risk": "LOW", "estimated_bioavailability_pct": 82.0,
+                "herg_risk": "LOW", "bbb_class": "CNS-",
             }
             return 200, json.dumps(data)
         return _fn
@@ -252,6 +258,19 @@ class TestCanvas:
         assert len(rows) == 1
         assert "AQOE_Absorption" in rows[0]
         assert "AQOE_hERG_Risk" in rows[0]
+        assert "AQOE_LogP" not in rows[0]  # dropped -- never real data
+
+    def test_canvas_columns_have_real_values_not_blank(self, tmp_path):
+        in_csv = tmp_path / "canvas.csv"
+        in_csv.write_text("SMILES,Name\nCCO,ethanol\n")
+        out = tmp_path / "enriched.csv"
+        run_canvas(str(in_csv), str(out), http_fn=self._mock())
+        with open(out, newline="") as f:
+            rows = list(csv.DictReader(f))
+        assert rows[0]["AQOE_Absorption"] == "HIGH"
+        assert rows[0]["AQOE_hERG_Risk"] == "LOW"
+        assert rows[0]["AQOE_BBB"] == "CNS-"
+        assert rows[0]["AQOE_Bioavailability"] == "82.0"
 
     def test_canvas_preserves_original_cols(self, tmp_path):
         in_csv = tmp_path / "canvas.csv"

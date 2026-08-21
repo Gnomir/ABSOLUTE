@@ -11,8 +11,13 @@ Run via:
 
 Output columns added (prefixed AQOE_):
     AQOE_Absorption, AQOE_Distribution, AQOE_Metabolism, AQOE_Excretion,
-    AQOE_Toxicity, AQOE_Bioavailability, AQOE_hERG_Risk, AQOE_LogP,
-    AQOE_MW, AQOE_BBB, AQOE_Solubility
+    AQOE_Toxicity, AQOE_Bioavailability, AQOE_hERG_Risk, AQOE_BBB
+
+(2026-08-21: AQOE_LogP/AQOE_MW/AQOE_Solubility removed -- /pharma/
+admet-smiles never returns logP, MW, or solubility at all, so those 3
+columns could only ever have been written empty. Use Canvas's own
+built-in LogP/MW properties, or a separate /pharma/physicochemistry-
+smiles call, for those.)
 """
 from __future__ import annotations
 
@@ -41,18 +46,27 @@ def _find_smiles_col(fieldnames: List[str]) -> Optional[str]:
     return None
 
 
+# 2026-08-21 fix: 10 of these 11 source field names never existed on the
+# real /pharma/admet-smiles response (api/routes/pharma.py) -- every one
+# except "herg_risk" silently resolved to "" on every real call.
+# "absorption"/"distribution"/"metabolism"/"excretion"/"toxicity"/
+# "bioavailability" were never real ADMET response keys at all (mapped
+# below to the closest real field for each ADME category); "logP"/"mw"/
+# "solubility" are pure physicochemical descriptors that /pharma/
+# admet-smiles never returns at all (would need a separate
+# /pharma/physicochemistry-smiles call) -- those 3 columns are dropped
+# rather than left permanently empty. "bbb_penetration" -> real field
+# is "bbb_class" (categorical CNS+/CNS-, not the boolean the old name
+# implied).
 _ADMET_MAP = {
-    "AQOE_Absorption":     "absorption",
-    "AQOE_Distribution":   "distribution",
-    "AQOE_Metabolism":     "metabolism",
-    "AQOE_Excretion":      "excretion",
-    "AQOE_Toxicity":       "toxicity",
-    "AQOE_Bioavailability":"bioavailability",
+    "AQOE_Absorption":     "caco2_class",
+    "AQOE_Distribution":   "vd_l_kg",
+    "AQOE_Metabolism":     "metabolic_stability",
+    "AQOE_Excretion":      "excretion_route",
+    "AQOE_Toxicity":       "hepatotoxicity_risk",
+    "AQOE_Bioavailability":"estimated_bioavailability_pct",
     "AQOE_hERG_Risk":      "herg_risk",
-    "AQOE_LogP":           "logP",
-    "AQOE_MW":             "mw",
-    "AQOE_BBB":            "bbb_penetration",
-    "AQOE_Solubility":     "solubility",
+    "AQOE_BBB":            "bbb_class",
 }
 
 
