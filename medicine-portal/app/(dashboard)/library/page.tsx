@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Award, CheckCircle2, Clock, Columns3, Download, FlaskConical, Loader2, Search, Sparkles, Trash2, X,
+  Award, CheckCircle2, Clock, Columns3, Download, FlaskConical, ImageDown, Loader2, Search, Sparkles, Trash2, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -380,6 +380,37 @@ export default function LibraryPage() {
       setUploadMsg(`Помилка: ${extractApiError(err, 'не вдалось експортувати бібліотеку')}`);
     } finally {
       setExportingLibraryId(null);
+    }
+  }
+
+  // GET /pharma/library/{compound_id}/structure -- real, tested, PNG/SVG up
+  // to 1000x1000, owner-only. Existed alongside the generic SMILES-only
+  // /structure/preview (which MoleculeStructure.tsx already uses for the
+  // small inline thumbnails), but nothing ever called the per-compound
+  // endpoint -- there was no way to get a publication-quality vector image
+  // of a specific stored compound, only the ~200px thumbnail.
+  const [downloadingStructureId, setDownloadingStructureId] = useState<number | null>(null);
+
+  async function handleDownloadStructure(c: LibraryCompound) {
+    if (!c.smiles) return;
+    setDownloadingStructureId(c.id);
+    try {
+      const r = await apiClient.get(`/pharma/library/${c.id}/structure`, {
+        params: { format: 'svg', width: 800, height: 800 },
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(r.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${c.name.replace(/[^a-zA-Z0-9_-]/g, '_')}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setUploadMsg(`Помилка: ${extractApiError(err, 'не вдалось завантажити структуру')}`);
+    } finally {
+      setDownloadingStructureId(null);
     }
   }
 
@@ -775,6 +806,14 @@ export default function LibraryPage() {
                       {c.lipinski_pass === null && <span style={{ color: 'var(--text-dim)' }}>—</span>}
                     </td>
                     <td style={{ padding: '0.4rem 0.6rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button
+                        onClick={() => handleDownloadStructure(c)}
+                        title="Завантажити структуру (SVG, публікаційна якість)"
+                        disabled={!c.smiles || downloadingStructureId === c.id}
+                        style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', padding: '0.25rem 0.4rem', cursor: c.smiles ? 'pointer' : 'not-allowed', marginRight: '0.3rem', opacity: !c.smiles ? 0.4 : 1 }}
+                      >
+                        {downloadingStructureId === c.id ? <Loader2 size={11} /> : <ImageDown size={11} />}
+                      </button>
                       <button
                         onClick={() => handleFindSimilar(c)}
                         title="Знайти схожі"
