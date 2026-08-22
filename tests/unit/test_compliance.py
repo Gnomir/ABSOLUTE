@@ -583,3 +583,73 @@ class TestComplianceEndpoints:
                 "domain": domain.value,
             })
             assert r.status_code == 200, f"Domain {domain.value} failed: {r.text}"
+
+
+class TestPipelineDriftScanEndpoint:
+    """POST /compliance/pipeline-drift/scan -- client-facing generalization
+    of core/integration_contract_sentinel.py's field-drift probe (2026-08-22
+    roadmap item, K-55/K-56/K-59/K-65's bug class)."""
+
+    def test_clean_source_reports_clean(self, client):
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": 'score = hit.get("candidate_score", 0.0)\n',
+            "filename": "my_pipeline.py",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "clean"
+        assert body["unknown_fields"] == []
+        assert "candidate_score" in body["matched_fields"]
+        assert "not a certification" in body["disclaimer"]
+
+    def test_drifted_source_reports_issues(self, client):
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": 'score = hit.get("score", 0.0)\n',
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "issues_found"
+        assert body["unknown_fields"][0]["field_name"] == "score"
+        assert "candidate_score" not in [f for f in body["field_lookups_found"]]
+
+    def test_custom_variable_names_respected(self, client):
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": 'x = compound.get("score", 0.0)\n',
+            "hit_variable_names": ["compound"],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "issues_found"
+        assert body["unknown_fields"][0]["field_name"] == "score"
+
+    def test_default_variable_names_miss_custom_name(self, client):
+        """Deliberately narrow by design -- must not silently catch a
+        variable name it wasn't told about."""
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": 'x = compound.get("score", 0.0)\n',
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "clean"
+        assert body["field_lookups_found"] == []
+
+    def test_invalid_variable_name_rejected(self, client):
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": "x = 1",
+            "hit_variable_names": ["hit)(evil"],
+        })
+        assert r.status_code == 422
+
+    def test_empty_source_rejected(self, client):
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": "",
+        })
+        assert r.status_code == 422
+
+    def test_response_names_real_canonical_schema(self, client):
+        r = client.post("/api/v1/compliance/pipeline-drift/scan", json={
+            "source_code": 'x = hit.get("candidate_score")\n',
+        })
+        body = r.json()
+        assert body["canonical_schema"] == "ScreenHit (api/routes/pharma.py)"
+        assert body["canonical_field_count"] > 0

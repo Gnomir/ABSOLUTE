@@ -14,6 +14,7 @@ Endpoints:
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 from typing import Any, Dict, List, Optional
 
@@ -33,6 +34,7 @@ from api.utils.eu_ai_act import (
 from api.routes._engine_shared import (
     _amplitude, _dominant, _check_domain_license_or_credit,
 )
+from core.pipeline_drift_scanner import InvalidVariableName, scan_pipeline_source
 from utils.bounded_collections import BoundedDict
 
 router = APIRouter()
@@ -90,6 +92,55 @@ class CertifyRequest(BaseModel):
                             "platform cannot determine (GDPR applicability, "
                             "signature) are explicitly marked "
                             "requires_manufacturer_input, not fabricated.")
+
+
+class PipelineDriftScanRequest(BaseModel):
+    source_code: str = Field(
+        ..., min_length=1, max_length=500_000,
+        description="Your pipeline's source code, as plain text. Never "
+                     "executed, imported, or evaluated -- scanned as text "
+                     "only.")
+    filename: str = Field(
+        "client_pipeline", max_length=255,
+        description="Filename shown in the report; purely descriptive.")
+    hit_variable_names: List[str] = Field(
+        default_factory=lambda: ["hit", "item", "h"],
+        min_length=1, max_length=10,
+        description="Variable name(s) in your code that hold a raw AQOE "
+                     "screening-hit object, e.g. `hit.get('field_name')`. "
+                     "Deliberately narrow: only these exact variable names "
+                     "are scanned, to avoid false positives on unrelated "
+                     "dicts (config, HTTP headers, CSV rows) elsewhere in "
+                     "your pipeline. If your code names the response "
+                     "object something else, list it here or the scan "
+                     "will miss it.")
+
+    @field_validator("hit_variable_names")
+    @classmethod
+    def validate_variable_names(cls, v: List[str]) -> List[str]:
+        for name in v:
+            if not re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", name):
+                raise ValueError(
+                    f"'{name}' is not a valid identifier -- variable names "
+                    f"must match [a-zA-Z_][a-zA-Z0-9_]*")
+        return v
+
+
+class PipelineDriftFindingResponse(BaseModel):
+    field_name: str
+    detail: str
+
+
+class PipelineDriftScanResponse(BaseModel):
+    filename: str
+    status: str  # "clean" | "issues_found"
+    field_lookups_found: List[str]
+    unknown_fields: List[PipelineDriftFindingResponse]
+    matched_fields: List[str]
+    canonical_schema: str
+    canonical_field_count: int
+    scanned_variable_names: List[str]
+    disclaimer: str
 
 
 class AssessResponse(BaseModel):
@@ -403,3 +454,69 @@ async def list_domains() -> Dict[str, Any]:
             "unacceptable": "Prohibited under EU AI Act Article 5",
         },
     }
+
+
+@router.post(
+    "/compliance/pipeline-drift/scan",
+    response_model=PipelineDriftScanResponse,
+    tags=["compliance"],
+)
+async def pipeline_drift_scan(req: PipelineDriftScanRequest, request: Request):
+    """
+    Scan YOUR pipeline's source code for a real, previously-seen bug
+    class: reading a field from an AQOE screening-hit response that
+    doesn't actually exist (silently returns None/empty forever, instead
+    of raising an error you'd notice).
+
+    This is the same static-text check that found and fixed 6 real bugs
+    in our own internal pipeline integrations this session (Schrödinger,
+    Nextflow, Galaxy, LabVIEW client wrappers, ...) -- generalized here
+    to scan your own code instead of only ours.
+
+    **What this is:** a fast, assistive, draft-quality integrity check
+    against ScreenHit's real field names (api/routes/pharma.py) --
+    exactly the field set your `/pharma/screen-smiles` calls actually
+    return.
+
+    **What this is NOT:** a security review, a full code audit, or a
+    substitute for your own QA before a regulatory submission. It is
+    deliberately narrow (see `hit_variable_names`) to avoid false
+    positives, which means it can also produce false negatives if your
+    code doesn't match the described shape. Your own engineering
+    judgment remains the final check.
+
+    Your source code is scanned as plain text only -- never executed,
+    imported, or evaluated.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/pipeline-drift/scan"
+    )
+
+    try:
+        result = scan_pipeline_source(req.source_code, req.hit_variable_names)
+    except InvalidVariableName as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return PipelineDriftScanResponse(
+        filename=req.filename,
+        status="issues_found" if result.unknown_fields else "clean",
+        field_lookups_found=result.field_lookups_found,
+        unknown_fields=[
+            PipelineDriftFindingResponse(field_name=f.field_name, detail=f.detail)
+            for f in result.unknown_fields
+        ],
+        matched_fields=result.matched_fields,
+        canonical_schema="ScreenHit (api/routes/pharma.py)",
+        canonical_field_count=result.canonical_field_count,
+        scanned_variable_names=req.hit_variable_names,
+        disclaimer=(
+            "Draft, assistive scan only -- not a certification, not a "
+            "security review, and not a substitute for your own QA or an "
+            "official regulatory audit. Deliberately narrow by design "
+            "(see hit_variable_names): only the field-name pattern this "
+            "platform has already seen cause real bugs is checked. A "
+            "clean result means no drift of THIS specific kind was found "
+            "in the variable names you specified -- it does not mean "
+            "your pipeline is bug-free."
+        ),
+    )
