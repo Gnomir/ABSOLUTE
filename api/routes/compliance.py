@@ -36,6 +36,9 @@ from api.utils.eu_ai_act import (
 from api.routes._engine_shared import (
     _amplitude, _dominant, _check_domain_license_or_credit,
 )
+from core.audit_trail_pre_check import (
+    NoRecordsSubmitted, TooManyRecords, check_audit_trail_markers,
+)
 from core.data_bias_pre_check import TooManyCompounds, check_data_bias
 from core.pipeline_drift_scanner import InvalidVariableName, scan_pipeline_source
 from core.prediction_uncertainty import SUPPORTED_MODELS, UnknownModel, quantify
@@ -353,6 +356,33 @@ class UncertaintyQuantificationResponse(BaseModel):
     error: Optional[str] = None
     article_reference: str
     methodology_note: str
+
+
+class AuditTrailMarkerResponse(BaseModel):
+    found: bool
+    matched_keys: List[str]
+    note: str
+
+
+class AuditTrailCheckRequest(BaseModel):
+    sample_records: List[Dict[str, Any]] = Field(
+        ..., min_length=1, max_length=1000,
+        description=(
+            "Representative SAMPLE of your log-record format -- e.g. "
+            "1-20 example entries showing the fields you plan to use. "
+            "Never submit real production audit-trail data."
+        ),
+    )
+
+
+class AuditTrailCheckResponse(BaseModel):
+    n_records_analyzed: int
+    markers: Dict[str, AuditTrailMarkerResponse]
+    schema_consistent: bool
+    inconsistent_record_indices: List[int]
+    all_keys_observed: List[str]
+    regulation_reference: str
+    legal_note: str
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -861,6 +891,64 @@ async def uncertainty_quantification_check(
             "provider's own responsibility."
         ),
         **result,
+    )
+
+
+@router.post(
+    "/compliance/audit-trail/check",
+    response_model=AuditTrailCheckResponse,
+    tags=["compliance"],
+)
+async def audit_trail_check(req: AuditTrailCheckRequest, request: Request):
+    """
+    ALCOA+ audit trail structural pre-check against 21 CFR Part 11
+    Section 11.10(e) (Controls for closed systems -- audit trails) --
+    see docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap
+    6.6.
+
+    Client submits a SAMPLE of their own log-record format (never real
+    production audit-trail data). This checks 4 structural markers via
+    key-pattern matching only -- never semantic analysis, never
+    execution: who acted (attributable), when (timestamp), what
+    happened (action), and structural hints of non-destructive change
+    tracking (append-only signal).
+
+    This does NOT and CANNOT verify 11.10(e)'s "secure" and
+    "independently record" requirements (properties of the real
+    system, not of a sample), nor 11.10's other subsections
+    (validation, access limiting, authority checks, etc.) -- those
+    require procedural/system-level review, not log-format inspection.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/audit-trail/check"
+    )
+    try:
+        result = check_audit_trail_markers(req.sample_records)
+    except (NoRecordsSubmitted, TooManyRecords) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return AuditTrailCheckResponse(
+        n_records_analyzed=result.n_records_analyzed,
+        markers={
+            name: AuditTrailMarkerResponse(
+                found=m.found, matched_keys=m.matched_keys, note=m.note
+            )
+            for name, m in result.markers.items()
+        },
+        schema_consistent=result.schema_consistent,
+        inconsistent_record_indices=result.inconsistent_record_indices,
+        all_keys_observed=result.all_keys_observed,
+        regulation_reference="21 CFR Part 11, Section 11.10(e) (Controls for closed systems)",
+        legal_note=(
+            "This is a STRUCTURAL SAMPLE check only, based on the field "
+            "names present in the records you submitted -- never your "
+            "real production audit trail. A marker being 'found' means "
+            "a plausibly-named field exists, NOT that it is populated "
+            "correctly, immutable, or secure in your real system. It "
+            "does NOT and CANNOT certify 21 CFR Part 11 compliance -- "
+            "that determination remains the provider's own "
+            "responsibility."
+        ),
     )
 
 

@@ -1059,3 +1059,55 @@ class TestUncertaintyQuantificationCheckEndpoint:
         assert body["model_available"] is True
         assert body["point_estimate"] is None
         assert body["error"]
+
+
+class TestAuditTrailCheckEndpoint:
+    """POST /compliance/audit-trail/check -- Etap 6.6."""
+
+    def test_well_formed_record_finds_all_markers(self, client):
+        r = client.post("/api/v1/compliance/audit-trail/check", json={
+            "sample_records": [
+                {
+                    "user_id": "u-1",
+                    "timestamp": "2026-08-22T10:00:00Z",
+                    "action": "modify",
+                    "old_value": "draft",
+                    "new_value": "final",
+                },
+            ],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["markers"]["attributable"]["found"] is True
+        assert body["markers"]["contemporaneous_timestamp"]["found"] is True
+        assert body["markers"]["action_recorded"]["found"] is True
+        assert body["markers"]["append_only_signal"]["found"] is True
+        assert "11.10(e)" in body["regulation_reference"]
+        assert "CANNOT" in body["legal_note"]
+
+    def test_bare_record_reports_missing_markers(self, client):
+        r = client.post("/api/v1/compliance/audit-trail/check", json={
+            "sample_records": [{"msg": "something happened"}],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["markers"]["attributable"]["found"] is False
+        assert body["markers"]["append_only_signal"]["found"] is False
+
+    def test_inconsistent_schema_flagged(self, client):
+        r = client.post("/api/v1/compliance/audit-trail/check", json={
+            "sample_records": [
+                {"user_id": "u1", "timestamp": "t1", "action": "create"},
+                {"user_id": "u2", "timestamp": "t2"},
+            ],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["schema_consistent"] is False
+        assert body["inconsistent_record_indices"] == [1]
+
+    def test_empty_sample_records_rejected(self, client):
+        r = client.post("/api/v1/compliance/audit-trail/check", json={
+            "sample_records": [],
+        })
+        assert r.status_code == 422
