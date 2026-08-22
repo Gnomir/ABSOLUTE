@@ -68,6 +68,12 @@ echo -e "Repository: $REPO_ROOT"
 echo -e "Date: $(date '+%Y-%m-%d %H:%M:%S')"
 echo ""
 
+# ── Suite 0: OpenAPI spec drift gate (aqoe-openapi/openapi.yaml vs live schema) ──
+SUITE0_CMD="PYTHONPATH=\"$REPO_ROOT\" TEST_MODE=true PYTHONIOENCODING=utf-8 python \
+  scripts/generate_openapi_spec.py --check"
+
+run_suite "0" "OpenAPI spec drift gate" "$SUITE0_CMD" "1 check"
+
 # ── Suite 1: A.B.S.O.L.U.T.E. core (main venv) ───────────────────────────────
 SUITE1_CMD="TEST_MODE=true PYTHONIOENCODING=utf-8 python -m pytest \
   tests/unit/test_wasm_bridge.py \

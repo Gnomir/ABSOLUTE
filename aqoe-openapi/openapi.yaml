@@ -266,6 +266,1489 @@ components:
         - total
 
 # ── Paths ──────────────────────────────────────────────────────────────────
+
+  # ── Auto-merged component schemas (scripts/generate_openapi_spec.py) ──
+    ADMETRequest:
+      properties:
+        compounds:
+          items:
+            $ref: '#/components/schemas/Compound'
+          type: array
+          maxItems: 100000
+          minItems: 1
+          title: Compounds
+        certify:
+          type: boolean
+          title: Certify
+          description: Issue an EU AI Act Article 9 compliance certificate (holomisha Ψ SHA-256 immutable
+            proof) for this batch's top-scoring compound — proves the ADMET verdict is deterministic and reproducible,
+            not just a prediction.
+          default: false
+        beyond_ro5_mode:
+          type: boolean
+          title: Beyond Ro5 Mode
+          description: 'Use beyond-Rule-of-5 bounds (Doak et al. 2016: MW<=1000) instead of classic Lipinski
+            Ro5 (MW<=500) for the MW-related improvement_suggestions text — avoids telling a real PROTAC/macrocycle/molecular-glue
+            compound to ''fragment the molecule'' when exceeding Ro5 is that modality''s normal, intended
+            chemical space, not a defect. Same ScreenRequest field/rationale as /pharma/screen.'
+          default: false
+      type: object
+      required:
+      - compounds
+      title: ADMETRequest
+    ADMETResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        quantum_engine:
+          type: string
+          title: Quantum Engine
+        compounds_analyzed:
+          type: integer
+          title: Compounds Analyzed
+        qubits_used:
+          type: integer
+          title: Qubits Used
+        results:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Results
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+        methodology_notes:
+          items:
+            type: string
+          type: array
+          title: Methodology Notes
+        eu_ai_act_cert:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Eu Ai Act Cert
+        regulatory:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Regulatory
+        reproducibility_receipt:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Reproducibility Receipt
+      type: object
+      required:
+      - status
+      - quantum_engine
+      - compounds_analyzed
+      - qubits_used
+      - results
+      - computation_time_ms
+      title: ADMETResponse
+    BudgetSelectRequest:
+      properties:
+        hits:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Hits
+          description: Hit list from POST /pharma/screen
+        k_select:
+          type: integer
+          minimum: 0.0
+          title: K Select
+          description: 'Synthesis/testing budget: exactly this many hits will be selected'
+        diversity_weight:
+          type: number
+          maximum: 100.0
+          minimum: 0.0
+          title: Diversity Weight
+          description: Weight on the pairwise-similarity penalty. 0 = pure top-K-by-desirability (may return
+            near-duplicates); higher values push toward a more structurally diverse selection at some desirability
+            cost.
+          default: 1.0
+        certify:
+          type: boolean
+          title: Certify
+          description: 'Opt-in (2026-08-19): run an additional formal verification pass (POT axiomatic framework,
+            core/pot_framework.py::build_cardinality_selection_pos) that proves the returned selection has
+            no improving 2-swap in its full neighborhood (not just empirically observed) -- and exhaustively
+            completes the search if the solver''s own sampled polish missed an improvement. Extra O(k_select
+            * (n-k_select)) cost; off by default.'
+          default: false
+      type: object
+      required:
+      - hits
+      - k_select
+      title: BudgetSelectRequest
+    BudgetSelectResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        k_select:
+          type: integer
+          title: K Select
+        compounds_considered:
+          type: integer
+          title: Compounds Considered
+        selected_ids:
+          items:
+            type: string
+          type: array
+          title: Selected Ids
+        energy:
+          type: number
+          title: Energy
+        is_feasible:
+          type: boolean
+          title: Is Feasible
+        mean_pairwise_similarity:
+          type: number
+          title: Mean Pairwise Similarity
+        elapsed_ms:
+          type: number
+          title: Elapsed Ms
+        n_scored_for_diversity:
+          type: integer
+          title: N Scored For Diversity
+        certificate:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Certificate
+      type: object
+      required:
+      - status
+      - k_select
+      - compounds_considered
+      - selected_ids
+      - energy
+      - is_feasible
+      - mean_pairwise_similarity
+      - elapsed_ms
+      - n_scored_for_diversity
+      title: BudgetSelectResponse
+    CertificateAttestationResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        certificate_id:
+          type: string
+          title: Certificate Id
+        attestation:
+          additionalProperties: true
+          type: object
+          title: Attestation
+        compliance_summary:
+          additionalProperties: true
+          type: object
+          title: Compliance Summary
+      type: object
+      required:
+      - status
+      - certificate_id
+      - attestation
+      - compliance_summary
+      title: CertificateAttestationResponse
+    CertificateExportResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        certificate:
+          additionalProperties: true
+          type: object
+          title: Certificate
+        signature:
+          type: string
+          title: Signature
+        export_format:
+          type: string
+          title: Export Format
+        exported_at:
+          type: string
+          title: Exported At
+      type: object
+      required:
+      - status
+      - certificate
+      - signature
+      - export_format
+      - exported_at
+      title: CertificateExportResponse
+    CertificateListResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        certificates:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Certificates
+        total:
+          type: integer
+          title: Total
+        limit:
+          type: integer
+          title: Limit
+        offset:
+          type: integer
+          title: Offset
+      type: object
+      required:
+      - status
+      - certificates
+      - total
+      - limit
+      - offset
+      title: CertificateListResponse
+    CertificateResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        certificate:
+          additionalProperties: true
+          type: object
+          title: Certificate
+      type: object
+      required:
+      - status
+      - certificate
+      title: CertificateResponse
+    CertificateValidationResponse:
+      properties:
+        valid:
+          type: boolean
+          title: Valid
+        certificate_id:
+          type: string
+          title: Certificate Id
+        verdict:
+          type: string
+          title: Verdict
+        certainty:
+          type: number
+          title: Certainty
+        compliance_standards:
+          items:
+            type: string
+          type: array
+          title: Compliance Standards
+        stored_hash:
+          type: string
+          title: Stored Hash
+        recomputed_hash:
+          type: string
+          title: Recomputed Hash
+        signature_valid:
+          type: boolean
+          title: Signature Valid
+        timestamp:
+          type: string
+          title: Timestamp
+      type: object
+      required:
+      - valid
+      - certificate_id
+      - verdict
+      - certainty
+      - compliance_standards
+      - stored_hash
+      - recomputed_hash
+      - signature_valid
+      - timestamp
+      title: CertificateValidationResponse
+    CertifiedHyperoptRequest:
+      properties:
+        search_space_size:
+          type: integer
+          maximum: 1.0e+30
+          minimum: 4.0
+          title: Search Space Size
+          description: Total number of hyperparameter combinations
+        model_type:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Model Type
+        task:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Task
+        n_gpus_classical_ref:
+          type: integer
+          maximum: 100000.0
+          minimum: 1.0
+          title: N Gpus Classical Ref
+          default: 8
+        gpu_hours_classical_ref:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Gpu Hours Classical Ref
+          default: 72.0
+        eu_ai_act_compliance:
+          type: boolean
+          title: Eu Ai Act Compliance
+          default: true
+      type: object
+      required:
+      - search_space_size
+      - model_type
+      - task
+      title: CertifiedHyperoptRequest
+    CertifiedHyperoptResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        search:
+          additionalProperties: true
+          type: object
+          title: Search
+        verification:
+          additionalProperties: true
+          type: object
+          title: Verification
+        certificate:
+          additionalProperties: true
+          type: object
+          title: Certificate
+        pipeline_time_ms:
+          type: number
+          title: Pipeline Time Ms
+      type: object
+      required:
+      - status
+      - search
+      - verification
+      - certificate
+      - pipeline_time_ms
+      title: CertifiedHyperoptResponse
+    CertifiedNASRequest:
+      properties:
+        task_type:
+          type: string
+          enum:
+          - nlp
+          - vision
+          - multimodal
+          - rl
+          - tabular
+          title: Task Type
+          default: nlp
+        param_budget:
+          type: integer
+          maximum: 1000000000000000.0
+          minimum: 1000.0
+          title: Param Budget
+        latency_ms:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Latency Ms
+        memory_gb:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Memory Gb
+        target:
+          type: string
+          enum:
+          - accuracy
+          - efficiency
+          - balanced
+          title: Target
+          default: balanced
+        eu_ai_act_compliance:
+          type: boolean
+          title: Eu Ai Act Compliance
+          default: true
+        n_gpus_classical_ref:
+          anyOf:
+          - type: integer
+            maximum: 100000.0
+            minimum: 1.0
+          - type: 'null'
+          title: N Gpus Classical Ref
+      type: object
+      required:
+      - param_budget
+      title: CertifiedNASRequest
+    Compound:
+      properties:
+        id:
+          type: string
+          title: Id
+        smiles:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Smiles
+        molecular_weight:
+          type: number
+          minimum: 0.0
+          title: Molecular Weight
+          description: Daltons
+        logp:
+          type: number
+          title: Logp
+          description: Lipophilicity (log P)
+          default: 0.0
+        hbd:
+          type: integer
+          minimum: 0.0
+          title: Hbd
+          description: H-bond donors
+          default: 0
+        hba:
+          type: integer
+          minimum: 0.0
+          title: Hba
+          description: H-bond acceptors
+          default: 0
+        rotatable_bonds:
+          type: integer
+          minimum: 0.0
+          title: Rotatable Bonds
+          default: 0
+      type: object
+      required:
+      - id
+      - molecular_weight
+      title: Compound
+    ExportRequest:
+      properties:
+        hits:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Hits
+          description: Hit list from POST /pharma/screen
+        format:
+          type: string
+          pattern: ^(csv|tsv)$
+          title: Format
+          description: 'Output format: csv or tsv'
+          default: csv
+        filename:
+          type: string
+          maxLength: 100
+          title: Filename
+          description: Download filename (no extension)
+          default: aqoe_screening_hits
+      type: object
+      required:
+      - hits
+      title: ExportRequest
+    FoldRequest:
+      properties:
+        sequence:
+          type: string
+          maxLength: 5000
+          minLength: 1
+          title: Sequence
+          description: Single-letter amino acid sequence
+        ph:
+          type: number
+          maximum: 14.0
+          minimum: 0.0
+          title: Ph
+          description: Solution pH
+          default: 7.4
+        temperature_k:
+          type: number
+          maximum: 400.0
+          minimum: 200.0
+          title: Temperature K
+          description: Temperature in Kelvin
+          default: 310.15
+        include_dynamics:
+          type: boolean
+          title: Include Dynamics
+          description: Include MD trajectory
+          default: false
+      type: object
+      required:
+      - sequence
+      title: FoldRequest
+    FoldResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        quantum_engine:
+          type: string
+          title: Quantum Engine
+        sequence_length:
+          type: integer
+          title: Sequence Length
+        qubits_used:
+          type: integer
+          title: Qubits Used
+        conformational_states_per_residue:
+          type: integer
+          title: Conformational States Per Residue
+        backbone_resolution_deg:
+          type: number
+          title: Backbone Resolution Deg
+        minimum_energy_kcal_mol:
+          type: number
+          title: Minimum Energy Kcal Mol
+        structure:
+          additionalProperties: true
+          type: object
+          title: Structure
+        ramachandran_score:
+          type: number
+          title: Ramachandran Score
+        solvent_accessibility:
+          type: number
+          title: Solvent Accessibility
+        thermal_stability_tm_k:
+          type: number
+          title: Thermal Stability Tm K
+        ph_stability:
+          additionalProperties: true
+          type: object
+          title: Ph Stability
+        ph_stability_sequence_sensitive:
+          type: boolean
+          title: Ph Stability Sequence Sensitive
+          default: true
+        ph_stability_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ph Stability Note
+        trajectory_frames:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Trajectory Frames
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+        confidence:
+          type: number
+          title: Confidence
+        confidence_sequence_sensitive:
+          type: boolean
+          title: Confidence Sequence Sensitive
+          default: true
+        confidence_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Confidence Note
+        entanglement_analysis:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Entanglement Analysis
+        regulatory:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Regulatory
+      type: object
+      required:
+      - status
+      - quantum_engine
+      - sequence_length
+      - qubits_used
+      - conformational_states_per_residue
+      - backbone_resolution_deg
+      - minimum_energy_kcal_mol
+      - structure
+      - ramachandran_score
+      - solvent_accessibility
+      - thermal_stability_tm_k
+      - ph_stability
+      - trajectory_frames
+      - computation_time_ms
+      - confidence
+      title: FoldResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    PhysChemCompound:
+      properties:
+        id:
+          type: string
+          title: Id
+        molecular_weight:
+          type: number
+          maximum: 5000.0
+          minimum: 1.0
+          title: Molecular Weight
+          description: Da
+        logp:
+          type: number
+          maximum: 15.0
+          minimum: -5.0
+          title: Logp
+        hbd:
+          type: integer
+          maximum: 20.0
+          minimum: 0.0
+          title: Hbd
+          description: H-bond donors
+          default: 0
+        hba:
+          type: integer
+          maximum: 30.0
+          minimum: 0.0
+          title: Hba
+          description: H-bond acceptors
+          default: 0
+        rotatable_bonds:
+          type: integer
+          maximum: 50.0
+          minimum: 0.0
+          title: Rotatable Bonds
+          default: 0
+      type: object
+      required:
+      - id
+      - molecular_weight
+      - logp
+      title: PhysChemCompound
+    PhysChemRequest:
+      properties:
+        compounds:
+          items:
+            $ref: '#/components/schemas/PhysChemCompound'
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Compounds
+        ph_target:
+          type: number
+          maximum: 14.0
+          minimum: 0.0
+          title: Ph Target
+          description: Target pH for ionization (default 7.4 physiological)
+          default: 7.4
+      type: object
+      required:
+      - compounds
+      title: PhysChemRequest
+    PhysChemResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        quantum_engine:
+          type: string
+          title: Quantum Engine
+        compounds_analyzed:
+          type: integer
+          title: Compounds Analyzed
+        qubits_used:
+          type: integer
+          title: Qubits Used
+        ph_target:
+          type: number
+          title: Ph Target
+        results:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Results
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+      type: object
+      required:
+      - status
+      - quantum_engine
+      - compounds_analyzed
+      - qubits_used
+      - ph_target
+      - results
+      - computation_time_ms
+      title: PhysChemResponse
+    PhysChemSmilesRequest:
+      properties:
+        compounds:
+          items:
+            type: string
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Compounds
+          description: List of SMILES strings to profile
+        ph_target:
+          type: number
+          maximum: 14.0
+          minimum: 0.0
+          title: Ph Target
+          description: Target pH for ionization (default 7.4 physiological)
+          default: 7.4
+      type: object
+      required:
+      - compounds
+      title: PhysChemSmilesRequest
+    ReferenceCompound:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: Reference inhibitor name (e.g. Imatinib, Remdesivir)
+        ic50_nm:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Ic50 Nm
+          description: Known IC50 in nM
+        binding_energy_kcal:
+          type: number
+          exclusiveMaximum: 0.0
+          title: Binding Energy Kcal
+          description: Known ΔG (kcal/mol)
+      type: object
+      required:
+      - name
+      - ic50_nm
+      - binding_energy_kcal
+      title: ReferenceCompound
+    ScreenHit:
+      properties:
+        id:
+          type: string
+          title: Id
+        smiles:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Smiles
+        binding_energy_kcal_mol:
+          type: number
+          title: Binding Energy Kcal Mol
+        ic50_nm:
+          type: number
+          title: Ic50 Nm
+        pic50:
+          type: number
+          title: Pic50
+        drug_potency_class:
+          type: string
+          title: Drug Potency Class
+        qed_score:
+          type: number
+          title: Qed Score
+        sa_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Sa Score
+        lipinski_compliant:
+          type: boolean
+          title: Lipinski Compliant
+        drug_size_class:
+          type: string
+          title: Drug Size Class
+        oral_bioavailability_class:
+          type: string
+          title: Oral Bioavailability Class
+        selectivity_index:
+          type: number
+          title: Selectivity Index
+        herg_risk:
+          type: string
+          title: Herg Risk
+        cyp3a4_risk:
+          type: string
+          title: Cyp3A4 Risk
+        tpsa_estimate_A2:
+          type: number
+          title: Tpsa Estimate A2
+        pains_alert:
+          additionalProperties: true
+          type: object
+          title: Pains Alert
+        candidate_score:
+          type: number
+          title: Candidate Score
+        target_similarity:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Target Similarity
+        hamiltonian_breakdown:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Hamiltonian Breakdown
+        reference_comparison:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Reference Comparison
+        is_anomalous:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Anomalous
+        anomaly_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Anomaly Score
+        anomaly_contributing_features:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Anomaly Contributing Features
+        is_pareto_optimal:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Pareto Optimal
+      type: object
+      required:
+      - id
+      - binding_energy_kcal_mol
+      - ic50_nm
+      - pic50
+      - drug_potency_class
+      - qed_score
+      - lipinski_compliant
+      - drug_size_class
+      - oral_bioavailability_class
+      - selectivity_index
+      - herg_risk
+      - cyp3a4_risk
+      - tpsa_estimate_A2
+      - pains_alert
+      - candidate_score
+      title: ScreenHit
+    ScreenRequest:
+      properties:
+        compounds:
+          items:
+            $ref: '#/components/schemas/Compound'
+          type: array
+          maxItems: 1000000
+          minItems: 0
+          title: Compounds
+        target_protein:
+          type: string
+          title: Target Protein
+          description: Target protein name or PDB ID
+          default: unknown
+        beyond_ro5_mode:
+          type: boolean
+          title: Beyond Ro5 Mode
+          description: 'Use beyond-Rule-of-5 property bounds (Doak, Over, Giordanetto & Kihlberg, J.Med.Chem.
+            2016: MW<=1000, logP -2..10, HBD<=6, HBA<=15) instead of classic Lipinski Ro5 for the drug-likeness
+            penalty and improvement_suggestions. Real macrocycles, PROTACs, and molecular glues are DESIGNED
+            to violate Ro5 — screening them against Ro5 systematically penalizes and mis-advises a real, fast-growing
+            drug modality (2026 literature: standard ADMET models trained on conventional small molecules
+            routinely fail on these).'
+          default: false
+        binding_threshold_kcal:
+          type: number
+          title: Binding Threshold Kcal
+          description: Min binding energy (kcal/mol)
+          default: -7.0
+        include_pains:
+          type: boolean
+          title: Include Pains
+          description: Append PAINS alert to each hit
+          default: true
+        reference_compound:
+          anyOf:
+          - $ref: '#/components/schemas/ReferenceCompound'
+          - type: 'null'
+          description: Reference inhibitor for relative potency comparison
+        detect_anomalies:
+          type: boolean
+          title: Detect Anomalies
+          description: Flag hits whose MW/logP/HBD/HBA/RotBonds are statistical outliers relative to the rest
+            of THIS batch (Isolation Forest, core/compound_anomaly_sentinel.py). Adds anomaly_score/is_anomalous
+            to each hit. Needs ≥10 hits to produce a meaningful verdict.
+          default: false
+        pareto_select:
+          type: boolean
+          title: Pareto Select
+          description: Flag hits that are Pareto-optimal across (binding_energy_kcal_mol, qed_score, hERG/CYP3A4
+            risk) — no other hit in this batch beats them on all three at once (core/pareto_hit_selector.py).
+            Standard medicinal chemistry multi-parameter optimization (MPO), not a weighted-sum score.
+          default: false
+        rank_by:
+          type: string
+          enum:
+          - affinity
+          - composite
+          title: Rank By
+          description: Hit ranking key. 'affinity' (default, unchanged behavior) sorts by binding_energy_kcal_mol
+            alone. 'composite' sorts by candidate_score — H_candidate, a bounded [0,1] weighted combination
+            of affinity, QED, selectivity_index, and hERG/CYP3A4 risk (_candidate_score() above) — for callers
+            who want ranking to account for drug-likeness and toxicity, not affinity alone. candidate_score
+            is always present on every hit regardless of this setting; only the sort order changes.
+          default: affinity
+        binding_model:
+          type: string
+          enum:
+          - legacy
+          - hamiltonian_v1
+          title: Binding Model
+          description: 'Binding-energy formula. ''legacy'' (default, unchanged behavior) uses the original
+            multiplicative flexibility_penalty (min(rotb*0.05, 0.3)) with no environmental correction. ''hamiltonian_v1''
+            replaces it with an additive, literature-cited rotatable-bond entropy penalty (Andrews et al.
+            1984, ~0.7 kcal/mol per rotor) plus a pH-driven ionization correction (reusing the existing _pka_estimate/_fraction_ionized_hh
+            from /pharma/physicochemistry) — see _entropy_penalty_kcal()/_env_correction_kcal() above. H_inter
+            (electrostatics/vdW) and H_solv (desolvation) are NOT part of hamiltonian_v1: real LJ/Coulomb/GB-SA
+            physics (engines/quantum_hamiltonian_builder.py) requires full 3D atomic structures for both ligand
+            and receptor, which this descriptor-based screening pipeline has never had — hamiltonian_v1 still
+            represents that interaction via the existing mw/logP proxy core, not new physics. Every hit gets
+            a new hamiltonian_breakdown field when this mode is active.'
+          default: legacy
+        ph:
+          type: number
+          maximum: 14.0
+          minimum: 0.0
+          title: Ph
+          description: Binding-site microenvironment pH, used only when binding_model='hamiltonian_v1' (ignored
+            under 'legacy'). Default 7.4 = physiological pH.
+          default: 7.4
+        certify:
+          type: boolean
+          title: Certify
+          description: Issue an EU AI Act Article 9 compliance certificate (holomisha Ψ SHA-256 immutable
+            proof) for this run's best hit — proves the result is deterministic and reproducible, not just
+            a prediction. Same pattern as /pharma/cascade-screen and /pharma/discover.
+          default: false
+      type: object
+      required:
+      - compounds
+      title: ScreenRequest
+    ScreenResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        quantum_engine:
+          type: string
+          title: Quantum Engine
+        compounds_screened:
+          type: integer
+          title: Compounds Screened
+        qubits_used:
+          type: integer
+          title: Qubits Used
+        hits:
+          items:
+            $ref: '#/components/schemas/ScreenHit'
+          type: array
+          title: Hits
+        hit_rate_pct:
+          type: number
+          title: Hit Rate Pct
+        best_binding_energy:
+          type: number
+          title: Best Binding Energy
+        best_ic50_nm:
+          type: number
+          title: Best Ic50 Nm
+        best_pic50:
+          type: number
+          title: Best Pic50
+        potent_hits_count:
+          type: integer
+          title: Potent Hits Count
+        pains_flagged_count:
+          type: integer
+          title: Pains Flagged Count
+          default: 0
+        anomalous_hits_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Anomalous Hits Count
+        pareto_optimal_hits_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Pareto Optimal Hits Count
+        reference_compound_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference Compound Name
+        avg_screening_time_us:
+          type: number
+          title: Avg Screening Time Us
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+        precision_proof:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Precision Proof
+        entanglement_analysis:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Entanglement Analysis
+        target_match:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Target Match
+        methodology_notes:
+          items:
+            type: string
+          type: array
+          title: Methodology Notes
+        eu_ai_act_cert:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Eu Ai Act Cert
+        regulatory:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Regulatory
+        reproducibility_receipt:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Reproducibility Receipt
+      type: object
+      required:
+      - status
+      - quantum_engine
+      - compounds_screened
+      - qubits_used
+      - hits
+      - hit_rate_pct
+      - best_binding_energy
+      - best_ic50_nm
+      - best_pic50
+      - potent_hits_count
+      - avg_screening_time_us
+      - computation_time_ms
+      title: ScreenResponse
+    SelectivityScreenRequest:
+      properties:
+        compounds:
+          items:
+            $ref: '#/components/schemas/Compound'
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Compounds
+        targets:
+          items:
+            type: string
+          type: array
+          maxItems: 10
+          minItems: 2
+          title: Targets
+          description: ≥2 target protein names/PDB IDs to compare selectivity across
+        binding_threshold_kcal:
+          type: number
+          title: Binding Threshold Kcal
+          description: Min binding energy (kcal/mol) for a target to count as a hit
+          default: -7.0
+      type: object
+      required:
+      - compounds
+      - targets
+      title: SelectivityScreenRequest
+    SelectivityScreenResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        quantum_engine:
+          type: string
+          title: Quantum Engine
+        targets:
+          items:
+            type: string
+          type: array
+          title: Targets
+        compounds_screened:
+          type: integer
+          title: Compounds Screened
+        results:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Results
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+        regulatory:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Regulatory
+      type: object
+      required:
+      - status
+      - quantum_engine
+      - targets
+      - compounds_screened
+      - results
+      - computation_time_ms
+      title: SelectivityScreenResponse
+    SelectivitySmilesRequest:
+      properties:
+        compounds:
+          items:
+            type: string
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Compounds
+          description: List of SMILES strings to screen for selectivity
+        targets:
+          items:
+            type: string
+          type: array
+          maxItems: 10
+          minItems: 2
+          title: Targets
+          description: ≥2 target protein names/PDB IDs to compare selectivity across
+        binding_threshold_kcal:
+          type: number
+          title: Binding Threshold Kcal
+          default: -7.0
+      type: object
+      required:
+      - compounds
+      - targets
+      title: SelectivitySmilesRequest
+    SynergyStatusResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        absolute_engine:
+          type: string
+          title: Absolute Engine
+        holomisha_engine:
+          type: string
+          title: Holomisha Engine
+        holomisha_available:
+          type: boolean
+          title: Holomisha Available
+        pipeline:
+          type: string
+          title: Pipeline
+        capabilities:
+          items:
+            type: string
+          type: array
+          title: Capabilities
+      type: object
+      required:
+      - status
+      - absolute_engine
+      - holomisha_engine
+      - holomisha_available
+      - pipeline
+      - capabilities
+      title: SynergyStatusResponse
+    TokenImportance:
+      properties:
+        position:
+          type: integer
+          title: Position
+        token:
+          type: string
+          title: Token
+        attention_weight:
+          type: number
+          title: Attention Weight
+        relative_importance:
+          type: number
+          title: Relative Importance
+      type: object
+      required:
+      - position
+      - token
+      - attention_weight
+      - relative_importance
+      title: TokenImportance
+    ToxicityPredictRequest:
+      properties:
+        smiles:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Smiles
+          description: SMILES string of the query compound
+        explain:
+          type: boolean
+          title: Explain
+          description: If True, also return per-SMILES-token attention weight from the model's own last attention
+            layer (real signal, not a heuristic overlay) — see token_importance/explanation_note on the response.
+          default: false
+      type: object
+      required:
+      - smiles
+      title: ToxicityPredictRequest
+    ToxicityPredictResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        smiles:
+          type: string
+          title: Smiles
+        predictions:
+          additionalProperties:
+            type: number
+          type: object
+          title: Predictions
+        model_info:
+          additionalProperties: true
+          type: object
+          title: Model Info
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+        regulatory:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Regulatory
+        token_importance:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/TokenImportance'
+            type: array
+          - type: 'null'
+          title: Token Importance
+        explanation_method:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Explanation Method
+        explanation_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Explanation Note
+      type: object
+      required:
+      - status
+      - smiles
+      - predictions
+      - model_info
+      - computation_time_ms
+      title: ToxicityPredictResponse
+    VQERequest:
+      properties:
+        molecule:
+          type: string
+          title: Molecule
+          description: Molecule formula, e.g. H2, LiH, H2O, BeH2
+        basis_set:
+          type: string
+          title: Basis Set
+          description: 'Basis set: sto-3g | 6-31g | cc-pvdz'
+          default: sto-3g
+        max_iterations:
+          type: integer
+          maximum: 10000.0
+          minimum: 1.0
+          title: Max Iterations
+          default: 100
+        convergence_threshold:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Convergence Threshold
+          default: 1.0e-06
+      type: object
+      required:
+      - molecule
+      title: VQERequest
+    VQEResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        quantum_engine:
+          type: string
+          title: Quantum Engine
+        molecule:
+          type: string
+          title: Molecule
+        basis_set:
+          type: string
+          title: Basis Set
+        qubits_used:
+          type: integer
+          title: Qubits Used
+        ground_state_energy_hartree:
+          type: number
+          title: Ground State Energy Hartree
+        ground_state_energy_ev:
+          type: number
+          title: Ground State Energy Ev
+        iterations_to_converge:
+          type: integer
+          title: Iterations To Converge
+        converged:
+          type: boolean
+          title: Converged
+        energy_error_hartree:
+          type: number
+          title: Energy Error Hartree
+        computation_time_ms:
+          type: number
+          title: Computation Time Ms
+        precision_proof:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Precision Proof
+        entanglement_analysis:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Entanglement Analysis
+        gradient_descent_trace:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Gradient Descent Trace
+        regulatory:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Regulatory
+        reference_energy_source:
+          type: string
+          title: Reference Energy Source
+          default: tabulated_sto3g
+        reference_energy_hartree:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Reference Energy Hartree
+        methodology_notes:
+          items:
+            type: string
+          type: array
+          title: Methodology Notes
+      type: object
+      required:
+      - status
+      - quantum_engine
+      - molecule
+      - basis_set
+      - qubits_used
+      - ground_state_energy_hartree
+      - ground_state_energy_ev
+      - iterations_to_converge
+      - converged
+      - energy_error_hartree
+      - computation_time_ms
+      title: VQEResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    VerifyArchitectureRequest:
+      properties:
+        architecture:
+          additionalProperties: true
+          type: object
+          title: Architecture
+        amplitude:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Amplitude
+        task_type:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Task Type
+          default: nlp
+      type: object
+      required:
+      - architecture
+      - amplitude
+      title: VerifyArchitectureRequest
+
 paths:
 
   # Utilities ----------------------------------------------------------------
@@ -948,3 +2431,809 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+# ── Auto-merged from the live FastAPI schema (scripts/generate_openapi_spec.py) ──
+  /api/v1/pharma/admet:
+    post:
+      tags:
+      - pharma
+      summary: Predict Admet
+      description: 'ADMET property prediction (Absorption, Distribution, Metabolism,
+
+        Excretion, Toxicity) via quantum amplitude scoring.
+
+
+        Each property is scored 0–1 using molecular descriptors amplified
+
+        by the quantum engine.'
+      operationId: predict_admet_api_v1_pharma_admet_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ADMETRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ADMETResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/capabilities:
+    get:
+      tags:
+      - pharma
+      summary: Pharma Capabilities
+      operationId: pharma_capabilities_api_v1_pharma_capabilities_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/pharma/export:
+    post:
+      tags:
+      - pharma
+      summary: Export Hits
+      description: 'Export screening hit list as CSV or TSV (StreamingResponse).
+
+
+        Converts the `hits` list from POST /pharma/screen into a flat table.
+
+        PAINS alert is flattened: pains_alert.type → pains_type column.
+
+
+        Reality Upgrade v3.0 (Session 50, 2026-05-19).'
+      operationId: export_hits_api_v1_pharma_export_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/fold:
+    post:
+      tags:
+      - pharma
+      summary: Fold Protein
+      description: 'Enhanced protein folding with pH/temperature corrections.
+
+
+        CORRECTED UNDERSTANDING (Geometer''s Review - May 2026):
+
+        This endpoint does NOT generate 3D atomic coordinates in O(1). Instead:
+
+        1. Computes quantum amplitude for conformational search space (O(1))
+
+        2. Generates topological energy funnel (attractor gradient field)
+
+        3. VITAEngine provides amplitude-refined structural predictions
+
+        4. The amplitude defines curvature of energy landscape, not specific coordinates
+
+
+        The system acts as a "generator of artificial gravity" in conformational space,
+
+        creating the conditions for efficient protein folding rather than directly
+
+        calculating atomic positions.
+
+
+        Extends VITAEngine with experimental condition adjustments.
+
+        Qubits = len(sequence) × 6: 3 bits φ (8 sectors, 45° resolution) + 3 bits ψ = 64 Ramachandran
+
+        states per residue, covering α-helix/β-sheet/PPII/left-handed and all intermediate regions.'
+      operationId: fold_protein_api_v1_pharma_fold_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FoldRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoldResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/health/endpoints:
+    get:
+      tags:
+      - pharma
+      summary: Pharma Endpoint Health
+      description: 'Live health check for pharma/chemistry''s computational endpoints.
+
+
+        Makes real calls through this exact running app (not the math/formula
+
+        layer in isolation) with real payloads, and checks both HTTP status and
+
+        basic response-shape sanity. Network-dependent endpoints (PubChem/UniProt
+
+        lookups) and endpoints requiring persisted library/job state are
+
+        excluded — see core/pharma_endpoint_health_sentinel.py''s module
+
+        docstring for the full rationale.'
+      operationId: pharma_endpoint_health_api_v1_pharma_health_endpoints_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/pharma/physicochemistry:
+    post:
+      tags:
+      - pharma
+      summary: Physicochemistry Profile
+      description: 'Physicochemistry profiling: pKa (Henderson-Hasselbalch) + LogS (ESOL).
+
+
+        pKa estimation:  descriptor-based QSAR (Settimo 2014; Cruciani 2005)
+
+        LogS estimation: ESOL model (Delaney J.Chem.Inf.Comput.Sci. 2004, 44, 1000-1005)
+
+        BCS classification: FDA Biopharmaceutics Classification System (Amidon 1995)
+
+
+        Replaces the need for ACD/pKa ($35K/yr) or pkCSM for routine screening.
+
+        Qubits = n_compounds × 3 (three ionization states per compound).'
+      operationId: physicochemistry_profile_api_v1_pharma_physicochemistry_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhysChemRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhysChemResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/physicochemistry-smiles:
+    post:
+      tags:
+      - pharma
+      summary: Physicochemistry Smiles
+      description: 'SMILES-friendly wrapper for /pharma/physicochemistry — same descriptor
+
+        estimation approach as screen_smiles(). Attaches the original SMILES string
+
+        to each result row.'
+      operationId: physicochemistry_smiles_api_v1_pharma_physicochemistry_smiles_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhysChemSmilesRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhysChemResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/screen:
+    post:
+      tags:
+      - pharma
+      summary: Virtual Screening
+      description: "Virtual drug screening via quantum amplitude amplification.\n\nCOMPLEXITY ANALYSIS (Mathematician-Critic\
+        \ Directive - May 2026):\n\nThis is projective geometry-based screening, not physical docking.\n\
+        The O(1) computation projects all compounds onto the target's\n\"receptor plane\" in N-dimensional\
+        \ parameter space simultaneously.\n\nHowever, the FULL complexity breakdown is:\n\n1. Amplitude\
+        \ computation: O(1)\n   - Quantum-inspired amplitude amplification\n   - Analytical closed-form\
+        \ solution\n\n2. Data embedding: O(D) PER COMPOUND\n   - Each compound has D molecular descriptors\
+        \ (MW, logP, HBD, HBA, etc.)\n   - Computing error ε requires dot product: ε ∝ ⟨v⃗, r⃗⟩ = Σᵢ vᵢ·rᵢ\n\
+        \   - This is classical linear algebra, unavoidable\n\n3. Total per compound: O(D)\n   - D = descriptor\
+        \ dimensionality (typically 5-1000 features)\n\n4. Total for N compounds: O(N·D)\n   - Parallel\
+        \ over compounds, but each requires O(D) embedding\n\nWhat We Solved: Reduced screening from O(M·D)\
+        \ classical exhaustive search\nto O(√M·D) via Precognition amplitude sampling (sub-linear in compound\
+        \ count M)\nWhat Remains: Classical feature embedding O(D) per sampled compound\n\nCompounds whose\
+        \ \"shadows\" (projections) align with the target\nreceive maximum amplitude (P_success → 1.0).\n\
+        \nThis is holographic shadow screening, not O(N) physical fitting.\nThe 42ms timing represents the\
+        \ time for mathematical \"light\" to\npass through 1M molecular geometric figures.\n\nEach compound\
+        \ is represented as a qubit state in the binding\nenergy Hilbert space. Amplitude amplification\
+        \ identifies\ncompounds with binding energy below the threshold.\n\nQubits = compounds × molecular_features\
+        \ (5 features per compound).\n\nEFFECTIVE PAYLOAD CEILING (documented, not yet auto-batched):\n\
+        The global DoS-protection limit (`MAX_PAYLOAD_SIZE = 10MB`, `api/gateway.py:348`)\nis enforced BEFORE\
+        \ license/tier validation, so it applies uniformly regardless\nof your license tier. In practice\
+        \ this caps a single request around\n~100,000-150,000 compounds (JSON payload size, not qubit count)\
+        \ — well below\nwhat `enterprise`/`unlimited` tiers are licensed for. If your license tier\nallows\
+        \ more than this per your quota (see `GET /pharma/capabilities`), split\nlarge libraries into batches\
+        \ of ~50,000 compounds per request and aggregate\nresults client-side; each batch is independently\
+        \ billed against your quota."
+      operationId: virtual_screening_api_v1_pharma_screen_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScreenRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/screen/select-budget:
+    post:
+      tags:
+      - pharma
+      summary: Select Budget
+      description: 'Select exactly `k_select` hits out of `body.hits` maximizing combined
+
+        desirability (binding energy + QED − hERG/CYP3A4 risk) while penalizing
+
+        structural redundancy (cosine similarity over standardized descriptors).
+
+
+        Standard medicinal-chemistry multi-parameter compound selection under a
+
+        synthesis/testing budget — reformulated as a QUBO and solved via
+
+        CardinalitySwapSolver (structurally guaranteed Σx=K feasibility,
+
+        core/cardinality_swap_solver.py, empirically matched OR-Tools CP-SAT on
+
+        real portfolio-selection instances, session 221).'
+      operationId: select_budget_api_v1_pharma_screen_select_budget_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetSelectRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetSelectResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/screen/selectivity:
+    post:
+      tags:
+      - pharma
+      summary: Selectivity Screening
+      description: 'Multi-target selectivity comparison — screens the same compound set
+
+        against several targets and reports which target each compound is
+
+        most selective for.
+
+
+        Deterministic target differentiation via _target_profile() — a
+
+        reproducible mathematical proxy, not real docking/PDB data (see that
+
+        function''s docstring). Deliberately thin: reuses Compound/_amplitude/
+
+        _ic50_from_dg/_pic50_from_dg from /pharma/screen and does not
+
+        duplicate its PAINS/anomaly/pareto/toxicity layers — call
+
+        /pharma/screen directly for those, on a single target.'
+      operationId: selectivity_screening_api_v1_pharma_screen_selectivity_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelectivityScreenRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelectivityScreenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/screen/selectivity-smiles:
+    post:
+      tags:
+      - pharma
+      summary: Selectivity Screening Smiles
+      description: 'SMILES-friendly wrapper for /pharma/screen/selectivity — same descriptor
+
+        estimation approach as screen_smiles() (no cheminformatics library needed
+
+        client-side). Attaches the original SMILES string to each result row.'
+      operationId: selectivity_screening_smiles_api_v1_pharma_screen_selectivity_smiles_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelectivitySmilesRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelectivityScreenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/toxicity-predict:
+    post:
+      tags:
+      - pharma
+      summary: Toxicity Predict
+      description: 'Predict all 12 Tox21 toxicity endpoints for a SMILES string using a
+
+        REAL trained AQUA (GroverMultiHeadAttention) transformer classifier —
+
+        distinct from every other prediction in this API, which is a closed-form
+
+        heuristic formula over MW/logP/HBD/HBA/RotBonds. See model_info for the
+
+        checkpoint''s measured held-out validation ROC-AUC
+
+        (core/aqua_toxicity_predictor.py, scripts/train_aqua_toxicity_model.py).
+
+
+        Pass explain=true for per-token attention weight (which parts of the
+
+        SMILES the model attended to most) — real model introspection, not a
+
+        fabricated heatmap; see explanation_note for its honest scope.'
+      operationId: toxicity_predict_api_v1_pharma_toxicity_predict_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToxicityPredictRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToxicityPredictResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/pharma/vqe:
+    post:
+      tags:
+      - pharma
+      summary: Variational Quantum Eigensolver
+      description: "VQE simulation using A.B.S.O.L.U.T.E. amplitude amplification as\nthe quantum ansatz\
+        \ optimizer.\n\nGRADIENT COMPUTATION ANALYSIS (Mathematician-Critic Directive - May 2026):\n\nA.B.S.O.L.U.T.E.\
+        \ does NOT replace quantum chemistry or directly\ncompute molecular ground states. Instead, it serves\
+        \ as an\n**Ideal Loss Landscape Oracle** for quantum machine learning.\n\nVQE Gradient via Chain\
+        \ Rule:\n∇_ω⃗ P_fail = (∂P_fail/∂ε) · (∇_ω⃗ ε)\n\nTerm 1: ∂P_fail/∂ε — Computed by A.B.S.O.L.U.T.E.\
+        \ in O(1)\n  - Analytical gradient from Taylor expansion\n  - No quantum simulation needed\n  -\
+        \ This is what we solved\n\nTerm 2: ∇_ω⃗ ε — Classical electronic integrals O(M⁴)\n  - Requires\
+        \ 2-electron integral tensor contractions\n  - Scales as M⁴ where M = number of basis orbitals\n\
+        \  - This is the FERMIONIC BARRIER (unavoidable classically)\n  - Must be computed by classical\
+        \ quantum chemistry packages\n\nWhat We Solved: Quantum amplitude amplification O(2^N) → O(1)\n\
+        What Remains: Classical electronic correlation O(M⁴)\n\nIn VQE, a classical optimizer iteratively\
+        \ adjusts circuit angles.\nWith A.B.S.O.L.U.T.E.'s analytical gradients, the neural network\ncan\
+        \ \"slide\" along the probability landscape in O(1) time, finding\noptimal quantum circuit parameters\
+        \ BEFORE the circuit is physically run.\n\nThis radically accelerates the TRAINING of quantum chemistry\
+        \ algorithms,\nnot the chemistry computation itself.\n\nNumber of qubits = 2 × number of electrons\
+        \ (Jordan-Wigner mapping).\nAmplitude amplification replaces the classical optimizer loop."
+      operationId: variational_quantum_eigensolver_api_v1_pharma_vqe_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VQERequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VQEResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certificates:
+    get:
+      tags:
+      - synergy
+      summary: List Certificates
+      description: 'List user''s synergy certificates with pagination.
+
+
+        INT-02: Retrieves certificates from PostgreSQL.
+
+        Requires authentication (user_id from request state).'
+      operationId: list_certificates_api_v1_synergy_certificates_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certificates/compliance-summary:
+    get:
+      tags:
+      - synergy
+      summary: Get Compliance Summary
+      description: 'Get compliance summary for all user certificates.
+
+
+        INT-05: Aggregates compliance data across all certificates
+
+        for audit and reporting purposes.
+
+
+        Requires authentication.'
+      operationId: get_compliance_summary_api_v1_synergy_certificates_compliance_summary_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/synergy/certificates/validate:
+    post:
+      tags:
+      - synergy
+      summary: Validate Certificate
+      description: "Validate certificate integrity by verifying immutable_hash.\n\nINT-05: Ensures certificate\
+        \ has not been tampered with.\nRecomputes SHA-256 hash and compares with stored hash.\n\nRequest\
+        \ body:\n    certificate_id: UUID of certificate to validate\n    OR\n    certificate_data: Full\
+        \ certificate dict to validate"
+      operationId: validate_certificate_api_v1_synergy_certificates_validate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              type: object
+              title: Body
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certificates/{certificate_id}:
+    get:
+      tags:
+      - synergy
+      summary: Get Certificate
+      description: 'Retrieve a synergy certificate by ID.
+
+
+        INT-02: Fetches certificate from PostgreSQL database.
+
+        Returns full EU AI Act certificate with search results,
+
+        verification results, and immutable hash.'
+      operationId: get_certificate_api_v1_synergy_certificates__certificate_id__get
+      parameters:
+      - name: certificate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Certificate Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certificates/{certificate_id}/attestation:
+    get:
+      tags:
+      - synergy
+      summary: Get Certificate Attestation
+      description: "Generate compliance attestation for EU AI Act certification.\n\nINT-05: Creates detailed\
+        \ attestation document covering:\n- ART_13_TRANSPARENCY compliance\n- ART_9_RISK_MANAGEMENT compliance\n\
+        - FIPS_203_KYBER compatibility\n- FIPS_204_DILITHIUM compatibility\nRequires authentication (user_id\
+        \ from request state).\n- ART_9_RISK_MANAGEMENT compliance\n- FIPS_203_KYBER post-quantum cryptography\n\
+        - FIPS_204_DILITHIUM digital signatures\n\nArgs:\n    certificate_id: UUID of certificate"
+      operationId: get_certificate_attestation_api_v1_synergy_certificates__certificate_id__attestation_get
+      parameters:
+      - name: certificate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Certificate Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateAttestationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certificates/{certificate_id}/export:
+    post:
+      tags:
+      - synergy
+      summary: Export Certificate
+      description: "Export EU AI Act certificate with cryptographic signature.\n\nINT-05: Exports certificate\
+        \ in specified format (json/pdf/xml)\nwith computed signature for tamper verification.\nRequires\
+        \ authentication (user_id from request state).\n\nArgs:\n    request: FastAPI Request object (for\
+        \ authentication)\n    certificate_id: UUID of certificate to export\n    format: Export format\
+        \ (json, pdf, xml) - default json"
+      operationId: export_certificate_api_v1_synergy_certificates__certificate_id__export_post
+      parameters:
+      - name: certificate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Certificate Id
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          default: json
+          title: Format
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateExportResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certificates/{certificate_id}/validate-full:
+    post:
+      tags:
+      - synergy
+      summary: Validate Certificate Full
+      description: "Comprehensive certificate validation with signature verification.\n\nINT-05: Validates\
+        \ certificate integrity including:\n- Immutable hash verification\n- Cryptographic signature validation\n\
+        - Compliance standards verification\n- Verdict and certainty validation\nRequires authentication\
+        \ (user_id from request state).\n\nArgs:\n    request: FastAPI Request object (for authentication)\n\
+        \    certificate_id: UUID of certificate to validate"
+      operationId: validate_certificate_full_api_v1_synergy_certificates__certificate_id__validate_full_post
+      parameters:
+      - name: certificate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Certificate Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateValidationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certified-hyperopt:
+    post:
+      tags:
+      - synergy
+      summary: Certified Hyperopt
+      description: 'Certified Hyperparameter Optimization — O(1) search + O(√N) verification.
+
+
+        The amplitude encodes the globally optimal hyperparameter configuration
+
+        within the search space. holomisha JUDGE verifies the result is logically
+
+        consistent (no degenerate configs, bounds respected, convergence guaranteed).'
+      operationId: certified_hyperopt_api_v1_synergy_certified_hyperopt_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertifiedHyperoptRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertifiedHyperoptResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/certified-nas/stream:
+    post:
+      tags:
+      - synergy
+      summary: Certified Nas Stream
+      description: "Certified NAS with Server-Sent Events streaming.\n\nClient receives 6 events as the\
+        \ pipeline progresses:\n  pipeline_start → nas_done → verify_start → verified → cert_issued → complete\n\
+        \nEach event: data: {\"step\": \"<name>\", \"payload\": {...}}\n\nUse this endpoint to show real-time\
+        \ progress to users.\nThe final \"complete\" event contains the full CertifiedNASResponse payload."
+      operationId: certified_nas_stream_api_v1_synergy_certified_nas_stream_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertifiedNASRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/synergy/status:
+    get:
+      tags:
+      - synergy
+      summary: Synergy Status
+      description: 'Bridge health: A.B.S.O.L.U.T.E. engine state, holomisha transport status,
+
+        and combined pipeline capabilities.'
+      operationId: synergy_status_api_v1_synergy_status_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SynergyStatusResponse'
+  /api/v1/synergy/verify-architecture:
+    post:
+      tags:
+      - synergy
+      summary: Verify Architecture
+      description: 'Standalone holomisha O(√N) verification for any architecture dict.
+
+        Use when you already have a candidate architecture and want the
+
+        formal verification certificate without running NAS.'
+      operationId: verify_architecture_api_v1_synergy_verify_architecture_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyArchitectureRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
