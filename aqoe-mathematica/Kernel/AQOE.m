@@ -45,7 +45,7 @@ AqoeCertify::usage =
   "paramBudget must be \[GreaterEqual] 1000."
 
 AqoeCredits::usage =
-  "AqoeCredits[] — GET /developer/credits. Returns credit balance."
+  "AqoeCredits[] — GET /billing/credits/balance. Returns credit balance."
 
 AqoeCite::usage =
   "AqoeCite[] — print BibTeX citation for A.B.S.O.L.U.T.E. / AQOE."
@@ -72,8 +72,21 @@ aqoeHeaders[] :=
 aqoeUrl[path_String] :=
   StringRiffle[{StringTrimRight[$AqoeBaseUrl, "/"], $AqoeEndpoint, path}, ""]
 
+(* /health lives at the app root, not under /api/v1 -- every other
+   AQOE client (aqoe-galaxy, aqoe-nextflow, aqoe-schrodinger, etc., all
+   Python) special-cases this exact endpoint the same way. Confirmed
+   live 2026-08-22: GET /health -> 200, GET /api/v1/health -> 404. *)
+aqoeRawUrl[path_String] :=
+  StringRiffle[{StringTrimRight[$AqoeBaseUrl, "/"], path}, ""]
+
 aqoeGet[path_String] := Module[{req},
   req = HTTPRequest[aqoeUrl[path],
+    <|"Method" -> "GET", "Headers" -> aqoeHeaders[]|>];
+  URLRead[req, "Body"]
+]
+
+aqoeGetRaw[path_String] := Module[{req},
+  req = HTTPRequest[aqoeRawUrl[path],
     <|"Method" -> "GET", "Headers" -> aqoeHeaders[]|>];
   URLRead[req, "Body"]
 ]
@@ -96,7 +109,7 @@ AqoeConnect[baseUrl_String, apiKey_String:""] :=
    "AQOE connected to " <> baseUrl)
 
 AqoeHealth[] :=
-  aqoeJSON[aqoeGet["/health"]]
+  aqoeJSON[aqoeGetRaw["/health"]]
 
 AqoeCompute[qubits_Integer, target_Real:1.0] :=
   aqoeJSON[aqoePost["/optimize",
@@ -111,8 +124,11 @@ AqoeScreen[smiles_List, targetProtein_String:"EGFR", topHits_Integer:10] :=
 AqoeBenchmark[] :=
   aqoeJSON[aqoeGet["/benchmark/quick"]]
 
+(* 2026-08-22 fix: "/developer/credits" was never a real endpoint at all
+   (confirmed live: GET /api/v1/developer/credits -> 404) -- the real
+   credit balance endpoint is /billing/credits/balance. *)
 AqoeCredits[] :=
-  aqoeJSON[aqoeGet["/developer/credits"]]
+  aqoeJSON[aqoeGet["/billing/credits/balance"]]
 
 AqoeCertify[paramBudget_Integer, taskType_String:"nlp", target_String:"balanced"] :=
   If[paramBudget < 1000,

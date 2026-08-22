@@ -84,3 +84,41 @@ def test_paclet_version():
 
 def test_wolfram_version_declared():
     assert '"WolframVersion"' in _paclet()
+
+
+# ── AqoeHealth URL construction (2026-08-22 regression coverage) ───────────────
+#
+# Real bug found manually (no Python-regex sentinel reaches .m/.wl files):
+# aqoeUrl[] unconditionally prepends $AqoeEndpoint ("/api/v1") to every
+# path, but /health lives at the app root -- confirmed live,
+# GET /health -> 200, GET /api/v1/health -> 404. Every Python AQOE client
+# (aqoe-galaxy, aqoe-nextflow, aqoe-schrodinger, etc.) special-cases this
+# exact endpoint the same way. AqoeHealth[] used to call aqoeGet["/health"]
+# (which goes through aqoeUrl[], adding the /api/v1 prefix) -- fixed to a
+# new aqoeGetRaw["/health"] that bypasses the prefix via aqoeRawUrl[].
+# No Wolfram kernel is available in this test environment, so these are
+# still string-level checks -- but they check the actual logical
+# relationship (which helper function is used), not just symbol presence.
+
+def test_aqoe_health_uses_raw_url_not_versioned_endpoint():
+    k = _kernel()
+    # AqoeHealth[] must call aqoeGetRaw, not the versioned aqoeGet
+    assert "AqoeHealth[] :=\n  aqoeJSON[aqoeGetRaw[" in k
+
+def test_aqoe_raw_url_bypasses_api_version_prefix():
+    k = _kernel()
+    raw_url_def = k.split("aqoeRawUrl[path_String] :=")[1].split("\n\n")[0]
+    assert "$AqoeEndpoint" not in raw_url_def
+
+def test_aqoe_raw_get_helper_defined():
+    assert "aqoeGetRaw[path_String]" in _kernel()
+
+
+def test_aqoe_credits_uses_real_endpoint():
+    """Regression test for a second real bug found alongside the health
+    fix: AqoeCredits[] called "/developer/credits", which was never a
+    real endpoint at all (confirmed live: 404). The real path is
+    /billing/credits/balance."""
+    k = _kernel()
+    assert 'aqoeGet["/developer/credits"]' not in k
+    assert 'aqoeGet["/billing/credits/balance"]' in k
