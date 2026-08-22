@@ -97,10 +97,21 @@ def run_screen(
         hits = result.get("hits") or result.get("results") or []
         for idx, item in enumerate(hits):
             row: Dict[str, Any] = {}
-            row["smiles"] = item.get("smiles") or item.get("compound") or (
+            # "compound" was never a real /pharma/screen-smiles field either
+            # (found alongside the score fix via core/integration_contract_
+            # sentinel.py, K-58) -- smiles can legitimately be None on a
+            # real hit ("None if not supplied" -- api/routes/pharma.py), so
+            # the fallback to this batch's own input SMILES stays.
+            row["smiles"] = item.get("smiles") or (
                 batch[idx] if idx < len(batch) else ""
             )
-            row["score"]  = item.get("score", item.get("binding_affinity", ""))
+            # 2026-08-22 fix: "score"/"binding_affinity" never existed on a
+            # real /pharma/screen-smiles hit (api/routes/pharma.py) -- this
+            # silently fell back to "" for every real hit, so the sort below
+            # ranked on 0.0 for everything (effectively arrival order, not
+            # quality). candidate_score is the real, always-present, bounded
+            # [0,1] composite ranking field (see pharma.py's RankBy docstring).
+            row["score"]  = item.get("candidate_score", "")
             row["rank"]   = item.get("rank", len(all_hits) + 1)
             # preserve any extra fields the API returns
             for k, v in item.items():

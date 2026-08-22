@@ -134,15 +134,33 @@ from aqoe_screen import run_screen, _read_smiles, _write_csv
 
 class TestAqoeScreen:
     def _make_mock(self, hits_per_batch=3):
+        # 2026-08-22 fix: "score" is not a real /pharma/screen-smiles hit
+        # field (api/routes/pharma.py) -- these mocks used to encode the
+        # same wrong assumption as the bug they were meant to catch, so the
+        # tests stayed green while every real call produced an empty score
+        # column. Real, always-present ranking field is candidate_score.
         def _fn(method, url, headers, body):
             b = json.loads(body) if body else {}
             compounds = b.get("compounds", [])
             hits = [
-                {"smiles": smi, "score": round(0.9 - i * 0.05, 2), "rank": i + 1}
+                {"smiles": smi, "candidate_score": round(0.9 - i * 0.05, 2), "rank": i + 1}
                 for i, smi in enumerate(compounds[:hits_per_batch])
             ]
             return 200, json.dumps({"hits": hits})
         return _fn
+
+    def test_screen_score_column_uses_real_candidate_score_field(self, tmp_path):
+        """Regression test for the 2026-08-22 bug: row["score"] used to
+        read a nonexistent field and was always "" for every real hit."""
+        out = tmp_path / "hits.csv"
+        run_screen(
+            input_smiles=["CCO"],
+            output_path=str(out),
+            http_fn=self._make_mock(),
+        )
+        with open(out, newline="") as f:
+            rows = list(csv.DictReader(f))
+        assert rows[0]["score"] == "0.9"
 
     def test_screen_returns_hit_count(self, tmp_path):
         smi_file = tmp_path / "in.smi"
@@ -187,7 +205,7 @@ class TestAqoeScreen:
             if not body:  # health check
                 return 200, json.dumps({"status": "ok"})
             b = json.loads(body)
-            hits = [{"smiles": s, "score": 0.9} for s in b["compounds"]]
+            hits = [{"smiles": s, "candidate_score": 0.9} for s in b["compounds"]]
             return 200, json.dumps({"hits": hits})
         out = tmp_path / "hits.csv"
         smiles = [f"C{i}" for i in range(20)]
@@ -203,7 +221,7 @@ class TestAqoeScreen:
             batch_calls[0] += 1
             if batch_calls[0] == 1:
                 return 500, "Internal Server Error"
-            return 200, json.dumps({"hits": [{"smiles": "c1ccccc1", "score": 0.8}]})
+            return 200, json.dumps({"hits": [{"smiles": "c1ccccc1", "candidate_score": 0.8}]})
         out = tmp_path / "hits.csv"
         # should not raise; second batch succeeds
         run_screen(input_smiles=["CCO", "c1ccccc1"], output_path=str(out),
