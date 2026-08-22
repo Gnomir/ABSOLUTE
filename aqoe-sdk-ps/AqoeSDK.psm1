@@ -313,6 +313,244 @@ function Invoke-AqoeCertify {
     Invoke-AqoeRequest $Client 'POST' '/synergy/certified-nas' $body 'synergy/certify' $true
 }
 
+# ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+# Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 — see
+# audit/findings/K.md K-87). Bodies are built via ConvertTo-Json (not
+# manual string interpolation) since these free-text fields are far more
+# likely than SMILES/names to contain quotes.
+
+function Invoke-AqoeComplianceAssess {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$SystemId,
+        [Parameter(Mandatory)] [string]$Domain,
+        [long]$Qubits = 1023,
+        [bool]$HasLogging = $true,
+        [bool]$HasHumanOversight = $true,
+        [double]$EnergyKwh = 0.0001,
+        [string]$Description
+    )
+    $obj = [ordered]@{
+        system_id = $SystemId; domain = $Domain; qubits = $Qubits
+        has_logging = $HasLogging; has_human_oversight = $HasHumanOversight
+        energy_kwh = $EnergyKwh
+    }
+    if ($Description) { $obj['description'] = $Description }
+    $body = $obj | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/article9/assess' $body 'compliance/assess' $true
+}
+
+function Get-AqoeComplianceReport {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$AssessmentId
+    )
+    Invoke-AqoeRequest $Client 'GET' "/compliance/article9/report/$AssessmentId" '' 'compliance/report' $true
+}
+
+function Get-AqoeComplianceGapAnalysis {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$AssessmentId
+    )
+    Invoke-AqoeRequest $Client 'GET' "/compliance/article9/gap-analysis/$AssessmentId" '' 'compliance/gap-analysis' $true
+}
+
+function Invoke-AqoeComplianceCertify {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$SystemId,
+        [Parameter(Mandatory)] [string]$AssessmentId,
+        [bool]$IncludeEvidencePackage = $false,
+        [bool]$IncludeAiComponents = $false,
+        [bool]$IncludeDeclarationTemplate = $false
+    )
+    $body = [ordered]@{
+        system_id = $SystemId; assessment_id = $AssessmentId
+        include_evidence_package = $IncludeEvidencePackage
+        include_ai_components = $IncludeAiComponents
+        include_declaration_template = $IncludeDeclarationTemplate
+    } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/article9/certify' $body 'compliance/certify' $true
+}
+
+function Invoke-AqoeComplianceFullPackage {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$SystemId,
+        [Parameter(Mandatory)] [string]$Domain,
+        [long]$Qubits = 1023,
+        [bool]$HasLogging = $true,
+        [bool]$HasHumanOversight = $true,
+        [double]$EnergyKwh = 0.0001,
+        [string]$Description,
+        [bool]$IncludeAiComponents = $false
+    )
+    $obj = [ordered]@{
+        system_id = $SystemId; domain = $Domain; qubits = $Qubits
+        has_logging = $HasLogging; has_human_oversight = $HasHumanOversight
+        energy_kwh = $EnergyKwh; include_ai_components = $IncludeAiComponents
+    }
+    if ($Description) { $obj['description'] = $Description }
+    $body = $obj | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/article9/full-package' $body 'compliance/full-package' $true
+}
+
+function Get-AqoeComplianceStandards {
+    param([Parameter(Mandatory)] [PSCustomObject]$Client)
+    Invoke-AqoeRequest $Client 'GET' '/compliance/standards' '' 'compliance/standards' $true
+}
+
+function Get-AqoeComplianceDomains {
+    param([Parameter(Mandatory)] [PSCustomObject]$Client)
+    Invoke-AqoeRequest $Client 'GET' '/compliance/domains' '' 'compliance/domains' $true
+}
+
+function Invoke-AqoeCompliancePipelineDriftScan {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$SourceCode,
+        [string]$Filename = 'client_pipeline',
+        [string[]]$HitVariableNames
+    )
+    $obj = [ordered]@{ source_code = $SourceCode; filename = $Filename }
+    if ($HitVariableNames) { $obj['hit_variable_names'] = $HitVariableNames }
+    $body = $obj | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/pipeline-drift/scan' $body 'compliance/pipeline-drift' $true
+}
+
+function Invoke-AqoeComplianceDataProvenanceCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$DatasetId,
+        [Parameter(Mandatory)] [string]$Domain,
+        [string]$DesignChoices,
+        [string]$CollectionOriginAndPurpose,
+        [string]$PreparationOperations,
+        [string]$DataAssumptions,
+        [string]$AvailabilityQuantitySuitability,
+        [string]$BiasExamination,
+        [string]$BiasMitigationMeasures,
+        [string]$DataGapsAndSolutions,
+        [Nullable[bool]]$QualityAttestation,
+        [Nullable[bool]]$ContextCharacteristics
+    )
+    $obj = [ordered]@{ dataset_id = $DatasetId; domain = $Domain }
+    $map = @{
+        DesignChoices = 'design_choices'; CollectionOriginAndPurpose = 'collection_origin_and_purpose'
+        PreparationOperations = 'preparation_operations'; DataAssumptions = 'data_assumptions'
+        AvailabilityQuantitySuitability = 'availability_quantity_suitability'
+        BiasExamination = 'bias_examination'; BiasMitigationMeasures = 'bias_mitigation_measures'
+        DataGapsAndSolutions = 'data_gaps_and_solutions'
+        QualityAttestation = 'quality_attestation'; ContextCharacteristics = 'context_characteristics'
+    }
+    foreach ($k in $map.Keys) {
+        if ($PSBoundParameters.ContainsKey($k)) { $obj[$map[$k]] = $PSBoundParameters[$k] }
+    }
+    $body = $obj | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/data-provenance/check' $body 'compliance/data-provenance' $true
+}
+
+function Invoke-AqoeComplianceHumanOversightCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$SystemId,
+        [Parameter(Mandatory)] [string]$Domain,
+        [bool]$InvolvesBiometricIdentification = $false,
+        [string]$MonitoringAndAnomalyDetection,
+        [string]$AutomationBiasAwareness,
+        [string]$OutputInterpretationCapability,
+        [string]$OverrideMechanism,
+        [string]$StopMechanism,
+        [string]$TwoPersonBiometricVerification
+    )
+    $obj = [ordered]@{
+        system_id = $SystemId; domain = $Domain
+        involves_biometric_identification = $InvolvesBiometricIdentification
+    }
+    $map = @{
+        MonitoringAndAnomalyDetection = 'monitoring_and_anomaly_detection'
+        AutomationBiasAwareness = 'automation_bias_awareness'
+        OutputInterpretationCapability = 'output_interpretation_capability'
+        OverrideMechanism = 'override_mechanism'; StopMechanism = 'stop_mechanism'
+        TwoPersonBiometricVerification = 'two_person_biometric_verification'
+    }
+    foreach ($k in $map.Keys) {
+        if ($PSBoundParameters.ContainsKey($k)) { $obj[$map[$k]] = $PSBoundParameters[$k] }
+    }
+    $body = $obj | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/human-oversight/check' $body 'compliance/human-oversight' $true
+}
+
+function Invoke-AqoeComplianceDataBiasCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$DatasetId,
+        [Parameter(Mandatory)] [string[]]$Smiles
+    )
+    $body = [ordered]@{ dataset_id = $DatasetId; smiles = $Smiles } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/data-bias/check' $body 'compliance/data-bias' $true
+}
+
+function Invoke-AqoeComplianceUncertaintyQuantificationCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$Smiles,
+        [Parameter(Mandatory)] [string]$Model
+    )
+    $body = [ordered]@{ smiles = $Smiles; model = $Model } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/uncertainty-quantification/check' $body 'compliance/uncertainty-quantification' $true
+}
+
+function Invoke-AqoeComplianceAuditTrailCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [object[]]$SampleRecords
+    )
+    $body = [ordered]@{ sample_records = $SampleRecords } | ConvertTo-Json -Compress -Depth 10
+    Invoke-AqoeRequest $Client 'POST' '/compliance/audit-trail/check' $body 'compliance/audit-trail' $true
+}
+
+function Invoke-AqoeComplianceGenomicSanitizerCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$Text
+    )
+    $body = [ordered]@{ text = $Text } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/genomic-sanitizer/check' $body 'compliance/genomic-sanitizer' $true
+}
+
+function Invoke-AqoeComplianceRepresentationRobustnessCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$Smiles,
+        [Parameter(Mandatory)] [string]$Model,
+        [int]$NVariants = 10
+    )
+    $body = [ordered]@{ smiles = $Smiles; model = $Model; n_variants = $NVariants } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/representation-robustness/check' $body 'compliance/representation-robustness' $true
+}
+
+function Invoke-AqoeComplianceFeatureAttributionCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [string]$Smiles,
+        [Parameter(Mandatory)] [string]$Model,
+        [int]$TopK = 10
+    )
+    $body = [ordered]@{ smiles = $Smiles; model = $Model; top_k = $TopK } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/feature-attribution/check' $body 'compliance/feature-attribution' $true
+}
+
+function Invoke-AqoeComplianceEngineConsensusCheck {
+    param(
+        [Parameter(Mandatory)] [PSCustomObject]$Client,
+        [Parameter(Mandatory)] [long]$NQubits
+    )
+    $body = [ordered]@{ n_qubits = $NQubits } | ConvertTo-Json -Compress
+    Invoke-AqoeRequest $Client 'POST' '/compliance/engine-consensus/check' $body 'compliance/engine-consensus' $true
+}
+
 # ── Citation ──────────────────────────────────────────────────────────────
 
 function Get-AqoeResultCitation {
@@ -332,4 +570,12 @@ Export-ModuleMember -Function @(
     'New-AqoeDeveloperKey','Get-AqoeDeveloperKeys','Remove-AqoeDeveloperKey'
     'Get-AqoeKeyUsage','Get-AqoeTiers','Get-AqoeWebhookStats','Get-AqoeWebhookEvents'
     'Get-AqoeResultCitation'
+    'Invoke-AqoeComplianceAssess','Get-AqoeComplianceReport','Get-AqoeComplianceGapAnalysis'
+    'Invoke-AqoeComplianceCertify','Invoke-AqoeComplianceFullPackage'
+    'Get-AqoeComplianceStandards','Get-AqoeComplianceDomains'
+    'Invoke-AqoeCompliancePipelineDriftScan','Invoke-AqoeComplianceDataProvenanceCheck'
+    'Invoke-AqoeComplianceHumanOversightCheck','Invoke-AqoeComplianceDataBiasCheck'
+    'Invoke-AqoeComplianceUncertaintyQuantificationCheck','Invoke-AqoeComplianceAuditTrailCheck'
+    'Invoke-AqoeComplianceGenomicSanitizerCheck','Invoke-AqoeComplianceRepresentationRobustnessCheck'
+    'Invoke-AqoeComplianceFeatureAttributionCheck','Invoke-AqoeComplianceEngineConsensusCheck'
 )

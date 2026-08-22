@@ -295,6 +295,64 @@ function Test-ResultCitation {
     Assert-True ($cite -like '*optimize*') 'cite has endpoint'
 }
 
+function Test-ComplianceAssessSendsSystemIdAndDomain {
+    Write-Host '[compliance_assess_sends_system_id_and_domain]'
+    $m = New-MockHandler
+    Push-MockResponse $m 200 '{"assessment_id":"a-1"}'
+    $c = New-TestClient 'key' $m
+    Invoke-AqoeComplianceAssess -Client $c -SystemId 'sys-1' -Domain 'pharma' | Out-Null
+    Assert-True ($m.Last.Url -like '*/compliance/article9/assess*') 'URL correct'
+    Assert-True ($m.Last.Body -like '*"system_id":"sys-1"*')        'body has system_id'
+    Assert-True ($m.Last.Body -like '*"domain":"pharma"*')          'body has domain'
+    Assert-True ($m.Last.Body -notlike '*description*')             'body omits unset description'
+}
+
+function Test-ComplianceReportAndGapAnalysisUseAssessmentId {
+    Write-Host '[compliance_report_and_gap_analysis_use_assessment_id]'
+    $m = New-MockHandler
+    Push-MockResponse $m 200 '{"status":"ok"}'
+    $c = New-TestClient 'key' $m
+    Get-AqoeComplianceReport -Client $c -AssessmentId 'assess-1' | Out-Null
+    Assert-True ($m.Last.Url -like '*/compliance/article9/report/assess-1*') 'report URL correct'
+    Push-MockResponse $m 200 '{"status":"ok"}'
+    Get-AqoeComplianceGapAnalysis -Client $c -AssessmentId 'assess-1' | Out-Null
+    Assert-True ($m.Last.Url -like '*/compliance/article9/gap-analysis/assess-1*') 'gap-analysis URL correct'
+}
+
+function Test-ComplianceDataProvenanceCheckRequiresDomain {
+    Write-Host '[compliance_data_provenance_check_requires_domain]'
+    $m = New-MockHandler
+    Push-MockResponse $m 200 '{"status":"ok"}'
+    $c = New-TestClient 'key' $m
+    Invoke-AqoeComplianceDataProvenanceCheck -Client $c -DatasetId 'ds-1' -Domain 'pharma' `
+        -DesignChoices 'a real, sufficiently long design rationale' -QualityAttestation $true | Out-Null
+    Assert-True ($m.Last.Body -like '*"dataset_id":"ds-1"*') 'body has dataset_id'
+    Assert-True ($m.Last.Body -like '*"domain":"pharma"*')   'body has domain'
+    Assert-True ($m.Last.Body -like '*"quality_attestation":true*') 'body has quality_attestation'
+    Assert-True ($m.Last.Body -notlike '*collection_origin_and_purpose*') 'body omits unset field'
+}
+
+function Test-ComplianceHumanOversightCheckDefaultsBiometricFalse {
+    Write-Host '[compliance_human_oversight_check_defaults_biometric_false]'
+    $m = New-MockHandler
+    Push-MockResponse $m 200 '{"status":"ok"}'
+    $c = New-TestClient 'key' $m
+    Invoke-AqoeComplianceHumanOversightCheck -Client $c -SystemId 'sys-1' -Domain 'pharma' `
+        -MonitoringAndAnomalyDetection 'real-time drift monitor' | Out-Null
+    Assert-True ($m.Last.Body -like '*"involves_biometric_identification":false*') 'biometric flag false'
+    Assert-True ($m.Last.Body -like '*"monitoring_and_anomaly_detection":"real-time drift monitor"*') 'monitoring field present'
+}
+
+function Test-ComplianceEngineConsensusCheckSendsNQubits {
+    Write-Host '[compliance_engine_consensus_check_sends_n_qubits]'
+    $m = New-MockHandler
+    Push-MockResponse $m 200 '{"consensus":true}'
+    $c = New-TestClient 'key' $m
+    Invoke-AqoeComplianceEngineConsensusCheck -Client $c -NQubits 53 | Out-Null
+    Assert-True ($m.Last.Url -like '*/compliance/engine-consensus/check*') 'URL correct'
+    Assert-True ($m.Last.Body -like '*"n_qubits":53*') 'body has n_qubits'
+}
+
 # ── Run all tests ─────────────────────────────────────────────────────────
 
 Write-Host '=== AQOE PowerShell SDK Tests ===' -ForegroundColor Cyan
@@ -320,6 +378,11 @@ Test-DeveloperCreateKeyInvalidTier
 Test-DeveloperListKeysOk
 Test-DeveloperRevokeSendsDelete
 Test-ResultCitation
+Test-ComplianceAssessSendsSystemIdAndDomain
+Test-ComplianceReportAndGapAnalysisUseAssessmentId
+Test-ComplianceDataProvenanceCheckRequiresDomain
+Test-ComplianceHumanOversightCheckDefaultsBiometricFalse
+Test-ComplianceEngineConsensusCheckSendsNQubits
 
 Write-Host ''
 if ($script:FailCount -eq 0) {
