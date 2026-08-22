@@ -3332,4 +3332,18 @@ n_qubits=53 і n_qubits=5000 (режим Mantissa Horizon) обидва дали
 
 ---
 
+### K-88 — розширення `/compliance/*` на решту SDK: `aqoe-sdk-c`'s `aqoe_certify()` ніколи не компілювався (`r.ok` — неіснуюче поле структури)
+
+Продовження K-87 — партнер попросив розширити `ComplianceModule`-паритет із `sdk-python` на решту 21 SDK. По ходу (`sdk-js`, `aqoe-sdk-ts`, `aqoe-sdk-rs`, `aqoe-sdk-bash`, `aqoe-sdk-ps`, `aqoe-sdk-go`, `aqoe-sdk-ruby`, `aqoe-sdk-php`, `aqoe-sdk-lua`, `aqoe-sdk-r`, `aqoe-sdk-julia`, `aqoe-sdk-c` — усі живо перевірені: local toolchain де був (`node`/`cargo`/`bash`/`pwsh`), інакше Docker-контейнер офіційного образу мови) знайдено реальний передіснуючий баг у `aqoe-sdk-c/aqoe.c::aqoe_certify()`: гілка `param_budget < 1000` записувала `r.ok = 0` — поля `ok` в `aqoe_result_t` **не існує** (`aqoe.h` має лише `error/error_msg/retry_after/raw_json/probability/engine/computation_ms/endpoint`). У чистому C це не warning, а **hard compile error** — файл не міг зібратись жодного разу з моменту, коли цей рядок з'явився, незалежно від compliance-роботи. Живо підтверджено: `gcc -std=c11 -Wall -Wextra` падає з `error: 'aqoe_result_t' has no member named 'ok'` на чистому HEAD (до мого редагування).
+
+**Виправлено:** `r.error = AQOE_ERR_INPUT` + реальне повідомлення, за тим самим патерном, що вже використовує `aqoe_developer_create_key()` для власної tier/environment-валідації. Побічно `gcc -Wformat-truncation` впіймав ще один реальний (хоч і непов'язаний з існуючим кодом, мій власний) недогляд — `pipeline_drift_scan`-буфер `body[16640]` замалий для найгіршого випадку `src[16384]+fn[256]`+overhead — розширено до `16384+256+64`.
+
+Кожен SDK-порт: вільнотекстові поля (description, provenance/oversight prose) екрануються через мовний JSON-механізм чи власний escape-хелпер, а не наївну `%s`-інтерполяцію, яку файли вже використовують для SMILES/назв — цей клас полів значно частіше містить лапки. Де SDK принципово "без JSON-залежності" (bash/lua/R/Julia/PHP-подібний ручний парсинг) — відповіді повертаються як сирий текст (`raw_json`/`rawJson`), той самий підхід, що вже застосований у цих файлах для `screen()`'s `hits`-масиву (K-61). Кожен порт: 17/17 методів, живі тести (mock-transport), 0 регресій, окремий коміт.
+
+**Тести (сумарно, нові):** sdk-js 5, aqoe-sdk-ts 5, aqoe-sdk-rs 5, aqoe-sdk-bash 5, aqoe-sdk-ps 5, aqoe-sdk-go 5, aqoe-sdk-ruby 5, aqoe-sdk-php 5, aqoe-sdk-lua 5, aqoe-sdk-r 5, aqoe-sdk-julia 5, aqoe-sdk-c 5 — 60 нових тестів, 0 провалів.
+
+Продовжується (у процесі): `aqoe-sdk-cpp`, `aqoe-sdk-dart`, `aqoe-sdk-dotnet`, `aqoe-sdk-java`, `aqoe-sdk-kotlin`, `aqoe-sdk-matlab`, `aqoe-sdk-scala`, `aqoe-sdk-swift`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
