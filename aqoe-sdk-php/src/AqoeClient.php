@@ -21,9 +21,19 @@ readonly class ComputeResult
     ) {}
 }
 
+/**
+ * 2026-08-22 fix: hits used to be a bare int via getInt($resp, 'hits') --
+ * the real API's "hits" field is a JSON array of compound objects, not a
+ * count, so the digit-only regex never matched and every real call
+ * silently returned hits=0. This SDK deliberately has no JSON library
+ * dependency for response parsing, so rather than hand-roll a fragile
+ * per-field object parser, hitCount is computed correctly (top-level
+ * object count, not confused by nested fields like pains_alert) and the
+ * raw JSON array text is exposed for callers who want individual fields.
+ */
 readonly class ScreenResult
 {
-    public function __construct(public int $hits) {}
+    public function __construct(public int $hitCount, public string $hitsJson) {}
 }
 
 readonly class CreditsResult
@@ -147,6 +157,57 @@ class AqoeClient
         return 0;
     }
 
+    /** Extracts the raw JSON array text for a "key":[...] field, correctly
+     *  bracket-matched (handles nested objects/arrays inside each element,
+     *  e.g. a hit's own pains_alert sub-object) -- unlike a naive regex,
+     *  which cannot safely bound a nested structure. */
+    private function getArrayRaw(string $json, string $key): string
+    {
+        $needle = "\"{$key}\":[";
+        $start = strpos($json, $needle);
+        if ($start === false) {
+            return '[]';
+        }
+        $arrStart = $start + strlen($needle) - 1;
+        $depth = 0;
+        $len = strlen($json);
+        for ($i = $arrStart; $i < $len; $i++) {
+            $c = $json[$i];
+            if ($c === '[' || $c === '{') {
+                $depth++;
+            } elseif ($c === ']' || $c === '}') {
+                $depth--;
+                if ($depth === 0) {
+                    return substr($json, $arrStart, $i - $arrStart + 1);
+                }
+            }
+        }
+        return '[]';
+    }
+
+    /** Counts top-level objects directly inside a JSON array (depth 1),
+     *  ignoring nested objects deeper than that. */
+    private function countTopLevelObjects(string $arrayText): int
+    {
+        $depth = 0;
+        $count = 0;
+        $len = strlen($arrayText);
+        for ($i = 0; $i < $len; $i++) {
+            $c = $arrayText[$i];
+            if ($c === '{') {
+                if ($depth === 1) {
+                    $count++;
+                }
+                $depth++;
+            } elseif ($c === '[') {
+                $depth++;
+            } elseif ($c === ']' || $c === '}') {
+                $depth--;
+            }
+        }
+        return $count;
+    }
+
     public function compute(int $qubits, float $target = 1.0): ComputeResult
     {
         $body = (string) json_encode(['qubits' => $qubits, 'target' => $target]);
@@ -172,11 +233,21 @@ class AqoeClient
             'target_protein' => $targetProtein,
             'top_hits'       => $topHits,
         ]);
-        [$status, $resp] = $this->request('POST', '/pharma/screen', $body);
+        // 2026-08-22 fix: this called POST /pharma/screen (through
+        // API_ENDPOINT -> /api/v1/pharma/screen), which requires full
+        // Compound objects (id/smiles/molecular_weight/logp/hbd/hba, with
+        // molecular_weight having no default) -- sending plain SMILES
+        // strings there always failed with HTTP 422 ("Input should be a
+        // valid dictionary or object"), confirmed live. The SMILES-native
+        // endpoint is /pharma/screen-smiles (api/routes/pharma.py) -- every
+        // real call through this SDK failed before this fix, not just
+        // returned wrong data.
+        [$status, $resp] = $this->request('POST', '/pharma/screen-smiles', $body);
         if ($status === 0 || $status >= 400) {
             throw new AqoeException($status);
         }
-        return new ScreenResult($this->getInt($resp, 'hits'));
+        $hitsJson = $this->getArrayRaw($resp, 'hits');
+        return new ScreenResult($this->countTopLevelObjects($hitsJson), $hitsJson);
     }
 
     public function admet(string $smiles): array
@@ -184,7 +255,12 @@ class AqoeClient
         if ($smiles === '') {
             throw new \InvalidArgumentException('smiles must not be empty');
         }
-        [$status] = $this->request('POST', '/pharma/admet', (string) json_encode(['smiles' => $smiles]));
+        // 2026-08-22 fix: same class of bug as screen() above -- this
+        // called POST /pharma/admet (requires a `compounds` list of full
+        // Compound objects, confirmed live: HTTP 422 "Field required:
+        // compounds") with a {"smiles": ...} body that endpoint doesn't
+        // accept at all. The SMILES-native endpoint is /pharma/admet-smiles.
+        [$status] = $this->request('POST', '/pharma/admet-smiles', (string) json_encode(['smiles' => $smiles]));
         if ($status === 0 || $status >= 400) {
             throw new AqoeException($status);
         }

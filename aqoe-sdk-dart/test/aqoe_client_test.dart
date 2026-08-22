@@ -74,10 +74,21 @@ void main() {
   });
 
   test('screen result', () async {
-    push(200, '{"hits":5}');
+    // 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+    // ('{"hits":5}') and never checked which URL was actually called --
+    // both hid real bugs: screen() called /pharma/screen (needs full
+    // Compound objects, always 422s on plain SMILES, confirmed live)
+    // instead of /pharma/screen-smiles, and "hits" is really an array of
+    // compound objects, not a count.
+    push(200, '{"hits":['
+        '{"id":"c0","smiles":"CC","candidate_score":0.58,"pains_alert":{"type":"NONE","count":0}},'
+        '{"id":"c1","smiles":"CCO","candidate_score":0.31,"pains_alert":{"type":"NONE","count":0}}'
+        ']}');
     final r = await client().screen(['CC', 'CCO'], 'EGFR');
-    expect(r.hits,   equals(5));
+    expect(r.hitCount, equals(2));
+    expect(r.hitsJson, contains('"candidate_score":0.58'));
     expect(lastMethod, equals('POST'));
+    expect(lastUrl, contains('/pharma/screen-smiles'));
   });
 
   test('screen empty error', () {
@@ -87,6 +98,10 @@ void main() {
   test('admet success', () async {
     push(200, '{}');
     await client().admet('CC(=O)O');
+    // 2026-08-22 fix regression: admet() used to call /pharma/admet (needs
+    // a `compounds` list, always 422s, confirmed live) instead of
+    // /pharma/admet-smiles.
+    expect(lastUrl, contains('/pharma/admet-smiles'));
   });
 
   test('admet empty error', () {

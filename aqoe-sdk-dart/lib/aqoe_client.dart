@@ -18,9 +18,18 @@ class ComputeResult {
   const ComputeResult(this.probability, this.engine, this.computationMs);
 }
 
+/// 2026-08-22 fix: hits used to be a bare int via _getInt(resp, 'hits') --
+/// the real API's "hits" field is a JSON array of compound objects, not a
+/// count, so the digit-only regex never matched and every real call
+/// silently returned hits=0. This SDK deliberately has no JSON library
+/// dependency for response parsing, so rather than hand-roll a fragile
+/// per-field object parser, hitCount is computed correctly (top-level
+/// object count, not confused by nested fields like pains_alert) and the
+/// raw JSON array text is exposed for callers who want individual fields.
 class ScreenResult {
-  final int hits;
-  const ScreenResult(this.hits);
+  final int hitCount;
+  final String hitsJson;
+  const ScreenResult(this.hitCount, this.hitsJson);
 }
 
 class CreditsResult {
@@ -118,6 +127,47 @@ class AqoeClient {
     return m != null ? int.tryParse(m.group(1)!) ?? 0 : 0;
   }
 
+  /// Extracts the raw JSON array text for a "key":[...] field, correctly
+  /// bracket-matched (handles nested objects/arrays inside each element,
+  /// e.g. a hit's own pains_alert sub-object) -- unlike a naive regex,
+  /// which cannot safely bound a nested structure.
+  String _getArrayRaw(String json, String key) {
+    final needle = '"$key":[';
+    final start = json.indexOf(needle);
+    if (start == -1) return '[]';
+    final arrStart = start + needle.length - 1;
+    var depth = 0;
+    for (var i = arrStart; i < json.length; i++) {
+      final c = json[i];
+      if (c == '[' || c == '{') {
+        depth++;
+      } else if (c == ']' || c == '}') {
+        depth--;
+        if (depth == 0) return json.substring(arrStart, i + 1);
+      }
+    }
+    return '[]';
+  }
+
+  /// Counts top-level objects directly inside a JSON array (depth 1),
+  /// ignoring nested objects deeper than that.
+  int _countTopLevelObjects(String arrayText) {
+    var depth = 0;
+    var count = 0;
+    for (var i = 0; i < arrayText.length; i++) {
+      final c = arrayText[i];
+      if (c == '{') {
+        if (depth == 1) count++;
+        depth++;
+      } else if (c == '[') {
+        depth++;
+      } else if (c == ']' || c == '}') {
+        depth--;
+      }
+    }
+    return count;
+  }
+
   Future<ComputeResult> compute(int qubits, {double target = 1.0}) async {
     final body = '{"qubits":$qubits,"target":$target}';
     final (status, resp) = await _request('POST', '/optimize', body);
@@ -132,15 +182,29 @@ class AqoeClient {
     final list = compounds.map((c) => '"$c"').join(',');
     final body =
         '{"compounds":[$list],"target_protein":"$targetProtein","top_hits":$topHits}';
-    final (status, resp) = await _request('POST', '/pharma/screen', body);
+    // 2026-08-22 fix: this called POST /pharma/screen (through
+    // apiEndpoint -> /api/v1/pharma/screen), which requires full Compound
+    // objects (id/smiles/molecular_weight/logp/hbd/hba, with
+    // molecular_weight having no default) -- sending plain SMILES strings
+    // there always failed with HTTP 422 ("Input should be a valid
+    // dictionary or object"), confirmed live. The SMILES-native endpoint
+    // is /pharma/screen-smiles (api/routes/pharma.py) -- every real call
+    // through this SDK failed before this fix, not just returned wrong data.
+    final (status, resp) = await _request('POST', '/pharma/screen-smiles', body);
     if (status == 0 || status >= 400) throw AqoeException(status);
-    return ScreenResult(_getInt(resp, 'hits'));
+    final hitsJson = _getArrayRaw(resp, 'hits');
+    return ScreenResult(_countTopLevelObjects(hitsJson), hitsJson);
   }
 
   Future<void> admet(String smiles) async {
     if (smiles.isEmpty) throw ArgumentError('smiles must not be empty');
+    // 2026-08-22 fix: same class of bug as screen() above -- this called
+    // POST /pharma/admet (requires a `compounds` list of full Compound
+    // objects, confirmed live: HTTP 422 "Field required: compounds") with
+    // a {"smiles": ...} body that endpoint doesn't accept at all. The
+    // SMILES-native endpoint is /pharma/admet-smiles.
     final (status, _) =
-        await _request('POST', '/pharma/admet', '{"smiles":"$smiles"}');
+        await _request('POST', '/pharma/admet-smiles', '{"smiles":"$smiles"}');
     if (status == 0 || status >= 400) throw AqoeException(status);
   }
 
