@@ -1013,3 +1013,49 @@ class TestDataBiasCheckEndpoint:
             "smiles": [],
         })
         assert r.status_code == 422
+
+
+class TestUncertaintyQuantificationCheckEndpoint:
+    """POST /compliance/uncertainty-quantification/check -- Etap 6.5."""
+
+    def test_valid_model_and_smiles_returns_full_structure(self, client):
+        r = client.post("/api/v1/compliance/uncertainty-quantification/check", json={
+            "smiles": "CN1CCC[C@H]1c1cccnc1",
+            "model": "bbb",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["model_available"] is True
+        assert 0.0 <= body["point_estimate"] <= 1.0
+        assert 0.0 <= body["tree_vote_agreement_pct"] <= 100.0
+        assert body["confidence_band"] in ("high", "medium", "low")
+        assert body["n_trees"] == 300
+        assert "Article 15" in body["article_reference"]
+        assert "CANNOT" in body["methodology_note"]
+
+    def test_all_four_models_accepted(self, client):
+        for model_name in ("bbb", "pgp", "herg", "dili"):
+            r = client.post("/api/v1/compliance/uncertainty-quantification/check", json={
+                "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+                "model": model_name,
+            })
+            assert r.status_code == 200
+            assert r.json()["model"] == model_name
+
+    def test_unknown_model_rejected(self, client):
+        r = client.post("/api/v1/compliance/uncertainty-quantification/check", json={
+            "smiles": "CCO",
+            "model": "not_a_real_model",
+        })
+        assert r.status_code == 422
+
+    def test_invalid_smiles_returns_honest_error(self, client):
+        r = client.post("/api/v1/compliance/uncertainty-quantification/check", json={
+            "smiles": "not_a_real_smiles_string",
+            "model": "bbb",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["model_available"] is True
+        assert body["point_estimate"] is None
+        assert body["error"]

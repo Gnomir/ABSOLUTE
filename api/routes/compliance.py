@@ -38,6 +38,7 @@ from api.routes._engine_shared import (
 )
 from core.data_bias_pre_check import TooManyCompounds, check_data_bias
 from core.pipeline_drift_scanner import InvalidVariableName, scan_pipeline_source
+from core.prediction_uncertainty import SUPPORTED_MODELS, UnknownModel, quantify
 from utils.bounded_collections import BoundedDict
 
 router = APIRouter()
@@ -326,6 +327,32 @@ class DataBiasCheckResponse(BaseModel):
     scaffold_analysis: Dict[str, Any]
     article_reference: str
     legal_note: str
+
+
+class UncertaintyQuantificationRequest(BaseModel):
+    smiles: str = Field(..., min_length=1, max_length=2000)
+    model: str = Field(..., description="Which ADMET model: bbb | pgp | herg | dili")
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, v: str) -> str:
+        if v not in SUPPORTED_MODELS:
+            raise ValueError(f"Invalid model '{v}'. Valid: {list(SUPPORTED_MODELS)}")
+        return v
+
+
+class UncertaintyQuantificationResponse(BaseModel):
+    smiles: str
+    model: str
+    model_available: bool
+    point_estimate: Optional[float] = None
+    prediction_std: Optional[float] = None
+    tree_vote_agreement_pct: Optional[float] = None
+    confidence_band: Optional[str] = None
+    n_trees: Optional[int] = None
+    error: Optional[str] = None
+    article_reference: str
+    methodology_note: str
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -782,6 +809,58 @@ async def data_bias_check(req: DataBiasCheckRequest, request: Request):
             "(Article 10(2)(f)) remains the provider's own "
             "responsibility."
         ),
+    )
+
+
+@router.post(
+    "/compliance/uncertainty-quantification/check",
+    response_model=UncertaintyQuantificationResponse,
+    tags=["compliance"],
+)
+async def uncertainty_quantification_check(
+    req: UncertaintyQuantificationRequest, request: Request
+):
+    """
+    Per-prediction uncertainty for one of the 4 real ADMET RandomForest
+    models (bbb/pgp/herg/dili), related to Article 15 (Accuracy,
+    robustness and cybersecurity, Regulation (EU) 2024/1689) -- see
+    docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.5.
+
+    This does NOT re-derive the ensemble-disagreement std-dev signal
+    already live in /pharma/admet-smiles (p_bbb_plus_uncertainty etc.,
+    core/cns_penetration_predictor.py / core/dili_herg_predictor.py) --
+    it reuses those same models directly and adds an interpretable
+    confidence band plus tree-vote agreement percentage on top.
+
+    This reports a STRUCTURAL SIGNAL ONLY -- how much the ensemble's own
+    trees agree with each other on this one input. It does NOT and
+    CANNOT certify that the model's prediction is scientifically
+    correct, and does NOT substitute for the accuracy/robustness
+    evidence required by Article 15 -- that remains the provider's own
+    responsibility.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/uncertainty-quantification/check"
+    )
+    try:
+        result = quantify(req.model, req.smiles)
+    except UnknownModel as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return UncertaintyQuantificationResponse(
+        smiles=req.smiles,
+        model=req.model,
+        article_reference="Article 15 (Accuracy, robustness and cybersecurity), Regulation (EU) 2024/1689",
+        methodology_note=(
+            "tree_vote_agreement_pct is the real fraction of the "
+            "RandomForest's 300 individual trees whose class vote "
+            "matches the ensemble's majority class on this input -- a "
+            "structural agreement signal, not a probability of "
+            "correctness. It does NOT and CANNOT certify scientific "
+            "accuracy -- that judgment (Article 15) remains the "
+            "provider's own responsibility."
+        ),
+        **result,
     )
 
 
