@@ -12011,7 +12011,7 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 | Результат проби | Зона | Дія |
 |---|---|---|
 | `all_passed = True` | Зелена | Жодних дій, контракт синхронізований |
-| `openapi_spec_matches_live_routes` FAIL | Жовта/Червона | Задокументований шлях більше не існує на живому API — виправити конкретний ключ у `openapi.yaml` (НЕ повна регенерація файлу — там рукописний контакт/місія/теги, які втратяться) |
+| `openapi_spec_matches_live_routes` FAIL | Жовта/Червона | Задокументований шлях більше не існує на живому API — виправити конкретний ключ у `openapi.yaml` вручну (це напрям "stale path", протилежний напрям "новий endpoint не задокументований" — див. §41 нижче) |
 | `wrapper_fields:*` FAIL | Червона | Wrapper читає поле, якого немає на `ScreenHit` — той самий клас, що K-55/K-56; перевірити чи це реальний баг чи легітимний client-side default (тоді додати в `_NOT_A_DRIFT_FIELD`) |
 
 ### Troubleshooting
@@ -12047,3 +12047,116 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
   - **Рішення:** запускати тест-suite кожного `aqoe-*`-плагіна ОКРЕМОЮ
     pytest-командою (`pytest aqoe-X/tests/`), ніколи не об'єднувати
     кілька в один виклик.
+
+---
+
+## 41. OpenAPI Spec Auto-Merge (`scripts/generate_openapi_spec.py`)
+
+**Для кого:** будь-хто, хто підтримує `aqoe-openapi/openapi.yaml` або
+пише codegen-клієнт проти нього.
+**Що ви отримуєте:** автоматичне закриття протилежного напряму дрейфу
+до §40 — не "задокументований шлях більше не існує" (те вже покриває
+сентинел), а "живий публічний endpoint взагалі не задокументований".
+Саме цей напрям дав реальну знахідку K-62 (22.08.2026): 24 публічних
+endpoints (`/synergy/*` × 11, `/pharma/*` × 13) були відсутні в spec —
+попередня оцінка того самого гапу (D-04) називала лише 7.
+
+### Системні вимоги
+
+| Залежність | Версія |
+|---|---|
+| Python | 3.11+ |
+| PyYAML | 6.0+ |
+| Той самий `.venv`, що й основний застосунок (потрібен повний імпорт `api.gateway.app`) | — |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `scripts/generate_openapi_spec.py` | Сам генератор/drift-gate |
+| `aqoe-openapi/openapi.yaml` | Файл, що мерджиться (ручна курація зберігається — скрипт лише додає) |
+| `scripts/run_all_tests.sh` | Suite 0 — запускає `--check` перед основними тестами |
+
+### Швидкий старт
+
+```bash
+PYTHONPATH="$(pwd)" TEST_MODE=true PYTHONIOENCODING=utf-8 \
+  python scripts/generate_openapi_spec.py --check
+```
+
+**Очікуваний консольний вивід (усе синхронізовано):**
+
+```
+aqoe-openapi/openapi.yaml: 0 undocumented public endpoints (up to date).
+```
+
+**Реальний вивід до фіксу (22.08.2026, K-62):**
+
+```
+24 undocumented public endpoint(s):
+  /api/v1/pharma/admet
+  /api/v1/pharma/capabilities
+  ...
+  /api/v1/synergy/verify-architecture
+
+--check: yaml is out of date -- run without --check to merge.
+```
+
+Без `--check` (запис у файл):
+
+```bash
+PYTHONPATH="$(pwd)" TEST_MODE=true python scripts/generate_openapi_spec.py
+# Merged 36 new component schema(s): ['ADMETRequest', ..., 'VerifyArchitectureRequest']
+# Merged 24 path(s) into .../aqoe-openapi/openapi.yaml.
+```
+
+### Як це працює (межі навмисні, не недогляд)
+
+1. Бере `api.gateway.app.openapi()` — живу, завжди актуальну FastAPI-
+   схему (453 шляхи на момент K-62).
+2. Обчислює "область публічності" через уже існуючий `tags:` список
+   у самому `openapi.yaml` — якщо тег вже там (`pharma`, `synergy`,
+   ...), усі live-шляхи з цим тегом мають бути задокументовані.
+   Емпірично підтверджено: теги `core`/`developer`/`industry`/
+   `utilities` мають 0 live-збігів за такою схемою тегування — тобто
+   скрипт НІКОЛИ не намагається опублікувати internal/admin-маршрути
+   (~436 з 453), лише закриває реальний гап у вже курованих
+   категоріях.
+3. Копіює відповідні `paths`- та транзитивно потрібні
+   `components.schemas`-об'єкти ДОСЛІВНО з живої схеми — жодне поле
+   не написане вручну, тому нічого тут не може бути вигадкою чи
+   перебільшенням.
+4. Дописує в кінець файлу (paths) і перед `paths:` (schemas) —
+   ручна курація (mission statement, contact, reusable responses,
+   security schemes) лишається недоторканою.
+
+### Таблиця інтерпретації
+
+| Результат | Зона | Дія |
+|---|---|---|
+| `0 undocumented public endpoints` | Зелена | Нічого не робити |
+| `--check` exit 1, N endpoints | Жовта | Запустити без `--check`, закомітити оновлений `openapi.yaml` |
+| Suite 0 FAILED у `run_all_tests.sh` | Червона (CI) | Те саме — spec відстав від живого API, не мерджити наосліп без перегляду diff |
+
+### Troubleshooting
+
+- **Помилка:** `ModuleNotFoundError: No module named 'api'`
+  - **Причина:** Запущено без `PYTHONPATH` на корінь репозиторію —
+    `api.gateway` не резолвиться при прямому `python scripts/....py`.
+  - **Рішення:** `PYTHONPATH="$(pwd)" python scripts/generate_openapi_spec.py`.
+
+- **Новий тег ніколи не з'являється в мерджі, хоч endpoint живий**
+  - **Причина:** свідома межа — скрипт мерджить лише вже курований
+    тег. Зовсім новий домен (новий тег, якого ще немає в `tags:`
+    yaml-файлу) скрипт не бачить.
+  - **Рішення:** спершу вручну додати запис у `tags:` (з описом), потім
+    запустити генератор — з цього моменту домен під автоматичним
+    покриттям назавжди.
+
+- **Великий `git diff` (тисячі рядків) при першому запуску після
+  довгої перерви** — очікувано, не помилка: вставка нового блоку
+  ранiше у файлі (`components.schemas`) зсуває номери рядків усього,
+  що йде після нього, і naive line-diff показує це як
+  delete+insert, хоч контент не змінився. Перевірка: `python -c
+  "import yaml; a=yaml.safe_load(open(f1)); b=yaml.safe_load(open(f2));
+  print(a['paths']==... )"` — порівняти розпарсені словники, не текст.
