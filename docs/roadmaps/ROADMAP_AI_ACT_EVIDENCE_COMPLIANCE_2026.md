@@ -194,7 +194,7 @@ K.md` K-69.
 
 | # | Пункт | Мета | Реальний фундамент | Перед кодом | Статус |
 |---|---|---|---|---|---|
-| 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ⬜ |
+| 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-73) |
 | 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ⬜ |
 | 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ⬜ |
 | 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ⬜ |
@@ -219,13 +219,16 @@ K.md` K-69.
 4–5 — бізнес/юридичний рівень, явно заблоковані без окремого дозволу
 партнера (див. секції вище). Етап 6.1 — готово (22.08.2026, коміт
 `4894876`, K-70). Етап 6.2 — готово (22.08.2026, коміт `aee7c31`,
-K-71). Етап 6.3 — готово (22.08.2026, коміт `3897963`, K-72): `POST
-/compliance/human-oversight/check`, чек-лист на реальному тексті
-Article 14(4)-(5), окремий ендпоінт (не чіпав `has_human_oversight:
-bool` в `AssessRequest`), живо перевірено обидва сценарії на
-реальному сервері. **Tier 1 повністю закрито.** **Наступний крок:
-6.4, Data Bias / Structural Imbalance Pre-Check** (перший пункт
-Tier 2 — реальний фундамент: `core/compound_anomaly_sentinel.py`
-Isolation Forest + RDKit, потребує підтвердження конкретного RDKit
-API прямим викликом у venv перед кодом). Далі — послідовно 6.5 → 6.9
-в порядку таблиць.
+K-71). Етап 6.3 — готово (22.08.2026, коміт `3897963`, K-72). **Tier 1
+повністю закрито.** Етап 6.4 — готово (22.08.2026, коміт `9669c3c`,
+K-73): `POST /compliance/data-bias/check` — реальний Bemis-Murcko
+scaffold через RDKit (API підтверджено прямим викликом у venv перед
+кодом, включно з тимчасовим DLL-блокером, задокументованим у
+`core/data_bias_pre_check.py`) + перевикористаний, не модифікований
+Isolation Forest з `core/compound_anomaly_sentinel.py`. Живо
+перевірено на реальному сервері, включно з підтвердженням, що RDKit
+працює всередині Docker-контейнера. **Наступний крок: 6.5,
+Uncertainty Quantification** (реальний фундамент: `core/ml_models/
+*.joblib` RandomForest-моделі; перед кодом — прямий `joblib.load(...)
+.estimators_` виклик у venv для підтвердження форми даних і
+латентності). Далі — послідовно 6.6 → 6.9 в порядку таблиць.
