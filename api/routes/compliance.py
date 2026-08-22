@@ -40,6 +40,7 @@ from core.audit_trail_pre_check import (
     NoRecordsSubmitted, TooManyRecords, check_audit_trail_markers,
 )
 from core.data_bias_pre_check import TooManyCompounds, check_data_bias
+from core.feature_attribution_check import check_feature_attribution
 from core.genomic_data_sanitizer_check import (
     TextTooLong, check_genomic_data_sanitizer,
 )
@@ -439,6 +440,42 @@ class RepresentationRobustnessResponse(BaseModel):
     point_estimates: List[float]
     spread: Optional[float] = None
     all_predictions_identical: Optional[bool] = None
+    error: Optional[str] = None
+    article_reference: str
+    methodology_note: str
+
+
+class AtomHighlightResponse(BaseModel):
+    bit_index: int
+    global_importance: float
+    atom_envs: List[List[int]]
+    has_hash_collision: bool
+
+
+class FeatureAttributionRequest(BaseModel):
+    smiles: str = Field(..., min_length=1, max_length=2000)
+    model: str = Field(..., description="Which ADMET model: bbb | pgp | herg | dili")
+    top_k: int = Field(10, ge=1, le=50)
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, v: str) -> str:
+        if v not in SUPPORTED_MODELS:
+            raise ValueError(f"Invalid model '{v}'. Valid: {list(SUPPORTED_MODELS)}")
+        return v
+
+
+class FeatureAttributionResponse(BaseModel):
+    smiles: str
+    model: str
+    model_available: bool
+    smiles_valid: bool
+    top_k_requested: int
+    n_bits_on: int
+    highlights: List[AtomHighlightResponse]
+    fingerprint_importance_total_pct: float
+    descriptor_importance_residual_pct: float
+    descriptor_names_not_atom_mappable: List[str]
     error: Optional[str] = None
     article_reference: str
     methodology_note: str
@@ -1132,6 +1169,77 @@ async def representation_robustness_check(
             "perturbation. It does NOT and CANNOT certify Article 15 "
             "robustness -- that judgment remains the provider's own "
             "responsibility."
+        ),
+    )
+
+
+@router.post(
+    "/compliance/feature-attribution/check",
+    response_model=FeatureAttributionResponse,
+    tags=["compliance"],
+)
+async def feature_attribution_check(req: FeatureAttributionRequest, request: Request):
+    """
+    Global-importance-weighted atom highlighting for one of the 4 real
+    ADMET RandomForest models, related to explainability expectations
+    (Article 15/13, Regulation (EU) 2024/1689) -- see docs/roadmaps/
+    ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.9 and the research
+    spike at docs/roadmaps/ETAP_6_9_XAI_FEATURE_ATTRIBUTION_SPIKE_
+    2026-08-22.md.
+
+    Takes the Morgan fingerprint bits actually ON in the submitted
+    molecule, ranks them by the model's real, standard sklearn
+    `feature_importances_`, and maps the top-K to their real
+    (atom_index, radius) environments via RDKit's bit-info API.
+
+    *** THIS IS NOT SHAP AND NOT A TRUE LOCAL EXPLANATION. *** It does
+    not account for feature interactions specific to this one
+    prediction. For bbb/dili, a real, measured minority of the model's
+    total importance sits in 8 scalar descriptors that never map to a
+    specific atom -- reported as an explicit residual percentage, not
+    hidden. Fingerprint bits can have real hash collisions (more than
+    one atom environment per bit index) -- flagged per highlight, not
+    silently resolved. Does NOT and CANNOT certify explainability
+    compliance -- that judgment remains the provider's own
+    responsibility.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/feature-attribution/check"
+    )
+    try:
+        result = check_feature_attribution(req.model, req.smiles, req.top_k)
+    except UnknownModel as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return FeatureAttributionResponse(
+        smiles=req.smiles,
+        model=req.model,
+        model_available=result.model_available,
+        smiles_valid=result.smiles_valid,
+        top_k_requested=result.top_k_requested,
+        n_bits_on=result.n_bits_on,
+        highlights=[
+            AtomHighlightResponse(
+                bit_index=h.bit_index,
+                global_importance=h.global_importance,
+                atom_envs=[list(e) for e in h.atom_envs],
+                has_hash_collision=h.has_hash_collision,
+            )
+            for h in result.highlights
+        ],
+        fingerprint_importance_total_pct=result.fingerprint_importance_total_pct,
+        descriptor_importance_residual_pct=result.descriptor_importance_residual_pct,
+        descriptor_names_not_atom_mappable=result.descriptor_names_not_atom_mappable,
+        error=result.error,
+        article_reference="Article 15/13 (Accuracy, robustness and cybersecurity / Transparency), Regulation (EU) 2024/1689",
+        methodology_note=(
+            "This is GLOBAL-IMPORTANCE-WEIGHTED SUBSTRUCTURE "
+            "HIGHLIGHTING, NOT SHAP, NOT a true local explanation. "
+            "Bit importance is ranked using the model's own real "
+            "feature_importances_ (trained, not invented); only bits "
+            "actually present in this molecule are shown. It does NOT "
+            "and CANNOT certify explainability compliance -- that "
+            "judgment remains the provider's own responsibility."
         ),
     )
 

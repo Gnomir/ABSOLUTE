@@ -1194,3 +1194,54 @@ class TestRepresentationRobustnessCheckEndpoint:
             "n_variants": 999,
         })
         assert r.status_code == 422
+
+
+class TestFeatureAttributionCheckEndpoint:
+    """POST /compliance/feature-attribution/check -- Etap 6.9."""
+
+    def test_nicotine_bbb_returns_ranked_highlights(self, client):
+        r = client.post("/api/v1/compliance/feature-attribution/check", json={
+            "smiles": "CN1CCC[C@H]1c1cccnc1",
+            "model": "bbb",
+            "top_k": 5,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["smiles_valid"] is True
+        assert len(body["highlights"]) > 0
+        assert len(body["highlights"]) <= 5
+        assert body["descriptor_names_not_atom_mappable"] == [
+            "MolWt", "MolLogP", "NumHBD", "NumHBA", "TPSA",
+            "NumRotatableBonds", "NumRings", "NumAromaticRings",
+        ]
+        assert "NOT SHAP" in body["methodology_note"]
+
+    def test_pgp_has_zero_descriptor_residual(self, client):
+        r = client.post("/api/v1/compliance/feature-attribution/check", json={
+            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+            "model": "pgp",
+            "top_k": 5,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["descriptor_importance_residual_pct"] == 0.0
+        assert body["descriptor_names_not_atom_mappable"] == []
+
+    def test_unknown_model_rejected(self, client):
+        r = client.post("/api/v1/compliance/feature-attribution/check", json={
+            "smiles": "CCO",
+            "model": "not_a_real_model",
+            "top_k": 5,
+        })
+        assert r.status_code == 422
+
+    def test_invalid_smiles_returns_honest_error(self, client):
+        r = client.post("/api/v1/compliance/feature-attribution/check", json={
+            "smiles": "not_a_real_smiles_string",
+            "model": "bbb",
+            "top_k": 5,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["smiles_valid"] is False
+        assert body["error"]
