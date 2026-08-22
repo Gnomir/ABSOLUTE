@@ -26,7 +26,7 @@
       "description": "SMILES-based pharma compound screening",
       "content_type": "application/json",
       "example_body": "{\"compounds\": [\"CC1=CC=CC=C1\", \"c1ccc(cc1)N\"], \"target_protein\": \"EGFR\", \"top_hits\": 10}",
-      "response_fields": ["hits", "total_screened", "target_protein"],
+      "response_fields": ["hits", "compounds_screened", "quantum_engine"],
       "labview_hint": "Build array of SMILES strings; use Flatten Array + Join Strings for JSON body"
     },
     {
@@ -50,8 +50,8 @@
     {
       "name":        "health",
       "method":      "GET",
-      "path":        "/api/v1/health",
-      "description": "API health check — use to verify connection before measurements",
+      "path":        "/health",
+      "description": "API health check (mounted directly on the app, NOT under /api/v1) — use to verify connection before measurements",
       "response_fields": ["status", "engine", "version"],
       "labview_hint": "Use in Init sequence before DAQ loop; check status == 'ok'"
     }

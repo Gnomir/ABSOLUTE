@@ -31,13 +31,17 @@ def _headers(api_key: str) -> dict:
 
 
 def _request(base_url: str, api_key: str, method: str, path: str,
-             body: str = "") -> Dict[str, Any]:
+             body: str = "", raw_path: bool = False) -> Dict[str, Any]:
+    """raw_path=True bypasses the _AQOE_ENDPOINT ("/api/v1") prefix -- needed
+    for /health, which is mounted directly on the FastAPI app
+    (api/gateway.py `@app.get("/health")`), not under an /api/v1 router."""
     try:
         import requests as _req
     except ImportError:
         return {"error": "requests not installed. Run: pip install requests",
                 "status": 0}
-    url = base_url.rstrip("/") + _AQOE_ENDPOINT + path
+    prefix = "" if raw_path else _AQOE_ENDPOINT
+    url = base_url.rstrip("/") + prefix + path
     h   = _headers(api_key)
     try:
         if method == "GET":
@@ -53,8 +57,15 @@ def _request(base_url: str, api_key: str, method: str, path: str,
 
 def health_check(base_url: str = _DEFAULT_BASE_URL,
                  api_key: str = "") -> Dict[str, Any]:
-    """GET /health — check AQOE API status."""
-    resp = _request(base_url, api_key, "GET", "/health")
+    """GET /health — check AQOE API status.
+
+    2026-08-22 fix (K-62): this used to go through _request()'s automatic
+    "/api/v1" prefix, hitting the nonexistent /api/v1/health -- confirmed
+    live: /api/v1/health -> 404, /health -> 200 (health is mounted directly
+    on the app, not under the /api/v1 router, api/gateway.py `@app.get
+    ("/health")`). health_check() 404'd on every real call.
+    """
+    resp = _request(base_url, api_key, "GET", "/health", raw_path=True)
     if resp.get("status") == 200:
         return json.loads(resp["body"])
     return resp
@@ -85,22 +96,40 @@ def screen_smiles(base_url: str, api_key: str,
                   target_protein: str = "EGFR",
                   top_hits: int = 10) -> List[Dict[str, Any]]:
     """
-    Screen SMILES via O(1) amplitude scoring.
-    smiles_csv: comma-separated SMILES (LabVIEW Join Strings → comma delimiter).
-    Returns list of {rank, smiles, aqoe_score} sorted by score descending.
+    Screen SMILES via the real /pharma/screen-smiles cascade (Lipinski +
+    ADMET + O(1) amplitude binding estimate + PAINS), not a raw amplitude
+    proxy. smiles_csv: comma-separated SMILES (LabVIEW Join Strings ->
+    comma delimiter). Returns hits sorted by candidate_score descending,
+    with {rank, smiles, aqoe_score, binding_energy_kcal_mol, pic50,
+    qed_score, herg_risk} per hit.
+
+    2026-08-22 fix (K-62/K-55-class bug): this used to call POST /optimize
+    once per SMILES with "qubits = 50 + len(smiles)*3" as a fake
+    molecular-weight proxy, and returned that raw O(1) probability as
+    "aqoe_score" -- no real chemistry (no Lipinski, no ADMET, no binding
+    estimate) ever ran. Same root cause as the aqoe-galaxy (K-55) and
+    aqoe-nextflow (K-56) bugs: real screening data was already available
+    from the correct endpoint and was never used.
     """
     smiles_list = [s.strip() for s in smiles_csv.split(",") if s.strip()]
     if not smiles_list:
         return []
-    rows = []
-    for smi in smiles_list:
-        mw_proxy = max(1, min(1023, 50 + len(smi) * 3))
-        qbody    = json.dumps({"qubits": mw_proxy, "target": 1.0})
-        resp     = _request(base_url, api_key, "POST", "/optimize", qbody)
-        prob     = json.loads(resp["body"]).get("probability", 0.0) \
-                   if resp.get("status") == 200 else 0.0
-        rows.append({"smiles": smi, "aqoe_score": float(prob)})
+    body = json.dumps({"compounds": smiles_list, "target_protein": target_protein,
+                        "top_hits": int(top_hits)})
+    resp = _request(base_url, api_key, "POST", "/pharma/screen-smiles", body)
+    if resp.get("status") != 200:
+        return []
+    hits = json.loads(resp["body"]).get("hits", [])
+    rows = [{
+        "smiles": h.get("smiles", ""),
+        "aqoe_score": float(h.get("candidate_score", 0.0)),
+        "binding_energy_kcal_mol": float(h.get("binding_energy_kcal_mol", 0.0)),
+        "pic50": float(h.get("pic50", 0.0)),
+        "qed_score": float(h.get("qed_score", 0.0)),
+        "herg_risk": h.get("herg_risk", "unknown"),
+    } for h in hits]
     rows.sort(key=lambda x: -x["aqoe_score"])
+    rows = rows[:top_hits]
     for i, r in enumerate(rows, 1):
         r["rank"] = i
     return rows
