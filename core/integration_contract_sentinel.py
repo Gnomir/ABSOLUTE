@@ -125,6 +125,7 @@ _SCREEN_HIT_CONSUMERS = (
     "aqoe-spotfire/aqoe_spotfire.py",
     "aqoe-chemdraw/run_aqoe_cdot.py",
     "aqoe-livedesign/run_aqoe_pipeline.py",
+    "aqoe-labview/aqoe_labview_bridge.py",
     # aqoe-livedesign/aqoe_benchling.py deliberately NOT included -- its
     # "hit" there is an already-transformed CSV row from
     # run_aqoe_pipeline.py's own output (columns named aqoe_score/
