@@ -11960,7 +11960,7 @@ API-відповіді збігаються з тим, що клієнтськи
 | Файл | Призначення |
 |---|---|
 | `core/integration_contract_sentinel.py` | Сам сентинел — 3 категорії проб |
-| `tests/unit/test_integration_contract_sentinel.py` | 29 тестів, включно з regression-тестами на реальні класи багів |
+| `tests/unit/test_integration_contract_sentinel.py` | 36 тестів, включно з regression-тестами на реальні класи багів |
 
 ### Швидкий старт
 
@@ -12078,7 +12078,18 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
   `hit` у цьому контексті справді сирий `ScreenHit`, чи вже
   трансформований запис з попереднього кроку того самого пайплайна.
   Якщо легітимне — додайте в `_NOT_A_DRIFT_FIELD` з обґрунтуванням
-  (див. приклади в самому файлі), а НЕ видаляйте перевірку.
+  (див. приклади в самому файлі), а НЕ видаляйте перевірку. Четвертий
+  приклад (22.08.2026, K-65): `stardrop_mpo_score`
+  (`aqoe-stardrop/aqoe_stardrop.py`'s власна `enrich_hits_with_mpo()`
+  встановлює це поле сама, `run_aqoe_stardrop.py` читає його назад
+  ПІСЛЯ збагачення) — той самий двошаровий патерн. Ширше: коли
+  інтеграція має ДВА файли (entry-point, що читає сирий API-хіт, і
+  окремий registration/enrichment-шар, що читає вже трансформований
+  рядок) — під покриттям сентинела має бути тільки перший; другий
+  свідомо виключається з `_SCREEN_HIT_CONSUMERS` коментарем із
+  поясненням (приклад: `aqoe-livedesign/aqoe_benchling.py`,
+  `aqoe-cdd/aqoe_cdd.py` та аналогічні для dotmatics/genedata/
+  scilligence/stardrop).
 
 - **126 несподіваних провалів при пакетному прогоні кількох
   `aqoe-*`-директорій в одній pytest-команді** (K-59)

@@ -148,6 +148,31 @@ _SCREEN_HIT_CONSUMERS = (
     # aqoe_rank by that pipeline's own design), not a raw ScreenHit, so
     # comparing it against ScreenHit's field names would be a false
     # positive, not real drift.
+
+    # 2026-08-22 (K-65): 7 more lab integrations, previously entirely
+    # uncovered -- each has the exact same two-layer shape as
+    # livedesign/benchling above: a run_aqoe_*.py entry point that calls
+    # aqoe.screen() and reads the RAW hit (only real ScreenHit fields --
+    # verified clean), then builds its own transformed row
+    # (hit.setdefault("aqoe_score", ...) computed FROM the real
+    # candidate_score) that a second, registration-layer file consumes.
+    # Only the raw-hit-reading layer belongs here; the registration layer
+    # is excluded per file below, for the same reason as aqoe_benchling.py.
+    "aqoe-cdd/run_aqoe_cdd.py",
+    "aqoe-dotmatics/run_aqoe_dotmatics.py",
+    "aqoe-flare/run_aqoe_flare.py",
+    "aqoe-genedata/run_aqoe_genedata.py",
+    "aqoe-openbabel/run_aqoe_openbabel.py",
+    "aqoe-scilligence/run_aqoe_scilligence.py",
+    "aqoe-stardrop/run_aqoe_stardrop.py",
+    # aqoe-cdd/aqoe_cdd.py, aqoe-dotmatics/aqoe_dotmatics.py,
+    # aqoe-genedata/aqoe_genedata.py, aqoe-scilligence/aqoe_scilligence.py,
+    # aqoe-stardrop/aqoe_activitybase.py deliberately NOT included -- each
+    # is the registration-layer file that receives the already-transformed
+    # row (with "aqoe_score" already set by its own run_aqoe_*.py above),
+    # not a raw ScreenHit. aqoe-flare/aqoe_flare.py and
+    # aqoe-stardrop/aqoe_stardrop.py only look up "name"/"smiles"/"id" --
+    # already covered by _NOT_A_DRIFT_FIELD, no separate exclusion needed.
 )
 
 # Only matches `<hit|item|h>.get("field", ...)` -- deliberately narrow to
@@ -181,6 +206,12 @@ _NOT_A_DRIFT_FIELD = {
     "absorption", # aqoe-livedesign/run_aqoe_pipeline.py's
     "toxicity",   # _aqoe_admet_enrich() sets both itself from a separate
                   # /pharma/admet-smiles call, same pattern as inchikey above
+    "stardrop_mpo_score", # aqoe-stardrop/run_aqoe_stardrop.py reads this
+                  # back AFTER aqoe_stardrop.py's own enrich_hits_with_mpo()
+                  # already set it (out["stardrop_mpo_score"] = mpo) on the
+                  # same hit dict -- same pattern as inchikey/absorption/
+                  # toxicity above, not assumed to come from
+                  # /pharma/screen-smiles itself
 }
 
 

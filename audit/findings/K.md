@@ -2243,6 +2243,56 @@ WL-ядра на машині — див. `docs/ENVIRONMENT.md`). Партнер
 
 ---
 
+### K-65 — 7 лабораторних інтеграцій (CDD, Dotmatics, Flare, Genedata, OpenBabel, Scilligence, StarDrop) — жодного живого бага не знайдено, розширено постійне покриття сентинела ✅ ПЕРЕВІРЕНО, ЧЕСНИЙ РЕЗУЛЬТАТ БЕЗ ВИГАДАНИХ ЗНАХІДОК
+
+Продовження "поглиблення вже існуючих інструментів" — 7 директорій з
+реальним Python-кодом (`aqoe-cdd`, `aqoe-dotmatics`, `aqoe-flare`,
+`aqoe-genedata`, `aqoe-openbabel`, `aqoe-scilligence`, `aqoe-stardrop`)
+досі не були в жодному списку покриття сентинела (`_SCREEN_HIT_
+CONSUMERS`) і не згадувались у жодному попередньому K-записі.
+
+**Живий скан на клас багів K-55/K-56 (той самий, що вже 6 разів
+знайшов реальні проблеми цієї сесії) не знайшов жодної.** `aqoe_http.py`
+у кожній директорії коректно викликає `/api/v1/pharma/screen-smiles` і
+читає `hits`; кожен `run_aqoe_*.py` коректно читає `candidate_score`
+(не вигадане поле). Коментарі в коді (`# 2026-08-21 fix: aqoe_score was
+a fabricated placeholder...`) вказують, що цей саме клас бага в цих
+директоріях уже був знайдений і виправлений у попередній сесії
+(21.08.2026, до початку цієї сесії) — це чесна перевірка вже
+виправленого стану, не нова знахідка.
+
+**Початковий regex-скан дав хибні позитиви на `aqoe_score` і
+`stardrop_mpo_score`** — перевірено вручну (читання реального коду, не
+довіра патерну): обидва — легітимні клієнтські alias-поля, той самий
+патерн, що вже задокументований для `aqoe-livedesign/aqoe_benchling.py`
+(`absorption`/`toxicity`) і `aqoe-chemdraw` (`inchikey`):
+- `aqoe_score` — `run_aqoe_*.py` обчислює його з реального
+  `candidate_score` (`hit.setdefault("aqoe_score", round(float(hit.get
+  ("candidate_score", 0.0)), 6))`) ДО передачі в registration-шар
+  (`aqoe_cdd.py`/`aqoe_dotmatics.py`/`aqoe_genedata.py`/
+  `aqoe_scilligence.py`/`aqoe_activitybase.py`) — той самий двошаровий
+  дизайн, що вже мав прецедент (`run_aqoe_pipeline.py` →
+  `aqoe_benchling.py`).
+- `stardrop_mpo_score` — `aqoe_stardrop.py`'s власна MPO-збагачувальна
+  функція (`enrich_hits_with_mpo`) встановлює це поле сама
+  (`out["stardrop_mpo_score"] = mpo`) до того, як `run_aqoe_stardrop.py`
+  читає його назад.
+
+**Розширено покриття:** 7 `run_aqoe_*.py`-файлів (шар, що читає
+СИРИЙ хіт з реального API) додано в `_SCREEN_HIT_CONSUMERS`;
+registration-шар (`aqoe_cdd.py` тощо) свідомо НЕ додано — той самий
+принцип, що вже задокументований для `aqoe_benchling.py`.
+`stardrop_mpo_score` додано в `_NOT_A_DRIFT_FIELD` з обґрунтуванням.
+
+**Живо:** усі 7 нових проб — `[PASS]`. 21/21 проб сентинела
+(`python -m core.integration_contract_sentinel`), 36/36 тестів
+`test_integration_contract_sentinel.py` (було 29, +7 автоматично через
+параметризацію по списку покриття). Власні тестові набори всіх 7
+директорій — 179/179 тестів (запущено ізольовано per-директорія,
+K-59's відомий gotcha з колізією модулів).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
