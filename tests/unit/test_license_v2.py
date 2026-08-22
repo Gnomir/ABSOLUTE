@@ -73,6 +73,27 @@ class TestLicenseV2FromState:
         assert lic.verify_credits == 100
         assert lic.chip_slots == 0
 
+    def test_null_db_columns_fall_back_to_tier_defaults(self):
+        """2026-08-22 regression: the `licenses` table has no NOT NULL/
+        DEFAULT on verify_credits/max_n_elements/coalition_tier/chip_slots
+        -- confirmed live via psql that UNLIMITED-TEST-KEY-DEV's row has
+        all four NULL, not absent. dict.get(key, default) only falls back
+        when the KEY is absent, not when it's present with value None, so
+        the old code returned None for all four here -- which then crashed
+        check_and_consume_verify_credit()'s `license.verify_credits - 1`
+        with "unsupported operand type(s) for -: 'NoneType' and 'int'" on
+        every real call to a synergy endpoint. The tests above never catch
+        this because they build dicts with the key simply absent, not
+        present-with-None, which is the real shape a NULL DB column
+        produces once loaded into a dict."""
+        lic = self._build(
+            "unlimited", verify_credits=None, max_n_elements=None,
+            coalition_tier=None, chip_slots=None)
+        assert lic.verify_credits == -1
+        assert lic.max_n_elements == -1
+        assert lic.coalition_tier == "specnaz"
+        assert lic.chip_slots == -1
+
     def test_is_unlimited(self):
         from api.utils.license_v2 import LicenseV2
         lic = LicenseV2.from_state(

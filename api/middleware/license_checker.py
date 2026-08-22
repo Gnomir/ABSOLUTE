@@ -431,6 +431,16 @@ class LicenseValidator:
             "/api/v1/energy",
             "/api/v1/sovereign",
             "/api/v1/coalition",
+            # 2026-08-22: found live while building a Postman collection
+            # entry for POST /synergy/certified-nas -- a valid
+            # X-License-Key was unconditionally rejected with "License
+            # validation required" even though the key worked fine
+            # against /api/v1/pharma/*. Same root cause and same bug
+            # class as the 2026-08-03 fix above (this list gates whether
+            # the middleware even attempts validation at all) -- synergy
+            # routes call _check_license()/_check_verify_credits()
+            # (api/routes/synergy.py) but were never added here.
+            "/api/v1/synergy",
         ]
 
         return any(path.startswith(p) for p in quantum_paths)

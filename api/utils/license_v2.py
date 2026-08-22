@@ -129,29 +129,44 @@ class LicenseV2:
     def from_state(cls, license_info: Dict[str, Any]) -> "LicenseV2":
         """
         Build LicenseV2 from request.state.license dict.
-        Uses tier defaults for any missing v2 fields.
+        Uses tier defaults for any missing OR NULL v2 fields.
         """
         tier = license_info.get("tier", _DEFAULT_TIER)
         defaults = _TIER_DEFAULTS_V2.get(tier, _TIER_DEFAULTS_V2[_DEFAULT_TIER])
+
+        def _field(key: str) -> Any:
+            # 2026-08-22 fix: plain dict.get(key, default) only falls back
+            # to `default` when `key` is ABSENT -- it returns None as-is
+            # when the key is present with a NULL value, which is exactly
+            # what every one of these columns does in practice (the
+            # `licenses` table has no NOT NULL/DEFAULT on verify_credits/
+            # max_n_elements/coalition_tier/chip_slots -- confirmed live:
+            # UNLIMITED-TEST-KEY-DEV's row has all four NULL). That crashed
+            # check_and_consume_verify_credit()'s `license.verify_credits -
+            # 1` with "unsupported operand type(s) for -: 'NoneType' and
+            # 'int'" on every real call to a synergy endpoint once the
+            # license_checker fix above stopped short-circuiting first.
+            v = license_info.get(key)
+            return v if v is not None else defaults[key]
 
         return cls(
             tier          = tier,
             source        = license_info.get("source", "unknown"),
             valid         = license_info.get("valid", False),
             # Layer 1
-            max_qubits     = license_info.get("max_qubits",     defaults["max_qubits"]),
-            calls_per_day  = license_info.get("calls_per_day",  defaults["calls_per_day"]),
-            search_credits = license_info.get("search_credits", defaults["search_credits"]),
+            max_qubits     = _field("max_qubits"),
+            calls_per_day  = _field("calls_per_day"),
+            search_credits = _field("search_credits"),
             # Layer 2
-            verify_credits = license_info.get("verify_credits", defaults["verify_credits"]),
-            max_n_elements = license_info.get("max_n_elements", defaults["max_n_elements"]),
-            coalition_tier = license_info.get("coalition_tier", defaults["coalition_tier"]),
+            verify_credits = _field("verify_credits"),
+            max_n_elements = _field("max_n_elements"),
+            coalition_tier = _field("coalition_tier"),
             # Layer 2.5
-            cert_credits   = license_info.get("cert_credits",   defaults["cert_credits"]),
+            cert_credits   = _field("cert_credits"),
             # Layer 3
-            chip_slots     = license_info.get("chip_slots",    defaults["chip_slots"]),
-            tier_allowed   = license_info.get("tier_allowed",  defaults["tier_allowed"]),
-            sovereign_mode = license_info.get("sovereign_mode", defaults["sovereign_mode"]),
+            chip_slots     = _field("chip_slots"),
+            tier_allowed   = _field("tier_allowed"),
+            sovereign_mode = _field("sovereign_mode"),
         )
 
     def is_unlimited(self, resource: str) -> bool:
