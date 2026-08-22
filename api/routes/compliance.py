@@ -177,24 +177,42 @@ class CertifyResponse(BaseModel):
     declaration_template: Optional[Dict[str, Any]] = None
 
 
+class FullPackageRequest(AssessRequest):
+    include_ai_components: bool = Field(
+        False, description="If True, attach real held-out accuracy/ROC-AUC "
+                            "for the pharma domain's RandomForest ADMET "
+                            "models (BBB/P-gp/hERG/DILI) to the evidence "
+                            "package -- not meaningful outside domain="
+                            "'pharma'. Same field as CertifyRequest's.")
+
+
+class FullPackageResponse(BaseModel):
+    assessment_id: str
+    system_id: str
+    domain: str
+    risk_level: str
+    overall_score: float
+    compliant: bool
+    checks_passed: int
+    checks_total: int
+    gap_analysis: Dict[str, Any]
+    certificate: Optional[Dict[str, Any]] = None
+    evidence_package: Optional[Dict[str, Any]] = None
+    declaration_template: Optional[Dict[str, Any]] = None
+    certification_note: Optional[str] = None
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
-@router.post("/compliance/article9/assess", response_model=AssessResponse, tags=["compliance"])
-async def article9_assess(req: AssessRequest, request: Request):
-    """
-    Run a full EU AI Act Article 9 risk management assessment.
+async def _run_assessment(req: AssessRequest, request: Request, endpoint: str):
+    """Shared assess_article9() + amplitude-proof + caching logic.
 
-    Evaluates the AI system against all mandatory Article 9 requirements
-    and returns a compliance report with evidence from the A.B.S.O.L.U.T.E. platform.
-
-    - **system_id**: Unique identifier for your AI system
-    - **domain**: One of: finance, defense, pharma, government, logistics, chemistry, etc.
-    - **qubits**: Mathematical dimensionality of the problem (1–5B)
+    Factored out of article9_assess() so /compliance/article9/full-package
+    (Etap 6.1, docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md)
+    can run the exact same assessment path instead of a second,
+    independently-maintained copy that could silently drift from this one.
     """
-    await _check_domain_license_or_credit(
-        request, req.qubits, endpoint="/compliance/article9/assess"
-    )
-    t0 = time.perf_counter()
+    await _check_domain_license_or_credit(request, req.qubits, endpoint=endpoint)
 
     # Get real amplitude proof from the O(1) engine
     try:
@@ -232,7 +250,7 @@ async def article9_assess(req: AssessRequest, request: Request):
         f"{req.system_id}:{assessment.assessed_at}".encode()
     ).hexdigest()[:16]
 
-    _assessment_cache[assessment_id] = {
+    cached = {
         "assessment": assessment,
         "amplitude_proof": amplitude_proof,
         "holomisha_certainty": holomisha_certainty,
@@ -241,9 +259,26 @@ async def article9_assess(req: AssessRequest, request: Request):
         "energy_kwh": req.energy_kwh,
         "qubits": req.qubits,
     }
+    _assessment_cache[assessment_id] = cached
+    return assessment_id, assessment, cached
 
+
+@router.post("/compliance/article9/assess", response_model=AssessResponse, tags=["compliance"])
+async def article9_assess(req: AssessRequest, request: Request):
+    """
+    Run a full EU AI Act Article 9 risk management assessment.
+
+    Evaluates the AI system against all mandatory Article 9 requirements
+    and returns a compliance report with evidence from the A.B.S.O.L.U.T.E. platform.
+
+    - **system_id**: Unique identifier for your AI system
+    - **domain**: One of: finance, defense, pharma, government, logistics, chemistry, etc.
+    - **qubits**: Mathematical dimensionality of the problem (1–5B)
+    """
+    assessment_id, assessment, cached = await _run_assessment(
+        req, request, "/compliance/article9/assess"
+    )
     checks_passed = sum(1 for c in assessment.checks if c.passed)
-    elapsed_ms = (time.perf_counter() - t0) * 1000
 
     return AssessResponse(
         assessment_id=assessment_id,
@@ -393,6 +428,96 @@ async def article9_certify(req: CertifyRequest, request: Request):
         checks_total=cert.checks_total,
         evidence_package=evidence_package,
         declaration_template=declaration_template,
+    )
+
+
+@router.post(
+    "/compliance/article9/full-package",
+    response_model=FullPackageResponse,
+    tags=["compliance"],
+)
+async def article9_full_package(req: FullPackageRequest, request: Request):
+    """
+    One call: assess -> Annex IV gap analysis -> evidence package ->
+    Annex V declaration template.
+
+    A convenience composition of four already-independent, already-real
+    endpoints (/assess, /gap-analysis, /certify's include_evidence_package
+    and include_declaration_template options) -- no new compliance logic,
+    purely a single-call packaging of the same tested pipeline (see
+    docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.1).
+
+    If the assessment is NOT compliant, `certificate`/`evidence_package`/
+    `declaration_template` are omitted (null) -- `assessment` fields and
+    `gap_analysis` are still returned in full. Surfacing exactly what's
+    missing before an official audit is this endpoint's actual purpose,
+    so a failing run is a normal, useful result, not an error.
+    """
+    assessment_id, assessment, cached = await _run_assessment(
+        req, request, "/compliance/article9/full-package"
+    )
+    checks_passed = sum(1 for c in assessment.checks if c.passed)
+    gap_analysis = analyze_annex_iv_gap(assessment)
+
+    certificate_dict = None
+    evidence_package = None
+    declaration_template = None
+    certification_note = None
+
+    if assessment.compliant:
+        cert = issue_certificate(
+            assessment=assessment,
+            amplitude_proof=cached["amplitude_proof"],
+            holomisha_certainty=cached["holomisha_certainty"],
+            energy_kwh=cached["energy_kwh"],
+        )
+        certificate_dict = {
+            "certificate_id": cert.certificate_id,
+            "issued_at": cert.issued_at,
+            "valid_until": cert.valid_until,
+            "compliance_standards": cert.compliance_standards,
+            "immutable_hash": cert.immutable_hash,
+        }
+
+        from core.reproducibility_receipt import compute_receipt
+        evidence_receipt = compute_receipt(
+            method="compliance_article9_full_package",
+            inputs={"system_id": req.system_id, "domain": assessment.domain.value},
+            output={"certificate_id": cert.certificate_id,
+                    "immutable_hash": cert.immutable_hash},
+        )
+        evidence_package = build_evidence_package(
+            certificate=cert,
+            assessment=assessment,
+            reproducibility_receipt=evidence_receipt,
+            include_ai_components=req.include_ai_components,
+        )
+        declaration_template = generate_declaration_of_conformity_template(
+            assessment=assessment, certificate=cert,
+        )
+    else:
+        certification_note = (
+            f"Certificate/evidence_package/declaration_template not "
+            f"generated: system '{req.system_id}' is not yet compliant "
+            f"(score {assessment.overall_score:.2%}). See gap_analysis "
+            f"and the failing checks in GET /compliance/article9/report/"
+            f"{assessment_id} for exactly what's missing."
+        )
+
+    return FullPackageResponse(
+        assessment_id=assessment_id,
+        system_id=req.system_id,
+        domain=assessment.domain.value,
+        risk_level=assessment.risk_level.value,
+        overall_score=round(assessment.overall_score, 4),
+        compliant=assessment.compliant,
+        checks_passed=checks_passed,
+        checks_total=len(assessment.checks),
+        gap_analysis=gap_analysis,
+        certificate=certificate_dict,
+        evidence_package=evidence_package,
+        declaration_template=declaration_template,
+        certification_note=certification_note,
     )
 
 

@@ -653,3 +653,73 @@ class TestPipelineDriftScanEndpoint:
         body = r.json()
         assert body["canonical_schema"] == "ScreenHit (api/routes/pharma.py)"
         assert body["canonical_field_count"] > 0
+
+
+class TestFullPackageEndpoint:
+    """POST /compliance/article9/full-package -- Etap 6.1 (docs/roadmaps/
+    ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md): a single-call composition
+    of /assess + /gap-analysis + /certify's evidence_package and
+    declaration_template options. No new compliance logic -- these tests
+    check the composition wiring, not the underlying eu_ai_act.py logic
+    (already covered by test_assess_finance etc. and TestIssueCertificate)."""
+
+    def test_compliant_system_returns_full_package(self, client):
+        r = client.post("/api/v1/compliance/article9/full-package", json={
+            "system_id": "full-pkg-compliant-001",
+            "domain": "finance",
+            "qubits": 512,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compliant"] is True
+        assert body["certification_note"] is None
+        assert body["gap_analysis"]["annexReference"].startswith("Annex IV")
+        assert body["certificate"]["certificate_id"]
+        assert body["evidence_package"]["legalStatus"]["isOfficialCertificate"] is False
+        assert body["declaration_template"] is not None
+
+    def test_non_compliant_system_omits_certificate_but_returns_gap_analysis(self, client):
+        r = client.post("/api/v1/compliance/article9/full-package", json={
+            "system_id": "full-pkg-noncompliant-001",
+            "domain": "finance",
+            "qubits": 1,
+            "has_logging": False,
+            "has_human_oversight": False,
+            "energy_kwh": 10.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compliant"] is False
+        assert body["certificate"] is None
+        assert body["evidence_package"] is None
+        assert body["declaration_template"] is None
+        assert "not yet compliant" in body["certification_note"]
+        # The whole point of this endpoint: the gap analysis is still real
+        # and useful even when certification isn't possible yet.
+        assert body["gap_analysis"]["annexReference"].startswith("Annex IV")
+        assert len(body["gap_analysis"]["sections"]) > 0
+
+    def test_same_assessment_id_reachable_via_report_endpoint(self, client):
+        """The assessment created inside full-package must be cached the
+        same way /assess does it -- GET /report/{id} must work for it too,
+        proving _run_assessment() wasn't silently duplicated/diverged."""
+        r1 = client.post("/api/v1/compliance/article9/full-package", json={
+            "system_id": "full-pkg-report-001",
+            "domain": "logistics",
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.get(f"/api/v1/compliance/article9/report/{assessment_id}")
+        assert r2.status_code == 200
+        assert r2.json()["system_id"] == "full-pkg-report-001"
+
+    def test_include_ai_components_flag_forwarded_to_evidence_package(self, client):
+        r = client.post("/api/v1/compliance/article9/full-package", json={
+            "system_id": "full-pkg-ai-components-001",
+            "domain": "pharma",
+            "qubits": 512,
+            "include_ai_components": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compliant"] is True
+        assert "aiComponents" in body["evidence_package"]
