@@ -2734,6 +2734,66 @@ Control policy позначила `rdDistGeom.pyd` (транзитивно тя�
 
 ---
 
+### K-74 — Етап 6.5: `POST /compliance/uncertainty-quantification/check` — знахідка "вже існує під іншою назвою" ✅ ЗРОБЛЕНО, живо перевірено (включно з контейнером)
+
+Другий пункт Tier 2. План припускав, що доведеться писати
+методологію з нуля (завантажувати `.joblib`, рахувати per-tree
+розкид). Пряме читання коду показало інакше: сама техніка
+(`_rf_disagreement_std()` — std-dev `predict_proba` по
+`model.estimators_`) уже реально існує в `core/cns_penetration_
+predictor.py` і `core/dili_herg_predictor.py`, і вже живе в
+production-відповіді `/pharma/admet-smiles` як
+`p_bbb_plus_uncertainty`/`p_pgp_substrate_uncertainty`/
+`p_herg_blocker_uncertainty`/`p_dili_uncertainty`. Той самий патерн,
+що вже був знайдений для Model FactSheet Builder/Annex IV Packager
+(Етапи 1–3) — "не вигадувати заново", а завершити те, чого реально
+бракує.
+
+**`core/prediction_uncertainty.py::quantify()`** — НЕ передублює
+існуючий std-dev сигнал, а перевикористовує приватні внутрішні
+функції обох предикторів напряму (`mod._load_models()`,
+`mod._morgan_fp()`, `mod._descriptors_8()`, лінивo завантажені
+глобали `_bbb_model`/`_pgp_model`/`_herg_model`/`_dili_model` через
+`getattr`) і додає дві реально відсутні речі:
+1. `tree_vote_agreement_pct` — реальний відсоток дерев ансамблю,
+   чий class-vote (не ймовірність) збігається з мажоритарним класом
+   — окрема, доповняльна метрика до вже наявного std-dev
+   ймовірностей.
+2. `confidence_band` (`high`/`medium`/`low`) — інтерпретовний рівень
+   поверх сирого відсотка, пороги (95%/85%) калібровані на
+   реальних спостережених значеннях: 8 реальних сполук через живий
+   `bbb_classifier.joblib` дали розкид 75.7%–100% агрімента, std
+   0.0–0.4274 — не round numbers з голови.
+
+**Живо перевірено на реальному контейнері** (не лише venv):
+nicotine (`CN1CCC[C@H]1c1cccnc1`) через `bbb` дав 99.7% agreement/
+"high"; той самий SMILES через `pgp` і `dili` дав лише ~51–53%
+agreement/"low" — реальна, значуща знахідка: сигнал коректно ловить
+прикордонні/ненадійні прогнози замість завжди рапортувати фальшиву
+впевненість. Невалідний SMILES → чесний `error`-об'єкт
+(`model_available: true`, `point_estimate: null`), не 500. Невідома
+модель → 422 через `field_validator` + `UnknownModel`.
+
+**Чесний обсяг**, зафіксований і в докстрінгу модуля, і в
+`methodology_note` відповіді: `tree_vote_agreement_pct` — структурний
+сигнал згоди дерев, НЕ ймовірність правильності і НЕ сертифікація
+наукової точності — це судження (Article 15) лишається
+відповідальністю провайдера.
+
+**Тести:** 14 нових (10 на рівні модуля — `confidence_band`,
+`tree_vote_agreement_pct` на fake-моделях, `quantify()` на 4
+реальних моделях; 4 на рівні ендпоінта). 106/106
+(`test_compliance.py` + `test_prediction_uncertainty.py`).
+
+**Rebuild + redeploy + живо перевірено на реальному сервері:** усі 4
+моделі відповідають, невалідний SMILES і невідома модель коректно
+оброблені. Комміт `199fdd8`.
+
+**Roadmap-файл оновлено:** 6.5 позначено ✅ ГОТОВО, "Наступна дія"
+вказує на 6.6 (ALCOA+ Audit Trail Pre-Check).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив

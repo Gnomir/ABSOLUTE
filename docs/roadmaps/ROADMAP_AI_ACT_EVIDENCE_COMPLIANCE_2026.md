@@ -195,7 +195,7 @@ K.md` K-69.
 | # | Пункт | Мета | Реальний фундамент | Перед кодом | Статус |
 |---|---|---|---|---|---|
 | 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-73) |
-| 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ⬜ |
+| 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-74) |
 | 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ⬜ |
 | 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ⬜ |
 
@@ -227,8 +227,14 @@ scaffold через RDKit (API підтверджено прямим викли�
 `core/data_bias_pre_check.py`) + перевикористаний, не модифікований
 Isolation Forest з `core/compound_anomaly_sentinel.py`. Живо
 перевірено на реальному сервері, включно з підтвердженням, що RDKit
-працює всередині Docker-контейнера. **Наступний крок: 6.5,
-Uncertainty Quantification** (реальний фундамент: `core/ml_models/
-*.joblib` RandomForest-моделі; перед кодом — прямий `joblib.load(...)
-.estimators_` виклик у venv для підтвердження форми даних і
-латентності). Далі — послідовно 6.6 → 6.9 в порядку таблиць.
+працює всередині Docker-контейнера. Етап 6.5 — готово (22.08.2026,
+коміт `199fdd8`, K-74): `POST /compliance/uncertainty-quantification
+/check` — знахідка "вже існує під іншою назвою" (ensemble std-dev
+уже живе в `/pharma/admet-smiles`), додано лише реально відсутнє:
+`tree_vote_agreement_pct` + калібрований `confidence_band`. Живо
+перевірено на реальному сервері (4 моделі, невалідний SMILES,
+невідома модель). **Наступний крок: 6.6, ALCOA+ Audit Trail
+Pre-Check** (той самий static-scan патерн, що K-69; перед кодом —
+звірити конкретний перелік маркерів з реальним текстом 21 CFR Part
+11 §11.10 через WebFetch, не з пам'яті). Далі — послідовно 6.7 → 6.9
+в порядку таблиць.

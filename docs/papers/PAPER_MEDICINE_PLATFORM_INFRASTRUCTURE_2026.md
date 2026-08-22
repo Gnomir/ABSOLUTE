@@ -85,6 +85,11 @@
   (API підтверджено прямим викликом у venv перед кодом) +
   перевикористаний Isolation Forest, живо перевірено включно з
   роботою RDKit усередині контейнера.
+- §9.5.2 доповнено вп'яте: Етап 6.5 — `POST /compliance/uncertainty-
+  quantification/check`, знахідка "вже існує під іншою назвою"
+  (ensemble std-dev уже живе в `/pharma/admet-smiles`) — додано лише
+  реально відсутнє: `tree_vote_agreement_pct` + калібрований
+  `confidence_band`, живо перевірено на реальному сервері (4 моделі).
 **Статус:** внутрішній науково-технічний звіт, підготовлений до зовнішньої публікації
 **Пов'язана робота:** цей документ доповнює `docs/papers/PAPER_03_MEDICINE_PLATFORM_EMPIRICAL_2026.md`
 (алгоритмічне ядро, ML-моделі, обчислювальні бенчмарки) описом чотирьох
@@ -1204,6 +1209,32 @@ Bemis-Murcko scaffold через RDKit. Чесний обсяг: лише кіл
 робить. Живо перевірено на реальному сервері, включно з підтвердженням,
 що RDKit коректно працює ВСЕРЕДИНІ Docker-контейнера. 13 нових тестів,
 101/101 (`test_compliance.py` + `test_data_bias_pre_check.py`).
+
+Другий пункт Tier 2 — **`POST /compliance/uncertainty-quantification/
+check`** (Стаття 15, "Accuracy, robustness and cybersecurity"). План
+припускав написання методології з нуля; пряме читання коду показало,
+що сама техніка (`_rf_disagreement_std()` — std-dev `predict_proba` по
+`model.estimators_`) уже реально існує в `core/cns_penetration_
+predictor.py` і `core/dili_herg_predictor.py`, і вже живе в
+production-відповіді `/pharma/admet-smiles` як `p_bbb_plus_
+uncertainty`/`p_pgp_substrate_uncertainty`/`p_herg_blocker_
+uncertainty`/`p_dili_uncertainty` — той самий патерн "вже існує під
+іншою назвою", що Model FactSheet Builder/Annex IV Packager (Етапи
+1–3). Новий модуль `core/prediction_uncertainty.py` не передублює цей
+сигнал, а перевикористовує приватні helpers обох предикторів напряму
+(`_load_models`/`_morgan_fp`/`_descriptors_8`, лінивo завантажені
+глобали через `getattr`) і додає лише реально відсутнє: `tree_vote_
+agreement_pct` (реальний відсоток дерев ансамблю, чий class-vote
+збігається з мажоритарним — окрема метрика від наявного std-dev
+ймовірностей) + інтерпретовний `confidence_band` (high/medium/low),
+пороги якого (95%/85%) калібровані на реальних спостережених
+значеннях 8 сполук через живий `bbb_classifier.joblib` (розкид
+75.7%–100%), не вигадані. Живо перевірено на реальному контейнері:
+nicotine через `bbb` дав 99.7% agreement/"high"; той самий SMILES
+через `pgp`/`dili` дав лише ~51–53% agreement/"low" — сигнал коректно
+ловить прикордонні/ненадійні прогнози, а не завжди рапортує фальшиву
+впевненість. 14 нових тестів, 106/106 (`test_compliance.py` +
+`test_prediction_uncertainty.py`).
 
 ### 9.6. Асинхронна синхронізація: наука не відбувається в одну сесію
 
