@@ -45,6 +45,7 @@ from core.genomic_data_sanitizer_check import (
 )
 from core.pipeline_drift_scanner import InvalidVariableName, scan_pipeline_source
 from core.prediction_uncertainty import SUPPORTED_MODELS, UnknownModel, quantify
+from core.representation_robustness_check import check_representation_robustness
 from utils.bounded_collections import BoundedDict
 
 router = APIRouter()
@@ -412,6 +413,35 @@ class GenomicSanitizerCheckResponse(BaseModel):
     total_matches: int
     regulation_reference: str
     legal_note: str
+
+
+class RepresentationRobustnessRequest(BaseModel):
+    smiles: str = Field(..., min_length=1, max_length=2000)
+    model: str = Field(..., description="Which ADMET model: bbb | pgp | herg | dili")
+    n_variants: int = Field(10, ge=1, le=50)
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, v: str) -> str:
+        if v not in SUPPORTED_MODELS:
+            raise ValueError(f"Invalid model '{v}'. Valid: {list(SUPPORTED_MODELS)}")
+        return v
+
+
+class RepresentationRobustnessResponse(BaseModel):
+    smiles: str
+    model: str
+    model_available: bool
+    smiles_valid: bool
+    n_variants_requested: int
+    n_variants_generated: int
+    variant_smiles: List[str]
+    point_estimates: List[float]
+    spread: Optional[float] = None
+    all_predictions_identical: Optional[bool] = None
+    error: Optional[str] = None
+    article_reference: str
+    methodology_note: str
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -1035,6 +1065,72 @@ async def genomic_sanitizer_check(req: GenomicSanitizerCheckRequest, request: Re
             "does NOT mean the text is free of identifying information. "
             "It does NOT and CANNOT certify GDPR Article 9 compliance "
             "-- that determination remains the provider's own "
+            "responsibility."
+        ),
+    )
+
+
+@router.post(
+    "/compliance/representation-robustness/check",
+    response_model=RepresentationRobustnessResponse,
+    tags=["compliance"],
+)
+async def representation_robustness_check(
+    req: RepresentationRobustnessRequest, request: Request
+):
+    """
+    Representation-invariance robustness check for one of the 4 real
+    ADMET RandomForest models, related to Article 15 (Accuracy,
+    robustness and cybersecurity, Regulation (EU) 2024/1689) -- see
+    docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.8
+    and the research spike at docs/roadmaps/ETAP_6_8_ADVERSARIAL_
+    ROBUSTNESS_SPIKE_2026-08-22.md.
+
+    Generates N alternate, chemically-identical SMILES rewrites of the
+    submitted molecule (RDKit's Chem.MolToSmiles(doRandom=True) --
+    published methodology: Bjerrum 2017, SMILES enumeration) and
+    reports the spread of the model's prediction across them, reusing
+    core.prediction_uncertainty.quantify() unmodified for each variant.
+
+    *** THIS IS NOT AN ADVERSARIAL ATTACK TEST. *** It measures whether
+    the model's prediction changes when the SAME molecule is spelled
+    differently as text -- it does NOT test robustness against a
+    deliberately crafted, chemically DIFFERENT perturbation designed to
+    fool the model (that is a separate, harder research question not
+    addressed here -- see the spike doc). It does NOT and CANNOT
+    certify Article 15 robustness -- that remains the provider's own
+    responsibility.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/representation-robustness/check"
+    )
+    try:
+        result = check_representation_robustness(req.model, req.smiles, req.n_variants)
+    except UnknownModel as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return RepresentationRobustnessResponse(
+        smiles=req.smiles,
+        model=req.model,
+        model_available=result.model_available,
+        smiles_valid=result.smiles_valid,
+        n_variants_requested=result.n_variants_requested,
+        n_variants_generated=result.n_variants_generated,
+        variant_smiles=result.variant_smiles,
+        point_estimates=result.point_estimates,
+        spread=result.spread,
+        all_predictions_identical=result.all_predictions_identical,
+        error=result.error,
+        article_reference="Article 15 (Accuracy, robustness and cybersecurity), Regulation (EU) 2024/1689",
+        methodology_note=(
+            "This tests invariance to SMILES REPRESENTATION only (real, "
+            "published SMILES-enumeration methodology) -- NOT an "
+            "adversarial attack test. A spread of 0.0 means the model "
+            "gave the identical prediction for every alternate spelling "
+            "of the same molecule; it does NOT show the model is robust "
+            "against a deliberately crafted, chemically different "
+            "perturbation. It does NOT and CANNOT certify Article 15 "
+            "robustness -- that judgment remains the provider's own "
             "responsibility."
         ),
     )

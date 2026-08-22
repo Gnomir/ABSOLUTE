@@ -1148,3 +1148,49 @@ class TestGenomicSanitizerCheckEndpoint:
             "text": "",
         })
         assert r.status_code == 422
+
+
+class TestRepresentationRobustnessCheckEndpoint:
+    """POST /compliance/representation-robustness/check -- Etap 6.8."""
+
+    def test_nicotine_bbb_zero_spread(self, client):
+        r = client.post("/api/v1/compliance/representation-robustness/check", json={
+            "smiles": "CN1CCC[C@H]1c1cccnc1",
+            "model": "bbb",
+            "n_variants": 10,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["smiles_valid"] is True
+        assert body["spread"] == 0.0
+        assert body["all_predictions_identical"] is True
+        assert "NOT an adversarial attack test" in body["methodology_note"] \
+            or "NOT" in body["methodology_note"]
+        assert "Article 15" in body["article_reference"]
+
+    def test_unknown_model_rejected(self, client):
+        r = client.post("/api/v1/compliance/representation-robustness/check", json={
+            "smiles": "CCO",
+            "model": "not_a_real_model",
+            "n_variants": 5,
+        })
+        assert r.status_code == 422
+
+    def test_invalid_smiles_returns_honest_error(self, client):
+        r = client.post("/api/v1/compliance/representation-robustness/check", json={
+            "smiles": "not_a_real_smiles_string",
+            "model": "bbb",
+            "n_variants": 5,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["smiles_valid"] is False
+        assert body["error"]
+
+    def test_n_variants_out_of_range_rejected(self, client):
+        r = client.post("/api/v1/compliance/representation-robustness/check", json={
+            "smiles": "CCO",
+            "model": "bbb",
+            "n_variants": 999,
+        })
+        assert r.status_code == 422
