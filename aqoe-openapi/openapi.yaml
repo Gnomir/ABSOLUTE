@@ -556,7 +556,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /api/v1/energy/optimize:
+  /api/v1/energy/grid/optimize:
     post:
       tags: [industry]
       operationId: optimizeEnergy
@@ -824,7 +824,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
 # ── Synergy — EU AI Act certified NAS ──────────────────────────────────────
-  /synergy/certified-nas:
+  /api/v1/synergy/certified-nas:
     post:
       tags: [synergy]
       summary: EU AI Act Certified NAS

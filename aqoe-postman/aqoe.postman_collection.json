@@ -268,11 +268,11 @@
           "name": "Energy Optimize",
           "request": {
             "method": "POST",
-            "url": { "raw": "{{base_url}}/api/v1/energy/optimize", "host": ["{{base_url}}"], "path": ["api", "v1", "energy", "optimize"] },
+            "url": { "raw": "{{base_url}}/api/v1/energy/grid/optimize", "host": ["{{base_url}}"], "path": ["api", "v1", "energy", "grid", "optimize"] },
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"grid_nodes\": 10000,\n  \"renewable_fraction\": 0.4,\n  \"peak_demand_mw\": 500\n}",
+              "raw": "{\n  \"n_nodes\": 10000,\n  \"target_renewable_pct\": 60.0\n}",
               "options": { "raw": { "language": "json" } }
             },
             "description": "Energy grid optimization. 10M nodes → 80ms. Renewable integration, fault detection, frequency monitoring. STM32 embedded capable."

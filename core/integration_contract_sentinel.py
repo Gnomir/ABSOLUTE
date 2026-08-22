@@ -1,0 +1,204 @@
+"""
+Integration Contract Sentinel — catches client-integration-contract drift.
+
+Root cause this exists to make structurally detectable, not just
+one-time-fixable: dozens of parallel client surfaces (aqoe-* SDKs,
+Nextflow/Snakemake/Galaxy/KNIME wrappers, the OpenAPI spec, the Postman
+collection) each hand-maintain their own idea of what the real API
+returns. Nothing previously signalled when that idea drifted from the
+truth -- the only detection mechanism was a manual, one-off audit
+(K-35..K-57 in audit/findings/K.md; D-01..D-05 in audit/findings/D.md).
+
+Two probe categories, matching the established core/*_sentinel.py
+convention (_probe_*() functions -> *Report dataclass -> run_sentinel()) --
+see core/pharma_endpoint_health_sentinel.py and
+core/pharma_formula_invariant_sentinel.py for the sibling modules this one
+follows:
+
+1. OpenAPI spec drift: every path documented in aqoe-openapi/openapi.yaml
+   must exist, as an exact string (prefix included), in the live FastAPI
+   app's own app.openapi() schema. Live-confirmed while building this
+   sentinel: openapi.yaml documents `/synergy/certified-nas` (no prefix);
+   the real, live path is `/api/v1/synergy/certified-nas` -- a more
+   precise variant of the already-known D-04 finding (7 /synergy/*
+   endpoints "missing"; this one is present but wrong, which is worse for
+   a codegen client, since it looks valid until called).
+
+2. Client wrapper field-usage drift: known Python-based aqoe-* client
+   wrappers that read screening-hit fields via `hit.get("field_name")` /
+   `item.get("field_name")` must only reference field names that actually
+   exist on ScreenHit (api/routes/pharma.py) -- the exact bug class
+   K-55 (aqoe-galaxy) and K-56 (aqoe-nextflow) turned out to be.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, List, Optional, Set
+
+_REPO_ROOT = Path(__file__).parent.parent
+
+
+@dataclass
+class ContractProbeResult:
+    """Outcome of one contract-drift probe."""
+    name: str
+    passed: bool
+    detail: str = ""
+
+
+@dataclass
+class IntegrationContractReport:
+    """Complete sentinel verification report."""
+    probes: List[ContractProbeResult] = field(default_factory=list)
+    n_tested: int = 0
+    n_passed: int = 0
+    all_passed: bool = False
+
+
+# ── 1. OpenAPI spec drift ───────────────────────────────────────────────
+
+def _load_live_openapi_paths() -> Set[str]:
+    from api.gateway import app
+    return set(app.openapi()["paths"].keys())
+
+
+def _load_documented_openapi_paths(yaml_path: Optional[Path] = None) -> Set[str]:
+    import yaml
+    path = yaml_path or (_REPO_ROOT / "aqoe-openapi" / "openapi.yaml")
+    with open(path, encoding="utf-8") as f:
+        spec = yaml.safe_load(f)
+    return set((spec.get("paths") or {}).keys())
+
+
+def _probe_openapi_spec_matches_live_routes() -> ContractProbeResult:
+    """Every path documented in aqoe-openapi/openapi.yaml must be a real,
+    live route (exact string match, prefix included) -- not merely
+    "similar". A documented path that no longer resolves (renamed,
+    re-prefixed, removed) silently breaks any codegen client that trusts
+    the spec (audit/findings/D.md D-04's original concern: "будь-який
+    client-generator що читає openapi.yaml не знає про certified
+    pipeline")."""
+    try:
+        live = _load_live_openapi_paths()
+        documented = _load_documented_openapi_paths()
+    except Exception as exc:
+        return ContractProbeResult(
+            name="openapi_spec_matches_live_routes", passed=False,
+            detail=f"could not load schemas: {exc}")
+
+    stale = sorted(documented - live)
+    if stale:
+        return ContractProbeResult(
+            name="openapi_spec_matches_live_routes", passed=False,
+            detail=f"{len(stale)} documented path(s) do not exist on the "
+                   f"live app (wrong or stale): {stale}")
+    return ContractProbeResult(
+        name="openapi_spec_matches_live_routes", passed=True,
+        detail=f"all {len(documented)} documented paths resolve on the live app")
+
+
+# ── 2. Client wrapper field-usage drift ─────────────────────────────────
+
+def _screen_hit_field_names() -> Set[str]:
+    """Canonical field names for a /pharma/screen* hit. Single source of
+    truth is ScreenHit (api/routes/pharma.py) -- imported lazily so this
+    module loads cleanly without a full app boot."""
+    from api.routes.pharma import ScreenHit
+    return set(ScreenHit.model_fields.keys())
+
+
+# Known Python-based aqoe-* wrappers that read screening-hit fields via
+# dict .get() access. Add an entry here whenever a new wrapper is built
+# against /pharma/screen* -- this list IS the coverage this sentinel
+# provides; a wrapper missing from it is a wrapper this sentinel cannot
+# see, exactly the blind spot that let K-55/K-56 go undetected.
+_SCREEN_HIT_CONSUMERS = (
+    "aqoe-galaxy/tools/aqoe_wrapper.py",
+    "aqoe-nextflow/scripts/aqoe_screen.py",
+    "aqoe-knime/knime_extension.py",
+)
+
+# Only matches `<hit|item|h>.get("field", ...)` -- deliberately narrow to
+# avoid false positives on unrelated .get() calls in the same files (CSV
+# row dicts, argparse-adjacent config dicts, HTTP body dicts, etc.), at
+# the cost of missing lookups through a differently-named variable. A
+# generic "preserve any other field" passthrough loop
+# (`for k, v in item.items(): row[k] = v`) is the correct, intended
+# pattern for forwarding fields this sentinel doesn't enumerate -- not a
+# sign of drift, and not what this pattern matches.
+_HIT_GET_PATTERN = re.compile(
+    r"\b(?:hit|item|h)\.get\(\s*[\"']([a-zA-Z_][a-zA-Z0-9_]*)[\"']"
+)
+
+# Fields a wrapper may legitimately look up on a hit dict without them
+# being real ScreenHit fields -- e.g. a client-synthesized value with a
+# sensible default (rank auto-numbering when the API doesn't provide
+# one), not a value silently going wrong the way the K-55/K-56 bugs did.
+# Keep this list short and each entry justified; it's an escape hatch,
+# not a way to make findings disappear.
+_NOT_A_DRIFT_FIELD = {
+    "rank",  # client-side auto-numbering fallback, not an API field
+}
+
+
+def _extract_hit_field_lookups(source: str) -> Set[str]:
+    return set(_HIT_GET_PATTERN.findall(source))
+
+
+def _probe_client_wrapper(relpath: str, canonical_fields: Set[str]) -> ContractProbeResult:
+    full_path = _REPO_ROOT / relpath
+    if not full_path.is_file():
+        return ContractProbeResult(
+            name=f"wrapper_fields:{relpath}", passed=False,
+            detail=f"expected file not found: {relpath}")
+
+    source = full_path.read_text(encoding="utf-8")
+    looked_up = _extract_hit_field_lookups(source)
+    unknown = sorted(looked_up - canonical_fields - _NOT_A_DRIFT_FIELD)
+    if unknown:
+        return ContractProbeResult(
+            name=f"wrapper_fields:{relpath}", passed=False,
+            detail=f"reads field(s) not on ScreenHit: {unknown} -- same "
+                   f"bug class as K-55/K-56 (audit/findings/K.md)")
+    return ContractProbeResult(
+        name=f"wrapper_fields:{relpath}", passed=True,
+        detail=f"{len(looked_up)} field lookup(s) all match ScreenHit")
+
+
+# ── Orchestration ────────────────────────────────────────────────────────
+
+def _build_probes() -> List[Callable[[], ContractProbeResult]]:
+    probes: List[Callable[[], ContractProbeResult]] = [
+        _probe_openapi_spec_matches_live_routes,
+    ]
+    try:
+        canonical = _screen_hit_field_names()
+    except Exception as exc:
+        error_detail = f"could not load ScreenHit field names: {exc}"
+        probes.append(lambda msg=error_detail: ContractProbeResult(
+            name="wrapper_fields:setup", passed=False, detail=msg))
+        return probes
+    for relpath in _SCREEN_HIT_CONSUMERS:
+        probes.append(lambda p=relpath: _probe_client_wrapper(p, canonical))
+    return probes
+
+
+def run_sentinel() -> IntegrationContractReport:
+    report = IntegrationContractReport()
+    for probe_fn in _build_probes():
+        report.probes.append(probe_fn())
+    report.n_tested = len(report.probes)
+    report.n_passed = sum(1 for p in report.probes if p.passed)
+    report.all_passed = report.n_tested > 0 and report.n_tested == report.n_passed
+    return report
+
+
+if __name__ == "__main__":
+    _report = run_sentinel()
+    for _p in _report.probes:
+        print(f"[{'PASS' if _p.passed else 'FAIL'}] {_p.name}: {_p.detail}")
+    print(f"\n{_report.n_passed}/{_report.n_tested} passed")
+    if not _report.all_passed:
+        raise SystemExit(1)

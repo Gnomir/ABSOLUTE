@@ -393,7 +393,10 @@ class TestVirtualScreening:
         energies_explicit = [h["binding_energy_kcal_mol"] for h in r_explicit.json()["hits"]]
         assert energies_omitted == energies_explicit
         for hit in r_omitted.json()["hits"]:
-            assert "hamiltonian_breakdown" not in hit
+            # 2026-08-22 (K-58): ScreenHit is now a typed model -- the field
+            # is always present in the schema, null when not applicable,
+            # rather than a dynamically appearing/disappearing dict key.
+            assert hit.get("hamiltonian_breakdown") is None
 
     def test_screen_binding_model_hamiltonian_v1_penalizes_flexibility_additively(self, client):
         """rank_by aside, binding_model="hamiltonian_v1" must produce a
@@ -496,7 +499,7 @@ class TestAnomalyDetection:
             license_validator.enabled = original_enabled
 
     def test_default_off_no_anomaly_fields(self, client):
-        """Without detect_anomalies, hits must NOT gain new fields (backward compat)."""
+        """Without detect_anomalies, hits must not report an anomaly verdict."""
         r = client.post("/api/v1/pharma/screen", json={
             "compounds": [_make_good_compound(i) for i in range(1, 15)],
             "binding_threshold_kcal": 100.0,  # everything is a "hit"
@@ -505,8 +508,11 @@ class TestAnomalyDetection:
         body = r.json()
         assert body["anomalous_hits_count"] is None
         for h in body["hits"]:
-            assert "is_anomalous" not in h
-            assert "anomaly_score" not in h
+            # 2026-08-22 (K-58): ScreenHit is now a typed model -- these
+            # fields are always present in the schema, null when not
+            # applicable, rather than a dynamically appearing dict key.
+            assert h.get("is_anomalous") is None
+            assert h.get("anomaly_score") is None
 
     def test_detects_outlier_in_batch(self, client):
         """19 near-identical compounds + 1 wild outlier -> the outlier is flagged."""
@@ -571,7 +577,10 @@ class TestParetoSelection:
         body = r.json()
         assert body["pareto_optimal_hits_count"] is None
         for h in body["hits"]:
-            assert "is_pareto_optimal" not in h
+            # 2026-08-22 (K-58): ScreenHit is now a typed model -- the field
+            # is always present in the schema, null when not applicable,
+            # rather than a dynamically appearing dict key.
+            assert h.get("is_pareto_optimal") is None
 
     def test_marks_pareto_optimal_hits(self, client):
         """A batch with real trade-off structure (varying MW/logP) must produce

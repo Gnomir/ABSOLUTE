@@ -166,16 +166,23 @@ def test_tags_cover_core_domains(spec):
 
 
 # ── Synergy ───────────────────────────────────────────────────────────────────
+#
+# 2026-08-22 (K-58): the spec key here used to be "/synergy/certified-nas"
+# (no /api/v1 prefix) -- these three tests asserted against that same wrong
+# path, so they stayed green even though the real, live route is
+# "/api/v1/synergy/certified-nas" (confirmed via api.gateway.app.openapi(),
+# the router is mounted with prefix="/api/v1" -- api/gateway.py). Found by
+# core/integration_contract_sentinel.py's new openapi-drift probe.
 
 def test_synergy_certified_nas_endpoint_exists(spec):
-    assert "/synergy/certified-nas" in spec["paths"]
+    assert "/api/v1/synergy/certified-nas" in spec["paths"]
 
 
 def test_synergy_certified_nas_is_post(spec):
-    assert "post" in spec["paths"]["/synergy/certified-nas"]
+    assert "post" in spec["paths"]["/api/v1/synergy/certified-nas"]
 
 
 def test_synergy_certified_nas_param_budget_required(spec):
-    op = spec["paths"]["/synergy/certified-nas"]["post"]
+    op = spec["paths"]["/api/v1/synergy/certified-nas"]["post"]
     body = op["requestBody"]["content"]["application/json"]["schema"]
     assert "param_budget" in body.get("required", [])

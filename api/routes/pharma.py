@@ -704,12 +704,55 @@ def _issue_pharma_certificate(system_id: str, amplitude_proof: str) -> Optional[
     }
 
 
+# 2026-08-22 (K-58, architecture-quality follow-up to K-55/K-56): hits used
+# to be `List[Dict]` -- an untyped shape even under response_model, so
+# FastAPI's auto-generated OpenAPI schema never documented a single real
+# hit field. That undocumented contract is the same root cause behind the
+# aqoe-galaxy/aqoe-nextflow bugs this session found and fixed (K-55/K-56):
+# every client integration re-derives the field names from reading route
+# source directly, with nothing to catch drift. ScreenHit is the single
+# source of truth for hit_entry's shape (constructed once, api/routes/
+# pharma.py's virtual_screening() ~line 1050); it's intentionally still
+# built as a plain Dict internally (existing code mutates it in place --
+# hit["is_anomalous"]=..., hit["is_pareto_optimal"]=..., etc. -- changing
+# that to attribute assignment is out of scope here), FastAPI's
+# response_model validation coerces each dict into a ScreenHit at the
+# HTTP-response boundary, which is the only place this needed to change.
+class ScreenHit(BaseModel):
+    id: str
+    smiles: Optional[str] = None
+    binding_energy_kcal_mol: float
+    ic50_nm: float
+    pic50: float
+    drug_potency_class: str
+    qed_score: float
+    sa_score: Optional[float] = None
+    lipinski_compliant: bool
+    drug_size_class: str
+    oral_bioavailability_class: str
+    selectivity_index: float
+    herg_risk: str
+    cyp3a4_risk: str
+    tpsa_estimate_A2: float
+    pains_alert: Dict
+    candidate_score: float
+    target_similarity: Optional[float] = None
+    # Set only when the corresponding request option is on (see
+    # virtual_screening()'s conditional hit_entry[...] = ... assignments).
+    hamiltonian_breakdown: Optional[Dict] = None
+    reference_comparison: Optional[Dict] = None
+    is_anomalous: Optional[bool] = None
+    anomaly_score: Optional[float] = None
+    anomaly_contributing_features: Optional[List[str]] = None
+    is_pareto_optimal: Optional[bool] = None
+
+
 class ScreenResponse(BaseModel):
     status: str
     quantum_engine: str
     compounds_screened: int
     qubits_used: int
-    hits: List[Dict]
+    hits: List[ScreenHit]
     hit_rate_pct: float
     best_binding_energy: float
     best_ic50_nm: float
@@ -2764,11 +2807,16 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
     screen_resp = await virtual_screening(request, response, screen_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
-    # Attach the original SMILES string to each hit entry
+    # Attach the original SMILES string to each hit entry.
+    # 2026-08-22: screen_resp.hits is now List[ScreenHit] (ScreenResponse's
+    # hits field is typed, K-58) -- virtual_screening() constructs
+    # ScreenResponse(...) directly, so Pydantic already coerced each hit
+    # into a ScreenHit instance here. Attribute access/assignment, not
+    # dict-style ["..."].
     smiles_map = {f"c{i}": smi.strip() for i, smi in enumerate(body.compounds)}
     hits = screen_resp.hits[: body.top_hits]
     for h in hits:
-        h["smiles"] = smiles_map.get(h["id"], "")
+        h.smiles = smiles_map.get(h.id, "")
 
     return {
         "status": screen_resp.status,

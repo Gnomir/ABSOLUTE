@@ -1586,6 +1586,189 @@ event-loop teardown — попередня, непов'язана крихкіс
 
 ---
 
+### K-55 — `aqoe-galaxy/tools/aqoe_wrapper.py::mode_pharma_screen` — реальна відповідь `/pharma/screen-smiles` отримувалась і повністю ІГНОРУВАЛАСЬ ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified — гірше за K-45
+
+Партнер: "продовжуємо... автоматизовані процеси... для усіх
+інструментів." Розвідка Galaxy-плагіна (workflow-automation
+інструмент, прямий кандидат під "автоматизацію") виявила найгіршу
+знахідку цього ланцюжка.
+
+**Баг:** `mode_pharma_screen()` викликав РЕАЛЬНИЙ
+`/pharma/screen-smiles` (рядки 91-92), отримував відповідь — і НІКОЛИ
+більше її не читав (ні перевірки статусу, ні `json.loads`). Натомість
+цикл робив ОКРЕМИЙ, непов'язаний виклик `/optimize` для КОЖНОЇ
+сполуки з фейковим "MW proxy = довжина SMILES-рядка × 3" (коментар
+сам зізнавався: "rough MW proxy for demo, real: PubChem lookup"), і
+видавав отриману Grover-амплітуду (насичується до ~1.0 для типових
+значень) як `aqoe_score` — число без жодного зв'язку з реальною
+спорідненістю зв'язування. Реальні, вже отримані дані
+(`binding_energy_kcal_mol`, `pic50`, `candidate_score`, `qed_score`,
+`herg_risk`) викидались.
+
+**Фікс:** видалено весь `/optimize`-цикл; парситься вже отриманий
+`data.get("hits", [])` через `hits_map` (keyed by smiles), той самий
+контракт, що вже правильно використовує `aqoe-knime/knime_
+extension.py` (виправлено 21.08.2026). Нові колонки TSV: `aqoe_score`
+(=`candidate_score`), `binding_energy_kcal_mol`, `pic50`, `herg_risk`,
+`engine`. `aqoe_pharma_screen.xml`'s `<help>` оновлено.
+
+**Тести:** існуючий `test_aqoe_galaxy.py` був ЛИШЕ структурним
+(string-matching на вміст файлу, не реальна поведінка) — додано 3
+нових behavioral-тести з мокнутим `_request` (уже injectable):
+підтверджують реальні поля потрапляють у вивід, ранжування за
+`candidate_score`, і — найважливіше — `/optimize` більше НЕ
+викликається взагалі (мок повертає помилку на будь-який виклик, крім
+`/pharma/screen-smiles`, тож регресія цього бага провалила б тест
+негайно). 24/24 (21 старих + 3 нових).
+
+---
+
+### K-56 — `aqoe-nextflow/scripts/aqoe_screen.py` — `score` мапився на неіснуючі поля, завжди порожній ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+
+Той самий прохід, легша версія того самого класу бага: рядок 103,
+`item.get("score", item.get("binding_affinity", ""))` — жодне з цих
+полів не існує на реальному хіті (`api/routes/pharma.py`'s
+`hit_entry`) — `score` завжди `""`, сортування (`sort(key=...,
+reverse=True)`) завжди на 0.0, `top_hits`-відбір по суті випадковий.
+Дані НЕ втрачені (fallback-цикл зберігає інші поля) — зламане лише
+саме зведене поле.
+
+**Фікс:** `item.get("candidate_score", "")` — один рядок. Побіжно
+знайдено й виправлено: та сама функція мала мертвий fallback
+`item.get("compound")` (теж неіснуюче поле) в ланцюжку визначення
+`smiles` — видалено.
+
+**Регресія тестів знайдена й виправлена:** існуючі мок-фікстури в
+`test_aqoe_nextflow.py` самі кодували `"score"` як мок-поле —
+той самий клас помилки, що й баг (тест лишався зеленим попри те, що
+кожен реальний виклик повертав порожній score). Виправлено на
+`"candidate_score"` у 3 місцях + доданий новий regression-тест, що
+перевіряє РЕАЛЬНЕ значення в output CSV (не лише структуру). 41/41
+(38 старих + 3 нових/виправлених).
+
+---
+
+### K-57 — `api/utils/vqe_jobs.py` — немає webhook-автоматизації для Universal VQE-задач ✅ РЕАЛІЗОВАНО, live-verified
+
+Партнерове "автоматизованість в пріоритеті" — конкретний, реальний
+gap: `screening_jobs.py::run_screen_job` вже підключений до
+`api/utils/webhook_queue.py` (SQLite-черга, HMAC, retry), але
+найновіший async-job модуль цієй сесії (`vqe_jobs.py`, K-51) — ні.
+Universal VQE-задачі саме ті, що довше тривають (K-51: секунди-
+хвилини) — природний automation-кандидат.
+
+**Реалізація** (простіше за встановлений `synthesis_jobs.py`-патерн,
+БЕЗ міграції БД): `run_vqe_job(job_id, account_id, payload)` вже
+отримує `payload` напряму аргументом (не перечитує з БД) — досить
+`getattr(payload, "callback_url", None)`. Додано `callback_url:
+Optional[str] = None` в `UniversalVQERequest`. Webhook (`event_type=
+"pharma.vqe.universal.completed"`) файриться після УСІХ трьох
+термінальних станів (успіх, `UniversalVQEError`, `RuntimeError`/
+`Exception`) — партнер дізнається про провал так само, як про успіх,
+не лише про успіх (той самий принцип, що `status`-поле в
+`screening_jobs.py`'s payload).
+
+**Тести:** 3 нових (`test_no_webhook_without_callback_url`,
+`test_callback_url_enqueues_webhook_on_success`,
+`test_callback_url_enqueues_webhook_on_failure`,
+`test_webhook_enqueue_failure_does_not_raise`) — точна калька
+`test_screening_jobs.py`'s вже перевіреного патерна.
+
+**Live-верифікація (K-57 разом з K-55/K-56):** `docker build` +
+`docker compose up -d --force-recreate api` (перший цикл наштовхнувся
+на race — рекомпіляцію запущено ДО завершення Phase 1-редагувань,
+тому зроблено ДРУГИЙ, гарантовано повний rebuild) → `healthy`, без
+крашлупу. Реальний `POST /pharma-chem/analyze`/`/pharma/screen-
+smiles` — без регресій.
+
+---
+
+### K-58 — Архітектурна якість + нова автоматизація: типізований `ScreenHit`, `core/integration_contract_sentinel.py`, 2 реальні OpenAPI/Postman drift-баги ✅ РЕАЛІЗОВАНО, live-verified — головна відповідь на "не відомі зараз автоматизовані процеси"
+
+Партнер уточнив напрямок mid-turn: не лише фікси, а нова
+автоматизація, якої ще не існує, для всіх інструментів. Корінь
+K-55/K-56 — `ScreenResponse.hits: List[Dict]` (навіть "типізована"
+Pydantic-модель лишала кожен хіт нетипізованим — FastAPI's
+автогенерована OpenAPI-схема НЕ документувала жодного реального поля
+хіта, тож навіть повністю автоматичний client-codegen не мав би шансу
+впіймати цей клас багів).
+
+**Архітектурний фікс:** новий `class ScreenHit(BaseModel)` з усіма 16
+базовими + 6 умовними полями `hit_entry`'s реальної форми (єдина
+точка конструювання, `api/routes/pharma.py` рядок ~1050).
+`ScreenResponse.hits: List[Dict]` → `List[ScreenHit]`. **Реальний
+ризик, знайдений і виправлений під час імплементації:**
+`screen_smiles()` (SMILES-варіант ендпоінта) напряму викликає
+`virtual_screening()` як звичайну Python-функцію й мутує результат
+dict-стилем (`h["id"]`, `h["smiles"] = ...`) — оскільки
+`virtual_screening()` явно конструює `ScreenResponse(...)`, нова
+типізація одразу коерсить `hits` у список `ScreenHit`-інстансів,
+роблячи dict-доступ помилкою. Виправлено на атрибутний доступ
+(`h.id`, `h.smiles = ...`) — єдине місце виклику в усій кодовій базі
+(перевірено grep).
+
+**Побіжна поведінкова зміна (свідома, задокументована):** умовні поля
+(`is_anomalous`, `is_pareto_optimal`, `hamiltonian_breakdown` тощо)
+тепер ЗАВЖДИ присутні в JSON-відповіді (null, коли не застосовується)
+замість динамічно з'являтись/зникати як ключ словника — передбачуваніша,
+задокументована в OpenAPI поведінка. 3 тести в `test_pharma.py`
+оновлено з поясненням (не приховано).
+
+**Нова автоматизація — `core/integration_contract_sentinel.py`**
+(за встановленою 14-sentinel конвенцією `core/*_sentinel.py`): 2
+категорії проб.
+1. **OpenAPI spec drift** — кожен шлях, задокументований у
+   `aqoe-openapi/openapi.yaml`, звіряється проти РЕАЛЬНОГО
+   `app.openapi()`'s шляхів. Живо знайшло ДВА РЕАЛЬНІ, підтверджені
+   баги одразу при першому запуску: `/synergy/certified-nas`
+   (документований) vs `/api/v1/synergy/certified-nas` (реальний,
+   роутер монтується з `prefix="/api/v1"`) — точніший варіант вже
+   відомого `audit/findings/D.md` D-04 (там сказано "7 endpoints
+   відсутні"; цей — присутній, але хибний, що гірше для codegen-
+   клієнта, бо виглядає робочим до реального виклику); і
+   `/api/v1/energy/optimize` vs реальний `/api/v1/energy/grid/
+   optimize` — новознайдений, раніше не задокументований drift.
+2. **Client wrapper field-usage drift** — статично сканує відомі
+   Python-based `aqoe-*` wrapper-файли (galaxy, nextflow, knime) на
+   `hit.get("field")`/`item.get("field")`-патерни, звіряє проти
+   `ScreenHit.model_fields.keys()` (єдине джерело правди). Це саме
+   той інструмент, що автоматично впіймав би K-55/K-56 БЕЗ ручного
+   аудиту.
+
+**Обидва OpenAPI-баги виправлено точковими правками** (НЕ повна
+регенерація файлу — свідоме рішення: `aqoe-openapi/openapi.yaml`
+має рукописний, курований контент — контакти, місія, теги з описами
+— які `app.openapi()`'s сирий дамп не відтворює; повна перезаписка
+знищила б це без потреби). Той самий клас бага (`/api/v1/energy/
+optimize`) знайдено ТАКОЖ у `aqoe-postman/aqoe.postman_
+collection.json` — і там body-приклад був ПОВНІСТЮ вигаданий
+(`grid_nodes`/`renewable_fraction`/`peak_demand_mw` — жодне не існує
+на реальній `GridOptRequest`, реальні поля — `n_nodes`/`qubits`/
+`certify`/`system_id`/`target_renewable_pct`) — виправлено обидва
+(URL+path array+body).
+
+**Регресії тестів знайдені й виправлені:** `aqoe-openapi/tests/
+test_openapi.py`'s 3 synergy-тести й `aqoe-postman/tests/
+test_collection.py`'s endpoint-список хардкодили ТІ САМІ хибні шляхи
+— той самий "тест кодує ту саму хибну гіпотезу, що й баг" патерн, що
+вже двічі трапився цієї сесії (K-56, і раніше пляма).
+
+**Тести нового сентинеля** (`tests/unit/test_integration_contract_
+sentinel.py`, 14 тестів): штучно зіпсоване поле → FAIL з правильною
+деталлю; усі 3 відомі wrapper-и → PASS чисто; штучно неправильний
+шлях → FAIL; реальний `openapi.yaml` (після фіксу) → PASS; повний
+`run_sentinel()` на поточній кодовій базі → усі проби зелені.
+
+**Повний прогін після всіх фіксів K-55…K-58:** 298 passed, 4 skipped
+(pyscf, очікувано на Windows) — `test_pharma.py`,
+`test_vqe_jobs.py`, `test_pharma_vqe_universal.py`,
+`test_universal_vqe_engine.py`,
+`test_integration_contract_sentinel.py`, `aqoe-galaxy`,
+`aqoe-nextflow`, `aqoe-openapi`, `aqoe-postman` — усі разом, 0
+несподіваних провалів.
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив

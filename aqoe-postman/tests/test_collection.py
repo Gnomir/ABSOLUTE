@@ -21,7 +21,10 @@ EXPECTED_ENDPOINTS = [
     ("POST",   "/api/v1/logistics/route"),
     ("POST",   "/api/v1/finance/portfolio"),
     ("POST",   "/api/v1/government/budget"),
-    ("POST",   "/api/v1/energy/optimize"),
+    # 2026-08-22 (K-58): was "/api/v1/energy/optimize" -- the real, live
+    # route is "/api/v1/energy/grid/optimize" (api/routes/energy_grid.py).
+    # Found by core/integration_contract_sentinel.py's openapi-drift probe.
+    ("POST",   "/api/v1/energy/grid/optimize"),
     ("POST",   "/api/v1/developer/keys"),
     ("GET",    "/api/v1/developer/keys"),
     ("GET",    "/api/v1/developer/keys/{{key_id}}/usage"),

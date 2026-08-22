@@ -11931,3 +11931,95 @@ HF-енергія `-152.130` практично збігається з уже �
 
 - **Симптом:** `converged: false`, але `vqe_error_hartree` вже дуже малий (< 0.0016)
   - **Причина:** Це нормально — `converged` відображає ВЛАСНИЙ критерій зупинки SciPy COBYLA (зазвичай "вичерпано max_iterations"), не хімічну точність. Дивіться саме на `vqe_error_hartree`, не лише на прапорець `converged`.
+
+---
+
+## 40. Integration Contract Sentinel (автоматичне виявлення дрейфу клієнтських інтеграцій)
+
+**Для кого:** розробники нових `aqoe-*` клієнтських плагінів/wrapper-ів,
+і будь-хто, хто підтримує `aqoe-openapi/openapi.yaml`.
+**Що ви отримуєте:** автоматичну перевірку (замість ручного K-серія-
+аудиту, що раніше займав години на плагін) — чи справжні поля
+API-відповіді збігаються з тим, що клієнтський код очікує, і чи
+задокументовані в OpenAPI-спеку шляхи справді існують на живому API.
+Живо знайшов 2 реальні баги (задокументовані нижче) при першому
+запуску.
+
+### Системні вимоги
+
+| Залежність | Версія |
+|---|---|
+| Python | 3.11+ |
+| PyYAML | 6.0+ (для парсингу `aqoe-openapi/openapi.yaml`) |
+| Той самий `.venv`, що й основний застосунок | — |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `core/integration_contract_sentinel.py` | Сам сентинел — 2 категорії проб |
+| `tests/unit/test_integration_contract_sentinel.py` | 14 тестів, включно з regression-тестами на реальні класи багів |
+
+### Швидкий старт
+
+```bash
+TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_sentinel
+```
+
+**Очікуваний консольний вивід (усе чисто):**
+
+```
+[PASS] openapi_spec_matches_live_routes: all 17 documented paths resolve on the live app
+[PASS] wrapper_fields:aqoe-galaxy/tools/aqoe_wrapper.py: 5 field lookup(s) all match ScreenHit
+[PASS] wrapper_fields:aqoe-nextflow/scripts/aqoe_screen.py: 3 field lookup(s) all match ScreenHit
+[PASS] wrapper_fields:aqoe-knime/knime_extension.py: 5 field lookup(s) all match ScreenHit
+
+4/4 passed
+```
+
+**Приклад реального виводу до фіксу (22.08.2026, перший запуск проти
+незміненого `openapi.yaml`):**
+
+```
+[FAIL] openapi_spec_matches_live_routes: 2 documented path(s) do not exist on the
+       live app (wrong or stale): ['/api/v1/energy/optimize', '/synergy/certified-nas']
+[PASS] wrapper_fields:aqoe-galaxy/tools/aqoe_wrapper.py: 5 field lookup(s) all match ScreenHit
+[FAIL] wrapper_fields:aqoe-nextflow/scripts/aqoe_screen.py: reads field(s) not on
+       ScreenHit: ['compound', 'rank'] -- same bug class as K-55/K-56
+[PASS] wrapper_fields:aqoe-knime/knime_extension.py: 5 field lookup(s) all match ScreenHit
+
+2/4 passed
+```
+
+(`/synergy/certified-nas` мав бракувати `/api/v1`-префікс;
+`/api/v1/energy/optimize` мав бракувати `/grid/`-сегмент — реальний
+шлях `/api/v1/energy/grid/optimize`. `rank` після цього доданий у
+`_NOT_A_DRIFT_FIELD`-allowlist як легітимне client-side значення за
+замовчуванням, не реальне API-поле.)
+
+### Як додати новий wrapper під покриття
+
+1. Переконайтесь, що wrapper читає поля хіта через `hit.get(...)` /
+   `item.get(...)` (не інакше названу змінну — сентинел навмисно
+   вузький, щоб уникнути хибних спрацювань).
+2. Додайте відносний шлях у `_SCREEN_HIT_CONSUMERS` у
+   `core/integration_contract_sentinel.py`.
+3. Запустіть сентинел — новий wrapper одразу під перевіркою.
+
+### Таблиця інтерпретації
+
+| Результат проби | Зона | Дія |
+|---|---|---|
+| `all_passed = True` | Зелена | Жодних дій, контракт синхронізований |
+| `openapi_spec_matches_live_routes` FAIL | Жовта/Червона | Задокументований шлях більше не існує на живому API — виправити конкретний ключ у `openapi.yaml` (НЕ повна регенерація файлу — там рукописний контакт/місія/теги, які втратяться) |
+| `wrapper_fields:*` FAIL | Червона | Wrapper читає поле, якого немає на `ScreenHit` — той самий клас, що K-55/K-56; перевірити чи це реальний баг чи легітимний client-side default (тоді додати в `_NOT_A_DRIFT_FIELD`) |
+
+### Troubleshooting
+
+- **Помилка:** `could not load schemas: No module named 'api'`
+  - **Причина:** Запущено як `python core/integration_contract_sentinel.py` напряму — `core/` потрапляє в `sys.path[0]` замість кореня репозиторію.
+  - **Рішення:** Запускати як модуль з кореня: `python -m core.integration_contract_sentinel`.
+
+- **Помилка:** `could not load ScreenHit field names: ...`
+  - **Причина:** `api/routes/pharma.py` не імпортується чисто (відсутня залежність, синтаксична помилка після редагування).
+  - **Рішення:** Перевірити `python -c "from api.routes.pharma import ScreenHit"` окремо.
