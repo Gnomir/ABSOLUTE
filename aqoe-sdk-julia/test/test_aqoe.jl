@@ -160,4 +160,48 @@ c2() = Aqoe.new_client(BASE, "legacy_key";    http_fn = mock_http)
         @test_throws Aqoe.AqoeError Aqoe.compute(bad, 100)
     end
 
+    @testset "compliance_assess" begin
+        push_mock(200, """{"assessment_id":"a-1"}""")
+        r = Aqoe.compliance_assess(c(), "sys-1", "pharma")
+        @test occursin("/compliance/article9/assess", last_call["url"])
+        @test occursin("\"system_id\":\"sys-1\"", last_call["body"])
+        @test occursin("\"domain\":\"pharma\"", last_call["body"])
+        @test !occursin("description", last_call["body"])
+        @test occursin("a-1", r[:raw_json])
+    end
+
+    @testset "compliance_report_and_gap_analysis" begin
+        push_mock(200, """{"status":"ok"}""")
+        Aqoe.compliance_report(c(), "assess-1")
+        @test occursin("/compliance/article9/report/assess-1", last_call["url"])
+        push_mock(200, """{"status":"ok"}""")
+        Aqoe.compliance_gap_analysis(c(), "assess-1")
+        @test occursin("/compliance/article9/gap-analysis/assess-1", last_call["url"])
+    end
+
+    @testset "compliance_data_provenance_check" begin
+        push_mock(200, """{"status":"ok"}""")
+        Aqoe.compliance_data_provenance_check(c(), "ds-1", "pharma",
+            """{"design_choices":"a real, sufficiently long design rationale","quality_attestation":true}""")
+        @test occursin("\"dataset_id\":\"ds-1\"", last_call["body"])
+        @test occursin("\"domain\":\"pharma\"", last_call["body"])
+        @test occursin("\"quality_attestation\":true", last_call["body"])
+        @test !occursin("collection_origin_and_purpose", last_call["body"])
+    end
+
+    @testset "compliance_human_oversight_check" begin
+        push_mock(200, """{"status":"ok"}""")
+        Aqoe.compliance_human_oversight_check(c(), "sys-1", "pharma", false,
+            """{"monitoring_and_anomaly_detection":"real-time drift monitor"}""")
+        @test occursin("\"involves_biometric_identification\":false", last_call["body"])
+        @test occursin("\"monitoring_and_anomaly_detection\":\"real-time drift monitor\"", last_call["body"])
+    end
+
+    @testset "compliance_engine_consensus_check" begin
+        push_mock(200, """{"consensus":true}""")
+        Aqoe.compliance_engine_consensus_check(c(), 53)
+        @test occursin("/compliance/engine-consensus/check", last_call["url"])
+        @test occursin("\"n_qubits\":53", last_call["body"])
+    end
+
 end

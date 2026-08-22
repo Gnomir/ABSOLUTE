@@ -301,6 +301,236 @@ function certify(client::Client, param_budget::Int;
      engine = _str(resp, "engine"))
 end
 
+# ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────────
+#
+# Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+# audit/findings/K.md K-87). Free-text fields are escaped via
+# _json_str() below rather than the naive string interpolation used
+# elsewhere in this file for simple SMILES/name values, since these
+# fields are far more likely to contain quotes. Responses are returned
+# as Dict(:raw_json => ...) -- same "expose raw text, don't hand-roll a
+# fragile per-field parser" philosophy as screen()'s hits fix above,
+# since these responses are deeply nested objects.
+
+function _json_str(s::AbstractString)::String
+    escaped = replace(s, "\\" => "\\\\", "\"" => "\\\"",
+                       "\n" => "\\n", "\r" => "\\r", "\t" => "\\t")
+    "\"$escaped\""
+end
+
+_json_bool(b::Bool)::String = b ? "true" : "false"
+
+"""POST /api/v1/compliance/article9/assess"""
+function compliance_assess(client::Client, system_id::String, domain::String;
+                            qubits::Int = 1023, has_logging::Bool = true,
+                            has_human_oversight::Bool = true,
+                            energy_kwh::Float64 = 0.0001,
+                            description::Union{String,Nothing} = nothing)::Dict{Symbol,Any}
+    parts = [
+        "\"system_id\":$(_json_str(system_id))",
+        "\"domain\":$(_json_str(domain))",
+        "\"qubits\":$qubits",
+        "\"has_logging\":$(_json_bool(has_logging))",
+        "\"has_human_oversight\":$(_json_bool(has_human_oversight))",
+        "\"energy_kwh\":$energy_kwh",
+    ]
+    description !== nothing && push!(parts, "\"description\":$(_json_str(description))")
+    body = "{" * join(parts, ",") * "}"
+    status, r = _request(client, "POST", "/compliance/article9/assess", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""GET /api/v1/compliance/article9/report/{assessment_id}"""
+function compliance_report(client::Client, assessment_id::String)::Dict{Symbol,Any}
+    status, r = _request(client, "GET", "/compliance/article9/report/$assessment_id")
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""GET /api/v1/compliance/article9/gap-analysis/{assessment_id}"""
+function compliance_gap_analysis(client::Client, assessment_id::String)::Dict{Symbol,Any}
+    status, r = _request(client, "GET", "/compliance/article9/gap-analysis/$assessment_id")
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/article9/certify"""
+function compliance_certify(client::Client, system_id::String, assessment_id::String;
+                             include_evidence_package::Bool = false,
+                             include_ai_components::Bool = false,
+                             include_declaration_template::Bool = false)::Dict{Symbol,Any}
+    body = "{" * join([
+        "\"system_id\":$(_json_str(system_id))",
+        "\"assessment_id\":$(_json_str(assessment_id))",
+        "\"include_evidence_package\":$(_json_bool(include_evidence_package))",
+        "\"include_ai_components\":$(_json_bool(include_ai_components))",
+        "\"include_declaration_template\":$(_json_bool(include_declaration_template))",
+    ], ",") * "}"
+    status, r = _request(client, "POST", "/compliance/article9/certify", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/article9/full-package"""
+function compliance_full_package(client::Client, system_id::String, domain::String;
+                                  qubits::Int = 1023, has_logging::Bool = true,
+                                  has_human_oversight::Bool = true,
+                                  energy_kwh::Float64 = 0.0001,
+                                  description::Union{String,Nothing} = nothing,
+                                  include_ai_components::Bool = false)::Dict{Symbol,Any}
+    parts = [
+        "\"system_id\":$(_json_str(system_id))",
+        "\"domain\":$(_json_str(domain))",
+        "\"qubits\":$qubits",
+        "\"has_logging\":$(_json_bool(has_logging))",
+        "\"has_human_oversight\":$(_json_bool(has_human_oversight))",
+        "\"energy_kwh\":$energy_kwh",
+        "\"include_ai_components\":$(_json_bool(include_ai_components))",
+    ]
+    description !== nothing && push!(parts, "\"description\":$(_json_str(description))")
+    body = "{" * join(parts, ",") * "}"
+    status, r = _request(client, "POST", "/compliance/article9/full-package", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""GET /api/v1/compliance/standards"""
+function compliance_standards(client::Client)::Dict{Symbol,Any}
+    status, r = _request(client, "GET", "/compliance/standards")
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""GET /api/v1/compliance/domains"""
+function compliance_domains(client::Client)::Dict{Symbol,Any}
+    status, r = _request(client, "GET", "/compliance/domains")
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/pipeline-drift/scan"""
+function compliance_pipeline_drift_scan(client::Client, source_code::String;
+                                         filename::String = "client_pipeline")::Dict{Symbol,Any}
+    body = "{" * join([
+        "\"source_code\":$(_json_str(source_code))",
+        "\"filename\":$(_json_str(filename))",
+    ], ",") * "}"
+    status, r = _request(client, "POST", "/compliance/pipeline-drift/scan", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""
+POST /api/v1/compliance/data-provenance/check
+
+`extra_fields_json` (optional): raw JSON object string, e.g.
+`\"{\\\"design_choices\\\":\\\"...\\\",\\\"quality_attestation\\\":true}\"`
+"""
+function compliance_data_provenance_check(client::Client, dataset_id::String, domain::String,
+                                           extra_fields_json::Union{String,Nothing} = nothing)::Dict{Symbol,Any}
+    base = "\"dataset_id\":$(_json_str(dataset_id)),\"domain\":$(_json_str(domain))"
+    body = if extra_fields_json !== nothing && !isempty(extra_fields_json)
+        inner = replace(extra_fields_json, r"^\s*\{(.*)\}\s*$" => s"\1")
+        "{" * base * (isempty(inner) ? "" : "," * inner) * "}"
+    else
+        "{" * base * "}"
+    end
+    status, r = _request(client, "POST", "/compliance/data-provenance/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""
+POST /api/v1/compliance/human-oversight/check
+
+`extra_fields_json` (optional): raw JSON object string, e.g.
+`\"{\\\"monitoring_and_anomaly_detection\\\":\\\"...\\\"}\"`
+"""
+function compliance_human_oversight_check(client::Client, system_id::String, domain::String,
+                                           involves_biometric_identification::Bool = false,
+                                           extra_fields_json::Union{String,Nothing} = nothing)::Dict{Symbol,Any}
+    base = "\"system_id\":$(_json_str(system_id)),\"domain\":$(_json_str(domain))," *
+           "\"involves_biometric_identification\":$(_json_bool(involves_biometric_identification))"
+    body = if extra_fields_json !== nothing && !isempty(extra_fields_json)
+        inner = replace(extra_fields_json, r"^\s*\{(.*)\}\s*$" => s"\1")
+        "{" * base * (isempty(inner) ? "" : "," * inner) * "}"
+    else
+        "{" * base * "}"
+    end
+    status, r = _request(client, "POST", "/compliance/human-oversight/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/data-bias/check"""
+function compliance_data_bias_check(client::Client, dataset_id::String,
+                                     smiles::Vector{String})::Dict{Symbol,Any}
+    arr = join((_json_str(s) for s in smiles), ",")
+    body = "{\"dataset_id\":$(_json_str(dataset_id)),\"smiles\":[$arr]}"
+    status, r = _request(client, "POST", "/compliance/data-bias/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/uncertainty-quantification/check"""
+function compliance_uncertainty_quantification_check(client::Client, smiles::String,
+                                                       model::String)::Dict{Symbol,Any}
+    body = "{\"smiles\":$(_json_str(smiles)),\"model\":$(_json_str(model))}"
+    status, r = _request(client, "POST", "/compliance/uncertainty-quantification/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""
+POST /api/v1/compliance/audit-trail/check
+
+`sample_records_json`: raw JSON array string, e.g.
+`\"[{\\\"timestamp\\\":\\\"...\\\",\\\"user_id\\\":\\\"u1\\\"}]\"`
+"""
+function compliance_audit_trail_check(client::Client, sample_records_json::String)::Dict{Symbol,Any}
+    body = "{\"sample_records\":$sample_records_json}"
+    status, r = _request(client, "POST", "/compliance/audit-trail/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/genomic-sanitizer/check"""
+function compliance_genomic_sanitizer_check(client::Client, text::String)::Dict{Symbol,Any}
+    body = "{\"text\":$(_json_str(text))}"
+    status, r = _request(client, "POST", "/compliance/genomic-sanitizer/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/representation-robustness/check"""
+function compliance_representation_robustness_check(client::Client, smiles::String, model::String;
+                                                      n_variants::Int = 10)::Dict{Symbol,Any}
+    body = "{\"smiles\":$(_json_str(smiles)),\"model\":$(_json_str(model))," *
+           "\"n_variants\":$n_variants}"
+    status, r = _request(client, "POST", "/compliance/representation-robustness/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/feature-attribution/check"""
+function compliance_feature_attribution_check(client::Client, smiles::String, model::String;
+                                               top_k::Int = 10)::Dict{Symbol,Any}
+    body = "{\"smiles\":$(_json_str(smiles)),\"model\":$(_json_str(model))," *
+           "\"top_k\":$top_k}"
+    status, r = _request(client, "POST", "/compliance/feature-attribution/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
+"""POST /api/v1/compliance/engine-consensus/check"""
+function compliance_engine_consensus_check(client::Client, n_qubits::Int)::Dict{Symbol,Any}
+    body = "{\"n_qubits\":$n_qubits}"
+    status, r = _request(client, "POST", "/compliance/engine-consensus/check", body)
+    status != 200 && throw(AqoeError(status))
+    Dict(:raw_json => r)
+end
+
 # ── Citation ──────────────────────────────────────────────────────────────────
 
 """Return APA and BibTeX citation for the AQOE engine."""
