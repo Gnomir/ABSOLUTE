@@ -120,7 +120,20 @@ OpenAPI spec охоплює: `/health`, `/optimize`, `/pharma/screen-smiles`, `/
 
 ### FINDING D-01 🔴 HIGH — `certify()` відсутній у ВСІХ 21 SDK + OpenAPI + Postman
 
-**Підтверджено** (grep `certify` по всіх SDK директоріях):
+**✅ ВИПРАВЛЕНО (K-67/K-68, `audit/findings/K.md`).** Живий
+перерахунок 22.08.2026 показав: SDK-частина цього запису вже застаріла
+— **19 з 20 SDK мають `certify()`** (виправлено якоюсь із проміжних
+сесій між 03.06.2026 і зараз, точна сесія невідома; R теж має
+`aqoe_certify`, перший грубий grep дав хибний негатив). OpenAPI-частина
+закрита раніше тим самим днем (K-62). Postman-частина була дійсно
+досі відкритою (0 згадок "certify"/"synergy", підтверджено live grep)
+— закрита K-68 (`scripts/generate_postman_synergy.py`, нова папка
+"Synergy", 12 запитів). Заразом K-67 знайшов і виправив ДВА окремі
+реальні production-баги (не пов'язані з SDK/Postman самі по собі), що
+робили увесь `/synergy/*` недосяжним через `X-License-Key` до сьогодні
+— без них жоден із нових 12 Postman-запитів не спрацював би.
+
+**Підтверджено (історичний знімок, 03.06.2026 — grep `certify` по всіх SDK директоріях):**
 
 ```
 aqoe-sdk/            → 0 matches
@@ -293,7 +306,7 @@ CI drift-gate (`scripts/run_all_tests.sh` Suite 0). Деталі: K-62.
 
 | ID | Пріоритет | Артефакт | Опис |
 |----|-----------|----------|------|
-| D-01 | 🔴 HIGH | Всі 21 SDK + OpenAPI + Postman | `certify()` відсутній у 100% SDK; синергетичний pipeline ізольований від клієнтів |
+| D-01 | ✅ ВИПРАВЛЕНО (K-67/K-68, 22.08.2026) | Всі 21 SDK + OpenAPI + Postman | 19/20 SDK вже мали `certify()` (застаріле); Postman не мав — закрито; заразом виправлено 2 реальні production-баги, що робили `/synergy/*` недосяжним через `X-License-Key` |
 | D-02 | ⚠️ MEDIUM | Всі 21 SDK | `version()` не callable; тільки string constant; немає сумісності SDK-server check |
 | D-03 | ⚠️ MEDIUM | `aqoe-sdk/aqoe/client.py` | Python SDK без `compute()` — science-first design, але порушує MANIFEST-паритет |
 | D-04 | ✅ ВИПРАВЛЕНО (K-62, 22.08.2026) | `aqoe-openapi/openapi.yaml` | Реальний гап був 24 endpoints (11 synergy + 13 pharma), не 7 — закрито `scripts/generate_openapi_spec.py` + CI drift-gate |

@@ -2427,6 +2427,92 @@ Regression-тест (`test_client_pharma_is_wired_up`) підтверджує
 
 ---
 
+### K-67 — `/api/v1/synergy/*` був повністю недосяжний через `X-License-Key` — 2 накладені реальні баги ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, живо перевірено після rebuild+redeploy
+
+Знайдено побічно, будуючи реальний Postman-запит для
+`POST /synergy/certified-nas`: валідний `X-License-Key`, що коректно
+працює проти `/api/v1/pharma/*`, беззастережно відхилявся на КОЖНОМУ
+`/api/v1/synergy/*`-маршруті з `"License validation required."`.
+
+**Баг 1 (`api/middleware/license_checker.py`):** `/api/v1/synergy`
+ніколи не був доданий до `quantum_paths`-allowlist, що визначає, чи
+middleware взагалі намагається валідувати ліцензію. Той самий клас
+бага, що вже знайдено й виправлено 03.08.2026 для 5 інших доменів
+(climate/math/energy/sovereign/coalition) — є навіть власний коментар
+у файлі про це! — але `synergy` тоді проґавили. Без запису в списку
+`request.state.license` ніколи не встановлювався, тож власна перевірка
+`synergy.py` (`_check_license()`/`_check_verify_credits()`)
+беззастережно 401'ила незалежно від валідності ключа.
+
+**Баг 2 (`api/utils/license_v2.py`), знайдений одразу після фіксу
+бага 1 через новий 500:** `LicenseV2.from_state()`'s патерн
+`license_info.get(key, defaults[key])` падає назад на tier-дефолт лише
+коли ключ ВІДСУТНІЙ у словнику — при присутньому, але `NULL`-значенні
+повертає `None` як є. Саме так поводяться колонки `verify_credits`/
+`max_n_elements`/`coalition_tier`/`chip_slots` таблиці `licenses`
+(немає `NOT NULL`/`DEFAULT` в жодної) — живо підтверджено через
+`psql`: рядок `UNLIMITED-TEST-KEY-DEV` має всі чотири `NULL`. Це
+валило `check_and_consume_verify_credit()`'s `license.verify_credits -
+1` з `TypeError: unsupported operand type(s) for -: 'NoneType' and
+'int'` на кожному реальному виклику synergy-ендпоінту, щойно баг 1
+перестав блокувати раніше. Виправлено для всіх 10 полів конструктора
+(не лише `verify_credits` — той самий прихований баг чекав на решту
+трьох `NULL`-колонок).
+
+**Regression-тест, що НЕ ловив цей клас:** усі попередні тести
+`test_license_v2.py` будували словник з ключем, якого просто немає —
+не "присутній з `None`", що є справжньою формою, яку дає `NULL`-колонка
+з БД. Додано `test_null_db_columns_fall_back_to_tier_defaults`.
+
+**Rebuild + redeploy + живо перевірено на реальному сервері:**
+`POST /synergy/certified-nas` з `X-License-Key` тепер повертає
+справжній `HTTP 200` з реальним EU AI Act сертифікатом
+(`certainty=0.995`, реальний `holomisha`-`verification_proof`, реальний
+`certificate_id`) замість 401→500. `GET /synergy/status` так само
+підтверджено. 138/138 релевантних тестів (`license_v2`,
+`synergy_bridge`, `synergy_cert_db`, `marketplace`) пройшли без змін.
+
+---
+
+### K-68 — Postman-колекція: `audit/findings/D.md` D-01 закритий для Postman-частини + перевірка `certify()`-паритету по всіх 20 SDK ✅ ЗАКРИТО, живо перевірено
+
+`D.md` D-01 (03.06.2026, 🔴 HIGH) стверджував: "Жоден з цих endpoints
+не доступний через будь-який SDK... Postman collection не містить
+жодного запиту 'Certify'." Живий перерахунок показав: **19 з 20 SDK
+вже мають `certify()`** (R теж має — мій перший grep дав хибний
+негатив через припущення про порядок слів "function"/"certify" в
+рядку; виправлено ширшим пошуком). Отже, SDK-частина D-01 застаріла,
+але Postman-колекція справді досі мала 0 згадок "certify"/"synergy"
+(перевірено `grep`) — реальний, досі відкритий гап.
+
+Побудовано `scripts/generate_postman_synergy.py` (той самий принцип,
+що K-62): нову папку "Synergy" (12 запитів) зібрано дослівно з уже
+коректної `aqoe-openapi/openapi.yaml` (шляхи, тіла запитів з реальними
+example-значеннями, тестові асершени на справжнє перше поле реальної
+response-схеми) — нічого не написано вручну. Path-параметри
+переведено в `{{param}}`-конвенцію, вже усталену в цій колекції
+(`{{key_id}}` у папці Developer Keys), не OpenAPI-стиль `{param}`.
+Вставка — хірургічна текстова, не повний `json.dumps()`-перезапис (той
+самий урок, що K-62): diff — чисте додавання плюс 1 очікувана
+кома-рядок, не переформатування всього файлу.
+
+2 POST-ендпоінти (export/validate-full сертифіката) реально не
+приймають JSON-тіло взагалі (підтверджено читанням
+`api/routes/synergy.py` — обидва мають лише path-параметр, без
+Pydantic body-моделі) — їм присвоєно чесний `"{}"` замість вигаданого
+payload, щоб не порушувати структурний тест "усі POST мають body".
+
+**Живо перевірено:** згенерований запит `GET /synergy/status` з його
+власним тестовим асершеном (`has status field`) реально проходить
+проти справжнього сервера (досяжного лише завдяки K-67-фіксу вище).
+54/54 тестів `aqoe-postman/tests/` пройшли (було 42, `EXPECTED_
+ENDPOINTS` розширено на 12).
+
+`D.md` D-01 позначено виправленим для обох частин (SDK — вже
+історично закрито, невідомо коли саме; Postman — цим фіксом).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
