@@ -77,6 +77,11 @@ class UniversalVQERequest(BaseModel):
                      "concrete iteration-count suggestion in "
                      "methodology_notes, never silently reported as exact.",
     )
+    callback_url: Optional[str] = Field(
+        None, description="Optional HTTPS URL to notify (via the existing "
+                           "developer webhook queue) once the job completes "
+                           "or fails -- useful since a real VQE computation "
+                           "can take from seconds to minutes.")
 
     @field_validator("basis_set")
     @classmethod

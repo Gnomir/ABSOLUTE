@@ -161,6 +161,8 @@ async def run_vqe_job(job_id: str, account_id: str, payload: Any) -> None:
     already sent. Never raises -- failures are recorded on the job row."""
     await mark_running(job_id)
 
+    status = "failed"
+    result: Optional[dict] = None
     try:
         # Imported lazily so the module (and this file's own import) never
         # requires pyscf/openfermion at import time -- only when a job
@@ -178,24 +180,24 @@ async def run_vqe_job(job_id: str, account_id: str, payload: Any) -> None:
             )
         except UniversalVQEError as exc:
             await mark_failed(job_id, str(exc))
-            return
-
-        result = asdict(vqe_result)
-        result["reproducibility_receipt"] = compute_receipt(
-            method="universal_vqe",
-            inputs={
-                "smiles": payload.smiles,
-                "basis_set": payload.basis_set,
-                "qubit_ceiling": payload.qubit_ceiling,
-                "max_iterations": payload.max_iterations,
-            },
-            output={
-                "ground_state_energy_hartree": vqe_result.ground_state_energy_hartree,
-                "exact_ground_state_energy_hartree": vqe_result.exact_ground_state_energy_hartree,
-            },
-            seed=42,
-        )
-        await mark_completed(job_id, result)
+        else:
+            result = asdict(vqe_result)
+            result["reproducibility_receipt"] = compute_receipt(
+                method="universal_vqe",
+                inputs={
+                    "smiles": payload.smiles,
+                    "basis_set": payload.basis_set,
+                    "qubit_ceiling": payload.qubit_ceiling,
+                    "max_iterations": payload.max_iterations,
+                },
+                output={
+                    "ground_state_energy_hartree": vqe_result.ground_state_energy_hartree,
+                    "exact_ground_state_energy_hartree": vqe_result.exact_ground_state_energy_hartree,
+                },
+                seed=42,
+            )
+            await mark_completed(job_id, result)
+            status = "completed"
     except RuntimeError as exc:
         # pyscf/openfermion/RDKit not installed -- expected on a non-Docker
         # deployment, not a stack trace the caller needs to see raw.
@@ -204,3 +206,29 @@ async def run_vqe_job(job_id: str, account_id: str, payload: Any) -> None:
     except Exception as exc:
         logger.error("VQE job %s failed: %s", job_id, exc, exc_info=True)
         await mark_failed(job_id, str(exc))
+
+    # Universal VQE jobs run from seconds to minutes (see the module
+    # docstring) -- the same long-tail-latency case that already justified
+    # a webhook for pharma/library/screen jobs (api/utils/screening_jobs.py
+    # ::run_screen_job). run_vqe_job already has payload in scope, so no
+    # DB round-trip or callback_url column is needed to read it back.
+    callback_url = getattr(payload, "callback_url", None)
+    if not callback_url:
+        return
+
+    try:
+        from api.utils.webhook_queue import WebhookQueue
+        WebhookQueue().enqueue(
+            event_type="pharma.vqe.universal.completed",
+            key_id=account_id,
+            payload={
+                "job_id": job_id,
+                "status": status,
+                "ground_state_energy_hartree": (result or {}).get("ground_state_energy_hartree"),
+                "vqe_error_hartree": (result or {}).get("vqe_error_hartree"),
+                "converged": (result or {}).get("converged"),
+            },
+            webhook_url=callback_url,
+        )
+    except Exception as exc:
+        logger.error("Webhook enqueue failed for job %s: %s", job_id, exc)

@@ -25,16 +25,19 @@ def _session_returning(result):
 
 
 class _FakePayload:
-    def __init__(self, smiles="O", basis_set="sto-3g", qubit_ceiling=16, max_iterations=100):
+    def __init__(self, smiles="O", basis_set="sto-3g", qubit_ceiling=16,
+                 max_iterations=100, callback_url=None):
         self.smiles = smiles
         self.basis_set = basis_set
         self.qubit_ceiling = qubit_ceiling
         self.max_iterations = max_iterations
+        self.callback_url = callback_url
 
     def model_dump(self):
         return {
             "smiles": self.smiles, "basis_set": self.basis_set,
             "qubit_ceiling": self.qubit_ceiling, "max_iterations": self.max_iterations,
+            "callback_url": self.callback_url,
         }
 
 
@@ -202,3 +205,129 @@ class TestRunVqeJob:
         assert result_arg["ground_state_energy_hartree"] == -74.96
         assert "reproducibility_receipt" in result_arg
         mark_failed.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_no_webhook_without_callback_url(self):
+        """K-57: matches api/utils/screening_jobs.py's webhook pattern --
+        no callback_url means no WebhookQueue call at all."""
+        from api.utils import vqe_jobs
+        from dataclasses import dataclass
+
+        @dataclass
+        class _FakeResult:
+            smiles: str = "O"
+            ground_state_energy_hartree: float = -74.96
+            exact_ground_state_energy_hartree: float = -74.96
+            vqe_error_hartree: float = 0.0
+            converged: bool = True
+            methodology_notes: list = None
+
+        fake_engine = MagicMock()
+        fake_engine.UniversalVQEError = ValueError
+        fake_engine.run_universal_vqe = MagicMock(return_value=_FakeResult())
+
+        with patch("api.utils.vqe_jobs.mark_running", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_failed", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_completed", AsyncMock()), \
+             patch.dict("sys.modules", {"engines.universal_vqe_engine": fake_engine}), \
+             patch("api.utils.webhook_queue.WebhookQueue") as mock_wq:
+            await vqe_jobs.run_vqe_job(
+                "job-1", "user@example.com", _FakePayload(smiles="O", callback_url=None))
+
+        mock_wq.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_callback_url_enqueues_webhook_on_success(self):
+        from api.utils import vqe_jobs
+        from dataclasses import dataclass
+
+        @dataclass
+        class _FakeResult:
+            smiles: str = "O"
+            ground_state_energy_hartree: float = -74.96
+            exact_ground_state_energy_hartree: float = -74.9601
+            vqe_error_hartree: float = 0.0001
+            converged: bool = True
+            methodology_notes: list = None
+
+        fake_engine = MagicMock()
+        fake_engine.UniversalVQEError = ValueError
+        fake_engine.run_universal_vqe = MagicMock(return_value=_FakeResult())
+
+        mock_queue_instance = MagicMock()
+        with patch("api.utils.vqe_jobs.mark_running", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_failed", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_completed", AsyncMock()), \
+             patch.dict("sys.modules", {"engines.universal_vqe_engine": fake_engine}), \
+             patch("api.utils.webhook_queue.WebhookQueue", return_value=mock_queue_instance):
+            await vqe_jobs.run_vqe_job(
+                "job-1", "user@example.com",
+                _FakePayload(smiles="O", callback_url="https://cb.example.com/hook"))
+
+        mock_queue_instance.enqueue.assert_called_once()
+        call_kwargs = mock_queue_instance.enqueue.call_args.kwargs
+        assert call_kwargs["event_type"] == "pharma.vqe.universal.completed"
+        assert call_kwargs["key_id"] == "user@example.com"
+        assert call_kwargs["webhook_url"] == "https://cb.example.com/hook"
+        assert call_kwargs["payload"]["job_id"] == "job-1"
+        assert call_kwargs["payload"]["status"] == "completed"
+        assert call_kwargs["payload"]["ground_state_energy_hartree"] == -74.96
+
+    @pytest.mark.asyncio
+    async def test_callback_url_enqueues_webhook_on_failure(self):
+        """The caller is notified of a failed job too, not only success --
+        matches screening_jobs.py's status field, which is always present
+        in the webhook payload regardless of outcome."""
+        from api.utils import vqe_jobs
+
+        class _FakeError(ValueError):
+            pass
+
+        fake_engine = MagicMock()
+        fake_engine.UniversalVQEError = _FakeError
+        fake_engine.run_universal_vqe = MagicMock(side_effect=_FakeError("bad smiles"))
+
+        mock_queue_instance = MagicMock()
+        with patch("api.utils.vqe_jobs.mark_running", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_failed", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_completed", AsyncMock()), \
+             patch.dict("sys.modules", {"engines.universal_vqe_engine": fake_engine}), \
+             patch("api.utils.webhook_queue.WebhookQueue", return_value=mock_queue_instance):
+            await vqe_jobs.run_vqe_job(
+                "job-1", "user@example.com",
+                _FakePayload(smiles="bad", callback_url="https://cb.example.com/hook"))
+
+        mock_queue_instance.enqueue.assert_called_once()
+        call_kwargs = mock_queue_instance.enqueue.call_args.kwargs
+        assert call_kwargs["payload"]["status"] == "failed"
+        assert call_kwargs["payload"]["ground_state_energy_hartree"] is None
+
+    @pytest.mark.asyncio
+    async def test_webhook_enqueue_failure_does_not_raise(self):
+        """A broken webhook queue must not turn a completed job into an
+        unhandled exception in the background task."""
+        from api.utils import vqe_jobs
+        from dataclasses import dataclass
+
+        @dataclass
+        class _FakeResult:
+            smiles: str = "O"
+            ground_state_energy_hartree: float = -74.96
+            exact_ground_state_energy_hartree: float = -74.96
+            vqe_error_hartree: float = 0.0
+            converged: bool = True
+            methodology_notes: list = None
+
+        fake_engine = MagicMock()
+        fake_engine.UniversalVQEError = ValueError
+        fake_engine.run_universal_vqe = MagicMock(return_value=_FakeResult())
+
+        with patch("api.utils.vqe_jobs.mark_running", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_failed", AsyncMock()), \
+             patch("api.utils.vqe_jobs.mark_completed", AsyncMock()), \
+             patch.dict("sys.modules", {"engines.universal_vqe_engine": fake_engine}), \
+             patch("api.utils.webhook_queue.WebhookQueue", side_effect=RuntimeError("db locked")):
+            await vqe_jobs.run_vqe_job(
+                "job-1", "user@example.com",
+                _FakePayload(smiles="O", callback_url="https://cb.example.com/hook"))
+        # no exception raised -> test passes
