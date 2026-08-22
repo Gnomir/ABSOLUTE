@@ -2117,6 +2117,66 @@ FastAPI-згенерований, завжди актуальний) і мерд
 
 ---
 
+### K-63 — `aqoe-labview/aqoe_labview_bridge.py`: `screen_smiles()` той самий K-55-клас бага + `health_check()` завжди повертав 404 ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, живо перевірено проти реального сервера
+
+Фаза 3 плану ("масштабування нового сентинеля на всю екосистему") явно
+називала `aqoe-labview` як ще не перевірений. Перевірка знайшла 2
+реальні, незалежні баги в одному файлі.
+
+**Баг 1 (той самий корінь, що K-55/K-56):** `screen_smiles()` робив
+N окремих викликів `POST /optimize` (по одному на SMILES) з
+`qubits = 50 + len(smiles)*3` як фейковим MW-проксі, і повертав сирий
+O(1)-probability як `"aqoe_score"` — жодного Lipinski/ADMET/binding-
+розрахунку/PAINS. Реальний `/pharma/screen-smiles` (з реальним
+каскадом) ніколи не викликався. Виправлено: один виклик реального
+endpoint, парсинг реальних `ScreenHit`-полів (`smiles`,
+`candidate_score`, `binding_energy_kcal_mol`, `pic50`, `qed_score`,
+`herg_risk`).
+
+**Баг 2 (незалежний, той самий клас, що health-фікс у K-60
+Mathematica):** `health_check()` завжди повертав 404 — `_request()`
+безумовно додає префікс `/api/v1`, а `/health` змонтовано напряму на
+FastAPI `app` (`@app.get("/health")` в `api/gateway.py`, не через
+роутер з префіксом). Живо підтверджено: `curl /api/v1/health` → 404,
+`curl /health` → 200. Додано `raw_path=True` до `_request()` (той
+самий escape-hatch pattern, що інші SDK вже мали для того самого
+ендпоінту).
+
+**Заразом виправлено `aqoe_http_presets.json`** (референс-документ
+для ручної побудови LabVIEW HTTP Client VI, не парситься кодом, але
+той самий стандарт точності): той самий `/api/v1/health` шлях, і
+`response_fields` для `pharma_screen` називав неіснуюче поле
+`total_screened` замість реального `compounds_screened`.
+
+**Живо перевірено проти РЕАЛЬНОГО сервера, не мока:**
+- `health_check()` → реальний `{"status": "healthy", ...}` з реальними
+  engine_versions/redis-статистикою/cross_engine_consensus.
+- `screen_smiles()` з тестовими SMILES (оцтова кислота/бензол/етанол)
+  і дефолтним `binding_threshold_kcal=-7.0` → 0 хітів. Це НЕ баг —
+  перевірено прямим викликом з нижчим порогом (`-1.0`): реальні хіти
+  повернулись з реальними `candidate_score`/`binding_energy_kcal_mol`/
+  `pic50`/`qed_score`/`herg_risk`, реальним `reproducibility_receipt`
+  (справжній `receipt_hash`), реальними `methodology_notes` — тривіальні
+  тестові молекули справді не проходять реалістичний поріг зв'язування,
+  каскад працює коректно.
+
+**Тести:** 3 попередні тести для цих функцій перевіряли лише
+substring-присутність у вихідному тексті файлу — жоден з них не впіймав
+би жодного з двох багів (текст не змінився настільки, щоб зламати
+рядкові перевірки). Додано 4 поведінкові тести (мокнутий `_request`):
+підтверджують РІВНО один HTTP-виклик на весь `screen_smiles()` (не
+N окремих), правильний шлях/метод/тіло, правильний парсинг полів,
+і `raw_path=True` для `health_check()`. 26/26 тестів `aqoe-labview`
+пройшли.
+
+**Сентинел:** `aqoe-labview/aqoe_labview_bridge.py` додано в
+`_SCREEN_HIT_CONSUMERS` (`core/integration_contract_sentinel.py`) —
+тепер під постійним автоматичним покриттям. Живо: `[PASS]
+wrapper_fields:aqoe-labview/aqoe_labview_bridge.py: 6 field lookup(s)
+all match ScreenHit`. 22/22 сентинел-тестів пройшли (було 21).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
