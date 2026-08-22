@@ -27,6 +27,7 @@ from api.utils.eu_ai_act import (
     analyze_annex_iv_gap,
     assess_article9,
     assess_data_governance,
+    assess_human_oversight,
     build_evidence_package,
     format_compliance_report,
     generate_declaration_of_conformity_template,
@@ -254,6 +255,55 @@ class DataProvenanceCheckResponse(BaseModel):
     domain: str
     articleReference: str
     items: List[DataProvenanceItemResponse]
+    summary: Dict[str, int]
+    legalNote: str
+
+
+class HumanOversightCheckRequest(BaseModel):
+    system_id: str = Field(..., min_length=1, max_length=128)
+    domain: str = Field(..., description="AI system domain (finance, defense, pharma, government, etc.)")
+    involves_biometric_identification: bool = Field(
+        False, description="Set True only if this system performs remote "
+                            "biometric identification (Article 14(5)) -- "
+                            "most high-risk systems do not, and this item "
+                            "is marked not_applicable when False.")
+
+    # Article 14(4)(a)-(e) -- free-text self-attestation of the real
+    # mechanism/process, one field per real sub-point (see
+    # _ARTICLE14_OVERSIGHT_ITEMS in api/utils/eu_ai_act.py).
+    monitoring_and_anomaly_detection: Optional[str] = Field(None, max_length=2000)
+    automation_bias_awareness: Optional[str] = Field(None, max_length=2000)
+    output_interpretation_capability: Optional[str] = Field(None, max_length=2000)
+    override_mechanism: Optional[str] = Field(None, max_length=2000)
+    stop_mechanism: Optional[str] = Field(None, max_length=2000)
+    two_person_biometric_verification: Optional[str] = Field(
+        None, max_length=2000,
+        description="Only meaningful if involves_biometric_identification=True.")
+
+    @field_validator("domain")
+    @classmethod
+    def validate_domain(cls, v: str) -> str:
+        valid = {d.value for d in AISystemDomain}
+        if v not in valid:
+            raise ValueError(f"Invalid domain '{v}'. Valid: {sorted(valid)}")
+        return v
+
+
+class HumanOversightItemResponse(BaseModel):
+    point: str
+    title: str
+    requires: str
+    field: str
+    status: str
+    clientAnswer: Optional[str] = None
+
+
+class HumanOversightCheckResponse(BaseModel):
+    systemId: str
+    domain: str
+    articleReference: str
+    involvesBiometricIdentification: bool
+    items: List[HumanOversightItemResponse]
     summary: Dict[str, int]
     legalNote: str
 
@@ -616,6 +666,49 @@ async def data_provenance_check(req: DataProvenanceCheckRequest, request: Reques
     }
     result = assess_data_governance(req.dataset_id, req.domain, text_fields, quality_flags)
     return DataProvenanceCheckResponse(**result)
+
+
+@router.post(
+    "/compliance/human-oversight/check",
+    response_model=HumanOversightCheckResponse,
+    tags=["compliance"],
+)
+async def human_oversight_check(req: HumanOversightCheckRequest, request: Request):
+    """
+    Self-attestation "Sign-off Gates" checklist against Article 14(4)-(5)
+    (Human oversight, Regulation (EU) 2024/1689)'s real requirements (see
+    docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.3).
+
+    You describe the real mechanism/process for each of the 5 real
+    capabilities Article 14(4) requires overseers to have (monitoring,
+    automation-bias awareness, output interpretation, override, stop) plus
+    the conditional two-person biometric-verification requirement in
+    14(5). The platform records what you provided and flags what's
+    missing -- it does NOT and CANNOT verify that a described mechanism
+    actually exists, works, or is legally sufficient.
+
+    Deliberately separate from `has_human_oversight` in
+    POST /compliance/article9/assess (a simple boolean used by that
+    endpoint's existing scoring, left unchanged) -- this is the deeper
+    checklist for clients who want to see exactly which oversight
+    capability is undocumented.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/human-oversight/check"
+    )
+
+    text_fields = {
+        "monitoring_and_anomaly_detection": req.monitoring_and_anomaly_detection,
+        "automation_bias_awareness": req.automation_bias_awareness,
+        "output_interpretation_capability": req.output_interpretation_capability,
+        "override_mechanism": req.override_mechanism,
+        "stop_mechanism": req.stop_mechanism,
+        "two_person_biometric_verification": req.two_person_biometric_verification,
+    }
+    result = assess_human_oversight(
+        req.system_id, req.domain, req.involves_biometric_identification, text_fields
+    )
+    return HumanOversightCheckResponse(**result)
 
 
 @router.get("/compliance/standards", tags=["compliance"])

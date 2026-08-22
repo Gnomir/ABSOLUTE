@@ -364,6 +364,72 @@ class TestAssessDataGovernance:
         assert len(json.dumps(result)) > 100
 
 
+class TestAssessHumanOversight:
+    """api/utils/eu_ai_act.py::assess_human_oversight() -- Etap 6.3
+    (docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md). Checklist
+    text/structure verified against the real Article 14(4)-(5) text
+    (web search during implementation, not from memory)."""
+
+    def test_six_real_article14_items_present(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight("sys-001", "pharma", False, {})
+        assert result["summary"]["total"] == 6
+        points = [i["point"] for i in result["items"]]
+        assert points == [
+            "14(4)(a)", "14(4)(b)", "14(4)(c)", "14(4)(d)", "14(4)(e)", "14(5)",
+        ]
+
+    def test_empty_request_all_not_documented_biometric_not_applicable(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight("sys-002", "pharma", False, {})
+        oversight_items = result["items"][:5]
+        assert all(i["status"] == "not_documented" for i in oversight_items)
+        assert result["items"][5]["status"] == "not_applicable"
+
+    def test_real_answers_marked_documented(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight(
+            "sys-003", "pharma", False,
+            {"stop_mechanism": "Emergency halt button in ops dashboard, "
+                                "logged with timestamp and operator ID"},
+        )
+        stop_item = result["items"][4]
+        assert stop_item["field"] == "stop_mechanism"
+        assert stop_item["status"] == "documented"
+
+    def test_biometric_flag_true_requires_documentation(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight("sys-004", "government", True, {})
+        assert result["items"][5]["status"] == "not_documented"
+        assert result["involvesBiometricIdentification"] is True
+
+    def test_biometric_flag_true_with_answer_documented(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight(
+            "sys-005", "government", True,
+            {"two_person_biometric_verification": "Two-analyst sign-off required in the case management system before action"},
+        )
+        assert result["items"][5]["status"] == "documented"
+
+    def test_trivial_non_answer_not_marked_documented(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight("sys-006", "pharma", False, {"stop_mechanism": "n/a"})
+        assert result["items"][4]["status"] == "not_documented"
+
+    def test_legal_note_distinguishes_from_assess_article9_flag(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight("sys-007", "pharma", False, {})
+        assert "has_human_oversight" in result["legalNote"]
+
+    def test_serializable_to_json(self):
+        from api.utils.eu_ai_act import assess_human_oversight
+        result = assess_human_oversight(
+            "sys-008", "pharma", False,
+            {"stop_mechanism": "Real halt mechanism description here"},
+        )
+        assert len(json.dumps(result)) > 100
+
+
 # ── API endpoint tests ─────────────────────────────────────────────────────────
 
 class TestComplianceEndpoints:
@@ -842,3 +908,59 @@ class TestDataProvenanceCheckEndpoint:
         points = [i["point"] for i in body["items"]]
         assert "10(2)(f)" in points  # bias examination
         assert "10(3)" in points     # quality attestation
+
+
+class TestHumanOversightCheckEndpoint:
+    """POST /compliance/human-oversight/check -- Etap 6.3."""
+
+    def test_empty_request_biometric_not_applicable_by_default(self, client):
+        r = client.post("/api/v1/compliance/human-oversight/check", json={
+            "system_id": "endpoint-sys-001",
+            "domain": "pharma",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["articleReference"].startswith("Article 14")
+        assert body["summary"]["total"] == 6
+        assert body["summary"]["not_documented"] == 5
+        assert body["summary"]["not_applicable"] == 1
+
+    def test_filled_request_marks_items_documented(self, client):
+        r = client.post("/api/v1/compliance/human-oversight/check", json={
+            "system_id": "endpoint-sys-002",
+            "domain": "pharma",
+            "monitoring_and_anomaly_detection": "Automated alerting on prediction-confidence drops below threshold",
+            "stop_mechanism": "Emergency halt button in ops dashboard, logged with operator ID",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["summary"]["documented"] == 2
+
+    def test_biometric_flag_true_requires_documentation(self, client):
+        r = client.post("/api/v1/compliance/human-oversight/check", json={
+            "system_id": "endpoint-sys-003",
+            "domain": "government",
+            "involves_biometric_identification": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["involvesBiometricIdentification"] is True
+        biometric_item = [i for i in body["items"] if i["point"] == "14(5)"][0]
+        assert biometric_item["status"] == "not_documented"
+
+    def test_invalid_domain_rejected(self, client):
+        r = client.post("/api/v1/compliance/human-oversight/check", json={
+            "system_id": "endpoint-sys-004",
+            "domain": "not_a_real_domain",
+        })
+        assert r.status_code == 422
+
+    def test_response_names_real_article14_points(self, client):
+        r = client.post("/api/v1/compliance/human-oversight/check", json={
+            "system_id": "endpoint-sys-005",
+            "domain": "finance",
+        })
+        body = r.json()
+        points = [i["point"] for i in body["items"]]
+        assert "14(4)(e)" in points  # stop mechanism
+        assert "14(5)" in points     # biometric two-person verification

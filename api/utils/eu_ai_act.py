@@ -1190,3 +1190,134 @@ def assess_data_governance(
             "the provider's own responsibility."
         ),
     }
+
+
+# ── Article 14 Human Oversight / Sign-off Gates Checklist (Etap 6.3) ────────
+#
+# Real text of Article 14 ("Human oversight"), Regulation (EU) 2024/1689,
+# verified via web search before writing this (same discipline as Article 10
+# above and the Annex IV/VII correction). Paragraph 4 lists 5 real
+# capabilities overseers must have, (a)-(e); paragraph 5 adds a conditional
+# two-person verification requirement specific to remote biometric
+# identification systems. Deliberately NOT wired into AssessRequest's
+# existing has_human_oversight: bool (used by /assess and /full-package,
+# already tested) -- changing that field's shape would be a breaking change
+# to an already-working pipeline. This is a separate, deeper, self-
+# attestation checklist, same pattern as assess_data_governance() above.
+
+_ARTICLE14_OVERSIGHT_ITEMS: List[Dict[str, str]] = [
+    {
+        "point": "14(4)(a)",
+        "title": "Understand capabilities/limitations and monitor operation",
+        "requires": "Overseers can understand the system's relevant "
+                    "capacities and limitations and adequately monitor its "
+                    "operation, including detecting and addressing "
+                    "anomalies, dysfunctions, and unexpected performance.",
+        "field": "monitoring_and_anomaly_detection",
+    },
+    {
+        "point": "14(4)(b)",
+        "title": "Automation bias awareness",
+        "requires": "Overseers remain aware of the possible tendency to "
+                    "automatically over-rely on the AI system's output "
+                    "(automation bias), particularly for systems providing "
+                    "decision-support information.",
+        "field": "automation_bias_awareness",
+    },
+    {
+        "point": "14(4)(c)",
+        "title": "Correct interpretation of output",
+        "requires": "Overseers can correctly interpret the system's "
+                    "output, taking into account available interpretation "
+                    "tools and methods.",
+        "field": "output_interpretation_capability",
+    },
+    {
+        "point": "14(4)(d)",
+        "title": "Decide not to use / override / reverse output",
+        "requires": "Overseers can decide, in any particular situation, "
+                    "not to use the system, or to otherwise disregard, "
+                    "override, or reverse its output.",
+        "field": "override_mechanism",
+    },
+    {
+        "point": "14(4)(e)",
+        "title": "Intervene or stop via halt mechanism",
+        "requires": "Overseers can intervene in the operation of the "
+                    "system or interrupt it through a 'stop' button or "
+                    "similar procedure.",
+        "field": "stop_mechanism",
+    },
+]
+
+_ARTICLE14_BIOMETRIC_ITEM: Dict[str, str] = {
+    "point": "14(5)",
+    "title": "Two-person verification for biometric identification",
+    "requires": "For remote biometric identification systems, no action "
+                "or decision may be taken based on the identification "
+                "unless separately verified by at least two natural "
+                "persons with the necessary competence, training, and "
+                "authority (except certain law-enforcement/migration/"
+                "border-control/asylum uses where this is deemed "
+                "disproportionate under Union or national law).",
+    "field": "two_person_biometric_verification",
+}
+
+
+def assess_human_oversight(
+    system_id: str,
+    domain: str,
+    involves_biometric_identification: bool,
+    text_fields: Dict[str, Optional[str]],
+) -> Dict[str, Any]:
+    """
+    Client self-attestation checklist against Article 14(4)-(5)'s real
+    human-oversight capabilities ("Sign-off Gates"). Same structural-only
+    posture as assess_data_governance(): a non-trivial free-text answer is
+    "documented", not a verified fact. The 14(5) two-person-verification
+    item is scored "not_applicable" unless the caller declares
+    involves_biometric_identification=True -- it does not apply to most
+    high-risk systems and marking it "not_documented" by default would be
+    a false signal.
+    """
+    items = []
+    for spec in _ARTICLE14_OVERSIGHT_ITEMS:
+        value = (text_fields.get(spec["field"]) or "").strip()
+        status = "documented" if len(value) >= _MIN_DOCUMENTED_LENGTH else "not_documented"
+        items.append({**spec, "status": status,
+                      "clientAnswer": value if value else None})
+
+    biometric_value = (text_fields.get(_ARTICLE14_BIOMETRIC_ITEM["field"]) or "").strip()
+    if involves_biometric_identification:
+        biometric_status = ("documented" if len(biometric_value) >= _MIN_DOCUMENTED_LENGTH
+                             else "not_documented")
+    else:
+        biometric_status = "not_applicable"
+    items.append({**_ARTICLE14_BIOMETRIC_ITEM, "status": biometric_status,
+                  "clientAnswer": biometric_value if biometric_value else None})
+
+    counts: Dict[str, int] = {}
+    for it in items:
+        counts[it["status"]] = counts.get(it["status"], 0) + 1
+
+    return {
+        "systemId": system_id,
+        "domain": domain,
+        "articleReference": (
+            "Article 14 (Human oversight), Regulation (EU) 2024/1689"
+        ),
+        "involvesBiometricIdentification": involves_biometric_identification,
+        "items": items,
+        "summary": {"total": len(items), **counts},
+        "legalNote": (
+            "This is a self-attestation checklist ('Sign-off Gates' "
+            "readiness), not an independent audit of your oversight "
+            "process. 'documented' means you provided a non-trivial "
+            "description of a real mechanism -- the platform has not "
+            "verified that the mechanism actually works, is actually "
+            "used, or is legally sufficient. This is deliberately "
+            "separate from has_human_oversight in POST /compliance/"
+            "article9/assess, which remains a simple boolean flag used "
+            "by that endpoint's existing, already-tested scoring."
+        ),
+    }
