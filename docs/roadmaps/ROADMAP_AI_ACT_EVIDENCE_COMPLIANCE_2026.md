@@ -187,7 +187,7 @@ K.md` K-69.
 | # | Пункт | Мета | Реалізація | Статус |
 |---|---|---|---|---|
 | 6.1 | "Повний пакет" ендпоінт (Model FactSheet Builder + Annex IV Packager) | Один виклик `assess → gap-analysis → evidence package → declaration template` замість трьох окремих | Новий `POST /compliance/article9/full-package` в `api/routes/compliance.py`, композиція вже реальних `assess_article9()`/`analyze_annex_iv_gap()`/`build_evidence_package()`/`generate_declaration_of_conformity_template()` (`api/utils/eu_ai_act.py`) — 0 нової методології | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-70) |
-| 6.2 | Data Provenance Check | Структурований чек-лист походження/ліцензійної чистоти клієнтського датасету | Новий модуль (аналог `_get_article9_requirements()`'s checklist-патерну), `POST /compliance/data-provenance/check` — текстові метадані, без ML, без вигаданої автоматичної перевірки ліцензійної сумісності | ⬜ |
+| 6.2 | Data Provenance Check | Структурований чек-лист на реальному тексті Article 10(2)-(4) (10 пунктів, здобутих через WebFetch, не з пам'яті) | `assess_data_governance()` (`api/utils/eu_ai_act.py`) + `POST /compliance/data-provenance/check` — чисто структурна самоатестація, без ML, без юридичного аналізу | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-71) |
 | 6.3 | Human-in-the-Loop Readiness (Article 14), поглиблення | Замінити `has_human_oversight: bool` (уже є, `eu_ai_act.py` рядки 233/345/408) на реальний чек-лист "Sign-off Gates" | Розширити `AssessRequest`/`_get_article9_requirements` структурованим полем замість булевого | ⬜ |
 
 ### Tier 2 — середній ризик, є реальний фундамент для перевикористання
@@ -218,9 +218,11 @@ K.md` K-69.
 Етапи 1, 2 і 3 — готово (комміти `5e948a0`, `c10b1f7`, `c5772fb`). Етапи
 4–5 — бізнес/юридичний рівень, явно заблоковані без окремого дозволу
 партнера (див. секції вище). Етап 6.1 — готово (22.08.2026, коміт
-`4894876`, `audit/findings/K.md` K-70): `POST /compliance/article9/
-full-package`, живо перевірено обидві гілки (комплаєнтна/
-некомплаєнтна) на реальному сервері. **Наступний крок: 6.2, Data
-Provenance Check** (Tier 1, низький ризик — структурний чек-лист, не
-наукове твердження). Далі — послідовно 6.3 → 6.9 в порядку таблиць
-(Tier 1 → 2 → 3).
+`4894876`, K-70): `POST /compliance/article9/full-package`. Етап 6.2 —
+готово (22.08.2026, коміт `aee7c31`, K-71): `POST /compliance/
+data-provenance/check`, чек-лист на реальному тексті Article 10(2)-(4)
+(здобутому через WebFetch, не з пам'яті), живо перевірено обидва
+сценарії на реальному сервері. **Наступний крок: 6.3, Human-in-the-
+Loop Readiness** (Tier 1, поглиблення вже наявного `has_human_
+oversight`-прапорця в реальний чек-лист Sign-off Gates). Далі —
+послідовно 6.4 → 6.9 в порядку таблиць (Tier 2 → 3).
