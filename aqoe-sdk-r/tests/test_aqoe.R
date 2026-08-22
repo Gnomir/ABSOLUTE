@@ -238,6 +238,54 @@ run_test("version_constant", function() {
     assert_contains(.AQOE_VERSION, "1.", "version: starts with 1.")
 })
 
+# 21. compliance_assess — sends system_id/domain, omits unset description
+run_test("compliance_assess", function() {
+    push_mock(200L, '{"assessment_id":"a-1"}')
+    r <- aqoe_compliance_assess(c_, "sys-1", "pharma")
+    assert_eq(is.null(r$error), TRUE, "compliance_assess: no error")
+    assert_contains(last_env$url,  "/compliance/article9/assess", "compliance_assess: URL")
+    assert_contains(last_env$body, '"system_id":"sys-1"',         "compliance_assess: system_id")
+    assert_contains(last_env$body, '"domain":"pharma"',           "compliance_assess: domain")
+    assert_eq(grepl("description", last_env$body, fixed = TRUE), FALSE, "compliance_assess: omits unset description")
+})
+
+# 22. compliance_report / compliance_gap_analysis — use assessment_id
+run_test("compliance_report_and_gap_analysis", function() {
+    push_mock(200L, '{"status":"ok"}')
+    aqoe_compliance_report(c_, "assess-1")
+    assert_contains(last_env$url, "/compliance/article9/report/assess-1", "compliance_report: URL")
+    push_mock(200L, '{"status":"ok"}')
+    aqoe_compliance_gap_analysis(c_, "assess-1")
+    assert_contains(last_env$url, "/compliance/article9/gap-analysis/assess-1", "compliance_gap_analysis: URL")
+})
+
+# 23. compliance_data_provenance_check — requires domain, merges extra fields
+run_test("compliance_data_provenance_check", function() {
+    push_mock(200L, '{"status":"ok"}')
+    aqoe_compliance_data_provenance_check(c_, "ds-1", "pharma",
+        '{"design_choices":"a real, sufficiently long design rationale","quality_attestation":true}')
+    assert_contains(last_env$body, '"dataset_id":"ds-1"',       "data_provenance: dataset_id")
+    assert_contains(last_env$body, '"domain":"pharma"',          "data_provenance: domain")
+    assert_contains(last_env$body, '"quality_attestation":true', "data_provenance: merged extra field")
+})
+
+# 24. compliance_human_oversight_check — defaults biometric flag false
+run_test("compliance_human_oversight_check", function() {
+    push_mock(200L, '{"status":"ok"}')
+    aqoe_compliance_human_oversight_check(c_, "sys-1", "pharma", FALSE,
+        '{"monitoring_and_anomaly_detection":"real-time drift monitor"}')
+    assert_contains(last_env$body, '"involves_biometric_identification":false',            "human_oversight: biometric false")
+    assert_contains(last_env$body, '"monitoring_and_anomaly_detection":"real-time drift monitor"', "human_oversight: merged field")
+})
+
+# 25. compliance_engine_consensus_check — sends n_qubits
+run_test("compliance_engine_consensus_check", function() {
+    push_mock(200L, '{"consensus":true}')
+    aqoe_compliance_engine_consensus_check(c_, 53L)
+    assert_contains(last_env$url,  "/compliance/engine-consensus/check", "engine_consensus: URL")
+    assert_contains(last_env$body, '"n_qubits":53',                     "engine_consensus: n_qubits")
+})
+
 # ─── Summary ──────────────────────────────────────────────────────────────────
 
 cat(sprintf("\n%d passed, %d failed\n", passed, failed))

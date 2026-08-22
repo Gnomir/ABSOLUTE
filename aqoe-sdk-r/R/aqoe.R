@@ -273,6 +273,222 @@ aqoe_certify <- function(client, param_budget, task_type = "nlp", target = "bala
     )
 }
 
+# ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────────
+# Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+# audit/findings/K.md K-87). Free-text fields are escaped via
+# .aqoe_json_str() below rather than the naive sprintf("%s") interpolation
+# used elsewhere in this file for simple SMILES/name values, since these
+# fields are far more likely to contain quotes. Responses are returned as
+# list(raw_json = ...) -- same "expose raw text, don't hand-roll a
+# fragile per-field parser" philosophy as aqoe_screen()'s hits fix above,
+# since these responses are deeply nested objects.
+
+.aqoe_json_str <- function(s) {
+    s <- gsub("\\\\", "\\\\\\\\", s)
+    s <- gsub('"', '\\\\"', s)
+    s <- gsub("\n", "\\\\n", s)
+    s <- gsub("\r", "\\\\r", s)
+    s <- gsub("\t", "\\\\t", s)
+    paste0('"', s, '"')
+}
+
+.aqoe_json_bool <- function(b) if (isTRUE(b)) "true" else "false"
+
+#' POST /api/v1/compliance/article9/assess
+aqoe_compliance_assess <- function(client, system_id, domain, qubits = 1023L,
+                                    has_logging = TRUE, has_human_oversight = TRUE,
+                                    energy_kwh = 0.0001, description = NULL) {
+    parts <- c(
+        paste0('"system_id":', .aqoe_json_str(system_id)),
+        paste0('"domain":', .aqoe_json_str(domain)),
+        paste0('"qubits":', as.integer(qubits)),
+        paste0('"has_logging":', .aqoe_json_bool(has_logging)),
+        paste0('"has_human_oversight":', .aqoe_json_bool(has_human_oversight)),
+        paste0('"energy_kwh":', energy_kwh)
+    )
+    if (!is.null(description)) {
+        parts <- c(parts, paste0('"description":', .aqoe_json_str(description)))
+    }
+    body <- paste0("{", paste(parts, collapse = ","), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/article9/assess", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' GET /api/v1/compliance/article9/report/{assessment_id}
+aqoe_compliance_report <- function(client, assessment_id) {
+    r <- .aqoe_request(client, "GET", paste0("/compliance/article9/report/", assessment_id), "")
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' GET /api/v1/compliance/article9/gap-analysis/{assessment_id}
+aqoe_compliance_gap_analysis <- function(client, assessment_id) {
+    r <- .aqoe_request(client, "GET", paste0("/compliance/article9/gap-analysis/", assessment_id), "")
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/article9/certify
+aqoe_compliance_certify <- function(client, system_id, assessment_id,
+                                     include_evidence_package = FALSE,
+                                     include_ai_components = FALSE,
+                                     include_declaration_template = FALSE) {
+    body <- paste0("{",
+        paste0('"system_id":', .aqoe_json_str(system_id)), ",",
+        paste0('"assessment_id":', .aqoe_json_str(assessment_id)), ",",
+        '"include_evidence_package":', .aqoe_json_bool(include_evidence_package), ",",
+        '"include_ai_components":', .aqoe_json_bool(include_ai_components), ",",
+        '"include_declaration_template":', .aqoe_json_bool(include_declaration_template),
+    "}")
+    r <- .aqoe_request(client, "POST", "/compliance/article9/certify", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/article9/full-package
+aqoe_compliance_full_package <- function(client, system_id, domain, qubits = 1023L,
+                                          has_logging = TRUE, has_human_oversight = TRUE,
+                                          energy_kwh = 0.0001, description = NULL,
+                                          include_ai_components = FALSE) {
+    parts <- c(
+        paste0('"system_id":', .aqoe_json_str(system_id)),
+        paste0('"domain":', .aqoe_json_str(domain)),
+        paste0('"qubits":', as.integer(qubits)),
+        paste0('"has_logging":', .aqoe_json_bool(has_logging)),
+        paste0('"has_human_oversight":', .aqoe_json_bool(has_human_oversight)),
+        paste0('"energy_kwh":', energy_kwh),
+        paste0('"include_ai_components":', .aqoe_json_bool(include_ai_components))
+    )
+    if (!is.null(description)) {
+        parts <- c(parts, paste0('"description":', .aqoe_json_str(description)))
+    }
+    body <- paste0("{", paste(parts, collapse = ","), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/article9/full-package", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' GET /api/v1/compliance/standards
+aqoe_compliance_standards <- function(client) {
+    r <- .aqoe_request(client, "GET", "/compliance/standards", "")
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' GET /api/v1/compliance/domains
+aqoe_compliance_domains <- function(client) {
+    r <- .aqoe_request(client, "GET", "/compliance/domains", "")
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/pipeline-drift/scan
+aqoe_compliance_pipeline_drift_scan <- function(client, source_code, filename = "client_pipeline") {
+    body <- paste0("{",
+        paste0('"source_code":', .aqoe_json_str(source_code)), ",",
+        paste0('"filename":', .aqoe_json_str(filename)),
+    "}")
+    r <- .aqoe_request(client, "POST", "/compliance/pipeline-drift/scan", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/data-provenance/check
+#' @param extra_fields_json Optional raw JSON object string, e.g.
+#'   '{"design_choices":"...","quality_attestation":true}'
+aqoe_compliance_data_provenance_check <- function(client, dataset_id, domain, extra_fields_json = NULL) {
+    base <- paste0('"dataset_id":', .aqoe_json_str(dataset_id), ',"domain":', .aqoe_json_str(domain))
+    if (!is.null(extra_fields_json) && nchar(extra_fields_json) > 0) {
+        inner <- sub("^\\s*\\{(.*)\\}\\s*$", "\\1", extra_fields_json)
+        body <- paste0("{", base, if (nchar(inner) > 0) paste0(",", inner) else "", "}")
+    } else {
+        body <- paste0("{", base, "}")
+    }
+    r <- .aqoe_request(client, "POST", "/compliance/data-provenance/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/human-oversight/check
+#' @param extra_fields_json Optional raw JSON object string, e.g.
+#'   '{"monitoring_and_anomaly_detection":"..."}'
+aqoe_compliance_human_oversight_check <- function(client, system_id, domain,
+                                                   involves_biometric_identification = FALSE,
+                                                   extra_fields_json = NULL) {
+    base <- paste0('"system_id":', .aqoe_json_str(system_id), ',"domain":', .aqoe_json_str(domain),
+                   ',"involves_biometric_identification":', .aqoe_json_bool(involves_biometric_identification))
+    if (!is.null(extra_fields_json) && nchar(extra_fields_json) > 0) {
+        inner <- sub("^\\s*\\{(.*)\\}\\s*$", "\\1", extra_fields_json)
+        body <- paste0("{", base, if (nchar(inner) > 0) paste0(",", inner) else "", "}")
+    } else {
+        body <- paste0("{", base, "}")
+    }
+    r <- .aqoe_request(client, "POST", "/compliance/human-oversight/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/data-bias/check
+aqoe_compliance_data_bias_check <- function(client, dataset_id, smiles) {
+    smiles_json <- paste(vapply(smiles, .aqoe_json_str, character(1)), collapse = ",")
+    body <- paste0('{"dataset_id":', .aqoe_json_str(dataset_id), ',"smiles":[', smiles_json, "]}")
+    r <- .aqoe_request(client, "POST", "/compliance/data-bias/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/uncertainty-quantification/check
+aqoe_compliance_uncertainty_quantification_check <- function(client, smiles, model) {
+    body <- paste0('{"smiles":', .aqoe_json_str(smiles), ',"model":', .aqoe_json_str(model), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/uncertainty-quantification/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/audit-trail/check
+#' @param sample_records_json Raw JSON array string, e.g. '[{"timestamp":"...","user_id":"u1"}]'
+aqoe_compliance_audit_trail_check <- function(client, sample_records_json) {
+    body <- paste0('{"sample_records":', sample_records_json, "}")
+    r <- .aqoe_request(client, "POST", "/compliance/audit-trail/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/genomic-sanitizer/check
+aqoe_compliance_genomic_sanitizer_check <- function(client, text) {
+    body <- paste0('{"text":', .aqoe_json_str(text), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/genomic-sanitizer/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/representation-robustness/check
+aqoe_compliance_representation_robustness_check <- function(client, smiles, model, n_variants = 10L) {
+    body <- paste0('{"smiles":', .aqoe_json_str(smiles), ',"model":', .aqoe_json_str(model),
+                   ',"n_variants":', as.integer(n_variants), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/representation-robustness/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/feature-attribution/check
+aqoe_compliance_feature_attribution_check <- function(client, smiles, model, top_k = 10L) {
+    body <- paste0('{"smiles":', .aqoe_json_str(smiles), ',"model":', .aqoe_json_str(model),
+                   ',"top_k":', as.integer(top_k), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/feature-attribution/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
+#' POST /api/v1/compliance/engine-consensus/check
+aqoe_compliance_engine_consensus_check <- function(client, n_qubits) {
+    body <- paste0('{"n_qubits":', as.integer(n_qubits), "}")
+    r <- .aqoe_request(client, "POST", "/compliance/engine-consensus/check", body)
+    if (r$status != 200L) return(list(error = r$status))
+    list(raw_json = r$body)
+}
+
 # ── Citation ──────────────────────────────────────────────────────────────────
 
 #' Return APA + BibTeX citation for this SDK.
