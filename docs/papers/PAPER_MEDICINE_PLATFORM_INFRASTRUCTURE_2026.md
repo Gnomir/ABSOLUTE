@@ -90,6 +90,11 @@
   (ensemble std-dev уже живе в `/pharma/admet-smiles`) — додано лише
   реально відсутнє: `tree_vote_agreement_pct` + калібрований
   `confidence_band`, живо перевірено на реальному сервері (4 моделі).
+- §9.5.2 доповнено вшосте: Етап 6.6 — `POST /compliance/audit-trail/
+  check` ("ALCOA+" static-scan), реальний текст 21 CFR §11.10(e)
+  підтверджено через law.cornell.edu перед кодом; static-scan патерн
+  K-69, звужений до 4 чесно-верифіковних структурних маркерів, живо
+  перевірено на реальному сервері.
 **Статус:** внутрішній науково-технічний звіт, підготовлений до зовнішньої публікації
 **Пов'язана робота:** цей документ доповнює `docs/papers/PAPER_03_MEDICINE_PLATFORM_EMPIRICAL_2026.md`
 (алгоритмічне ядро, ML-моделі, обчислювальні бенчмарки) описом чотирьох
@@ -1235,6 +1240,31 @@ nicotine через `bbb` дав 99.7% agreement/"high"; той самий SMILE
 ловить прикордонні/ненадійні прогнози, а не завжди рапортує фальшиву
 впевненість. 14 нових тестів, 106/106 (`test_compliance.py` +
 `test_prediction_uncertainty.py`).
+
+Третій пункт Tier 2 — **`POST /compliance/audit-trail/check`** ("ALCOA+"
+static-scan, GxP / 21 CFR Part 11 §11.10(e)). Перед кодом реальний
+текст §11.10 здобуто через `law.cornell.edu`, не з пам'яті — операційна
+норма (e): "secure, computer-generated, time-stamped audit trails to
+independently record the date and time of operator entries and actions
+that create, modify, or delete electronic records. Record changes shall
+not obscure previously recorded information." ALCOA+ (9 принципів)
+підтверджено окремим веб-пошуком. `core/audit_trail_pre_check.py` —
+той самий static-scan архітектурний патерн, що `core/pipeline_drift_
+scanner.py` (K-69, §9.5.1): клієнт надсилає SAMPLE власного лог-формату
+(ніколи реальні production-логи), сервіс структурним key-pattern
+matching'ом перевіряє 4 маркери, свідомо звужені з 9 ALCOA+ принципів
+до тих, що реально верифіковні структурно з семпла — `attributable`
+(хто), `contemporaneous_timestamp` (коли), `action_recorded` (що),
+`append_only_signal` (структурні натяки на незнищуваність змін: old/
+new value пара, sequence_id, checksum — не доказ, лише сигнал), плюс
+перевірка узгодженості схеми між записами семпла. Чесний обсяг: "found"
+означає лише наявність правдоподібно-названого поля в надісланому
+семплі, не що воно реально коректно/незмінно/безпечно працює в
+продакшн-системі клієнта; не перевіряє решту §11.10 (валідація,
+обмеження доступу, authority checks). Живо перевірено на реальному
+сервері: 4 сценарії (усі маркери знайдені/усі відсутні/розбіжність
+схеми з точним індексом/порожній список відхилено). 12 нових тестів,
+108/108 (`test_compliance.py` + `test_audit_trail_pre_check.py`).
 
 ### 9.6. Асинхронна синхронізація: наука не відбувається в одну сесію
 

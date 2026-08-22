@@ -2794,6 +2794,66 @@ agreement/"low" — реальна, значуща знахідка: сигна�
 
 ---
 
+### K-75 — Етап 6.6: `POST /compliance/audit-trail/check` ("ALCOA+" static-scan на реальному тексті 21 CFR §11.10(e)) ✅ ЗРОБЛЕНО, живо перевірено
+
+Третій пункт Tier 2, перший пункт GxP-групи (6.6/6.7). За вказівкою
+власного плану — перед кодом реальний текст 21 CFR Part 11 §11.10
+здобуто через `law.cornell.edu` (той самий принцип верифікації
+регламенту з реального джерела, що вже врятував від плутанини Annex
+IV/VII і був застосований для Article 10/14 checklist'ів). Операційна
+норма — §11.10(e): "secure, computer-generated, time-stamped audit
+trails to independently record the date and time of operator entries
+and actions that create, modify, or delete electronic records. Record
+changes shall not obscure previously recorded information." ALCOA+
+(9-принципний фреймворк — Attributable/Legible/Contemporaneous/
+Original/Accurate/Complete/Consistent/Enduring/Available) підтверджено
+окремим веб-пошуком, не з пам'яті.
+
+**`core/audit_trail_pre_check.py::check_audit_trail_markers()`** — той
+самий static-scan архітектурний патерн, що `core/pipeline_drift_
+scanner.py` (K-69): клієнт надсилає SAMPLE власного лог-формату (НЕ
+реальні production-логи), сервіс структурним key-pattern matching'ом
+(case-insensitive substring, не семантичний аналіз) перевіряє 4
+маркери, свідомо звужені з 9 ALCOA+ принципів до тих, що реально
+верифіковані структурно (той самий обсяг, що сам план заклав у
+таблиці 6.6 — інші 5 принципів, як-от "Legible"/"Accurate", не
+перевіряються з семпла чесно, без вигадки):
+1. `attributable` — поле, що ідентифікує ХТО діяв.
+2. `contemporaneous_timestamp` — поле часової мітки.
+3. `action_recorded` — поле, що описує ЩО сталось.
+4. `append_only_signal` — структурні натяки на незнищуваність змін
+   (old/new value пара, sequence_id/log_id, checksum/hash) — не
+   доказ, лише сигнал.
+
+Плюс перевірка узгодженості схеми (набору ключів) між усіма записами
+семпла — реальна структурна перевірка, не вигадана метрика.
+
+**Чесний обсяг**, зафіксований і в докстрінгу модуля, і в
+`legal_note` відповіді: "found" означає лише наявність
+правдоподібно-названого поля в НАДІСЛАНОМУ СЕМПЛІ, НЕ що воно
+реально заповнюється коректно/незмінно/безпечно в продакшн-системі
+клієнта; не перевіряє решту §11.10 (валідація (a), обмеження доступу
+(d), authority checks (g)) — ті вимагають процедурного/системного
+огляду.
+
+**Тести:** 12 нових (8 на рівні модуля, включно з case-insensitive
+substring-матчингом і виявленням розбіжності схеми з точним індексом;
+4 на рівні ендпоінта). 108/108 (`test_compliance.py` +
+`test_audit_trail_pre_check.py`).
+
+**Rebuild + redeploy + живо перевірено на реальному сервері:** добре
+сформований запис коректно знайшов усі 4 маркери (`old_value`/
+`new_value` спіймано для append_only_signal); "голий" запис (`msg`,
+без відомих полів) коректно повернув усі 4 як `false`; 2 записи з
+розбіжними ключами коректно позначені `schema_consistent: false`,
+`inconsistent_record_indices: [1]`; порожній `sample_records`
+коректно відхилений 422. Комміт `bec4fbc`.
+
+**Roadmap-файл оновлено:** 6.6 позначено ✅ ГОТОВО, "Наступна дія"
+вказує на 6.7 (GDPR Article 9 — Genomic/Clinical Data Sanitizer).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив

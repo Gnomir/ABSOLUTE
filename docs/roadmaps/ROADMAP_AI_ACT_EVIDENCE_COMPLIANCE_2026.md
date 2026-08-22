@@ -196,7 +196,7 @@ K.md` K-69.
 |---|---|---|---|---|---|
 | 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-73) |
 | 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-74) |
-| 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ⬜ |
+| 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-75) |
 | 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ⬜ |
 
 ### Tier 3 — найвищий ризик, спершу дослідницький spike без коду
@@ -233,8 +233,16 @@ Isolation Forest з `core/compound_anomaly_sentinel.py`. Живо
 уже живе в `/pharma/admet-smiles`), додано лише реально відсутнє:
 `tree_vote_agreement_pct` + калібрований `confidence_band`. Живо
 перевірено на реальному сервері (4 моделі, невалідний SMILES,
-невідома модель). **Наступний крок: 6.6, ALCOA+ Audit Trail
-Pre-Check** (той самий static-scan патерн, що K-69; перед кодом —
-звірити конкретний перелік маркерів з реальним текстом 21 CFR Part
-11 §11.10 через WebFetch, не з пам'яті). Далі — послідовно 6.7 → 6.9
-в порядку таблиць.
+невідома модель). Етап 6.6 — готово (22.08.2026, коміт `bec4fbc`,
+K-75): `POST /compliance/audit-trail/check` — реальний текст 21 CFR
+§11.10(e) підтверджено через `law.cornell.edu` перед кодом; той самий
+static-scan патерн, що K-69, звужений до 4 структурно-верифіковних
+маркерів (attributable/timestamp/action/append-only signal) з
+чесним обсягом (не перевіряє решту ALCOA+ принципів чи інші
+підпункти §11.10). Живо перевірено на реальному сервері (4 сценарії).
+**Наступний крок: 6.7, GDPR Article 9 — Genomic/Clinical Data
+Sanitizer** (той самий static-scan патерн, що 6.6/K-69; кожен regex —
+з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-
+only, не гарантія деідентифікації" — найважливіший disclaimer у всій
+дорожній карті). Далі — 6.8 → 6.9 (Tier 3, дослідницький spike перед
+кодом).
