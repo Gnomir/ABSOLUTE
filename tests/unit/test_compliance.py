@@ -964,3 +964,52 @@ class TestHumanOversightCheckEndpoint:
         points = [i["point"] for i in body["items"]]
         assert "14(4)(e)" in points  # stop mechanism
         assert "14(5)" in points     # biometric two-person verification
+
+
+class TestDataBiasCheckEndpoint:
+    """POST /compliance/data-bias/check -- Etap 6.4."""
+
+    def test_identical_scaffolds_report_full_concentration(self, client):
+        r = client.post("/api/v1/compliance/data-bias/check", json={
+            "dataset_id": "endpoint-bias-001",
+            "smiles": [
+                "CC(=O)Oc1ccccc1C(=O)O",
+                "CC(=O)Oc1ccccc1C(=O)OC",
+                "CCc1ccccc1C(=O)O",
+                "CC(=O)Oc1ccccc1",
+            ],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["n_valid"] == 4
+        assert body["scaffold_analysis"]["n_unique_scaffolds"] == 1
+        assert body["scaffold_analysis"]["largest_scaffold_group_fraction_pct"] == 100.0
+        assert "Article 10(2)(f)" in body["article_reference"]
+        assert "does NOT" in body["legal_note"] or "CANNOT" in body["legal_note"]
+
+    def test_invalid_smiles_reported_separately(self, client):
+        r = client.post("/api/v1/compliance/data-bias/check", json={
+            "dataset_id": "endpoint-bias-002",
+            "smiles": ["c1ccccc1", "not_a_real_molecule_xyz"],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["n_valid"] == 1
+        assert body["n_invalid"] == 1
+        assert "not_a_real_molecule_xyz" in body["invalid_smiles"]
+
+    def test_small_batch_reports_insufficient_data_for_anomaly_detection(self, client):
+        r = client.post("/api/v1/compliance/data-bias/check", json={
+            "dataset_id": "endpoint-bias-003",
+            "smiles": ["CCO", "CCC"],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["anomaly_detection"]["status"] == "insufficient_data"
+
+    def test_empty_smiles_list_rejected(self, client):
+        r = client.post("/api/v1/compliance/data-bias/check", json={
+            "dataset_id": "endpoint-bias-004",
+            "smiles": [],
+        })
+        assert r.status_code == 422

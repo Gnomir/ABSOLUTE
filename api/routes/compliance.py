@@ -36,6 +36,7 @@ from api.utils.eu_ai_act import (
 from api.routes._engine_shared import (
     _amplitude, _dominant, _check_domain_license_or_credit,
 )
+from core.data_bias_pre_check import TooManyCompounds, check_data_bias
 from core.pipeline_drift_scanner import InvalidVariableName, scan_pipeline_source
 from utils.bounded_collections import BoundedDict
 
@@ -306,6 +307,25 @@ class HumanOversightCheckResponse(BaseModel):
     items: List[HumanOversightItemResponse]
     summary: Dict[str, int]
     legalNote: str
+
+
+class DataBiasCheckRequest(BaseModel):
+    dataset_id: str = Field(..., min_length=1, max_length=128)
+    smiles: List[str] = Field(
+        ..., min_length=1, max_length=10_000,
+        description="SMILES strings for your training/screening dataset.")
+
+
+class DataBiasCheckResponse(BaseModel):
+    dataset_id: str
+    n_submitted: int
+    n_valid: int
+    n_invalid: int
+    invalid_smiles: List[str]
+    anomaly_detection: Dict[str, Any]
+    scaffold_analysis: Dict[str, Any]
+    article_reference: str
+    legal_note: str
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -709,6 +729,60 @@ async def human_oversight_check(req: HumanOversightCheckRequest, request: Reques
         req.system_id, req.domain, req.involves_biometric_identification, text_fields
     )
     return HumanOversightCheckResponse(**result)
+
+
+@router.post(
+    "/compliance/data-bias/check",
+    response_model=DataBiasCheckResponse,
+    tags=["compliance"],
+)
+async def data_bias_check(req: DataBiasCheckRequest, request: Request):
+    """
+    Structural imbalance pre-check for a client-submitted SMILES dataset,
+    related to Article 10(2)(f) (bias examination, Regulation (EU)
+    2024/1689) -- see docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_
+    2026.md Etap 6.4.
+
+    Two independent, real checks:
+    1. Descriptor-distribution outliers -- reuses the same Isolation
+       Forest logic already live in /pharma/screen-smiles's
+       detect_anomalies=True path (core/compound_anomaly_sentinel.py),
+       unmodified.
+    2. Scaffold duplication/concentration -- real Bemis-Murcko scaffold
+       extraction via RDKit.
+
+    This reports QUANTITATIVE SIGNALS ONLY. It does NOT and CANNOT
+    determine whether your dataset is actually biased in a way that
+    affects health, safety, or fundamental rights -- that judgment,
+    required by Article 10(2)(f), remains your own responsibility.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/data-bias/check"
+    )
+    try:
+        result = check_data_bias(req.smiles)
+    except TooManyCompounds as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return DataBiasCheckResponse(
+        dataset_id=req.dataset_id,
+        n_submitted=result.n_submitted,
+        n_valid=result.n_valid,
+        n_invalid=result.n_invalid,
+        invalid_smiles=result.invalid_smiles,
+        anomaly_detection=result.anomaly_detection,
+        scaffold_analysis=result.scaffold_analysis,
+        article_reference="Article 10(2)(f) (Bias examination), Regulation (EU) 2024/1689",
+        legal_note=(
+            "This reports quantitative structural signals only -- "
+            "statistical outliers vs. the batch, and scaffold "
+            "concentration. It does NOT and CANNOT determine whether "
+            "your dataset is actually biased in a way that affects "
+            "health, safety, or fundamental rights -- that judgment "
+            "(Article 10(2)(f)) remains the provider's own "
+            "responsibility."
+        ),
+    )
 
 
 @router.get("/compliance/standards", tags=["compliance"])
