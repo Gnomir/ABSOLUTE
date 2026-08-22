@@ -254,6 +254,57 @@ test_result_citation() {
     assert_contains "$cite" "optimize" "cite has endpoint"
 }
 
+test_compliance_assess_sends_system_id_and_domain() {
+    echo '[compliance_assess_sends_system_id_and_domain]'
+    push_mock 200 '{"assessment_id":"a-1"}'
+    local c; c=$(new_test_client 'key')
+    aqoe_compliance_assess "$c" "sys-1" "pharma"
+    assert_eq       "$AQOE_ENDPOINT" "compliance/assess"                "endpoint = compliance/assess"
+    assert_contains "$MOCK_LAST_URL" "/compliance/article9/assess"      "URL has /compliance/article9/assess"
+    assert_contains "$MOCK_LAST_BODY" '"system_id":"sys-1"'             "body has system_id"
+    assert_contains "$MOCK_LAST_BODY" '"domain":"pharma"'               "body has domain"
+    assert_not_contains "$MOCK_LAST_BODY" '"description"'               "body omits unset description"
+}
+
+test_compliance_report_and_gap_analysis_use_assessment_id() {
+    echo '[compliance_report_and_gap_analysis_use_assessment_id]'
+    push_mock 200 '{"status":"ok"}'
+    local c; c=$(new_test_client 'key')
+    aqoe_compliance_report "$c" "assess-1"
+    assert_contains "$MOCK_LAST_URL" "/compliance/article9/report/assess-1" "report URL correct"
+    push_mock 200 '{"status":"ok"}'
+    aqoe_compliance_gap_analysis "$c" "assess-1"
+    assert_contains "$MOCK_LAST_URL" "/compliance/article9/gap-analysis/assess-1" "gap-analysis URL correct"
+}
+
+test_compliance_data_provenance_check_requires_domain() {
+    echo '[compliance_data_provenance_check_requires_domain]'
+    push_mock 200 '{"status":"ok"}'
+    local c; c=$(new_test_client 'key')
+    aqoe_compliance_data_provenance_check "$c" "ds-1" "pharma" '{"design_choices":"a real, sufficiently long design rationale","quality_attestation":true}'
+    assert_contains "$MOCK_LAST_BODY" '"dataset_id":"ds-1"'  "body has dataset_id"
+    assert_contains "$MOCK_LAST_BODY" '"domain":"pharma"'    "body has domain"
+    assert_contains "$MOCK_LAST_BODY" '"quality_attestation":true' "body has merged extra field"
+}
+
+test_compliance_human_oversight_check_defaults_biometric_false() {
+    echo '[compliance_human_oversight_check_defaults_biometric_false]'
+    push_mock 200 '{"status":"ok"}'
+    local c; c=$(new_test_client 'key')
+    aqoe_compliance_human_oversight_check "$c" "sys-1" "pharma" false '{"monitoring_and_anomaly_detection":"real-time drift monitor"}'
+    assert_contains "$MOCK_LAST_BODY" '"involves_biometric_identification":false' "biometric flag false"
+    assert_contains "$MOCK_LAST_BODY" '"monitoring_and_anomaly_detection":"real-time drift monitor"' "merged extra field present"
+}
+
+test_compliance_engine_consensus_check_sends_n_qubits() {
+    echo '[compliance_engine_consensus_check_sends_n_qubits]'
+    push_mock 200 '{"consensus":true}'
+    local c; c=$(new_test_client 'key')
+    aqoe_compliance_engine_consensus_check "$c" 53
+    assert_contains "$MOCK_LAST_URL" "/compliance/engine-consensus/check" "URL correct"
+    assert_contains "$MOCK_LAST_BODY" '"n_qubits":53'                    "body has n_qubits"
+}
+
 # ── Run all tests ─────────────────────────────────────────────────────────
 
 echo "=== AQOE Bash SDK Tests ==="
@@ -279,6 +330,11 @@ test_developer_create_key_invalid_tier
 test_developer_list_keys_ok
 test_developer_revoke_sends_delete
 test_result_citation
+test_compliance_assess_sends_system_id_and_domain
+test_compliance_report_and_gap_analysis_use_assessment_id
+test_compliance_data_provenance_check_requires_domain
+test_compliance_human_oversight_check_defaults_biometric_false
+test_compliance_engine_consensus_check_sends_n_qubits
 
 echo ""
 if [[ $FAIL_COUNT -eq 0 ]]; then

@@ -264,6 +264,154 @@ aqoe_certify() {
     _aqoe_request "$client" POST "/synergy/certified-nas" "$body" "synergy/certify" 1
 }
 
+# ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+# Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 — see
+# audit/findings/K.md K-87). Responses are exposed via AQOE_RAW_JSON
+# (structured objects, not scalar fields — same convention as aqoe_optimize).
+
+# Safely JSON-encode a single string argument (handles quotes/apostrophes
+# in free-text compliance fields, unlike the naive interpolation used
+# elsewhere in this file for simple SMILES/name strings).
+_aqoe_json_str_lit() {
+    "$AQOE_PYTHON" -c 'import json,sys; print(json.dumps(sys.argv[1]), end="")' "$1" 2>/dev/null
+}
+
+# Merge a base JSON object with an optional extra-fields JSON object
+# (caller-supplied, e.g. '{"design_choices":"...","quality_attestation":true}').
+_aqoe_json_merge() {
+    local base_json="$1" extra_json="${2:-}"
+    "$AQOE_PYTHON" -c '
+import json, sys
+base = json.loads(sys.argv[1])
+extra = json.loads(sys.argv[2]) if sys.argv[2] else {}
+base.update(extra)
+print(json.dumps(base, separators=(",", ":")), end="")
+' "$base_json" "$extra_json" 2>/dev/null
+}
+
+aqoe_compliance_assess() {
+    local client="${1:?client required}" system_id="${2:?system_id required}" domain="${3:?domain required}"
+    local qubits="${4:-1023}" has_logging="${5:-true}" has_human_oversight="${6:-true}"
+    local energy_kwh="${7:-0.0001}" description="${8:-}"
+    local body
+    body=$(_aqoe_json_merge \
+        "{\"system_id\":$(_aqoe_json_str_lit "$system_id"),\"domain\":$(_aqoe_json_str_lit "$domain"),\"qubits\":${qubits},\"has_logging\":${has_logging},\"has_human_oversight\":${has_human_oversight},\"energy_kwh\":${energy_kwh}}" \
+        "$([[ -n "$description" ]] && printf '{"description":%s}' "$(_aqoe_json_str_lit "$description")")")
+    _aqoe_request "$client" POST "/compliance/article9/assess" "$body" "compliance/assess" 1
+}
+
+aqoe_compliance_report() {
+    local client="${1:?client required}" assessment_id="${2:?assessment_id required}"
+    _aqoe_request "$client" GET "/compliance/article9/report/${assessment_id}" "" "compliance/report" 1
+}
+
+aqoe_compliance_gap_analysis() {
+    local client="${1:?client required}" assessment_id="${2:?assessment_id required}"
+    _aqoe_request "$client" GET "/compliance/article9/gap-analysis/${assessment_id}" "" "compliance/gap-analysis" 1
+}
+
+aqoe_compliance_certify() {
+    local client="${1:?client required}" system_id="${2:?system_id required}" assessment_id="${3:?assessment_id required}"
+    local include_evidence="${4:-false}" include_ai="${5:-false}" include_decl="${6:-false}"
+    local body="{\"system_id\":$(_aqoe_json_str_lit "$system_id"),\"assessment_id\":$(_aqoe_json_str_lit "$assessment_id"),\"include_evidence_package\":${include_evidence},\"include_ai_components\":${include_ai},\"include_declaration_template\":${include_decl}}"
+    _aqoe_request "$client" POST "/compliance/article9/certify" "$body" "compliance/certify" 1
+}
+
+aqoe_compliance_full_package() {
+    local client="${1:?client required}" system_id="${2:?system_id required}" domain="${3:?domain required}"
+    local qubits="${4:-1023}" has_logging="${5:-true}" has_human_oversight="${6:-true}"
+    local energy_kwh="${7:-0.0001}" description="${8:-}" include_ai="${9:-false}"
+    local body
+    body=$(_aqoe_json_merge \
+        "{\"system_id\":$(_aqoe_json_str_lit "$system_id"),\"domain\":$(_aqoe_json_str_lit "$domain"),\"qubits\":${qubits},\"has_logging\":${has_logging},\"has_human_oversight\":${has_human_oversight},\"energy_kwh\":${energy_kwh},\"include_ai_components\":${include_ai}}" \
+        "$([[ -n "$description" ]] && printf '{"description":%s}' "$(_aqoe_json_str_lit "$description")")")
+    _aqoe_request "$client" POST "/compliance/article9/full-package" "$body" "compliance/full-package" 1
+}
+
+aqoe_compliance_standards() {
+    _aqoe_request "${1:?client required}" GET "/compliance/standards" "" "compliance/standards" 1
+}
+
+aqoe_compliance_domains() {
+    _aqoe_request "${1:?client required}" GET "/compliance/domains" "" "compliance/domains" 1
+}
+
+aqoe_compliance_pipeline_drift_scan() {
+    local client="${1:?client required}" source_code="${2:?source_code required}" filename="${3:-client_pipeline}"
+    local body="{\"source_code\":$(_aqoe_json_str_lit "$source_code"),\"filename\":$(_aqoe_json_str_lit "$filename")}"
+    _aqoe_request "$client" POST "/compliance/pipeline-drift/scan" "$body" "compliance/pipeline-drift" 1
+}
+
+# extra_fields_json (optional): e.g. '{"design_choices":"...","quality_attestation":true}'
+aqoe_compliance_data_provenance_check() {
+    local client="${1:?client required}" dataset_id="${2:?dataset_id required}" domain="${3:?domain required}" extra_fields_json="${4:-}"
+    local body
+    body=$(_aqoe_json_merge "{\"dataset_id\":$(_aqoe_json_str_lit "$dataset_id"),\"domain\":$(_aqoe_json_str_lit "$domain")}" "$extra_fields_json")
+    _aqoe_request "$client" POST "/compliance/data-provenance/check" "$body" "compliance/data-provenance" 1
+}
+
+# extra_fields_json (optional): e.g. '{"monitoring_and_anomaly_detection":"..."}'
+aqoe_compliance_human_oversight_check() {
+    local client="${1:?client required}" system_id="${2:?system_id required}" domain="${3:?domain required}"
+    local involves_biometric="${4:-false}" extra_fields_json="${5:-}"
+    local body
+    body=$(_aqoe_json_merge "{\"system_id\":$(_aqoe_json_str_lit "$system_id"),\"domain\":$(_aqoe_json_str_lit "$domain"),\"involves_biometric_identification\":${involves_biometric}}" "$extra_fields_json")
+    _aqoe_request "$client" POST "/compliance/human-oversight/check" "$body" "compliance/human-oversight" 1
+}
+
+aqoe_compliance_data_bias_check() {
+    local client="${1:?client required}" dataset_id="${2:?dataset_id required}"
+    shift 2
+    local smiles_list=("$@")
+    if [[ ${#smiles_list[@]} -eq 0 ]]; then
+        printf 'InputError: smiles must be a non-empty array\n' >&2
+        return 1
+    fi
+    local items="" s
+    for s in "${smiles_list[@]}"; do
+        [[ -n "$items" ]] && items="${items},"
+        items="${items}$(_aqoe_json_str_lit "$s")"
+    done
+    local body="{\"dataset_id\":$(_aqoe_json_str_lit "$dataset_id"),\"smiles\":[${items}]}"
+    _aqoe_request "$client" POST "/compliance/data-bias/check" "$body" "compliance/data-bias" 1
+}
+
+aqoe_compliance_uncertainty_quantification_check() {
+    local client="${1:?client required}" smiles="${2:?smiles required}" model="${3:?model required}"
+    local body="{\"smiles\":$(_aqoe_json_str_lit "$smiles"),\"model\":$(_aqoe_json_str_lit "$model")}"
+    _aqoe_request "$client" POST "/compliance/uncertainty-quantification/check" "$body" "compliance/uncertainty-quantification" 1
+}
+
+# sample_records_json: raw JSON array string, e.g. '[{"timestamp":"...","user_id":"u1"}]'
+aqoe_compliance_audit_trail_check() {
+    local client="${1:?client required}" sample_records_json="${2:?sample_records_json required}"
+    local body="{\"sample_records\":${sample_records_json}}"
+    _aqoe_request "$client" POST "/compliance/audit-trail/check" "$body" "compliance/audit-trail" 1
+}
+
+aqoe_compliance_genomic_sanitizer_check() {
+    local client="${1:?client required}" text="${2:?text required}"
+    local body="{\"text\":$(_aqoe_json_str_lit "$text")}"
+    _aqoe_request "$client" POST "/compliance/genomic-sanitizer/check" "$body" "compliance/genomic-sanitizer" 1
+}
+
+aqoe_compliance_representation_robustness_check() {
+    local client="${1:?client required}" smiles="${2:?smiles required}" model="${3:?model required}" n_variants="${4:-10}"
+    local body="{\"smiles\":$(_aqoe_json_str_lit "$smiles"),\"model\":$(_aqoe_json_str_lit "$model"),\"n_variants\":${n_variants}}"
+    _aqoe_request "$client" POST "/compliance/representation-robustness/check" "$body" "compliance/representation-robustness" 1
+}
+
+aqoe_compliance_feature_attribution_check() {
+    local client="${1:?client required}" smiles="${2:?smiles required}" model="${3:?model required}" top_k="${4:-10}"
+    local body="{\"smiles\":$(_aqoe_json_str_lit "$smiles"),\"model\":$(_aqoe_json_str_lit "$model"),\"top_k\":${top_k}}"
+    _aqoe_request "$client" POST "/compliance/feature-attribution/check" "$body" "compliance/feature-attribution" 1
+}
+
+aqoe_compliance_engine_consensus_check() {
+    local client="${1:?client required}" n_qubits="${2:?n_qubits required}"
+    _aqoe_request "$client" POST "/compliance/engine-consensus/check" "{\"n_qubits\":${n_qubits}}" "compliance/engine-consensus" 1
+}
+
 # ── Citation ──────────────────────────────────────────────────────────────
 
 aqoe_cite() {
