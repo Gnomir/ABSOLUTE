@@ -9,7 +9,8 @@
   "variable": [
     { "key": "base_url", "value": "https://api.realityforge.io", "type": "string", "description": "API base URL" },
     { "key": "api_key",  "value": "aqoe_test_your_key",          "type": "string", "description": "Developer API key (aqoe_* for Bearer, other for X-License-Key)" },
-    { "key": "key_id",   "value": "",                             "type": "string", "description": "Developer key ID for management operations" }
+    { "key": "key_id",   "value": "",                             "type": "string", "description": "Developer key ID for management operations" },
+    { "key": "certificate_id", "value": "", "type": "string", "description": "Certificate ID for synergy certificate operations (get/export/validate-full/attestation)" }
   ],
   "auth": {
     "type": "bearer",
@@ -446,6 +447,569 @@
               "query": [{ "key": "limit", "value": "50", "description": "Number of events to return (1–200)" }]
             },
             "description": "Recent webhook event log. Returns delivery status, payload hash, and retry history."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Synergy",
+      "item": [
+        {
+          "name": "List Certificates",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "List user's synergy certificates with pagination.\n\nINT-02: Retrieves certificates from PostgreSQL.\nRequires authentication (user_id from request state).",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Compliance Summary",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates/compliance-summary",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates",
+                "compliance-summary"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Get compliance summary for all user certificates.\n\nINT-05: Aggregates compliance data across all certificates\nfor audit and reporting purposes.\n\nRequires authentication.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validate Certificate",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates",
+                "validate"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Validate certificate integrity by verifying immutable_hash.\n\nINT-05: Ensures certificate has not been tampered with.\nRecomputes SHA-256 hash and compares with stored hash.\n\nRequest body:\n    certificate_id: UUID of certificate to validate\n    OR\n    certificate_data: Full certificate dict to validate",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Certificate",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates/{{certificate_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates",
+                "{{certificate_id}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Retrieve a synergy certificate by ID.\n\nINT-02: Fetches certificate from PostgreSQL database.\nReturns full EU AI Act certificate with search results,\nverification results, and immutable hash.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Certificate Attestation",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates/{{certificate_id}}/attestation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates",
+                "{{certificate_id}}",
+                "attestation"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Generate compliance attestation for EU AI Act certification.\n\nINT-05: Creates detailed attestation document covering:\n- ART_13_TRANSPARENCY compliance\n- ART_9_RISK_MANAGEMENT compliance\n- FIPS_203_KYBER compatibility\n- FIPS_204_DILITHIUM compatibility\nRequires authentication (user_id from request state).\n- ART_9_RISK_MANAGEMENT compliance\n- FIPS_203_KYBER post-quantum cryptography\n- FIPS_204_DILITHIUM digital signatures\n\nArgs:\n    certificate_id: UUID of certificate",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Export Certificate",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates/{{certificate_id}}/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates",
+                "{{certificate_id}}",
+                "export"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Export EU AI Act certificate with cryptographic signature.\n\nINT-05: Exports certificate in specified format (json/pdf/xml)\nwith computed signature for tamper verification.\nRequires authentication (user_id from request state).\n\nArgs:\n    request: FastAPI Request object (for authentication)\n    certificate_id: UUID of certificate to export\n    format: Export format (json, pdf, xml) - default json",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validate Certificate Full",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certificates/{{certificate_id}}/validate-full",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certificates",
+                "{{certificate_id}}",
+                "validate-full"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Comprehensive certificate validation with signature verification.\n\nINT-05: Validates certificate integrity including:\n- Immutable hash verification\n- Cryptographic signature validation\n- Compliance standards verification\n- Verdict and certainty validation\nRequires authentication (user_id from request state).\n\nArgs:\n    request: FastAPI Request object (for authentication)\n    certificate_id: UUID of certificate to validate",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has valid', () => pm.expect(pm.response.json()).to.have.property('valid'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Certified Hyperopt",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certified-hyperopt",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certified-hyperopt"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Certified Hyperparameter Optimization — O(1) search + O(√N) verification.\n\nThe amplitude encodes the globally optimal hyperparameter configuration\nwithin the search space. holomisha JUDGE verifies the result is logically\nconsistent (no degenerate configs, bounds respected, convergence guaranteed).",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EU AI Act Certified NAS",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certified-nas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certified-nas"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "O(1) Pareto NAS search + O(√N) holomisha formal verification.\nReturns an EU AI Act Art.9 + Art.72 certificate hash.\nMinimum `param_budget` is 1,000 parameters.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"param_budget\": 7000000,\n  \"task_type\": \"nlp\",\n  \"target\": \"balanced\",\n  \"eu_ai_act_compliance\": true,\n  \"latency_ms\": 10.0,\n  \"memory_gb\": 4.0,\n  \"n_gpus_classical_ref\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Certified Nas Stream",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/certified-nas/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "certified-nas",
+                "stream"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Certified NAS with Server-Sent Events streaming.\n\nClient receives 6 events as the pipeline progresses:\n  pipeline_start → nas_done → verify_start → verified → cert_issued → complete\n\nEach event: data: {\"step\": \"<name>\", \"payload\": {...}}\n\nUse this endpoint to show real-time progress to users.\nThe final \"complete\" event contains the full CertifiedNASResponse payload.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Synergy Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "status"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Bridge health: A.B.S.O.L.U.T.E. engine state, holomisha transport status,\nand combined pipeline capabilities.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has status', () => pm.expect(pm.response.json()).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Architecture",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/synergy/verify-architecture",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "synergy",
+                "verify-architecture"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Standalone holomisha O(√N) verification for any architecture dict.\nUse when you already have a candidate architecture and want the\nformal verification certificate without running NAS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {

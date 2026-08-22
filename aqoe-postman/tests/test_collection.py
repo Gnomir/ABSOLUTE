@@ -32,6 +32,21 @@ EXPECTED_ENDPOINTS = [
     ("GET",    "/api/v1/developer/tiers"),
     ("GET",    "/api/v1/developer/webhooks/stats"),
     ("GET",    "/api/v1/developer/webhooks/events"),
+    # 2026-08-22 (K-67, closing D-01's Postman gap): built from
+    # aqoe-openapi/openapi.yaml's synergy paths via
+    # scripts/generate_postman_synergy.py -- not hand-typed.
+    ("GET",    "/api/v1/synergy/certificates"),
+    ("GET",    "/api/v1/synergy/certificates/compliance-summary"),
+    ("POST",   "/api/v1/synergy/certificates/validate"),
+    ("GET",    "/api/v1/synergy/certificates/{{certificate_id}}"),
+    ("GET",    "/api/v1/synergy/certificates/{{certificate_id}}/attestation"),
+    ("POST",   "/api/v1/synergy/certificates/{{certificate_id}}/export"),
+    ("POST",   "/api/v1/synergy/certificates/{{certificate_id}}/validate-full"),
+    ("POST",   "/api/v1/synergy/certified-hyperopt"),
+    ("POST",   "/api/v1/synergy/certified-nas"),
+    ("POST",   "/api/v1/synergy/certified-nas/stream"),
+    ("GET",    "/api/v1/synergy/status"),
+    ("POST",   "/api/v1/synergy/verify-architecture"),
 ]
 
 # ── Fixtures ──────────────────────────────────────────────────────────────
