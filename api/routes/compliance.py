@@ -26,6 +26,7 @@ from api.utils.eu_ai_act import (
     RiskLevel,
     analyze_annex_iv_gap,
     assess_article9,
+    assess_data_governance,
     build_evidence_package,
     format_compliance_report,
     generate_declaration_of_conformity_template,
@@ -200,6 +201,61 @@ class FullPackageResponse(BaseModel):
     evidence_package: Optional[Dict[str, Any]] = None
     declaration_template: Optional[Dict[str, Any]] = None
     certification_note: Optional[str] = None
+
+
+class DataProvenanceCheckRequest(BaseModel):
+    dataset_id: str = Field(..., min_length=1, max_length=128)
+    domain: str = Field(..., description="AI system domain (finance, defense, pharma, government, etc.)")
+
+    # Article 10(2)(a)-(h) -- free-text self-attestation, one field per
+    # real sub-point of the regulation (see _ARTICLE10_DATA_GOVERNANCE_ITEMS
+    # in api/utils/eu_ai_act.py for the verified text of each).
+    design_choices: Optional[str] = Field(None, max_length=2000)
+    collection_origin_and_purpose: Optional[str] = Field(None, max_length=2000)
+    preparation_operations: Optional[str] = Field(None, max_length=2000)
+    data_assumptions: Optional[str] = Field(None, max_length=2000)
+    availability_quantity_suitability: Optional[str] = Field(None, max_length=2000)
+    bias_examination: Optional[str] = Field(None, max_length=2000)
+    bias_mitigation_measures: Optional[str] = Field(None, max_length=2000)
+    data_gaps_and_solutions: Optional[str] = Field(None, max_length=2000)
+
+    # Article 10(3)/(4) -- boolean self-attestation
+    quality_attestation: Optional[bool] = Field(
+        None, description="Article 10(3): the dataset is relevant, "
+                           "representative, and, to the best extent "
+                           "possible, free of errors and complete, with "
+                           "appropriate statistical properties.")
+    context_characteristics: Optional[bool] = Field(
+        None, description="Article 10(4): the dataset accounts for the "
+                           "geographical, contextual, behavioural, or "
+                           "functional characteristics of its intended "
+                           "use setting.")
+
+    @field_validator("domain")
+    @classmethod
+    def validate_domain(cls, v: str) -> str:
+        valid = {d.value for d in AISystemDomain}
+        if v not in valid:
+            raise ValueError(f"Invalid domain '{v}'. Valid: {sorted(valid)}")
+        return v
+
+
+class DataProvenanceItemResponse(BaseModel):
+    point: str
+    title: str
+    requires: str
+    field: str
+    status: str
+    clientAnswer: Optional[Any] = None
+
+
+class DataProvenanceCheckResponse(BaseModel):
+    datasetId: str
+    domain: str
+    articleReference: str
+    items: List[DataProvenanceItemResponse]
+    summary: Dict[str, int]
+    legalNote: str
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -519,6 +575,47 @@ async def article9_full_package(req: FullPackageRequest, request: Request):
         declaration_template=declaration_template,
         certification_note=certification_note,
     )
+
+
+@router.post(
+    "/compliance/data-provenance/check",
+    response_model=DataProvenanceCheckResponse,
+    tags=["compliance"],
+)
+async def data_provenance_check(req: DataProvenanceCheckRequest, request: Request):
+    """
+    Self-attestation checklist against Article 10(2)-(4) (Data and data
+    governance, Regulation (EU) 2024/1689)'s real requirements for
+    training/validation/testing datasets (see
+    docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.2).
+
+    You answer each of the 10 real sub-points of Article 10 (free text
+    for (2)(a)-(h), yes/no for (3)/(4)). The platform records what you
+    provided and flags what's missing -- it does NOT and CANNOT verify
+    that your answer is true, complete, or legally sufficient. This is
+    a structural completeness check, not an audit of your dataset or
+    your data-governance practices.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/data-provenance/check"
+    )
+
+    text_fields = {
+        "design_choices": req.design_choices,
+        "collection_origin_and_purpose": req.collection_origin_and_purpose,
+        "preparation_operations": req.preparation_operations,
+        "data_assumptions": req.data_assumptions,
+        "availability_quantity_suitability": req.availability_quantity_suitability,
+        "bias_examination": req.bias_examination,
+        "bias_mitigation_measures": req.bias_mitigation_measures,
+        "data_gaps_and_solutions": req.data_gaps_and_solutions,
+    }
+    quality_flags = {
+        "quality_attestation": req.quality_attestation,
+        "context_characteristics": req.context_characteristics,
+    }
+    result = assess_data_governance(req.dataset_id, req.domain, text_fields, quality_flags)
+    return DataProvenanceCheckResponse(**result)
 
 
 @router.get("/compliance/standards", tags=["compliance"])

@@ -293,6 +293,77 @@ class TestFormatComplianceReport:
         assert len(serialized) > 100
 
 
+class TestAssessDataGovernance:
+    """api/utils/eu_ai_act.py::assess_data_governance() -- Etap 6.2
+    (docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md). Checklist
+    text/structure is verified against the real Article 10(2)-(4) text
+    (fetched from artificialintelligenceact.eu during implementation, not
+    from memory -- same discipline as the Annex IV/VII correction earlier
+    in this file)."""
+
+    def test_ten_real_article10_items_present(self):
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance("ds-001", "pharma", {}, {})
+        assert result["summary"]["total"] == 10
+        points = [i["point"] for i in result["items"]]
+        assert points == [
+            "10(2)(a)", "10(2)(b)", "10(2)(c)", "10(2)(d)", "10(2)(e)",
+            "10(2)(f)", "10(2)(g)", "10(2)(h)", "10(3)", "10(4)",
+        ]
+
+    def test_empty_request_all_not_documented(self):
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance("ds-002", "pharma", {}, {})
+        text_items = result["items"][:8]
+        assert all(i["status"] == "not_documented" for i in text_items)
+        bool_items = result["items"][8:]
+        assert all(i["status"] == "not_attested" for i in bool_items)
+
+    def test_real_answers_marked_documented(self):
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance(
+            "ds-003", "pharma",
+            text_fields={"design_choices": "Selected Tox21 subset for hepatotoxicity endpoints only"},
+            quality_flags={"quality_attestation": True},
+        )
+        design = result["items"][0]
+        assert design["field"] == "design_choices"
+        assert design["status"] == "documented"
+        quality = result["items"][8]
+        assert quality["field"] == "quality_attestation"
+        assert quality["status"] == "attested"
+
+    def test_trivial_non_answer_not_marked_documented(self):
+        """A trivial non-answer ("N/A", "-") must not count as real
+        documentation -- the whole point of a >=20-char threshold."""
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance(
+            "ds-004", "pharma", {"design_choices": "N/A"}, {},
+        )
+        assert result["items"][0]["status"] == "not_documented"
+
+    def test_attested_false_distinct_from_not_attested(self):
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance(
+            "ds-005", "pharma", {}, {"quality_attestation": False},
+        )
+        assert result["items"][8]["status"] == "attested_false"
+
+    def test_legal_note_present_and_honest(self):
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance("ds-006", "pharma", {}, {})
+        assert "not verified" in result["legalNote"] or "not an independent audit" in result["legalNote"]
+
+    def test_serializable_to_json(self):
+        from api.utils.eu_ai_act import assess_data_governance
+        result = assess_data_governance(
+            "ds-007", "pharma",
+            {"design_choices": "Real dataset selection rationale here"},
+            {"quality_attestation": True},
+        )
+        assert len(json.dumps(result)) > 100
+
+
 # ── API endpoint tests ─────────────────────────────────────────────────────────
 
 class TestComplianceEndpoints:
@@ -723,3 +794,51 @@ class TestFullPackageEndpoint:
         body = r.json()
         assert body["compliant"] is True
         assert "aiComponents" in body["evidence_package"]
+
+
+class TestDataProvenanceCheckEndpoint:
+    """POST /compliance/data-provenance/check -- Etap 6.2."""
+
+    def test_empty_request_flags_all_ten_items(self, client):
+        r = client.post("/api/v1/compliance/data-provenance/check", json={
+            "dataset_id": "endpoint-ds-001",
+            "domain": "pharma",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["articleReference"].startswith("Article 10")
+        assert body["summary"]["total"] == 10
+        assert body["summary"].get("not_documented", 0) == 8
+        assert body["summary"].get("not_attested", 0) == 2
+
+    def test_filled_request_marks_items_documented(self, client):
+        r = client.post("/api/v1/compliance/data-provenance/check", json={
+            "dataset_id": "endpoint-ds-002",
+            "domain": "pharma",
+            "design_choices": "Selected Tox21 subset limited to hepatotoxicity endpoints",
+            "collection_origin_and_purpose": "NCATS Tox21 public repository, research use",
+            "quality_attestation": True,
+            "context_characteristics": False,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["summary"]["documented"] == 2
+        assert body["summary"]["attested"] == 1
+        assert body["summary"]["attested_false"] == 1
+
+    def test_invalid_domain_rejected(self, client):
+        r = client.post("/api/v1/compliance/data-provenance/check", json={
+            "dataset_id": "endpoint-ds-003",
+            "domain": "not_a_real_domain",
+        })
+        assert r.status_code == 422
+
+    def test_response_names_real_article10_points(self, client):
+        r = client.post("/api/v1/compliance/data-provenance/check", json={
+            "dataset_id": "endpoint-ds-004",
+            "domain": "finance",
+        })
+        body = r.json()
+        points = [i["point"] for i in body["items"]]
+        assert "10(2)(f)" in points  # bias examination
+        assert "10(3)" in points     # quality attestation

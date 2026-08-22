@@ -1041,3 +1041,152 @@ def generate_declaration_of_conformity_template(
             "inferred or fabricated by this platform."
         ),
     }
+
+
+# ── Article 10 Data Governance Checklist (Etap 6.2, self_assessment_autopilot) ──
+#
+# Real text of Article 10 ("Data and data governance"), Regulation (EU)
+# 2024/1689, verified against the regulation itself (not from memory --
+# same discipline as the Annex IV/VII correction above). Paragraph 2 lists
+# 8 governance-practice points (a)-(h); paragraphs 3-4 add 2 dataset-
+# quality criteria. This is a CLIENT-FACING self-attestation checklist --
+# the platform records what the client says they have documented and
+# flags what's missing; it does not (and cannot) verify that a client's
+# free-text answer is actually true, complete, or legally sufficient.
+
+_ARTICLE10_DATA_GOVERNANCE_ITEMS: List[Dict[str, str]] = [
+    {
+        "point": "10(2)(a)",
+        "title": "Relevant design choices",
+        "requires": "The design choices made in building the training/"
+                    "validation/testing datasets.",
+        "field": "design_choices",
+    },
+    {
+        "point": "10(2)(b)",
+        "title": "Data collection origin and purpose",
+        "requires": "Data collection processes, the origin of the data, "
+                    "and -- for personal data -- the original purpose of "
+                    "collection.",
+        "field": "collection_origin_and_purpose",
+    },
+    {
+        "point": "10(2)(c)",
+        "title": "Data preparation operations",
+        "requires": "Relevant data-preparation processing operations, "
+                    "such as annotation, labelling, cleaning, updating, "
+                    "enrichment and aggregation.",
+        "field": "preparation_operations",
+    },
+    {
+        "point": "10(2)(d)",
+        "title": "Assumptions about the data",
+        "requires": "The assumptions, notably with respect to the "
+                    "information the data is intended to measure or "
+                    "represent.",
+        "field": "data_assumptions",
+    },
+    {
+        "point": "10(2)(e)",
+        "title": "Availability, quantity, suitability",
+        "requires": "An assessment of the availability, quantity, and "
+                    "suitability of the datasets needed.",
+        "field": "availability_quantity_suitability",
+    },
+    {
+        "point": "10(2)(f)",
+        "title": "Bias examination",
+        "requires": "Examination for possible biases likely to affect "
+                    "health/safety, have a negative impact on fundamental "
+                    "rights, or lead to discrimination.",
+        "field": "bias_examination",
+    },
+    {
+        "point": "10(2)(g)",
+        "title": "Bias mitigation measures",
+        "requires": "Appropriate measures to detect, prevent, and "
+                    "mitigate any biases identified under (f).",
+        "field": "bias_mitigation_measures",
+    },
+    {
+        "point": "10(2)(h)",
+        "title": "Data gaps and solutions",
+        "requires": "Identification of relevant data gaps or "
+                    "shortcomings that prevent regulatory compliance, and "
+                    "how those gaps are addressed.",
+        "field": "data_gaps_and_solutions",
+    },
+    {
+        "point": "10(3)",
+        "title": "Dataset quality attestation",
+        "requires": "Datasets are relevant, representative, and, to the "
+                    "best extent possible, free of errors and complete, "
+                    "with appropriate statistical properties for the "
+                    "persons/groups the system is intended for.",
+        "field": "quality_attestation",
+    },
+    {
+        "point": "10(4)",
+        "title": "Intended-use context characteristics",
+        "requires": "Datasets take into account, to the extent required "
+                    "by the intended purpose, the characteristics or "
+                    "elements particular to the specific geographical, "
+                    "contextual, behavioural, or functional setting "
+                    "within which the AI system is intended to be used.",
+        "field": "context_characteristics",
+    },
+]
+
+_MIN_DOCUMENTED_LENGTH = 20  # chars -- filters out trivial non-answers like "N/A", "-", "tbd"
+
+
+def assess_data_governance(
+    dataset_id: str,
+    domain: str,
+    text_fields: Dict[str, Optional[str]],
+    quality_flags: Dict[str, Optional[bool]],
+) -> Dict[str, Any]:
+    """
+    Client self-attestation checklist against Article 10(2)-(4)'s real
+    data-governance requirements. This is a STRUCTURAL check only: a
+    non-empty, non-trivial answer is marked "documented"; an empty/short
+    one is "not_documented". The platform does not and cannot judge
+    whether a client's free-text answer is true, complete, or legally
+    sufficient -- that determination remains the provider's own
+    responsibility, same legal posture as generate_declaration_of_
+    conformity_template()'s requires_manufacturer_input fields.
+    """
+    items = []
+    for spec in _ARTICLE10_DATA_GOVERNANCE_ITEMS[:8]:  # (a)-(h): free text
+        value = (text_fields.get(spec["field"]) or "").strip()
+        status = "documented" if len(value) >= _MIN_DOCUMENTED_LENGTH else "not_documented"
+        items.append({**spec, "status": status,
+                      "clientAnswer": value if value else None})
+
+    for spec in _ARTICLE10_DATA_GOVERNANCE_ITEMS[8:]:  # (3)/(4): boolean attestation
+        flag = quality_flags.get(spec["field"])
+        status = ("attested" if flag is True else
+                   "attested_false" if flag is False else "not_attested")
+        items.append({**spec, "status": status, "clientAnswer": flag})
+
+    counts: Dict[str, int] = {}
+    for it in items:
+        counts[it["status"]] = counts.get(it["status"], 0) + 1
+
+    return {
+        "datasetId": dataset_id,
+        "domain": domain,
+        "articleReference": (
+            "Article 10 (Data and data governance), Regulation (EU) 2024/1689"
+        ),
+        "items": items,
+        "summary": {"total": len(items), **counts},
+        "legalNote": (
+            "This is a self-attestation checklist, not an independent audit "
+            "of your dataset. 'documented'/'attested' means you provided a "
+            "non-trivial answer -- the platform has not verified its truth, "
+            "completeness, or legal sufficiency. Completing every item does "
+            "not by itself establish Article 10 compliance; that remains "
+            "the provider's own responsibility."
+        ),
+    }
