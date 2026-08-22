@@ -213,4 +213,58 @@ class AqoeClientTest extends TestCase
         $this->expectException(AqoeException::class);
         $bad->compute(100);
     }
+
+    // ── Compliance ───────────────────────────────────────────────────────────
+
+    public function testComplianceAssessSendsSystemIdAndDomain(): void
+    {
+        $this->push(200, '{"assessment_id":"a-1"}');
+        $r = $this->client()->complianceAssess('sys-1', 'pharma');
+        self::assertStringContainsString('/compliance/article9/assess', $this->lastUrl);
+        self::assertStringContainsString('"system_id":"sys-1"', $this->lastBody);
+        self::assertStringContainsString('"domain":"pharma"', $this->lastBody);
+        self::assertStringNotContainsString('description', $this->lastBody);
+        self::assertStringContainsString('a-1', $r['rawJson']);
+    }
+
+    public function testComplianceReportAndGapAnalysisUseAssessmentId(): void
+    {
+        $this->push(200, '{"status":"ok"}');
+        $this->client()->complianceReport('assess-1');
+        self::assertStringContainsString('/compliance/article9/report/assess-1', $this->lastUrl);
+        $this->push(200, '{"status":"ok"}');
+        $this->client()->complianceGapAnalysis('assess-1');
+        self::assertStringContainsString('/compliance/article9/gap-analysis/assess-1', $this->lastUrl);
+    }
+
+    public function testComplianceDataProvenanceCheckRequiresDomain(): void
+    {
+        $this->push(200, '{"status":"ok"}');
+        $this->client()->complianceDataProvenanceCheck('ds-1', 'pharma', [
+            'design_choices' => 'a real, sufficiently long design rationale',
+            'quality_attestation' => true,
+        ]);
+        self::assertStringContainsString('"dataset_id":"ds-1"', $this->lastBody);
+        self::assertStringContainsString('"domain":"pharma"', $this->lastBody);
+        self::assertStringContainsString('"quality_attestation":true', $this->lastBody);
+        self::assertStringNotContainsString('collection_origin_and_purpose', $this->lastBody);
+    }
+
+    public function testComplianceHumanOversightCheckDefaultsBiometricFalse(): void
+    {
+        $this->push(200, '{"status":"ok"}');
+        $this->client()->complianceHumanOversightCheck('sys-1', 'pharma', false, [
+            'monitoring_and_anomaly_detection' => 'real-time drift monitor',
+        ]);
+        self::assertStringContainsString('"involves_biometric_identification":false', $this->lastBody);
+        self::assertStringContainsString('"monitoring_and_anomaly_detection":"real-time drift monitor"', $this->lastBody);
+    }
+
+    public function testComplianceEngineConsensusCheckSendsNQubits(): void
+    {
+        $this->push(200, '{"consensus":true}');
+        $this->client()->complianceEngineConsensusCheck(53);
+        self::assertStringContainsString('/compliance/engine-consensus/check', $this->lastUrl);
+        self::assertStringContainsString('"n_qubits":53', $this->lastBody);
+    }
 }

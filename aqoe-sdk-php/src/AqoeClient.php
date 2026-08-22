@@ -399,6 +399,268 @@ class AqoeClient
         ];
     }
 
+    // ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ────
+    // Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+    // audit/findings/K.md K-87). Bodies use json_encode (PHP core, always
+    // available) rather than manual string interpolation, since these
+    // free-text fields are far more likely than SMILES/names to contain
+    // quotes -- see optimize()'s manual `{$problemJson}` interpolation
+    // above for the pattern this deliberately avoids. Responses are
+    // returned as ['rawJson' => ...] -- same "expose raw text, don't
+    // hand-roll a fragile per-field parser" philosophy as screen()'s
+    // hits fix above, since these responses are deeply nested objects.
+
+    /** @return array{rawJson: string} */
+    public function complianceAssess(
+        string $systemId,
+        string $domain,
+        int $qubits = 1023,
+        bool $hasLogging = true,
+        bool $hasHumanOversight = true,
+        float $energyKwh = 0.0001,
+        ?string $description = null,
+    ): array {
+        $payload = [
+            'system_id' => $systemId, 'domain' => $domain, 'qubits' => $qubits,
+            'has_logging' => $hasLogging, 'has_human_oversight' => $hasHumanOversight,
+            'energy_kwh' => $energyKwh,
+        ];
+        if ($description !== null) {
+            $payload['description'] = $description;
+        }
+        [$status, $resp] = $this->request('POST', '/compliance/article9/assess', (string) json_encode($payload));
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceReport(string $assessmentId): array
+    {
+        [$status, $resp] = $this->request('GET', "/compliance/article9/report/{$assessmentId}");
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceGapAnalysis(string $assessmentId): array
+    {
+        [$status, $resp] = $this->request('GET', "/compliance/article9/gap-analysis/{$assessmentId}");
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceCertify(
+        string $systemId,
+        string $assessmentId,
+        bool $includeEvidencePackage = false,
+        bool $includeAiComponents = false,
+        bool $includeDeclarationTemplate = false,
+    ): array {
+        $body = (string) json_encode([
+            'system_id' => $systemId, 'assessment_id' => $assessmentId,
+            'include_evidence_package' => $includeEvidencePackage,
+            'include_ai_components' => $includeAiComponents,
+            'include_declaration_template' => $includeDeclarationTemplate,
+        ]);
+        [$status, $resp] = $this->request('POST', '/compliance/article9/certify', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceFullPackage(
+        string $systemId,
+        string $domain,
+        int $qubits = 1023,
+        bool $hasLogging = true,
+        bool $hasHumanOversight = true,
+        float $energyKwh = 0.0001,
+        ?string $description = null,
+        bool $includeAiComponents = false,
+    ): array {
+        $payload = [
+            'system_id' => $systemId, 'domain' => $domain, 'qubits' => $qubits,
+            'has_logging' => $hasLogging, 'has_human_oversight' => $hasHumanOversight,
+            'energy_kwh' => $energyKwh, 'include_ai_components' => $includeAiComponents,
+        ];
+        if ($description !== null) {
+            $payload['description'] = $description;
+        }
+        [$status, $resp] = $this->request('POST', '/compliance/article9/full-package', (string) json_encode($payload));
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceStandards(): array
+    {
+        [$status, $resp] = $this->request('GET', '/compliance/standards');
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceDomains(): array
+    {
+        [$status, $resp] = $this->request('GET', '/compliance/domains');
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /**
+     * @param string[]|null $hitVariableNames
+     * @return array{rawJson: string}
+     */
+    public function compliancePipelineDriftScan(
+        string $sourceCode,
+        string $filename = 'client_pipeline',
+        ?array $hitVariableNames = null,
+    ): array {
+        $payload = ['source_code' => $sourceCode, 'filename' => $filename];
+        if ($hitVariableNames !== null) {
+            $payload['hit_variable_names'] = $hitVariableNames;
+        }
+        [$status, $resp] = $this->request('POST', '/compliance/pipeline-drift/scan', (string) json_encode($payload));
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /**
+     * @param array<string, mixed> $extraFields e.g. ['design_choices' => '...', 'quality_attestation' => true]
+     * @return array{rawJson: string}
+     */
+    public function complianceDataProvenanceCheck(string $datasetId, string $domain, array $extraFields = []): array
+    {
+        $payload = ['dataset_id' => $datasetId, 'domain' => $domain, ...$extraFields];
+        [$status, $resp] = $this->request('POST', '/compliance/data-provenance/check', (string) json_encode($payload));
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /**
+     * @param array<string, mixed> $extraFields e.g. ['monitoring_and_anomaly_detection' => '...']
+     * @return array{rawJson: string}
+     */
+    public function complianceHumanOversightCheck(
+        string $systemId,
+        string $domain,
+        bool $involvesBiometricIdentification = false,
+        array $extraFields = [],
+    ): array {
+        $payload = [
+            'system_id' => $systemId, 'domain' => $domain,
+            'involves_biometric_identification' => $involvesBiometricIdentification,
+            ...$extraFields,
+        ];
+        [$status, $resp] = $this->request('POST', '/compliance/human-oversight/check', (string) json_encode($payload));
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /**
+     * @param string[] $smiles
+     * @return array{rawJson: string}
+     */
+    public function complianceDataBiasCheck(string $datasetId, array $smiles): array
+    {
+        $body = (string) json_encode(['dataset_id' => $datasetId, 'smiles' => $smiles]);
+        [$status, $resp] = $this->request('POST', '/compliance/data-bias/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceUncertaintyQuantificationCheck(string $smiles, string $model): array
+    {
+        $body = (string) json_encode(['smiles' => $smiles, 'model' => $model]);
+        [$status, $resp] = $this->request('POST', '/compliance/uncertainty-quantification/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $sampleRecords
+     * @return array{rawJson: string}
+     */
+    public function complianceAuditTrailCheck(array $sampleRecords): array
+    {
+        $body = (string) json_encode(['sample_records' => $sampleRecords]);
+        [$status, $resp] = $this->request('POST', '/compliance/audit-trail/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceGenomicSanitizerCheck(string $text): array
+    {
+        $body = (string) json_encode(['text' => $text]);
+        [$status, $resp] = $this->request('POST', '/compliance/genomic-sanitizer/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceRepresentationRobustnessCheck(string $smiles, string $model, int $nVariants = 10): array
+    {
+        $body = (string) json_encode(['smiles' => $smiles, 'model' => $model, 'n_variants' => $nVariants]);
+        [$status, $resp] = $this->request('POST', '/compliance/representation-robustness/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceFeatureAttributionCheck(string $smiles, string $model, int $topK = 10): array
+    {
+        $body = (string) json_encode(['smiles' => $smiles, 'model' => $model, 'top_k' => $topK]);
+        [$status, $resp] = $this->request('POST', '/compliance/feature-attribution/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
+    /** @return array{rawJson: string} */
+    public function complianceEngineConsensusCheck(int $nQubits): array
+    {
+        $body = (string) json_encode(['n_qubits' => $nQubits]);
+        [$status, $resp] = $this->request('POST', '/compliance/engine-consensus/check', $body);
+        if ($status === 0 || $status >= 400) {
+            throw new AqoeException($status);
+        }
+        return ['rawJson' => $resp];
+    }
+
     public function cite(): CiteResult
     {
         $apa    = 'Mironov, M. V. (2026). A.B.S.O.L.U.T.E.: Analytical Binary System for Optimized Log-Scalar Unified Transcendental Execution. RealityForge.';
