@@ -40,14 +40,27 @@ inspection.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
 _MAX_RECORDS = 1_000
 
+# Patterns are matched as whole tokens (see _tokenize), not raw substrings.
+# Deliberately excludes single generic words that collide with common,
+# unrelated fields on real-world logs -- e.g. bare "user" would match
+# "user_agent" (an HTTP header, not an attribution field), bare "hash"
+# would match "password_hash" (a credential, not a change-tracking
+# signal), bare "event" would match "event_id" (an opaque identifier,
+# not a description of what happened). Confirmed empirically: a
+# realistic {"password_hash", "user_agent", "event_id"} record
+# previously scored 3/4 markers "found" despite having nothing to do
+# with audit-trail attribution or change tracking. Same "narrow to
+# avoid false positives, accept some false negatives" principle as
+# core/pipeline_drift_scanner.py (K-69).
 _MARKER_KEY_PATTERNS: Dict[str, List[str]] = {
     "attributable": [
-        "user_id", "username", "user", "operator", "performed_by",
+        "user_id", "username", "operator", "performed_by",
         "actor", "employee_id", "actor_id", "created_by", "modified_by",
     ],
     "contemporaneous_timestamp": [
@@ -55,12 +68,11 @@ _MARKER_KEY_PATTERNS: Dict[str, List[str]] = {
         "occurred_at", "date_time", "datetime", "recorded_at",
     ],
     "action_recorded": [
-        "action", "event_type", "event", "operation", "activity",
+        "action", "event_type", "operation", "activity",
     ],
     "append_only_signal": [
         "old_value", "previous_value", "new_value", "sequence_id",
         "log_id", "entry_id", "revision", "checksum", "immutable",
-        "hash",
     ],
 }
 
@@ -101,8 +113,29 @@ class AuditTrailPreCheckResult:
     all_keys_observed: List[str]
 
 
-def _matches_any_pattern(key_lower: str, patterns: List[str]) -> bool:
-    return any(p in key_lower for p in patterns)
+def _tokenize(key: str) -> List[str]:
+    """Split snake_case/kebab-case/camelCase/whitespace-separated key
+    names into lowercase word tokens, so pattern matching operates on
+    whole words -- not raw substrings. Prevents e.g. the pattern
+    "action" from matching inside "transaction_id" (a field about a
+    financial/pharma transaction, unrelated to logging what action was
+    taken)."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key)
+    return [t.lower() for t in re.split(r"[^A-Za-z0-9]+", spaced) if t]
+
+
+def _pattern_tokens(pattern: str) -> List[str]:
+    return [t.lower() for t in re.split(r"[^A-Za-z0-9]+", pattern) if t]
+
+
+def _matches_any_pattern(key: str, patterns: List[str]) -> bool:
+    key_tokens = _tokenize(key)
+    for pattern in patterns:
+        p_tokens = _pattern_tokens(pattern)
+        n = len(p_tokens)
+        if any(key_tokens[i:i + n] == p_tokens for i in range(len(key_tokens) - n + 1)):
+            return True
+    return False
 
 
 def check_audit_trail_markers(sample_records: List[Dict[str, Any]]) -> AuditTrailPreCheckResult:
@@ -114,13 +147,12 @@ def check_audit_trail_markers(sample_records: List[Dict[str, Any]]) -> AuditTrai
 
     per_record_keys: List[List[str]] = [list(r.keys()) for r in sample_records]
     all_keys = sorted({k for keys in per_record_keys for k in keys})
-    all_keys_lower = {k: k.lower() for k in all_keys}
 
     markers: Dict[str, MarkerResult] = {}
     for marker_name, patterns in _MARKER_KEY_PATTERNS.items():
         matched = [
             k for k in all_keys
-            if _matches_any_pattern(all_keys_lower[k], patterns)
+            if _matches_any_pattern(k, patterns)
         ]
         markers[marker_name] = MarkerResult(
             found=bool(matched),

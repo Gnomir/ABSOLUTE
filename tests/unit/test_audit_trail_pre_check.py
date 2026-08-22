@@ -80,9 +80,40 @@ class TestInputValidation:
             check_audit_trail_markers([{"a": 1}] * 1001)
 
 
-class TestKeyMatchingIsSubstringCaseInsensitive:
+class TestKeyMatchingIsTokenBasedCaseInsensitive:
     def test_prefixed_and_uppercase_keys_still_match(self):
         records = [{"Operator_User_ID": "u1", "EVENT_TIMESTAMP": "t1"}]
         result = check_audit_trail_markers(records)
         assert result.markers["attributable"].found is True
         assert result.markers["contemporaneous_timestamp"].found is True
+
+    def test_camelcase_keys_also_match(self):
+        records = [{"createdBy": "u1", "eventTimestamp": "t1"}]
+        result = check_audit_trail_markers(records)
+        assert result.markers["attributable"].found is True
+        assert result.markers["contemporaneous_timestamp"].found is True
+
+
+class TestUnrelatedFieldsDoNotFalsePositive:
+    """Regression test for a real, empirically-confirmed false-positive:
+    a login/HTTP-access record with password_hash/user_agent/event_id
+    (nothing to do with WHO changed WHAT in a data record) previously
+    scored 3/4 markers "found" under naive substring matching."""
+
+    def test_http_access_log_fields_do_not_trigger_markers(self):
+        records = [{
+            "password_hash": "abc123",
+            "user_agent": "Mozilla/5.0",
+            "event_id": "evt-9",
+        }]
+        result = check_audit_trail_markers(records)
+        assert result.markers["attributable"].found is False
+        assert result.markers["action_recorded"].found is False
+        assert result.markers["append_only_signal"].found is False
+
+    def test_transaction_id_does_not_trigger_action_recorded(self):
+        """"action" as a raw substring is inside "transaction" -- token
+        matching must not conflate the two."""
+        records = [{"transaction_id": "tx-1"}]
+        result = check_audit_trail_markers(records)
+        assert result.markers["action_recorded"].found is False
