@@ -288,6 +288,239 @@ function M.certify(client, param_budget, task_type, target)
     }, nil
 end
 
+-- ─── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ─────────
+-- Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+-- audit/findings/K.md K-87). Free-text fields are escaped via
+-- _json_str() below rather than the naive %q-free string interpolation
+-- used elsewhere in this file for simple SMILES/name values, since
+-- these fields are far more likely to contain quotes. Responses are
+-- returned as { raw_json = ... } -- same "expose raw text, don't
+-- hand-roll a fragile per-field parser" philosophy as screen()'s hits
+-- fix above, since these responses are deeply nested objects.
+
+-- Encodes a Lua string as a JSON string literal (quotes included).
+local function _json_str(s)
+    local escaped = s:gsub('[\\"\n\r\t]', {
+        ["\\"] = "\\\\", ['"'] = '\\"',
+        ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t",
+    })
+    return '"' .. escaped .. '"'
+end
+
+local function _json_bool(b)
+    return b and "true" or "false"
+end
+
+--- POST /api/v1/compliance/article9/assess
+-- @param opts table: { qubits, has_logging, has_human_oversight, energy_kwh, description }
+function M.compliance_assess(client, system_id, domain, opts)
+    opts = opts or {}
+    local qubits = opts.qubits or 1023
+    local has_logging = opts.has_logging
+    if has_logging == nil then has_logging = true end
+    local has_human_oversight = opts.has_human_oversight
+    if has_human_oversight == nil then has_human_oversight = true end
+    local energy_kwh = opts.energy_kwh or 0.0001
+    local parts = {
+        '"system_id":' .. _json_str(system_id),
+        '"domain":' .. _json_str(domain),
+        '"qubits":' .. tostring(qubits),
+        '"has_logging":' .. _json_bool(has_logging),
+        '"has_human_oversight":' .. _json_bool(has_human_oversight),
+        '"energy_kwh":' .. tostring(energy_kwh),
+    }
+    if opts.description then
+        parts[#parts + 1] = '"description":' .. _json_str(opts.description)
+    end
+    local body = "{" .. table.concat(parts, ",") .. "}"
+    local r = _request(client, "POST", "/compliance/article9/assess", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- GET /api/v1/compliance/article9/report/{assessment_id}
+function M.compliance_report(client, assessment_id)
+    local r = _request(client, "GET", "/compliance/article9/report/" .. assessment_id, "")
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- GET /api/v1/compliance/article9/gap-analysis/{assessment_id}
+function M.compliance_gap_analysis(client, assessment_id)
+    local r = _request(client, "GET", "/compliance/article9/gap-analysis/" .. assessment_id, "")
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/article9/certify
+-- @param opts table: { include_evidence_package, include_ai_components, include_declaration_template }
+function M.compliance_certify(client, system_id, assessment_id, opts)
+    opts = opts or {}
+    local body = "{" .. table.concat({
+        '"system_id":' .. _json_str(system_id),
+        '"assessment_id":' .. _json_str(assessment_id),
+        '"include_evidence_package":' .. _json_bool(opts.include_evidence_package or false),
+        '"include_ai_components":' .. _json_bool(opts.include_ai_components or false),
+        '"include_declaration_template":' .. _json_bool(opts.include_declaration_template or false),
+    }, ",") .. "}"
+    local r = _request(client, "POST", "/compliance/article9/certify", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/article9/full-package
+function M.compliance_full_package(client, system_id, domain, opts)
+    opts = opts or {}
+    local qubits = opts.qubits or 1023
+    local has_logging = opts.has_logging
+    if has_logging == nil then has_logging = true end
+    local has_human_oversight = opts.has_human_oversight
+    if has_human_oversight == nil then has_human_oversight = true end
+    local energy_kwh = opts.energy_kwh or 0.0001
+    local parts = {
+        '"system_id":' .. _json_str(system_id),
+        '"domain":' .. _json_str(domain),
+        '"qubits":' .. tostring(qubits),
+        '"has_logging":' .. _json_bool(has_logging),
+        '"has_human_oversight":' .. _json_bool(has_human_oversight),
+        '"energy_kwh":' .. tostring(energy_kwh),
+        '"include_ai_components":' .. _json_bool(opts.include_ai_components or false),
+    }
+    if opts.description then
+        parts[#parts + 1] = '"description":' .. _json_str(opts.description)
+    end
+    local body = "{" .. table.concat(parts, ",") .. "}"
+    local r = _request(client, "POST", "/compliance/article9/full-package", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- GET /api/v1/compliance/standards
+function M.compliance_standards(client)
+    local r = _request(client, "GET", "/compliance/standards", "")
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- GET /api/v1/compliance/domains
+function M.compliance_domains(client)
+    local r = _request(client, "GET", "/compliance/domains", "")
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/pipeline-drift/scan
+function M.compliance_pipeline_drift_scan(client, source_code, opts)
+    opts = opts or {}
+    local filename = opts.filename or "client_pipeline"
+    local body = "{" .. table.concat({
+        '"source_code":' .. _json_str(source_code),
+        '"filename":' .. _json_str(filename),
+    }, ",") .. "}"
+    local r = _request(client, "POST", "/compliance/pipeline-drift/scan", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/data-provenance/check
+-- @param extra_fields_json optional raw JSON object string, e.g.
+--   '{"design_choices":"...","quality_attestation":true}'
+function M.compliance_data_provenance_check(client, dataset_id, domain, extra_fields_json)
+    local base = '"dataset_id":' .. _json_str(dataset_id) .. ',"domain":' .. _json_str(domain)
+    local body
+    if extra_fields_json and extra_fields_json ~= "" then
+        local inner = extra_fields_json:match("^%s*{(.*)}%s*$") or ""
+        body = "{" .. base .. (inner ~= "" and ("," .. inner) or "") .. "}"
+    else
+        body = "{" .. base .. "}"
+    end
+    local r = _request(client, "POST", "/compliance/data-provenance/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/human-oversight/check
+-- @param extra_fields_json optional raw JSON object string, e.g.
+--   '{"monitoring_and_anomaly_detection":"..."}'
+function M.compliance_human_oversight_check(client, system_id, domain, involves_biometric, extra_fields_json)
+    if involves_biometric == nil then involves_biometric = false end
+    local base = '"system_id":' .. _json_str(system_id) .. ',"domain":' .. _json_str(domain)
+        .. ',"involves_biometric_identification":' .. _json_bool(involves_biometric)
+    local body
+    if extra_fields_json and extra_fields_json ~= "" then
+        local inner = extra_fields_json:match("^%s*{(.*)}%s*$") or ""
+        body = "{" .. base .. (inner ~= "" and ("," .. inner) or "") .. "}"
+    else
+        body = "{" .. base .. "}"
+    end
+    local r = _request(client, "POST", "/compliance/human-oversight/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/data-bias/check
+function M.compliance_data_bias_check(client, dataset_id, smiles)
+    local parts = {}
+    for i, s in ipairs(smiles) do parts[i] = _json_str(s) end
+    local body = '{"dataset_id":' .. _json_str(dataset_id) .. ',"smiles":[' .. table.concat(parts, ",") .. "]}"
+    local r = _request(client, "POST", "/compliance/data-bias/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/uncertainty-quantification/check
+function M.compliance_uncertainty_quantification_check(client, smiles, model)
+    local body = '{"smiles":' .. _json_str(smiles) .. ',"model":' .. _json_str(model) .. "}"
+    local r = _request(client, "POST", "/compliance/uncertainty-quantification/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/audit-trail/check
+-- @param sample_records_json raw JSON array string, e.g. '[{"timestamp":"...","user_id":"u1"}]'
+function M.compliance_audit_trail_check(client, sample_records_json)
+    local body = '{"sample_records":' .. sample_records_json .. "}"
+    local r = _request(client, "POST", "/compliance/audit-trail/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/genomic-sanitizer/check
+function M.compliance_genomic_sanitizer_check(client, text)
+    local body = '{"text":' .. _json_str(text) .. "}"
+    local r = _request(client, "POST", "/compliance/genomic-sanitizer/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/representation-robustness/check
+function M.compliance_representation_robustness_check(client, smiles, model, n_variants)
+    n_variants = n_variants or 10
+    local body = '{"smiles":' .. _json_str(smiles) .. ',"model":' .. _json_str(model)
+        .. ',"n_variants":' .. tostring(n_variants) .. "}"
+    local r = _request(client, "POST", "/compliance/representation-robustness/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/feature-attribution/check
+function M.compliance_feature_attribution_check(client, smiles, model, top_k)
+    top_k = top_k or 10
+    local body = '{"smiles":' .. _json_str(smiles) .. ',"model":' .. _json_str(model)
+        .. ',"top_k":' .. tostring(top_k) .. "}"
+    local r = _request(client, "POST", "/compliance/feature-attribution/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
+--- POST /api/v1/compliance/engine-consensus/check
+function M.compliance_engine_consensus_check(client, n_qubits)
+    local body = '{"n_qubits":' .. tostring(n_qubits) .. "}"
+    local r = _request(client, "POST", "/compliance/engine-consensus/check", body)
+    if r.status ~= 200 then return nil, r.status end
+    return { raw_json = r.body }, nil
+end
+
 -- ─── Citation ────────────────────────────────────────────────────────────────
 
 function M.cite(client)
