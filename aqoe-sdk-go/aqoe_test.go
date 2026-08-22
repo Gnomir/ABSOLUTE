@@ -343,3 +343,110 @@ func TestScreenEmptyCompoundsError(t *testing.T) {
 		t.Fatal("expected error for empty compounds slice")
 	}
 }
+
+// ── Compliance ───────────────────────────────────────────────────────────────
+
+func TestComplianceAssessSendsSystemIDAndDomain(t *testing.T) {
+	m := &mock{}
+	m.push(200, `{"assessment_id":"a-1"}`)
+	c := newClient(m)
+	r, err := c.ComplianceAssess("sys-1", "pharma", 1023, true, true, 0.0001, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r["assessment_id"] != "a-1" {
+		t.Errorf("assessment_id: got %v", r["assessment_id"])
+	}
+	if !strings.Contains(m.lastURL, "/compliance/article9/assess") {
+		t.Errorf("URL: %s", m.lastURL)
+	}
+	if !strings.Contains(m.lastBody, `"system_id":"sys-1"`) {
+		t.Errorf("body missing system_id: %s", m.lastBody)
+	}
+	if !strings.Contains(m.lastBody, `"domain":"pharma"`) {
+		t.Errorf("body missing domain: %s", m.lastBody)
+	}
+	if strings.Contains(m.lastBody, "description") {
+		t.Errorf("body should omit unset description: %s", m.lastBody)
+	}
+}
+
+func TestComplianceReportAndGapAnalysisUseAssessmentID(t *testing.T) {
+	m := &mock{}
+	m.push(200, `{"status":"ok"}`)
+	c := newClient(m)
+	if _, err := c.ComplianceReport("assess-1"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.lastURL, "/compliance/article9/report/assess-1") {
+		t.Errorf("report URL: %s", m.lastURL)
+	}
+	m.push(200, `{"status":"ok"}`)
+	if _, err := c.ComplianceGapAnalysis("assess-1"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.lastURL, "/compliance/article9/gap-analysis/assess-1") {
+		t.Errorf("gap-analysis URL: %s", m.lastURL)
+	}
+}
+
+func TestComplianceDataProvenanceCheckRequiresDomain(t *testing.T) {
+	m := &mock{}
+	m.push(200, `{"status":"ok"}`)
+	c := newClient(m)
+	design := "a real, sufficiently long design rationale"
+	quality := true
+	_, err := c.ComplianceDataProvenanceCheck("ds-1", "pharma", aqoe.DataProvenanceCheckFields{
+		DesignChoices:      &design,
+		QualityAttestation: &quality,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.lastBody, `"dataset_id":"ds-1"`) {
+		t.Errorf("body missing dataset_id: %s", m.lastBody)
+	}
+	if !strings.Contains(m.lastBody, `"domain":"pharma"`) {
+		t.Errorf("body missing domain: %s", m.lastBody)
+	}
+	if !strings.Contains(m.lastBody, `"quality_attestation":true`) {
+		t.Errorf("body missing quality_attestation: %s", m.lastBody)
+	}
+	if strings.Contains(m.lastBody, "collection_origin_and_purpose") {
+		t.Errorf("body should omit unset field: %s", m.lastBody)
+	}
+}
+
+func TestComplianceHumanOversightCheckDefaultsBiometricFalse(t *testing.T) {
+	m := &mock{}
+	m.push(200, `{"status":"ok"}`)
+	c := newClient(m)
+	monitoring := "real-time drift monitor"
+	_, err := c.ComplianceHumanOversightCheck("sys-1", "pharma", false, aqoe.HumanOversightCheckFields{
+		MonitoringAndAnomalyDetection: &monitoring,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.lastBody, `"involves_biometric_identification":false`) {
+		t.Errorf("body missing biometric flag: %s", m.lastBody)
+	}
+	if !strings.Contains(m.lastBody, `"monitoring_and_anomaly_detection":"real-time drift monitor"`) {
+		t.Errorf("body missing monitoring field: %s", m.lastBody)
+	}
+}
+
+func TestComplianceEngineConsensusCheckSendsNQubits(t *testing.T) {
+	m := &mock{}
+	m.push(200, `{"consensus":true}`)
+	c := newClient(m)
+	if _, err := c.ComplianceEngineConsensusCheck(53); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.lastURL, "/compliance/engine-consensus/check") {
+		t.Errorf("URL: %s", m.lastURL)
+	}
+	if !strings.Contains(m.lastBody, `"n_qubits":53`) {
+		t.Errorf("body missing n_qubits: %s", m.lastBody)
+	}
+}

@@ -130,9 +130,9 @@ type BenchmarkResult struct {
 
 // CertifyResult is returned by Certify.
 type CertifyResult struct {
-	Status          string `json:"status"`
-	PipelineTimeMs  float64 `json:"pipeline_time_ms"`
-	Engine          string `json:"engine"`
+	Status         string  `json:"status"`
+	PipelineTimeMs float64 `json:"pipeline_time_ms"`
+	Engine         string  `json:"engine"`
 }
 
 // DevKeyResult is returned by DeveloperCreateKey.
@@ -372,6 +372,255 @@ func (c *Client) DeveloperWebhookEvents(limit int) error {
 		return &AqoeError{status}
 	}
 	return nil
+}
+
+// ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ───────────
+//
+// Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+// audit/findings/K.md K-87). Responses are returned as raw
+// map[string]interface{} rather than typed structs: these endpoints
+// return deeply nested, varied objects, and the K-61 "hits" bug class
+// (a scalar-typed field silently failing to unmarshal a real array
+// response) is exactly the failure mode a raw-map return avoids.
+// Request bodies are built via encoding/json.Marshal (not manual string
+// formatting) since free-text fields are far more likely than
+// SMILES/names to contain quotes.
+
+func (c *Client) complianceRequest(method, path string, body map[string]interface{}) (map[string]interface{}, error) {
+	var bodyStr string
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return nil, fmt.Errorf("aqoe: encoding request body: %w", err)
+		}
+		bodyStr = string(b)
+	}
+	status, resp, err := c.do(method, path, bodyStr)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		return nil, &AqoeError{status}
+	}
+	var r map[string]interface{}
+	if err := json.Unmarshal([]byte(resp), &r); err != nil {
+		return nil, fmt.Errorf("aqoe: decoding response: %w", err)
+	}
+	return r, nil
+}
+
+// ComplianceAssess calls POST /api/v1/compliance/article9/assess.
+func (c *Client) ComplianceAssess(systemID, domain string, qubits int, hasLogging, hasHumanOversight bool, energyKwh float64, description string) (map[string]interface{}, error) {
+	body := map[string]interface{}{
+		"system_id": systemID, "domain": domain, "qubits": qubits,
+		"has_logging": hasLogging, "has_human_oversight": hasHumanOversight,
+		"energy_kwh": energyKwh,
+	}
+	if description != "" {
+		body["description"] = description
+	}
+	return c.complianceRequest("POST", "/compliance/article9/assess", body)
+}
+
+// ComplianceReport calls GET /api/v1/compliance/article9/report/{assessmentID}.
+func (c *Client) ComplianceReport(assessmentID string) (map[string]interface{}, error) {
+	return c.complianceRequest("GET", "/compliance/article9/report/"+assessmentID, nil)
+}
+
+// ComplianceGapAnalysis calls GET /api/v1/compliance/article9/gap-analysis/{assessmentID}.
+func (c *Client) ComplianceGapAnalysis(assessmentID string) (map[string]interface{}, error) {
+	return c.complianceRequest("GET", "/compliance/article9/gap-analysis/"+assessmentID, nil)
+}
+
+// ComplianceCertify calls POST /api/v1/compliance/article9/certify.
+func (c *Client) ComplianceCertify(systemID, assessmentID string, includeEvidencePackage, includeAIComponents, includeDeclarationTemplate bool) (map[string]interface{}, error) {
+	body := map[string]interface{}{
+		"system_id": systemID, "assessment_id": assessmentID,
+		"include_evidence_package":     includeEvidencePackage,
+		"include_ai_components":        includeAIComponents,
+		"include_declaration_template": includeDeclarationTemplate,
+	}
+	return c.complianceRequest("POST", "/compliance/article9/certify", body)
+}
+
+// ComplianceFullPackage calls POST /api/v1/compliance/article9/full-package.
+func (c *Client) ComplianceFullPackage(systemID, domain string, qubits int, hasLogging, hasHumanOversight bool, energyKwh float64, description string, includeAIComponents bool) (map[string]interface{}, error) {
+	body := map[string]interface{}{
+		"system_id": systemID, "domain": domain, "qubits": qubits,
+		"has_logging": hasLogging, "has_human_oversight": hasHumanOversight,
+		"energy_kwh": energyKwh, "include_ai_components": includeAIComponents,
+	}
+	if description != "" {
+		body["description"] = description
+	}
+	return c.complianceRequest("POST", "/compliance/article9/full-package", body)
+}
+
+// ComplianceStandards calls GET /api/v1/compliance/standards.
+func (c *Client) ComplianceStandards() (map[string]interface{}, error) {
+	return c.complianceRequest("GET", "/compliance/standards", nil)
+}
+
+// ComplianceDomains calls GET /api/v1/compliance/domains.
+func (c *Client) ComplianceDomains() (map[string]interface{}, error) {
+	return c.complianceRequest("GET", "/compliance/domains", nil)
+}
+
+// CompliancePipelineDriftScan calls POST /api/v1/compliance/pipeline-drift/scan.
+func (c *Client) CompliancePipelineDriftScan(sourceCode, filename string, hitVariableNames []string) (map[string]interface{}, error) {
+	if filename == "" {
+		filename = "client_pipeline"
+	}
+	body := map[string]interface{}{"source_code": sourceCode, "filename": filename}
+	if len(hitVariableNames) > 0 {
+		body["hit_variable_names"] = hitVariableNames
+	}
+	return c.complianceRequest("POST", "/compliance/pipeline-drift/scan", body)
+}
+
+// DataProvenanceCheckFields carries the optional free-text/attestation
+// fields for ComplianceDataProvenanceCheck. Nil-valued fields are omitted
+// from the request body (mirrors Optional[str]/Optional[bool] server-side).
+type DataProvenanceCheckFields struct {
+	DesignChoices                   *string
+	CollectionOriginAndPurpose      *string
+	PreparationOperations           *string
+	DataAssumptions                 *string
+	AvailabilityQuantitySuitability *string
+	BiasExamination                 *string
+	BiasMitigationMeasures          *string
+	DataGapsAndSolutions            *string
+	QualityAttestation              *bool
+	ContextCharacteristics          *bool
+}
+
+// ComplianceDataProvenanceCheck calls POST /api/v1/compliance/data-provenance/check.
+func (c *Client) ComplianceDataProvenanceCheck(datasetID, domain string, fields DataProvenanceCheckFields) (map[string]interface{}, error) {
+	body := map[string]interface{}{"dataset_id": datasetID, "domain": domain}
+	if fields.DesignChoices != nil {
+		body["design_choices"] = *fields.DesignChoices
+	}
+	if fields.CollectionOriginAndPurpose != nil {
+		body["collection_origin_and_purpose"] = *fields.CollectionOriginAndPurpose
+	}
+	if fields.PreparationOperations != nil {
+		body["preparation_operations"] = *fields.PreparationOperations
+	}
+	if fields.DataAssumptions != nil {
+		body["data_assumptions"] = *fields.DataAssumptions
+	}
+	if fields.AvailabilityQuantitySuitability != nil {
+		body["availability_quantity_suitability"] = *fields.AvailabilityQuantitySuitability
+	}
+	if fields.BiasExamination != nil {
+		body["bias_examination"] = *fields.BiasExamination
+	}
+	if fields.BiasMitigationMeasures != nil {
+		body["bias_mitigation_measures"] = *fields.BiasMitigationMeasures
+	}
+	if fields.DataGapsAndSolutions != nil {
+		body["data_gaps_and_solutions"] = *fields.DataGapsAndSolutions
+	}
+	if fields.QualityAttestation != nil {
+		body["quality_attestation"] = *fields.QualityAttestation
+	}
+	if fields.ContextCharacteristics != nil {
+		body["context_characteristics"] = *fields.ContextCharacteristics
+	}
+	return c.complianceRequest("POST", "/compliance/data-provenance/check", body)
+}
+
+// HumanOversightCheckFields carries the optional free-text fields for
+// ComplianceHumanOversightCheck. Nil-valued fields are omitted.
+type HumanOversightCheckFields struct {
+	MonitoringAndAnomalyDetection  *string
+	AutomationBiasAwareness        *string
+	OutputInterpretationCapability *string
+	OverrideMechanism              *string
+	StopMechanism                  *string
+	TwoPersonBiometricVerification *string
+}
+
+// ComplianceHumanOversightCheck calls POST /api/v1/compliance/human-oversight/check.
+func (c *Client) ComplianceHumanOversightCheck(systemID, domain string, involvesBiometricIdentification bool, fields HumanOversightCheckFields) (map[string]interface{}, error) {
+	body := map[string]interface{}{
+		"system_id": systemID, "domain": domain,
+		"involves_biometric_identification": involvesBiometricIdentification,
+	}
+	if fields.MonitoringAndAnomalyDetection != nil {
+		body["monitoring_and_anomaly_detection"] = *fields.MonitoringAndAnomalyDetection
+	}
+	if fields.AutomationBiasAwareness != nil {
+		body["automation_bias_awareness"] = *fields.AutomationBiasAwareness
+	}
+	if fields.OutputInterpretationCapability != nil {
+		body["output_interpretation_capability"] = *fields.OutputInterpretationCapability
+	}
+	if fields.OverrideMechanism != nil {
+		body["override_mechanism"] = *fields.OverrideMechanism
+	}
+	if fields.StopMechanism != nil {
+		body["stop_mechanism"] = *fields.StopMechanism
+	}
+	if fields.TwoPersonBiometricVerification != nil {
+		body["two_person_biometric_verification"] = *fields.TwoPersonBiometricVerification
+	}
+	return c.complianceRequest("POST", "/compliance/human-oversight/check", body)
+}
+
+// ComplianceDataBiasCheck calls POST /api/v1/compliance/data-bias/check.
+func (c *Client) ComplianceDataBiasCheck(datasetID string, smiles []string) (map[string]interface{}, error) {
+	return c.complianceRequest("POST", "/compliance/data-bias/check", map[string]interface{}{
+		"dataset_id": datasetID, "smiles": smiles,
+	})
+}
+
+// ComplianceUncertaintyQuantificationCheck calls POST /api/v1/compliance/uncertainty-quantification/check.
+func (c *Client) ComplianceUncertaintyQuantificationCheck(smiles, model string) (map[string]interface{}, error) {
+	return c.complianceRequest("POST", "/compliance/uncertainty-quantification/check", map[string]interface{}{
+		"smiles": smiles, "model": model,
+	})
+}
+
+// ComplianceAuditTrailCheck calls POST /api/v1/compliance/audit-trail/check.
+func (c *Client) ComplianceAuditTrailCheck(sampleRecords []map[string]interface{}) (map[string]interface{}, error) {
+	return c.complianceRequest("POST", "/compliance/audit-trail/check", map[string]interface{}{
+		"sample_records": sampleRecords,
+	})
+}
+
+// ComplianceGenomicSanitizerCheck calls POST /api/v1/compliance/genomic-sanitizer/check.
+func (c *Client) ComplianceGenomicSanitizerCheck(text string) (map[string]interface{}, error) {
+	return c.complianceRequest("POST", "/compliance/genomic-sanitizer/check", map[string]interface{}{
+		"text": text,
+	})
+}
+
+// ComplianceRepresentationRobustnessCheck calls POST /api/v1/compliance/representation-robustness/check.
+func (c *Client) ComplianceRepresentationRobustnessCheck(smiles, model string, nVariants int) (map[string]interface{}, error) {
+	if nVariants == 0 {
+		nVariants = 10
+	}
+	return c.complianceRequest("POST", "/compliance/representation-robustness/check", map[string]interface{}{
+		"smiles": smiles, "model": model, "n_variants": nVariants,
+	})
+}
+
+// ComplianceFeatureAttributionCheck calls POST /api/v1/compliance/feature-attribution/check.
+func (c *Client) ComplianceFeatureAttributionCheck(smiles, model string, topK int) (map[string]interface{}, error) {
+	if topK == 0 {
+		topK = 10
+	}
+	return c.complianceRequest("POST", "/compliance/feature-attribution/check", map[string]interface{}{
+		"smiles": smiles, "model": model, "top_k": topK,
+	})
+}
+
+// ComplianceEngineConsensusCheck calls POST /api/v1/compliance/engine-consensus/check.
+func (c *Client) ComplianceEngineConsensusCheck(nQubits int) (map[string]interface{}, error) {
+	return c.complianceRequest("POST", "/compliance/engine-consensus/check", map[string]interface{}{
+		"n_qubits": nQubits,
+	})
 }
 
 // ── Citation ──────────────────────────────────────────────────────────────────
