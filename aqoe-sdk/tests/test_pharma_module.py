@@ -28,6 +28,31 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from aqoe.modules import PharmaModule
 
 
+# ── AqoeClient wiring ────────────────────────────────────────────────────────
+
+def test_client_pharma_is_wired_up(monkeypatch):
+    """2026-08-22: client.pharma used to raise AttributeError -- PharmaModule
+    was never instantiated in AqoeClient.__init__ despite every method in
+    this file being fully built and (as of this fix) correct. Wired in after
+    partner confirmation. Regression guard: if this ever silently breaks
+    again, every test below still passes (they construct PharmaModule
+    directly) but no real caller could ever reach it -- this is the only
+    test that would catch that."""
+    monkeypatch.setenv("AQOE_API_KEY", "aqoe_test_key")
+    from aqoe.client import AqoeClient
+    client = AqoeClient(base_url="http://localhost:8000")
+    assert client.pharma is not None
+    assert hasattr(client.pharma, "screen_compounds")
+    assert hasattr(client.pharma, "fold_protein")
+    assert hasattr(client.pharma, "vqe")
+    assert hasattr(client.pharma, "admet")
+    assert hasattr(client.pharma, "physchem")
+    assert hasattr(client.pharma, "export")
+    # Same transport instance as the simple client.screen()/.admet() methods
+    # -- not a second, independently-configured connection.
+    assert client.pharma._t is client._http
+
+
 class FakeTransport:
     """Records the last (path, body) posted and returns a queued response."""
 

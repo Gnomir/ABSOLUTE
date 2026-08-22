@@ -75,6 +75,45 @@ print(f"Ground state energy: {result.ground_state_energy_hartree:.6f} Hartree")
 print(f"HOMO-LUMO gap:       {result.homo_lumo_gap_ev:.3f} eV")
 ```
 
+`aqoe.vqe()` above uses a fast heuristic engine. For the real ab-initio
+Hartree-Fock + UCCSD-VQE pipeline (no HOMO/LUMO breakdown, but a genuine
+convergence error bound), use the typed `client.pharma` API below.
+
+## `client.pharma` — typed results for protein folding, physicochemistry, and export
+
+For power users who want typed dataclass results (not the generic
+`AqoeResult`) and access to endpoints the simple functions above don't
+cover:
+
+```python
+client = aqoe.Client(api_key="aqoe_live_...")
+
+# Real ab-initio VQE (Hartree-Fock + UCCSD), not the heuristic aqoe.vqe()
+result = client.pharma.vqe("H2", basis_set="sto-3g")
+print(f"E_0={result.ground_state_energy_hartree:.6f} Ha, "
+      f"error={result.energy_error_hartree:.6f} Ha, converged={result.converged}")
+
+# Protein folding
+fold = client.pharma.fold_protein(sequence="MKTAYIAKQR...")
+print(f"E_min={fold.minimum_energy_kcal_mol:.2f} kcal/mol, Tm={fold.thermal_stability_tm_k:.1f}K")
+print(fold.secondary_structure)  # {'alpha_helix': .53, 'beta_sheet': .22, 'random_coil': .25}
+
+# Physicochemistry (pKa, LogS, BCS class)
+physchem = client.pharma.physchem(compounds=[
+    {"id": "Aspirin", "molecular_weight": 180.2, "logp": 1.19,
+     "hbd": 1, "hba": 4, "rotatable_bonds": 2}
+])
+
+# Screening with full compound descriptors + CSV export
+screen = client.pharma.screen_compounds(
+    compounds=[{"id": "Ibuprofen", "molecular_weight": 206.3, "logp": 3.97,
+                "hbd": 1, "hba": 2, "rotatable_bonds": 4}],
+    target_protein="COX-2",
+)
+export = client.pharma.export(hits=screen.hits, format="csv", filename="cox2_hits")
+export.save_to_file("cox2_hits.csv")
+```
+
 ## Optimization
 
 ```python

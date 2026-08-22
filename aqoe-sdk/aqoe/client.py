@@ -14,6 +14,7 @@ from aqoe._http import HttpTransport
 from aqoe.result import AqoeResult
 from aqoe.exceptions import AqoeError, InvalidInputError
 from aqoe.developer import DeveloperKeysModule
+from aqoe.modules import PharmaModule
 
 _DEFAULT_BASE_URL = "https://api.realityforge.io"
 
@@ -54,6 +55,16 @@ class AqoeClient:
             timeout=timeout,
         )
         self.developer = DeveloperKeysModule(self._http)
+        # 2026-08-22: wired in after K-66 fixed 6 real response-parsing
+        # bugs in PharmaModule/models.py -- this typed API (fold_protein,
+        # physchem, export, the real ab-initio VQE pipeline) previously
+        # existed in the package but was never reachable from the public
+        # client at all (client.pharma raised AttributeError). The
+        # simpler client.screen()/.admet()/.vqe() methods above remain
+        # unchanged and still work exactly as before; this adds a richer,
+        # separate surface for callers who need typed dataclass results
+        # or the endpoints those simple methods don't cover.
+        self.pharma = PharmaModule(self._http)
 
     # ------------------------------------------------------------------
     # Pharma
