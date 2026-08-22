@@ -4,6 +4,7 @@ use crate::errors::AqoeError;
 use crate::http::{HttpClient, HttpTransport, UreqClient};
 use crate::result::AqoeResult;
 use crate::developer::DeveloperKeysModule;
+use crate::compliance::ComplianceModule;
 
 pub struct AqoeClientOptions {
     pub api_key: Option<String>,
@@ -21,6 +22,7 @@ impl Default for AqoeClientOptions {
 pub struct AqoeClient {
     http: Arc<HttpTransport>,
     pub developer: DeveloperKeysModule,
+    pub compliance: ComplianceModule,
 }
 
 impl AqoeClient {
@@ -41,7 +43,8 @@ impl AqoeClient {
         ));
 
         let developer = DeveloperKeysModule::new(Arc::clone(&http));
-        Self { http, developer }
+        let compliance = ComplianceModule::new(Arc::clone(&http));
+        Self { http, developer, compliance }
     }
 
     pub fn with_key(api_key: impl Into<String>) -> Self {
