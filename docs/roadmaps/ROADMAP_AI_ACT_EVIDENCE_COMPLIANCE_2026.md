@@ -186,7 +186,7 @@ K.md` K-69.
 
 | # | Пункт | Мета | Реалізація | Статус |
 |---|---|---|---|---|
-| 6.1 | "Повний пакет" ендпоінт (Model FactSheet Builder + Annex IV Packager) | Один виклик `assess → gap-analysis → evidence package → declaration template` замість трьох окремих | Новий `POST /compliance/article9/full-package` в `api/routes/compliance.py`, композиція вже реальних `assess_article9()`/`analyze_annex_iv_gap()`/`build_evidence_package()`/`generate_declaration_of_conformity_template()` (`api/utils/eu_ai_act.py`) — 0 нової методології | ⬜ |
+| 6.1 | "Повний пакет" ендпоінт (Model FactSheet Builder + Annex IV Packager) | Один виклик `assess → gap-analysis → evidence package → declaration template` замість трьох окремих | Новий `POST /compliance/article9/full-package` в `api/routes/compliance.py`, композиція вже реальних `assess_article9()`/`analyze_annex_iv_gap()`/`build_evidence_package()`/`generate_declaration_of_conformity_template()` (`api/utils/eu_ai_act.py`) — 0 нової методології | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-70) |
 | 6.2 | Data Provenance Check | Структурований чек-лист походження/ліцензійної чистоти клієнтського датасету | Новий модуль (аналог `_get_article9_requirements()`'s checklist-патерну), `POST /compliance/data-provenance/check` — текстові метадані, без ML, без вигаданої автоматичної перевірки ліцензійної сумісності | ⬜ |
 | 6.3 | Human-in-the-Loop Readiness (Article 14), поглиблення | Замінити `has_human_oversight: bool` (уже є, `eu_ai_act.py` рядки 233/345/408) на реальний чек-лист "Sign-off Gates" | Розширити `AssessRequest`/`_get_article9_requirements` структурованим полем замість булевого | ⬜ |
 
@@ -217,7 +217,10 @@ K.md` K-69.
 
 Етапи 1, 2 і 3 — готово (комміти `5e948a0`, `c10b1f7`, `c5772fb`). Етапи
 4–5 — бізнес/юридичний рівень, явно заблоковані без окремого дозволу
-партнера (див. секції вище). **Технічний рівень продовжується Етапом 6
-(таблиці вище)** — перший крок: **6.1, "повний пакет" ендпоінт**
-(найменший ризик, 0 нової методології, чиста композиція вже реального
-коду). Далі — послідовно 6.2 → 6.9 в порядку таблиць (Tier 1 → 2 → 3).
+партнера (див. секції вище). Етап 6.1 — готово (22.08.2026, коміт
+`4894876`, `audit/findings/K.md` K-70): `POST /compliance/article9/
+full-package`, живо перевірено обидві гілки (комплаєнтна/
+некомплаєнтна) на реальному сервері. **Наступний крок: 6.2, Data
+Provenance Check** (Tier 1, низький ризик — структурний чек-лист, не
+наукове твердження). Далі — послідовно 6.3 → 6.9 в порядку таблиць
+(Tier 1 → 2 → 3).
