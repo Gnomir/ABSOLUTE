@@ -2946,6 +2946,55 @@ Tesla T4, `full_execution_log.txt`) уже існував, просто ніко
 Untitled4-запуск, поглиблення Tox21 aqua_rms та формальний запис
 решти в audit/findings залишені як наступні кроки, ще не зроблені.
 
+---
+
+### K-77 — Етап 6.7: `POST /compliance/genomic-sanitizer/check` (GDPR Article 9 known-pattern pre-check) ✅ ЗРОБЛЕНО, живо перевірено — Tier 2 повністю закрито
+
+Останній пункт Tier 2. Реальний текст GDPR Article 9 підтверджено
+через `gdpr-info.eu` перед кодом (той самий принцип, що 21 CFR §11.10(e)
+для 6.6): параграф 1 забороняє обробку genetic data / biometric data /
+data concerning health без валідної підстави з параграфу 2 (explicit
+consent, scientific research тощо).
+
+**`core/genomic_data_sanitizer_check.py::check_genomic_data_sanitizer()`**
+— той самий static-scan патерн, що K-69/K-75: клієнт надсилає SAMPLE
+власного геномного/клінічного тексту (FASTA header, CSV-рядок — НІКОЛИ
+реальні дані пацієнта), сервіс регекс-скануванням шукає 6 відомих форм
+залишкових ідентифікаторів: email, US SSN format, ISO/US-style дати,
+labeled MRN, labeled full name — кожен з явним обґрунтуванням у
+докстрінгу й у відповіді API.
+
+**Урок K-75 застосовано напряму, ще до живого тестування:** MRN і повне
+ім'я матчаться ТІЛЬКИ з явною міткою (`MRN:`, `patient=`), не голий
+алфанумеричний код чи Capitalized Word пара — інакше постійні хибні
+спрацювання на реальних accession numbers (`>A1234567`) чи видових
+назвах (`Homo Sapiens`). Обидва випадки покриті окремими regression-
+тестами й підтверджені: жоден не спрацював хибно.
+
+**Найважливіший disclaimer усієї дорожньої карти** (за власною вказівкою
+плану), повторений і в докстрінгу модуля, і в `legal_note` відповіді:
+KNOWN-PATTERN-ONLY, НЕ гарантія деідентифікації — чистий результат
+означає лише "жоден із цих конкретних патернів не знайдено", а не "текст
+безпечний для публікації" (рідкісні прізвища, унікальні комбінації
+полів, не-західні формати імен/дат — усе це проскочить повз ці 6
+патернів).
+
+**Тести:** 16 нових (12 на рівні модуля, включно з негативними тестами
+на bare-MRN і bare-Capitalized-pair; 4 на рівні ендпоінта). 116/116
+(`test_compliance.py` + `test_genomic_data_sanitizer_check.py`).
+
+**Rebuild + redeploy + живо перевірено на реальному сервері:** email +
+labeled MRN коректно знайдені з прикладами й обґрунтуванням у
+відповіді; чистий FASTA-заголовок (`>NC_000001.11 Homo sapiens
+chromosome 1, GRCh38`) — 0 знахідок (не false-positive на "Homo
+sapiens" чи accession number); порожній текст коректно відхилений 422.
+Комміт `a37e058`.
+
+**Roadmap-файл оновлено:** 6.7 позначено ✅ ГОТОВО. **Tier 2 Етапу 6
+повністю закрито.** Наступний крок — Tier 3 (6.8 Adversarial
+Robustness, 6.9 XAI Feature Attribution), обидва явно позначені
+"дослідницький spike перед кодом", не одразу implementation.
+
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
       точний сценарій `_execute_tool('pharma_lookup', {'molecule':
       'Gefitinib', 'run_admet': True})` всередині контейнера — **PubChem

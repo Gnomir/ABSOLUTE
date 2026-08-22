@@ -197,7 +197,7 @@ K.md` K-69.
 | 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-73) |
 | 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-74) |
 | 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-75) |
-| 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ⬜ |
+| 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-77) |
 
 ### Tier 3 — найвищий ризик, спершу дослідницький spike без коду
 
@@ -239,10 +239,20 @@ K-75): `POST /compliance/audit-trail/check` — реальний текст 21 C
 static-scan патерн, що K-69, звужений до 4 структурно-верифіковних
 маркерів (attributable/timestamp/action/append-only signal) з
 чесним обсягом (не перевіряє решту ALCOA+ принципів чи інші
-підпункти §11.10). Живо перевірено на реальному сервері (4 сценарії).
-**Наступний крок: 6.7, GDPR Article 9 — Genomic/Clinical Data
-Sanitizer** (той самий static-scan патерн, що 6.6/K-69; кожен regex —
-з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-
-only, не гарантія деідентифікації" — найважливіший disclaimer у всій
-дорожній карті). Далі — 6.8 → 6.9 (Tier 3, дослідницький spike перед
-кодом).
+підпункти §11.10). Живо перевірено на реальному сервері (4 сценарії). Етап 6.7 — готово
+(22.08.2026, коміт `a37e058`, K-77): `POST /compliance/genomic-
+sanitizer/check` — реальний текст GDPR Article 9 підтверджено через
+`gdpr-info.eu` перед кодом; той самий static-scan патерн, що 6.6/K-69,
+6 обґрунтованих regex-патернів (email/SSN/дати/labeled MRN/labeled
+name), урок K-75 про false positives застосовано напряму (MRN і ім'я
+матчаться лише з явною міткою). Найважливіший disclaimer дорожньої
+карти — "known-pattern-only, не гарантія деідентифікації" —
+повторений і в модулі, і у відповіді API. Живо перевірено на
+реальному сервері (email+MRN знайдені, чистий FASTA — 0 знахідок,
+порожній текст відхилений). **Tier 2 Етапу 6 повністю закрито.**
+**Наступний крок: 6.8, Adversarial Robustness Test** — Tier 3, за
+власною вказівкою потребує спершу дослідницького spike (яка реальна,
+хімічно валідна методологія збурень SMILES; яка визнана метрика
+стійкості), БЕЗ коду до того. Далі — 6.9 (XAI Feature Attribution,
+той самий принцип: спершу перевірити `pip show shap` і чи фічі
+моделі взагалі мапляться на атоми).
