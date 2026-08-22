@@ -5,6 +5,15 @@
 // Injectable HttpFunc closure for testing and custom HTTP backends.
 
 import Foundation
+#if canImport(FoundationNetworking)
+// 2026-08-22 fix (found live-verifying the hits fix below via a real
+// `swift test` in a Linux container -- swift-corelibs-foundation splits
+// URLSession/URLRequest/HTTPURLResponse into a separate module on Linux;
+// `import Foundation` alone, sufficient on Apple platforms, left this
+// package unable to compile there at all: "cannot find 'URLRequest' in
+// scope". Standard, minimal fix for cross-platform Foundation networking.
+import FoundationNetworking
+#endif
 
 public final class AqoeClient {
     public static let version   = "1.0.0"
@@ -29,7 +38,16 @@ public final class AqoeClient {
         public let computationMs: Double
     }
 
-    public struct ScreenResult    { public let hits: Int }
+    /// 2026-08-22 fix: hits used to be a bare Int via getInt(r, "hits") --
+    /// the real API's "hits" field is a JSON array of compound objects,
+    /// not a count, so the digit-only regex never matched and every real
+    /// call silently returned hits=0. This SDK deliberately has no JSON
+    /// library dependency for response parsing, so rather than hand-roll a
+    /// fragile per-field object parser, hitCount is computed correctly
+    /// (top-level object count, not confused by nested fields like
+    /// pains_alert) and the raw JSON array text is exposed for callers who
+    /// want individual fields.
+    public struct ScreenResult { public let hitCount: Int; public let hitsJson: String }
     public struct CreditsResult   { public let balance: Double }
     public struct BenchmarkResult { public let throughputOpsSec: Double }
     public struct DevKeyResult    { public let keyId: String; public let key: String }
@@ -91,8 +109,20 @@ public final class AqoeClient {
         httpFn(method, baseUrl + AqoeClient.endpoint + path, authHeaders(), body)
     }
 
+    // 2026-08-22 fix: found live-verifying the hits fix above via a real
+    // `swift test` run -- all three of these used "\\(" (a literal escaped
+    // backslash followed by a literal "(") instead of Swift's actual
+    // string-interpolation syntax "\(", so NSRegularExpression.
+    // escapedPattern(for: key) was never evaluated at all; the compiled
+    // pattern was the literal, unmatchable text "\(NSRegularExpression...".
+    // Every real call to compute()/credits()/developerCreateKey()/
+    // benchmark()/certify() silently returned 0.0/"" for every field --
+    // confirmed via 7 real test failures once getStr/getNum's callers were
+    // actually exercised (getInt's own former call site, "hits", was
+    // replaced above by different logic that doesn't use this pattern at
+    // all, which is why this had gone unnoticed).
     private func getNum(_ json: String, _ key: String) -> Double {
-        let pattern = "\"\\(NSRegularExpression.escapedPattern(for: key))\":([0-9.eE+\\-]+)"
+        let pattern = "\"\(NSRegularExpression.escapedPattern(for: key))\":([0-9.eE+\\-]+)"
         guard let re = try? NSRegularExpression(pattern: pattern),
               let m  = re.firstMatch(in: json, range: NSRange(json.startIndex..., in: json)),
               let gr = Range(m.range(at: 1), in: json) else { return 0.0 }
@@ -100,7 +130,7 @@ public final class AqoeClient {
     }
 
     private func getStr(_ json: String, _ key: String) -> String {
-        let pattern = "\"\\(NSRegularExpression.escapedPattern(for: key))\":\"([^\"]+)\""
+        let pattern = "\"\(NSRegularExpression.escapedPattern(for: key))\":\"([^\"]+)\""
         guard let re = try? NSRegularExpression(pattern: pattern),
               let m  = re.firstMatch(in: json, range: NSRange(json.startIndex..., in: json)),
               let gr = Range(m.range(at: 1), in: json) else { return "" }
@@ -108,11 +138,54 @@ public final class AqoeClient {
     }
 
     private func getInt(_ json: String, _ key: String) -> Int {
-        let pattern = "\"\\(NSRegularExpression.escapedPattern(for: key))\":([0-9]+)"
+        let pattern = "\"\(NSRegularExpression.escapedPattern(for: key))\":([0-9]+)"
         guard let re = try? NSRegularExpression(pattern: pattern),
               let m  = re.firstMatch(in: json, range: NSRange(json.startIndex..., in: json)),
               let gr = Range(m.range(at: 1), in: json) else { return 0 }
         return Int(json[gr]) ?? 0
+    }
+
+    /// Extracts the raw JSON array text for a "key":[...] field, correctly
+    /// bracket-matched (handles nested objects/arrays inside each element,
+    /// e.g. a hit's own pains_alert sub-object) -- unlike a naive regex,
+    /// which cannot safely bound a nested structure.
+    private func getArrayRaw(_ json: String, _ key: String) -> String {
+        let needle = "\"\(key)\":["
+        guard let needleRange = json.range(of: needle) else { return "[]" }
+        let arrStart = json.index(before: needleRange.upperBound)
+        var depth = 0
+        var i = arrStart
+        while i < json.endIndex {
+            let c = json[i]
+            if c == "[" || c == "{" {
+                depth += 1
+            } else if c == "]" || c == "}" {
+                depth -= 1
+                if depth == 0 {
+                    return String(json[arrStart...i])
+                }
+            }
+            i = json.index(after: i)
+        }
+        return "[]"
+    }
+
+    /// Counts top-level objects directly inside a JSON array (depth 1),
+    /// ignoring nested objects deeper than that.
+    private func countTopLevelObjects(_ arrayText: String) -> Int {
+        var depth = 0
+        var count = 0
+        for c in arrayText {
+            if c == "{" {
+                if depth == 1 { count += 1 }
+                depth += 1
+            } else if c == "[" {
+                depth += 1
+            } else if c == "]" || c == "}" {
+                depth -= 1
+            }
+        }
+        return count
     }
 
     // ── Core API ──────────────────────────────────────────────────────────────
@@ -138,7 +211,8 @@ public final class AqoeClient {
                    "\"top_hits\":\(topHits)}"
         let (status, r) = doRequest("POST", "/pharma/screen-smiles", body)
         guard status == 200 else { throw AqoeError(status) }
-        return ScreenResult(hits: getInt(r, "hits"))
+        let hitsJson = getArrayRaw(r, "hits")
+        return ScreenResult(hitCount: countTopLevelObjects(hitsJson), hitsJson: hitsJson)
     }
 
     /// POST /api/v1/pharma/admet-smiles

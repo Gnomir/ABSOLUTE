@@ -72,9 +72,20 @@ final class AqoeClientTests: XCTestCase {
     }
 
     func testScreenResult() throws {
-        push(200, "{\"hits\":5}")
+        // 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+        // ("{\"hits\":5}"), matching the SDK's old, wrong `hits: Int`
+        // field -- the real /pharma/screen-smiles response's "hits" is an
+        // array of compound objects, including nested sub-objects
+        // (pains_alert), which the old mock never exercised at all.
+        push(200, "{\"hits\":[" +
+            "{\"id\":\"c0\",\"smiles\":\"CC\",\"candidate_score\":0.58," +
+            "\"pains_alert\":{\"type\":\"NONE\",\"count\":0}}," +
+            "{\"id\":\"c1\",\"smiles\":\"CCO\",\"candidate_score\":0.31," +
+            "\"pains_alert\":{\"type\":\"NONE\",\"count\":0}}" +
+            "]}")
         let r = try client().screen(compounds: ["CC", "CCO"], targetProtein: "EGFR")
-        XCTAssertEqual(r.hits,    5)
+        XCTAssertEqual(r.hitCount, 2)
+        XCTAssertTrue(r.hitsJson.contains("\"candidate_score\":0.58"))
         XCTAssertEqual(lastMethod, "POST")
     }
 
