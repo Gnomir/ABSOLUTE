@@ -18,10 +18,15 @@ os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
 from core.integration_contract_sentinel import (
     _extract_hit_field_lookups,
+    _extract_labview_path_calls,
+    _extract_mathematica_path_calls,
+    _load_live_openapi_paths,
     _probe_client_wrapper,
     _probe_openapi_spec_matches_live_routes,
+    _probe_path_literals,
     _screen_hit_field_names,
     run_sentinel,
+    _PATH_LITERAL_CONSUMERS,
     _SCREEN_HIT_CONSUMERS,
 )
 
@@ -128,6 +133,83 @@ class TestOpenApiDriftProbe:
         assert result.passed is True, result.detail
 
 
+class TestMathematicaPathExtraction:
+    def test_extracts_prefixed_and_raw_calls(self):
+        src = (
+            'AqoeHealth[] := aqoeJSON[aqoeGetRaw["/health"]]\n'
+            'AqoeBenchmark[] := aqoeJSON[aqoeGet["/benchmark/quick"]]\n'
+            'AqoeCompute[q_] := aqoeJSON[aqoePost["/optimize", body]]\n'
+        )
+        assert _extract_mathematica_path_calls(src) == [
+            ("/health", True),
+            ("/benchmark/quick", False),
+            ("/optimize", False),
+        ]
+
+    def test_ignores_unrelated_string_literals(self):
+        """A doc-string or usage message mentioning a path-shaped string
+        that is NOT an argument to aqoeGet/aqoeGetRaw/aqoePost must not be
+        extracted -- otherwise this probe would flag comments/usage text,
+        not real call sites."""
+        src = 'AqoeHealth::usage = "AqoeHealth[] -- GET /health. Returns status."'
+        assert _extract_mathematica_path_calls(src) == []
+
+
+class TestLabviewPathExtraction:
+    def test_extracts_raw_and_prefixed_calls(self):
+        src = (
+            'resp = _request(base_url, api_key, "GET", "/health", raw_path=True)\n'
+            'resp = _request(base_url, api_key, "GET", "/benchmark/quick")\n'
+            'resp = _request(base_url, api_key, "POST", "/optimize", body)\n'
+        )
+        assert _extract_labview_path_calls(src) == [
+            ("/health", True),
+            ("/benchmark/quick", False),
+            ("/optimize", False),
+        ]
+
+
+class TestProbePathLiterals:
+    def test_catches_artificially_broken_mathematica_path(self, monkeypatch):
+        """Regression test for the real bug class (K-60): a hardcoded call
+        site targeting a path that isn't live must FAIL, even though the
+        path is never documented anywhere in openapi.yaml -- this probe is
+        independent of probe #1's documented-path check."""
+        import core.integration_contract_sentinel as sentinel
+
+        broken_relpath = "tests/unit/_tmp_broken_mathematica_fixture.m"
+        broken_full = sentinel._REPO_ROOT / broken_relpath
+        broken_full.write_text(
+            'AqoeHealth[] := aqoeJSON[aqoeGet["/health"]]\n',  # should be aqoeGetRaw
+            encoding="utf-8",
+        )
+        try:
+            live = _load_live_openapi_paths()
+            result = _probe_path_literals(
+                broken_relpath, _extract_mathematica_path_calls, live)
+        finally:
+            broken_full.unlink(missing_ok=True)
+
+        assert result.passed is False
+        assert "/api/v1/health" in result.detail
+
+    def test_missing_file_fails_not_crashes(self):
+        live = _load_live_openapi_paths()
+        result = _probe_path_literals(
+            "aqoe-does-not-exist/nope.m", _extract_mathematica_path_calls, live)
+        assert result.passed is False
+        assert "not found" in result.detail
+
+    @pytest.mark.parametrize("relpath,extractor", list(_PATH_LITERAL_CONSUMERS.items()))
+    def test_known_consumers_pass_cleanly(self, relpath, extractor):
+        """AQOE.m (K-60) and aqoe_labview_bridge.py (K-63) were both fixed
+        this session -- must pass, proving this probe would have caught
+        both bugs before they shipped."""
+        live = _load_live_openapi_paths()
+        result = _probe_path_literals(relpath, extractor, live)
+        assert result.passed is True, result.detail
+
+
 class TestRunSentinel:
     def test_all_probes_pass_on_current_codebase(self):
         report = run_sentinel()
@@ -135,4 +217,4 @@ class TestRunSentinel:
         assert not failures, [(p.name, p.detail) for p in failures]
         assert report.all_passed is True
         assert report.n_tested == report.n_passed
-        assert report.n_tested >= 4  # 1 openapi probe + 3 known wrappers
+        assert report.n_tested >= 6  # 1 openapi probe + 11 wrappers + 2 path-literal consumers

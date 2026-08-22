@@ -11936,14 +11936,16 @@ HF-енергія `-152.130` практично збігається з уже �
 
 ## 40. Integration Contract Sentinel (автоматичне виявлення дрейфу клієнтських інтеграцій)
 
-**Для кого:** розробники нових `aqoe-*` клієнтських плагінів/wrapper-ів,
-і будь-хто, хто підтримує `aqoe-openapi/openapi.yaml`.
+**Для кого:** розробники нових `aqoe-*` клієнтських плагінів/wrapper-ів
+(будь-якою мовою), і будь-хто, хто підтримує `aqoe-openapi/openapi.yaml`.
 **Що ви отримуєте:** автоматичну перевірку (замість ручного K-серія-
 аудиту, що раніше займав години на плагін) — чи справжні поля
-API-відповіді збігаються з тим, що клієнтський код очікує, і чи
-задокументовані в OpenAPI-спеку шляхи справді існують на живому API.
-Живо знайшов 2 реальні баги (задокументовані нижче) при першому
-запуску.
+API-відповіді збігаються з тим, що клієнтський код очікує, чи
+задокументовані в OpenAPI-спеку шляхи справді існують на живому API,
+і чи hardcoded шляхи прямо в клієнтському коді (включно з не-Python
+джерелами — Wolfram Language) резолвяться на живому API. Живо знайшов
+4 реальні баги (задокументовані нижче) сукупно за час існування цього
+сентинела.
 
 ### Системні вимоги
 
@@ -11957,8 +11959,8 @@ API-відповіді збігаються з тим, що клієнтськи
 
 | Файл | Призначення |
 |---|---|
-| `core/integration_contract_sentinel.py` | Сам сентинел — 2 категорії проб |
-| `tests/unit/test_integration_contract_sentinel.py` | 14 тестів, включно з regression-тестами на реальні класи багів |
+| `core/integration_contract_sentinel.py` | Сам сентинел — 3 категорії проб |
+| `tests/unit/test_integration_contract_sentinel.py` | 29 тестів, включно з regression-тестами на реальні класи багів |
 
 ### Швидкий старт
 
@@ -11997,7 +11999,7 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 `_NOT_A_DRIFT_FIELD`-allowlist як легітимне client-side значення за
 замовчуванням, не реальне API-поле.)
 
-### Як додати новий wrapper під покриття
+### Як додати новий wrapper під покриття (проба #2 — поля хіта)
 
 1. Переконайтесь, що wrapper читає поля хіта через `hit.get(...)` /
    `item.get(...)` (не інакше названу змінну — сентинел навмисно
@@ -12006,6 +12008,45 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
    `core/integration_contract_sentinel.py`.
 3. Запустіть сентинел — новий wrapper одразу під перевіркою.
 
+### Проба #3: hardcoded API path literal drift (22.08.2026, K-64)
+
+Проба #1 бачить лише шляхи, що вже потрапили в `openapi.yaml`. Проба
+#3 — незалежна: вона ловить hardcoded шлях, неправильний прямо у
+клієнтському коді, навіть якщо цей ендпоінт взагалі ніколи не
+документувався. Саме цей клас — реальна причина K-60
+(`aqoe-mathematica/Kernel/AQOE.m`: `AqoeHealth[]` викликав
+`/api/v1/health` замість `/health`, `AqoeCredits[]` викликав шлях,
+що ніколи не існував) і K-63 (`aqoe-labview/aqoe_labview_bridge.py`:
+той самий `/api/v1/health`-баг, інший файл, той самий корінь).
+
+**Wolfram Language не має доступного AST-парсера в цьому середовищі**
+— проба #3 використовує лексичний (regex) аналіз, той самий підхід,
+що вже й проба #2 (не справжній AST, свідомо вузько за назвами
+відомих функцій-білдерів запиту: `aqoeGet`, `aqoeGetRaw`, `aqoePost`
+для Mathematica; `_request(base_url, api_key, METHOD, "path", ...)`
+для LabVIEW Python-мосту).
+
+**Живий приклад виводу (усе чисто після K-60/K-63 фіксів):**
+
+```
+[PASS] path_literals:aqoe-mathematica/Kernel/AQOE.m: 6 path literal(s) all resolve on the live app
+[PASS] path_literals:aqoe-labview/aqoe_labview_bridge.py: 5 path literal(s) all resolve on the live app
+```
+
+### Як додати нове не-Python (чи іншого формату) джерело під покриття (проба #3)
+
+1. Визначте, як саме файл будує HTTP-шлях — назва функції(й), що
+   приймають шлях як аргумент рядка (напр. `aqoeGet["/path"]` для
+   Mathematica).
+2. Напишіть окрему `_extract_<name>_path_calls(source: str) ->
+   List[Tuple[str, bool]]` функцію (`bool` = чи це raw-виклик без
+   `/api/v1`-префікса) — регекс, звужений саме до цих функцій, не
+   "будь-який рядок, що починається з /" (щоб не ловити текст
+   докстрінгів/usage-повідомлень як хибні виклики).
+3. Додайте запис `relpath -> extractor` у `_PATH_LITERAL_CONSUMERS`
+   у `core/integration_contract_sentinel.py`.
+4. Запустіть сентинел — нове джерело одразу під перевіркою.
+
 ### Таблиця інтерпретації
 
 | Результат проби | Зона | Дія |
@@ -12013,6 +12054,7 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 | `all_passed = True` | Зелена | Жодних дій, контракт синхронізований |
 | `openapi_spec_matches_live_routes` FAIL | Жовта/Червона | Задокументований шлях більше не існує на живому API — виправити конкретний ключ у `openapi.yaml` вручну (це напрям "stale path", протилежний напрям "новий endpoint не задокументований" — див. §41 нижче) |
 | `wrapper_fields:*` FAIL | Червона | Wrapper читає поле, якого немає на `ScreenHit` — той самий клас, що K-55/K-56; перевірити чи це реальний баг чи легітимний client-side default (тоді додати в `_NOT_A_DRIFT_FIELD`) |
+| `path_literals:*` FAIL | Червона | Hardcoded виклик у коді цілиться в шлях, якого немає на живому API — той самий клас, що K-60/K-63; перевірити чи бракує `/api/v1`-префікса, чи ендпоінт узагалі не існує |
 
 ### Troubleshooting
 

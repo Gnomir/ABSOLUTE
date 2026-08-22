@@ -29,6 +29,22 @@ follows:
    `item.get("field_name")` must only reference field names that actually
    exist on ScreenHit (api/routes/pharma.py) -- the exact bug class
    K-55 (aqoe-galaxy) and K-56 (aqoe-nextflow) turned out to be.
+
+3. Hardcoded API path literal drift: known request-building call sites
+   in non-Python or unusually-shaped client sources have their target
+   path checked against the live OpenAPI schema, the same way probe #1
+   checks documented paths. This is deliberately a *different* probe
+   from #1: #1 only sees paths that made it into openapi.yaml; this one
+   catches a hardcoded path string wrong at the call site regardless of
+   whether that endpoint is documented at all -- the exact bug class
+   K-60 (aqoe-mathematica/Kernel/AQOE.m: `/api/v1/health` doesn't exist,
+   `/developer/credits` never existed) and K-63
+   (aqoe-labview/aqoe_labview_bridge.py: same `/api/v1/health` bug, a
+   different file, same root cause) turned out to be. Wolfram Language
+   has no AST parser available in this environment, so this is lexical
+   (regex) scanning of a small, curated set of known request-building
+   function-call shapes per source -- narrow by design, same trade-off
+   probe #2 already makes.
 """
 from __future__ import annotations
 
@@ -192,6 +208,83 @@ def _probe_client_wrapper(relpath: str, canonical_fields: Set[str]) -> ContractP
         detail=f"{len(looked_up)} field lookup(s) all match ScreenHit")
 
 
+# ── 3. Hardcoded API path literal drift ─────────────────────────────────
+#
+# Each entry: (relpath, extractor_fn). extractor_fn(source) -> List[(path,
+# is_raw)] where is_raw=True means "no /api/v1 prefix" (the endpoint is
+# mounted directly on the app, e.g. /health) and is_raw=False means the
+# normal, prefixed case. Keeping the extractor per-file (not one universal
+# regex) mirrors probe #2's own philosophy: each client shapes its request
+# calls differently, and a narrow, source-specific pattern avoids false
+# positives on unrelated string literals far more than a generic "any
+# quoted string starting with /" scan would.
+
+# Wolfram Language has exactly 3 request-building functions in AQOE.m
+# (aqoeGet, aqoeGetRaw, aqoePost) -- aqoeGetRaw is the deliberate /health
+# escape hatch (see its own comment in AQOE.m), the other two go through
+# aqoeUrl[] which prepends $AqoeEndpoint = "/api/v1".
+_MMA_PATH_CALL_PATTERN = re.compile(
+    r'\b(aqoeGet|aqoeGetRaw|aqoePost)\s*\[\s*"([^"]+)"'
+)
+
+
+def _extract_mathematica_path_calls(source: str) -> List[tuple]:
+    return [
+        (path, fn == "aqoeGetRaw")
+        for fn, path in _MMA_PATH_CALL_PATTERN.findall(source)
+    ]
+
+
+# aqoe_labview_bridge.py's _request(base_url, api_key, METHOD, "path", ...)
+# -- raw_path=True is the same /health escape hatch as aqoeGetRaw above
+# (see _request()'s own docstring in that file).
+_LABVIEW_REQUEST_CALL_PATTERN = re.compile(
+    r'_request\(\s*base_url\s*,\s*api_key\s*,\s*["\'][A-Z]+["\']\s*,'
+    r'\s*["\']([^"\']+)["\']([^)]*)\)'
+)
+
+
+def _extract_labview_path_calls(source: str) -> List[tuple]:
+    out = []
+    for path, rest in _LABVIEW_REQUEST_CALL_PATTERN.findall(source):
+        out.append((path, bool(re.search(r"raw_path\s*=\s*True", rest))))
+    return out
+
+
+# relpath -> extractor. Add an entry whenever a new non-Python (or
+# unusually-shaped) client is built with its own hardcoded request-path
+# call sites -- same coverage-is-a-list principle as _SCREEN_HIT_CONSUMERS.
+_PATH_LITERAL_CONSUMERS = {
+    "aqoe-mathematica/Kernel/AQOE.m": _extract_mathematica_path_calls,
+    "aqoe-labview/aqoe_labview_bridge.py": _extract_labview_path_calls,
+}
+
+
+def _probe_path_literals(relpath: str, extractor, live_paths: Set[str]) -> ContractProbeResult:
+    full_path = _REPO_ROOT / relpath
+    if not full_path.is_file():
+        return ContractProbeResult(
+            name=f"path_literals:{relpath}", passed=False,
+            detail=f"expected file not found: {relpath}")
+
+    source = full_path.read_text(encoding="utf-8")
+    calls = extractor(source)
+    bad = []
+    for path, is_raw in calls:
+        resolved = path if is_raw else "/api/v1" + path
+        if resolved not in live_paths:
+            bad.append(f'"{path}"{" (raw)" if is_raw else ""} -> {resolved}')
+    if bad:
+        return ContractProbeResult(
+            name=f"path_literals:{relpath}", passed=False,
+            detail=f"{len(bad)} call site(s) target a path that does not "
+                   f"resolve on the live app: {bad} -- same bug class as "
+                   f"K-60/K-63 (audit/findings/K.md)")
+    return ContractProbeResult(
+        name=f"path_literals:{relpath}", passed=True,
+        detail=f"{len(calls)} path literal(s) all resolve on the live app")
+
+
 # ── Orchestration ────────────────────────────────────────────────────────
 
 def _build_probes() -> List[Callable[[], ContractProbeResult]]:
@@ -207,6 +300,16 @@ def _build_probes() -> List[Callable[[], ContractProbeResult]]:
         return probes
     for relpath in _SCREEN_HIT_CONSUMERS:
         probes.append(lambda p=relpath: _probe_client_wrapper(p, canonical))
+
+    try:
+        live_paths = _load_live_openapi_paths()
+    except Exception as exc:
+        error_detail = f"could not load live schema: {exc}"
+        probes.append(lambda msg=error_detail: ContractProbeResult(
+            name="path_literals:setup", passed=False, detail=msg))
+        return probes
+    for relpath, extractor in _PATH_LITERAL_CONSUMERS.items():
+        probes.append(lambda p=relpath, e=extractor: _probe_path_literals(p, e, live_paths))
     return probes
 
 

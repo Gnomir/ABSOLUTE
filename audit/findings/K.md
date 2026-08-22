@@ -2177,6 +2177,72 @@ all match ScreenHit`. 22/22 сентинел-тестів пройшли (бул
 
 ---
 
+### K-64 — Новий клас проби сентинела: hardcoded API path literal drift для не-Python (Wolfram Mathematica) і Python-джерел ✅ ПОБУДОВАНО, живо перевірено на реальних K-60/K-63 фіксах
+
+Партнер прямо попросив: "автоматизований вартовий повинен навчитися
+перевіряти не лише Python-код" — розширити
+`core/integration_contract_sentinel.py` парсингом (AST або лексичним)
+для Wolfram Mathematica та LabVIEW.
+
+**Фактична неточність у постановці, виправлена перед реалізацією:**
+`aqoe-labview` — не XML. Реальні файли: `aqoe_labview_bridge.py`
+(Python) + `aqoe_http_presets.json` (JSON). XML-файлів у цій
+інтеграції немає. Справжній "не-Python" кейс тут один — Wolfram
+Mathematica (`AQOE.m`).
+
+**Чому потрібна НОВА категорія проби, а не розширення проби #2:**
+проба #2 (поля хіта) і проба #1 (задокументовані шляхи) не покривають
+клас багів K-60/K-63 — hardcoded неправильний шлях у виклику функції,
+що будує HTTP-запит, незалежно від того, чи цей ендпоінт узагалі
+задокументований у `openapi.yaml`. Це третій, незалежний напрям
+дрейфу.
+
+**Реалізація — лексичний (regex) аналіз, не справжній AST:** Wolfram
+Language не має доступного AST-парсера в цьому середовищі (жодного
+WL-ядра на машині — див. `docs/ENVIRONMENT.md`). Партнер сам залишив
+формулювання "AST-парсинг АБО лексичний аналіз", і сама проба #2 вже
+використовує лексичний, не справжній AST-підхід — новий код
+консистентний з уже усталеним патерном.
+
+- `_extract_mathematica_path_calls()` — regex, звужений до 3 відомих
+  функцій-білдерів запиту в `AQOE.m` (`aqoeGet`, `aqoeGetRaw`,
+  `aqoePost`); `aqoeGetRaw` = raw (без `/api/v1`-префікса, той самий
+  `/health`-escape hatch, що вже задокументований коментарем у самому
+  `AQOE.m`).
+- `_extract_labview_path_calls()` — regex для
+  `_request(base_url, api_key, METHOD, "path", ...)` у
+  `aqoe_labview_bridge.py`, з перевіркою `raw_path=True` в тому самому
+  виклику.
+- `_PATH_LITERAL_CONSUMERS` — `relpath -> extractor`-словник (той самий
+  принцип "покриття = список", що `_SCREEN_HIT_CONSUMERS`).
+- `_probe_path_literals()` — для кожного знайденого виклику обчислює
+  повний шлях (`/api/v1` + path, або сирий шлях для raw-викликів) і
+  звіряє проти `_load_live_openapi_paths()` (той самий метод, що вже
+  використовує проба #1).
+
+**Живо перевірено на файлах, уже виправлених у K-60/K-63:**
+```
+[PASS] path_literals:aqoe-mathematica/Kernel/AQOE.m: 6 path literal(s) all resolve on the live app
+[PASS] path_literals:aqoe-labview/aqoe_labview_bridge.py: 5 path literal(s) all resolve on the live app
+14/14 passed
+```
+
+**Regression-тести, не лише "щось повертає True":** штучно зіпсований
+`AqoeHealth[] := aqoeJSON[aqoeGet["/health"]]` (мала бути `aqoeGetRaw`)
+→ проба ловить, звітує `/api/v1/health` як шлях, що не резолвиться.
+7 нових тестів (`TestMathematicaPathExtraction`,
+`TestLabviewPathExtraction`, `TestProbePathLiterals`) +
+параметризований прогін на обох реальних, уже виправлених джерелах.
+29/29 тестів `test_integration_contract_sentinel.py` пройшли (було
+22).
+
+**Документація:** `docs/LAB_INTEGRATION_GUIDE.md` §40 доповнено новою
+підсекцією "Проба #3" (той самий обов'язковий формат — приклад
+живого виводу, як додати нове джерело, оновлена таблиця
+інтерпретації).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
