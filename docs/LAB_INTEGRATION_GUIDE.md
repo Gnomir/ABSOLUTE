@@ -12213,3 +12213,109 @@ PYTHONPATH="$(pwd)" TEST_MODE=true python scripts/generate_openapi_spec.py
   delete+insert, хоч контент не змінився. Перевірка: `python -c
   "import yaml; a=yaml.safe_load(open(f1)); b=yaml.safe_load(open(f2));
   print(a['paths']==... )"` — порівняти розпарсені словники, не текст.
+
+---
+
+## 42. Pipeline Drift & Contract Audit — client-facing сервіс (`POST /compliance/pipeline-drift/scan`)
+
+**Для кого:** зовнішні клієнти (фарма/біотех/MedTech-компанії), що
+підключають власний лабораторний пайплайн до `/pharma/screen-smiles`
+і хочуть перевірити його на клас багів, що вже реально знайдено 6
+разів у наших власних інтеграціях цієї сесії (K-55, K-56, K-59, K-65).
+**Що ви отримуєте:** статичне (без виконання коду) сканування власного
+пайплайна на читання неіснуючих полів `ScreenHit`-відповіді —
+результат: `status: "clean"` або `"issues_found"` з конкретним списком
+полів і поясненням. Перший реальний пункт дорожньої карти "Pre-
+Compliance Dry Run Toolkit" (22.08.2026) — навмисно обраний як
+найменш ризикований щодо вигадування методології, бо є прямим
+узагальненням уже перевіреного коду сентинела, а не новою наукою.
+
+### Системні вимоги
+
+| Залежність | Версія |
+|---|---|
+| Python | 3.11+ |
+| Той самий `.venv`, що й основний застосунок | — |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `core/pipeline_drift_scanner.py` | Сам сканер — узагальнення `core/integration_contract_sentinel.py`'s проби #2 на довільний клієнтський код |
+| `api/routes/compliance.py` | `POST /compliance/pipeline-drift/scan` — публічний ендпоінт |
+| `tests/unit/test_pipeline_drift_scanner.py` | 10 тестів модуля |
+| `tests/unit/test_compliance.py` (клас `TestPipelineDriftScanEndpoint`) | 7 тестів ендпоінта через `TestClient` |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/compliance/pipeline-drift/scan \
+  -H "X-License-Key: UNLIMITED-TEST-KEY-DEV" -H "Content-Type: application/json" \
+  -d '{"source_code": "score = hit.get(\"score\", 0.0)\n", "filename": "my_prefilter.py"}'
+```
+
+**Реальний живий вивід (22.08.2026, синтетичний приклад з реальною
+назвою поля з історичного бага K-56):**
+
+```json
+{
+  "filename": "my_prefilter.py",
+  "status": "issues_found",
+  "field_lookups_found": ["binding_affinity", "score"],
+  "unknown_fields": [
+    {"field_name": "binding_affinity", "detail": "'binding_affinity' is not a real field on the AQOE screening-hit response ..."},
+    {"field_name": "score", "detail": "'score' is not a real field on the AQOE screening-hit response ..."}
+  ],
+  "matched_fields": [],
+  "canonical_schema": "ScreenHit (api/routes/pharma.py)",
+  "canonical_field_count": 24,
+  "scanned_variable_names": ["hit", "item", "h"],
+  "disclaimer": "Draft, assistive scan only -- not a certification, not a security review, ..."
+}
+```
+
+**Реальний вхідний приклад — чистий пайплайн (реальні назви полів):**
+
+```json
+{"source_code": "score = hit.get(\"candidate_score\", 0.0)\nsmi = hit.get(\"smiles\", \"\")\n"}
+```
+
+**Реальний вихідний приклад:**
+
+```json
+{"status": "clean", "field_lookups_found": ["candidate_score", "smiles"], "unknown_fields": [], "matched_fields": ["candidate_score", "smiles"], ...}
+```
+
+### Обов'язковий параметр `hit_variable_names`
+
+Сканер навмисно вузький (той самий принцип, що вже й внутрішній
+сентинел) — за замовчуванням шукає лише `hit.get(...)`/`item.get(...)`/
+`h.get(...)`. Якщо клієнтський код називає об'єкт відповіді інакше
+(наприклад `compound`), клієнт МАЄ вказати це явно в
+`hit_variable_names`, інакше сканер мовчки нічого не знайде (навіть
+якщо реальний баг є) — краще явна прогалина покриття, ніж хибні
+спрацювання на неспорідненних словниках (config, HTTP headers, CSV
+рядки) в чужому коді.
+
+### Таблиця інтерпретації
+
+| Результат | Зона | Дія |
+|---|---|---|
+| `status: "clean"` | Зелена (з застереженням) | Немає дрейфу ЦЬОГО конкретного класу серед вказаних змінних — НЕ гарантія відсутності інших багів |
+| `status: "issues_found"` | Червона | Кожне поле в `unknown_fields` — реальний ризик: пайплайн читає поле, якого API ніколи не поверне, значення завжди буде `None`/порожнім |
+
+### Troubleshooting
+
+- **`422 Unprocessable Entity` на валідному, здавалось би, запиті**
+  — перевірте `hit_variable_names`: приймаються лише прості
+  ідентифікатори (`[a-zA-Z_][a-zA-Z0-9_]*`), не вирази й не
+  спецсимволи — навмисний захист від regex-ін'єкції (ім'я змінної
+  іде прямо в скомпільований `re.Pattern`).
+- **Сканер каже "clean", але я знаю, що є баг** — найімовірніша
+  причина: реальна змінна у вашому коді названа не так, як у
+  `hit_variable_names` (за замовчуванням лише `hit`/`item`/`h`).
+  Додайте реальне ім'я змінної явно.
+- **Сканер не ловить прочитання поля через проміжну змінну**
+  (`row = hit; row.get("score")`) — та сама навмисна вузькість, що
+  внутрішній сентинел: регекс матчить лише прямий виклик
+  `<ім'я_зі_списку>.get(...)`, не відстежує присвоєння.

@@ -2513,6 +2513,56 @@ ENDPOINTS` розширено на 12).
 
 ---
 
+### K-69 — Новий client-facing сервіс: Pipeline Drift & Contract Audit (`POST /compliance/pipeline-drift/scan`) ✅ ПОБУДОВАНО й ЖИВО ПЕРЕВІРЕНО
+
+Партнер запропонував велику дорожню карту "Pre-Compliance Dry Run
+Toolkit" (~12 нових/доопрацьованих допоміжних сервісів для
+фарма/біотех/MedTech-клієнтів). Розмір і науковий ризик секції 2
+(adversarial robustness, XAI/SHAP, uncertainty quantification, ALCOA+,
+GDPR-деідентифікація — кожен вимагає окремої, невигаданої методологічної
+основи) — надто великий для одного проходу без ризику поверхневої чи
+хибної реалізації. Партнер делегував пріоритизацію: обрано найменш
+ризиковий пункт секції 1 — "Pipeline Drift & Contract Audit" —
+оскільки це ПРЯМЕ узагальнення вже перевіреного коду
+(`core/integration_contract_sentinel.py`'s проба #2, що вже 4 рази
+знайшла реальні баги цієї сесії: K-55/K-56/K-59/K-65), а не нова наука.
+
+**Реалізація:**
+- `core/pipeline_drift_scanner.py` — `scan_pipeline_source(source,
+  variable_names)`: те саме регекс-сканування `<var>.get("field")`, що
+  й внутрішній сентинел, але для ДОВІЛЬНОГО клієнтського тексту, не
+  лише наших aqoe-*-файлів. Перевикористовує `_screen_hit_field_names()`
+  і `_NOT_A_DRIFT_FIELD` напряму (єдине джерело правди, не дубльоване
+  судження).
+- Навмисно вузько за дизайном: сканує лише вказані клієнтом імена
+  змінних (дефолт `hit`/`item`/`h`) — той самий компроміс, що вже
+  задокументований для внутрішнього сентинела, щоб уникнути хибних
+  спрацювань на неспоріднених словниках у чужому коді.
+- `POST /compliance/pipeline-drift/scan` (`api/routes/compliance.py`)
+  — публічний ендпоінт з явним disclaimer у кожній відповіді ("Draft,
+  assistive scan only — not a certification, not a security review"),
+  той самий стиль чесного розкриття, що вже усталений у цьому файлі
+  (`certify()`'s "not an EU AI Act certificate itself").
+- Код клієнта СКАНУЄТЬСЯ ЯК ТЕКСТ, ніколи не виконується/імпортується.
+
+**Тести:** 10 нових (модуль, включно з regression-якорем — реальний,
+уже виправлений `aqoe-knime/knime_extension.py` сканується чисто, і
+тестом на regex-ін'єкцію в імені змінної) + 7 нових (ендпоінт через
+`TestClient`). 106/106 (`test_compliance.py` + `test_pipeline_drift_
+scanner.py` + `test_integration_contract_sentinel.py`) пройшли.
+
+**Rebuild + redeploy + живо перевірено на реальному сервері:**
+синтетичний приклад з полем `binding_affinity` (та сама вигадана назва
+з реального історичного бага K-56) коректно позначений як
+`issues_found`; приклад з реальними назвами полів (`candidate_score`,
+`smiles`) коректно позначений як `clean`.
+
+**Документація:** `docs/LAB_INTEGRATION_GUIDE.md` §42 (обов'язковий
+формат — приклад живого виводу, таблиця інтерпретації,
+troubleshooting).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
