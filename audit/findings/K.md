@@ -3308,4 +3308,28 @@ n_qubits=53 і n_qubits=5000 (режим Mantissa Horizon) обидва дали
 
 ---
 
+### K-87 — `sdk-python`: жоден з 22 SDK не мав жодного `/compliance/*` ендпоінта, включно зі старим Article 9 assess/certify — тепер `ComplianceModule` (17/17) підключений і живо перевірений
+
+Партнер попросив перевірити, чи 11 найновіших Etap 6 ендпоінтів підключені до SDK. Пряма перевірка (`grep -r "compliance" */` по всіх 22 SDK-директоріях + `medicine-portal/` + обидва `openapi.json`) показала: **0/22 SDK, 0 фронтенд-викликів, застарілий `openapi.json` — жоден з них не має жодного посилання на `/compliance/*` взагалі**, включно зі старими `article9/assess`/`article9/certify` (Фаза 3, ще з червня), не лише 11 найновішими.
+
+Прямим `grep -n '@router\.\(post\|get\)('` в `api/routes/compliance.py` підтверджено точну кількість: **17 реальних ендпоінтів**, не 11 і не оцінені партнером "20": 7 Etap 1-3 (assess/report/gap-analysis/certify/full-package/standards/domains) + 10 Etap 6/K-series (pipeline-drift/scan, data-provenance/check, human-oversight/check, data-bias/check, uncertainty-quantification/check, audit-trail/check, genomic-sanitizer/check, representation-robustness/check, feature-attribution/check, engine-consensus/check).
+
+Через `AskUserQuestion` партнер обрав: **"sdk-python лише, всі 20 ендпоінтів"** — тобто Python SDK, повний обсяг (усі 17 реальних), не лише 11 найновіших.
+
+**Реалізація:** новий `ComplianceModule` у `sdk-python/absolute_sdk/modules.py` (17 методів, легкий патерн — повертають сирі `dict[str, Any]`, без окремих `models.py`-класів, як уже роблять простіші модулі типу `CredentialsModule`). Кожен метод build'ився напряму з реальних Pydantic-моделей `api/routes/compliance.py`, а не з пам'яті/оцінки.
+
+**Знайдено й виправлено під час самої розробки:** перша версія `data_provenance_check()` і `human_oversight_check()` пропускала обов'язкове поле `domain: str` і вгадувала неправильні назви полів (`answers`/`**text_fields`-catch-all замість реальних 10/6 іменованих полів `DataProvenanceCheckRequest`/`HumanOversightCheckRequest`). Знайдено читанням реальних Pydantic-моделей (рядки 218-293) ПІСЛЯ вже написаного (хибного) коду — виправлено до живого тесту, не після.
+
+**Живо перевірено проти реального сервера (`localhost:8000`, `UNLIMITED-TEST-KEY-DEV`):** усі 17/17 методів — включно з повним ланцюжком `assess()→report()→gap_analysis()→certify()`, і виправленими `human_oversight_check()`/`data_provenance_check()` (підтверджено `articleReference: "Article 14..."`/`"Article 10..."`, коректний `status: "documented"`/`"not_documented"` за правилом ≥20 символів).
+
+**Побічна знахідка (не виправлялась, лише зафіксована):** `human-oversight/check` і `data-provenance/check` повертають поля в **camelCase** (`articleReference`, `systemId`), тоді як решта Etap 6.x ендпоінтів — у **snake_case** (`article_reference`). SDK це не зачіпає (методи повертають сирий dict без трансформації полів), але це реальна непослідовність API, вартувала б окремого фіксу, якщо аудит API-поверхні продовжиться.
+
+**Тести:** `sdk-python/tests/test_sdk.py::TestComplianceModule` — 19 нових тестів (mock-transport, перевірка шляху + тіла запиту для кожного з 17 методів, включно з перевіркою що `domain` обов'язкове і опційні поля не потрапляють у payload коли `None`). Повний набір: **148/148 sdk-python тестів проходить** (129 попередніх + 19 нових).
+
+**Явно НЕ зроблено (поза обсягом цього проходу):** решта 21 SDK (`sdk-js`, `aqoe-sdk-ts`, `aqoe-sdk-go`, ...) — партнер явно обрав "sdk-python лише".
+
+Коміт: `d430bdc`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

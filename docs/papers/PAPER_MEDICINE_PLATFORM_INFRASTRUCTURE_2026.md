@@ -990,6 +990,30 @@ Postman-колекція не мала жодного certify/synergy-запит
 Живий перерахунок також показав, що D-01's твердження "0/21 SDK мають
 certify()" застаріле — 19/20 уже мають цей метод.
 
+**22 серпня 2026 (K-87): увесь `/compliance/*` router (17 реальних
+ендпоінтів) був недосяжний через жоден з 22 SDK, включно зі старим
+`article9/assess`/`certify` ще з Фази 3.** Пряма перевірка (`grep -r`
+по всіх 22 SDK-директоріях, `medicine-portal/`, обох `openapi.json`)
+підтвердила 0 посилань будь-де. Партнер обрав через `AskUserQuestion`
+обсяг: `sdk-python` — усі 17 реальних ендпоінтів (не лише 11
+найновіших Etap 6). Побудовано `ComplianceModule`
+(`sdk-python/absolute_sdk/modules.py`) — методи 1:1 з реальними
+Pydantic-моделями `api/routes/compliance.py`, прочитаними напряму, не
+з пам'яті. Під час build'у знайдено й виправлено до відправки: перша
+версія `data_provenance_check()`/`human_oversight_check()` пропускала
+обов'язкове поле `domain` і мала вигадані назви полів — знайдено
+читанням реальних моделей ПІСЛЯ вже написаного коду, виправлено до
+живого тесту. Живо перевірено всі 17/17 методів проти реального
+сервера (`assess→report→gap-analysis→certify` ланцюжок, виправлені
+`human_oversight_check`/`data_provenance_check` з підтвердженим
+`articleReference`). 148/148 sdk-python тестів (19 нових). Побічна
+знахідка: `human-oversight/check`/`data-provenance/check` повертають
+camelCase-поля (`articleReference`), решта Etap 6.x — snake_case;
+задокументовано, не виправлено (не зачіпає SDK, який повертає сирий
+dict). Решта 21 SDK — поза обсягом цього проходу, партнер обрав
+"sdk-python лише". Деталі — `audit/findings/K.md` K-87,
+`docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md` Етап 7.
+
 ### 9.4. 15 прямих інтеграцій з промисловим лабораторним ПЗ
 
 Не окремі API-обгортки, а справжні плагіни/скрипти для середовищ, що вже
