@@ -1635,3 +1635,232 @@ export class ModuleConfigModule {
     return this.t.post(`/api/v1/module-config/validate/${module}`, { values });
   }
 }
+
+// ─── Compliance (EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit) ────────
+
+/**
+ * EU AI Act Article 9 assessment/certification (Etap 1-3) plus the
+ * Pre-Compliance Dry Run Toolkit (Etap 6) — self-audit dry-run checks
+ * for pharma/biotech/MedTech clients. Assistive tooling only. Mirrors
+ * api/routes/compliance.py 1:1 (added 2026-08-23 — see audit/findings/K.md K-87).
+ */
+export class ComplianceModule {
+  constructor(private readonly t: HttpTransport) { }
+
+  // ── Etap 1-3: Article 9 assessment/certification ──────────────────────────
+
+  assess(options: {
+    systemId: string;
+    domain: string;
+    qubits?: number;
+    hasLogging?: boolean;
+    hasHumanOversight?: boolean;
+    energyKwh?: number;
+    description?: string;
+  }): Promise<Record<string, unknown>> {
+    const {
+      systemId, domain, qubits = 1023, hasLogging = true,
+      hasHumanOversight = true, energyKwh = 0.0001, description,
+    } = options;
+    const body: Record<string, unknown> = {
+      system_id: systemId, domain, qubits,
+      has_logging: hasLogging, has_human_oversight: hasHumanOversight,
+      energy_kwh: energyKwh,
+    };
+    if (description) body.description = description;
+    return this.t.post("/api/v1/compliance/article9/assess", body);
+  }
+
+  report(assessmentId: string): Promise<Record<string, unknown>> {
+    return this.t.get(`/api/v1/compliance/article9/report/${assessmentId}`);
+  }
+
+  gapAnalysis(assessmentId: string): Promise<Record<string, unknown>> {
+    return this.t.get(`/api/v1/compliance/article9/gap-analysis/${assessmentId}`);
+  }
+
+  certify(options: {
+    systemId: string;
+    assessmentId: string;
+    includeEvidencePackage?: boolean;
+    includeAiComponents?: boolean;
+    includeDeclarationTemplate?: boolean;
+  }): Promise<Record<string, unknown>> {
+    const {
+      systemId, assessmentId, includeEvidencePackage = false,
+      includeAiComponents = false, includeDeclarationTemplate = false,
+    } = options;
+    return this.t.post("/api/v1/compliance/article9/certify", {
+      system_id: systemId, assessment_id: assessmentId,
+      include_evidence_package: includeEvidencePackage,
+      include_ai_components: includeAiComponents,
+      include_declaration_template: includeDeclarationTemplate,
+    });
+  }
+
+  fullPackage(options: {
+    systemId: string;
+    domain: string;
+    qubits?: number;
+    hasLogging?: boolean;
+    hasHumanOversight?: boolean;
+    energyKwh?: number;
+    description?: string;
+    includeAiComponents?: boolean;
+  }): Promise<Record<string, unknown>> {
+    const {
+      systemId, domain, qubits = 1023, hasLogging = true,
+      hasHumanOversight = true, energyKwh = 0.0001, description,
+      includeAiComponents = false,
+    } = options;
+    const body: Record<string, unknown> = {
+      system_id: systemId, domain, qubits,
+      has_logging: hasLogging, has_human_oversight: hasHumanOversight,
+      energy_kwh: energyKwh, include_ai_components: includeAiComponents,
+    };
+    if (description) body.description = description;
+    return this.t.post("/api/v1/compliance/article9/full-package", body);
+  }
+
+  standards(): Promise<Record<string, unknown>> {
+    return this.t.get("/api/v1/compliance/standards");
+  }
+
+  domains(): Promise<Record<string, unknown>> {
+    return this.t.get("/api/v1/compliance/domains");
+  }
+
+  // ── Etap 6: Pre-Compliance Dry Run Toolkit ─────────────────────────────────
+
+  pipelineDriftScan(options: {
+    sourceCode: string;
+    filename?: string;
+    hitVariableNames?: string[];
+  }): Promise<Record<string, unknown>> {
+    const { sourceCode, filename = "client_pipeline", hitVariableNames } = options;
+    const body: Record<string, unknown> = { source_code: sourceCode, filename };
+    if (hitVariableNames) body.hit_variable_names = hitVariableNames;
+    return this.t.post("/api/v1/compliance/pipeline-drift/scan", body);
+  }
+
+  dataProvenanceCheck(options: {
+    datasetId: string;
+    domain: string;
+    designChoices?: string;
+    collectionOriginAndPurpose?: string;
+    preparationOperations?: string;
+    dataAssumptions?: string;
+    availabilityQuantitySuitability?: string;
+    biasExamination?: string;
+    biasMitigationMeasures?: string;
+    dataGapsAndSolutions?: string;
+    qualityAttestation?: boolean;
+    contextCharacteristics?: boolean;
+  }): Promise<Record<string, unknown>> {
+    const { datasetId, domain, ...rest } = options;
+    const body: Record<string, unknown> = { dataset_id: datasetId, domain };
+    const keyMap: Record<string, string> = {
+      designChoices: "design_choices",
+      collectionOriginAndPurpose: "collection_origin_and_purpose",
+      preparationOperations: "preparation_operations",
+      dataAssumptions: "data_assumptions",
+      availabilityQuantitySuitability: "availability_quantity_suitability",
+      biasExamination: "bias_examination",
+      biasMitigationMeasures: "bias_mitigation_measures",
+      dataGapsAndSolutions: "data_gaps_and_solutions",
+      qualityAttestation: "quality_attestation",
+      contextCharacteristics: "context_characteristics",
+    };
+    for (const [k, v] of Object.entries(rest)) {
+      if (v !== undefined) body[keyMap[k]] = v;
+    }
+    return this.t.post("/api/v1/compliance/data-provenance/check", body);
+  }
+
+  humanOversightCheck(options: {
+    systemId: string;
+    domain: string;
+    involvesBiometricIdentification?: boolean;
+    monitoringAndAnomalyDetection?: string;
+    automationBiasAwareness?: string;
+    outputInterpretationCapability?: string;
+    overrideMechanism?: string;
+    stopMechanism?: string;
+    twoPersonBiometricVerification?: string;
+  }): Promise<Record<string, unknown>> {
+    const {
+      systemId, domain, involvesBiometricIdentification = false, ...rest
+    } = options;
+    const body: Record<string, unknown> = {
+      system_id: systemId, domain,
+      involves_biometric_identification: involvesBiometricIdentification,
+    };
+    const keyMap: Record<string, string> = {
+      monitoringAndAnomalyDetection: "monitoring_and_anomaly_detection",
+      automationBiasAwareness: "automation_bias_awareness",
+      outputInterpretationCapability: "output_interpretation_capability",
+      overrideMechanism: "override_mechanism",
+      stopMechanism: "stop_mechanism",
+      twoPersonBiometricVerification: "two_person_biometric_verification",
+    };
+    for (const [k, v] of Object.entries(rest)) {
+      if (v !== undefined) body[keyMap[k]] = v;
+    }
+    return this.t.post("/api/v1/compliance/human-oversight/check", body);
+  }
+
+  dataBiasCheck(datasetId: string, smiles: string[]): Promise<Record<string, unknown>> {
+    return this.t.post("/api/v1/compliance/data-bias/check", {
+      dataset_id: datasetId, smiles,
+    });
+  }
+
+  uncertaintyQuantificationCheck(
+    smiles: string,
+    model: string,
+  ): Promise<Record<string, unknown>> {
+    return this.t.post("/api/v1/compliance/uncertainty-quantification/check", {
+      smiles, model,
+    });
+  }
+
+  auditTrailCheck(
+    sampleRecords: Record<string, unknown>[],
+  ): Promise<Record<string, unknown>> {
+    return this.t.post("/api/v1/compliance/audit-trail/check", {
+      sample_records: sampleRecords,
+    });
+  }
+
+  genomicSanitizerCheck(text: string): Promise<Record<string, unknown>> {
+    return this.t.post("/api/v1/compliance/genomic-sanitizer/check", { text });
+  }
+
+  representationRobustnessCheck(options: {
+    smiles: string;
+    model: string;
+    nVariants?: number;
+  }): Promise<Record<string, unknown>> {
+    const { smiles, model, nVariants = 10 } = options;
+    return this.t.post("/api/v1/compliance/representation-robustness/check", {
+      smiles, model, n_variants: nVariants,
+    });
+  }
+
+  featureAttributionCheck(options: {
+    smiles: string;
+    model: string;
+    topK?: number;
+  }): Promise<Record<string, unknown>> {
+    const { smiles, model, topK = 10 } = options;
+    return this.t.post("/api/v1/compliance/feature-attribution/check", {
+      smiles, model, top_k: topK,
+    });
+  }
+
+  engineConsensusCheck(nQubits: number): Promise<Record<string, unknown>> {
+    return this.t.post("/api/v1/compliance/engine-consensus/check", {
+      n_qubits: nQubits,
+    });
+  }
+}

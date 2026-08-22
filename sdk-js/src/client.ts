@@ -77,6 +77,7 @@ import {
   ChemistryModule,
   ClimateModule,
   CoalitionModule,
+  ComplianceModule,
   CreditsModule,
   DefenseModule,
   EnergyModule,
@@ -136,6 +137,8 @@ export class AbsoluteClient {
   readonly credits: CreditsModule;
   /** Mathematical tools (Poincaré, Ricci, Riemann) */
   readonly math: MathModule;
+  /** EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit (Etap 1-6) */
+  readonly compliance: ComplianceModule;
 
   constructor(options: ClientOptions = {}) {
     const {
@@ -163,6 +166,7 @@ export class AbsoluteClient {
     this.lab = new LabModule(this.transport);
     this.credits = new CreditsModule(this.transport);
     this.math = new MathModule(this.transport);
+    this.compliance = new ComplianceModule(this.transport);
   }
 
   // ─── Core compute ──────────────────────────────────────────────────────────

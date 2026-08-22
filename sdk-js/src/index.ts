@@ -68,6 +68,7 @@ export {
   ChemistryModule,
   ClimateModule,
   CoalitionModule,
+  ComplianceModule,
   CreditsModule,
   DefenseModule,
   EnergyModule,

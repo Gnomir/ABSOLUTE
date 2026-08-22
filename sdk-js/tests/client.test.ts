@@ -632,6 +632,78 @@ describe("credits.getBalance()", () => {
   });
 });
 
+// ─── Compliance module ─────────────────────────────────────────────────────────
+
+describe("compliance module", () => {
+  it("assess() posts to article9/assess with system_id/domain", async () => {
+    const spy = mockFetch(200, { assessment_id: "a-1", compliance_score: 0.9 });
+    const client = new AbsoluteClient({ licenseKey: "K" });
+    await client.compliance.assess({ systemId: "sys-1", domain: "pharma" });
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/compliance/article9/assess");
+    const body = JSON.parse(init.body as string);
+    expect(body.system_id).toBe("sys-1");
+    expect(body.domain).toBe("pharma");
+    expect(body.description).toBeUndefined();
+  });
+
+  it("report() and gapAnalysis() GET by assessment id", async () => {
+    const spy = mockFetch(200, { status: "ok" });
+    const client = new AbsoluteClient({ licenseKey: "K" });
+    await client.compliance.report("assess-1");
+    expect((spy.mock.calls[0] as [string])[0]).toContain(
+      "/compliance/article9/report/assess-1",
+    );
+    await client.compliance.gapAnalysis("assess-1");
+    expect((spy.mock.calls[1] as [string])[0]).toContain(
+      "/compliance/article9/gap-analysis/assess-1",
+    );
+  });
+
+  it("dataProvenanceCheck() requires domain and camelCases map to snake_case", async () => {
+    const spy = mockFetch(200, { status: "ok" });
+    const client = new AbsoluteClient({ licenseKey: "K" });
+    await client.compliance.dataProvenanceCheck({
+      datasetId: "ds-1",
+      domain: "pharma",
+      designChoices: "a real, sufficiently long design rationale",
+      qualityAttestation: true,
+    });
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.dataset_id).toBe("ds-1");
+    expect(body.domain).toBe("pharma");
+    expect(body.design_choices).toBe("a real, sufficiently long design rationale");
+    expect(body.quality_attestation).toBe(true);
+    expect(body.collection_origin_and_purpose).toBeUndefined();
+  });
+
+  it("humanOversightCheck() requires domain and defaults biometric flag", async () => {
+    const spy = mockFetch(200, { status: "ok" });
+    const client = new AbsoluteClient({ licenseKey: "K" });
+    await client.compliance.humanOversightCheck({
+      systemId: "sys-1",
+      domain: "pharma",
+      monitoringAndAnomalyDetection: "real-time drift monitor",
+    });
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.system_id).toBe("sys-1");
+    expect(body.domain).toBe("pharma");
+    expect(body.involves_biometric_identification).toBe(false);
+    expect(body.monitoring_and_anomaly_detection).toBe("real-time drift monitor");
+  });
+
+  it("engineConsensusCheck() posts n_qubits", async () => {
+    const spy = mockFetch(200, { consensus: true });
+    const client = new AbsoluteClient({ licenseKey: "K" });
+    await client.compliance.engineConsensusCheck(53);
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/compliance/engine-consensus/check");
+    expect(JSON.parse(init.body as string).n_qubits).toBe(53);
+  });
+});
+
 // ─── New module classes exist ─────────────────────────────────────────────────
 
 describe("new module classes", () => {
@@ -641,6 +713,13 @@ describe("new module classes", () => {
     expect(typeof client.chemistry.vqe).toBe("function");
     expect(typeof client.chemistry.bondAnalysis).toBe("function");
     expect(typeof client.chemistry.molProperties).toBe("function");
+  });
+
+  it("compliance module is defined", () => {
+    const client = new AbsoluteClient();
+    expect(client.compliance).toBeDefined();
+    expect(typeof client.compliance.assess).toBe("function");
+    expect(typeof client.compliance.dataProvenanceCheck).toBe("function");
   });
 
   it("uit module is defined", () => {
