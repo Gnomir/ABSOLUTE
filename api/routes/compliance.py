@@ -40,6 +40,9 @@ from core.audit_trail_pre_check import (
     NoRecordsSubmitted, TooManyRecords, check_audit_trail_markers,
 )
 from core.data_bias_pre_check import TooManyCompounds, check_data_bias
+from core.genomic_data_sanitizer_check import (
+    TextTooLong, check_genomic_data_sanitizer,
+)
 from core.pipeline_drift_scanner import InvalidVariableName, scan_pipeline_source
 from core.prediction_uncertainty import SUPPORTED_MODELS, UnknownModel, quantify
 from utils.bounded_collections import BoundedDict
@@ -381,6 +384,32 @@ class AuditTrailCheckResponse(BaseModel):
     schema_consistent: bool
     inconsistent_record_indices: List[int]
     all_keys_observed: List[str]
+    regulation_reference: str
+    legal_note: str
+
+
+class GenomicSanitizerFindingResponse(BaseModel):
+    pattern_name: str
+    match_count: int
+    examples: List[str]
+    rationale: str
+
+
+class GenomicSanitizerCheckRequest(BaseModel):
+    text: str = Field(
+        ..., min_length=1, max_length=20_000,
+        description=(
+            "A representative SAMPLE of genomic/clinical text (a FASTA "
+            "header, a CSV row, a metadata blob) -- never real "
+            "production patient data."
+        ),
+    )
+
+
+class GenomicSanitizerCheckResponse(BaseModel):
+    text_length: int
+    findings: List[GenomicSanitizerFindingResponse]
+    total_matches: int
     regulation_reference: str
     legal_note: str
 
@@ -947,6 +976,65 @@ async def audit_trail_check(req: AuditTrailCheckRequest, request: Request):
             "correctly, immutable, or secure in your real system. It "
             "does NOT and CANNOT certify 21 CFR Part 11 compliance -- "
             "that determination remains the provider's own "
+            "responsibility."
+        ),
+    )
+
+
+@router.post(
+    "/compliance/genomic-sanitizer/check",
+    response_model=GenomicSanitizerCheckResponse,
+    tags=["compliance"],
+)
+async def genomic_sanitizer_check(req: GenomicSanitizerCheckRequest, request: Request):
+    """
+    Known-pattern residual-identifier pre-check for genomic/clinical
+    text samples, related to Article 9 (Processing of special
+    categories of personal data, GDPR) -- see docs/roadmaps/
+    ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md Etap 6.7.
+
+    Client submits a representative SAMPLE of genomic/clinical text
+    (a FASTA header, a CSV row, a metadata blob -- never real
+    production patient data). This scans for known identifier SHAPES
+    only (email, US SSN format, ISO/US-style dates, labeled medical
+    record numbers, labeled full names) via regex pattern-matching --
+    never semantic analysis, never execution.
+
+    *** THIS IS A KNOWN-PATTERN-ONLY PRE-CHECK, NOT A
+    DE-IDENTIFICATION GUARANTEE. *** A clean result (0 findings) means
+    no identifier matching these specific shapes was found -- it does
+    NOT mean the text is free of identifying information. Rare
+    surnames, unique field combinations, non-Western name/date
+    formats, or any identifier shape not in this list would all be
+    missed. It does NOT and CANNOT certify GDPR Article 9 compliance
+    -- that determination remains the provider's own responsibility.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/genomic-sanitizer/check"
+    )
+    try:
+        result = check_genomic_data_sanitizer(req.text)
+    except TextTooLong as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return GenomicSanitizerCheckResponse(
+        text_length=result.text_length,
+        findings=[
+            GenomicSanitizerFindingResponse(
+                pattern_name=f.pattern_name, match_count=f.match_count,
+                examples=f.examples, rationale=f.rationale,
+            )
+            for f in result.findings
+        ],
+        total_matches=result.total_matches,
+        regulation_reference="Article 9 (Processing of special categories of personal data), GDPR (Regulation (EU) 2016/679)",
+        legal_note=(
+            "THIS IS A KNOWN-PATTERN-ONLY PRE-CHECK, NOT A "
+            "DE-IDENTIFICATION GUARANTEE. A clean result means no "
+            "identifier matching these specific shapes was found -- it "
+            "does NOT mean the text is free of identifying information. "
+            "It does NOT and CANNOT certify GDPR Article 9 compliance "
+            "-- that determination remains the provider's own "
             "responsibility."
         ),
     )

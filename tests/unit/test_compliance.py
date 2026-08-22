@@ -1111,3 +1111,40 @@ class TestAuditTrailCheckEndpoint:
             "sample_records": [],
         })
         assert r.status_code == 422
+
+
+class TestGenomicSanitizerCheckEndpoint:
+    """POST /compliance/genomic-sanitizer/check -- Etap 6.7."""
+
+    def test_text_with_email_and_mrn_flagged(self, client):
+        r = client.post("/api/v1/compliance/genomic-sanitizer/check", json={
+            "text": ">seq1 contact=researcher@university.edu MRN: A1234567",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        names = [f["pattern_name"] for f in body["findings"]]
+        assert "email_address" in names
+        assert "labeled_medical_record_number" in names
+        assert "Article 9" in body["regulation_reference"]
+        assert "NOT A DE-IDENTIFICATION GUARANTEE" in body["legal_note"]
+
+    def test_clean_fasta_finds_nothing(self, client):
+        r = client.post("/api/v1/compliance/genomic-sanitizer/check", json={
+            "text": ">NC_000001.11 Homo sapiens chromosome 1, GRCh38\nACGTACGT",
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["findings"] == []
+        assert body["total_matches"] == 0
+
+    def test_too_long_text_rejected(self, client):
+        r = client.post("/api/v1/compliance/genomic-sanitizer/check", json={
+            "text": "a" * 20_001,
+        })
+        assert r.status_code in (422,)
+
+    def test_empty_text_rejected(self, client):
+        r = client.post("/api/v1/compliance/genomic-sanitizer/check", json={
+            "text": "",
+        })
+        assert r.status_code == 422
