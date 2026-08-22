@@ -17,6 +17,7 @@ Each module mirrors one API route group:
   client.lab            → LabModule            (session/ask/auto-run)
   client.credits        → CreditsModule        (packages/balance/estimate)
   client.module_config  → ModuleConfigModule   (schema/profiles/platform-defaults/validate) PCS v1.0
+  client.compliance     → ComplianceModule     (EU AI Act article9 assess/certify + Pre-Compliance Dry Run Toolkit)
 """
 
 from __future__ import annotations
@@ -2202,3 +2203,377 @@ class CryptographyModule:
     def status(self) -> dict[str, Any]:
         """Return cryptography module capabilities and status."""
         return self._t.get("/api/v1/crypto/status")
+
+
+class ComplianceModule:
+    """
+    EU AI Act Article 9 assessment/certification (Etap 1-3) plus the
+    Pre-Compliance Dry Run Toolkit (Etap 6) — 9 self-audit dry-run checks
+    for pharma/biotech/MedTech clients, and Pipeline Drift Audit +
+    Engine Consensus. Assistive tooling only: none of these issue an
+    official EU AI Act certificate (only a Notified Body may, Article 43)
+    or certify GDPR/GxP/robustness compliance -- every response carries
+    an explicit legal_note/methodology_note saying so. Mirrors
+    ``api/routes/compliance.py`` 1:1 (added 2026-08-22, first SDK to wire
+    this router in at all -- see audit/findings/K.md K-69..K-80).
+    """
+
+    def __init__(self, transport: "SyncTransport") -> None:
+        self._t = transport
+
+    # ─── Etap 1-3: Article 9 assessment/certification ──────────────────────
+
+    def assess(
+        self,
+        system_id: str,
+        domain: str,
+        qubits: int = 1023,
+        has_logging: bool = True,
+        has_human_oversight: bool = True,
+        energy_kwh: float = 0.0001,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        """
+        Run an EU AI Act Article 9 risk assessment for an AI system.
+
+        Args:
+            system_id: Your system's identifier (1-128 chars).
+            domain: AI system domain -- see :meth:`domains` for valid values
+                (e.g. ``"pharma"``, ``"finance"``, ``"defense"``).
+            qubits: Dimensionality parameter for the amplitude context.
+            has_logging: Whether the system logs its decisions.
+            has_human_oversight: Whether a human can review/override outputs.
+            energy_kwh: Energy consumption estimate for Article 72 reporting.
+            description: Optional free-text system description (max 500 chars).
+
+        Returns:
+            Assessment result dict with ``assessment_id``, ``risk_level``,
+            ``overall_score``, ``compliant``, and per-check breakdown.
+
+        Example:
+            >>> result = client.compliance.assess(
+            ...     system_id="pharma-screen-v1", domain="pharma")
+            >>> print(result["assessment_id"], result["compliant"])
+        """
+        payload: dict[str, Any] = {
+            "system_id": system_id,
+            "domain": domain,
+            "qubits": qubits,
+            "has_logging": has_logging,
+            "has_human_oversight": has_human_oversight,
+            "energy_kwh": energy_kwh,
+        }
+        if description:
+            payload["description"] = description
+        return self._t.post("/api/v1/compliance/article9/assess", payload)
+
+    def report(self, assessment_id: str) -> dict[str, Any]:
+        """Retrieve the full Article 9 report for a completed assessment."""
+        return self._t.get(f"/api/v1/compliance/article9/report/{assessment_id}")
+
+    def gap_analysis(self, assessment_id: str) -> dict[str, Any]:
+        """
+        Inventory real coverage against Annex IV (technical documentation,
+        Article 11(1)) -- 9 sections, each ``covered``/``partial``/
+        ``requires_manufacturer_input``. Requires a prior :meth:`assess` call.
+        """
+        return self._t.get(f"/api/v1/compliance/article9/gap-analysis/{assessment_id}")
+
+    def certify(
+        self,
+        system_id: str,
+        assessment_id: str,
+        include_evidence_package: bool = False,
+        include_ai_components: bool = False,
+        include_declaration_template: bool = False,
+    ) -> dict[str, Any]:
+        """
+        Issue a compliance certificate (NOT an official EU AI Act
+        certificate -- only a Notified Body may issue one, Article 43;
+        this is the platform's own internal-control assessment result).
+
+        Args:
+            system_id: Same system_id used in :meth:`assess`.
+            assessment_id: ID returned from :meth:`assess`.
+            include_evidence_package: Attach a structured evidence document
+                with an explicit ``legalStatus.isOfficialCertificate: false``.
+            include_ai_components: With ``include_evidence_package=True``,
+                also attach real held-out accuracy/ROC-AUC for the pharma
+                domain's ADMET models (BBB/P-gp/hERG/DILI). Only meaningful
+                for ``domain="pharma"``.
+            include_declaration_template: Attach a fill-in-the-real-parts
+                Annex V declaration-of-conformity template; fields the
+                platform can't determine are ``requires_manufacturer_input``,
+                never fabricated.
+        """
+        payload = {
+            "system_id": system_id,
+            "assessment_id": assessment_id,
+            "include_evidence_package": include_evidence_package,
+            "include_ai_components": include_ai_components,
+            "include_declaration_template": include_declaration_template,
+        }
+        return self._t.post("/api/v1/compliance/article9/certify", payload)
+
+    def full_package(
+        self,
+        system_id: str,
+        domain: str,
+        qubits: int = 1023,
+        has_logging: bool = True,
+        has_human_oversight: bool = True,
+        energy_kwh: float = 0.0001,
+        description: str | None = None,
+        include_ai_components: bool = False,
+    ) -> dict[str, Any]:
+        """
+        One call instead of three: assess -> gap-analysis -> evidence
+        package -> declaration template. 0 new methodology -- composes
+        the already-real :meth:`assess`/:meth:`gap_analysis`/:meth:`certify`
+        pipeline. Certificate/evidence/declaration fields are ``null`` for
+        a non-compliant system; the full Annex IV gap analysis is always
+        returned regardless of compliance status.
+        """
+        payload: dict[str, Any] = {
+            "system_id": system_id,
+            "domain": domain,
+            "qubits": qubits,
+            "has_logging": has_logging,
+            "has_human_oversight": has_human_oversight,
+            "energy_kwh": energy_kwh,
+            "include_ai_components": include_ai_components,
+        }
+        if description:
+            payload["description"] = description
+        return self._t.post("/api/v1/compliance/article9/full-package", payload)
+
+    def standards(self) -> dict[str, Any]:
+        """List all supported compliance standards."""
+        return self._t.get("/api/v1/compliance/standards")
+
+    def domains(self) -> dict[str, Any]:
+        """List all supported AI system domains for :meth:`assess`."""
+        return self._t.get("/api/v1/compliance/domains")
+
+    # ─── Etap 6: Pre-Compliance Dry Run Toolkit ─────────────────────────────
+
+    def pipeline_drift_scan(
+        self,
+        source_code: str,
+        filename: str = "client_pipeline",
+        hit_variable_names: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """
+        Static-text scan (never executed/imported) for the "reads a field
+        the real AQOE response never has" bug class -- generalizes the
+        internal sentinel that already caught this bug 4 times in this
+        platform's own integrations (K-55/K-56/K-59/K-65).
+
+        Args:
+            source_code: Your pipeline's source, as plain text.
+            filename: Descriptive filename for the report.
+            hit_variable_names: Variable names to scan for ``<var>.get("field")``
+                calls (default: ``["hit", "item", "h"]``).
+        """
+        payload: dict[str, Any] = {"source_code": source_code, "filename": filename}
+        if hit_variable_names:
+            payload["hit_variable_names"] = hit_variable_names
+        return self._t.post("/api/v1/compliance/pipeline-drift/scan", payload)
+
+    def data_provenance_check(
+        self,
+        dataset_id: str,
+        domain: str,
+        design_choices: str | None = None,
+        collection_origin_and_purpose: str | None = None,
+        preparation_operations: str | None = None,
+        data_assumptions: str | None = None,
+        availability_quantity_suitability: str | None = None,
+        bias_examination: str | None = None,
+        bias_mitigation_measures: str | None = None,
+        data_gaps_and_solutions: str | None = None,
+        quality_attestation: bool | None = None,
+        context_characteristics: bool | None = None,
+    ) -> dict[str, Any]:
+        """
+        Structural checklist against the real text of Article 10(2)(a)-(h)
+        (free-text sub-points, each an ``Optional[str]`` argument above)
+        plus 10(3)/10(4) self-attestation (``quality_attestation``/
+        ``context_characteristics``). Flags what's documented vs. missing
+        -- does NOT verify truthfulness or legal sufficiency of your answers.
+
+        Args:
+            dataset_id: Your identifier for this dataset.
+            domain: AI system domain -- see :meth:`domains`.
+            design_choices ... data_gaps_and_solutions: free-text answers
+                for Article 10(2)(a)-(h); leave ``None`` for "not documented".
+            quality_attestation: Article 10(3) self-attestation.
+            context_characteristics: Article 10(4) self-attestation.
+        """
+        payload: dict[str, Any] = {"dataset_id": dataset_id, "domain": domain}
+        for key, value in (
+            ("design_choices", design_choices),
+            ("collection_origin_and_purpose", collection_origin_and_purpose),
+            ("preparation_operations", preparation_operations),
+            ("data_assumptions", data_assumptions),
+            ("availability_quantity_suitability", availability_quantity_suitability),
+            ("bias_examination", bias_examination),
+            ("bias_mitigation_measures", bias_mitigation_measures),
+            ("data_gaps_and_solutions", data_gaps_and_solutions),
+            ("quality_attestation", quality_attestation),
+            ("context_characteristics", context_characteristics),
+        ):
+            if value is not None:
+                payload[key] = value
+        return self._t.post("/api/v1/compliance/data-provenance/check", payload)
+
+    def human_oversight_check(
+        self,
+        system_id: str,
+        domain: str,
+        involves_biometric_identification: bool = False,
+        monitoring_and_anomaly_detection: str | None = None,
+        automation_bias_awareness: str | None = None,
+        output_interpretation_capability: str | None = None,
+        override_mechanism: str | None = None,
+        stop_mechanism: str | None = None,
+        two_person_biometric_verification: str | None = None,
+    ) -> dict[str, Any]:
+        """
+        "Sign-off Gates" checklist against the real text of Article 14(4)-(5)
+        (Human oversight) -- 6 sub-points, free-text 14(4)(a)-(e) (the
+        ``monitoring_and_anomaly_detection`` ... ``stop_mechanism`` args)
+        plus conditional 14(5) (``two_person_biometric_verification``),
+        marked ``not_applicable`` unless
+        ``involves_biometric_identification=True``.
+
+        Args:
+            system_id: Your system's identifier.
+            domain: AI system domain -- see :meth:`domains`.
+            involves_biometric_identification: Set True only if this system
+                performs remote biometric identification (Article 14(5)).
+        """
+        payload: dict[str, Any] = {
+            "system_id": system_id,
+            "domain": domain,
+            "involves_biometric_identification": involves_biometric_identification,
+        }
+        for key, value in (
+            ("monitoring_and_anomaly_detection", monitoring_and_anomaly_detection),
+            ("automation_bias_awareness", automation_bias_awareness),
+            ("output_interpretation_capability", output_interpretation_capability),
+            ("override_mechanism", override_mechanism),
+            ("stop_mechanism", stop_mechanism),
+            ("two_person_biometric_verification", two_person_biometric_verification),
+        ):
+            if value is not None:
+                payload[key] = value
+        return self._t.post("/api/v1/compliance/human-oversight/check", payload)
+
+    def data_bias_check(self, dataset_id: str, smiles: list[str]) -> dict[str, Any]:
+        """
+        Structural imbalance pre-check for a SMILES dataset (Article
+        10(2)(f)): descriptor-distribution outliers (Isolation Forest,
+        reused unmodified from ``/pharma/screen-smiles``) + Bemis-Murcko
+        scaffold concentration (RDKit). Quantitative signals only -- never
+        a verdict on whether the dataset is actually biased.
+        """
+        payload = {"dataset_id": dataset_id, "smiles": smiles}
+        return self._t.post("/api/v1/compliance/data-bias/check", payload)
+
+    def uncertainty_quantification_check(
+        self, smiles: str, model: str
+    ) -> dict[str, Any]:
+        """
+        Per-prediction uncertainty for one of the 4 real ADMET RandomForest
+        models. Adds ``tree_vote_agreement_pct`` (real % of the ensemble's
+        300 trees agreeing with the majority class) + a calibrated
+        ``confidence_band`` on top of the ensemble std-dev signal already
+        live in ``/pharma/admet-smiles``.
+
+        Args:
+            smiles: The compound to check.
+            model: One of ``"bbb"``, ``"pgp"``, ``"herg"``, ``"dili"``.
+        """
+        payload = {"smiles": smiles, "model": model}
+        return self._t.post("/api/v1/compliance/uncertainty-quantification/check", payload)
+
+    def audit_trail_check(self, sample_records: list[dict[str, Any]]) -> dict[str, Any]:
+        """
+        ALCOA+ audit-trail structural pre-check against the real text of
+        21 CFR Part 11 Section 11.10(e). Submit a SAMPLE of your log-record
+        format (never real production data) -- checks for 4 structural
+        markers (attributable/timestamp/action/append-only signal) via
+        token-based key-name matching. Known-pattern-only, not a guarantee.
+        """
+        payload = {"sample_records": sample_records}
+        return self._t.post("/api/v1/compliance/audit-trail/check", payload)
+
+    def genomic_sanitizer_check(self, text: str) -> dict[str, Any]:
+        """
+        Known-pattern residual-identifier pre-check (GDPR Article 9) for a
+        genomic/clinical text SAMPLE (FASTA header, CSV row -- never real
+        patient data). Scans for email/US-SSN-format/dates/labeled-MRN/
+        labeled-name via token-based regex. *** NOT a de-identification
+        guarantee *** -- a clean result means no KNOWN pattern was found,
+        not that the text is free of identifying information.
+        """
+        payload = {"text": text}
+        return self._t.post("/api/v1/compliance/genomic-sanitizer/check", payload)
+
+    def representation_robustness_check(
+        self, smiles: str, model: str, n_variants: int = 10
+    ) -> dict[str, Any]:
+        """
+        Representation-invariance robustness check (real SMILES-enumeration
+        methodology, Bjerrum 2017) -- generates N alternate, chemically-
+        identical SMILES rewrites of your molecule and reports the spread
+        of the model's prediction across them. *** NOT an adversarial
+        attack test *** -- tests invariance to how the molecule is spelled
+        as text, not robustness to a deliberately crafted perturbation.
+
+        Args:
+            smiles: The compound to check.
+            model: One of ``"bbb"``, ``"pgp"``, ``"herg"``, ``"dili"``.
+            n_variants: Number of alternate SMILES to generate (1-50).
+        """
+        payload = {"smiles": smiles, "model": model, "n_variants": n_variants}
+        return self._t.post("/api/v1/compliance/representation-robustness/check", payload)
+
+    def feature_attribution_check(
+        self, smiles: str, model: str, top_k: int = 10
+    ) -> dict[str, Any]:
+        """
+        Global-Importance-Weighted Atom Highlighting (no SHAP dependency):
+        takes the Morgan fingerprint bits actually ON in your molecule,
+        ranks them by the model's real ``feature_importances_``, maps the
+        top-K to real atom/radius environments via RDKit. *** NOT SHAP,
+        NOT a true local explanation *** -- reports an explicit
+        ``descriptor_importance_residual_pct`` for the part of the model's
+        importance that never maps to a specific atom.
+
+        Args:
+            smiles: The compound to check.
+            model: One of ``"bbb"``, ``"pgp"``, ``"herg"``, ``"dili"``.
+            top_k: Number of top-ranked atom highlights to return (1-50).
+        """
+        payload = {"smiles": smiles, "model": model, "top_k": top_k}
+        return self._t.post("/api/v1/compliance/feature-attribution/check", payload)
+
+    def engine_consensus_check(self, n_qubits: int) -> dict[str, Any]:
+        """
+        Cross-Engine Consensus check: verifies the platform's 3 independent
+        O(1) amplitude-engine implementations (Rust Native, WASM Log-Scalar,
+        Python fallback) agree within 1e-12 for your specific n_qubits.
+        Wraps the platform's own internal, PRODUCTION READY consensus
+        probe (already gates this platform's own deployments) -- a
+        different kind of Article 15 signal than the ADMET-model checks
+        above: tests the core engine's own numerical consistency, not a
+        downstream classifier.
+
+        Args:
+            n_qubits: The dimensionality your own screening/VQE job uses
+                (1 to 5,000,000,000).
+        """
+        payload = {"n_qubits": n_qubits}
+        return self._t.post("/api/v1/compliance/engine-consensus/check", payload)

@@ -850,5 +850,129 @@ class TestNewModuleClasses:
         assert self.transport.post.call_args[0][0] == "/api/v1/sovereign/assess"
 
 
+class TestComplianceModule:
+    def setup_method(self):
+        self.transport = _mock_transport({"status": "ok"})
+        self.client = AbsoluteClient()
+        self.client._transport = self.transport
+        self.client.compliance._t = self.transport
+
+    def test_assess_endpoint(self):
+        self.client.compliance.assess(system_id="sys-1", domain="pharma")
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/article9/assess"
+        body = self.transport.post.call_args[0][1]
+        assert body["system_id"] == "sys-1"
+        assert body["domain"] == "pharma"
+        assert "description" not in body
+
+    def test_assess_endpoint_includes_description_when_given(self):
+        self.client.compliance.assess(system_id="sys-1", domain="pharma", description="x")
+        assert self.transport.post.call_args[0][1]["description"] == "x"
+
+    def test_report_endpoint(self):
+        self.client.compliance.report("assess-1")
+        self.transport.get.assert_called_with("/api/v1/compliance/article9/report/assess-1")
+
+    def test_gap_analysis_endpoint(self):
+        self.client.compliance.gap_analysis("assess-1")
+        self.transport.get.assert_called_with("/api/v1/compliance/article9/gap-analysis/assess-1")
+
+    def test_certify_endpoint(self):
+        self.client.compliance.certify(system_id="sys-1", assessment_id="assess-1")
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/article9/certify"
+        body = self.transport.post.call_args[0][1]
+        assert body["system_id"] == "sys-1"
+        assert body["assessment_id"] == "assess-1"
+        assert body["include_evidence_package"] is False
+
+    def test_full_package_endpoint(self):
+        self.client.compliance.full_package(system_id="sys-1", domain="pharma")
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/article9/full-package"
+        assert self.transport.post.call_args[0][1]["domain"] == "pharma"
+
+    def test_standards_endpoint(self):
+        self.client.compliance.standards()
+        self.transport.get.assert_called_with("/api/v1/compliance/standards")
+
+    def test_domains_endpoint(self):
+        self.client.compliance.domains()
+        self.transport.get.assert_called_with("/api/v1/compliance/domains")
+
+    def test_pipeline_drift_scan_endpoint(self):
+        self.client.compliance.pipeline_drift_scan("x = 1", filename="pipeline.py")
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/pipeline-drift/scan"
+        body = self.transport.post.call_args[0][1]
+        assert body["source_code"] == "x = 1"
+        assert body["filename"] == "pipeline.py"
+
+    def test_data_provenance_check_endpoint_requires_domain(self):
+        self.client.compliance.data_provenance_check(
+            dataset_id="ds-1", domain="pharma",
+            design_choices="a real, sufficiently long design rationale",
+            quality_attestation=True,
+        )
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/data-provenance/check"
+        body = self.transport.post.call_args[0][1]
+        assert body["dataset_id"] == "ds-1"
+        assert body["domain"] == "pharma"
+        assert body["design_choices"] == "a real, sufficiently long design rationale"
+        assert body["quality_attestation"] is True
+        assert "collection_origin_and_purpose" not in body
+
+    def test_human_oversight_check_endpoint_requires_domain(self):
+        self.client.compliance.human_oversight_check(
+            system_id="sys-1", domain="pharma",
+            monitoring_and_anomaly_detection="real-time drift monitor on all inference calls",
+        )
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/human-oversight/check"
+        body = self.transport.post.call_args[0][1]
+        assert body["system_id"] == "sys-1"
+        assert body["domain"] == "pharma"
+        assert body["involves_biometric_identification"] is False
+        assert body["monitoring_and_anomaly_detection"] == "real-time drift monitor on all inference calls"
+        assert "override_mechanism" not in body
+
+    def test_data_bias_check_endpoint(self):
+        self.client.compliance.data_bias_check("ds-1", ["CCO", "CCN"])
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/data-bias/check"
+        body = self.transport.post.call_args[0][1]
+        assert body["dataset_id"] == "ds-1"
+        assert body["smiles"] == ["CCO", "CCN"]
+
+    def test_uncertainty_quantification_check_endpoint(self):
+        self.client.compliance.uncertainty_quantification_check("CCO", "bbb_classifier")
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/uncertainty-quantification/check"
+        body = self.transport.post.call_args[0][1]
+        assert body["smiles"] == "CCO"
+        assert body["model"] == "bbb_classifier"
+
+    def test_audit_trail_check_endpoint(self):
+        records = [{"timestamp": "2026-08-22T00:00:00Z", "user_id": "u1", "action": "create"}]
+        self.client.compliance.audit_trail_check(records)
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/audit-trail/check"
+        assert self.transport.post.call_args[0][1]["sample_records"] == records
+
+    def test_genomic_sanitizer_check_endpoint(self):
+        self.client.compliance.genomic_sanitizer_check(">seq1 patient@example.com")
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/genomic-sanitizer/check"
+        assert self.transport.post.call_args[0][1]["text"] == ">seq1 patient@example.com"
+
+    def test_representation_robustness_check_endpoint(self):
+        self.client.compliance.representation_robustness_check("CCO", "bbb_classifier", n_variants=5)
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/representation-robustness/check"
+        body = self.transport.post.call_args[0][1]
+        assert body["n_variants"] == 5
+
+    def test_feature_attribution_check_endpoint(self):
+        self.client.compliance.feature_attribution_check("CCO", "bbb_classifier", top_k=3)
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/feature-attribution/check"
+        assert self.transport.post.call_args[0][1]["top_k"] == 3
+
+    def test_engine_consensus_check_endpoint(self):
+        self.client.compliance.engine_consensus_check(53)
+        assert self.transport.post.call_args[0][0] == "/api/v1/compliance/engine-consensus/check"
+        assert self.transport.post.call_args[0][1]["n_qubits"] == 53
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

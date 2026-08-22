@@ -13,6 +13,7 @@ from .modules import (
     ChemistryModule,
     ClimateModule,
     CoalitionModule,
+    ComplianceModule,
     CreditsModule,
     CryptographyModule,
     DefenseModule,
@@ -156,6 +157,9 @@ class AbsoluteClient:
 
         # Post-quantum cryptography (NIST FIPS 203/204/205, PUF, key exchange)
         self.cryptography = CryptographyModule(self._transport)
+
+        # EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit (Etap 1-6)
+        self.compliance = ComplianceModule(self._transport)
 
     # ─── Core compute ─────────────────────────────────────────────────────────
 
