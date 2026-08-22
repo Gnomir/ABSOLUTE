@@ -74,10 +74,21 @@ class AqoeClientTest {
 
     @Test
     fun testScreenResult() {
-        push(200, """{"hits":5}""")
+        // 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+        // (`{"hits":5}`) and never checked which URL was actually called --
+        // both hid real bugs: screen() called /pharma/screen (needs full
+        // Compound objects, always 422s on plain SMILES, confirmed live)
+        // instead of /pharma/screen-smiles, and "hits" is really an array
+        // of compound objects, not a count.
+        push(200, """{"hits":[
+            {"id":"c0","smiles":"CC","candidate_score":0.58,"pains_alert":{"type":"NONE","count":0}},
+            {"id":"c1","smiles":"CCO","candidate_score":0.31,"pains_alert":{"type":"NONE","count":0}}
+        ]}""")
         val r = client().screen(listOf("CC", "CCO"), "EGFR")
-        assertEquals(5, r.hits)
+        assertEquals(2, r.hitCount)
+        assertTrue(r.hitsJson.contains("\"candidate_score\":0.58"))
         assertEquals("POST", lastMethod)
+        assertTrue(lastUrl.contains("/pharma/screen-smiles"))
     }
 
     @Test
@@ -91,6 +102,10 @@ class AqoeClientTest {
     fun testAdmetSuccess() {
         push(200, "{}")
         client().admet("CC(=O)O")
+        // 2026-08-22 fix regression: admet() used to call /pharma/admet
+        // (needs a `compounds` list, always 422s, confirmed live) instead
+        // of /pharma/admet-smiles.
+        assertTrue(lastUrl.contains("/pharma/admet-smiles"))
     }
 
     @Test
