@@ -1245,3 +1245,40 @@ class TestFeatureAttributionCheckEndpoint:
         body = r.json()
         assert body["smiles_valid"] is False
         assert body["error"]
+
+
+class TestEngineConsensusCheckEndpoint:
+    """POST /compliance/engine-consensus/check -- K-80."""
+
+    def test_small_n_qubits_all_engines_consensus(self, client):
+        r = client.post("/api/v1/compliance/engine-consensus/check", json={
+            "n_qubits": 53,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["passed"] is True
+        assert body["global_max_divergence"] == 0.0
+        assert body["tolerance"] == 1e-12
+        assert body["engines_available"] == {"python": True, "wasm": True, "rust": True}
+        assert len(body["per_epsilon_results"]) == 3
+        assert "Article 15" in body["article_reference"]
+
+    def test_mantissa_horizon_n_qubits_still_consensus(self, client):
+        r = client.post("/api/v1/compliance/engine-consensus/check", json={
+            "n_qubits": 5000,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["passed"] is True
+
+    def test_zero_n_qubits_rejected(self, client):
+        r = client.post("/api/v1/compliance/engine-consensus/check", json={
+            "n_qubits": 0,
+        })
+        assert r.status_code == 422
+
+    def test_over_max_n_qubits_rejected(self, client):
+        r = client.post("/api/v1/compliance/engine-consensus/check", json={
+            "n_qubits": 5_000_000_001,
+        })
+        assert r.status_code == 422

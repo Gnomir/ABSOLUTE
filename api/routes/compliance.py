@@ -40,6 +40,7 @@ from core.audit_trail_pre_check import (
     NoRecordsSubmitted, TooManyRecords, check_audit_trail_markers,
 )
 from core.data_bias_pre_check import TooManyCompounds, check_data_bias
+from core.engine_consensus_check import InvalidQubitCount, check_engine_consensus
 from core.feature_attribution_check import check_feature_attribution
 from core.genomic_data_sanitizer_check import (
     TextTooLong, check_genomic_data_sanitizer,
@@ -477,6 +478,38 @@ class FeatureAttributionResponse(BaseModel):
     descriptor_importance_residual_pct: float
     descriptor_names_not_atom_mappable: List[str]
     error: Optional[str] = None
+    article_reference: str
+    methodology_note: str
+
+
+class EngineConsensusEngineResultResponse(BaseModel):
+    engine_name: str
+    available: bool
+    probability: Optional[float] = None
+    error: Optional[str] = None
+
+
+class EngineConsensusEpsilonResultResponse(BaseModel):
+    epsilon: float
+    max_divergence: float
+    consensus_passed: bool
+    engines: List[EngineConsensusEngineResultResponse]
+
+
+class EngineConsensusCheckRequest(BaseModel):
+    n_qubits: int = Field(
+        ..., ge=1, le=5_000_000_000,
+        description="The dimensionality your own screening/VQE job uses.",
+    )
+
+
+class EngineConsensusCheckResponse(BaseModel):
+    n_qubits: int
+    passed: bool
+    global_max_divergence: float
+    tolerance: float
+    engines_available: Dict[str, bool]
+    per_epsilon_results: List[EngineConsensusEpsilonResultResponse]
     article_reference: str
     methodology_note: str
 
@@ -1239,6 +1272,70 @@ async def feature_attribution_check(req: FeatureAttributionRequest, request: Req
             "feature_importances_ (trained, not invented); only bits "
             "actually present in this molecule are shown. It does NOT "
             "and CANNOT certify explainability compliance -- that "
+            "judgment remains the provider's own responsibility."
+        ),
+    )
+
+
+@router.post(
+    "/compliance/engine-consensus/check",
+    response_model=EngineConsensusCheckResponse,
+    tags=["compliance"],
+)
+async def engine_consensus_check(req: EngineConsensusCheckRequest, request: Request):
+    """
+    Cross-Engine Consensus check, related to Article 15 (Accuracy,
+    robustness and cybersecurity, Regulation (EU) 2024/1689) -- see
+    audit/findings/K.md K-80.
+
+    Wraps the platform's own internal, PRODUCTION READY consensus probe
+    (core/cross_engine_consensus.py, "Paper #16" -- already gates this
+    platform's own deployments via api/routes/sentinel.py) for a
+    client-supplied n_qubits. Computes P_success three independent ways
+    (Rust Native, WASM Log-Scalar, Python fallback) at 3 representative
+    epsilon values and reports the maximum pairwise divergence -- a
+    tolerance of 1e-12 is required for consensus.
+
+    This checks the CORE O(1) amplitude engine's own internal numerical
+    consistency for your specific screening/VQE dimensionality -- a
+    different kind of Article 15 signal than the ADMET-model uncertainty
+    (Etap 6.5) or representation-invariance (Etap 6.8) checks. It does
+    NOT and CANNOT certify Article 15 compliance -- that determination
+    remains the provider's own responsibility.
+    """
+    await _check_domain_license_or_credit(
+        request, qubits=1, endpoint="/compliance/engine-consensus/check"
+    )
+    try:
+        result = check_engine_consensus(req.n_qubits)
+    except InvalidQubitCount as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    return EngineConsensusCheckResponse(
+        n_qubits=result.n_qubits,
+        passed=result.passed,
+        global_max_divergence=result.global_max_divergence,
+        tolerance=result.tolerance,
+        engines_available=result.engines_available,
+        per_epsilon_results=[
+            EngineConsensusEpsilonResultResponse(
+                epsilon=r["epsilon"],
+                max_divergence=r["max_divergence"],
+                consensus_passed=r["consensus_passed"],
+                engines=[
+                    EngineConsensusEngineResultResponse(**e) for e in r["engines"]
+                ],
+            )
+            for r in result.per_epsilon_results
+        ],
+        article_reference="Article 15 (Accuracy, robustness and cybersecurity), Regulation (EU) 2024/1689",
+        methodology_note=(
+            "Verifies that 3 independent implementations of the core "
+            "O(1) amplitude engine (Rust Native, WASM Log-Scalar, "
+            "Python fallback) agree within 1e-12 for your specific "
+            "n_qubits. This is a real, already-production internal "
+            "consensus probe -- not a new, unverified methodology. It "
+            "does NOT and CANNOT certify Article 15 compliance -- that "
             "judgment remains the provider's own responsibility."
         ),
     )
