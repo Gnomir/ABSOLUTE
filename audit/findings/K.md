@@ -2293,6 +2293,135 @@ K-59's відомий gotcha з колізією модулів).
 
 ---
 
+### K-66 — Базовий Python SDK (`aqoe-sdk`): 6 реальних багів у `Pharma*Result`-класах, ПЛЮС виявлення, що весь `modules.py`/`models.py`-шар — мертвий, недосяжний код ✅ ФІКСИ ЖИВО ПЕРЕВІРЕНІ, АРХІТЕКТУРНЕ ПИТАННЯ ВІДКРИТЕ (потребує рішення партнера)
+
+Продовження циклу "поглиблення" — перевірив 4 останні неаудійовані
+частини екосистеми 20 SDK (MATLAB, Rust, TypeScript, базовий
+`aqoe-sdk`). Rust і TypeScript — безпечний generic-passthrough дизайн
+(`AqoeResult.get(key)` повертає сирий `serde_json::Value`/`unknown`,
+без завчасного припущення про тип), той самий принцип, що вже
+підтверджений для C/C++/Bash/PowerShell. MATLAB SDK — 2 реальні баги,
+той самий клас що K-61 (`hits` мапиться на число через
+`extractNum(r.body, "hits")`, regex `[0-9.+\-e]+` ніколи не матчить
+масив; `credits()` викликає неіснуючий `/api/v1/developer/credits`,
+реальний шлях `/api/v1/billing/credits/balance` — той самий клас, що
+K-60/K-63/K-64) — виправлено; ОБИДВІ реальні API-цілі перевірено живо
+curl-ом (`/api/v1/developer/credits` → 404,
+`/api/v1/billing/credits/balance` → 401 auth-required, тобто реально
+існує). `screen()` перероблено на `jsondecode()` (MATLAB/Octave має
+вбудований JSON-парсер, на відміну від Lua/R/Julia з K-61 — не
+знадобився bracket-depth-хак).
+
+**Чесне обмеження верифікації, не приховане:** повний клас `AqoeClient.m`
+НЕ вдалось прогнати в реальному інтерпретаторі через попередньо
+існуючу (не мою) неточність — файл заявляє сумісність із "GNU Octave
+7.0+", але використовує MATLAB-only тип `string` (`BaseUrl (1,1)
+string = ...`), якого в Octave 8.4 (публічний Docker-образ
+`gnuoctave/octave:8.4.0`, реально запущено) взагалі немає:
+`error: 'string' undefined`. Реального MATLAB-ліцензії в цьому
+середовищі немає. Замість фейкового "живо верифіковано" —
+верифіковано ЧАСТКОВО, чесно: ізольовано прогнав саме ту логіку, що
+змінилась (`jsondecode`-екстракція хітів, `extractNum`-регекс для
+balance) окремим скриптом БЕЗ `classdef`-обгортки в тому самому
+Octave-контейнері — обидва дали правильний результат
+(`hitCount=2`, `balance=42.5`). Додано dependency-injection точку
+(`HttpFn`-властивість, 3-й опційний аргумент конструктора) і
+поведінкові тести в `tests/test_aqoe.m` (раніше файл лише перевіряв
+наявність рядків у вихідному тексті — той самий root cause, що і в
+самому багу), але сам тестовий файл так само не вдалось прогнати
+end-to-end через ту саму `string`-несумісність. Не виправлено в межах
+цього фікса (переписування типової системи всього SDK — поза обсягом
+точкового бага).
+
+**Базовий `aqoe-sdk` (Python) — значно глибша знахідка.** Пакет має
+ДВІ повністю паралельні, незалежні клієнтські архітектури:
+1. `AqoeClient` (`client.py`) + `AqoeResult` (`result.py`) —
+   РЕАЛЬНИЙ, задокументований у `README.md`, публічний API
+   (`aqoe.screen()`, `aqoe.admet()`, `aqoe.vqe()`, `aqoe.optimize()`).
+   Generic-passthrough дизайн, той самий безпечний патерн, що
+   TypeScript/Rust — жодних багів не знайдено.
+2. `modules.py` (`PharmaModule`, `LogisticsModule`, `FinanceModule`,
+   ...) + `models.py` (~40 типізованих dataclass-результатів,
+   `PharmaScreenResult`, `PharmaFoldResult`, `PharmaVQEResult` тощо) —
+   **НІКОЛИ не підключені до `AqoeClient.__init__`** (лише
+   `self.developer = DeveloperKeysModule(...)` реально є; `self.pharma`
+   не існує — `AttributeError` при спробі `client.pharma`). Живо
+   підтверджено спробою реального виклику.
+
+**6 реальних багів знайдено й виправлено В ЦЬОМУ мертвому коді**
+(до відкриття, що він недосяжний):
+- `PharmaScreenResult`: `total_compounds` читав неіснуючі
+  `total_compounds`/`compounds` (реальне поле —
+  `compounds_screened`); `target_protein`/`binding_threshold_kcal`
+  читались із response (там їх ніколи не було — це echo запиту, а не
+  поле відповіді) — тепер передаються явно від виклику, що вже знає
+  реальні значення; `engine`/`execution_time_ms` читали неіснуючі
+  ключі (реальні — `quantum_engine`/`computation_time_ms`).
+- `PharmaADMETResult`/`PharmaPhysChemResult`: той самий
+  `engine`/`execution_time_ms`-баг.
+- `PharmaFoldResult` — найтяжчий випадок: **6 з 9 полів** неправильні.
+  `minimum_energy`→`minimum_energy_kcal_mol`; `secondary_structure`
+  читав ключ `"secondary_structure"` (не існує) замість реального
+  `"structure"`; `melting_temperature_k`/`tm_k`→
+  `thermal_stability_tm_k`; `radius_of_gyration_A`/`rg_A`,
+  `ph_correction`, `temperature_correction` — не існують У ВІДПОВІДІ
+  ВЗАГАЛІ, під жодною назвою (видалено, замінено на реальний
+  `ph_stability`-словник); `engine`/`execution_time_ms`-баг той самий.
+- `PharmaVQEResult`: `homo_energy`/`lumo_energy`/`homo_lumo_gap` —
+  фіктивні поля, `/pharma/vqe` (реальний ab-initio Hartree-Fock+UCCSD
+  конвеєр) НЕ повертає orbital breakdown узагалі (на відміну від
+  СТАРОГО `/chemistry`-heuristic-ендпоінту, що дійсно повертає
+  `homo_lumo_gap_ev` — див. нижче); `iterations`→
+  `iterations_to_converge`; `engine`/`execution_time_ms`-баг той
+  самий; додано реальне `energy_error_hartree` на заміну видалених
+  фіктивних полів.
+- `PharmaExportResult`/`PharmaModule.export()` — **найсерйозніший**:
+  `POST /pharma/export` — `StreamingResponse` (реальний `text/csv`,
+  НЕ JSON), а транспортний шар (`_http.py::HttpTransport._send()`)
+  безумовно робив `json.loads()` на кожній відповіді → `export()`
+  **завжди кидав `AqoeError("Invalid JSON response...")` на реальному
+  виклику**, функція повністю нероздатна. Виправлено: новий
+  `HttpTransport.post_raw()` (повертає сирий текст, той самий
+  error-handling через факторизовані `_raise_http_error`/
+  `_raise_url_error`), `export()` тепер його використовує. Заразом
+  виправлено off-by-one у `row_count` (рахував `\n` включно з
+  заголовком).
+
+**Незалежна, чесна знахідка при перевірці ФАКТИЧНО досяжного шляху:**
+`AqoeClient.vqe()` (реальний, у README) викликає `/chemistry`
+`operation=vqe_compute` — СТАРИЙ, евристичний рушій (чесно
+задокументований у власній відповіді: `"homo_lumo_gap_note":
+"Amplitude-driven heuristic saturates for molecules with >=10
+electrons..."`), НЕ новий реальний ab-initio `/pharma/vqe`-конвеєр.
+Обидва реально працюють (живо перевірено), просто це різні,
+паралельні VQE-реалізації на сервері — SDK-фасад показує старішу з
+двох. Це НЕ баг цього фіксу, задокументовано як спостереження.
+
+**Живо перевірено:** 10 нових regression-тестів
+(`aqoe-sdk/tests/test_pharma_module.py`) з мок-відповідями, скопійованими
+ДОСЛІВНО з реальних `curl`-викликів проти живого сервера під час цього
+фікса — жоден мок не вигаданий. Плюс прямий live end-to-end виклик
+`PharmaModule` (не через `AqoeClient`, оскільки не підключений) проти
+реального сервера для `fold_protein`/`vqe`/`screen_compounds`/`admet`
+— усі повернули реальні, коректно розпарсені значення. 113/113
+існуючих тестів пакета (без змін) + 10 нових = усі пройшли.
+(`test_sdk_v5.py` виключено з прогону — попередньо існуюча, не
+пов'язана з цим фіксом помилка імпорту `AbsoluteClient`, torkнено
+03.08.2026, задокументовано, не виправлено в межах цього фікса.)
+
+**ВІДКРИТЕ АРХІТЕКТУРНЕ ПИТАННЯ — не вирішено односторонньо:**
+чи підключати `self.pharma = PharmaModule(self._http)` (і аналогічно
+інші модулі) до `AqoeClient.__init__`? За: тепер код коректний і живо
+перевірений, дає доступ до можливостей, яких немає в реальному
+API взагалі (`fold_protein`, `physchem`, `export`, реальний ab-initio
+VQE) — реальний, значний capability-гап для лабораторій, що
+покладаються на офіційний SDK. Проти: це рішення про новий публічний
+API surface (semver, README, потенційна плутанина
+`client.vqe()` vs `client.pharma.vqe()` з різними реалізаціями), не
+проста заміна багу — свідомо не зроблено без явного рішення.
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив
