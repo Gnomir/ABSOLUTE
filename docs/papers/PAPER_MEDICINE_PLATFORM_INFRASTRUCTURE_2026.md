@@ -101,6 +101,12 @@
   regex-патернів, урок K-75 про false positives застосовано напряму,
   живо перевірено на реальному сервері. **Tier 2 Етапу 6 повністю
   закритий.**
+- §9.5.2 доповнено вдев'яте: Етап 6.8 — дослідницький spike знайшов,
+  що "Adversarial Robustness Test" ховає дві різні задачі; реалізовано
+  ЛИШЕ representation-invariance (реальна опублікована методологія,
+  Bjerrum 2017 SMILES enumeration), чесно перейменовано з явним "NOT
+  an adversarial attack test" disclaimer, справжня adversarial-атака
+  лишається окремим незакритим напрямом.
 **Статус:** внутрішній науково-технічний звіт, підготовлений до зовнішньої публікації
 **Пов'язана робота:** цей документ доповнює `docs/papers/PAPER_03_MEDICINE_PLATFORM_EMPIRICAL_2026.md`
 (алгоритмічне ядро, ML-моделі, обчислювальні бенчмарки) описом чотирьох
@@ -1299,6 +1305,34 @@ false-positive на "Homo sapiens" чи accession number); порожній
 **Цим Tier 2 Етапу 6 повністю закритий** — залишається Tier 3 (6.8
 Adversarial Robustness, 6.9 XAI Feature Attribution), обидва явно
 позначені "дослідницький spike перед кодом".
+
+Перший пункт Tier 3 — **дослідницький spike, а не одразу код**
+(`docs/roadmaps/ETAP_6_8_ADVERSARIAL_ROBUSTNESS_SPIKE_2026-08-22.md`).
+Ключова знахідка: roadmap-ярлик "Adversarial Robustness Test" ховає
+дві принципово різні задачі. (A) Representation-invariance robustness
+— чи змінюється прогноз, якщо ту саму молекулу записати іншим
+SMILES-рядком — реальна, опублікована методологія (Bjerrum 2017,
+SMILES enumeration), RDKit `Chem.MolToSmiles(doRandom=True)`. (B)
+Справжня adversarial-атака — навмисне хімічне збурення, що перевертає
+прогноз — потребує курованого набору bioisosteric-замін і search-
+процедури, яких у репозиторії немає; побудувати чесно за один прохід
+означало б повторити той самий клас ризику, що K-76 щойно знайшов у
+`PAPER_12`. Партнеру прямо представлено вибір — обрано "зробити (A)
+зараз, чесно назвати"; (B) лишається окремим, НЕ закритим напрямом.
+
+**`POST /compliance/representation-robustness/check`** —
+`core/representation_robustness_check.py` генерує N альтернативних
+SMILES-записів тієї самої молекули, перевикористовує
+`core/prediction_uncertainty.py::quantify()` (K-74) без змін для
+кожного варіанту, рахує розкид прогнозу. Живо підтверджено двічі
+(до й після коду): реальний RDKit `doRandom=True` дав 19 унікальних
+записів aspirin з 20 спроб; 4 реальні моделі на 11 варіантах nicotine
+дали розкид рівно 0.0 — архітектурна гарантія через fingerprint/
+дескрипторну featurization, тепер емпірично підтверджена. Найважливіше
+в цьому пункті — не код, а чесність назви: докстрінг модуля,
+докстрінг ендпоінта й `methodology_note` тричі повторюють "THIS IS
+NOT AN ADVERSARIAL ATTACK TEST". 11 нових тестів, 115/115
+(`test_compliance.py` + `test_representation_robustness_check.py`).
 
 ### 9.6. Асинхронна синхронізація: наука не відбувається в одну сесію
 
