@@ -493,7 +493,9 @@ class PharmaModule:
             payload["reference_compound"] = reference_compound
 
         data = self._t.post("/pharma/screen", payload)
-        return PharmaScreenResult.from_dict(data)
+        return PharmaScreenResult.from_dict(
+            data, target_protein=target_protein,
+            binding_threshold_kcal=binding_threshold_kcal)
 
     def admet(
         self,
@@ -583,7 +585,7 @@ class PharmaModule:
         Predict protein folding conformation using quantum-inspired optimization.
 
         Returns minimum energy structure, secondary structure fractions (helix/sheet/coil),
-        melting temperature (Tm), radius of gyration (Rg), and pH/temperature corrections.
+        melting temperature (Tm), and pH stability range.
 
         Args:
             sequence: Amino acid sequence (1-letter code, e.g., "ACDEFGHIKLMNPQRSTVWY").
@@ -602,7 +604,7 @@ class PharmaModule:
             ...     ph=7.4,
             ...     temperature_k=310.15
             ... )
-            >>> print(f"E_min={result.minimum_energy} kcal/mol, Tm={result.melting_temperature_k}K")
+            >>> print(f"E_min={result.minimum_energy_kcal_mol} kcal/mol, Tm={result.thermal_stability_tm_k}K")
             >>> print(f"Secondary structure: {result.secondary_structure}")
         """
         payload: dict[str, Any] = {
@@ -626,8 +628,8 @@ class PharmaModule:
         """
         Calculate molecular ground-state energy using Variational Quantum Eigensolver.
 
-        Returns ground-state energy (Hartree/eV), HOMO-LUMO gap, convergence status,
-        and molecular orbital analysis. Supports 24 molecules and 3 basis sets.
+        Returns ground-state energy (Hartree/eV), convergence status, and
+        energy error vs. the reference value. Supports 24 molecules and 3 basis sets.
 
         Args:
             molecule: Molecule identifier (e.g., "H2O", "CH4", "CO2", "Caffeine").
@@ -640,7 +642,7 @@ class PharmaModule:
             performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
 
         Returns:
-            :class:`PharmaVQEResult` with energy and orbital data.
+            :class:`PharmaVQEResult` with ground-state energy and convergence data.
 
         Example:
             >>> result = client.pharma.vqe(
@@ -649,7 +651,7 @@ class PharmaModule:
             ...     max_iterations=100
             ... )
             >>> print(f"E_0={result.ground_state_energy_hartree} Ha")
-            >>> print(f"HOMO-LUMO gap={result.homo_lumo_gap} Ha")
+            >>> print(f"Energy error={result.energy_error_hartree} Ha")
             >>> print(f"Converged: {result.converged} in {result.iterations} iterations")
         """
         payload: dict[str, Any] = {
@@ -699,14 +701,23 @@ class PharmaModule:
             >>> export_result.save_to_file("egfr_screening.csv")
             >>> print(f"Exported {export_result.row_count} hits to {export_result.filename}")
         """
+        # 2026-08-22 fix: POST /pharma/export is a StreamingResponse (real
+        # text/csv or text/tab-separated-values body, not JSON) -- this used
+        # to call self._t.post(), whose transport unconditionally does
+        # json.loads() on the response, so every real call raised
+        # AqoeError("Invalid JSON response from API: ...") and export()
+        # never actually worked. post_raw() returns the decoded text as-is.
         payload: dict[str, Any] = {
             "hits": hits,
             "format": format,
             "filename": filename,
-            "performance_priority": performance_priority,
         }
-        data = self._t.post("/pharma/export", payload)
-        return PharmaExportResult.from_dict(data)
+        content = self._t.post_raw("/pharma/export", payload)
+        return PharmaExportResult.from_dict({
+            "content": content,
+            "format": format,
+            "filename": f"{filename}.{format}",
+        })
 
     def capabilities(self) -> dict[str, Any]:
         """Return pharma module capabilities and supported features."""

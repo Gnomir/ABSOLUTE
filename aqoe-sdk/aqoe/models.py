@@ -366,17 +366,36 @@ class PharmaScreenResult:
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "PharmaScreenResult":
+    def from_dict(
+        cls, d: dict[str, Any],
+        target_protein: str | None = None,
+        binding_threshold_kcal: float | None = None,
+    ) -> "PharmaScreenResult":
+        # 2026-08-22 fix: ScreenResponse (api/routes/pharma.py) never echoes
+        # target_protein or binding_threshold_kcal back -- both are request
+        # parameters, not response fields, so d.get(...) always silently
+        # fell through to the "unknown"/-7.0 defaults regardless of what was
+        # actually requested. Now passed through explicitly from the caller
+        # (PharmaModule.screen_compounds(), which already has the real
+        # values), with the old d.get() kept only as a forward-compat
+        # fallback if the API ever starts echoing them. Also fixed:
+        # total_compounds read "total_compounds"/"compounds" (neither is
+        # real; real field is "compounds_screened"), and engine/
+        # execution_time_ms read "engine"/"execution_time_ms" (real fields
+        # are "quantum_engine"/"computation_time_ms").
         return cls(
-            target_protein=d.get("target_protein", "unknown"),
-            total_compounds=int(
-                d.get("total_compounds", d.get("compounds", 0))),
+            target_protein=(
+                target_protein if target_protein is not None
+                else d.get("target_protein", "unknown")),
+            total_compounds=int(d.get("compounds_screened", 0)),
             hits_count=int(d.get("hits_count", len(d.get("hits", [])))),
-            binding_threshold_kcal=d.get("binding_threshold_kcal", -7.0),
+            binding_threshold_kcal=(
+                binding_threshold_kcal if binding_threshold_kcal is not None
+                else d.get("binding_threshold_kcal", -7.0)),
             hits=d.get("hits", []),
             reference_comparison=d.get("reference_comparison"),
-            engine=d.get("engine", "unknown"),
-            execution_time_ms=d.get("execution_time_ms", 0.0),
+            engine=d.get("quantum_engine", "unknown"),
+            execution_time_ms=d.get("computation_time_ms", 0.0),
             raw=d,
         )
 
@@ -417,8 +436,10 @@ class PharmaADMETResult:
         return cls(
             compounds_analyzed=int(d.get("compounds_analyzed", len(results))),
             results=results,
-            engine=d.get("engine", "unknown"),
-            execution_time_ms=d.get("execution_time_ms", 0.0),
+            # 2026-08-22 fix: real ADMETResponse field is "quantum_engine"/
+            # "computation_time_ms", not "engine"/"execution_time_ms".
+            engine=d.get("quantum_engine", "unknown"),
+            execution_time_ms=d.get("computation_time_ms", 0.0),
             raw=d,
         )
 
@@ -462,8 +483,11 @@ class PharmaPhysChemResult:
             compounds_analyzed=int(d.get("compounds_analyzed", len(results))),
             results=results,
             ph_target=d.get("ph_target", 7.4),
-            engine=d.get("engine", "unknown"),
-            execution_time_ms=d.get("execution_time_ms", 0.0),
+            # 2026-08-22 fix: same engine/execution_time_ms mismatch as
+            # PharmaADMETResult -- real fields are quantum_engine/
+            # computation_time_ms.
+            engine=d.get("quantum_engine", "unknown"),
+            execution_time_ms=d.get("computation_time_ms", 0.0),
             raw=d,
         )
 
@@ -480,43 +504,49 @@ class PharmaFoldResult:
     Result of protein folding computation (Pharma v3.0).
 
     Contains minimum energy conformation, secondary structure prediction,
-    melting temperature, and pH/temperature corrections.
+    melting temperature, and pH stability range.
+
+    2026-08-22 fix: live-verified against the real FoldResponse
+    (api/routes/pharma.py, confirmed via a real POST /pharma/fold call) --
+    6 of the previous 9 fields were wrong. Real field names:
+    minimum_energy_kcal_mol (not "minimum_energy"), structure (not
+    "secondary_structure" -- that key doesn't exist on the response at
+    all), thermal_stability_tm_k (not "melting_temperature_k"/"tm_k"),
+    quantum_engine/computation_time_ms (not "engine"/"execution_time_ms").
+    radius_of_gyration_A, ph_correction, and temperature_correction never
+    existed anywhere in the real response under any name -- removed rather
+    than kept as permanently-fake defaults; ph_stability (the real nested
+    dict with optimal_ph/stable_range_low/stable_range_high) is exposed
+    instead, since it's what the API actually returns for pH information.
     """
 
     sequence_length: int
-    minimum_energy: float  # kcal/mol
+    minimum_energy_kcal_mol: float
     secondary_structure: dict[str, float]  # helix, sheet, coil fractions
-    melting_temperature_k: float  # Tm in Kelvin
-    radius_of_gyration_A: float  # Rg in Angstroms
-    ph_correction: float
-    temperature_correction: float
+    thermal_stability_tm_k: float  # Tm in Kelvin
+    ph_stability: dict[str, float]  # optimal_ph, stable_range_low/high
     engine: str
     execution_time_ms: float
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "PharmaFoldResult":
-        ss = d.get("secondary_structure", {})
         return cls(
-            sequence_length=int(
-                d.get("sequence_length", d.get("residues", 0))),
-            minimum_energy=d.get("minimum_energy", 0.0),
-            secondary_structure=ss,
-            melting_temperature_k=d.get(
-                "melting_temperature_k", d.get("tm_k", 310.15)),
-            radius_of_gyration_A=d.get(
-                "radius_of_gyration_A", d.get("rg_A", 0.0)),
-            ph_correction=d.get("ph_correction", 0.0),
-            temperature_correction=d.get("temperature_correction", 0.0),
-            engine=d.get("engine", "unknown"),
-            execution_time_ms=d.get("execution_time_ms", 0.0),
+            sequence_length=int(d.get("sequence_length", 0)),
+            minimum_energy_kcal_mol=d.get("minimum_energy_kcal_mol", 0.0),
+            secondary_structure=d.get("structure", {}),
+            thermal_stability_tm_k=d.get("thermal_stability_tm_k", 0.0),
+            ph_stability=d.get("ph_stability", {}),
+            engine=d.get("quantum_engine", "unknown"),
+            execution_time_ms=d.get("computation_time_ms", 0.0),
             raw=d,
         )
 
     def __str__(self) -> str:
         return (
             f"PharmaFoldResult(length={self.sequence_length}, "
-            f"E_min={self.minimum_energy:.2f} kcal/mol, Tm={self.melting_temperature_k:.1f}K)"
+            f"E_min={self.minimum_energy_kcal_mol:.2f} kcal/mol, "
+            f"Tm={self.thermal_stability_tm_k:.1f}K)"
         )
 
 
@@ -525,17 +555,26 @@ class PharmaVQEResult:
     """
     Result of Variational Quantum Eigensolver calculation (Pharma v3.0).
 
-    Contains ground-state energy, HOMO-LUMO gap, convergence status,
-    and molecular orbital analysis.
+    Contains ground-state energy, convergence status, and energy error
+    vs. the reference value.
+
+    2026-08-22 fix: live-verified against the real VQEResponse
+    (api/routes/pharma.py, confirmed via a real POST /pharma/vqe call).
+    homo_energy/lumo_energy/homo_lumo_gap never existed anywhere in the
+    real response under any name -- the endpoint returns ground-state
+    energy and convergence data, not an orbital energy breakdown. Removed
+    rather than kept as permanently-fake 0.0 placeholders; the real
+    energy_error_hartree field (a genuine convergence-quality signal) is
+    exposed in their place. Also fixed: iterations (real field is
+    "iterations_to_converge") and engine/execution_time_ms (real fields
+    are "quantum_engine"/"computation_time_ms").
     """
 
     molecule: str
     basis_set: str
     ground_state_energy_hartree: float
     ground_state_energy_ev: float
-    homo_energy: float  # Hartree
-    lumo_energy: float  # Hartree
-    homo_lumo_gap: float  # Hartree
+    energy_error_hartree: float
     converged: bool
     iterations: int
     engine: str
@@ -550,13 +589,11 @@ class PharmaVQEResult:
             ground_state_energy_hartree=d.get(
                 "ground_state_energy_hartree", 0.0),
             ground_state_energy_ev=d.get("ground_state_energy_ev", 0.0),
-            homo_energy=d.get("homo_energy", 0.0),
-            lumo_energy=d.get("lumo_energy", 0.0),
-            homo_lumo_gap=d.get("homo_lumo_gap", 0.0),
+            energy_error_hartree=d.get("energy_error_hartree", 0.0),
             converged=d.get("converged", False),
-            iterations=int(d.get("iterations", 0)),
-            engine=d.get("engine", "unknown"),
-            execution_time_ms=d.get("execution_time_ms", 0.0),
+            iterations=int(d.get("iterations_to_converge", 0)),
+            engine=d.get("quantum_engine", "unknown"),
+            execution_time_ms=d.get("computation_time_ms", 0.0),
             raw=d,
         )
 
@@ -564,7 +601,7 @@ class PharmaVQEResult:
         return (
             f"PharmaVQEResult(molecule={self.molecule}, "
             f"E_0={self.ground_state_energy_hartree:.6f} Ha, "
-            f"gap={self.homo_lumo_gap:.4f} Ha, converged={self.converged})"
+            f"error={self.energy_error_hartree:.6f} Ha, converged={self.converged})"
         )
 
 
@@ -575,6 +612,15 @@ class PharmaExportResult:
 
     Contains exported file content (CSV/TSV), column count, row count,
     and download metadata.
+
+    2026-08-22 fix: POST /pharma/export is a StreamingResponse (real
+    text/csv or text/tab-separated-values body) -- there is no JSON
+    envelope, so no "engine"/"execution_time_ms" (or any other metadata
+    field) is ever returned alongside the file content. Those two fields
+    used to be present here always defaulting to "unknown"/0.0 (fabricated,
+    since the transport call that fed this class always raised before
+    reaching this code anyway -- see PharmaModule.export()). Removed rather
+    than kept as permanently-fake placeholders.
     """
 
     format: str  # csv or tsv
@@ -583,8 +629,6 @@ class PharmaExportResult:
     row_count: int
     column_count: int
     columns: list[str]  # Column headers
-    engine: str
-    execution_time_ms: float
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -596,16 +640,19 @@ class PharmaExportResult:
             first_line = content.split("\n")[0]
             columns = first_line.split(
                 ",") if "," in first_line else first_line.split("\t")
+        # Real content always ends with a trailing newline (csv.DictWriter,
+        # lineterminator="\n") and starts with a header line -- data row
+        # count is (non-empty lines) - 1, not a raw newline count (which
+        # over-counts by including the header).
+        n_lines = len([ln for ln in content.split("\n") if ln]) if content else 0
+        default_row_count = max(0, n_lines - 1)
         return cls(
             format=d.get("format", "csv"),
             filename=d.get("filename", "export.csv"),
             content=content,
-            row_count=int(
-                d.get("row_count", content.count("\n") if content else 0)),
+            row_count=int(d.get("row_count", default_row_count)),
             column_count=int(d.get("column_count", len(columns))),
             columns=columns,
-            engine=d.get("engine", "unknown"),
-            execution_time_ms=d.get("execution_time_ms", 0.0),
             raw=d,
         )
 
