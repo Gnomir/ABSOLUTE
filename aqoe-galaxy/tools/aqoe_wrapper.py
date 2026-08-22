@@ -90,28 +90,44 @@ def mode_pharma_screen(args):
     })
     status, text = _request(args.base_url, args.api_key, "POST",
                              "/pharma/screen-smiles", body)
+    if status != 200:
+        print(f"ERROR: /pharma/screen-smiles returned {status}: {text}", file=sys.stderr)
+        sys.exit(1)
 
-    # Score each compound via O(1) amplitude (MW proxy)
+    # 2026-08-22 fix: this used to ignore the real /pharma/screen-smiles
+    # response entirely and instead fire one extra, unrelated /optimize
+    # call per compound with a fake "MW proxy = len(smiles)*3" input,
+    # using the resulting Grover amplitude (which saturates near 1.0 for
+    # typical qubit counts platform-wide) as "aqoe_score" -- a number with
+    # no relationship to binding affinity, potency, or toxicity, while the
+    # real, already-fetched screening data (binding_energy_kcal_mol,
+    # pic50, candidate_score, qed_score, herg_risk) was discarded. Fixed
+    # to read the real hit fields, matching the contract already verified
+    # in aqoe-knime/knime_extension.py (fixed 2026-08-21) and
+    # aqoe-pp/AQOE_Screen.py (K-36): candidate_score is the one bounded
+    # [0,1], always-present composite ranking score.
+    data = json.loads(text)
+    hits_map = {hit.get("smiles", ""): hit for hit in data.get("hits", [])}
+    engine = data.get("quantum_engine", "")
+
     rows = []
-    for i, (smi, name) in enumerate(zip(compounds, names)):
-        # Use SMILES length as a rough MW proxy for demo (real: PubChem lookup)
-        mw_proxy = max(1, min(1023, 50 + len(smi) * 3))
-        qbody    = json.dumps({"qubits": mw_proxy, "target": 1.0})
-        qs, qt   = _request(args.base_url, args.api_key, "POST", "/optimize", qbody)
-        if qs == 200:
-            qdata = json.loads(qt)
-            prob  = qdata.get("probability", 0.0)
-            eng   = qdata.get("engine", "unknown")
-        else:
-            prob, eng = 0.0, "error"
-        rows.append((name, smi, prob, eng))
+    for smi, name in zip(compounds, names):
+        hit = hits_map.get(smi, {})
+        rows.append((
+            name, smi,
+            float(hit.get("candidate_score", 0.0)),
+            float(hit.get("binding_energy_kcal_mol", 0.0)),
+            float(hit.get("pic50", 0.0)),
+            str(hit.get("herg_risk", "")),
+            engine,
+        ))
 
     rows.sort(key=lambda x: -x[2])
 
     with open(args.output, "w", encoding="utf-8") as f:
-        f.write("rank\tname\tsmiles\taqoe_score\tengine\n")
-        for rank, (name, smi, score, eng) in enumerate(rows, 1):
-            f.write(f"{rank}\t{name}\t{smi}\t{score:.6f}\t{eng}\n")
+        f.write("rank\tname\tsmiles\taqoe_score\tbinding_energy_kcal_mol\tpic50\therg_risk\tengine\n")
+        for rank, (name, smi, score, binding_e, pic50, herg, eng) in enumerate(rows, 1):
+            f.write(f"{rank}\t{name}\t{smi}\t{score:.6f}\t{binding_e:.4f}\t{pic50:.3f}\t{herg}\t{eng}\n")
 
 
 def mode_benchmark(args):

@@ -59,7 +59,10 @@ A.B.S.O.L.U.T.E. O(1) amplitude engine + pharmacophore scoring.
 - ``smiles`` — SMILES string (required)
 - ``name``   — compound name (optional)
 
-**Output columns:** ``rank``, ``name``, ``smiles``, ``aqoe_score``, ``probability``, ``engine``
+**Output columns:** ``rank``, ``name``, ``smiles``, ``aqoe_score`` (candidate_score,
+bounded [0,1], accounts for potency/drug-likeness/toxicity together — see
+``/pharma/screen-smiles`` in the AQOE API docs), ``binding_energy_kcal_mol``,
+``pic50``, ``herg_risk``, ``engine``
 
 **Validated targets (AUC ≥ 0.80):**
 
