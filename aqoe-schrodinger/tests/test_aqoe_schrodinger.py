@@ -127,13 +127,22 @@ $$$$
 
 class TestPrefilter:
     def _mock_screen(self, compounds_fn=None):
-        """Mock that returns all input compounds as hits."""
+        """Mock that returns all input compounds as hits.
+
+        2026-08-22 fix: "score" is not a real /pharma/screen-smiles hit
+        field (api/routes/pharma.py's ScreenHit) -- this mock used to
+        encode the same wrong assumption as the real bug it should have
+        caught (AQOE_Score was always "" in the real output SDF, silently
+        defeating this script's whole "prefilter before expensive Glide
+        docking" purpose). Real, always-present ranking field is
+        candidate_score.
+        """
         def _fn(method, url, headers, body):
             if not body:  # health check
                 return 200, json.dumps({"status": "ok"})
             b = json.loads(body)
             compounds = b.get("compounds", [])
-            hits = [{"smiles": s, "score": 0.9 - i*0.1, "rank": i+1}
+            hits = [{"smiles": s, "candidate_score": 0.9 - i*0.1, "rank": i+1}
                     for i, s in enumerate(compounds)]
             return 200, json.dumps({"hits": hits})
         return _fn
@@ -175,6 +184,35 @@ class TestPrefilter:
         run_prefilter(str(sdf), str(out), http_fn=self._mock_screen())
         content = out.read_text()
         assert "AQOE_Score" in content
+        # Regression test for the real 2026-08-22 bug: AQOE_Score used to
+        # read a nonexistent field and was always ">AQOE_Score>\n\n"
+        # (empty value) for every real hit -- checking the property name
+        # alone would not have caught that.
+        assert ">  <AQOE_Score>\n0." in content
+
+    def test_prefilter_sorts_by_real_score_not_arrival_order(self, tmp_path):
+        """The script's whole purpose is picking the BEST-scoring hits for
+        expensive downstream Glide docking -- if AQOE_Score is always
+        empty, the sort is a no-op and it silently keeps arrival order
+        instead. Give the second compound (benzene) the higher score and
+        confirm it sorts first."""
+        sdf = tmp_path / "in.sdf"
+        sdf.write_text(SAMPLE_SDF)
+        out = tmp_path / "out.sdf"
+
+        def _fn(method, url, headers, body):
+            if not body:
+                return 200, json.dumps({"status": "ok"})
+            b = json.loads(body)
+            compounds = b.get("compounds", [])
+            # reverse-rank: last input compound gets the highest score
+            hits = [{"smiles": s, "candidate_score": 0.1 + 0.8 * i}
+                    for i, s in enumerate(compounds)]
+            return 200, json.dumps({"hits": hits})
+
+        run_prefilter(str(sdf), str(out), http_fn=_fn)
+        records = _parse_sdf(str(out))
+        assert records[0]["props"]["AQOE_Score"] == str(0.1 + 0.8 * 1)
 
     def test_prefilter_adds_aqoe_target(self, tmp_path):
         sdf = tmp_path / "in.sdf"
@@ -513,8 +551,12 @@ def _aqoe_mock_fn(health_ok: bool = True, hits_count: int = 3):
             return (200, json.dumps({"status": "ok"})) if health_ok else (503, "down")
         b = json.loads(body)
         compounds = b.get("compounds", [])  # list of SMILES strings
+        # candidate_score (not "score") is the real ScreenHit field --
+        # aqoe_fep.py doesn't read a score field at all (it trusts the
+        # server's own ranking and takes hits[:max_fep_edges]), so this
+        # was never an active bug here, just a misleading mock.
         hits = [
-            {"smiles": smi, "score": 0.9 - i * 0.1, "rank": i + 1}
+            {"smiles": smi, "candidate_score": 0.9 - i * 0.1, "rank": i + 1}
             for i, smi in enumerate(compounds[:hits_count])
         ]
         return 200, json.dumps({"hits": hits})

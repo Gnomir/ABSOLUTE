@@ -156,7 +156,7 @@ def run_prefilter(
         # Build SMILES → hit map; also support positional index fallback
         batch_hits_by_pos: Dict[int, Dict] = {}
         for pos, hit in enumerate(hits):
-            hit_smi = hit.get("smiles") or hit.get("compound") or ""
+            hit_smi = hit.get("smiles") or ""
             if hit_smi:
                 hits_map[hit_smi] = hit
             batch_hits_by_pos[pos] = hit
@@ -165,12 +165,20 @@ def run_prefilter(
             if orig_smi not in hits_map and pos in batch_hits_by_pos:
                 hits_map[orig_smi] = batch_hits_by_pos[pos]
 
-    # Filter records: keep only those whose SMILES scored
+    # 2026-08-22 fix: "score" and "compound" were never real
+    # /pharma/screen-smiles hit fields (api/routes/pharma.py's ScreenHit) --
+    # AQOE_Score was always "" for every real hit, so _score() below always
+    # returned 0.0 (via the ValueError catch), making the sort a no-op:
+    # this script's entire stated purpose ("drastically reducing the number
+    # of compounds sent to expensive Glide SP/XP docking") was silently
+    # defeated -- it sent the first N compounds in arrival order to
+    # expensive docking, not the actual top-scoring N. candidate_score is
+    # the real, always-present, bounded [0,1] composite ranking field.
     filtered: List[Dict[str, Any]] = []
     for i, (rec, smi) in enumerate(zip(records, smiles_list)):
         hit = hits_map.get(smi)
         if hit is not None:
-            rec["props"]["AQOE_Score"]    = str(hit.get("score", ""))
+            rec["props"]["AQOE_Score"]    = str(hit.get("candidate_score", ""))
             rec["props"]["AQOE_Rank"]     = str(hit.get("rank", ""))
             rec["props"]["AQOE_Target"]   = target
             rec["props"]["AQOE_Filtered"] = "1"
