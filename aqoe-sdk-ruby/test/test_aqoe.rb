@@ -153,4 +153,55 @@ class TestAqoeClient < Minitest::Test
                            http_fn: ->(_m, _u, _h, _b) { [0, ""] })
     assert_raises(Aqoe::AqoeError) { bad.compute(100) }
   end
+
+  # ── Compliance ─────────────────────────────────────────────────────────────
+
+  def test_compliance_assess_sends_system_id_and_domain
+    push 200, '{"assessment_id":"a-1"}'
+    r = @c.compliance_assess(system_id: "sys-1", domain: "pharma")
+    assert_includes @last[:url],  "/compliance/article9/assess"
+    assert_includes @last[:body], '"system_id":"sys-1"'
+    assert_includes @last[:body], '"domain":"pharma"'
+    refute_includes @last[:body], "description"
+    assert_includes r[:raw_json], "a-1"
+  end
+
+  def test_compliance_report_and_gap_analysis_use_assessment_id
+    push 200, '{"status":"ok"}'
+    @c.compliance_report("assess-1")
+    assert_includes @last[:url], "/compliance/article9/report/assess-1"
+    push 200, '{"status":"ok"}'
+    @c.compliance_gap_analysis("assess-1")
+    assert_includes @last[:url], "/compliance/article9/gap-analysis/assess-1"
+  end
+
+  def test_compliance_data_provenance_check_requires_domain
+    push 200, '{"status":"ok"}'
+    @c.compliance_data_provenance_check(
+      dataset_id: "ds-1", domain: "pharma",
+      extra_fields: { design_choices: "a real, sufficiently long design rationale",
+                      quality_attestation: true }
+    )
+    assert_includes @last[:body], '"dataset_id":"ds-1"'
+    assert_includes @last[:body], '"domain":"pharma"'
+    assert_includes @last[:body], '"quality_attestation":true'
+    refute_includes @last[:body], "collection_origin_and_purpose"
+  end
+
+  def test_compliance_human_oversight_check_defaults_biometric_false
+    push 200, '{"status":"ok"}'
+    @c.compliance_human_oversight_check(
+      system_id: "sys-1", domain: "pharma",
+      extra_fields: { monitoring_and_anomaly_detection: "real-time drift monitor" }
+    )
+    assert_includes @last[:body], '"involves_biometric_identification":false'
+    assert_includes @last[:body], '"monitoring_and_anomaly_detection":"real-time drift monitor"'
+  end
+
+  def test_compliance_engine_consensus_check_sends_n_qubits
+    push 200, '{"consensus":true}'
+    @c.compliance_engine_consensus_check(53)
+    assert_includes @last[:url],  "/compliance/engine-consensus/check"
+    assert_includes @last[:body], '"n_qubits":53'
+  end
 end

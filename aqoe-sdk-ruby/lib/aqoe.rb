@@ -171,6 +171,180 @@ module Aqoe
       nil
     end
 
+    # ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+    # Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+    # audit/findings/K.md K-87). Bodies are built via JSON.generate (Ruby
+    # stdlib, no gem required) rather than manual string interpolation,
+    # since these free-text fields are far more likely than SMILES/names
+    # to contain quotes. Responses are returned as { raw_json: } -- same
+    # "expose raw text, don't hand-roll a fragile per-field parser"
+    # philosophy as the screen() hits fix above, since these responses
+    # are deeply nested objects.
+
+    # POST /api/v1/compliance/article9/assess
+    def compliance_assess(system_id:, domain:, qubits: 1023, has_logging: true,
+                           has_human_oversight: true, energy_kwh: 0.0001, description: nil)
+      require "json"
+      h = { system_id: system_id, domain: domain, qubits: qubits,
+            has_logging: has_logging, has_human_oversight: has_human_oversight,
+            energy_kwh: energy_kwh }
+      h[:description] = description if description
+      status, r = _request("POST", "/compliance/article9/assess", JSON.generate(h))
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # GET /api/v1/compliance/article9/report/{assessment_id}
+    def compliance_report(assessment_id)
+      status, r = _request("GET", "/compliance/article9/report/#{assessment_id}")
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # GET /api/v1/compliance/article9/gap-analysis/{assessment_id}
+    def compliance_gap_analysis(assessment_id)
+      status, r = _request("GET", "/compliance/article9/gap-analysis/#{assessment_id}")
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/article9/certify
+    def compliance_certify(system_id:, assessment_id:, include_evidence_package: false,
+                            include_ai_components: false, include_declaration_template: false)
+      require "json"
+      body = JSON.generate(system_id: system_id, assessment_id: assessment_id,
+                            include_evidence_package: include_evidence_package,
+                            include_ai_components: include_ai_components,
+                            include_declaration_template: include_declaration_template)
+      status, r = _request("POST", "/compliance/article9/certify", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/article9/full-package
+    def compliance_full_package(system_id:, domain:, qubits: 1023, has_logging: true,
+                                 has_human_oversight: true, energy_kwh: 0.0001,
+                                 description: nil, include_ai_components: false)
+      require "json"
+      h = { system_id: system_id, domain: domain, qubits: qubits,
+            has_logging: has_logging, has_human_oversight: has_human_oversight,
+            energy_kwh: energy_kwh, include_ai_components: include_ai_components }
+      h[:description] = description if description
+      status, r = _request("POST", "/compliance/article9/full-package", JSON.generate(h))
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # GET /api/v1/compliance/standards
+    def compliance_standards
+      status, r = _request("GET", "/compliance/standards")
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # GET /api/v1/compliance/domains
+    def compliance_domains
+      status, r = _request("GET", "/compliance/domains")
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/pipeline-drift/scan
+    def compliance_pipeline_drift_scan(source_code, filename: "client_pipeline", hit_variable_names: nil)
+      require "json"
+      h = { source_code: source_code, filename: filename }
+      h[:hit_variable_names] = hit_variable_names if hit_variable_names
+      status, r = _request("POST", "/compliance/pipeline-drift/scan", JSON.generate(h))
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/data-provenance/check
+    # extra_fields: optional Hash merged into the body, e.g.
+    #   { design_choices: "...", quality_attestation: true }
+    def compliance_data_provenance_check(dataset_id:, domain:, extra_fields: {})
+      require "json"
+      h = { dataset_id: dataset_id, domain: domain }.merge(extra_fields)
+      status, r = _request("POST", "/compliance/data-provenance/check", JSON.generate(h))
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/human-oversight/check
+    # extra_fields: optional Hash merged into the body, e.g.
+    #   { monitoring_and_anomaly_detection: "..." }
+    def compliance_human_oversight_check(system_id:, domain:, involves_biometric_identification: false, extra_fields: {})
+      require "json"
+      h = { system_id: system_id, domain: domain,
+            involves_biometric_identification: involves_biometric_identification }.merge(extra_fields)
+      status, r = _request("POST", "/compliance/human-oversight/check", JSON.generate(h))
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/data-bias/check
+    def compliance_data_bias_check(dataset_id, smiles)
+      require "json"
+      body = JSON.generate(dataset_id: dataset_id, smiles: smiles)
+      status, r = _request("POST", "/compliance/data-bias/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/uncertainty-quantification/check
+    def compliance_uncertainty_quantification_check(smiles, model)
+      require "json"
+      body = JSON.generate(smiles: smiles, model: model)
+      status, r = _request("POST", "/compliance/uncertainty-quantification/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/audit-trail/check
+    def compliance_audit_trail_check(sample_records)
+      require "json"
+      body = JSON.generate(sample_records: sample_records)
+      status, r = _request("POST", "/compliance/audit-trail/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/genomic-sanitizer/check
+    def compliance_genomic_sanitizer_check(text)
+      require "json"
+      body = JSON.generate(text: text)
+      status, r = _request("POST", "/compliance/genomic-sanitizer/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/representation-robustness/check
+    def compliance_representation_robustness_check(smiles, model, n_variants: 10)
+      require "json"
+      body = JSON.generate(smiles: smiles, model: model, n_variants: n_variants)
+      status, r = _request("POST", "/compliance/representation-robustness/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/feature-attribution/check
+    def compliance_feature_attribution_check(smiles, model, top_k: 10)
+      require "json"
+      body = JSON.generate(smiles: smiles, model: model, top_k: top_k)
+      status, r = _request("POST", "/compliance/feature-attribution/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
+    # POST /api/v1/compliance/engine-consensus/check
+    def compliance_engine_consensus_check(n_qubits)
+      require "json"
+      body = JSON.generate(n_qubits: n_qubits)
+      status, r = _request("POST", "/compliance/engine-consensus/check", body)
+      raise AqoeError, status unless status == 200
+      { raw_json: r }
+    end
+
     # ── Utility ───────────────────────────────────────────────────────────────
 
     # Return APA and BibTeX citation for the AQOE engine.
