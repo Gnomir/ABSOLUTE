@@ -119,6 +119,119 @@ aqoe_result_t aqoe_developer_tiers(const aqoe_client_t *c);
 aqoe_result_t aqoe_developer_webhook_stats(const aqoe_client_t *c);
 aqoe_result_t aqoe_developer_webhook_events(const aqoe_client_t *c, int limit);
 
+/* ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+ * Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+ * audit/findings/K.md K-87). Result is the same bounded aqoe_result_t
+ * struct used everywhere else -- ->raw_json carries the full response;
+ * ->probability/->engine/->computation_ms are not populated by these
+ * endpoints (they don't apply here) and stay at their zero values.
+ * Free-text parameters (descriptions, provenance/oversight prose) are
+ * JSON-escaped via json_escape() in aqoe.c rather than the naive %s
+ * interpolation used elsewhere in this file for SMILES/name values,
+ * since they are far more likely to contain quotes.
+ */
+
+aqoe_result_t aqoe_compliance_assess(
+    const aqoe_client_t *c,
+    const char *system_id,
+    const char *domain,
+    long qubits,               /* 0 = default 1023 */
+    int has_logging,           /* -1 = default true; 0 = false; 1 = true */
+    int has_human_oversight,   /* -1 = default true; 0 = false; 1 = true */
+    double energy_kwh,         /* 0.0 = default 0.0001 */
+    const char *description    /* NULL = omit */
+);
+
+aqoe_result_t aqoe_compliance_report(const aqoe_client_t *c, const char *assessment_id);
+aqoe_result_t aqoe_compliance_gap_analysis(const aqoe_client_t *c, const char *assessment_id);
+
+aqoe_result_t aqoe_compliance_certify(
+    const aqoe_client_t *c,
+    const char *system_id,
+    const char *assessment_id,
+    int include_evidence_package,      /* 0/1 */
+    int include_ai_components,         /* 0/1 */
+    int include_declaration_template   /* 0/1 */
+);
+
+aqoe_result_t aqoe_compliance_full_package(
+    const aqoe_client_t *c,
+    const char *system_id,
+    const char *domain,
+    long qubits,
+    int has_logging,
+    int has_human_oversight,
+    double energy_kwh,
+    const char *description,
+    int include_ai_components
+);
+
+aqoe_result_t aqoe_compliance_standards(const aqoe_client_t *c);
+aqoe_result_t aqoe_compliance_domains(const aqoe_client_t *c);
+
+aqoe_result_t aqoe_compliance_pipeline_drift_scan(
+    const aqoe_client_t *c,
+    const char *source_code,
+    const char *filename   /* NULL = "client_pipeline" */
+);
+
+/* extra_fields_json: NULL, or a raw JSON object fragment/full object,
+ * e.g. "{\"design_choices\":\"...\",\"quality_attestation\":true}",
+ * merged into the request body -- same "raw JSON passthrough" idiom
+ * aqoe_optimize() already uses for its problem_json parameter. */
+aqoe_result_t aqoe_compliance_data_provenance_check(
+    const aqoe_client_t *c,
+    const char *dataset_id,
+    const char *domain,
+    const char *extra_fields_json
+);
+
+aqoe_result_t aqoe_compliance_human_oversight_check(
+    const aqoe_client_t *c,
+    const char *system_id,
+    const char *domain,
+    int involves_biometric_identification,  /* 0/1 */
+    const char *extra_fields_json
+);
+
+aqoe_result_t aqoe_compliance_data_bias_check(
+    const aqoe_client_t *c,
+    const char *dataset_id,
+    const char **smiles,
+    int n_smiles
+);
+
+aqoe_result_t aqoe_compliance_uncertainty_quantification_check(
+    const aqoe_client_t *c,
+    const char *smiles,
+    const char *model
+);
+
+/* sample_records_json: raw JSON array string, e.g.
+ * "[{\"timestamp\":\"...\",\"user_id\":\"u1\"}]" */
+aqoe_result_t aqoe_compliance_audit_trail_check(
+    const aqoe_client_t *c,
+    const char *sample_records_json
+);
+
+aqoe_result_t aqoe_compliance_genomic_sanitizer_check(const aqoe_client_t *c, const char *text);
+
+aqoe_result_t aqoe_compliance_representation_robustness_check(
+    const aqoe_client_t *c,
+    const char *smiles,
+    const char *model,
+    int n_variants   /* 0 = default 10 */
+);
+
+aqoe_result_t aqoe_compliance_feature_attribution_check(
+    const aqoe_client_t *c,
+    const char *smiles,
+    const char *model,
+    int top_k   /* 0 = default 10 */
+);
+
+aqoe_result_t aqoe_compliance_engine_consensus_check(const aqoe_client_t *c, long n_qubits);
+
 /* ── Utilities ───────────────────────────────────────────────────────────── */
 
 void aqoe_result_str(const aqoe_result_t *r, char *out, int out_len);

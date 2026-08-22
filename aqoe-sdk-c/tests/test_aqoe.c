@@ -281,6 +281,62 @@ TEST(test_result_cite) {
     ASSERT_TRUE(strstr(buf, "Mironov") != NULL);
 }
 
+/* ── Compliance ──────────────────────────────────────────────────────────── */
+
+TEST(test_compliance_assess_sends_system_id_and_domain) {
+    printf("[compliance_assess_sends_system_id_and_domain]\n");
+    aqoe_client_t c = make_client("key");
+    mock_push(200, "{\"assessment_id\":\"a-1\"}");
+    aqoe_result_t r = aqoe_compliance_assess(&c, "sys-1", "pharma", 0, -1, -1, 0.0, NULL);
+    ASSERT_EQ_INT(r.error, AQOE_OK);
+    ASSERT_TRUE(strstr(last.url, "/compliance/article9/assess") != NULL);
+    ASSERT_TRUE(strstr(last.body, "\"system_id\":\"sys-1\"") != NULL);
+    ASSERT_TRUE(strstr(last.body, "\"domain\":\"pharma\"") != NULL);
+    ASSERT_TRUE(strstr(last.body, "description") == NULL);
+}
+
+TEST(test_compliance_report_and_gap_analysis_use_assessment_id) {
+    printf("[compliance_report_and_gap_analysis_use_assessment_id]\n");
+    aqoe_client_t c = make_client("key");
+    mock_push(200, "{\"status\":\"ok\"}");
+    aqoe_compliance_report(&c, "assess-1");
+    ASSERT_TRUE(strstr(last.url, "/compliance/article9/report/assess-1") != NULL);
+    mock_push(200, "{\"status\":\"ok\"}");
+    aqoe_compliance_gap_analysis(&c, "assess-1");
+    ASSERT_TRUE(strstr(last.url, "/compliance/article9/gap-analysis/assess-1") != NULL);
+}
+
+TEST(test_compliance_data_provenance_check_requires_domain) {
+    printf("[compliance_data_provenance_check_requires_domain]\n");
+    aqoe_client_t c = make_client("key");
+    mock_push(200, "{\"status\":\"ok\"}");
+    aqoe_compliance_data_provenance_check(&c, "ds-1", "pharma",
+        "{\"design_choices\":\"a real, sufficiently long design rationale\",\"quality_attestation\":true}");
+    ASSERT_TRUE(strstr(last.body, "\"dataset_id\":\"ds-1\"") != NULL);
+    ASSERT_TRUE(strstr(last.body, "\"domain\":\"pharma\"") != NULL);
+    ASSERT_TRUE(strstr(last.body, "\"quality_attestation\":true") != NULL);
+    ASSERT_TRUE(strstr(last.body, "collection_origin_and_purpose") == NULL);
+}
+
+TEST(test_compliance_human_oversight_check_defaults_biometric_false) {
+    printf("[compliance_human_oversight_check_defaults_biometric_false]\n");
+    aqoe_client_t c = make_client("key");
+    mock_push(200, "{\"status\":\"ok\"}");
+    aqoe_compliance_human_oversight_check(&c, "sys-1", "pharma", 0,
+        "{\"monitoring_and_anomaly_detection\":\"real-time drift monitor\"}");
+    ASSERT_TRUE(strstr(last.body, "\"involves_biometric_identification\":false") != NULL);
+    ASSERT_TRUE(strstr(last.body, "\"monitoring_and_anomaly_detection\":\"real-time drift monitor\"") != NULL);
+}
+
+TEST(test_compliance_engine_consensus_check_sends_n_qubits) {
+    printf("[compliance_engine_consensus_check_sends_n_qubits]\n");
+    aqoe_client_t c = make_client("key");
+    mock_push(200, "{\"consensus\":true}");
+    aqoe_compliance_engine_consensus_check(&c, 53);
+    ASSERT_TRUE(strstr(last.url, "/compliance/engine-consensus/check") != NULL);
+    ASSERT_TRUE(strstr(last.body, "\"n_qubits\":53") != NULL);
+}
+
 /* ── Main ────────────────────────────────────────────────────────────────── */
 
 int main(void) {
@@ -306,6 +362,11 @@ int main(void) {
     RUN(test_developer_list_keys_ok);
     RUN(test_developer_revoke_sends_delete);
     RUN(test_result_cite);
+    RUN(test_compliance_assess_sends_system_id_and_domain);
+    RUN(test_compliance_report_and_gap_analysis_use_assessment_id);
+    RUN(test_compliance_data_provenance_check_requires_domain);
+    RUN(test_compliance_human_oversight_check_defaults_biometric_false);
+    RUN(test_compliance_engine_consensus_check_sends_n_qubits);
 
     printf("\n=== %d passed, %d failed ===\n", pass_count, fail_count);
     return fail_count > 0 ? 1 : 0;

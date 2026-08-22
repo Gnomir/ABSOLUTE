@@ -244,7 +244,8 @@ aqoe_result_t aqoe_benchmark(const aqoe_client_t *c) {
 aqoe_result_t aqoe_certify(const aqoe_client_t *c, long param_budget, const char *task_type) {
     if (param_budget < 1000) {
         aqoe_result_t r; memset(&r, 0, sizeof(r));
-        r.ok = 0;
+        r.error = AQOE_ERR_INPUT;
+        strncpy(r.error_msg, "param_budget must be >= 1000", sizeof(r.error_msg) - 1);
         strncpy(r.endpoint, "synergy/certify", sizeof(r.endpoint) - 1);
         return r;
     }
@@ -322,6 +323,252 @@ aqoe_result_t aqoe_developer_webhook_events(const aqoe_client_t *c, int limit) {
     char path[128];
     snprintf(path, sizeof(path), "/developer/webhooks/events?limit=%d", limit);
     return aqoe_do_request(c, "GET", path, NULL, "developer/webhooks/events", 1);
+}
+
+/* ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ────── */
+
+/* JSON-escapes `in` into `out` (quoted), safely truncated at out_len. */
+static void json_escape(const char *in, char *out, int out_len) {
+    int pos = 0;
+    if (out_len < 2) { if (out_len == 1) out[0] = '\0'; return; }
+    out[pos++] = '"';
+    for (const char *p = in; *p && pos < out_len - 2; p++) {
+        switch (*p) {
+        case '\\': case '"':
+            if (pos < out_len - 3) { out[pos++] = '\\'; out[pos++] = *p; }
+            break;
+        case '\n': if (pos < out_len - 3) { out[pos++] = '\\'; out[pos++] = 'n'; } break;
+        case '\r': if (pos < out_len - 3) { out[pos++] = '\\'; out[pos++] = 'r'; } break;
+        case '\t': if (pos < out_len - 3) { out[pos++] = '\\'; out[pos++] = 't'; } break;
+        default:   out[pos++] = *p; break;
+        }
+    }
+    out[pos++] = '"';
+    out[pos] = '\0';
+}
+
+aqoe_result_t aqoe_compliance_assess(
+    const aqoe_client_t *c, const char *system_id, const char *domain,
+    long qubits, int has_logging, int has_human_oversight,
+    double energy_kwh, const char *description
+) {
+    char sid[512], dom[256], desc[4096];
+    json_escape(system_id, sid, sizeof(sid));
+    json_escape(domain, dom, sizeof(dom));
+    char body[8192];
+    int pos = snprintf(body, sizeof(body),
+        "{\"system_id\":%s,\"domain\":%s,\"qubits\":%ld,\"has_logging\":%s,"
+        "\"has_human_oversight\":%s,\"energy_kwh\":%.6f",
+        sid, dom, qubits > 0 ? qubits : 1023,
+        has_logging == 0 ? "false" : "true",
+        has_human_oversight == 0 ? "false" : "true",
+        energy_kwh != 0.0 ? energy_kwh : 0.0001);
+    if (description) {
+        json_escape(description, desc, sizeof(desc));
+        pos += snprintf(body + pos, sizeof(body) - (size_t)pos, ",\"description\":%s", desc);
+    }
+    snprintf(body + pos, sizeof(body) - (size_t)pos, "}");
+    return aqoe_do_request(c, "POST", "/compliance/article9/assess", body, "compliance/assess", 1);
+}
+
+aqoe_result_t aqoe_compliance_report(const aqoe_client_t *c, const char *assessment_id) {
+    char path[512];
+    snprintf(path, sizeof(path), "/compliance/article9/report/%s", assessment_id);
+    return aqoe_do_request(c, "GET", path, NULL, "compliance/report", 1);
+}
+
+aqoe_result_t aqoe_compliance_gap_analysis(const aqoe_client_t *c, const char *assessment_id) {
+    char path[512];
+    snprintf(path, sizeof(path), "/compliance/article9/gap-analysis/%s", assessment_id);
+    return aqoe_do_request(c, "GET", path, NULL, "compliance/gap-analysis", 1);
+}
+
+aqoe_result_t aqoe_compliance_certify(
+    const aqoe_client_t *c, const char *system_id, const char *assessment_id,
+    int include_evidence_package, int include_ai_components, int include_declaration_template
+) {
+    char sid[512], aid[512];
+    json_escape(system_id, sid, sizeof(sid));
+    json_escape(assessment_id, aid, sizeof(aid));
+    char body[2048];
+    snprintf(body, sizeof(body),
+        "{\"system_id\":%s,\"assessment_id\":%s,\"include_evidence_package\":%s,"
+        "\"include_ai_components\":%s,\"include_declaration_template\":%s}",
+        sid, aid,
+        include_evidence_package ? "true" : "false",
+        include_ai_components ? "true" : "false",
+        include_declaration_template ? "true" : "false");
+    return aqoe_do_request(c, "POST", "/compliance/article9/certify", body, "compliance/certify", 1);
+}
+
+aqoe_result_t aqoe_compliance_full_package(
+    const aqoe_client_t *c, const char *system_id, const char *domain,
+    long qubits, int has_logging, int has_human_oversight,
+    double energy_kwh, const char *description, int include_ai_components
+) {
+    char sid[512], dom[256], desc[4096];
+    json_escape(system_id, sid, sizeof(sid));
+    json_escape(domain, dom, sizeof(dom));
+    char body[8192];
+    int pos = snprintf(body, sizeof(body),
+        "{\"system_id\":%s,\"domain\":%s,\"qubits\":%ld,\"has_logging\":%s,"
+        "\"has_human_oversight\":%s,\"energy_kwh\":%.6f,\"include_ai_components\":%s",
+        sid, dom, qubits > 0 ? qubits : 1023,
+        has_logging == 0 ? "false" : "true",
+        has_human_oversight == 0 ? "false" : "true",
+        energy_kwh != 0.0 ? energy_kwh : 0.0001,
+        include_ai_components ? "true" : "false");
+    if (description) {
+        json_escape(description, desc, sizeof(desc));
+        pos += snprintf(body + pos, sizeof(body) - (size_t)pos, ",\"description\":%s", desc);
+    }
+    snprintf(body + pos, sizeof(body) - (size_t)pos, "}");
+    return aqoe_do_request(c, "POST", "/compliance/article9/full-package", body, "compliance/full-package", 1);
+}
+
+aqoe_result_t aqoe_compliance_standards(const aqoe_client_t *c) {
+    return aqoe_do_request(c, "GET", "/compliance/standards", NULL, "compliance/standards", 1);
+}
+
+aqoe_result_t aqoe_compliance_domains(const aqoe_client_t *c) {
+    return aqoe_do_request(c, "GET", "/compliance/domains", NULL, "compliance/domains", 1);
+}
+
+aqoe_result_t aqoe_compliance_pipeline_drift_scan(
+    const aqoe_client_t *c, const char *source_code, const char *filename
+) {
+    char src[16384], fn[256];
+    json_escape(source_code, src, sizeof(src));
+    json_escape(filename ? filename : "client_pipeline", fn, sizeof(fn));
+    char body[16384 + 256 + 64];
+    snprintf(body, sizeof(body), "{\"source_code\":%s,\"filename\":%s}", src, fn);
+    return aqoe_do_request(c, "POST", "/compliance/pipeline-drift/scan", body, "compliance/pipeline-drift", 1);
+}
+
+aqoe_result_t aqoe_compliance_data_provenance_check(
+    const aqoe_client_t *c, const char *dataset_id, const char *domain,
+    const char *extra_fields_json
+) {
+    char did[256], dom[256];
+    json_escape(dataset_id, did, sizeof(did));
+    json_escape(domain, dom, sizeof(dom));
+    char body[8192];
+    int pos = snprintf(body, sizeof(body), "{\"dataset_id\":%s,\"domain\":%s", did, dom);
+    if (extra_fields_json && extra_fields_json[0]) {
+        const char *inner = strchr(extra_fields_json, '{');
+        inner = inner ? inner + 1 : extra_fields_json;
+        size_t inner_len = strlen(inner);
+        const char *close = strrchr(inner, '}');
+        if (close) inner_len = (size_t)(close - inner);
+        if (inner_len > 0) {
+            pos += snprintf(body + pos, sizeof(body) - (size_t)pos, ",%.*s", (int)inner_len, inner);
+        }
+    }
+    snprintf(body + pos, sizeof(body) - (size_t)pos, "}");
+    return aqoe_do_request(c, "POST", "/compliance/data-provenance/check", body, "compliance/data-provenance", 1);
+}
+
+aqoe_result_t aqoe_compliance_human_oversight_check(
+    const aqoe_client_t *c, const char *system_id, const char *domain,
+    int involves_biometric_identification, const char *extra_fields_json
+) {
+    char sid[256], dom[256];
+    json_escape(system_id, sid, sizeof(sid));
+    json_escape(domain, dom, sizeof(dom));
+    char body[8192];
+    int pos = snprintf(body, sizeof(body),
+        "{\"system_id\":%s,\"domain\":%s,\"involves_biometric_identification\":%s",
+        sid, dom, involves_biometric_identification ? "true" : "false");
+    if (extra_fields_json && extra_fields_json[0]) {
+        const char *inner = strchr(extra_fields_json, '{');
+        inner = inner ? inner + 1 : extra_fields_json;
+        size_t inner_len = strlen(inner);
+        const char *close = strrchr(inner, '}');
+        if (close) inner_len = (size_t)(close - inner);
+        if (inner_len > 0) {
+            pos += snprintf(body + pos, sizeof(body) - (size_t)pos, ",%.*s", (int)inner_len, inner);
+        }
+    }
+    snprintf(body + pos, sizeof(body) - (size_t)pos, "}");
+    return aqoe_do_request(c, "POST", "/compliance/human-oversight/check", body, "compliance/human-oversight", 1);
+}
+
+aqoe_result_t aqoe_compliance_data_bias_check(
+    const aqoe_client_t *c, const char *dataset_id, const char **smiles, int n_smiles
+) {
+    char did[256];
+    json_escape(dataset_id, did, sizeof(did));
+    char body[65536];
+    int pos = snprintf(body, sizeof(body), "{\"dataset_id\":%s,\"smiles\":[", did);
+    for (int i = 0; i < n_smiles && pos < (int)sizeof(body) - 2; i++) {
+        char esc[1024];
+        json_escape(smiles[i], esc, sizeof(esc));
+        if (i > 0) pos += snprintf(body + pos, sizeof(body) - (size_t)pos, ",");
+        pos += snprintf(body + pos, sizeof(body) - (size_t)pos, "%s", esc);
+    }
+    snprintf(body + pos, sizeof(body) - (size_t)pos, "]}");
+    return aqoe_do_request(c, "POST", "/compliance/data-bias/check", body, "compliance/data-bias", 1);
+}
+
+aqoe_result_t aqoe_compliance_uncertainty_quantification_check(
+    const aqoe_client_t *c, const char *smiles, const char *model
+) {
+    char s[1024], m[256];
+    json_escape(smiles, s, sizeof(s));
+    json_escape(model, m, sizeof(m));
+    char body[2048];
+    snprintf(body, sizeof(body), "{\"smiles\":%s,\"model\":%s}", s, m);
+    return aqoe_do_request(c, "POST", "/compliance/uncertainty-quantification/check", body,
+                            "compliance/uncertainty-quantification", 1);
+}
+
+aqoe_result_t aqoe_compliance_audit_trail_check(
+    const aqoe_client_t *c, const char *sample_records_json
+) {
+    char body[65536];
+    snprintf(body, sizeof(body), "{\"sample_records\":%s}", sample_records_json);
+    return aqoe_do_request(c, "POST", "/compliance/audit-trail/check", body, "compliance/audit-trail", 1);
+}
+
+aqoe_result_t aqoe_compliance_genomic_sanitizer_check(const aqoe_client_t *c, const char *text) {
+    char t[16384];
+    json_escape(text, t, sizeof(t));
+    char body[16640];
+    snprintf(body, sizeof(body), "{\"text\":%s}", t);
+    return aqoe_do_request(c, "POST", "/compliance/genomic-sanitizer/check", body, "compliance/genomic-sanitizer", 1);
+}
+
+aqoe_result_t aqoe_compliance_representation_robustness_check(
+    const aqoe_client_t *c, const char *smiles, const char *model, int n_variants
+) {
+    char s[1024], m[256];
+    json_escape(smiles, s, sizeof(s));
+    json_escape(model, m, sizeof(m));
+    char body[2048];
+    snprintf(body, sizeof(body), "{\"smiles\":%s,\"model\":%s,\"n_variants\":%d}",
+             s, m, n_variants > 0 ? n_variants : 10);
+    return aqoe_do_request(c, "POST", "/compliance/representation-robustness/check", body,
+                            "compliance/representation-robustness", 1);
+}
+
+aqoe_result_t aqoe_compliance_feature_attribution_check(
+    const aqoe_client_t *c, const char *smiles, const char *model, int top_k
+) {
+    char s[1024], m[256];
+    json_escape(smiles, s, sizeof(s));
+    json_escape(model, m, sizeof(m));
+    char body[2048];
+    snprintf(body, sizeof(body), "{\"smiles\":%s,\"model\":%s,\"top_k\":%d}",
+             s, m, top_k > 0 ? top_k : 10);
+    return aqoe_do_request(c, "POST", "/compliance/feature-attribution/check", body,
+                            "compliance/feature-attribution", 1);
+}
+
+aqoe_result_t aqoe_compliance_engine_consensus_check(const aqoe_client_t *c, long n_qubits) {
+    char body[128];
+    snprintf(body, sizeof(body), "{\"n_qubits\":%ld}", n_qubits);
+    return aqoe_do_request(c, "POST", "/compliance/engine-consensus/check", body,
+                            "compliance/engine-consensus", 1);
 }
 
 /* ── Utilities ───────────────────────────────────────────────────────────── */
