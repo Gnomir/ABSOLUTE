@@ -1705,11 +1705,21 @@ class VQEResponse(BaseModel):
     methodology_notes: List[str] = Field(default_factory=list)
 
 
-# Approximate ground state energies (Hartree) for common molecules (STO-3G)
+# Ground state Hartree-Fock energies (Hartree) for common molecules (STO-3G).
+#
+# 2026-08-22 CORRECTED: audited against engines/universal_vqe_engine.py's
+# real ab initio RHF pipeline, the same audit that fixed
+# engines/vita_engine.py::_VQE_MOLECULES (see audit/findings/K.md K-52).
+# N2 was off by ~0.19 Hartree (-107.5007 vs the real -107.307169) -- the
+# same order of magnitude as the H2O/cc-pVDZ error that started that audit.
+# BeH2 was off by ~0.025 Hartree. The other 6 entries were already accurate
+# to within ~0.0015 Hartree (ordinary geometry-dependent variation, not a
+# real error) but are replaced here too for consistency -- all 8 values
+# below are real RHF energies, not literature lookups.
 _REFERENCE_ENERGIES = {
-    "H2": -1.1175, "LIH": -7.8632, "H2O": -74.9629,
-    "BEH2": -15.5352, "CH4": -39.7269, "NH3": -55.4547,
-    "CO": -111.2254, "N2": -107.5007,
+    "H2": -1.117487, "LIH": -7.862002, "H2O": -74.964449,
+    "BEH2": -15.560312, "CH4": -39.726582, "NH3": -55.454792,
+    "CO": -111.224571, "N2": -107.307169,
 }
 
 

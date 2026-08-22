@@ -1546,6 +1546,46 @@ WASM Singleton" секція оновлена — стара схема позн
 
 ---
 
+### K-54 — `api/routes/pharma.py::_REFERENCE_ENERGIES` — N2 off by ~0.19 Ha (той самий клас помилки, що K-52, окрема, менша таблиця) ✅ ЗНАЙДЕНО й ВИПРАВЛЕНО, live-verified
+
+Партнер попросив явно: "fix the pharma.py N2 discrepancy too" — це та
+сама розбіжність, задокументована як "побіжна знахідка поза межами
+задачі" наприкінці K-52 (окрема, менша 8-молекульна таблиця, що живить
+старий `/pharma/vqe`-ендпоінт, повністю незалежна від
+`vita_engine.py::_VQE_MOLECULES`).
+
+Усі 8 значень (той самий STO-3G-only набір, що вже обчислений і
+перевірений у K-52) замінено на реальні ab initio RHF-значення: N₂
+(-107.5007 → -107.307169, ~0.19 Ha, той самий масштаб, що H₂O/cc-pVDZ,
+з якого почався весь ланцюжок K-52/K-53) і BeH₂ (-15.5352 → -15.560312,
+~0.025 Ha) — обидва реальні помилки. Решта 6 записів (H₂, LiH, H₂O,
+CH₄, NH₃, CO) були вже точні в межах ~0.0015 Ha (звичайна залежність
+від геометрії, не помилка) — замінені для узгодженості таблиці, а не
+через реальну розбіжність.
+
+**Регресія знайдена й виправлена:**
+`tests/unit/test_pharma.py::test_vqe_reference_molecule_discloses_tabulated_source`
+робив точну перевірку `pytest.approx(-1.1175)` (дефолтна відносна
+похибка pytest.approx — 1e-6) — фізично те саме значення, що нове
+-1.117487 (заокруглене до 4 знаків дає ідентичні -1.1175), але різниця
+(~1.3e-5) перевищує дефолтний допуск pytest.approx. Виправлено на
+`pytest.approx(-1.117487)`.
+
+**Live-верифікація:** `docker build -f Dockerfile.prod` + `docker
+compose up -d --force-recreate api` (образ уже містить K-52/K-53
+фікси; цей коміт додає лише pharma.py + тест). `docker inspect
+.State.Health.Status` → `healthy`. Реальний автентифікований
+`POST /pharma/vqe {"molecule":"N2","basis_set":"sto-3g"}` підтвердив
+нове `reference_energy_hartree`. Локально: `test_pharma.py` +
+`test_industry_modules.py` — 155/155. `test_pharma_endpoint_health_
+sentinel.py`'s 5 провалів перевірені окремо через `git stash` — ті
+самі 5 провалів існують і БЕЗ цього фіксу (Windows asyncpg/proactor
+`AttributeError: 'NoneType' object has no attribute 'send'` у
+event-loop teardown — попередня, непов'язана крихкість середовища, не
+регресія цієї зміни).
+
+---
+
 ## Наступні кроки (якщо сесія перерветься — почни звідси)
 
 - [x] `docker compose build api` (bh0urgs4h) + deploy — done. Живо повторив

@@ -1187,7 +1187,11 @@ class TestVQE:
         assert r.status_code == 200
         body = r.json()
         assert body["reference_energy_source"] == "tabulated_sto3g"
-        assert body["reference_energy_hartree"] == pytest.approx(-1.1175)
+        # 2026-08-22: _REFERENCE_ENERGIES corrected to real ab initio RHF
+        # values (K-54 in audit/findings/K.md) -- H2/sto-3g is -1.117487,
+        # not the old table's -1.1175 (same physical value, but pytest.approx's
+        # default 1e-6 relative tolerance is tighter than that rounding).
+        assert body["reference_energy_hartree"] == pytest.approx(-1.117487)
         assert body["methodology_notes"] == []
 
     def test_vqe_unlisted_molecule_discloses_fallback(self, client):
