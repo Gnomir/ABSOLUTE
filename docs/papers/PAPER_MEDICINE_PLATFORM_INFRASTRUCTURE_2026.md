@@ -107,6 +107,11 @@
   Bjerrum 2017 SMILES enumeration), чесно перейменовано з явним "NOT
   an adversarial attack test" disclaimer, справжня adversarial-атака
   лишається окремим незакритим напрямом.
+- §9.5.2 доповнено вдесяте: Етап 6.9 (останній пункт) — `shap` не
+  встановлено у venv; реалізовано Global-Importance Atom Highlighting
+  (RDKit GetBitInfoMap + вже готовий feature_importances_) з чесним
+  розкриттям хеш-колізій і descriptor-залишку. **Цим весь Етап 6
+  дорожньої карти (9 пунктів, K-70–K-79) повністю закритий.**
 **Статус:** внутрішній науково-технічний звіт, підготовлений до зовнішньої публікації
 **Пов'язана робота:** цей документ доповнює `docs/papers/PAPER_03_MEDICINE_PLATFORM_EMPIRICAL_2026.md`
 (алгоритмічне ядро, ML-моделі, обчислювальні бенчмарки) описом чотирьох
@@ -1333,6 +1338,37 @@ SMILES-записів тієї самої молекули, перевикори
 докстрінг ендпоінта й `methodology_note` тричі повторюють "THIS IS
 NOT AN ADVERSARIAL ATTACK TEST". 11 нових тестів, 115/115
 (`test_compliance.py` + `test_representation_robustness_check.py`).
+
+Останній пункт Tier 3 і всього Етапу 6 — **`POST /compliance/
+feature-attribution/check`** (XAI, Article 15/13). Дослідницький
+spike (`docs/roadmaps/ETAP_6_9_XAI_FEATURE_ATTRIBUTION_SPIKE_
+2026-08-22.md`) перевірив `pip show shap` перед будь-яким рішенням —
+не встановлено; встановлення нової залежності + rebuild Docker —
+окреме інфраструктурне рішення, не потрібне для чесно-обсяженої
+версії. Пряма перевірка на всіх 4 реальних моделях показала, скільки
+`feature_importances_` взагалі покривається fingerprint-бітами (тобто
+може бути показане на атомах): 79.8% (bbb) / 100% (pgp) / 100%
+(herg) / 89.8% (dili) — решта лежить у 8 scalar-дескрипторах
+(MolWt/LogP/HBD/HBA/TPSA/RotatableBonds/NumRings/AromaticRings), що
+ніколи не мапляться на конкретний атом. Реальний RDKit API
+(`AdditionalOutput().AllocateBitInfoMap().GetBitInfoMap()`)
+підтверджено робочим прямим викликом: кожен увімкнений fingerprint-
+біт коректно мапиться на `(atom_idx, radius)`, і 2 з 30 бітів на
+тестовій молекулі мали справжню хеш-колізію (>1 атомне оточення на
+той самий біт-індекс через folding до 2048) — чесно розкрито, не
+замовчено. `core/feature_attribution_check.py` реалізує обране
+партнером рішення — Global-Importance Atom Highlighting без нових
+залежностей: для конкретної молекули бере УВІМКНЕНІ в ній fingerprint-
+біти, ранжує за вже готовим `feature_importances_`, топ-K мапить на
+реальні атомні оточення. Тричі повторений disclaimer: "THIS IS NOT
+SHAP AND NOT A TRUE LOCAL EXPLANATION". Живо перевірено на реальному
+сервері: nicotine+bbb дав 5 ранжованих highlights, включно з
+реальною hash-колізією (біт 926 → 3 атомні оточення), спійманою живо
+в продакшн-контейнері. 13 нових тестів, 121/121 (`test_compliance.py`
++ `test_feature_attribution_check.py`).
+
+**Цим Tier 3 і весь Етап 6 дорожньої карти (9 пунктів, 6.1–6.9,
+K-70–K-79) повністю закриті.**
 
 ### 9.6. Асинхронна синхронізація: наука не відбувається в одну сесію
 

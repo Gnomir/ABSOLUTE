@@ -204,7 +204,7 @@ K.md` K-69.
 | # | Пункт | Чому Tier 3 | Перший крок | Статус |
 |---|---|---|---|---|
 | 6.8 | ~~Adversarial Robustness Test~~ → Representation-Invariance Robustness Check (Article 15) | Обсяг чесно звужено після spike'у (справжня adversarial-атака вимагає bioisosteric-замін+search, яких немає — окремий незакритий напрям) | Дослідницький spike: `docs/roadmaps/ETAP_6_8_ADVERSARIAL_ROBUSTNESS_SPIKE_2026-08-22.md` — RDKit SMILES enumeration (Bjerrum 2017), реальна опублікована методологія | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-78) |
-| 6.9 | XAI Feature Attribution (SHAP-подібні карти) | `feature_importances_` дає глобальну важливість дескрипторів (дешево, чесно); партнер просив per-atom/per-fragment карти — це вимагає SHAP + chemistry-aware feature engineering, або чесне звуження обсягу | Перевірити `pip show shap` у venv; перевірити, чи фічі моделі (MW/logP/...) взагалі мапляться на атоми — якщо ні, сказати партнеру прямо, а не вдавати per-atom deep dive | ⬜ |
+| 6.9 | ~~XAI Feature Attribution (SHAP)~~ → Global-Importance Atom Highlighting | Обсяг чесно звужено після spike'у (shap не встановлено; справжній SHAP лишається окремим незакритим напрямом) | Дослідницький spike: `docs/roadmaps/ETAP_6_9_XAI_FEATURE_ATTRIBUTION_SPIKE_2026-08-22.md` — RDKit GetBitInfoMap + вже готовий feature_importances_ | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-79) |
 
 **Кожен пункт 6.1–6.9 виконується тим самим циклом, що Етапи 1–3 і
 весь K-серія цієї сесії:** реалізація → живий тест → rebuild+redeploy
@@ -260,7 +260,18 @@ disclaimer. Справжня adversarial-атака (bioisosteric-заміни +
 search-процедура) лишається окремим, НЕ закритим напрямом — партнер
 обрав це прямо через `AskUserQuestion`. Живо перевірено на реальному
 сервері: 4 моделі дають розкид рівно 0.0 на реальних SMILES-варіантах.
-**Наступний крок: 6.9, XAI Feature Attribution** — той самий принцип:
-спершу перевірити `pip show shap` у venv і чи фічі моделі (Morgan
-fingerprint + RDKit-дескриптори) взагалі мапляться на атоми, перш ніж
-обіцяти "atom-level attribution maps".
+Етап 6.9 — готово (22.08.2026, коміт `825ccfb`, K-79): дослідницький
+spike знайшов, що `shap` не встановлено у venv, і що встановлення —
+окреме інфраструктурне рішення; замість цього реалізовано Global-
+Importance Atom Highlighting без нових залежностей (RDKit
+`GetBitInfoMap` + вже готовий `feature_importances_`), з чесним
+розкриттям хеш-колізій і descriptor-залишку (fingerprint-біти дають
+79.8%/100%/100%/89.8% важливості для bbb/pgp/herg/dili відповідно).
+Живо підтверджено на реальному сервері, включно з реальною
+hash-колізією, спійманою живо. Справжній SHAP лишається окремим,
+не закритим майбутнім покращенням.
+
+**Цим Tier 3 і весь Етап 6 дорожньої карти (9 пунктів, 6.1–6.9,
+K-70 через K-79) ПОВНІСТЮ ЗАКРИТІ.** Наступний крок: питання
+партнеру — новий напрям роботи в межах Pre-Compliance Dry Run
+Toolkit, чи перехід до іншого пріоритету медичної платформи.
