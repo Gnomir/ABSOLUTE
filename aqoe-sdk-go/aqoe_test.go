@@ -103,15 +103,40 @@ func TestLicenseKeyAuth(t *testing.T) {
 }
 
 func TestScreenHappyPath(t *testing.T) {
+	// 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+	// (`{"hits":5}`), matching the SDK's old, wrong `Hits int` field --
+	// the real /pharma/screen-smiles response's "hits" is an array of
+	// compound objects (api/routes/pharma.py's ScreenHit). The old mock
+	// encoded the same wrong assumption as the bug it should have caught.
 	m := &mock{}
-	m.push(200, `{"hits":5}`)
+	m.push(200, `{"hits":[
+		{"id":"c0","smiles":"CC(=O)O","binding_energy_kcal_mol":-7.2,"ic50_nm":1200.5,
+		 "pic50":5.92,"drug_potency_class":"MODERATE","qed_score":0.61,"sa_score":2.3,
+		 "lipinski_compliant":true,"drug_size_class":"SMALL","oral_bioavailability_class":"HIGH",
+		 "selectivity_index":3.1,"herg_risk":"LOW","cyp3a4_risk":"LOW","tpsa_estimate_A2":37.3,
+		 "candidate_score":0.58},
+		{"id":"c1","smiles":"c1ccccc1","binding_energy_kcal_mol":-5.1,"ic50_nm":9800.0,
+		 "pic50":5.01,"drug_potency_class":"WEAK","qed_score":0.42,"sa_score":1.9,
+		 "lipinski_compliant":true,"drug_size_class":"SMALL","oral_bioavailability_class":"HIGH",
+		 "selectivity_index":1.4,"herg_risk":"LOW","cyp3a4_risk":"MEDIUM","tpsa_estimate_A2":0.0,
+		 "candidate_score":0.31}
+	]}`)
 	c := newClient(m)
 	r, err := c.Screen([]string{"CC(=O)O", "c1ccccc1"}, "ACE2", 5)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Hits != 5 {
-		t.Errorf("hits: got %d", r.Hits)
+	if len(r.Hits) != 2 {
+		t.Fatalf("hits: got %d, want 2", len(r.Hits))
+	}
+	if r.Hits[0].Smiles != "CC(=O)O" {
+		t.Errorf("hits[0].Smiles: got %q", r.Hits[0].Smiles)
+	}
+	if r.Hits[0].CandidateScore != 0.58 {
+		t.Errorf("hits[0].CandidateScore: got %v", r.Hits[0].CandidateScore)
+	}
+	if r.Hits[0].HergRisk != "LOW" {
+		t.Errorf("hits[0].HergRisk: got %q", r.Hits[0].HergRisk)
 	}
 	if m.lastMethod != "POST" {
 		t.Errorf("method: %s", m.lastMethod)

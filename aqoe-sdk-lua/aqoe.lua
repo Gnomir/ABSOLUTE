@@ -86,6 +86,50 @@ local function _str(s, key)
     return s:match('"' .. key .. '":"([^"]+)"')
 end
 
+-- Extracts the raw JSON array text for a "key":[...] field, correctly
+-- bracket-matched (handles nested objects/arrays inside each element, e.g.
+-- a hit's own pains_alert sub-object) -- unlike a naive pattern match,
+-- which cannot safely bound a nested structure.
+local function _array_raw(s, key)
+    if not s then return "[]" end
+    local needle = '"' .. key .. '":['
+    local start_pos = s:find(needle, 1, true)
+    if not start_pos then return "[]" end
+    local arr_start = start_pos + #needle - 1
+    local depth = 0
+    for i = arr_start, #s do
+        local c = s:sub(i, i)
+        if c == "[" or c == "{" then
+            depth = depth + 1
+        elseif c == "]" or c == "}" then
+            depth = depth - 1
+            if depth == 0 then
+                return s:sub(arr_start, i)
+            end
+        end
+    end
+    return "[]"
+end
+
+-- Counts top-level objects directly inside a JSON array (depth 1),
+-- ignoring nested objects deeper than that.
+local function _count_top_level_objects(array_text)
+    local depth = 0
+    local count = 0
+    for i = 1, #array_text do
+        local c = array_text:sub(i, i)
+        if c == "{" then
+            if depth == 1 then count = count + 1 end
+            depth = depth + 1
+        elseif c == "[" then
+            depth = depth + 1
+        elseif c == "]" or c == "}" then
+            depth = depth - 1
+        end
+    end
+    return count
+end
+
 -- ─── Core API ────────────────────────────────────────────────────────────────
 
 --- POST /api/v1/optimize
@@ -113,7 +157,17 @@ function M.screen(client, compounds, target_protein, top_hits)
         :format(table.concat(parts, ","), target_protein, top_hits)
     local r = _request(client, "POST", "/pharma/screen-smiles", body)
     if r.status ~= 200 then return nil, r.status end
-    return { hits = _num(r.body, "hits") }, nil
+    -- 2026-08-22 fix: hits used to be extracted via _num(r.body, "hits")
+    -- -- the real API's "hits" field is a JSON array of compound objects,
+    -- not a number, so the digit-only pattern never matched and every
+    -- real call silently returned hits=nil. This SDK deliberately has no
+    -- JSON library dependency, so rather than hand-roll a fragile
+    -- per-field object parser, hit_count is computed correctly (top-level
+    -- object count, not confused by nested fields like pains_alert) and
+    -- the raw JSON array text is exposed for callers who want individual
+    -- fields.
+    local hits_json = _array_raw(r.body, "hits")
+    return { hit_count = _count_top_level_objects(hits_json), hits_json = hits_json }, nil
 end
 
 --- POST /api/v1/pharma/admet-smiles

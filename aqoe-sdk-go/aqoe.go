@@ -85,9 +85,37 @@ type ComputeResult struct {
 	ComputationMs float64 `json:"computation_ms"`
 }
 
+// ScreenHit is one compound result from a /pharma/screen-smiles call.
+// Field names mirror ScreenHit in api/routes/pharma.py.
+type ScreenHit struct {
+	ID                       string   `json:"id"`
+	Smiles                   string   `json:"smiles"`
+	BindingEnergyKcalMol     float64  `json:"binding_energy_kcal_mol"`
+	Ic50Nm                   float64  `json:"ic50_nm"`
+	Pic50                    float64  `json:"pic50"`
+	DrugPotencyClass         string   `json:"drug_potency_class"`
+	QedScore                 float64  `json:"qed_score"`
+	SaScore                  *float64 `json:"sa_score"`
+	LipinskiCompliant        bool     `json:"lipinski_compliant"`
+	DrugSizeClass            string   `json:"drug_size_class"`
+	OralBioavailabilityClass string   `json:"oral_bioavailability_class"`
+	SelectivityIndex         float64  `json:"selectivity_index"`
+	HergRisk                 string   `json:"herg_risk"`
+	Cyp3a4Risk               string   `json:"cyp3a4_risk"`
+	TpsaEstimateA2           float64  `json:"tpsa_estimate_A2"`
+	CandidateScore           float64  `json:"candidate_score"`
+}
+
 // ScreenResult is returned by Screen.
+//
+// 2026-08-22 fix: Hits used to be a bare `int`, so json.Unmarshal always
+// failed on the real API's array-of-objects response (400+ compounds
+// worth of real binding/potency/toxicity data, discarded), silently
+// leaving Hits at its zero value 0 because the unmarshal error was
+// explicitly ignored (`//nolint:errcheck`) -- every real call through
+// this SDK reported zero hits regardless of what the API actually found.
 type ScreenResult struct {
-	Hits int `json:"hits"`
+	Hits []ScreenHit `json:"hits"`
 }
 
 // CreditsResult is returned by Credits.
@@ -155,7 +183,9 @@ func (c *Client) Screen(compounds []string, targetProtein string, topHits int) (
 		return nil, &AqoeError{status}
 	}
 	var r ScreenResult
-	json.Unmarshal([]byte(resp), &r) //nolint:errcheck
+	if err := json.Unmarshal([]byte(resp), &r); err != nil {
+		return nil, fmt.Errorf("aqoe: decoding screen response: %w", err)
+	}
 	return &r, nil
 }
 

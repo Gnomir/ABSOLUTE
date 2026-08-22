@@ -58,9 +58,25 @@ public class AqoeClient {
         }
     }
 
+    /**
+     * 2026-08-22 fix: hits used to be parsed as a bare {@code int} via
+     * {@code extractInt(r.body, "hits")} -- the real API's "hits" field is a
+     * JSON array of compound objects (binding energy, pIC50, candidate
+     * score, etc.), not a count, so the regex ({@code "hits":([0-9]+)})
+     * never matched and every real call silently returned hits=0. This SDK
+     * deliberately has no JSON library dependency (see class docstring), so
+     * rather than hand-roll a fragile per-field object parser in regex,
+     * hitCount is now computed correctly (top-level object count within the
+     * array, nested fields like pains_alert don't confuse it) and the raw
+     * JSON array text is exposed for callers who want individual fields.
+     */
     public static final class ScreenResult {
-        public final int hits;
-        public ScreenResult(int hits) { this.hits = hits; }
+        public final int hitCount;
+        public final String hitsJson;
+        public ScreenResult(int hitCount, String hitsJson) {
+            this.hitCount = hitCount;
+            this.hitsJson = hitsJson;
+        }
     }
 
     public static final class CreditsResult {
@@ -191,6 +207,47 @@ public class AqoeClient {
         return m.find() ? m.group(1) : "";
     }
 
+    /** Extracts the raw JSON array text for a "key":[...] field, correctly
+     *  bracket-matched (handles nested objects/arrays inside each element,
+     *  e.g. a hit's own pains_alert sub-object) -- unlike a naive regex,
+     *  which cannot safely bound a nested structure. Returns "[]" if the
+     *  key isn't found or the array is malformed. */
+    private static String extractArrayRaw(String json, String key) {
+        String needle = "\"" + key + "\":[";
+        int start = json.indexOf(needle);
+        if (start == -1) return "[]";
+        int arrStart = start + needle.length() - 1; // index of the '['
+        int depth = 0;
+        for (int i = arrStart; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == '[' || c == '{') depth++;
+            else if (c == ']' || c == '}') {
+                depth--;
+                if (depth == 0) return json.substring(arrStart, i + 1);
+            }
+        }
+        return "[]";
+    }
+
+    /** Counts top-level objects directly inside a JSON array (depth 1),
+     *  ignoring nested objects deeper than that (e.g. pains_alert inside a
+     *  hit). arrayText must start with '[' and end with ']'. */
+    private static int countTopLevelObjects(String arrayText) {
+        int depth = 0, count = 0;
+        for (int i = 0; i < arrayText.length(); i++) {
+            char c = arrayText.charAt(i);
+            if (c == '{') {
+                if (depth == 1) count++;
+                depth++;
+            } else if (c == '[') {
+                depth++;
+            } else if (c == ']' || c == '}') {
+                depth--;
+            }
+        }
+        return count;
+    }
+
     // ── Core API ─────────────────────────────────────────────────────────────
 
     /** POST /api/v1/optimize */
@@ -220,7 +277,8 @@ public class AqoeClient {
             arr, targetProtein, topHits);
         HttpResponse r = doRequest("POST", "/pharma/screen-smiles", body);
         if (r.status != 200) throw new AqoeException(r.status);
-        return new ScreenResult(extractInt(r.body, "hits"));
+        String hitsJson = extractArrayRaw(r.body, "hits");
+        return new ScreenResult(countTopLevelObjects(hitsJson), hitsJson);
     }
 
     /** POST /api/v1/pharma/admet-smiles */

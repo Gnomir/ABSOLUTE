@@ -82,6 +82,50 @@ aqoe_new_client <- function(base_url = "http://localhost:8000",
     sub(paste0('"', key, '":"'), "", sub('"$', "", m))
 }
 
+# Extracts the raw JSON array text for a "key":[...] field, correctly
+# bracket-matched (handles nested objects/arrays inside each element, e.g.
+# a hit's own pains_alert sub-object) -- unlike a naive regex, which cannot
+# safely bound a nested structure.
+.aqoe_array_raw <- function(body, key) {
+    needle <- paste0('"', key, '":[')
+    start_pos <- regexpr(needle, body, fixed = TRUE)
+    if (start_pos == -1) return("[]")
+    arr_start <- start_pos + attr(start_pos, "match.length") - 1
+    chars <- strsplit(substring(body, arr_start), "")[[1]]
+    depth <- 0
+    for (i in seq_along(chars)) {
+        ch <- chars[i]
+        if (ch == "[" || ch == "{") {
+            depth <- depth + 1
+        } else if (ch == "]" || ch == "}") {
+            depth <- depth - 1
+            if (depth == 0) {
+                return(paste0(chars[1:i], collapse = ""))
+            }
+        }
+    }
+    "[]"
+}
+
+# Counts top-level objects directly inside a JSON array (depth 1), ignoring
+# nested objects deeper than that.
+.aqoe_count_top_level_objects <- function(array_text) {
+    depth <- 0
+    count <- 0
+    chars <- strsplit(array_text, "")[[1]]
+    for (ch in chars) {
+        if (ch == "{") {
+            if (depth == 1) count <- count + 1
+            depth <- depth + 1
+        } else if (ch == "[") {
+            depth <- depth + 1
+        } else if (ch == "]" || ch == "}") {
+            depth <- depth - 1
+        }
+    }
+    count
+}
+
 # ── Core API ──────────────────────────────────────────────────────────────────
 
 #' POST /api/v1/optimize
@@ -104,7 +148,17 @@ aqoe_screen <- function(client, compounds, target_protein, top_hits = 10L) {
                     compounds_json, target_protein, as.integer(top_hits))
     r <- .aqoe_request(client, "POST", "/pharma/screen-smiles", body)
     if (r$status != 200L) return(list(error = r$status))
-    list(hits = .aqoe_num(r$body, "hits"))
+    # 2026-08-22 fix: hits used to be extracted via .aqoe_num(r$body,
+    # "hits") -- the real API's "hits" field is a JSON array of compound
+    # objects, not a number, so the digit-only regex never matched and
+    # every real call silently returned hits=NULL. This SDK deliberately
+    # has no JSON library dependency, so rather than hand-roll a fragile
+    # per-field object parser, hit_count is computed correctly (top-level
+    # object count, not confused by nested fields like pains_alert) and
+    # the raw JSON array text is exposed for callers who want individual
+    # fields.
+    hits_json <- .aqoe_array_raw(r$body, "hits")
+    list(hit_count = .aqoe_count_top_level_objects(hits_json), hits_json = hits_json)
 }
 
 #' POST /api/v1/pharma/admet-smiles

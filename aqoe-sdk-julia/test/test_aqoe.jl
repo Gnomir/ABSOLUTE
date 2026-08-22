@@ -67,9 +67,18 @@ c2() = Aqoe.new_client(BASE, "legacy_key";    http_fn = mock_http)
     end
 
     @testset "screen_result" begin
-        push_mock(200, """{"hits":5}""")
+        # 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+        # (`{"hits":5}`), matching the SDK's old, wrong `:hits => Int`
+        # entry -- the real /pharma/screen-smiles response's "hits" is an
+        # array of compound objects, including nested sub-objects
+        # (pains_alert), which the old mock never exercised at all.
+        push_mock(200, """{"hits":[
+            {"id":"c0","smiles":"CC","candidate_score":0.58,"pains_alert":{"type":"NONE","count":0}},
+            {"id":"c1","smiles":"CCO","candidate_score":0.31,"pains_alert":{"type":"NONE","count":0}}
+        ]}""")
         r = Aqoe.screen(c(), ["CC", "CCO", "c1ccccc1"], "EGFR")
-        @test r[:hits] == 5
+        @test r[:hit_count] == 2
+        @test occursin("\"candidate_score\":0.58", r[:hits_json])
         @test last_call["method"] == "POST"
     end
 

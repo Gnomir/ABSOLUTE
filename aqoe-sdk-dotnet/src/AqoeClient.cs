@@ -30,7 +30,19 @@ public class AqoeClient
 
     // Result records
     public record ComputeResult(double Probability, string Engine, double ComputationMs);
-    public record ScreenResult(int Hits);
+    /// <summary>
+    /// 2026-08-22 fix: Hits used to be a bare int via GetInt(resp.Body,
+    /// "hits") -- the real API's "hits" field is a JSON array of compound
+    /// objects, not a count, so the digit-only regex never matched and
+    /// every real call silently returned Hits=0. This SDK deliberately has
+    /// no JSON library dependency (System.Text.Json exists but isn't used
+    /// here, for consistency with the rest of this SDK family), so rather
+    /// than hand-roll a fragile per-field object parser, HitCount is
+    /// computed correctly (top-level object count, not confused by nested
+    /// fields like pains_alert) and the raw JSON array text is exposed for
+    /// callers who want individual fields.
+    /// </summary>
+    public record ScreenResult(int HitCount, string HitsJson);
     public record CreditsResult(double Balance);
     public record BenchmarkResult(double ThroughputOpsSec);
     public record DevKeyResult(string KeyId, string Key);
@@ -111,6 +123,45 @@ public class AqoeClient
         return m.Success ? int.Parse(m.Groups[1].Value) : 0;
     }
 
+    /// <summary>Extracts the raw JSON array text for a "key":[...] field,
+    /// correctly bracket-matched (handles nested objects/arrays inside each
+    /// element, e.g. a hit's own pains_alert sub-object) -- unlike a naive
+    /// regex, which cannot safely bound a nested structure.</summary>
+    private static string GetArrayRaw(string json, string key)
+    {
+        var needle = "\"" + key + "\":[";
+        var start = json.IndexOf(needle, StringComparison.Ordinal);
+        if (start == -1) return "[]";
+        var arrStart = start + needle.Length - 1;
+        var depth = 0;
+        for (var i = arrStart; i < json.Length; i++)
+        {
+            var c = json[i];
+            if (c == '[' || c == '{') depth++;
+            else if (c == ']' || c == '}')
+            {
+                depth--;
+                if (depth == 0) return json.Substring(arrStart, i - arrStart + 1);
+            }
+        }
+        return "[]";
+    }
+
+    /// <summary>Counts top-level objects directly inside a JSON array
+    /// (depth 1), ignoring nested objects deeper than that.</summary>
+    private static int CountTopLevelObjects(string arrayText)
+    {
+        var depth = 0;
+        var count = 0;
+        foreach (var c in arrayText)
+        {
+            if (c == '{') { if (depth == 1) count++; depth++; }
+            else if (c == '[') depth++;
+            else if (c == ']' || c == '}') depth--;
+        }
+        return count;
+    }
+
     // ── Core API ─────────────────────────────────────────────────────────────
 
     /// <summary>POST /api/v1/optimize</summary>
@@ -137,7 +188,8 @@ public class AqoeClient
                    targetProtein + "\",\"top_hits\":" + topHits + "}";
         var resp = DoRequest("POST", "/pharma/screen-smiles", body);
         if (resp.Status != 200) throw new AqoeException(resp.Status);
-        return new ScreenResult(GetInt(resp.Body, "hits"));
+        var hitsJson = GetArrayRaw(resp.Body, "hits");
+        return new ScreenResult(CountTopLevelObjects(hitsJson), hitsJson);
     }
 
     /// <summary>POST /api/v1/pharma/admet-smiles</summary>

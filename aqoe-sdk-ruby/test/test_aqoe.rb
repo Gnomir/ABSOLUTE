@@ -62,9 +62,18 @@ class TestAqoeClient < Minitest::Test
   end
 
   def test_screen_result
-    push 200, '{"hits":5}'
+    # 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+    # ('{"hits":5}'), matching the SDK's old, wrong `hits:` int key -- the
+    # real /pharma/screen-smiles response's "hits" is an array of compound
+    # objects, including nested sub-objects (pains_alert), which the old
+    # mock never exercised at all.
+    push 200, '{"hits":[' \
+      '{"id":"c0","smiles":"CC","candidate_score":0.58,"pains_alert":{"type":"NONE","count":0}},' \
+      '{"id":"c1","smiles":"CCO","candidate_score":0.31,"pains_alert":{"type":"NONE","count":0}}' \
+      ']}'
     r = @c.screen(%w[CC CCO c1ccccc1], "EGFR")
-    assert_equal 5,      r[:hits]
+    assert_equal 2, r[:hit_count]
+    assert_includes r[:hits_json], '"candidate_score":0.58'
     assert_equal "POST", @last[:method]
   end
 

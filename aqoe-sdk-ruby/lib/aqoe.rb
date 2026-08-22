@@ -53,7 +53,16 @@ module Aqoe
              "\"top_hits\":#{top_hits}}"
       status, r = _request("POST", "/pharma/screen-smiles", body)
       raise AqoeError, status unless status == 200
-      { hits: _int(r, "hits") }
+      # 2026-08-22 fix: hits used to be a bare int via _int(r, "hits") --
+      # the real API's "hits" field is a JSON array of compound objects,
+      # not a count, so the digit-only regex never matched and every real
+      # call silently returned hits=0. This SDK deliberately has no JSON
+      # library dependency, so rather than hand-roll a fragile per-field
+      # object parser, hit_count is computed correctly (top-level object
+      # count, not confused by nested fields like pains_alert) and the raw
+      # JSON array text is exposed for callers who want individual fields.
+      hits_json = _array_raw(r, "hits")
+      { hit_count: _count_top_level_objects(hits_json), hits_json: hits_json }
     end
 
     # POST /api/v1/pharma/admet-smiles
@@ -222,6 +231,48 @@ module Aqoe
     def _int(json, key)
       m = json.match(/"#{Regexp.escape(key)}":([0-9]+)/)
       m ? m[1].to_i : 0
+    end
+
+    # Extracts the raw JSON array text for a "key":[...] field, correctly
+    # bracket-matched (handles nested objects/arrays inside each element,
+    # e.g. a hit's own pains_alert sub-object) -- unlike a naive regex,
+    # which cannot safely bound a nested structure.
+    def _array_raw(json, key)
+      needle = "\"#{key}\":["
+      start = json.index(needle)
+      return "[]" unless start
+
+      arr_start = start + needle.length - 1
+      depth = 0
+      (arr_start...json.length).each do |i|
+        c = json[i]
+        if c == "[" || c == "{"
+          depth += 1
+        elsif c == "]" || c == "}"
+          depth -= 1
+          return json[arr_start..i] if depth == 0
+        end
+      end
+      "[]"
+    end
+
+    # Counts top-level objects directly inside a JSON array (depth 1),
+    # ignoring nested objects deeper than that.
+    def _count_top_level_objects(array_text)
+      depth = 0
+      count = 0
+      array_text.each_char do |c|
+        case c
+        when "{"
+          count += 1 if depth == 1
+          depth += 1
+        when "["
+          depth += 1
+        when "]", "}"
+          depth -= 1
+        end
+      end
+      count
     end
   end
 

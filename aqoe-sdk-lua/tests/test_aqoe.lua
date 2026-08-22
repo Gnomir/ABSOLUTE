@@ -102,10 +102,20 @@ run("license_key_auth", function()
 end)
 
 -- 4. screen — happy path
+-- 2026-08-22 fix: this mock used to fake "hits" as a bare integer
+-- ('{"hits":5,...}') and the test never even asserted on r.hits/r.hit_count
+-- at all -- both hid the real bug: "hits" is really an array of compound
+-- objects (including nested sub-objects like pains_alert), not a number,
+-- so _num(r.body, "hits") always returned nil for every real call.
 run("screen_happy_path", function()
-    push_mock(200, '{"hits":5,"compounds":[]}')
+    push_mock(200, '{"hits":[' ..
+        '{"id":"c0","smiles":"CC(=O)O","candidate_score":0.58,"pains_alert":{"type":"NONE","count":0}},' ..
+        '{"id":"c1","smiles":"c1ccccc1","candidate_score":0.31,"pains_alert":{"type":"NONE","count":0}}' ..
+        ']}')
     local r, err = aqoe.screen(c, {"CC(=O)O", "c1ccccc1"}, "ACE2", 5)
     assert_eq(err, nil,   "screen: no error")
+    assert_eq(r.hit_count, 2, "screen: hit_count")
+    assert_contains(r.hits_json, '"candidate_score":0.58', "screen: hits_json has real fields")
     assert_eq(last.method, "POST", "screen: POST method")
     assert_contains(last.url,  "/pharma/screen-smiles", "screen: URL")
     assert_contains(last.body, "ACE2",                  "screen: target in body")

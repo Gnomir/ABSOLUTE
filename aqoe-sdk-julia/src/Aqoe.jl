@@ -112,6 +112,50 @@ function _int(json::String, key::String)::Int
     m === nothing ? 0 : parse(Int, m.captures[1])
 end
 
+"""
+Extracts the raw JSON array text for a "key":[...] field, correctly
+bracket-matched (handles nested objects/arrays inside each element, e.g.
+a hit's own pains_alert sub-object) -- unlike a naive regex, which cannot
+safely bound a nested structure.
+"""
+function _array_raw(json::String, key::String)::String
+    needle = "\"$(key)\":["
+    start = findfirst(needle, json)
+    start === nothing && return "[]"
+    arr_start = first(start) + length(needle) - 1
+    depth = 0
+    for i in arr_start:lastindex(json)
+        c = json[i]
+        if c == '[' || c == '{'
+            depth += 1
+        elseif c == ']' || c == '}'
+            depth -= 1
+            depth == 0 && return json[arr_start:i]
+        end
+    end
+    "[]"
+end
+
+"""
+Counts top-level objects directly inside a JSON array (depth 1), ignoring
+nested objects deeper than that.
+"""
+function _count_top_level_objects(array_text::String)::Int
+    depth = 0
+    count = 0
+    for c in array_text
+        if c == '{'
+            depth == 1 && (count += 1)
+            depth += 1
+        elseif c == '['
+            depth += 1
+        elseif c == ']' || c == '}'
+            depth -= 1
+        end
+    end
+    count
+end
+
 # ── Core API ──────────────────────────────────────────────────────────────────
 
 """POST /api/v1/optimize"""
@@ -132,7 +176,16 @@ function screen(client::Client, compounds::Vector{String},
     body       = """{"compounds":[$arr],"target_protein":"$target_protein","top_hits":$top_hits}"""
     status, r  = _request(client, "POST", "/pharma/screen-smiles", body)
     status != 200 && throw(AqoeError(status))
-    Dict(:hits => _int(r, "hits"))
+    # 2026-08-22 fix: hits used to be a bare Int via _int(r, "hits") -- the
+    # real API's "hits" field is a JSON array of compound objects, not a
+    # count, so the digit-only regex never matched and every real call
+    # silently returned hits=0. This SDK deliberately has no JSON library
+    # dependency, so rather than hand-roll a fragile per-field object
+    # parser, hit_count is computed correctly (top-level object count, not
+    # confused by nested fields like pains_alert) and the raw JSON array
+    # text is exposed for callers who want individual fields.
+    hits_json = _array_raw(r, "hits")
+    Dict(:hit_count => _count_top_level_objects(hits_json), :hits_json => hits_json)
 end
 
 """POST /api/v1/pharma/admet-smiles"""
