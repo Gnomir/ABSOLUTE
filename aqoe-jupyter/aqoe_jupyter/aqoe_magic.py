@@ -120,34 +120,17 @@ class AqoeMagics(Magics):
     @argument("--top_hits",       type=int, default=10, help="Number of top hits")
     @cell_magic
     def aqoe_screen(self, line, cell):
-        """Screen SMILES (one per line in cell) via O(1) amplitude scoring."""
+        """Screen SMILES (one per line in cell) against a protein target via
+        the real /pharma/screen-smiles pharmacophore/ADMET pipeline."""
         args        = parse_argstring(self.aqoe_screen, line)
         smiles_list = [s.strip() for s in cell.strip().splitlines() if s.strip()]
         if not smiles_list:
             print("[AQOE] No SMILES found in cell.")
             return None
-
-        rows = []
-        for smi in smiles_list:
-            mw_proxy = max(1, min(1023, 50 + len(smi) * 3))
-            qbody    = json.dumps({"qubits": mw_proxy, "target": 1.0})
-            qs, qt   = _request(self._base_url, self._api_key, "POST", "/optimize", qbody)
-            prob     = json.loads(qt).get("probability", 0.0) if qs == 200 else 0.0
-            rows.append({"smiles": smi, "aqoe_score": prob})
-
-        rows.sort(key=lambda x: -x["aqoe_score"])
-        for i, r in enumerate(rows, 1):
-            r["rank"] = i
-
-        try:
-            from IPython.display import display
-            import pandas as pd
-            df = pd.DataFrame(rows)[["rank", "smiles", "aqoe_score"]]
-            display(df.style.background_gradient(subset=["aqoe_score"], cmap="YlOrRd"))
-        except ImportError:
-            for r in rows:
-                print(f"{r['rank']:>3}  {r['aqoe_score']:.6f}  {r['smiles']}")
-        return rows
+        return screen_smiles_core(
+            self._base_url, self._api_key,
+            args.target_protein, args.top_hits, smiles_list,
+        )
 
     # ── %aqoe_benchmark ───────────────────────────────────────────────────────
 
@@ -216,6 +199,57 @@ class AqoeMagics(Magics):
   note      = {RealityForge {\\Omega}-7 MAXIMA. AQOE API v1.0.
                \\url{https://realityforge.ai/aqoe}},
 }""")
+
+
+# ── testable core (no IPython dependency) ───────────────────────────────────
+#
+# 2026-08-22 fix: aqoe_screen used to never call /pharma/screen-smiles at
+# all -- it faked a "screen" by calling the unrelated /optimize endpoint
+# once per compound with a fake "MW proxy = len(smiles)*3" input, and
+# displayed the resulting Grover amplitude (saturates near 1.0 platform-
+# wide) as "aqoe_score". Real binding/potency/toxicity data was never
+# fetched at all. Same bug class as K-55 (aqoe-galaxy) and K-56
+# (aqoe-nextflow), but worse: those at least called the real endpoint
+# before discarding its response. Extracted from the magic method into a
+# standalone function -- without IPython installed, magic_arguments()'s
+# fallback stub makes parse_argstring() return None, so the magic method
+# itself can't be exercised in this repo's test environment; this function
+# can, with a plain injected request_fn.
+def screen_smiles_core(base_url, api_key, target_protein, top_hits, smiles_list,
+                        request_fn=_request):
+    body = json.dumps({
+        "compounds": smiles_list,
+        "target_protein": target_protein,
+        "top_hits": top_hits,
+    })
+    status, text = request_fn(base_url, api_key, "POST", "/pharma/screen-smiles", body)
+    if status != 200:
+        print(f"[AQOE] Screen error {status}: {text}")
+        return None
+
+    data = json.loads(text)
+    rows = []
+    for hit in data.get("hits", []):
+        rows.append({
+            "smiles": hit.get("smiles", ""),
+            "aqoe_score": hit.get("candidate_score", 0.0),
+            "binding_energy_kcal_mol": hit.get("binding_energy_kcal_mol", 0.0),
+            "pic50": hit.get("pic50", 0.0),
+            "herg_risk": hit.get("herg_risk", ""),
+        })
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+
+    try:
+        from IPython.display import display
+        import pandas as pd
+        df = pd.DataFrame(rows)[["rank", "smiles", "aqoe_score",
+                                  "binding_energy_kcal_mol", "pic50", "herg_risk"]]
+        display(df.style.background_gradient(subset=["aqoe_score"], cmap="YlOrRd"))
+    except ImportError:
+        for r in rows:
+            print(f"{r['rank']:>3}  {r['aqoe_score']:.6f}  {r['smiles']}")
+    return rows
 
 
 def load_ipython_extension(ipython):

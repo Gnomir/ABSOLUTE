@@ -118,6 +118,19 @@ _SCREEN_HIT_CONSUMERS = (
     "aqoe-galaxy/tools/aqoe_wrapper.py",
     "aqoe-nextflow/scripts/aqoe_screen.py",
     "aqoe-knime/knime_extension.py",
+    "aqoe-schrodinger/aqoe_prefilter.py",
+    "aqoe-jupyter/aqoe_jupyter/aqoe_magic.py",
+    "aqoe-pp/AQOE_Screen.py",
+    "aqoe-spotfire/aqoe_jmp.py",
+    "aqoe-spotfire/aqoe_spotfire.py",
+    "aqoe-chemdraw/run_aqoe_cdot.py",
+    "aqoe-livedesign/run_aqoe_pipeline.py",
+    # aqoe-livedesign/aqoe_benchling.py deliberately NOT included -- its
+    # "hit" there is an already-transformed CSV row from
+    # run_aqoe_pipeline.py's own output (columns named aqoe_score/
+    # aqoe_rank by that pipeline's own design), not a raw ScreenHit, so
+    # comparing it against ScreenHit's field names would be a false
+    # positive, not real drift.
 )
 
 # Only matches `<hit|item|h>.get("field", ...)` -- deliberately narrow to
@@ -139,7 +152,18 @@ _HIT_GET_PATTERN = re.compile(
 # Keep this list short and each entry justified; it's an escape hatch,
 # not a way to make findings disappear.
 _NOT_A_DRIFT_FIELD = {
-    "rank",  # client-side auto-numbering fallback, not an API field
+    "rank",       # client-side auto-numbering fallback, not an API field
+    "name",       # same pattern: hit.get("name", f"hit_{rank}") falls
+                  # through to a synthesized default in every real caller
+                  # (aqoe-spotfire, aqoe-chemdraw, aqoe-livedesign all use
+                  # it identically) -- never silently wrong, just dead
+    "inchikey",   # aqoe-chemdraw/run_aqoe_cdot.py sets this itself via its
+                  # own ChemDraw enrichment step (aqoe_chemdraw.py), on a
+                  # hit dict AFTER the AQOE screen -- not assumed to come
+                  # from /pharma/screen-smiles at all
+    "absorption", # aqoe-livedesign/run_aqoe_pipeline.py's
+    "toxicity",   # _aqoe_admet_enrich() sets both itself from a separate
+                  # /pharma/admet-smiles call, same pattern as inchikey above
 }
 
 
