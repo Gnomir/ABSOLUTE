@@ -1,6 +1,7 @@
 import { HttpTransport, FetchFn } from './http.js';
 import { AqoeResult } from './result.js';
 import { DeveloperKeysModule } from './developer.js';
+import { ComplianceModule } from './compliance.js';
 import { InvalidInputError } from './errors.js';
 
 const DEFAULT_BASE_URL = 'https://api.realityforge.io';
@@ -15,6 +16,7 @@ export interface AqoeClientOptions {
 export class AqoeClient {
     private readonly _http: HttpTransport;
     readonly developer: DeveloperKeysModule;
+    readonly compliance: ComplianceModule;
 
     constructor(opts: AqoeClientOptions = {}) {
         const apiKey = opts.apiKey ?? process.env['AQOE_API_KEY'] ?? null;
@@ -27,6 +29,7 @@ export class AqoeClient {
         });
 
         this.developer = new DeveloperKeysModule(this._http);
+        this.compliance = new ComplianceModule(this._http);
     }
 
     // ── Core compute ───────────────────────────────────────────────────────────
