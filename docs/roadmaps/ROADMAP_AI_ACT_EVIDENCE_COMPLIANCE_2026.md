@@ -161,13 +161,63 @@ curl на редеплойнутому контейнері — усі 8 пун�
 
 ---
 
+## Етап 6 — Pre-Compliance Dry Run Toolkit, Секція 2 (22.08.2026)
+
+Партнер запропонував ширшу дорожню карту "Pre-Compliance Dry Run
+Toolkit" — допоміжних (не сертифікаційних) сервісів для фарма/біотех/
+MedTech-клієнтів за EU AI Act/GxP/GDPR. З її Секції 1 обрано й побудовано
+**Pipeline Drift & Contract Audit** (`POST /compliance/pipeline-drift/
+scan`) — пряме узагальнення вже перевіреного `core/integration_
+contract_sentinel.py`, деталі й live-верифікація в `audit/findings/
+K.md` K-69.
+
+**Ключова знахідка:** два пункти Секції 2 — "Model FactSheet Builder"
+і "Annex IV Packager" — вже реально побудовані під іншою назвою в
+Етапах 1–3 вище (`build_evidence_package()`, `analyze_annex_iv_gap()`,
+`generate_declaration_of_conformity_template()`). Правильне
+продовження для них — не нова розробка, а саме той "повний пакет"
+ендпоінт, що вже запропонований у попередній версії цього розділу
+(див. 6.1 нижче).
+
+Залишкові 9 пунктів упорядковано за ризиком вигадування методології
+(не за номером статті регламенту) — Tier 1 виконується першим.
+
+### Tier 1 — низький ризик, переважно перевикористання реального коду
+
+| # | Пункт | Мета | Реалізація | Статус |
+|---|---|---|---|---|
+| 6.1 | "Повний пакет" ендпоінт (Model FactSheet Builder + Annex IV Packager) | Один виклик `assess → gap-analysis → evidence package → declaration template` замість трьох окремих | Новий `POST /compliance/article9/full-package` в `api/routes/compliance.py`, композиція вже реальних `assess_article9()`/`analyze_annex_iv_gap()`/`build_evidence_package()`/`generate_declaration_of_conformity_template()` (`api/utils/eu_ai_act.py`) — 0 нової методології | ⬜ |
+| 6.2 | Data Provenance Check | Структурований чек-лист походження/ліцензійної чистоти клієнтського датасету | Новий модуль (аналог `_get_article9_requirements()`'s checklist-патерну), `POST /compliance/data-provenance/check` — текстові метадані, без ML, без вигаданої автоматичної перевірки ліцензійної сумісності | ⬜ |
+| 6.3 | Human-in-the-Loop Readiness (Article 14), поглиблення | Замінити `has_human_oversight: bool` (уже є, `eu_ai_act.py` рядки 233/345/408) на реальний чек-лист "Sign-off Gates" | Розширити `AssessRequest`/`_get_article9_requirements` структурованим полем замість булевого | ⬜ |
+
+### Tier 2 — середній ризик, є реальний фундамент для перевикористання
+
+| # | Пункт | Мета | Реальний фундамент | Перед кодом | Статус |
+|---|---|---|---|---|---|
+| 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ⬜ |
+| 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ⬜ |
+| 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ⬜ |
+| 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ⬜ |
+
+### Tier 3 — найвищий ризик, спершу дослідницький spike без коду
+
+| # | Пункт | Чому Tier 3 | Перший крок | Статус |
+|---|---|---|---|---|
+| 6.8 | Adversarial Robustness Test (Article 15) | Потребує реальної методології контрольованих збурень SMILES (хімічна валідність) + визнаної метрики стійкості — нова наукова постановка, не перевикористання | Дослідницький spike: які підходи вже існують (RDKit-based augmentation?), короткий документ "яка методологія технічно захищена" — ТІЛЬКИ ПОТІМ код | ⬜ |
+| 6.9 | XAI Feature Attribution (SHAP-подібні карти) | `feature_importances_` дає глобальну важливість дескрипторів (дешево, чесно); партнер просив per-atom/per-fragment карти — це вимагає SHAP + chemistry-aware feature engineering, або чесне звуження обсягу | Перевірити `pip show shap` у venv; перевірити, чи фічі моделі (MW/logP/...) взагалі мапляться на атоми — якщо ні, сказати партнеру прямо, а не вдавати per-atom deep dive | ⬜ |
+
+**Кожен пункт 6.1–6.9 виконується тим самим циклом, що Етапи 1–3 і
+весь K-серія цієї сесії:** реалізація → живий тест → rebuild+redeploy
+контейнера → живий curl → тести → коміт → `audit/findings/K.md` запис
+→ позначка "✅ ГОТОВО" в таблиці вище.
+
+---
+
 ## Наступна дія
 
-Етапи 1, 2 і 3 — готово (комміти `5e948a0`, `c10b1f7`, `c5772fb`). Увесь
-технічний рівень цієї дорожньої карти завершено. Етапи 4–5 — бізнес/
-юридичний рівень, явно заблоковані без окремого дозволу партнера (див.
-секції вище). Наступний крок технічного рівня, якщо буде запит: об'єднати
-Етапи 1–3 в один зручний "повний пакет" ендпоінт (assess → gap-analysis →
-evidence package → declaration template одним викликом) замість трьох
-окремих — але це UX-зручність, не нова юридична/технічна можливість, тож
-не розпочинається без запиту.
+Етапи 1, 2 і 3 — готово (комміти `5e948a0`, `c10b1f7`, `c5772fb`). Етапи
+4–5 — бізнес/юридичний рівень, явно заблоковані без окремого дозволу
+партнера (див. секції вище). **Технічний рівень продовжується Етапом 6
+(таблиці вище)** — перший крок: **6.1, "повний пакет" ендпоінт**
+(найменший ризик, 0 нової методології, чиста композиція вже реального
+коду). Далі — послідовно 6.2 → 6.9 в порядку таблиць (Tier 1 → 2 → 3).
