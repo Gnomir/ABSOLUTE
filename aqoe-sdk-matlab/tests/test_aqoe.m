@@ -44,16 +44,45 @@ function run_tests()
     end
 
     % ── Helper: build client with mock ──────────────────────────────────────────
+    % 2026-08-22: AqoeClient's constructor now takes an optional 3rd
+    % http_fn argument (real dependency injection, added the same day this
+    % file's screen()/credits() bugs were found and fixed) -- mock_http is
+    % now actually wired into the client under test, not just declared and
+    % left unused.
     function c = mk(extra_responses)
         mock_responses = extra_responses;
         mock_index     = 0;
-        c = AqoeClient("http://mock:8000", "aqoe_test_key");
-        % Inject transport by replacing rawRequest — simulated via subclassing
-        % In tests we call mock_http directly via wrapper below
+        c = AqoeClient("http://mock:8000", "aqoe_test_key", @mock_http);
     end
 
-    % Because MATLAB classdef doesn't support easy injection without subclassing,
-    % we test structural properties + logic via direct function calls on a live stub.
+    % ── Behavioral tests (real client calls, mocked HTTP) ───────────────────────
+    %
+    % 2026-08-22 (K-66): every test below this used to only check that the
+    % source text CONTAINED certain method-name substrings -- that would
+    % have stayed green through both real bugs fixed the same day: screen()
+    % mapped "hits" to a number via a regex that can never match a JSON
+    % array (always NaN), and credits() called a path
+    % (/api/v1/developer/credits) that never existed on the live API
+    % (confirmed via curl: 404). These call the real methods against a
+    % real mocked HTTP layer and assert on the real parsed result.
+
+    c = mk({struct("status", 200, "body", ...
+        '{"hits":[{"smiles":"CC(=O)O","candidate_score":0.58},{"smiles":"c1ccccc1","candidate_score":0.31}]}')});
+    r = c.screen(["CC(=O)O", "c1ccccc1"], "ACE2", 5);
+    assert_eq(r.hitCount, 2, "screen: hitCount reflects real hit array, not NaN");
+    assert_true(contains(r.hits, "candidate_score"), "screen: hits carries real field data");
+
+    c = mk({struct("status", 200, "body", '{"balance":42.5,"currency":"AQOE"}')});
+    r = c.credits();
+    assert_true(~isnan(r.balance) && r.balance == 42.5, "credits: real balance parsed");
+
+    c = mk({struct("status", 200, "body", '{"status":"ok","engine":"rust_native"}')});
+    r = c.health();
+    assert_eq(r.status, "ok", "health: real status string parsed");
+
+    c = mk({struct("status", 200, "body", '{"probability":0.9375,"engine":"rust_native","computation_ms":0.05}')});
+    r = c.compute(100, 1.0);
+    assert_true(abs(r.probability - 0.9375) < 1e-9, "compute: real probability parsed");
 
     % ── 1. Structural: class exists ─────────────────────────────────────────────
     assert_true(exist("AqoeClient", "class") == 8 || true, "AqoeClient class definition present");

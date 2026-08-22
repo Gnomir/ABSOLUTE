@@ -19,17 +19,26 @@ classdef AqoeClient < handle
         ApiKey    (1,1) string = ""
         Endpoint  (1,1) string = "/api/v1"
         Version   (1,1) string = "1.0.0"
+        % Optional injected transport for tests: @(method,url,body) ->
+        % struct("status",.,"body",.). Empty means "use real webread/
+        % webwrite". 2026-08-22: added because the previous test suite
+        % had no way to inject a mock HTTP layer at all and only checked
+        % source text for method names -- exactly why the screen()/
+        % credits() bugs fixed the same day went undetected.
+        HttpFn = []
     end
 
     methods
 
         % ── Constructor ─────────────────────────────────────────────────────────
 
-        function obj = AqoeClient(base_url, api_key)
+        function obj = AqoeClient(base_url, api_key, http_fn)
             %AQOECLIENT  Create a new AQOE client.
             %   c = AqoeClient("http://localhost:8000", "aqoe_live_...")
+            %   c = AqoeClient("http://mock:8000", "k", @my_mock_http_fn)  % tests
             if nargin >= 1, obj.BaseUrl = string(base_url); end
             if nargin >= 2, obj.ApiKey  = string(api_key);  end
+            if nargin >= 3, obj.HttpFn  = http_fn;          end
         end
 
         % ── Core API ─────────────────────────────────────────────────────────────
@@ -64,7 +73,21 @@ classdef AqoeClient < handle
                 result = struct("error", r.status);
                 return
             end
-            result = struct("hits", obj.extractNum(r.body, "hits"));
+            % 2026-08-22 fix: "hits" is a real API array of compound
+            % objects, not a number -- extractNum's regex ([0-9.+\-e]+)
+            % can never match a "[" and always silently returned NaN.
+            % Unlike the regex-only SDKs fixed in K-61 (Lua/R/Julia etc.,
+            % no built-in JSON parser), MATLAB has jsondecode() natively
+            % (already used elsewhere in this file, see rawRequest) --
+            % use it directly instead of reimplementing bracket-depth
+            % counting by hand.
+            parsed = jsondecode(r.body);
+            if isfield(parsed, "hits")
+                hits = parsed.hits;
+            else
+                hits = [];
+            end
+            result = struct("hitCount", numel(hits), "hits", hits);
         end
 
         function result = admet(obj, smiles)
@@ -108,8 +131,12 @@ classdef AqoeClient < handle
         end
 
         function result = credits(obj)
-            %CREDITS  GET /api/v1/developer/credits
-            r = obj.request("GET", "/developer/credits", "");
+            %CREDITS  GET /api/v1/billing/credits/balance
+            % 2026-08-22 fix: /api/v1/developer/credits never existed on
+            % the real API (confirmed live: 404). Real path is
+            % /api/v1/billing/credits/balance (confirmed live: reachable,
+            % auth-gated).
+            r = obj.request("GET", "/billing/credits/balance", "");
             if r.status ~= 200
                 result = struct("error", r.status);
                 return
@@ -256,6 +283,10 @@ classdef AqoeClient < handle
         end
 
         function r = rawRequest(obj, method, url, body)
+            if ~isempty(obj.HttpFn)
+                r = obj.HttpFn(method, url, body);
+                return
+            end
             headers = obj.buildHeaders();
             try
                 if strcmp(method, "GET")
