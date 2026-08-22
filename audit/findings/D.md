@@ -222,6 +222,14 @@ aqoe-postman/aqoe.postman_collection.json → 0 matches
 
 **Наслідок:** OpenAPI spec неповний — клієнти що генерують код з `openapi.yaml` (swagger-codegen, openapi-generator) не отримають certified pipeline.
 
+**✅ ВИПРАВЛЕНО 22.08.2026 (`audit/findings/K.md` K-62):** живий
+перерахунок проти `api.gateway.app.openapi()` показав, що реальний гап
+був 24 endpoints, не 7 — 11 `/api/v1/synergy/*` (весь набір, крім
+`certified-nas`, уже присутнього) + 13 `/api/v1/pharma/*`, яких цей
+запис не помітив узагалі. Закрито новим `scripts/generate_openapi_spec.py`
+(мердж дослівно з живої схеми, ніякого ручного дописування) +
+CI drift-gate (`scripts/run_all_tests.sh` Suite 0). Деталі: K-62.
+
 ---
 
 ### FINDING D-05 ℹ️ INFO — README шаблони різні між Python SDK та рештою SDK
@@ -288,7 +296,7 @@ aqoe-postman/aqoe.postman_collection.json → 0 matches
 | D-01 | 🔴 HIGH | Всі 21 SDK + OpenAPI + Postman | `certify()` відсутній у 100% SDK; синергетичний pipeline ізольований від клієнтів |
 | D-02 | ⚠️ MEDIUM | Всі 21 SDK | `version()` не callable; тільки string constant; немає сумісності SDK-server check |
 | D-03 | ⚠️ MEDIUM | `aqoe-sdk/aqoe/client.py` | Python SDK без `compute()` — science-first design, але порушує MANIFEST-паритет |
-| D-04 | ℹ️ INFO | `aqoe-openapi/openapi.yaml` | 7 `/synergy/*` сертифікаційних endpoints відсутні в OpenAPI spec |
+| D-04 | ✅ ВИПРАВЛЕНО (K-62, 22.08.2026) | `aqoe-openapi/openapi.yaml` | Реальний гап був 24 endpoints (11 synergy + 13 pharma), не 7 — закрито `scripts/generate_openapi_spec.py` + CI drift-gate |
 | D-05 | ℹ️ INFO | `aqoe-sdk/README.md` vs решта | Python README scientist-first, решта developer-first — різні шаблони, немає "choose a SDK" guide |
 
 ---
