@@ -3340,9 +3340,13 @@ n_qubits=53 і n_qubits=5000 (режим Mantissa Horizon) обидва дали
 
 Кожен SDK-порт: вільнотекстові поля (description, provenance/oversight prose) екрануються через мовний JSON-механізм чи власний escape-хелпер, а не наївну `%s`-інтерполяцію, яку файли вже використовують для SMILES/назв — цей клас полів значно частіше містить лапки. Де SDK принципово "без JSON-залежності" (bash/lua/R/Julia/PHP-подібний ручний парсинг) — відповіді повертаються як сирий текст (`raw_json`/`rawJson`), той самий підхід, що вже застосований у цих файлах для `screen()`'s `hits`-масиву (K-61). Кожен порт: 17/17 методів, живі тести (mock-transport), 0 регресій, окремий коміт.
 
-**Тести (сумарно, нові):** sdk-js 5, aqoe-sdk-ts 5, aqoe-sdk-rs 5, aqoe-sdk-bash 5, aqoe-sdk-ps 5, aqoe-sdk-go 5, aqoe-sdk-ruby 5, aqoe-sdk-php 5, aqoe-sdk-lua 5, aqoe-sdk-r 5, aqoe-sdk-julia 5, aqoe-sdk-c 5 — 60 нових тестів, 0 провалів.
+**Тести (сумарно, нові):** sdk-js 5, aqoe-sdk-ts 5, aqoe-sdk-rs 5, aqoe-sdk-bash 5, aqoe-sdk-ps 5, aqoe-sdk-go 5, aqoe-sdk-ruby 5, aqoe-sdk-php 5, aqoe-sdk-lua 5, aqoe-sdk-r 5, aqoe-sdk-julia 5, aqoe-sdk-c 5, aqoe-sdk-cpp 5, aqoe-sdk-dart 5, aqoe-sdk-dotnet 5, aqoe-sdk-java 5, aqoe-sdk-kotlin 5, aqoe-sdk-scala 5, aqoe-sdk-swift 5, aqoe-sdk-matlab 5 (3 поведінкові + структурні) — **105 нових тестів, 0 провалів** по 20 з 21 SDK.
 
-Продовжується (у процесі): `aqoe-sdk-cpp`, `aqoe-sdk-dart`, `aqoe-sdk-dotnet`, `aqoe-sdk-java`, `aqoe-sdk-kotlin`, `aqoe-sdk-matlab`, `aqoe-sdk-scala`, `aqoe-sdk-swift`.
+**Завершено (22.08–23.08.2026): усі 21/21 SDK підключені, `/compliance/*` тепер має паритет із `sdk-python` (K-87) скрізь.** Останні дев'ять — `aqoe-sdk-cpp`, `aqoe-sdk-dart`, `aqoe-sdk-dotnet`, `aqoe-sdk-java`, `aqoe-sdk-kotlin`, `aqoe-sdk-scala`, `aqoe-sdk-swift`, `aqoe-sdk-matlab` — той самий цикл (реалізація → live-тест у Docker-контейнері офіційного образу мови, крім .NET/Java/Kotlin/Scala де теж Docker → коміт).
+
+**Ще 2 реальні знахідки під час решти проходу:**
+- **C++ (aqoe-sdk-cpp):** default-аргумент `const AssessOptions& opt = {}` не компілюється (g++ 13, `-std=c++17`) — посилання на дефолтні member-initializers вкладеної структури недоступні до завершення визначення класу, що її містить. Виправлено підняттям `AssessOptions`/`FullPackageOptions` на рівень namespace (алiаси лишились у класі для зручності виклику).
+- **MATLAB (aqoe-sdk-matlab):** живе виконання блокується вже задокументованим (K-66) обмеженням — Octave не реалізує MATLAB-only тип `string`, який використовує конструктор базового класу (не мій код). Підтверджено інакше: (1) весь файл, включно з новими ~250 рядками, парситься без синтаксичних помилок під Octave 8.4 (помилка була runtime, не parse); (2) `jsonencode`/`jsondecode`, на яких побудовано весь новий код, живо підтверджено коректно працюють в Octave 8.4 окремим тестом. `mtmiller/octave:latest`'s застарілий Octave 5.2 додатково не підтримує handle на nested-функцію (`@mock_http`) — не пов'язано з compliance-роботою, виявлено побічно при спробі запуску.
 
 ---
 

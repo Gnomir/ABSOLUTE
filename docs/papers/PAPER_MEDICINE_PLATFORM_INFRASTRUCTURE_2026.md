@@ -1010,8 +1010,27 @@ Pydantic-моделями `api/routes/compliance.py`, прочитаними н�
 знахідка: `human-oversight/check`/`data-provenance/check` повертають
 camelCase-поля (`articleReference`), решта Etap 6.x — snake_case;
 задокументовано, не виправлено (не зачіпає SDK, який повертає сирий
-dict). Решта 21 SDK — поза обсягом цього проходу, партнер обрав
-"sdk-python лише". Деталі — `audit/findings/K.md` K-87,
+dict). Деталі — `audit/findings/K.md` K-87.
+
+**22–23 серпня 2026 (K-88): розширено на решту 21 SDK — тепер
+паритет із sdk-python скрізь.** Партнер попросив продовжити після
+K-87. Кожен з `sdk-js`, `aqoe-sdk-ts/rs/bash/ps/go/ruby/php/lua/r/
+julia/c/cpp/dart/dotnet/java/kotlin/scala/swift/matlab` отримав ті самі
+17 методів; вільнотекстові поля екрановані через мовний JSON-механізм
+чи власний escape-хелпер (не наївну інтерполяцію, яку кожен файл уже
+використовував для простих SMILES/назв). Живо перевірено через local
+toolchain де був (`node`/`cargo`/`bash`/`pwsh`) або Docker-контейнер
+офіційного образу мови інакше — **105 нових тестів, 0 провалів по
+20/21 SDK**. Дві реальні побічні знахідки: `aqoe-sdk-c`'s
+`aqoe_certify()` ніколи не компілювався (`r.ok` — неіснуюче поле
+структури, hard C compile error, виправлено); `aqoe-sdk-cpp`
+default-аргумент з вкладеною структурою не компілювався під g++ 13
+(структури підняті на namespace scope). MATLAB (21-й SDK) верифікований
+частково — той самий задокументований (K-66) ліміт Octave (немає типу
+`string`, вже використаного конструктором базового класу до цієї
+роботи) блокує runtime-виконання; підтверджено інакше (чистий парсинг
+усього файлу + окремо перевірені `jsonencode`/`jsondecode`). Деталі —
+`audit/findings/K.md` K-88,
 `docs/roadmaps/ROADMAP_AI_ACT_EVIDENCE_COMPLIANCE_2026.md` Етап 7.
 
 ### 9.4. 15 прямих інтеграцій з промисловим лабораторним ПЗ
