@@ -116,8 +116,10 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "CH4",    "mol_class": "A_small",   "n_electrons": 10,
      "ref_energy_hartree": -39.7268,  "ref_ip_ev": 12.62, "ref_homo_lumo_ev": 12.6,
      "drug_name": None, "lipinski_pass": None},
+    # HF ref_ip_ev corrected 24.08.2026 (K-102) -- live NIST WebBook
+    # (webbook.nist.gov) "IE (evaluated)" is 16.03 eV, not 15.70.
     {"formula": "HF",     "mol_class": "A_small",   "n_electrons": 10,
-     "ref_energy_hartree": -98.5706,  "ref_ip_ev": 15.70, "ref_homo_lumo_ev": 9.0,
+     "ref_energy_hartree": -98.5706,  "ref_ip_ev": 16.03, "ref_homo_lumo_ev": 9.0,
      "drug_name": None, "lipinski_pass": None},
     # N2/CO2/F2/O2 ref_energy_hartree corrected 23.08.2026 (K-97,
     # audit/findings/K.md) -- live cross-checked against NIST CCCBDB
@@ -176,8 +178,10 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "HCOOH",  "mol_class": "B_organic", "n_electrons": 24,
      "ref_energy_hartree": -186.217884, "ref_ip_ev": 11.33, "ref_homo_lumo_ev": 4.2,
      "drug_name": None, "lipinski_pass": None},
+    # C2H4O (acetaldehyde) ref_ip_ev corrected 24.08.2026 (K-102) -- live
+    # NIST WebBook "IE (evaluated)" is 10.229 eV, not 10.57.
     {"formula": "C2H4O",  "mol_class": "B_organic", "n_electrons": 24,
-     "ref_energy_hartree": -150.945993, "ref_ip_ev": 10.57, "ref_homo_lumo_ev": 4.5,
+     "ref_energy_hartree": -150.945993, "ref_ip_ev": 10.229, "ref_homo_lumo_ev": 4.5,
      "drug_name": None, "lipinski_pass": None},
 
     # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md: expand reference
@@ -226,8 +230,10 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "C4H4N2", "mol_class": "C_hetero",  "n_electrons": 42,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.40, "ref_homo_lumo_ev": 4.4,
      "drug_name": "Pyrimidine", "lipinski_pass": None},
+    # Adenine ref_ip_ev corrected 24.08.2026 (K-102) -- live NIST WebBook
+    # most-precise value is 8.44 eV (PE vertical, Hush & Cheung 1975), not 8.19.
     {"formula": "C5H5N5", "mol_class": "C_hetero",  "n_electrons": 70,
-     "ref_energy_hartree": None,      "ref_ip_ev":  8.19, "ref_homo_lumo_ev": 3.8,
+     "ref_energy_hartree": None,      "ref_ip_ev":  8.44, "ref_homo_lumo_ev": 3.8,
      "drug_name": "Adenine", "lipinski_pass": None},
 
     # 2026-08-12 (same expansion as Class B above) -- NIST WebBook IE-only,
@@ -265,8 +271,11 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "C13H18O2", "mol_class": "D_drug",  "n_electrons": 112,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.08, "ref_homo_lumo_ev": 4.1,
      "drug_name": "Ibuprofen", "smiles": "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O", "lipinski_pass": True},
+    # Paracetamol ref_ip_ev corrected 24.08.2026 (K-102) -- live NIST WebBook
+    # is 7.57 +/- 0.02 eV (EI, Benezra & Bursey 1972), not 8.81 -- largest
+    # single discrepancy found in the whole Tier 3 IP-verification pass.
     {"formula": "C8H9NO2",  "mol_class": "D_drug",  "n_electrons": 80,
-     "ref_energy_hartree": None,      "ref_ip_ev":  8.81, "ref_homo_lumo_ev": 4.5,
+     "ref_energy_hartree": None,      "ref_ip_ev":  7.57, "ref_homo_lumo_ev": 4.5,
      "drug_name": "Paracetamol", "smiles": "CC(=O)NC1=CC=C(C=C1)O", "lipinski_pass": True},
     {"formula": "C8H10N4O2","mol_class": "D_drug",  "n_electrons": 102,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.70, "ref_homo_lumo_ev": 4.0,
@@ -274,20 +283,35 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "C6H12O6",  "mol_class": "D_drug",  "n_electrons": 96,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.90, "ref_homo_lumo_ev": 5.6,
      "drug_name": "Glucose", "smiles": "C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O", "lipinski_pass": True},
+    # Cytosine ref_ip_ev corrected 24.08.2026 (K-102) -- 8.45 eV matched only
+    # the oldest/least-precise of 4 real NIST WebBook values; the most
+    # precise is 8.94 eV (PE vertical, Hush & Cheung 1975).
     {"formula": "C4H5N3O",  "mol_class": "D_drug",  "n_electrons": 58,
-     "ref_energy_hartree": None,      "ref_ip_ev":  8.45, "ref_homo_lumo_ev": 4.0,
+     "ref_energy_hartree": None,      "ref_ip_ev":  8.94, "ref_homo_lumo_ev": 4.0,
      "drug_name": "Cytosine", "smiles": "C1=C(NC(=O)N=C1)N", "lipinski_pass": True},
     {"formula": "C5H5N5O",  "mol_class": "D_drug",  "n_electrons": 78,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.14, "ref_homo_lumo_ev": 3.7,
      "drug_name": "Guanine", "smiles": "C1=NC2=C(N1)C(=O)NC(=N2)N", "lipinski_pass": True},
+    # Thymine ref_ip_ev corrected 24.08.2026 (K-102) -- live NIST WebBook
+    # most-precise value is 9.14 eV (PE vertical, Hush & Cheung 1975), not 8.88.
     {"formula": "C5H6N2O2", "mol_class": "D_drug",  "n_electrons": 66,
-     "ref_energy_hartree": None,      "ref_ip_ev":  8.88, "ref_homo_lumo_ev": 4.1,
+     "ref_energy_hartree": None,      "ref_ip_ev":  9.14, "ref_homo_lumo_ev": 4.1,
      "drug_name": "Thymine", "smiles": "CC1=CNC(=O)NC1=O", "lipinski_pass": True},
-    {"formula": "C5H4N4",   "mol_class": "D_drug",  "n_electrons": 62,
-     "ref_energy_hartree": None,      "ref_ip_ev":  8.26, "ref_homo_lumo_ev": 3.9,
+    # Hypoxanthine corrected 24.08.2026 (K-102): (1) formula was "C5H4N4"
+    # (missing the ring oxygen its own SMILES already has -- real hypoxanthine
+    # is C5H4N4O, CAS 68-94-0); n_electrons corrected 62->70 to match; (2)
+    # ref_ip_ev live NIST WebBook most-precise value is 8.55 eV (PE vertical,
+    # Hush & Cheung 1975), not 8.26.
+    {"formula": "C5H4N4O",  "mol_class": "D_drug",  "n_electrons": 70,
+     "ref_energy_hartree": None,      "ref_ip_ev":  8.55, "ref_homo_lumo_ev": 3.9,
      "drug_name": "Hypoxanthine", "smiles": "C1=NC2=C(N1)C(=O)NC=N2", "lipinski_pass": True},
-    {"formula": "C4H6N2O2", "mol_class": "D_drug",  "n_electrons": 50,
-     "ref_energy_hartree": None,      "ref_ip_ev":  8.85, "ref_homo_lumo_ev": 4.3,
+    # Uracil corrected 24.08.2026 (K-102): (1) formula was "C4H6N2O2" --
+    # its own SMILES has only 4 H (real uracil is C4H4N2O2, CAS 66-22-8);
+    # n_electrons corrected 50->58 to match; (2) ref_ip_ev live NIST WebBook
+    # most-cited value is 9.50 eV (PE vertical, Hush & Cheung 1975), not 8.85
+    # -- second-largest discrepancy in this Tier 3 pass after Paracetamol.
+    {"formula": "C4H4N2O2", "mol_class": "D_drug",  "n_electrons": 58,
+     "ref_energy_hartree": None,      "ref_ip_ev":  9.50, "ref_homo_lumo_ev": 4.3,
      "drug_name": "Uracil", "smiles": "C1=CNC(=O)NC1=O", "lipinski_pass": True},
 ]
 
