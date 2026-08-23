@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity, Atom, Beaker, CheckCircle2, ChevronRight, Clock,
-  Dna, ExternalLink, FlaskConical, Loader2, Mail, Microscope,
-  MessageSquare, ShieldCheck, Zap,
+  Activity, Atom, Beaker, Building2, CheckCircle2, ChevronRight, Clock,
+  Dna, ExternalLink, FlaskConical, Key, Loader2, Mail, Microscope,
+  MessageSquare, ShieldCheck, Users, Zap,
 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { useHistory, type HistoryItem } from '@/hooks/useHistory';
@@ -17,6 +17,20 @@ interface BalanceData {
   balance: number;
   estimated_calls_remaining: number;
   low_balance_warning: boolean;
+}
+
+interface AccountLicense {
+  tier: string;
+  status: string;
+  expires_at: string;
+  validation_count: number;
+  modules: string[];
+}
+
+interface AccountProfile {
+  full_name: string;
+  company: string;
+  email: string;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -70,6 +84,14 @@ function fmtDateTime(iso: string) {
 function fmtDay(d: Date) {
   return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' });
 }
+
+function daysUntil(iso: string): number {
+  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+}
+
+const TIER_LABEL: Record<string, string> = {
+  starter: 'STARTER', professional: 'PROFESSIONAL', enterprise: 'ENTERPRISE', unlimited: 'UNLIMITED',
+};
 
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
@@ -140,12 +162,35 @@ export default function DashboardPage() {
   const historyManager = useHistory('pharma');
   const [balance, setBalance] = useState<BalanceData | null>(null);
   const [loadingBalance, setLoadingBalance] = useState(true);
+  const [license, setLicense] = useState<AccountLicense | null>(null);
+  const [licenseError, setLicenseError] = useState(false);
+  const [profile, setProfile] = useState<AccountProfile | null>(null);
+  const [sessionCount, setSessionCount] = useState<number | null>(null);
+  const [loadingAccount, setLoadingAccount] = useState(true);
 
   useEffect(() => {
     apiClient.get('/billing/credits/balance')
       .then(res => setBalance(res.data))
       .catch(() => setBalance({ balance: 0, estimated_calls_remaining: 0, low_balance_warning: false }))
       .finally(() => setLoadingBalance(false));
+  }, []);
+
+  // Account statistics — license tier/status, active sessions, profile.
+  // /license/* requires a license key (set in Settings → API & Keys); a
+  // missing key is a normal state here (not every account has bound one
+  // yet), so a 404/error just means "no license bound" rather than a
+  // real failure — same handling as the full /license page.
+  useEffect(() => {
+    Promise.allSettled([
+      apiClient.get('/license/info'),
+      apiClient.get('/license/sessions'),
+      apiClient.get('/auth/me'),
+    ]).then(([info, sessions, me]) => {
+      if (info.status === 'fulfilled') setLicense(info.value.data);
+      else setLicenseError(true);
+      if (sessions.status === 'fulfilled') setSessionCount(Array.isArray(sessions.value.data) ? sessions.value.data.length : null);
+      if (me.status === 'fulfilled') setProfile(me.value.data);
+    }).finally(() => setLoadingAccount(false));
   }, []);
 
   const verifiedPct = historyManager.summary && historyManager.summary.total > 0
@@ -188,6 +233,75 @@ export default function DashboardPage() {
           Не знаєте, з чого почати? Натисніть «AI-Помічник» зліва і опишіть завдання звичайною мовою —
           він сам підбере потрібний інструмент (скринінг, ADMET, білки, хімія).
         </p>
+      </div>
+
+      {/* Account statistics — license tier/status, sessions, organization */}
+      <div style={panelStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+          <Key size={13} style={{ color: 'var(--cyan)' }} />
+          <span className="section-label">СТАТИСТИКА АКАУНТА</span>
+        </div>
+        {loadingAccount ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.75rem 0' }}>
+            <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ЗАВАНТАЖЕННЯ…</span>
+          </div>
+        ) : licenseError ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
+              Ліцензійний ключ не прив&apos;язано — статистика використання недоступна.
+            </span>
+            <Link href="/settings?tab=api" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              Додати ключ у налаштуваннях <ChevronRight size={11} />
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
+              <StatCard
+                label="ТАРИФ"
+                value={license ? (TIER_LABEL[license.tier] || license.tier.toUpperCase()) : '—'}
+                icon={Key}
+                highlight
+              />
+              <StatCard
+                label="СТАТУС ЛІЦЕНЗІЇ"
+                value={license ? (license.status === 'active' ? 'АКТИВНА' : license.status.toUpperCase()) : '—'}
+                icon={ShieldCheck}
+                highlight={license?.status === 'active'}
+              />
+              <StatCard
+                label="ДІЄ ДО"
+                value={license ? `${daysUntil(license.expires_at)}д` : '—'}
+                icon={Clock}
+                highlight={license ? daysUntil(license.expires_at) > 60 : false}
+              />
+              <StatCard
+                label="ВСЬОГО ВАЛІДАЦІЙ"
+                value={license ? license.validation_count.toLocaleString() : '—'}
+                icon={Activity}
+              />
+              <StatCard
+                label="АКТИВНІ СЕСІЇ"
+                value={sessionCount !== null ? String(sessionCount) : '—'}
+                icon={Users}
+              />
+              <StatCard
+                label="ОРГАНІЗАЦІЯ"
+                value={profile?.company || profile?.full_name || 'НЕ ВКАЗАНО'}
+                icon={Building2}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '0.75rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)' }}>
+              <Link href="/license" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                Деталі ліцензії та сесій <ChevronRight size={11} />
+              </Link>
+              <Link href="/billing" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                Підписка та рахунки <ChevronRight size={11} />
+              </Link>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Stat cards */}

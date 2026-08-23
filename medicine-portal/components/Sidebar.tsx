@@ -7,10 +7,12 @@ import {
     Beaker,
     BookMarked,
     Code2,
+    CreditCard,
     Dna,
     FlaskConical,
     Gauge,
     History,
+    Key,
     LayoutDashboard,
     LogOut,
     MessageSquare,
@@ -39,6 +41,8 @@ const navItems = [
     { href: '/assistant',       label: 'AI-ПОМІЧНИК',  icon: MessageSquare,   tag: 'AI'   },
     { href: '/integrations',    label: 'ІНТЕГРАЦІЇ',   icon: Puzzle,          tag: 'LAB'  },
     { href: '/developer',       label: 'РОЗРОБНИКАМ',  icon: Code2,           tag: 'API'  },
+    { href: '/license',         label: 'ЛІЦЕНЗІЯ',      icon: Key,             tag: 'LIC'  },
+    { href: '/billing',         label: 'ПІДПИСКА',      icon: CreditCard,      tag: 'SUB'  },
     { href: '/billing/credits', label: 'ПАКЕТИ',        icon: Zap,             tag: 'PAY'  },
     { href: '/settings',        label: 'НАЛАШТУВАННЯ', icon: Settings,        tag: 'CFG'  },
 ];
@@ -116,7 +120,15 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
             <nav style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0' }}>
                 {navItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href + '/'));
+                    // Longest-match wins so sibling routes (e.g. /billing vs
+                    // /billing/credits) don't both light up at once — a real
+                    // conflict introduced by adding /billing as its own nav
+                    // entry alongside the pre-existing /billing/credits one.
+                    const matchingHrefs = navItems
+                        .map(n => n.href)
+                        .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')));
+                    const bestMatch = matchingHrefs.sort((a, b) => b.length - a.length)[0];
+                    const isActive = item.href === bestMatch;
                     return (
                         <Link key={item.href} href={item.href} className={`nav-item${isActive ? ' active' : ''}`} title={item.label}>
                             <Icon size={13} style={{ flexShrink: 0 }} />

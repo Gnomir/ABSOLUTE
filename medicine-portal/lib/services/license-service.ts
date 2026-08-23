@@ -50,11 +50,6 @@ export class LicenseService {
         return response.data;
     }
 
-    static async getValidationHistory(): Promise<unknown[]> {
-        const response = await apiClient.get('license/validation-history');
-        return response.data;
-    }
-
     static async getActiveSessions(): Promise<SessionInfo[]> {
         const response = await apiClient.get('license/sessions');
         return response.data;
