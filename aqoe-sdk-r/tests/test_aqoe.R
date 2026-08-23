@@ -1,5 +1,5 @@
 # AQOE R SDK — Test Suite
-# 20 tests / 39 assertions
+# 25 tests / 60 assertions
 # Run: Rscript tests/test_aqoe.R  (from aqoe-sdk-r/)
 # Requires: R/aqoe.R in parent directory
 

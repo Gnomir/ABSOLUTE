@@ -3703,4 +3703,51 @@ absolute-sdk`) — серед 21 SDK.
 
 ---
 
+### K-96 — фікс останніх 3 дрібних знахідок з K-94: `.R`/`.lua` заголовки, `sdk-rust`'s install-команда
+
+Партнер попросив виправити й ці, останні побічні знахідки.
+
+**`aqoe-sdk-r/tests/test_aqoe.R` і `aqoe-sdk-lua/tests/test_aqoe.lua`** —
+обидва мали заголовковий коментар `"20 tests / 39 assertions"`,
+застарілий ще з ДО сесії K-87/88 (той самий клас бага, що вся ця серія
+знахідок). Живо перевірено в Docker (`r-base:latest`, `nickblah/lua:5.4`)
+— не лише статичний підрахунок:
+
+- **R:** статичний підрахунок (`run_test(` = 25, `assert_eq|assert_contains` = 60)
+  збігся з живим прогоном **точно**: `"60 passed, 0 failed"`. Побічно
+  знайдено й НЕ виправлено (поза обсягом): `Rscript tests/test_aqoe.R`
+  (команда, задокументована в самому файлі) реально падає на сучасному
+  R 4.6.1 (`Error in sys.frame(1) : not that many frames on the stack`)
+  — `source()`-виклик у файлі коректно, а от рекомендований у коментарі
+  прямий запуск `Rscript file.R` — ні; живий тест пройшов лише через
+  `Rscript -e 'source("tests/test_aqoe.R")'`.
+- **Lua:** статичний підрахунок (`run(` = 25, `assert_eq|assert_contains` = 62)
+  спершу дав 64, але **живий прогін впіймав розбіжність, яку grep
+  пропустив** — реальний результат `"63 passed, 0 failed"`. Корінь: один
+  inline-асерт (рядок 264, "compliance_assess should omit unset
+  description") написаний вручну через `if/else` + `passed = passed + 1`,
+  а не через іменовані `assert_eq`/`assert_contains` — статичний
+  паттерн-пошук фізично не міг його побачити. Виправлено на реальне
+  число (25 tests / 63 assertions), підтверджене двічі повторним живим
+  прогоном.
+
+**`sdk-rust`'s `install_cmd`** (`api/routes/developer.py`) — показував
+`cargo add aqoe-client`, реальна назва crate (`aqoe-sdk-rs/Cargo.toml`)
+— `aqoe`. Виправлено на `cargo add aqoe`. Живо перевірено: `cargo add
+--path aqoe-sdk-rs` у чистому тестовому crate резолвить назву `aqoe`
+без помилок (публікація на crates.io — окреме, не досліджуване тут
+питання; сама назва тепер коректна для локальної/майбутньої установки).
+
+**Живо перевірено (Rust-фікс):** перебілд + редеплой `absolute-api`,
+`GET /api/v1/developer/marketplace?category=SDK` підтверджує
+`"install_cmd": "cargo add aqoe"`. `tests/unit/test_developer_usage_
+marketplace.py` 25/25 не зачеплено жодною зі змін.
+
+**Цим повністю закрито весь ланцюжок знахідок, що почався з K-89's
+"застарілі числа тестів на `/integrations`"** — K-89→K-90→...→K-96.
+
+Коміт: (наступний).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

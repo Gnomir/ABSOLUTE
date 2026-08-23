@@ -1,5 +1,5 @@
 -- AQOE Lua SDK — Test Suite
--- 20 tests / 39 assertions
+-- 25 tests / 63 assertions
 -- Run: lua tests/test_aqoe.lua  (from aqoe-sdk-lua/)
 -- Requires: aqoe.lua in parent directory
 
