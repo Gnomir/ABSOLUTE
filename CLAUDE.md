@@ -122,6 +122,7 @@ A.B.S.O.L.U.T.E. O(1) → holomisha O(√N) → EU AI Act Cert
 @docs/AUTH_LIMITATIONS.md
 @docs/TESTING.md
 @docs/ROADMAP_PHASES.md
+@docs/WORK_DISCIPLINE.md
 
 **Архівні модулі (НЕ імпортуються — читати вручну за потреби):**
 - `docs/SESSIONS_ARCHIVE.md` — повна історія сесій 5–238
