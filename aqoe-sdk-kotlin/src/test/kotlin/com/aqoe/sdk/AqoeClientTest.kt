@@ -185,4 +185,53 @@ class AqoeClientTest {
                               HttpFunc { _, _, _, _ -> Pair(0, "") })
         assertFailsWith<AqoeException> { bad.compute(100) }
     }
+
+    @Test
+    fun testComplianceAssessSendsSystemIdAndDomain() {
+        push(200, """{"assessment_id":"a-1"}""")
+        val r = client().complianceAssess("sys-1", "pharma")
+        assertTrue(lastUrl.contains("/compliance/article9/assess"))
+        assertTrue(lastBody.contains("\"system_id\":\"sys-1\""))
+        assertTrue(lastBody.contains("\"domain\":\"pharma\""))
+        assertFalse(lastBody.contains("description"))
+        assertTrue(r.rawJson.contains("a-1"))
+    }
+
+    @Test
+    fun testComplianceReportAndGapAnalysisUseAssessmentId() {
+        push(200, """{"status":"ok"}""")
+        client().complianceReport("assess-1")
+        assertTrue(lastUrl.contains("/compliance/article9/report/assess-1"))
+        push(200, """{"status":"ok"}""")
+        client().complianceGapAnalysis("assess-1")
+        assertTrue(lastUrl.contains("/compliance/article9/gap-analysis/assess-1"))
+    }
+
+    @Test
+    fun testComplianceDataProvenanceCheckRequiresDomain() {
+        push(200, """{"status":"ok"}""")
+        client().complianceDataProvenanceCheck("ds-1", "pharma",
+            """{"design_choices":"a real, sufficiently long design rationale","quality_attestation":true}""")
+        assertTrue(lastBody.contains("\"dataset_id\":\"ds-1\""))
+        assertTrue(lastBody.contains("\"domain\":\"pharma\""))
+        assertTrue(lastBody.contains("\"quality_attestation\":true"))
+        assertFalse(lastBody.contains("collection_origin_and_purpose"))
+    }
+
+    @Test
+    fun testComplianceHumanOversightCheckDefaultsBiometricFalse() {
+        push(200, """{"status":"ok"}""")
+        client().complianceHumanOversightCheck("sys-1", "pharma", false,
+            """{"monitoring_and_anomaly_detection":"real-time drift monitor"}""")
+        assertTrue(lastBody.contains("\"involves_biometric_identification\":false"))
+        assertTrue(lastBody.contains("\"monitoring_and_anomaly_detection\":\"real-time drift monitor\""))
+    }
+
+    @Test
+    fun testComplianceEngineConsensusCheckSendsNQubits() {
+        push(200, """{"consensus":true}""")
+        client().complianceEngineConsensusCheck(53)
+        assertTrue(lastUrl.contains("/compliance/engine-consensus/check"))
+        assertTrue(lastBody.contains("\"n_qubits\":53"))
+    }
 }
