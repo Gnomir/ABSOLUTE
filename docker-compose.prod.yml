@@ -66,6 +66,22 @@ services:
       # so it silently fell back to the literal "UNLIMITED-TEST-KEY-DEV" in
       # this exact production compose file. Must be a real license key.
       - LICENSE_KEY=${LICENSE_KEY}
+      # K-92 (audit/findings/K.md, 2026-08-23): utils/validators.py's
+      # get_real_client_ip() trusts NOTHING by default now — it must be
+      # told explicitly which proxy's X-Real-IP/X-Forwarded-For headers
+      # are safe to believe. nginx (nginx/nginx.conf) is that proxy here:
+      # every location block unconditionally overwrites X-Real-IP with
+      # its own $remote_addr, so a client can never forge it. The value
+      # below is this compose file's whole bridge subnet (see `networks:`
+      # at the bottom) rather than nginx's own container IP specifically,
+      # because nginx has no static IP pinned — every other container on
+      # this subnet is one of our own production services (postgres,
+      # redis, web, holomisha, ...), already mutually trusted by the rest
+      # of this deployment's design (shared secrets, internal service
+      # tokens). api-gateway's own port is bound to 127.0.0.1 only (see
+      # `ports:` above), so nginx is the sole path a real external client
+      # can reach this service through.
+      - TRUSTED_PROXY_CIDRS=172.20.0.0/16
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs

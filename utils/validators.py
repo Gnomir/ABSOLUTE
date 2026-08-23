@@ -13,9 +13,27 @@ from config.constants import QUANTUM_CONSTANTS
 
 # ── Trusted-proxy aware client-IP extraction ──────────────────────────────────
 
-# Default: RFC 1918 private ranges + loopback — covers Docker, k8s, AWS VPC.
-# Override via env: TRUSTED_PROXY_CIDRS="10.0.0.0/8,172.16.0.0/12,127.0.0.1/32"
-_DEFAULT_TRUSTED_CIDRS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32"
+# Secure by default: trust NOTHING unless explicitly configured.
+#
+# K-92 (audit/findings/K.md, 2026-08-23): the previous default trusted the
+# *entire* RFC 1918 space, which — in this project's actual Docker topology
+# — includes not just nginx (a real reverse proxy that unconditionally
+# overwrites X-Real-IP with its own $remote_addr, so a client can't forge
+# it) but ALSO medicine-portal's own Next.js container, whose rewrites()
+# is a naive pass-through that forwards a client-supplied X-Real-IP/
+# X-Forwarded-For header completely unmodified. Live-verified: any request
+# through the Next.js proxy with a hand-set X-Real-IP header was accepted
+# as the "real" client IP, bypassing rate limiting, license brute-force
+# lockout, and license IP/24 binding — because the Next.js container's
+# docker-bridge IP coincidentally fell inside the trusted default.
+#
+# A CIDR range can't distinguish "trust nginx, not the Next.js container"
+# when both sit in the same docker-compose bridge subnet with dynamic
+# IPs — so the safe default is to trust NO proxy at all, and require an
+# operator to explicitly opt a real reverse proxy in.
+# Configure via env: TRUSTED_PROXY_CIDRS="172.20.0.0/16" (nginx's subnet in
+# docker-compose.prod.yml — see that file's `api` service).
+_DEFAULT_TRUSTED_CIDRS = ""
 
 
 def get_real_client_ip(request: Request) -> str:
@@ -29,8 +47,13 @@ def get_real_client_ip(request: Request) -> str:
       their own TCP connection IP is used instead.
     - This prevents IP spoofing to bypass rate limits or impersonate trusted IPs.
 
-    Configure trusted proxies via TRUSTED_PROXY_CIDRS env var (comma-separated CIDRs).
-    Defaults to all RFC 1918 ranges (Docker, k8s, AWS VPC).
+    Configure trusted proxies via TRUSTED_PROXY_CIDRS env var (comma-separated
+    CIDRs). Defaults to trusting nothing — without this var set, every
+    X-Real-IP/X-Forwarded-For header is ignored and request.client.host (the
+    real TCP peer) is used, even behind a proxy. Set it ONLY to the CIDR of a
+    proxy you've verified unconditionally overwrites these headers (like
+    nginx's `proxy_set_header X-Real-IP $remote_addr;`) — never to a range
+    that might also contain a naive pass-through (see K-92 above).
     """
     direct_ip = request.client.host if request.client else "unknown"
 
