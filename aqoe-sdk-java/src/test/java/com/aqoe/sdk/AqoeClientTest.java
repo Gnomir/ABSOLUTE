@@ -192,4 +192,50 @@ class AqoeClientTest {
         assertThrows(IllegalArgumentException.class,
             () -> client.screen(Collections.emptyList(), "ACE2", 5));
     }
+
+    // ── Compliance ────────────────────────────────────────────────────────────
+
+    @Test void complianceAssessSendsSystemIdAndDomain() throws Exception {
+        mock.push(200, "{\"assessment_id\":\"a-1\"}");
+        var r = client.complianceAssess("sys-1", "pharma", 1023, true, true, 0.0001, null);
+        assertTrue(mock.lastUrl.contains("/compliance/article9/assess"));
+        assertTrue(mock.lastBody.contains("\"system_id\":\"sys-1\""));
+        assertTrue(mock.lastBody.contains("\"domain\":\"pharma\""));
+        assertFalse(mock.lastBody.contains("description"));
+        assertTrue(r.rawJson.contains("a-1"));
+    }
+
+    @Test void complianceReportAndGapAnalysisUseAssessmentId() throws Exception {
+        mock.push(200, "{\"status\":\"ok\"}");
+        client.complianceReport("assess-1");
+        assertTrue(mock.lastUrl.contains("/compliance/article9/report/assess-1"));
+        mock.push(200, "{\"status\":\"ok\"}");
+        client.complianceGapAnalysis("assess-1");
+        assertTrue(mock.lastUrl.contains("/compliance/article9/gap-analysis/assess-1"));
+    }
+
+    @Test void complianceDataProvenanceCheckRequiresDomain() throws Exception {
+        mock.push(200, "{\"status\":\"ok\"}");
+        client.complianceDataProvenanceCheck("ds-1", "pharma",
+            "{\"design_choices\":\"a real, sufficiently long design rationale\",\"quality_attestation\":true}");
+        assertTrue(mock.lastBody.contains("\"dataset_id\":\"ds-1\""));
+        assertTrue(mock.lastBody.contains("\"domain\":\"pharma\""));
+        assertTrue(mock.lastBody.contains("\"quality_attestation\":true"));
+        assertFalse(mock.lastBody.contains("collection_origin_and_purpose"));
+    }
+
+    @Test void complianceHumanOversightCheckDefaultsBiometricFalse() throws Exception {
+        mock.push(200, "{\"status\":\"ok\"}");
+        client.complianceHumanOversightCheck("sys-1", "pharma", false,
+            "{\"monitoring_and_anomaly_detection\":\"real-time drift monitor\"}");
+        assertTrue(mock.lastBody.contains("\"involves_biometric_identification\":false"));
+        assertTrue(mock.lastBody.contains("\"monitoring_and_anomaly_detection\":\"real-time drift monitor\""));
+    }
+
+    @Test void complianceEngineConsensusCheckSendsNQubits() throws Exception {
+        mock.push(200, "{\"consensus\":true}");
+        client.complianceEngineConsensusCheck(53);
+        assertTrue(mock.lastUrl.contains("/compliance/engine-consensus/check"));
+        assertTrue(mock.lastBody.contains("\"n_qubits\":53"));
+    }
 }

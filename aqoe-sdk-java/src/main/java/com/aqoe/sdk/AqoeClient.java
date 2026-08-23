@@ -381,6 +381,238 @@ public class AqoeClient {
         if (r.status != 200) throw new AqoeException(r.status);
     }
 
+    // ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+    // Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+    // audit/findings/K.md K-87/K-88). Free-text fields are escaped via
+    // jsonStr() below rather than the naive String.format("%s") used
+    // elsewhere in this file for simple SMILES/name values, since these
+    // fields are far more likely to contain quotes.
+
+    public static final class ComplianceResult {
+        public final String rawJson;
+        public ComplianceResult(String rawJson) { this.rawJson = rawJson; }
+    }
+
+    private static String jsonStr(String s) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\': sb.append("\\\\"); break;
+                case '"':  sb.append("\\\""); break;
+                case '\n': sb.append("\\n");  break;
+                case '\r': sb.append("\\r");  break;
+                case '\t': sb.append("\\t");  break;
+                default:   sb.append(c);      break;
+            }
+        }
+        sb.append('"');
+        return sb.toString();
+    }
+
+    private static String jsonBool(boolean b) { return b ? "true" : "false"; }
+
+    private static String extractInner(String extraFieldsJson) {
+        if (extraFieldsJson == null || extraFieldsJson.isEmpty()) return "";
+        int open = extraFieldsJson.indexOf('{');
+        int close = extraFieldsJson.lastIndexOf('}');
+        if (open < 0 || close < 0 || close <= open + 1) return "";
+        return extraFieldsJson.substring(open + 1, close);
+    }
+
+    /** POST /api/v1/compliance/article9/assess */
+    public ComplianceResult complianceAssess(String systemId, String domain, int qubits,
+            boolean hasLogging, boolean hasHumanOversight, double energyKwh, String description)
+            throws AqoeException {
+        StringBuilder sb = new StringBuilder("{");
+        sb.append("\"system_id\":").append(jsonStr(systemId)).append(',');
+        sb.append("\"domain\":").append(jsonStr(domain)).append(',');
+        sb.append("\"qubits\":").append(qubits).append(',');
+        sb.append("\"has_logging\":").append(jsonBool(hasLogging)).append(',');
+        sb.append("\"has_human_oversight\":").append(jsonBool(hasHumanOversight)).append(',');
+        sb.append("\"energy_kwh\":").append(energyKwh);
+        if (description != null) sb.append(",\"description\":").append(jsonStr(description));
+        sb.append('}');
+        HttpResponse r = doRequest("POST", "/compliance/article9/assess", sb.toString());
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** GET /api/v1/compliance/article9/report/{assessmentId} */
+    public ComplianceResult complianceReport(String assessmentId) throws AqoeException {
+        HttpResponse r = doRequest("GET", "/compliance/article9/report/" + assessmentId, "");
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** GET /api/v1/compliance/article9/gap-analysis/{assessmentId} */
+    public ComplianceResult complianceGapAnalysis(String assessmentId) throws AqoeException {
+        HttpResponse r = doRequest("GET", "/compliance/article9/gap-analysis/" + assessmentId, "");
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/article9/certify */
+    public ComplianceResult complianceCertify(String systemId, String assessmentId,
+            boolean includeEvidencePackage, boolean includeAiComponents,
+            boolean includeDeclarationTemplate) throws AqoeException {
+        String body = "{\"system_id\":" + jsonStr(systemId) +
+            ",\"assessment_id\":" + jsonStr(assessmentId) +
+            ",\"include_evidence_package\":" + jsonBool(includeEvidencePackage) +
+            ",\"include_ai_components\":" + jsonBool(includeAiComponents) +
+            ",\"include_declaration_template\":" + jsonBool(includeDeclarationTemplate) + "}";
+        HttpResponse r = doRequest("POST", "/compliance/article9/certify", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/article9/full-package */
+    public ComplianceResult complianceFullPackage(String systemId, String domain, int qubits,
+            boolean hasLogging, boolean hasHumanOversight, double energyKwh, String description,
+            boolean includeAiComponents) throws AqoeException {
+        StringBuilder sb = new StringBuilder("{");
+        sb.append("\"system_id\":").append(jsonStr(systemId)).append(',');
+        sb.append("\"domain\":").append(jsonStr(domain)).append(',');
+        sb.append("\"qubits\":").append(qubits).append(',');
+        sb.append("\"has_logging\":").append(jsonBool(hasLogging)).append(',');
+        sb.append("\"has_human_oversight\":").append(jsonBool(hasHumanOversight)).append(',');
+        sb.append("\"energy_kwh\":").append(energyKwh).append(',');
+        sb.append("\"include_ai_components\":").append(jsonBool(includeAiComponents));
+        if (description != null) sb.append(",\"description\":").append(jsonStr(description));
+        sb.append('}');
+        HttpResponse r = doRequest("POST", "/compliance/article9/full-package", sb.toString());
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** GET /api/v1/compliance/standards */
+    public ComplianceResult complianceStandards() throws AqoeException {
+        HttpResponse r = doRequest("GET", "/compliance/standards", "");
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** GET /api/v1/compliance/domains */
+    public ComplianceResult complianceDomains() throws AqoeException {
+        HttpResponse r = doRequest("GET", "/compliance/domains", "");
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/pipeline-drift/scan */
+    public ComplianceResult compliancePipelineDriftScan(String sourceCode, String filename)
+            throws AqoeException {
+        if (filename == null || filename.isEmpty()) filename = "client_pipeline";
+        String body = "{\"source_code\":" + jsonStr(sourceCode) +
+            ",\"filename\":" + jsonStr(filename) + "}";
+        HttpResponse r = doRequest("POST", "/compliance/pipeline-drift/scan", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/data-provenance/check. extraFieldsJson: optional
+     *  raw JSON object fragment/full object, e.g.
+     *  {"design_choices":"...","quality_attestation":true}, merged into the
+     *  body -- same "raw JSON passthrough" idiom this file already uses for
+     *  optimize()'s problemJson parameter. */
+    public ComplianceResult complianceDataProvenanceCheck(String datasetId, String domain,
+            String extraFieldsJson) throws AqoeException {
+        StringBuilder sb = new StringBuilder("{");
+        sb.append("\"dataset_id\":").append(jsonStr(datasetId));
+        sb.append(",\"domain\":").append(jsonStr(domain));
+        String inner = extractInner(extraFieldsJson);
+        if (!inner.isEmpty()) sb.append(',').append(inner);
+        sb.append('}');
+        HttpResponse r = doRequest("POST", "/compliance/data-provenance/check", sb.toString());
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/human-oversight/check. extraFieldsJson: optional
+     *  raw JSON object fragment/full object, e.g.
+     *  {"monitoring_and_anomaly_detection":"..."}. */
+    public ComplianceResult complianceHumanOversightCheck(String systemId, String domain,
+            boolean involvesBiometricIdentification, String extraFieldsJson) throws AqoeException {
+        StringBuilder sb = new StringBuilder("{");
+        sb.append("\"system_id\":").append(jsonStr(systemId));
+        sb.append(",\"domain\":").append(jsonStr(domain));
+        sb.append(",\"involves_biometric_identification\":").append(jsonBool(involvesBiometricIdentification));
+        String inner = extractInner(extraFieldsJson);
+        if (!inner.isEmpty()) sb.append(',').append(inner);
+        sb.append('}');
+        HttpResponse r = doRequest("POST", "/compliance/human-oversight/check", sb.toString());
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/data-bias/check */
+    public ComplianceResult complianceDataBiasCheck(String datasetId, List<String> smiles)
+            throws AqoeException {
+        StringBuilder arr = new StringBuilder();
+        for (int i = 0; i < smiles.size(); i++) {
+            if (i > 0) arr.append(',');
+            arr.append(jsonStr(smiles.get(i)));
+        }
+        String body = "{\"dataset_id\":" + jsonStr(datasetId) + ",\"smiles\":[" + arr + "]}";
+        HttpResponse r = doRequest("POST", "/compliance/data-bias/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/uncertainty-quantification/check */
+    public ComplianceResult complianceUncertaintyQuantificationCheck(String smiles, String model)
+            throws AqoeException {
+        String body = "{\"smiles\":" + jsonStr(smiles) + ",\"model\":" + jsonStr(model) + "}";
+        HttpResponse r = doRequest("POST", "/compliance/uncertainty-quantification/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/audit-trail/check. sampleRecordsJson: raw JSON
+     *  array string, e.g. [{"timestamp":"...","user_id":"u1"}]. */
+    public ComplianceResult complianceAuditTrailCheck(String sampleRecordsJson) throws AqoeException {
+        String body = "{\"sample_records\":" + sampleRecordsJson + "}";
+        HttpResponse r = doRequest("POST", "/compliance/audit-trail/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/genomic-sanitizer/check */
+    public ComplianceResult complianceGenomicSanitizerCheck(String text) throws AqoeException {
+        String body = "{\"text\":" + jsonStr(text) + "}";
+        HttpResponse r = doRequest("POST", "/compliance/genomic-sanitizer/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/representation-robustness/check */
+    public ComplianceResult complianceRepresentationRobustnessCheck(String smiles, String model,
+            int nVariants) throws AqoeException {
+        String body = "{\"smiles\":" + jsonStr(smiles) + ",\"model\":" + jsonStr(model) +
+            ",\"n_variants\":" + nVariants + "}";
+        HttpResponse r = doRequest("POST", "/compliance/representation-robustness/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/feature-attribution/check */
+    public ComplianceResult complianceFeatureAttributionCheck(String smiles, String model, int topK)
+            throws AqoeException {
+        String body = "{\"smiles\":" + jsonStr(smiles) + ",\"model\":" + jsonStr(model) +
+            ",\"top_k\":" + topK + "}";
+        HttpResponse r = doRequest("POST", "/compliance/feature-attribution/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
+    /** POST /api/v1/compliance/engine-consensus/check */
+    public ComplianceResult complianceEngineConsensusCheck(int nQubits) throws AqoeException {
+        String body = "{\"n_qubits\":" + nQubits + "}";
+        HttpResponse r = doRequest("POST", "/compliance/engine-consensus/check", body);
+        if (r.status != 200) throw new AqoeException(r.status);
+        return new ComplianceResult(r.body);
+    }
+
     // ── Citation ─────────────────────────────────────────────────────────────
 
     /** Returns APA and BibTeX citation strings for the AQOE engine. */
