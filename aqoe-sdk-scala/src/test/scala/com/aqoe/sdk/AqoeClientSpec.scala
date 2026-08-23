@@ -164,4 +164,48 @@ class AqoeClientSpec extends AnyFunSuite with BeforeAndAfterEach {
                               (_, _, _, _) => (0, ""))
     intercept[AqoeException] { bad.compute(100) }
   }
+
+  test("compliance assess sends system_id and domain") {
+    push(200, """{"assessment_id":"a-1"}""")
+    val r = client().complianceAssess("sys-1", "pharma")
+    assert(lastUrl.contains("/compliance/article9/assess"))
+    assert(lastBody.contains("\"system_id\":\"sys-1\""))
+    assert(lastBody.contains("\"domain\":\"pharma\""))
+    assert(!lastBody.contains("description"))
+    assert(r.rawJson.contains("a-1"))
+  }
+
+  test("compliance report and gap analysis use assessment id") {
+    push(200, """{"status":"ok"}""")
+    client().complianceReport("assess-1")
+    assert(lastUrl.contains("/compliance/article9/report/assess-1"))
+    push(200, """{"status":"ok"}""")
+    client().complianceGapAnalysis("assess-1")
+    assert(lastUrl.contains("/compliance/article9/gap-analysis/assess-1"))
+  }
+
+  test("compliance data provenance check requires domain") {
+    push(200, """{"status":"ok"}""")
+    client().complianceDataProvenanceCheck("ds-1", "pharma",
+      Some("""{"design_choices":"a real, sufficiently long design rationale","quality_attestation":true}"""))
+    assert(lastBody.contains("\"dataset_id\":\"ds-1\""))
+    assert(lastBody.contains("\"domain\":\"pharma\""))
+    assert(lastBody.contains("\"quality_attestation\":true"))
+    assert(!lastBody.contains("collection_origin_and_purpose"))
+  }
+
+  test("compliance human oversight check defaults biometric false") {
+    push(200, """{"status":"ok"}""")
+    client().complianceHumanOversightCheck("sys-1", "pharma", false,
+      Some("""{"monitoring_and_anomaly_detection":"real-time drift monitor"}"""))
+    assert(lastBody.contains("\"involves_biometric_identification\":false"))
+    assert(lastBody.contains("\"monitoring_and_anomaly_detection\":\"real-time drift monitor\""))
+  }
+
+  test("compliance engine consensus check sends n_qubits") {
+    push(200, """{"consensus":true}""")
+    client().complianceEngineConsensusCheck(53)
+    assert(lastUrl.contains("/compliance/engine-consensus/check"))
+    assert(lastBody.contains("\"n_qubits\":53"))
+  }
 }

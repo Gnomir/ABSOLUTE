@@ -23,6 +23,7 @@ case class CreditsResult(balance: Double)
 case class BenchmarkResult(throughputOpsSec: Double)
 case class DevKeyResult(keyId: String, key: String)
 case class CiteResult(apa: String, bibtex: String)
+case class ComplianceResult(rawJson: String)
 
 object AqoeClient {
   val Version     = "1.0.0"
@@ -233,6 +234,215 @@ class AqoeClient(
     if (status == 0 || status >= 400) throw AqoeException(status)
     Map("status" -> getStr(resp, "status"), "pipeline_time_ms" -> getNum(resp, "pipeline_time_ms"),
         "engine" -> getStr(resp, "engine"))
+  }
+
+  // ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+  // Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+  // audit/findings/K.md K-87/K-88). Free-text fields are escaped via
+  // jsonStr() below rather than the naive s"...$x..." interpolation used
+  // elsewhere in this file for simple SMILES/name values -- this file's
+  // own history (getStr()'s 2026-08-22 raw-string regex bug) is a
+  // caution about string-quoting subtleties in this exact codebase.
+  // Responses are returned as ComplianceResult(rawJson) -- same "expose
+  // raw text, don't hand-roll a fragile per-field parser" philosophy as
+  // ScreenResult.hitsJson above.
+
+  private def jsonStr(s: String): String = {
+    val sb = new StringBuilder("\"")
+    for (c <- s) c match {
+      case '\\' => sb.append("\\\\")
+      case '"'  => sb.append("\\\"")
+      case '\n' => sb.append("\\n")
+      case '\r' => sb.append("\\r")
+      case '\t' => sb.append("\\t")
+      case _    => sb.append(c)
+    }
+    sb.append('"')
+    sb.toString
+  }
+
+  private def jsonBool(b: Boolean): String = if (b) "true" else "false"
+
+  private def extractInner(extraFieldsJson: Option[String]): String = extraFieldsJson match {
+    case None => ""
+    case Some(s) if s.isEmpty => ""
+    case Some(s) =>
+      val open = s.indexOf('{')
+      val close = s.lastIndexOf('}')
+      if (open < 0 || close < 0 || close <= open + 1) "" else s.substring(open + 1, close)
+  }
+
+  def complianceAssess(
+    systemId: String, domain: String, qubits: Int = 1023,
+    hasLogging: Boolean = true, hasHumanOversight: Boolean = true,
+    energyKwh: Double = 0.0001, description: Option[String] = None
+  ): ComplianceResult = {
+    val sb = new StringBuilder("{")
+    sb.append("\"system_id\":").append(jsonStr(systemId)).append(',')
+    sb.append("\"domain\":").append(jsonStr(domain)).append(',')
+    sb.append("\"qubits\":").append(qubits).append(',')
+    sb.append("\"has_logging\":").append(jsonBool(hasLogging)).append(',')
+    sb.append("\"has_human_oversight\":").append(jsonBool(hasHumanOversight)).append(',')
+    sb.append("\"energy_kwh\":").append(energyKwh)
+    description.foreach(d => sb.append(",\"description\":").append(jsonStr(d)))
+    sb.append('}')
+    val (status, resp) = request("POST", "/compliance/article9/assess", sb.toString)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceReport(assessmentId: String): ComplianceResult = {
+    val (status, resp) = request("GET", s"/compliance/article9/report/$assessmentId")
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceGapAnalysis(assessmentId: String): ComplianceResult = {
+    val (status, resp) = request("GET", s"/compliance/article9/gap-analysis/$assessmentId")
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceCertify(
+    systemId: String, assessmentId: String,
+    includeEvidencePackage: Boolean = false, includeAiComponents: Boolean = false,
+    includeDeclarationTemplate: Boolean = false
+  ): ComplianceResult = {
+    val body = "{\"system_id\":" + jsonStr(systemId) + ",\"assessment_id\":" + jsonStr(assessmentId) +
+      ",\"include_evidence_package\":" + jsonBool(includeEvidencePackage) +
+      ",\"include_ai_components\":" + jsonBool(includeAiComponents) +
+      ",\"include_declaration_template\":" + jsonBool(includeDeclarationTemplate) + "}"
+    val (status, resp) = request("POST", "/compliance/article9/certify", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceFullPackage(
+    systemId: String, domain: String, qubits: Int = 1023,
+    hasLogging: Boolean = true, hasHumanOversight: Boolean = true,
+    energyKwh: Double = 0.0001, description: Option[String] = None,
+    includeAiComponents: Boolean = false
+  ): ComplianceResult = {
+    val sb = new StringBuilder("{")
+    sb.append("\"system_id\":").append(jsonStr(systemId)).append(',')
+    sb.append("\"domain\":").append(jsonStr(domain)).append(',')
+    sb.append("\"qubits\":").append(qubits).append(',')
+    sb.append("\"has_logging\":").append(jsonBool(hasLogging)).append(',')
+    sb.append("\"has_human_oversight\":").append(jsonBool(hasHumanOversight)).append(',')
+    sb.append("\"energy_kwh\":").append(energyKwh).append(',')
+    sb.append("\"include_ai_components\":").append(jsonBool(includeAiComponents))
+    description.foreach(d => sb.append(",\"description\":").append(jsonStr(d)))
+    sb.append('}')
+    val (status, resp) = request("POST", "/compliance/article9/full-package", sb.toString)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceStandards(): ComplianceResult = {
+    val (status, resp) = request("GET", "/compliance/standards")
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceDomains(): ComplianceResult = {
+    val (status, resp) = request("GET", "/compliance/domains")
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def compliancePipelineDriftScan(sourceCode: String, filename: String = "client_pipeline"): ComplianceResult = {
+    val body = "{\"source_code\":" + jsonStr(sourceCode) + ",\"filename\":" + jsonStr(filename) + "}"
+    val (status, resp) = request("POST", "/compliance/pipeline-drift/scan", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  /** extraFieldsJson: optional raw JSON object fragment/full object, e.g.
+   *  `{"design_choices":"...","quality_attestation":true}`, merged into
+   *  the body -- same "raw JSON passthrough" idiom this file already
+   *  uses for optimize()'s problemJson parameter. */
+  def complianceDataProvenanceCheck(
+    datasetId: String, domain: String, extraFieldsJson: Option[String] = None
+  ): ComplianceResult = {
+    val sb = new StringBuilder("{\"dataset_id\":").append(jsonStr(datasetId))
+      .append(",\"domain\":").append(jsonStr(domain))
+    val inner = extractInner(extraFieldsJson)
+    if (inner.nonEmpty) sb.append(',').append(inner)
+    sb.append('}')
+    val (status, resp) = request("POST", "/compliance/data-provenance/check", sb.toString)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceHumanOversightCheck(
+    systemId: String, domain: String,
+    involvesBiometricIdentification: Boolean = false, extraFieldsJson: Option[String] = None
+  ): ComplianceResult = {
+    val sb = new StringBuilder("{\"system_id\":").append(jsonStr(systemId))
+      .append(",\"domain\":").append(jsonStr(domain))
+      .append(",\"involves_biometric_identification\":").append(jsonBool(involvesBiometricIdentification))
+    val inner = extractInner(extraFieldsJson)
+    if (inner.nonEmpty) sb.append(',').append(inner)
+    sb.append('}')
+    val (status, resp) = request("POST", "/compliance/human-oversight/check", sb.toString)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceDataBiasCheck(datasetId: String, smiles: List[String]): ComplianceResult = {
+    val arr = smiles.map(jsonStr).mkString(",")
+    val body = "{\"dataset_id\":" + jsonStr(datasetId) + ",\"smiles\":[" + arr + "]}"
+    val (status, resp) = request("POST", "/compliance/data-bias/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceUncertaintyQuantificationCheck(smiles: String, model: String): ComplianceResult = {
+    val body = "{\"smiles\":" + jsonStr(smiles) + ",\"model\":" + jsonStr(model) + "}"
+    val (status, resp) = request("POST", "/compliance/uncertainty-quantification/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  /** sampleRecordsJson: raw JSON array string, e.g.
+   *  `[{"timestamp":"...","user_id":"u1"}]`. */
+  def complianceAuditTrailCheck(sampleRecordsJson: String): ComplianceResult = {
+    val body = "{\"sample_records\":" + sampleRecordsJson + "}"
+    val (status, resp) = request("POST", "/compliance/audit-trail/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceGenomicSanitizerCheck(text: String): ComplianceResult = {
+    val body = "{\"text\":" + jsonStr(text) + "}"
+    val (status, resp) = request("POST", "/compliance/genomic-sanitizer/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceRepresentationRobustnessCheck(
+    smiles: String, model: String, nVariants: Int = 10
+  ): ComplianceResult = {
+    val body = "{\"smiles\":" + jsonStr(smiles) + ",\"model\":" + jsonStr(model) + ",\"n_variants\":" + nVariants + "}"
+    val (status, resp) = request("POST", "/compliance/representation-robustness/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceFeatureAttributionCheck(
+    smiles: String, model: String, topK: Int = 10
+  ): ComplianceResult = {
+    val body = "{\"smiles\":" + jsonStr(smiles) + ",\"model\":" + jsonStr(model) + ",\"top_k\":" + topK + "}"
+    val (status, resp) = request("POST", "/compliance/feature-attribution/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
+  }
+
+  def complianceEngineConsensusCheck(nQubits: Int): ComplianceResult = {
+    val body = "{\"n_qubits\":" + nQubits + "}"
+    val (status, resp) = request("POST", "/compliance/engine-consensus/check", body)
+    if (status == 0 || status >= 400) throw AqoeException(status)
+    ComplianceResult(resp)
   }
 
   def cite(): CiteResult = {
