@@ -165,4 +165,52 @@ final class AqoeClientTests: XCTestCase {
                               http:    { _, _, _, _ in (0, "") })
         XCTAssertThrowsError(try bad.compute(qubits: 100))
     }
+
+    // ── Compliance ────────────────────────────────────────────────────────────
+
+    func testComplianceAssessSendsSystemIdAndDomain() throws {
+        push(200, "{\"assessment_id\":\"a-1\"}")
+        let r = try client().complianceAssess(systemId: "sys-1", domain: "pharma")
+        XCTAssertTrue(lastUrl.contains("/compliance/article9/assess"))
+        XCTAssertTrue(lastBody.contains("\"system_id\":\"sys-1\""))
+        XCTAssertTrue(lastBody.contains("\"domain\":\"pharma\""))
+        XCTAssertFalse(lastBody.contains("description"))
+        XCTAssertTrue(r.rawJson.contains("a-1"))
+    }
+
+    func testComplianceReportAndGapAnalysisUseAssessmentId() throws {
+        push(200, "{\"status\":\"ok\"}")
+        _ = try client().complianceReport(assessmentId: "assess-1")
+        XCTAssertTrue(lastUrl.contains("/compliance/article9/report/assess-1"))
+        push(200, "{\"status\":\"ok\"}")
+        _ = try client().complianceGapAnalysis(assessmentId: "assess-1")
+        XCTAssertTrue(lastUrl.contains("/compliance/article9/gap-analysis/assess-1"))
+    }
+
+    func testComplianceDataProvenanceCheckRequiresDomain() throws {
+        push(200, "{\"status\":\"ok\"}")
+        _ = try client().complianceDataProvenanceCheck(
+            datasetId: "ds-1", domain: "pharma",
+            extraFieldsJson: "{\"design_choices\":\"a real, sufficiently long design rationale\",\"quality_attestation\":true}")
+        XCTAssertTrue(lastBody.contains("\"dataset_id\":\"ds-1\""))
+        XCTAssertTrue(lastBody.contains("\"domain\":\"pharma\""))
+        XCTAssertTrue(lastBody.contains("\"quality_attestation\":true"))
+        XCTAssertFalse(lastBody.contains("collection_origin_and_purpose"))
+    }
+
+    func testComplianceHumanOversightCheckDefaultsBiometricFalse() throws {
+        push(200, "{\"status\":\"ok\"}")
+        _ = try client().complianceHumanOversightCheck(
+            systemId: "sys-1", domain: "pharma",
+            extraFieldsJson: "{\"monitoring_and_anomaly_detection\":\"real-time drift monitor\"}")
+        XCTAssertTrue(lastBody.contains("\"involves_biometric_identification\":false"))
+        XCTAssertTrue(lastBody.contains("\"monitoring_and_anomaly_detection\":\"real-time drift monitor\""))
+    }
+
+    func testComplianceEngineConsensusCheckSendsNQubits() throws {
+        push(200, "{\"consensus\":true}")
+        _ = try client().complianceEngineConsensusCheck(nQubits: 53)
+        XCTAssertTrue(lastUrl.contains("/compliance/engine-consensus/check"))
+        XCTAssertTrue(lastBody.contains("\"n_qubits\":53"))
+    }
 }

@@ -52,6 +52,7 @@ public final class AqoeClient {
     public struct BenchmarkResult { public let throughputOpsSec: Double }
     public struct DevKeyResult    { public let keyId: String; public let key: String }
     public struct CiteResult      { public let apa: String;   public let bibtex: String }
+    public struct ComplianceResult { public let rawJson: String }
 
     // ── Fields ────────────────────────────────────────────────────────────────
 
@@ -309,6 +310,223 @@ public final class AqoeClient {
         return ["status": getStr(resp, "status"),
                 "pipeline_time_ms": getNum(resp, "pipeline_time_ms"),
                 "engine": getStr(resp, "engine")]
+    }
+
+    // ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+    // Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+    // audit/findings/K.md K-87/K-88). Free-text fields are escaped via
+    // jsonStr() below rather than the naive "\(x)" interpolation used
+    // elsewhere in this file for simple SMILES/name values -- this
+    // file's own history (getStr/getNum's 2026-08-22 "\\(" vs "\(" bug)
+    // is a direct caution about string-interpolation-escaping mistakes
+    // in this exact codebase. Responses are returned as
+    // ComplianceResult(rawJson) -- same "expose raw text, don't
+    // hand-roll a fragile per-field parser" philosophy as
+    // ScreenResult.hitsJson above.
+
+    private func jsonStr(_ s: String) -> String {
+        var out = "\""
+        for c in s {
+            switch c {
+            case "\\": out += "\\\\"
+            case "\"": out += "\\\""
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            default:   out.append(c)
+            }
+        }
+        out += "\""
+        return out
+    }
+
+    private func jsonBool(_ b: Bool) -> String { b ? "true" : "false" }
+
+    private func extractInner(_ extraFieldsJson: String?) -> String {
+        guard let s = extraFieldsJson, !s.isEmpty,
+              let openIdx = s.firstIndex(of: "{"),
+              let closeIdx = s.lastIndex(of: "}"),
+              openIdx < closeIdx else { return "" }
+        let innerStart = s.index(after: openIdx)
+        return innerStart < closeIdx ? String(s[innerStart..<closeIdx]) : ""
+    }
+
+    /// POST /api/v1/compliance/article9/assess
+    public func complianceAssess(systemId: String, domain: String, qubits: Int = 1023,
+                                  hasLogging: Bool = true, hasHumanOversight: Bool = true,
+                                  energyKwh: Double = 0.0001,
+                                  description: String? = nil) throws -> ComplianceResult {
+        var body = "{\"system_id\":\(jsonStr(systemId)),\"domain\":\(jsonStr(domain))," +
+            "\"qubits\":\(qubits),\"has_logging\":\(jsonBool(hasLogging))," +
+            "\"has_human_oversight\":\(jsonBool(hasHumanOversight))," +
+            "\"energy_kwh\":\(energyKwh)"
+        if let d = description { body += ",\"description\":\(jsonStr(d))" }
+        body += "}"
+        let (status, r) = doRequest("POST", "/compliance/article9/assess", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// GET /api/v1/compliance/article9/report/{assessmentId}
+    public func complianceReport(assessmentId: String) throws -> ComplianceResult {
+        let (status, r) = doRequest("GET", "/compliance/article9/report/\(assessmentId)")
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// GET /api/v1/compliance/article9/gap-analysis/{assessmentId}
+    public func complianceGapAnalysis(assessmentId: String) throws -> ComplianceResult {
+        let (status, r) = doRequest("GET", "/compliance/article9/gap-analysis/\(assessmentId)")
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/article9/certify
+    public func complianceCertify(systemId: String, assessmentId: String,
+                                   includeEvidencePackage: Bool = false,
+                                   includeAiComponents: Bool = false,
+                                   includeDeclarationTemplate: Bool = false) throws -> ComplianceResult {
+        let body = "{\"system_id\":\(jsonStr(systemId)),\"assessment_id\":\(jsonStr(assessmentId))," +
+            "\"include_evidence_package\":\(jsonBool(includeEvidencePackage))," +
+            "\"include_ai_components\":\(jsonBool(includeAiComponents))," +
+            "\"include_declaration_template\":\(jsonBool(includeDeclarationTemplate))}"
+        let (status, r) = doRequest("POST", "/compliance/article9/certify", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/article9/full-package
+    public func complianceFullPackage(systemId: String, domain: String, qubits: Int = 1023,
+                                       hasLogging: Bool = true, hasHumanOversight: Bool = true,
+                                       energyKwh: Double = 0.0001, description: String? = nil,
+                                       includeAiComponents: Bool = false) throws -> ComplianceResult {
+        var body = "{\"system_id\":\(jsonStr(systemId)),\"domain\":\(jsonStr(domain))," +
+            "\"qubits\":\(qubits),\"has_logging\":\(jsonBool(hasLogging))," +
+            "\"has_human_oversight\":\(jsonBool(hasHumanOversight))," +
+            "\"energy_kwh\":\(energyKwh)," +
+            "\"include_ai_components\":\(jsonBool(includeAiComponents))"
+        if let d = description { body += ",\"description\":\(jsonStr(d))" }
+        body += "}"
+        let (status, r) = doRequest("POST", "/compliance/article9/full-package", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// GET /api/v1/compliance/standards
+    public func complianceStandards() throws -> ComplianceResult {
+        let (status, r) = doRequest("GET", "/compliance/standards")
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// GET /api/v1/compliance/domains
+    public func complianceDomains() throws -> ComplianceResult {
+        let (status, r) = doRequest("GET", "/compliance/domains")
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/pipeline-drift/scan
+    public func compliancePipelineDriftScan(sourceCode: String,
+                                             filename: String = "client_pipeline") throws -> ComplianceResult {
+        let body = "{\"source_code\":\(jsonStr(sourceCode)),\"filename\":\(jsonStr(filename))}"
+        let (status, r) = doRequest("POST", "/compliance/pipeline-drift/scan", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/data-provenance/check. extraFieldsJson: optional
+    /// raw JSON object fragment/full object, e.g.
+    /// `{"design_choices":"...","quality_attestation":true}`, merged into the
+    /// body -- same "raw JSON passthrough" idiom this file already uses for
+    /// optimize()'s problemJson parameter.
+    public func complianceDataProvenanceCheck(datasetId: String, domain: String,
+                                               extraFieldsJson: String? = nil) throws -> ComplianceResult {
+        var body = "{\"dataset_id\":\(jsonStr(datasetId)),\"domain\":\(jsonStr(domain))"
+        let inner = extractInner(extraFieldsJson)
+        if !inner.isEmpty { body += ",\(inner)" }
+        body += "}"
+        let (status, r) = doRequest("POST", "/compliance/data-provenance/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/human-oversight/check. extraFieldsJson: optional
+    /// raw JSON object fragment/full object, e.g.
+    /// `{"monitoring_and_anomaly_detection":"..."}`.
+    public func complianceHumanOversightCheck(systemId: String, domain: String,
+                                               involvesBiometricIdentification: Bool = false,
+                                               extraFieldsJson: String? = nil) throws -> ComplianceResult {
+        var body = "{\"system_id\":\(jsonStr(systemId)),\"domain\":\(jsonStr(domain))," +
+            "\"involves_biometric_identification\":\(jsonBool(involvesBiometricIdentification))"
+        let inner = extractInner(extraFieldsJson)
+        if !inner.isEmpty { body += ",\(inner)" }
+        body += "}"
+        let (status, r) = doRequest("POST", "/compliance/human-oversight/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/data-bias/check
+    public func complianceDataBiasCheck(datasetId: String, smiles: [String]) throws -> ComplianceResult {
+        let arr = smiles.map { jsonStr($0) }.joined(separator: ",")
+        let body = "{\"dataset_id\":\(jsonStr(datasetId)),\"smiles\":[\(arr)]}"
+        let (status, r) = doRequest("POST", "/compliance/data-bias/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/uncertainty-quantification/check
+    public func complianceUncertaintyQuantificationCheck(smiles: String, model: String) throws -> ComplianceResult {
+        let body = "{\"smiles\":\(jsonStr(smiles)),\"model\":\(jsonStr(model))}"
+        let (status, r) = doRequest("POST", "/compliance/uncertainty-quantification/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/audit-trail/check. sampleRecordsJson: raw JSON
+    /// array string, e.g. `[{"timestamp":"...","user_id":"u1"}]`.
+    public func complianceAuditTrailCheck(sampleRecordsJson: String) throws -> ComplianceResult {
+        let body = "{\"sample_records\":\(sampleRecordsJson)}"
+        let (status, r) = doRequest("POST", "/compliance/audit-trail/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/genomic-sanitizer/check
+    public func complianceGenomicSanitizerCheck(text: String) throws -> ComplianceResult {
+        let body = "{\"text\":\(jsonStr(text))}"
+        let (status, r) = doRequest("POST", "/compliance/genomic-sanitizer/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/representation-robustness/check
+    public func complianceRepresentationRobustnessCheck(smiles: String, model: String,
+                                                         nVariants: Int = 10) throws -> ComplianceResult {
+        let body = "{\"smiles\":\(jsonStr(smiles)),\"model\":\(jsonStr(model))," +
+            "\"n_variants\":\(nVariants)}"
+        let (status, r) = doRequest("POST", "/compliance/representation-robustness/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/feature-attribution/check
+    public func complianceFeatureAttributionCheck(smiles: String, model: String,
+                                                   topK: Int = 10) throws -> ComplianceResult {
+        let body = "{\"smiles\":\(jsonStr(smiles)),\"model\":\(jsonStr(model))," +
+            "\"top_k\":\(topK)}"
+        let (status, r) = doRequest("POST", "/compliance/feature-attribution/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
+    }
+
+    /// POST /api/v1/compliance/engine-consensus/check
+    public func complianceEngineConsensusCheck(nQubits: Int) throws -> ComplianceResult {
+        let body = "{\"n_qubits\":\(nQubits)}"
+        let (status, r) = doRequest("POST", "/compliance/engine-consensus/check", body)
+        guard status == 200 else { throw AqoeError(status) }
+        return ComplianceResult(rawJson: r)
     }
 
     // ── Utility ───────────────────────────────────────────────────────────────
