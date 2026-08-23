@@ -1196,11 +1196,14 @@ class TestVQE:
         assert r.status_code == 200
         body = r.json()
         assert body["reference_energy_source"] == "tabulated_sto3g"
-        # 2026-08-22: _REFERENCE_ENERGIES corrected to real ab initio RHF
-        # values (K-54 in audit/findings/K.md) -- H2/sto-3g is -1.117487,
-        # not the old table's -1.1175 (same physical value, but pytest.approx's
-        # default 1e-6 relative tolerance is tighter than that rounding).
-        assert body["reference_energy_hartree"] == pytest.approx(-1.117487)
+        # 2026-08-24 (K-99, audit/findings/K.md): _REFERENCE_ENERGIES now
+        # derives from core/reference_hf_energies.py, the canonical,
+        # live NIST-CCCBDB-verified table -- H2/STO-3G is -1.117506.
+        # The previous -1.117487 (K-54) came from trusting engines/
+        # universal_vqe_engine.py's own PySCF pipeline over an external
+        # source; close enough for H2 not to matter, but N2 from that
+        # same pipeline was off by ~5.3 eV (see K-97/K-98/K-99).
+        assert body["reference_energy_hartree"] == pytest.approx(-1.117506)
         assert body["methodology_notes"] == []
 
     def test_vqe_unlisted_molecule_discloses_fallback(self, client):

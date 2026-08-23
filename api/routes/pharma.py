@@ -56,6 +56,7 @@ from api.routes._engine_shared import (
     WASM_MAX_QUBITS as _WASM_MAX,
 )
 from engines.pharma_adapter import PharmaEngineAdapter
+from core.reference_hf_energies import get_reference_energy
 from core.entanglement_necessity_oracle import (
     analyze_molecular_problem,
     analyze_screening_problem,
@@ -1750,20 +1751,31 @@ class VQEResponse(BaseModel):
 
 # Ground state Hartree-Fock energies (Hartree) for common molecules (STO-3G).
 #
-# 2026-08-22 CORRECTED: audited against engines/universal_vqe_engine.py's
-# real ab initio RHF pipeline, the same audit that fixed
-# engines/vita_engine.py::_VQE_MOLECULES (see audit/findings/K.md K-52).
-# N2 was off by ~0.19 Hartree (-107.5007 vs the real -107.307169) -- the
-# same order of magnitude as the H2O/cc-pVDZ error that started that audit.
-# BeH2 was off by ~0.025 Hartree. The other 6 entries were already accurate
-# to within ~0.0015 Hartree (ordinary geometry-dependent variation, not a
-# real error) but are replaced here too for consistency -- all 8 values
-# below are real RHF energies, not literature lookups.
+# K-99 (audit/findings/K.md, 2026-08-24): the 2026-08-22 "K-52" correction
+# below this table used to claim -- this was itself wrong. K-52 trusted
+# engines/universal_vqe_engine.py's real PySCF/RDKit ab-initio pipeline
+# over NIST, and "corrected" N2 to -107.307169; live cross-check against
+# NIST CCCBDB (cccbdb.nist.gov, HF/STO-3G, optimized geometry) during
+# K-97/K-98 found the real value is -107.500654 -- K-52's own "fix" was a
+# ~5.3 eV error, not a fix. This was also a THIRD independent hand-typed
+# copy of the same reference energies already fixed in engines/
+# vita_engine.py and api/routes/pharma_chem_validate.py -- it kept
+# serving the wrong N2 answer on real POST /pharma/vqe calls even after
+# those two were corrected, simply because nobody knew this copy existed.
+# Now derived from core/reference_hf_energies.py, the single canonical,
+# NIST-cited source -- structurally impossible for this table to silently
+# diverge from the other two again. BeH2 is not in the canonical table
+# (CCCBDB doesn't tabulate it at this size in the K-97/K-98 pass) and
+# stays as a local, honestly-unverified value.
 _REFERENCE_ENERGIES = {
-    "H2": -1.117487, "LIH": -7.862002, "H2O": -74.964449,
-    "BEH2": -15.560312, "CH4": -39.726582, "NH3": -55.454792,
-    "CO": -111.224571, "N2": -107.307169,
+    formula.upper(): energy
+    for formula, energy in (
+        (f, get_reference_energy(f))
+        for f in ("H2", "LiH", "H2O", "CH4", "NH3", "CO", "N2")
+    )
+    if energy is not None
 }
+_REFERENCE_ENERGIES["BEH2"] = -15.560312  # not independently re-verified (K-98)
 
 
 @router.post("/pharma/vqe", response_model=VQEResponse)
