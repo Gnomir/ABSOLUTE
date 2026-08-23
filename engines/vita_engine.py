@@ -52,6 +52,8 @@ import threading
 from collections import OrderedDict
 from typing import Dict, List, Optional, Tuple
 
+from core.reference_hf_energies import REFERENCE_HF_ENERGIES
+
 logger = logging.getLogger(__name__)
 
 # Internal qubit-per-residue mapping
@@ -111,42 +113,33 @@ _SHEET_FORMERS = frozenset("VIFYWTC")
 # below are real RHF energies, not literature lookups -- reproducible via
 # `docker exec absolute-api` + engines/universal_vqe_engine.py's geometry/HF
 # pipeline (or PySCF directly for He/LiH/Li2/BeH2).
+# K-97/K-98 (audit/findings/K.md, 2026-08-23/24): this table used to hold
+# its own hand-typed copy of the same reference energies that
+# api/routes/pharma_chem_validate.py also hand-typed independently -- the
+# two copies silently drifted apart (several molecules off by tens of eV;
+# one, C2H6, looks like a wrong basis-set column got copy-pasted into the
+# wrong field). Both files now derive from core/reference_hf_energies.py,
+# a single canonical, NIST-CCCBDB-cited table -- structurally impossible
+# for these two to drift apart again for any molecule listed there.
 _VQE_MOLECULES: Dict[str, Dict] = {
-    "H2":       {"n_electrons": 2,   "sto-3g": -1.117487,  "6-31g": -1.126456,  "cc-pvdz": -1.127503},
-    "He":       {"n_electrons": 2,   "sto-3g": -2.807784,  "6-31g": -2.855160,  "cc-pvdz": -2.855160},
-    "LiH":      {"n_electrons": 4,   "sto-3g": -7.862002,  "6-31g": -7.979277,  "cc-pvdz": -7.983620},
-    "Li2":      {"n_electrons": 6,   "sto-3g": -14.638725, "6-31g": -14.865712, "cc-pvdz": -14.869498},
+    formula: {
+        "n_electrons": e.n_electrons,
+        "sto-3g": e.sto3g,
+        "6-31g": e.g6_31g,
+        "cc-pvdz": e.cc_pvdz,
+    }
+    for formula, e in REFERENCE_HF_ENERGIES.items()
+}
+# Molecules NOT in core/reference_hf_energies.py -- CCCBDB doesn't tabulate
+# HF/{basis} at this size, so these remain local, honestly flagged as not
+# independently re-verified in the 2026-08-23/24 audit pass.
+_VQE_MOLECULES.update({
     "BeH2":     {"n_electrons": 6,   "sto-3g": -15.560312, "6-31g": -15.759333, "cc-pvdz": -15.767273},
-    "H2O":      {"n_electrons": 10,  "sto-3g": -74.964449, "6-31g": -75.983385, "cc-pvdz": -76.025988},
-    "NH3":      {"n_electrons": 10,  "sto-3g": -55.454792, "6-31g": -56.160032, "cc-pvdz": -56.195396},
-    "CH4":      {"n_electrons": 10,  "sto-3g": -39.726582, "6-31g": -40.180278, "cc-pvdz": -40.198707},
-    "HF":       {"n_electrons": 10,  "sto-3g": -98.571744, "6-31g": -99.979437, "cc-pvdz": -100.012315},
-    "CO":       {"n_electrons": 14,  "sto-3g": -111.224571, "6-31g": -112.667206, "cc-pvdz": -112.749300},
-    # N2/O2/F2/CO2 corrected 23.08.2026 (K-97, audit/findings/K.md) -- live
-    # cross-checked against NIST CCCBDB (cccbdb.nist.gov), HF/{basis} total
-    # energy, optimized geometry. Prior values were off by several eV
-    # (N2 sto-3g was -107.307169 vs the real -107.500654, ~5.3 eV error) --
-    # a real, previously-undetected reference-data bug, not a heuristic
-    # limitation; it fed wrong ground-truth into compute_vqe()'s live
-    # ground_state_energy_hartree for these 4 molecules.
-    "N2":       {"n_electrons": 14,  "sto-3g": -107.500654, "6-31g": -108.868005, "cc-pvdz": -108.955559},
-    "C2H2":     {"n_electrons": 14,  "sto-3g": -75.853410,  "6-31g": -76.792420,  "cc-pvdz": -76.825874},
-    "O2":       {"n_electrons": 16,  "sto-3g": -147.634171, "6-31g": -149.617908, "cc-pvdz": -149.632265},
-    "F2":       {"n_electrons": 18,  "sto-3g": -195.981625, "6-31g": -198.646097, "cc-pvdz": -198.688936},
-    "C2H4":     {"n_electrons": 16,  "sto-3g": -77.072326,  "6-31g": -78.003673,  "cc-pvdz": -78.039823},
-    "H2S":      {"n_electrons": 18,  "sto-3g": -394.311380, "6-31g": -398.627134, "cc-pvdz": -398.694658},
-    "HCl":      {"n_electrons": 18,  "sto-3g": -455.133358, "6-31g": -460.034019, "cc-pvdz": -460.084098},
-    "CO2":      {"n_electrons": 22,  "sto-3g": -185.068391, "6-31g": -187.514953, "cc-pvdz": -187.652896},
-    "N2O":      {"n_electrons": 22,  "sto-3g": -181.034300, "6-31g": -183.351801, "cc-pvdz": -183.433992},
-    "C6H6":     {"n_electrons": 42,  "sto-3g": -227.890810, "6-31g": -230.623437, "cc-pvdz": -230.722022},
-    "C2H5OH":   {"n_electrons": 26,  "sto-3g": -152.129698, "6-31g": -154.010001, "cc-pvdz": -154.090952},
-    "CH3OH":    {"n_electrons": 18,  "sto-3g": -113.547023, "6-31g": -114.985454, "cc-pvdz": -115.048082},
-    "C2H6":     {"n_electrons": 18,  "sto-3g": -78.305307,  "6-31g": -79.196782,  "cc-pvdz": -79.234632},
     # Aspirin -- n_electrons corrected 68->94; energies from density-fitted SCF (see note above)
     "C9H8O4":   {"n_electrons": 94,  "sto-3g": -636.650000, "6-31g": -644.662700, "cc-pvdz": -645.005100},
     # Caffeine -- n_electrons corrected 68->102; energies from density-fitted SCF (see note above)
     "C8H10N4O2": {"n_electrons": 102, "sto-3g": -667.720600, "6-31g": -676.008100, "cc-pvdz": -676.383100},
-}
+})
 
 # Bond properties: (bond_length_Å, dissociation_energy_kcal/mol)
 _BOND_DATA: Dict[str, Tuple[float, float]] = {

@@ -146,32 +146,38 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "C2H4",   "mol_class": "B_organic", "n_electrons": 16,
      "ref_energy_hartree": -77.0739,  "ref_ip_ev": 10.51, "ref_homo_lumo_ev": 7.6,
      "drug_name": None, "lipinski_pass": None},
+    # C2H2/CH2O/CH3OH/C2H5OH/C2H6/C3H6O/HCOOH/C2H4O ref_energy_hartree
+    # literals below corrected 24.08.2026 (K-98) -- were off from the real
+    # NIST CCCBDB value by 1-66 eV (C3H6O/acetone was the worst: -191.95
+    # vs the real -189.536033, ~66 eV). Actual source of truth is now
+    # core/reference_hf_energies.py (see override loop below this list);
+    # these literals are kept in sync with it for readability only.
     {"formula": "C2H2",   "mol_class": "B_organic", "n_electrons": 14,
-     "ref_energy_hartree": -75.8157,  "ref_ip_ev": 11.40, "ref_homo_lumo_ev": 5.6,
+     "ref_energy_hartree": -75.856248, "ref_ip_ev": 11.40, "ref_homo_lumo_ev": 5.6,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "CH2O",   "mol_class": "B_organic", "n_electrons": 16,
-     "ref_energy_hartree": -113.2200, "ref_ip_ev": 10.88, "ref_homo_lumo_ev": 3.5,
+     "ref_energy_hartree": -112.354347, "ref_ip_ev": 10.88, "ref_homo_lumo_ev": 3.5,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "CH3OH",  "mol_class": "B_organic", "n_electrons": 18,
-     "ref_energy_hartree": -113.5120, "ref_ip_ev": 10.84, "ref_homo_lumo_ev": 5.3,
+     "ref_energy_hartree": -113.549193, "ref_ip_ev": 10.84, "ref_homo_lumo_ev": 5.3,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "C2H5OH", "mol_class": "B_organic", "n_electrons": 26,
-     "ref_energy_hartree": -152.7100, "ref_ip_ev": 10.48, "ref_homo_lumo_ev": 5.5,
+     "ref_energy_hartree": -152.132675, "ref_ip_ev": 10.48, "ref_homo_lumo_ev": 5.5,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "C2H6",   "mol_class": "B_organic", "n_electrons": 18,
-     "ref_energy_hartree": -79.2287,  "ref_ip_ev": 11.52, "ref_homo_lumo_ev": 10.2,
+     "ref_energy_hartree": -78.306180,  "ref_ip_ev": 11.52, "ref_homo_lumo_ev": 10.2,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "C3H6O",  "mol_class": "B_organic", "n_electrons": 32,
-     "ref_energy_hartree": -191.9500, "ref_ip_ev":  9.71, "ref_homo_lumo_ev": 4.0,
+     "ref_energy_hartree": -189.536033, "ref_ip_ev":  9.71, "ref_homo_lumo_ev": 4.0,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "C6H6",   "mol_class": "B_organic", "n_electrons": 42,
-     "ref_energy_hartree": -227.8914, "ref_ip_ev":  9.24, "ref_homo_lumo_ev": 4.9,
+     "ref_energy_hartree": -227.891360, "ref_ip_ev":  9.24, "ref_homo_lumo_ev": 4.9,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "HCOOH",  "mol_class": "B_organic", "n_electrons": 24,
-     "ref_energy_hartree": -187.5800, "ref_ip_ev": 11.33, "ref_homo_lumo_ev": 4.2,
+     "ref_energy_hartree": -186.217884, "ref_ip_ev": 11.33, "ref_homo_lumo_ev": 4.2,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "C2H4O",  "mol_class": "B_organic", "n_electrons": 24,
-     "ref_energy_hartree": -152.0900, "ref_ip_ev": 10.57, "ref_homo_lumo_ev": 4.5,
+     "ref_energy_hartree": -150.945993, "ref_ip_ev": 10.57, "ref_homo_lumo_ev": 4.5,
      "drug_name": None, "lipinski_pass": None},
 
     # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md: expand reference
@@ -288,6 +294,23 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
 # Pre-compute reference electronegativity from first principles
 for _mol in _REFERENCE_DATASET:
     _mol["ref_en"] = _mean_en_for_formula(_mol["formula"])
+
+# K-97/K-98 (audit/findings/K.md, 2026-08-23/24): ref_energy_hartree used
+# to be a hand-typed literal in each entry above, independently maintained
+# from engines/vita_engine.py's own copy of "the same" values -- the two
+# drifted apart (several molecules off by tens of eV; see
+# docs/reports/REFERENCE_DATA_INTEGRITY_AUDIT_2026-08-24.md for the full
+# list). Both now derive from core/reference_hf_energies.py, a single
+# NIST-CCCBDB-cited canonical table -- this overrides every entry's
+# ref_energy_hartree with the canonical value where one exists, so the
+# literals above are no longer the actual source of truth (kept only so
+# the dict shape stays self-documenting; do not rely on them directly).
+from core.reference_hf_energies import get_reference_energy as _get_ref_energy  # noqa: E402
+
+for _mol in _REFERENCE_DATASET:
+    _canonical = _get_ref_energy(_mol["formula"])
+    if _canonical is not None:
+        _mol["ref_energy_hartree"] = _canonical
 
 
 # ── Statistical metric functions (pure math — no dependencies) ────────────────
