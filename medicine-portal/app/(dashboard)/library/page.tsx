@@ -33,8 +33,8 @@ interface LibraryStats {
   total_compounds: number;
   total_libraries: number;
   lipinski_pass_count: number;
-  avg_mw: number;
-  avg_logp: number;
+  avg_mw: number | null;
+  avg_logp: number | null;
   libraries: Array<{ library_id: string; count: number; created_at: string | null }>;
 }
 
@@ -478,7 +478,7 @@ export default function LibraryPage() {
           { label: 'ВСЬОГО СПОЛУК', value: loadingStats ? '…' : String(stats?.total_compounds ?? 0) },
           { label: 'БІБЛІОТЕК', value: loadingStats ? '…' : String(stats?.total_libraries ?? 0) },
           { label: 'ВІДПОВІДАЮТЬ LIPINSKI', value: loadingStats ? '…' : String(stats?.lipinski_pass_count ?? 0) },
-          { label: 'СЕРЕДНЯ МАСА', value: loadingStats ? '…' : `${stats?.avg_mw ?? 0} г/моль` },
+          { label: 'СЕРЕДНЯ МАСА', value: loadingStats ? '…' : (stats?.avg_mw != null ? `${stats.avg_mw} г/моль` : '—') },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.75rem 1rem' }}>
             <div className="section-label" style={{ marginBottom: '0.3rem' }}>{s.label}</div>

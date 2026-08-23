@@ -269,6 +269,67 @@ class TestUploadEndpoint:
         assert resp.status_code == 200
         assert resp.json()["inserted"] == 3
 
+    def test_upload_omitted_descriptors_computed_via_rdkit(self, client):
+        # 2026-08-23 regression test for the real bug this fix closed:
+        # a CSV with only name+smiles (mw/logp/hbd/hba all omitted) used to
+        # insert those columns as NULL forever, and _lipinski()'s old
+        # `or 0` bug then marked every such compound Lipinski-compliant by
+        # default. The upload handler must now call parse_smiles() to fill
+        # in real descriptors, and _lipinski() must use them honestly.
+        content = _make_csv([{"name": "Ibuprofen", "smiles": "CC(C)Cc1ccc(cc1)C(C)C(O)=O"}])
+        fake_parsed = {
+            "mw": 206.28, "logp": 3.97, "hbd": 1, "hba": 2,
+            "rot_bonds": 4, "formula": "C13H18O2", "error": None,
+        }
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx, \
+             patch("api.routes.pharma_library.parse_smiles", return_value=fake_parsed) as mock_parse:
+            session = AsyncMock()
+            session.execute = AsyncMock(return_value=MagicMock())
+            session.commit = AsyncMock()
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = self._upload(client, content)
+
+        assert resp.status_code == 200
+        assert resp.json()["inserted"] == 1
+        mock_parse.assert_called_once_with("CC(C)Cc1ccc(cc1)C(C)C(O)=O")
+
+        insert_call = session.execute.call_args
+        params = insert_call[0][1]
+        assert params["mw"] == 206.28
+        assert params["logp"] == 3.97
+        assert params["hbd"] == 1
+        assert params["hba"] == 2
+        assert params["rotatable_bonds"] == 4
+        assert params["lipinski_pass"] is True  # real values, not a false-positive default
+
+    def test_upload_invalid_smiles_leaves_lipinski_unknown(self, client):
+        # The other half of the same fix: when parse_smiles can't compute
+        # real descriptors at all (invalid SMILES), lipinski_pass must stay
+        # None ("unknown"), never fall back to a fabricated True.
+        content = _make_csv([{"name": "Garbage", "smiles": "not_a_real_smiles"}])
+        fake_parsed = {
+            "mw": None, "logp": None, "hbd": None, "hba": None,
+            "rot_bonds": None, "formula": None, "error": "Invalid SMILES",
+        }
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx, \
+             patch("api.routes.pharma_library.parse_smiles", return_value=fake_parsed):
+            session = AsyncMock()
+            session.execute = AsyncMock(return_value=MagicMock())
+            session.commit = AsyncMock()
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = self._upload(client, content)
+
+        assert resp.status_code == 200
+        params = session.execute.call_args[0][1]
+        assert params["mw"] is None
+        assert params["lipinski_pass"] is None
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Section 5 — List Endpoint
@@ -865,8 +926,12 @@ class TestStatsEndpoint:
             )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["avg_mw"] == 0.0
-        assert data["avg_logp"] == 0.0
+        # 2026-08-23 fix: an empty library has no real mw/logp data to
+        # average -- SQL AVG() over zero/all-NULL rows returns NULL, and
+        # the endpoint now preserves that as None instead of coercing it
+        # to a fabricated 0.0 (physically impossible for a real molecule).
+        assert data["avg_mw"] is None
+        assert data["avg_logp"] is None
 
 
 # ══════════════════════════════════════════════════════════════════════════════

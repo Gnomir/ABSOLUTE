@@ -39,7 +39,7 @@ from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
 from api.routes._engine_shared import _check_domain_license_or_credit
-from api.utils.cheminformatics import render_structure_2d
+from api.utils.cheminformatics import render_structure_2d, parse_smiles
 from api.utils.org_manager import resolve_account_id
 from api.utils.screening_jobs import (
     execute_library_screen, create_job, get_job, list_jobs, run_screen_job,
@@ -86,12 +86,21 @@ def _isoformat(value) -> str:
 
 
 def _lipinski(mw, logp, hbd, hba) -> Optional[bool]:
+    # 2026-08-23 fix: `mw or 0` (etc.) treated a genuinely missing descriptor
+    # the same as a real, computed 0 -- every row uploaded without mw/logp/
+    # hbd/hba columns got mw=None/logp=None/hbd=None/hba=None from the CSV
+    # parser, and every one of those silently evaluated as
+    # `0 <= 500 and 0 <= 5 and 0 <= 10 and 0 <= 5` = True, marking compounds
+    # with zero real physicochemical data as Lipinski-compliant. Explicit
+    # None-checks first so "unknown" stays unknown instead of a false pass.
+    if mw is None or logp is None or hbd is None or hba is None:
+        return None
     try:
         return (
-            float(mw or 0) <= _LIPINSKI_MW and
-            int(hbd or 0) <= _LIPINSKI_HBD and
-            int(hba or 0) <= _LIPINSKI_HBA and
-            float(logp or 0) <= _LIPINSKI_LOGP
+            float(mw) <= _LIPINSKI_MW and
+            int(hbd) <= _LIPINSKI_HBD and
+            int(hba) <= _LIPINSKI_HBA and
+            float(logp) <= _LIPINSKI_LOGP
         )
     except Exception:
         return None
@@ -157,6 +166,35 @@ async def upload_compound_library(
             logp = _safe_float(row.get("logp"))
             hbd = _safe_int(row.get("hbd"))
             hba = _safe_int(row.get("hba"))
+            rotatable_bonds = _safe_int(row.get("rotatable_bonds"))
+            formula = (row.get("formula") or "")[:128] or None
+
+            # 2026-08-23 fix: mw/logp/hbd/hba are optional CSV columns (per
+            # this router's own docstring), but nothing ever computed them
+            # from the SMILES when omitted -- they stayed NULL forever, and
+            # _lipinski()'s old `or 0` bug then silently marked every one of
+            # these zero-data compounds Lipinski-compliant (see that fix
+            # above). The platform already has real RDKit-backed descriptor
+            # calculation (api/utils/cheminformatics.parse_smiles, used
+            # elsewhere in /pharma-chem/*) -- reuse it here instead of
+            # leaving uploaded compounds with no real physicochemical data.
+            if mw is None or logp is None or hbd is None or hba is None or rotatable_bonds is None:
+                smiles = row.get("smiles")
+                parsed = parse_smiles(smiles) if smiles else None
+                if parsed and not parsed.get("error"):
+                    if mw is None:
+                        mw = parsed.get("mw")
+                    if logp is None:
+                        logp = parsed.get("logp")
+                    if hbd is None:
+                        hbd = parsed.get("hbd")
+                    if hba is None:
+                        hba = parsed.get("hba")
+                    if rotatable_bonds is None:
+                        rotatable_bonds = parsed.get("rot_bonds")
+                    if formula is None:
+                        formula = parsed.get("formula")
+
             await session.execute(text("""
                 INSERT INTO compound_library
                   (user_id, library_id, name, smiles, formula, mw, logp,
@@ -169,12 +207,12 @@ async def upload_compound_library(
                 "library_id":      library_id,
                 "name":            row.get("name", "")[:256],
                 "smiles":          row.get("smiles"),
-                "formula":         (row.get("formula") or "")[:128] or None,
+                "formula":         formula,
                 "mw":              mw,
                 "logp":            logp,
                 "hbd":             hbd,
                 "hba":             hba,
-                "rotatable_bonds": _safe_int(row.get("rotatable_bonds")),
+                "rotatable_bonds": rotatable_bonds,
                 "tpsa":            _safe_float(row.get("tpsa")),
                 "source":          (row.get("source") or "")[:256] or None,
                 "notes":           row.get("notes"),
@@ -580,13 +618,21 @@ async def library_stats(request: Request):
             for r in libs
         ]
 
+    # 2026-08-23 fix: `or 0` turned SQL AVG()'s real NULL (no compound in
+    # this library has mw/logp populated yet) into a fabricated "0" --
+    # physically impossible for a real molecule (min. organic MW ~2 for
+    # H2) but indistinguishable in the UI from an honest measurement.
+    # Preserve None through to JSON so the frontend can render "no data"
+    # instead of a misleading "0 г/моль".
+    avg_mw = stats.get("avg_mw")
+    avg_logp = stats.get("avg_logp")
     return {
         "status": "ok",
         "total_compounds": int(stats.get("total") or 0),
         "total_libraries": int(stats.get("libraries") or 0),
         "lipinski_pass_count": int(stats.get("lipinski_ok") or 0),
-        "avg_mw": round(float(stats.get("avg_mw") or 0), 2),
-        "avg_logp": round(float(stats.get("avg_logp") or 0), 3),
+        "avg_mw": round(float(avg_mw), 2) if avg_mw is not None else None,
+        "avg_logp": round(float(avg_logp), 3) if avg_logp is not None else None,
         "libraries": libraries,
     }
 
