@@ -267,6 +267,67 @@ static void test_result_cite() {
     ASSERT_TRUE(cite.find("optimize") != std::string::npos);
 }
 
+// ── Compliance ────────────────────────────────────────────────────────────
+
+static void test_compliance_assess_sends_system_id_and_domain() {
+    std::printf("[compliance_assess_sends_system_id_and_domain]\n");
+    MockHttp mock;
+    mock.push(200, R"({"assessment_id":"a-1"})");
+    auto c = make_client("key", mock);
+    auto r = c.compliance.assess("sys-1", "pharma");
+    ASSERT_TRUE(mock.last.url.find("/compliance/article9/assess") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("\"system_id\":\"sys-1\"") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("\"domain\":\"pharma\"") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("description") == std::string::npos);
+    ASSERT_TRUE(r.raw().find("a-1") != std::string::npos);
+}
+
+static void test_compliance_report_and_gap_analysis_use_assessment_id() {
+    std::printf("[compliance_report_and_gap_analysis_use_assessment_id]\n");
+    MockHttp mock;
+    mock.push(200, R"({"status":"ok"})");
+    auto c = make_client("key", mock);
+    c.compliance.report("assess-1");
+    ASSERT_TRUE(mock.last.url.find("/compliance/article9/report/assess-1") != std::string::npos);
+    mock.push(200, R"({"status":"ok"})");
+    c.compliance.gap_analysis("assess-1");
+    ASSERT_TRUE(mock.last.url.find("/compliance/article9/gap-analysis/assess-1") != std::string::npos);
+}
+
+static void test_compliance_data_provenance_check_requires_domain() {
+    std::printf("[compliance_data_provenance_check_requires_domain]\n");
+    MockHttp mock;
+    mock.push(200, R"({"status":"ok"})");
+    auto c = make_client("key", mock);
+    c.compliance.data_provenance_check("ds-1", "pharma",
+        R"({"design_choices":"a real, sufficiently long design rationale","quality_attestation":true})");
+    ASSERT_TRUE(mock.last.body.find("\"dataset_id\":\"ds-1\"") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("\"domain\":\"pharma\"") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("\"quality_attestation\":true") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("collection_origin_and_purpose") == std::string::npos);
+}
+
+static void test_compliance_human_oversight_check_defaults_biometric_false() {
+    std::printf("[compliance_human_oversight_check_defaults_biometric_false]\n");
+    MockHttp mock;
+    mock.push(200, R"({"status":"ok"})");
+    auto c = make_client("key", mock);
+    c.compliance.human_oversight_check("sys-1", "pharma", false,
+        R"({"monitoring_and_anomaly_detection":"real-time drift monitor"})");
+    ASSERT_TRUE(mock.last.body.find("\"involves_biometric_identification\":false") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("\"monitoring_and_anomaly_detection\":\"real-time drift monitor\"") != std::string::npos);
+}
+
+static void test_compliance_engine_consensus_check_sends_n_qubits() {
+    std::printf("[compliance_engine_consensus_check_sends_n_qubits]\n");
+    MockHttp mock;
+    mock.push(200, R"({"consensus":true})");
+    auto c = make_client("key", mock);
+    c.compliance.engine_consensus_check(53);
+    ASSERT_TRUE(mock.last.url.find("/compliance/engine-consensus/check") != std::string::npos);
+    ASSERT_TRUE(mock.last.body.find("\"n_qubits\":53") != std::string::npos);
+}
+
 // ── Main ──────────────────────────────────────────────────────────────────
 
 int main() {
@@ -292,6 +353,11 @@ int main() {
     test_developer_list_keys_ok();
     test_developer_revoke_sends_delete();
     test_result_cite();
+    test_compliance_assess_sends_system_id_and_domain();
+    test_compliance_report_and_gap_analysis_use_assessment_id();
+    test_compliance_data_provenance_check_requires_domain();
+    test_compliance_human_oversight_check_defaults_biometric_false();
+    test_compliance_engine_consensus_check_sends_n_qubits();
 
     std::printf("\n=== %d passed, %d failed ===\n", pass_count, fail_count);
     return fail_count > 0 ? 1 : 0;

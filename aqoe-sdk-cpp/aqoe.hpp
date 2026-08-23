@@ -90,6 +90,24 @@ inline std::string parse_error(const std::string& j) {
     return j.size() > 256 ? j.substr(0, 256) : j;
 }
 
+inline std::string json_str(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) {
+        switch (c) {
+        case '\\': out += "\\\\"; break;
+        case '"':  out += "\\\""; break;
+        case '\n': out += "\\n";  break;
+        case '\r': out += "\\r";  break;
+        case '\t': out += "\\t";  break;
+        default:   out += c;      break;
+        }
+    }
+    out += '"';
+    return out;
+}
+
+inline std::string json_bool(bool b) { return b ? "true" : "false"; }
+
 inline std::string trim(const std::string& s) {
     auto b = s.find_first_not_of(" \t\r\n");
     if (b == std::string::npos) return {};
@@ -249,6 +267,214 @@ public:
     }
 };
 
+// ── ComplianceModule ──────────────────────────────────────────────────────
+//
+// EU AI Act Article 9 assessment/certification (Etap 1-3) plus the
+// Pre-Compliance Dry Run Toolkit (Etap 6). Mirrors api/routes/compliance.py
+// 1:1 (added 2026-08-23 -- see audit/findings/K.md K-87/K-88). Free-text
+// fields are escaped via detail::json_str() rather than the naive
+// string-concat interpolation used elsewhere in this file for simple
+// SMILES/name values, since these fields are far more likely to contain
+// quotes.
+
+// Hoisted to namespace scope (not nested in ComplianceModule): a default
+// argument referencing a nested class's own default member initializers
+// is ill-formed until the enclosing class is complete, so these must live
+// outside ComplianceModule for assess()/full_package() to use them as
+// defaults below.
+struct ComplianceAssessOptions {
+    long        qubits               = 1023;
+    bool        has_logging          = true;
+    bool        has_human_oversight  = true;
+    double      energy_kwh           = 0.0001;
+    std::string description;   // empty = omit
+};
+
+struct ComplianceFullPackageOptions {
+    long        qubits               = 1023;
+    bool        has_logging          = true;
+    bool        has_human_oversight  = true;
+    double      energy_kwh           = 0.0001;
+    std::string description;
+    bool        include_ai_components = false;
+};
+
+class ComplianceModule {
+    std::shared_ptr<detail::Transport> t_;
+
+public:
+    explicit ComplianceModule(std::shared_ptr<detail::Transport> t) : t_(std::move(t)) {}
+
+    using AssessOptions = ComplianceAssessOptions;
+    using FullPackageOptions = ComplianceFullPackageOptions;
+
+    AqoeResult assess(const std::string& system_id, const std::string& domain,
+                      const AssessOptions& opt = AssessOptions()) {
+        std::string body = "{\"system_id\":" + detail::json_str(system_id) +
+            ",\"domain\":" + detail::json_str(domain) +
+            ",\"qubits\":" + std::to_string(opt.qubits) +
+            ",\"has_logging\":" + detail::json_bool(opt.has_logging) +
+            ",\"has_human_oversight\":" + detail::json_bool(opt.has_human_oversight) +
+            ",\"energy_kwh\":" + std::to_string(opt.energy_kwh);
+        if (!opt.description.empty())
+            body += ",\"description\":" + detail::json_str(opt.description);
+        body += "}";
+        return t_->do_request("POST", "/compliance/article9/assess", body, "compliance/assess", true);
+    }
+
+    AqoeResult report(const std::string& assessment_id) {
+        return t_->do_request("GET", "/compliance/article9/report/" + assessment_id,
+                              "", "compliance/report", true);
+    }
+
+    AqoeResult gap_analysis(const std::string& assessment_id) {
+        return t_->do_request("GET", "/compliance/article9/gap-analysis/" + assessment_id,
+                              "", "compliance/gap-analysis", true);
+    }
+
+    AqoeResult certify(const std::string& system_id, const std::string& assessment_id,
+                       bool include_evidence_package = false,
+                       bool include_ai_components = false,
+                       bool include_declaration_template = false) {
+        std::string body = "{\"system_id\":" + detail::json_str(system_id) +
+            ",\"assessment_id\":" + detail::json_str(assessment_id) +
+            ",\"include_evidence_package\":" + detail::json_bool(include_evidence_package) +
+            ",\"include_ai_components\":" + detail::json_bool(include_ai_components) +
+            ",\"include_declaration_template\":" + detail::json_bool(include_declaration_template) + "}";
+        return t_->do_request("POST", "/compliance/article9/certify", body, "compliance/certify", true);
+    }
+
+    AqoeResult full_package(const std::string& system_id, const std::string& domain,
+                            const FullPackageOptions& opt = FullPackageOptions()) {
+        std::string body = "{\"system_id\":" + detail::json_str(system_id) +
+            ",\"domain\":" + detail::json_str(domain) +
+            ",\"qubits\":" + std::to_string(opt.qubits) +
+            ",\"has_logging\":" + detail::json_bool(opt.has_logging) +
+            ",\"has_human_oversight\":" + detail::json_bool(opt.has_human_oversight) +
+            ",\"energy_kwh\":" + std::to_string(opt.energy_kwh) +
+            ",\"include_ai_components\":" + detail::json_bool(opt.include_ai_components);
+        if (!opt.description.empty())
+            body += ",\"description\":" + detail::json_str(opt.description);
+        body += "}";
+        return t_->do_request("POST", "/compliance/article9/full-package", body,
+                              "compliance/full-package", true);
+    }
+
+    AqoeResult standards() {
+        return t_->do_request("GET", "/compliance/standards", "", "compliance/standards", true);
+    }
+
+    AqoeResult domains() {
+        return t_->do_request("GET", "/compliance/domains", "", "compliance/domains", true);
+    }
+
+    AqoeResult pipeline_drift_scan(const std::string& source_code,
+                                   const std::string& filename = "client_pipeline") {
+        std::string body = "{\"source_code\":" + detail::json_str(source_code) +
+            ",\"filename\":" + detail::json_str(filename) + "}";
+        return t_->do_request("POST", "/compliance/pipeline-drift/scan", body,
+                              "compliance/pipeline-drift", true);
+    }
+
+    // extra_fields_json: optional raw JSON object fragment/full object, e.g.
+    //   R"({"design_choices":"...","quality_attestation":true})"
+    // merged into the body -- same "raw JSON passthrough" idiom this file
+    // already uses for optimize()'s problem_json.
+    AqoeResult data_provenance_check(const std::string& dataset_id, const std::string& domain,
+                                     const std::string& extra_fields_json = "") {
+        std::string body = "{\"dataset_id\":" + detail::json_str(dataset_id) +
+            ",\"domain\":" + detail::json_str(domain);
+        auto inner = extract_inner(extra_fields_json);
+        if (!inner.empty()) body += "," + inner;
+        body += "}";
+        return t_->do_request("POST", "/compliance/data-provenance/check", body,
+                              "compliance/data-provenance", true);
+    }
+
+    AqoeResult human_oversight_check(const std::string& system_id, const std::string& domain,
+                                     bool involves_biometric_identification = false,
+                                     const std::string& extra_fields_json = "") {
+        std::string body = "{\"system_id\":" + detail::json_str(system_id) +
+            ",\"domain\":" + detail::json_str(domain) +
+            ",\"involves_biometric_identification\":" +
+            detail::json_bool(involves_biometric_identification);
+        auto inner = extract_inner(extra_fields_json);
+        if (!inner.empty()) body += "," + inner;
+        body += "}";
+        return t_->do_request("POST", "/compliance/human-oversight/check", body,
+                              "compliance/human-oversight", true);
+    }
+
+    AqoeResult data_bias_check(const std::string& dataset_id,
+                               const std::vector<std::string>& smiles) {
+        std::string body = "{\"dataset_id\":" + detail::json_str(dataset_id) + ",\"smiles\":[";
+        for (std::size_t i = 0; i < smiles.size(); ++i) {
+            if (i) body += ',';
+            body += detail::json_str(smiles[i]);
+        }
+        body += "]}";
+        return t_->do_request("POST", "/compliance/data-bias/check", body,
+                              "compliance/data-bias", true);
+    }
+
+    AqoeResult uncertainty_quantification_check(const std::string& smiles, const std::string& model) {
+        std::string body = "{\"smiles\":" + detail::json_str(smiles) +
+            ",\"model\":" + detail::json_str(model) + "}";
+        return t_->do_request("POST", "/compliance/uncertainty-quantification/check", body,
+                              "compliance/uncertainty-quantification", true);
+    }
+
+    // sample_records_json: raw JSON array string, e.g.
+    //   R"([{"timestamp":"...","user_id":"u1"}])"
+    AqoeResult audit_trail_check(const std::string& sample_records_json) {
+        std::string body = "{\"sample_records\":" + sample_records_json + "}";
+        return t_->do_request("POST", "/compliance/audit-trail/check", body,
+                              "compliance/audit-trail", true);
+    }
+
+    AqoeResult genomic_sanitizer_check(const std::string& text) {
+        std::string body = "{\"text\":" + detail::json_str(text) + "}";
+        return t_->do_request("POST", "/compliance/genomic-sanitizer/check", body,
+                              "compliance/genomic-sanitizer", true);
+    }
+
+    AqoeResult representation_robustness_check(const std::string& smiles, const std::string& model,
+                                               int n_variants = 10) {
+        std::string body = "{\"smiles\":" + detail::json_str(smiles) +
+            ",\"model\":" + detail::json_str(model) +
+            ",\"n_variants\":" + std::to_string(n_variants > 0 ? n_variants : 10) + "}";
+        return t_->do_request("POST", "/compliance/representation-robustness/check", body,
+                              "compliance/representation-robustness", true);
+    }
+
+    AqoeResult feature_attribution_check(const std::string& smiles, const std::string& model,
+                                         int top_k = 10) {
+        std::string body = "{\"smiles\":" + detail::json_str(smiles) +
+            ",\"model\":" + detail::json_str(model) +
+            ",\"top_k\":" + std::to_string(top_k > 0 ? top_k : 10) + "}";
+        return t_->do_request("POST", "/compliance/feature-attribution/check", body,
+                              "compliance/feature-attribution", true);
+    }
+
+    AqoeResult engine_consensus_check(long n_qubits) {
+        std::string body = "{\"n_qubits\":" + std::to_string(n_qubits) + "}";
+        return t_->do_request("POST", "/compliance/engine-consensus/check", body,
+                              "compliance/engine-consensus", true);
+    }
+
+private:
+    // Strips the outer {...} from a caller-supplied JSON object fragment,
+    // returning the inner key:value pairs (empty string if none/absent).
+    static std::string extract_inner(const std::string& extra_fields_json) {
+        if (extra_fields_json.empty()) return "";
+        auto open = extra_fields_json.find('{');
+        auto close = extra_fields_json.rfind('}');
+        if (open == std::string::npos || close == std::string::npos || close <= open + 1)
+            return "";
+        return extra_fields_json.substr(open + 1, close - open - 1);
+    }
+};
+
 // ── AqoeClient ────────────────────────────────────────────────────────────
 
 class AqoeClient {
@@ -262,6 +488,7 @@ public:
     };
 
     DeveloperKeysModule developer;
+    ComplianceModule    compliance;
 
     explicit AqoeClient(Options opts)
         : t_(std::make_shared<detail::Transport>(detail::Transport{
@@ -271,6 +498,7 @@ public:
               std::move(opts.http_fn)
           }))
         , developer(t_)
+        , compliance(t_)
     {}
 
     AqoeResult compute(long qubits, double target = 0.5) const {
