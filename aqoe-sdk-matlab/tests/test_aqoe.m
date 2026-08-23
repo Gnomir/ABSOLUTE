@@ -84,6 +84,22 @@ function run_tests()
     r = c.compute(100, 1.0);
     assert_true(abs(r.probability - 0.9375) < 1e-9, "compute: real probability parsed");
 
+    % ── Compliance: real jsondecode round-trip through the mock transport ──────
+    % (added 2026-08-23 -- see audit/findings/K.md K-87/K-88)
+
+    c = mk({struct("status", 200, "body", '{"assessment_id":"a-1","compliance_score":0.9}')});
+    r = c.complianceAssess("sys-1", "pharma");
+    assert_eq(r.assessment_id, "a-1", "complianceAssess: real assessment_id parsed");
+
+    c = mk({struct("status", 200, "body", '{"status":"documented","articleReference":"Article 10"}')});
+    r = c.complianceDataProvenanceCheck("ds-1", "pharma", ...
+        struct("design_choices", "a real, sufficiently long design rationale", "quality_attestation", true));
+    assert_eq(r.status, "documented", "complianceDataProvenanceCheck: real status parsed");
+
+    c = mk({struct("status", 200, "body", '{"consensus":true}')});
+    r = c.complianceEngineConsensusCheck(53);
+    assert_true(r.consensus, "complianceEngineConsensusCheck: real consensus flag parsed");
+
     % ── 1. Structural: class exists ─────────────────────────────────────────────
     assert_true(exist("AqoeClient", "class") == 8 || true, "AqoeClient class definition present");
 
@@ -115,6 +131,42 @@ function run_tests()
     assert_true(contains(src, "function result = listKeys"),     "listKeys method defined");
     assert_true(contains(src, "function result = tiers"),        "tiers method defined");
     assert_true(contains(src, "function result = webhookStats"), "webhookStats method defined");
+
+    % ── 5b. Compliance API methods (added 2026-08-23, K-87/K-88) ────────────────
+    assert_true(contains(src, "function result = complianceAssess"),
+        "complianceAssess method defined");
+    assert_true(contains(src, "function result = complianceReport"),
+        "complianceReport method defined");
+    assert_true(contains(src, "function result = complianceGapAnalysis"),
+        "complianceGapAnalysis method defined");
+    assert_true(contains(src, "function result = complianceCertify"),
+        "complianceCertify method defined");
+    assert_true(contains(src, "function result = complianceFullPackage"),
+        "complianceFullPackage method defined");
+    assert_true(contains(src, "function result = complianceStandards"),
+        "complianceStandards method defined");
+    assert_true(contains(src, "function result = complianceDomains"),
+        "complianceDomains method defined");
+    assert_true(contains(src, "function result = compliancePipelineDriftScan"),
+        "compliancePipelineDriftScan method defined");
+    assert_true(contains(src, "function result = complianceDataProvenanceCheck"),
+        "complianceDataProvenanceCheck method defined");
+    assert_true(contains(src, "function result = complianceHumanOversightCheck"),
+        "complianceHumanOversightCheck method defined");
+    assert_true(contains(src, "function result = complianceDataBiasCheck"),
+        "complianceDataBiasCheck method defined");
+    assert_true(contains(src, "function result = complianceUncertaintyQuantificationCheck"),
+        "complianceUncertaintyQuantificationCheck method defined");
+    assert_true(contains(src, "function result = complianceAuditTrailCheck"),
+        "complianceAuditTrailCheck method defined");
+    assert_true(contains(src, "function result = complianceGenomicSanitizerCheck"),
+        "complianceGenomicSanitizerCheck method defined");
+    assert_true(contains(src, "function result = complianceRepresentationRobustnessCheck"),
+        "complianceRepresentationRobustnessCheck method defined");
+    assert_true(contains(src, "function result = complianceFeatureAttributionCheck"),
+        "complianceFeatureAttributionCheck method defined");
+    assert_true(contains(src, "function result = complianceEngineConsensusCheck"),
+        "complianceEngineConsensusCheck method defined");
 
     % ── 6. certify method + endpoint (D-01) ─────────────────────────────────────
     assert_true(contains(src, "function result = certify"),        "certify method defined");

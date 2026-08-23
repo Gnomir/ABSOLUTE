@@ -259,6 +259,210 @@ classdef AqoeClient < handle
                 "engine",           obj.extractStr(r.body, "engine"));
         end
 
+        % ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+        % Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+        % audit/findings/K.md K-87/K-88). Bodies are built via jsonencode()
+        % (already used in screen()/rawRequest() above, real native JSON --
+        % not the regex/manual-string approach the rest of this file uses
+        % for simple SMILES/name values) so free-text fields never need
+        % manual escaping. Responses are decoded via jsondecode() into a
+        % MATLAB struct directly.
+
+        function result = complianceAssess(obj, system_id, domain, qubits, ...
+                has_logging, has_human_oversight, energy_kwh, description)
+            %COMPLIANCEASSESS  POST /api/v1/compliance/article9/assess
+            if nargin < 4 || isempty(qubits), qubits = 1023; end
+            if nargin < 5 || isempty(has_logging), has_logging = true; end
+            if nargin < 6 || isempty(has_human_oversight), has_human_oversight = true; end
+            if nargin < 7 || isempty(energy_kwh), energy_kwh = 0.0001; end
+            payload = struct( ...
+                "system_id", string(system_id), "domain", string(domain), ...
+                "qubits", int32(qubits), "has_logging", logical(has_logging), ...
+                "has_human_oversight", logical(has_human_oversight), ...
+                "energy_kwh", energy_kwh);
+            if nargin >= 8 && strlength(string(description)) > 0
+                payload.description = string(description);
+            end
+            r = obj.request("POST", "/compliance/article9/assess", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceReport(obj, assessment_id)
+            %COMPLIANCEREPORT  GET /api/v1/compliance/article9/report/{assessment_id}
+            r = obj.request("GET", "/compliance/article9/report/" + assessment_id, "");
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceGapAnalysis(obj, assessment_id)
+            %COMPLIANCEGAPANALYSIS  GET /api/v1/compliance/article9/gap-analysis/{assessment_id}
+            r = obj.request("GET", "/compliance/article9/gap-analysis/" + assessment_id, "");
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceCertify(obj, system_id, assessment_id, ...
+                include_evidence_package, include_ai_components, include_declaration_template)
+            %COMPLIANCECERTIFY  POST /api/v1/compliance/article9/certify
+            if nargin < 4 || isempty(include_evidence_package), include_evidence_package = false; end
+            if nargin < 5 || isempty(include_ai_components), include_ai_components = false; end
+            if nargin < 6 || isempty(include_declaration_template), include_declaration_template = false; end
+            payload = struct( ...
+                "system_id", string(system_id), "assessment_id", string(assessment_id), ...
+                "include_evidence_package", logical(include_evidence_package), ...
+                "include_ai_components", logical(include_ai_components), ...
+                "include_declaration_template", logical(include_declaration_template));
+            r = obj.request("POST", "/compliance/article9/certify", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceFullPackage(obj, system_id, domain, qubits, ...
+                has_logging, has_human_oversight, energy_kwh, description, include_ai_components)
+            %COMPLIANCEFULLPACKAGE  POST /api/v1/compliance/article9/full-package
+            if nargin < 4 || isempty(qubits), qubits = 1023; end
+            if nargin < 5 || isempty(has_logging), has_logging = true; end
+            if nargin < 6 || isempty(has_human_oversight), has_human_oversight = true; end
+            if nargin < 7 || isempty(energy_kwh), energy_kwh = 0.0001; end
+            if nargin < 9 || isempty(include_ai_components), include_ai_components = false; end
+            payload = struct( ...
+                "system_id", string(system_id), "domain", string(domain), ...
+                "qubits", int32(qubits), "has_logging", logical(has_logging), ...
+                "has_human_oversight", logical(has_human_oversight), ...
+                "energy_kwh", energy_kwh, ...
+                "include_ai_components", logical(include_ai_components));
+            if nargin >= 8 && strlength(string(description)) > 0
+                payload.description = string(description);
+            end
+            r = obj.request("POST", "/compliance/article9/full-package", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceStandards(obj)
+            %COMPLIANCESTANDARDS  GET /api/v1/compliance/standards
+            r = obj.request("GET", "/compliance/standards", "");
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceDomains(obj)
+            %COMPLIANCEDOMAINS  GET /api/v1/compliance/domains
+            r = obj.request("GET", "/compliance/domains", "");
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = compliancePipelineDriftScan(obj, source_code, filename)
+            %COMPLIANCEPIPELINEDRIFTSCAN  POST /api/v1/compliance/pipeline-drift/scan
+            if nargin < 3 || isempty(filename), filename = "client_pipeline"; end
+            payload = struct("source_code", string(source_code), "filename", string(filename));
+            r = obj.request("POST", "/compliance/pipeline-drift/scan", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceDataProvenanceCheck(obj, dataset_id, domain, extra_fields)
+            %COMPLIANCEDATAPROVENANCECHECK  POST /api/v1/compliance/data-provenance/check
+            %   extra_fields (optional struct): e.g.
+            %   struct("design_choices","...","quality_attestation",true)
+            payload = struct("dataset_id", string(dataset_id), "domain", string(domain));
+            if nargin >= 4 && ~isempty(extra_fields)
+                fn = fieldnames(extra_fields);
+                for i = 1:numel(fn)
+                    payload.(fn{i}) = extra_fields.(fn{i});
+                end
+            end
+            r = obj.request("POST", "/compliance/data-provenance/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceHumanOversightCheck(obj, system_id, domain, ...
+                involves_biometric_identification, extra_fields)
+            %COMPLIANCEHUMANOVERSIGHTCHECK  POST /api/v1/compliance/human-oversight/check
+            %   extra_fields (optional struct): e.g.
+            %   struct("monitoring_and_anomaly_detection","...")
+            if nargin < 4 || isempty(involves_biometric_identification)
+                involves_biometric_identification = false;
+            end
+            payload = struct( ...
+                "system_id", string(system_id), "domain", string(domain), ...
+                "involves_biometric_identification", logical(involves_biometric_identification));
+            if nargin >= 5 && ~isempty(extra_fields)
+                fn = fieldnames(extra_fields);
+                for i = 1:numel(fn)
+                    payload.(fn{i}) = extra_fields.(fn{i});
+                end
+            end
+            r = obj.request("POST", "/compliance/human-oversight/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceDataBiasCheck(obj, dataset_id, smiles)
+            %COMPLIANCEDATABIASCHECK  POST /api/v1/compliance/data-bias/check
+            payload = struct("dataset_id", string(dataset_id), "smiles", string(smiles(:)'));
+            r = obj.request("POST", "/compliance/data-bias/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceUncertaintyQuantificationCheck(obj, smiles, model)
+            %COMPLIANCEUNCERTAINTYQUANTIFICATIONCHECK  POST /api/v1/compliance/uncertainty-quantification/check
+            payload = struct("smiles", string(smiles), "model", string(model));
+            r = obj.request("POST", "/compliance/uncertainty-quantification/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceAuditTrailCheck(obj, sample_records)
+            %COMPLIANCEAUDITTRAILCHECK  POST /api/v1/compliance/audit-trail/check
+            %   sample_records: struct array, e.g.
+            %   struct("timestamp","...","user_id","u1")
+            payload = struct("sample_records", sample_records);
+            r = obj.request("POST", "/compliance/audit-trail/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceGenomicSanitizerCheck(obj, text)
+            %COMPLIANCEGENOMICSANITIZERCHECK  POST /api/v1/compliance/genomic-sanitizer/check
+            payload = struct("text", string(text));
+            r = obj.request("POST", "/compliance/genomic-sanitizer/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceRepresentationRobustnessCheck(obj, smiles, model, n_variants)
+            %COMPLIANCEREPRESENTATIONROBUSTNESSCHECK  POST /api/v1/compliance/representation-robustness/check
+            if nargin < 4 || isempty(n_variants), n_variants = 10; end
+            payload = struct("smiles", string(smiles), "model", string(model), ...
+                              "n_variants", int32(n_variants));
+            r = obj.request("POST", "/compliance/representation-robustness/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceFeatureAttributionCheck(obj, smiles, model, top_k)
+            %COMPLIANCEFEATUREATTRIBUTIONCHECK  POST /api/v1/compliance/feature-attribution/check
+            if nargin < 4 || isempty(top_k), top_k = 10; end
+            payload = struct("smiles", string(smiles), "model", string(model), ...
+                              "top_k", int32(top_k));
+            r = obj.request("POST", "/compliance/feature-attribution/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
+        function result = complianceEngineConsensusCheck(obj, n_qubits)
+            %COMPLIANCEENGINECONSENSUSCHECK  POST /api/v1/compliance/engine-consensus/check
+            payload = struct("n_qubits", int32(n_qubits));
+            r = obj.request("POST", "/compliance/engine-consensus/check", jsonencode(payload));
+            if r.status ~= 200, result = struct("error", r.status); return; end
+            result = jsondecode(r.body);
+        end
+
         % ── Citation ─────────────────────────────────────────────────────────────
 
         function result = cite(obj)
