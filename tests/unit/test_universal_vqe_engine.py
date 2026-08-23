@@ -63,6 +63,37 @@ class TestSmilesToGeometry:
         with pytest.raises(UniversalVQEError, match="not supported"):
             smiles_to_geometry("C[Fe]C")
 
+    def test_diatomic_bond_length_is_physically_plausible(self):
+        # K-99/K-100 (audit/findings/K.md, 2026-08-24): MMFFOptimizeMolecule
+        # silently (return code 0) corrupted small homonuclear diatomics'
+        # geometry -- confirmed live for N2 (EmbedMolecule alone: 1.11 A,
+        # close to the real 1.098 A; after MMFF: 1.46 A) and F2 (embed
+        # 1.326 A vs real 1.412 A; MMFF pushed it to 1.480 A). This is what
+        # produced the ~5.3 eV wrong ground-state energy K-52 introduced and
+        # K-97/K-98/K-99 had to fix in the hand-typed reference tables --
+        # the live pipeline itself was silently generating a bad geometry.
+        # Fixed by skipping MMFF for 2-atom systems (UFF only, which does
+        # not have this failure mode for either molecule in the same live
+        # test). This test guards the live pipeline's own geometry output,
+        # independent of any hand-typed reference table.
+        import math
+
+        cases = {
+            "N#N": 1.098,   # N2
+            "FF": 1.412,    # F2
+            "O=O": 1.208,   # O2
+            "[H][H]": 0.741,  # H2
+        }
+        for smiles, real_length in cases.items():
+            geometry = smiles_to_geometry(smiles)
+            assert len(geometry) == 2, smiles
+            (_, p1), (_, p2) = geometry
+            d = math.dist(p1, p2)
+            assert abs(d - real_length) < 0.15, (
+                f"{smiles}: bond length {d:.4f} A is implausibly far from "
+                f"the real {real_length} A (MMFF-corruption regression?)"
+            )
+
 
 class TestChargeAndMultiplicity:
     def test_neutral_singlet_default(self):

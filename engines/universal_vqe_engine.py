@@ -220,11 +220,32 @@ def smiles_to_geometry(smiles: str) -> List[Tuple[str, Tuple[float, float, float
             f"RDKit could not generate a 3D conformer for '{smiles}'"
         )
 
-    ff_result = AllChem.MMFFOptimizeMolecule(mol, maxIters=2000)
-    if ff_result != 0:
-        # MMFF94 has no parameters for this element/environment (e.g. some
-        # hypervalent or exotic-substituted structures) -- UFF is universal.
+    if mol.GetNumAtoms() <= 2:
+        # K-99/K-100 (audit/findings/K.md, 2026-08-24): MMFF94 silently
+        # (return code 0 = "success") corrupts the geometry of small
+        # homonuclear diatomics with strong bonds -- confirmed live for N2
+        # (EmbedMolecule alone: 1.11 A, already close to the real 1.098 A;
+        # after MMFFOptimizeMolecule: 1.46 A, off by 0.36 A / this is what
+        # produced the ~5.3 eV wrong ground-state energy K-52 mistakenly
+        # "corrected" to and K-97/K-98/K-99 had to fix back) and F2
+        # (embed 1.326 A vs real 1.412 A; MMFF pushes it further wrong to
+        # 1.480 A). MMFF94 is parameterized for organic molecules -- a
+        # bare 2-atom system with no other substituents is exactly the
+        # edge case it has no real term for. UFF handled both correctly in
+        # the same live test (N2: 1.12 A; F2: 1.336 A, closer than MMFF's
+        # 1.480 A). A 2-atom system also has zero real conformational
+        # degrees of freedom beyond bond length, so there is nothing MMFF's
+        # broader parameterization would add even if it worked correctly
+        # here -- UFF-only for diatomics is a targeted fix, not a general
+        # "prefer UFF" change that could affect larger organic molecules
+        # where MMFF is the better-trusted choice.
         AllChem.UFFOptimizeMolecule(mol, maxIters=2000)
+    else:
+        ff_result = AllChem.MMFFOptimizeMolecule(mol, maxIters=2000)
+        if ff_result != 0:
+            # MMFF94 has no parameters for this element/environment (e.g. some
+            # hypervalent or exotic-substituted structures) -- UFF is universal.
+            AllChem.UFFOptimizeMolecule(mol, maxIters=2000)
 
     conf = mol.GetConformer()
     geometry: List[Tuple[str, Tuple[float, float, float]]] = []
