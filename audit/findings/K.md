@@ -3387,18 +3387,18 @@ n_qubits=53 і n_qubits=5000 (режим Mantissa Horizon) обидва дали
 **Перевірено прямим `grep` усього фронтенду medicine-portal** (`app/`, `hooks/`,
 `lib/`, `components/`) на виклики `/compliance/*`: знайдено рівно 3 виклики,
 усі в `app/(dashboard)/reports/page.tsx` — і всі три належать СТАРОМУ потоку
-Article 9 (`assess`/`report`/`certify`), що існував ще до Етапу 6. Жоден з 10
-нових ендпоінтів Pre-Compliance Dry Run Toolkit (`pipeline-drift`,
-`data-provenance`, `human-oversight`, `data-bias`, `audit-trail`,
-`genomic-sanitizer`, `robustness`, `feature-attribution`,
-`engine-consensus`, `full-package`) не має жодної форми/кнопки/сторінки на
-сайті. Вкладка "Валідація методології" на тій самій сторінці — окрема,
+Article 9 (`assess`/`report`/`certify`), що існував ще до Етапу 6. Жоден з 11
+ендпоінтів Pre-Compliance Dry Run Toolkit (`full-package`,
+`data-provenance`, `human-oversight`, `data-bias`,
+`uncertainty-quantification`, `audit-trail`, `genomic-sanitizer`,
+`representation-robustness`, `feature-attribution`, `engine-consensus`,
+`pipeline-drift`) не має жодної форми/кнопки/сторінки на сайті. Вкладка "Валідація методології" на тій самій сторінці — окрема,
 непов'язана функція (VITAEngine/VQE-звірка з референсними сполуками), не
 плутати з compliance-функціоналом.
 
 **Чесний висновок за рівнями (див. `docs/WORK_DISCIPLINE.md`, Принцип 2):**
 ядро — готове (11 модулів, живі тести); API — 17/17 живо перевірено; SDK —
-21/21 мова підключена (K-87/K-88); **сайт/UI — 0/10 нових ендпоінтів**.
+21/21 мова підключена (K-87/K-88); **сайт/UI — 0/11 ендпоінтів**.
 Реальний клієнт не може скористатись послугою, під яку створювалась ніша
 (підготовка медустанов до реальної комісії з гарантіями через блокчейн-реєстр
 — партнер, `13.04-20.04/Партнеру.txt`, 23.08.2026).
@@ -3410,8 +3410,68 @@ K-серії дисципліни (реалізація → живий тест 
 обов'язкова фіксація побічних знахідок). Підключено до `CLAUDE.md` через
 `@docs/WORK_DISCIPLINE.md`, завантажується автоматично щосесії.
 
-**Явно НЕ зроблено в цьому проході:** UI-шар для 10 нових ендпоінтів —
+**Явно НЕ зроблено в цьому проході:** UI-шар для 11 ендпоінтів —
 окрема, велика задача, попереду.
+
+---
+
+### K-91 — UI для всіх 11 ендпоінтів Pre-Compliance Dry Run Toolkit: сайт закриває розрив, знайдений у K-90
+
+Прямий наслідок K-90 — партнер попросив продовжувати, і найочевиднішим наступним
+кроком було закрити саме той розрив, що K-90 задокументував (0/11 ендпоінтів
+мали UI).
+
+**Зроблено:** нова сторінка `medicine-portal/app/(dashboard)/compliance/page.tsx`
+— 11 форм, згрупованих у 6 категорій (Пакет / Дані та походження / Людський
+нагляд / Точність та стійкість / Аудиторський слід / Код інтеграції), кожна з
+реальним запитом до свого ендпоінта і рендером реальної відповіді, включно з
+дисклеймером (`legal_note`/`methodology_note`/`disclaimer`) з самої відповіді
+API — платформа не приховує межі сервісу в UI. Додано пункт "DRY RUN" у
+сайдбар (`components/Sidebar.tsx`).
+
+**Живий цикл перевірки (Принцип 3 `docs/WORK_DISCIPLINE.md`), а не лише
+компіляція:** `tsc --noEmit` → `next build` → перебілд+редеплой контейнера
+`absolute-web` → живий вхід у браузері (admin/Admin123!) → по черзі всі 11
+перевірок з реальними даними проти реального `absolute-api`.
+
+**2 реальні баги знайдено й виправлено САМЕ завдяки живому тесту, не
+компіляції** (Принцип 1 `docs/WORK_DISCIPLINE.md` — джерело істини завжди
+реальний код, не здогад): `FullPackageResult.gap_analysis` мав вигадані поля
+`missing`/`coverage_pct` — реальна форма (`api/utils/eu_ai_act.py::analyze_
+annex_iv_gap()`) це `sections[]`+`summary.{covered,partial,requires_
+manufacturer_input}`. `DataBiasResult.anomaly_detection`/`scaffold_analysis`
+мали вигадані поля `n_anomalies`/`top_scaffolds` — реальні (`core/data_bias_
+pre_check.py`) це `anomalous_count`/`top_scaffold_groups` (з `scaffold_smiles`,
+не `scaffold`). Обидва виправлено, перебілджено, повторно живо перевірено.
+
+**Живі результати (реальні дані, не мок):** повний пакет для `pharma`/1023
+кубітів → 100% score, 13/13 перевірок, сертифікат виданий, Annex IV
+`covered/total` показує реальні числа. Структурний дисбаланс на 4 SMILES
+(Ibuprofen/Paracetamol/Aspirin/Caffeine) → 2 унікальні каркаси, 75% найбільша
+група (Ibuprofen+Aspirin — спільний фенільний каркас). Санітайзер геномних
+даних на семплі з `jdoe@example.com` → 1 знахідка `email_address`. Походження
+даних (порожня форма) → `total:10, not_documented:8, not_attested:2`.
+Готовність нагляду (порожня форма) → `total:6, not_documented:5,
+not_applicable:1`. ALCOA+ на реальному JSON-семплі → 3/4 маркери знайдено,
+`append_only_signal` чесно позначено відсутнім. Невизначеність (Ibuprofen,
+BBB) → `point_estimate=0.9617, tree_vote_agreement=96.0%, n_trees=300`
+(реальний RandomForest). Стійкість репрезентації (10 SMILES-варіантів того ж
+Ibuprofen) → `spread=0.0`, всі прогнози ідентичні. XAI-карта важливості → 25
+бітів увімкнено, 79.8%/20.2% розподіл fingerprint/descriptor, колізії хешу
+позначені. Консенсус рушіїв (1023 кубіти) → усі 3 рушії (Rust/WASM/Python)
+доступні, розходження `0.000e+0`. Дрейф пайплайну на навмисно "битому"
+дефолтному прикладі коду (`hit.get("compound_name")`/`hit.get("score")`) →
+коректно впіймав обидва поля як неіснуючі на реальному `ScreenHit`.
+
+**Тести бекенду:** без змін бекенду в цьому проході — `tests/unit/
+test_compliance.py` 116/116 підтверджено зеленим після роботи (regression
+sanity, не через зміну коду).
+
+**Чесний статус за 4 рівнями (Принцип 2 `docs/WORK_DISCIPLINE.md`):** ядро —
+готове; API — 17/17; SDK — 21/21; **сайт/UI — тепер 11/11 живо перевірено.**
+Pre-Compliance Dry Run Toolkit тепер реально доступний клієнту через сайт.
+
+Коміт: (наступний).
 
 ---
 
