@@ -172,4 +172,51 @@ void main() {
     );
     expect(() => bad.compute(100), throwsA(isA<AqoeException>()));
   });
+
+  test('compliance assess sends system_id and domain', () async {
+    push(200, '{"assessment_id":"a-1"}');
+    final r = await client().complianceAssess('sys-1', 'pharma');
+    expect(lastUrl, contains('/compliance/article9/assess'));
+    expect(lastBody, contains('"system_id":"sys-1"'));
+    expect(lastBody, contains('"domain":"pharma"'));
+    expect(lastBody, isNot(contains('description')));
+    expect(r['assessment_id'], equals('a-1'));
+  });
+
+  test('compliance report and gap analysis use assessment id', () async {
+    push(200, '{"status":"ok"}');
+    await client().complianceReport('assess-1');
+    expect(lastUrl, contains('/compliance/article9/report/assess-1'));
+    push(200, '{"status":"ok"}');
+    await client().complianceGapAnalysis('assess-1');
+    expect(lastUrl, contains('/compliance/article9/gap-analysis/assess-1'));
+  });
+
+  test('compliance data provenance check requires domain', () async {
+    push(200, '{"status":"ok"}');
+    await client().complianceDataProvenanceCheck('ds-1', 'pharma', extraFields: {
+      'design_choices': 'a real, sufficiently long design rationale',
+      'quality_attestation': true,
+    });
+    expect(lastBody, contains('"dataset_id":"ds-1"'));
+    expect(lastBody, contains('"domain":"pharma"'));
+    expect(lastBody, contains('"quality_attestation":true'));
+    expect(lastBody, isNot(contains('collection_origin_and_purpose')));
+  });
+
+  test('compliance human oversight check defaults biometric false', () async {
+    push(200, '{"status":"ok"}');
+    await client().complianceHumanOversightCheck('sys-1', 'pharma', extraFields: {
+      'monitoring_and_anomaly_detection': 'real-time drift monitor',
+    });
+    expect(lastBody, contains('"involves_biometric_identification":false'));
+    expect(lastBody, contains('"monitoring_and_anomaly_detection":"real-time drift monitor"'));
+  });
+
+  test('compliance engine consensus check sends n_qubits', () async {
+    push(200, '{"consensus":true}');
+    await client().complianceEngineConsensusCheck(53);
+    expect(lastUrl, contains('/compliance/engine-consensus/check'));
+    expect(lastBody, contains('"n_qubits":53'));
+  });
 }

@@ -299,6 +299,227 @@ class AqoeClient {
     };
   }
 
+  // ── Compliance: EU AI Act Article 9 + Pre-Compliance Dry Run Toolkit ──────
+  // Mirrors api/routes/compliance.py 1:1 (added 2026-08-23 -- see
+  // audit/findings/K.md K-87/K-88). Bodies are built via jsonEncode
+  // (dart:convert, already imported above, not an extra dependency)
+  // rather than the manual string interpolation used elsewhere in this
+  // file for simple SMILES/name values, since these free-text fields
+  // are far more likely to contain quotes. Responses are decoded via
+  // jsonDecode into Map<String, dynamic> -- these endpoints return
+  // deeply nested objects, so a per-field regex extractor (this file's
+  // usual pattern) would risk the same "hits" bug class fixed above.
+
+  Future<Map<String, dynamic>> complianceAssess(
+    String systemId,
+    String domain, {
+    int qubits = 1023,
+    bool hasLogging = true,
+    bool hasHumanOversight = true,
+    double energyKwh = 0.0001,
+    String? description,
+  }) async {
+    final payload = <String, dynamic>{
+      'system_id': systemId,
+      'domain': domain,
+      'qubits': qubits,
+      'has_logging': hasLogging,
+      'has_human_oversight': hasHumanOversight,
+      'energy_kwh': energyKwh,
+    };
+    if (description != null) payload['description'] = description;
+    final (status, resp) =
+        await _request('POST', '/compliance/article9/assess', jsonEncode(payload));
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceReport(String assessmentId) async {
+    final (status, resp) =
+        await _request('GET', '/compliance/article9/report/$assessmentId');
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceGapAnalysis(String assessmentId) async {
+    final (status, resp) =
+        await _request('GET', '/compliance/article9/gap-analysis/$assessmentId');
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceCertify(
+    String systemId,
+    String assessmentId, {
+    bool includeEvidencePackage = false,
+    bool includeAiComponents = false,
+    bool includeDeclarationTemplate = false,
+  }) async {
+    final body = jsonEncode({
+      'system_id': systemId,
+      'assessment_id': assessmentId,
+      'include_evidence_package': includeEvidencePackage,
+      'include_ai_components': includeAiComponents,
+      'include_declaration_template': includeDeclarationTemplate,
+    });
+    final (status, resp) =
+        await _request('POST', '/compliance/article9/certify', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceFullPackage(
+    String systemId,
+    String domain, {
+    int qubits = 1023,
+    bool hasLogging = true,
+    bool hasHumanOversight = true,
+    double energyKwh = 0.0001,
+    String? description,
+    bool includeAiComponents = false,
+  }) async {
+    final payload = <String, dynamic>{
+      'system_id': systemId,
+      'domain': domain,
+      'qubits': qubits,
+      'has_logging': hasLogging,
+      'has_human_oversight': hasHumanOversight,
+      'energy_kwh': energyKwh,
+      'include_ai_components': includeAiComponents,
+    };
+    if (description != null) payload['description'] = description;
+    final (status, resp) = await _request(
+        'POST', '/compliance/article9/full-package', jsonEncode(payload));
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceStandards() async {
+    final (status, resp) = await _request('GET', '/compliance/standards');
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceDomains() async {
+    final (status, resp) = await _request('GET', '/compliance/domains');
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> compliancePipelineDriftScan(
+    String sourceCode, {
+    String filename = 'client_pipeline',
+    List<String>? hitVariableNames,
+  }) async {
+    final payload = <String, dynamic>{
+      'source_code': sourceCode,
+      'filename': filename,
+    };
+    if (hitVariableNames != null) payload['hit_variable_names'] = hitVariableNames;
+    final (status, resp) = await _request(
+        'POST', '/compliance/pipeline-drift/scan', jsonEncode(payload));
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceDataProvenanceCheck(
+    String datasetId,
+    String domain, {
+    Map<String, dynamic> extraFields = const {},
+  }) async {
+    final payload = <String, dynamic>{
+      'dataset_id': datasetId,
+      'domain': domain,
+      ...extraFields,
+    };
+    final (status, resp) = await _request(
+        'POST', '/compliance/data-provenance/check', jsonEncode(payload));
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceHumanOversightCheck(
+    String systemId,
+    String domain, {
+    bool involvesBiometricIdentification = false,
+    Map<String, dynamic> extraFields = const {},
+  }) async {
+    final payload = <String, dynamic>{
+      'system_id': systemId,
+      'domain': domain,
+      'involves_biometric_identification': involvesBiometricIdentification,
+      ...extraFields,
+    };
+    final (status, resp) = await _request(
+        'POST', '/compliance/human-oversight/check', jsonEncode(payload));
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceDataBiasCheck(
+      String datasetId, List<String> smiles) async {
+    final body = jsonEncode({'dataset_id': datasetId, 'smiles': smiles});
+    final (status, resp) =
+        await _request('POST', '/compliance/data-bias/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceUncertaintyQuantificationCheck(
+      String smiles, String model) async {
+    final body = jsonEncode({'smiles': smiles, 'model': model});
+    final (status, resp) = await _request(
+        'POST', '/compliance/uncertainty-quantification/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceAuditTrailCheck(
+      List<Map<String, dynamic>> sampleRecords) async {
+    final body = jsonEncode({'sample_records': sampleRecords});
+    final (status, resp) =
+        await _request('POST', '/compliance/audit-trail/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceGenomicSanitizerCheck(String text) async {
+    final body = jsonEncode({'text': text});
+    final (status, resp) =
+        await _request('POST', '/compliance/genomic-sanitizer/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceRepresentationRobustnessCheck(
+      String smiles, String model,
+      {int nVariants = 10}) async {
+    final body = jsonEncode(
+        {'smiles': smiles, 'model': model, 'n_variants': nVariants});
+    final (status, resp) = await _request(
+        'POST', '/compliance/representation-robustness/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceFeatureAttributionCheck(
+      String smiles, String model,
+      {int topK = 10}) async {
+    final body = jsonEncode({'smiles': smiles, 'model': model, 'top_k': topK});
+    final (status, resp) = await _request(
+        'POST', '/compliance/feature-attribution/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> complianceEngineConsensusCheck(int nQubits) async {
+    final body = jsonEncode({'n_qubits': nQubits});
+    final (status, resp) = await _request(
+        'POST', '/compliance/engine-consensus/check', body);
+    if (status == 0 || status >= 400) throw AqoeException(status);
+    return jsonDecode(resp) as Map<String, dynamic>;
+  }
+
   CiteResult cite() {
     const apa =
         'Mironov, M. V. (2026). A.B.S.O.L.U.T.E.: Analytical Binary System for '
