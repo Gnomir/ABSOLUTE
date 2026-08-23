@@ -122,13 +122,21 @@ _VQE_MOLECULES: Dict[str, Dict] = {
     "CH4":      {"n_electrons": 10,  "sto-3g": -39.726582, "6-31g": -40.180278, "cc-pvdz": -40.198707},
     "HF":       {"n_electrons": 10,  "sto-3g": -98.571744, "6-31g": -99.979437, "cc-pvdz": -100.012315},
     "CO":       {"n_electrons": 14,  "sto-3g": -111.224571, "6-31g": -112.667206, "cc-pvdz": -112.749300},
-    "N2":       {"n_electrons": 14,  "sto-3g": -107.307169, "6-31g": -108.654134, "cc-pvdz": -108.711033},
+    # N2/O2/F2/CO2 corrected 23.08.2026 (K-97, audit/findings/K.md) -- live
+    # cross-checked against NIST CCCBDB (cccbdb.nist.gov), HF/{basis} total
+    # energy, optimized geometry. Prior values were off by several eV
+    # (N2 sto-3g was -107.307169 vs the real -107.500654, ~5.3 eV error) --
+    # a real, previously-undetected reference-data bug, not a heuristic
+    # limitation; it fed wrong ground-truth into compute_vqe()'s live
+    # ground_state_energy_hartree for these 4 molecules.
+    "N2":       {"n_electrons": 14,  "sto-3g": -107.500654, "6-31g": -108.868005, "cc-pvdz": -108.955559},
     "C2H2":     {"n_electrons": 14,  "sto-3g": -75.853410,  "6-31g": -76.792420,  "cc-pvdz": -76.825874},
-    "O2":       {"n_electrons": 16,  "sto-3g": -147.538250, "6-31g": -149.458368, "cc-pvdz": -149.547752},
+    "O2":       {"n_electrons": 16,  "sto-3g": -147.634171, "6-31g": -149.617908, "cc-pvdz": -149.632265},
+    "F2":       {"n_electrons": 18,  "sto-3g": -195.981625, "6-31g": -198.646097, "cc-pvdz": -198.688936},
     "C2H4":     {"n_electrons": 16,  "sto-3g": -77.072326,  "6-31g": -78.003673,  "cc-pvdz": -78.039823},
     "H2S":      {"n_electrons": 18,  "sto-3g": -394.311380, "6-31g": -398.627134, "cc-pvdz": -398.694658},
     "HCl":      {"n_electrons": 18,  "sto-3g": -455.133358, "6-31g": -460.034019, "cc-pvdz": -460.084098},
-    "CO2":      {"n_electrons": 22,  "sto-3g": -184.935962, "6-31g": -187.368755, "cc-pvdz": -187.459336},
+    "CO2":      {"n_electrons": 22,  "sto-3g": -185.068391, "6-31g": -187.514953, "cc-pvdz": -187.652896},
     "N2O":      {"n_electrons": 22,  "sto-3g": -181.034300, "6-31g": -183.351801, "cc-pvdz": -183.433992},
     "C6H6":     {"n_electrons": 42,  "sto-3g": -227.890810, "6-31g": -230.623437, "cc-pvdz": -230.722022},
     "C2H5OH":   {"n_electrons": 26,  "sto-3g": -152.129698, "6-31g": -154.010001, "cc-pvdz": -154.090952},

@@ -119,20 +119,27 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     {"formula": "HF",     "mol_class": "A_small",   "n_electrons": 10,
      "ref_energy_hartree": -98.5706,  "ref_ip_ev": 15.70, "ref_homo_lumo_ev": 9.0,
      "drug_name": None, "lipinski_pass": None},
+    # N2/CO2/F2/O2 ref_energy_hartree corrected 23.08.2026 (K-97,
+    # audit/findings/K.md) -- live cross-checked against NIST CCCBDB
+    # (cccbdb.nist.gov), HF/STO-3G total energy, optimized geometry. The
+    # prior CO2 value (-185.8479) was off from the real -185.068391 by
+    # ~21 eV -- this dataset is the "ground truth" the blind validation
+    # scores predictions against, so a wrong reference here silently
+    # penalized a correct prediction as if it were wrong.
     {"formula": "N2",     "mol_class": "A_small",   "n_electrons": 14,
-     "ref_energy_hartree": -107.4961, "ref_ip_ev": 15.58, "ref_homo_lumo_ev": 10.6,
+     "ref_energy_hartree": -107.500654, "ref_ip_ev": 15.58, "ref_homo_lumo_ev": 10.6,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "CO",     "mol_class": "A_small",   "n_electrons": 14,
      "ref_energy_hartree": -111.2252, "ref_ip_ev": 14.01, "ref_homo_lumo_ev": 8.5,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "CO2",    "mol_class": "A_small",   "n_electrons": 22,
-     "ref_energy_hartree": -185.8479, "ref_ip_ev": 13.78, "ref_homo_lumo_ev": 8.1,
+     "ref_energy_hartree": -185.068391, "ref_ip_ev": 13.78, "ref_homo_lumo_ev": 8.1,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "F2",     "mol_class": "A_small",   "n_electrons": 18,
-     "ref_energy_hartree": -196.6175, "ref_ip_ev": 15.70, "ref_homo_lumo_ev": 4.7,
+     "ref_energy_hartree": -195.981625, "ref_ip_ev": 15.70, "ref_homo_lumo_ev": 4.7,
      "drug_name": None, "lipinski_pass": None},
     {"formula": "O2",     "mol_class": "A_small",   "n_electrons": 16,
-     "ref_energy_hartree": -147.6245, "ref_ip_ev": 12.07, "ref_homo_lumo_ev": 1.2,
+     "ref_energy_hartree": -147.634171, "ref_ip_ev": 12.07, "ref_homo_lumo_ev": 1.2,
      "drug_name": None, "lipinski_pass": None},
 
     # ── Class B: Small organic molecules (estimated STO-3G + NIST IP) ────────
