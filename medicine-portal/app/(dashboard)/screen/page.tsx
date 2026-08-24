@@ -2114,9 +2114,211 @@ function SdfTab() {
   );
 }
 
+// ─── Tab: Synthesis worklist ────────────────────────────────────────────────
+// POST /pharma/synthesis/worklist (api/routes/synthesis.py) -- closes the
+// loop from computational screening to physical synthesis: builds a real,
+// downloadable worklist CSV a researcher can hand off to a Strateos/Emerald
+// cloud lab, and tracks a job. Deliberately, honestly a STUB on the actual
+// robotic-lab submission (core/synthesis_executor.py's own docstring: no
+// verified public "submit compounds" API contract exists for either
+// provider -- see audit/findings/K.md K-16, a rejected fabricated example
+// this module explicitly avoids repeating). Had zero UI anywhere in
+// medicine-portal (found auditing api/routes/synthesis.py against the
+// frontend) despite being real, tested (tests/unit/test_synthesis_executor.py,
+// test_synthesis_jobs.py) infrastructure.
+
+interface SynthesisReceipt { receipt_hash: string; code_version: string }
+
+interface SynthesisSubmitResponse {
+  status: string;
+  job_id: string;
+  job_status: string;
+  provider: string;
+  provider_configured: boolean;
+  provider_note: string;
+  n_entries: number;
+  n_skipped_no_smiles: number;
+  reproducibility_receipt: SynthesisReceipt;
+}
+
+interface SynthesisJob {
+  job_id: string;
+  provider: string;
+  status: string;
+  worklist: Array<Record<string, unknown>>;
+  n_entries: number;
+  n_skipped_no_smiles: number;
+  provider_configured: boolean;
+  reproducibility_receipt: SynthesisReceipt | null;
+  created_at: string | null;
+}
+
+interface SynthesisJobHistoryEntry {
+  job_id: string;
+  provider: string;
+  status: string;
+  n_entries: number;
+  n_skipped_no_smiles: number;
+  provider_configured: boolean;
+  created_at: string | null;
+}
+
+function SynthesisTab() {
+  const [candidatesText, setCandidatesText] = useState('CCO\nc1ccccc1');
+  const [provider, setProvider] = useState<'strateos' | 'emerald'>('strateos');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [job, setJob] = useState<SynthesisSubmitResponse | SynthesisJob | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const [history, setHistory] = useState<SynthesisJobHistoryEntry[]>([]);
+
+  useEffect(() => { refreshHistory(); }, []);
+
+  async function refreshHistory() {
+    try {
+      const r = await apiClient.get('/pharma/synthesis/jobs', { params: { limit: 10 } });
+      setHistory(r.data?.jobs ?? []);
+    } catch { /* history is supplementary */ }
+  }
+
+  async function submit() {
+    const lines = candidatesText.split('\n').map(s => s.trim()).filter(Boolean);
+    if (lines.length === 0) { setSubmitError('Додайте хоча б одну сполуку (SMILES)'); return; }
+    setSubmitting(true); setSubmitError(null); setJob(null);
+    try {
+      const r = await apiClient.post<SynthesisSubmitResponse>('/pharma/synthesis/worklist', {
+        candidates: lines.map((smiles, i) => ({ smiles, name: `Candidate ${i + 1}` })),
+        provider,
+      });
+      setJob(r.data);
+      refreshHistory();
+    } catch (err: unknown) {
+      setSubmitError(apiErrMsg(err, 'Не вдалося сформувати worklist'));
+    } finally { setSubmitting(false); }
+  }
+
+  async function loadJob(jobId: string) {
+    try {
+      const r = await apiClient.get(`/pharma/synthesis/worklist/${jobId}`);
+      setJob(r.data.job);
+    } catch (err: unknown) {
+      setSubmitError(apiErrMsg(err, 'Не вдалося завантажити завдання'));
+    }
+  }
+
+  async function downloadCsv(jobId: string) {
+    setDownloading(true);
+    try {
+      const r = await apiClient.get(`/pharma/synthesis/worklist/${jobId}/export`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([r.data], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `synthesis_worklist_${jobId.slice(0, 8)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setSubmitError(apiErrMsg(err, 'Не вдалося завантажити CSV'));
+    } finally { setDownloading(false); }
+  }
+
+  const jobId = job ? ('job_id' in job ? job.job_id : null) : null;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={{ ...panelStyle, borderLeft: '3px solid var(--amber)' }}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>ВІД СКРИНІНГУ ДО ФІЗИЧНОГО СИНТЕЗУ</div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          Формує реальний, завантажуваний worklist (CSV) для передачі в хмарну лабораторію (Strateos/Emerald) — вручну або через майбутню пряму інтеграцію.
+          Саме підключення до API постачальника — чесно позначений заглушка: жодного публічно верифікованого REST-контракту для масової відправки сполук у жодного з двох постачальників не існує, тож ми не вдаємо підключення, якого немає.
+        </p>
+      </div>
+
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>СПОЛУКИ (SMILES, ПО ОДНІЙ НА РЯДОК)</div>
+        <textarea value={candidatesText} onChange={e => setCandidatesText(e.target.value)} rows={5} style={{ ...inputStyle, resize: 'vertical' }} />
+        <div style={{ marginTop: '0.75rem', maxWidth: '220px' }}>
+          <div className="section-label" style={{ marginBottom: '0.3rem' }}>ПОСТАЧАЛЬНИК</div>
+          <div style={{ display: 'flex', gap: '0.4rem' }}>
+            {(['strateos', 'emerald'] as const).map(p => (
+              <button key={p} onClick={() => setProvider(p)} style={{
+                padding: '0.4rem 0.8rem', background: provider === p ? 'var(--amber)' : 'transparent',
+                color: provider === p ? 'var(--bg-void)' : 'var(--text-secondary)',
+                border: `1px solid ${provider === p ? 'var(--amber)' : 'var(--border)'}`,
+                fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer',
+              }}>{p}</button>
+            ))}
+          </div>
+        </div>
+        <button onClick={submit} disabled={submitting} style={{ marginTop: '0.9rem', padding: '0.6rem 1.4rem', background: 'var(--mint)', border: '1px solid var(--mint)', color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          {submitting ? <Loader2 size={13} /> : <FlaskConical size={13} />} СФОРМУВАТИ WORKLIST
+        </button>
+      </div>
+
+      {submitError && <ErrBox msg={submitError} />}
+
+      {job && (
+        <div style={panelStyle}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+            {[
+              { label: 'ID ДЖОБИ', value: jobId },
+              { label: 'ПОСТАЧАЛЬНИК', value: job.provider },
+              { label: 'ЗАПИСІВ У WORKLIST', value: job.n_entries },
+              { label: 'ПРОПУЩЕНО (БЕЗ SMILES)', value: job.n_skipped_no_smiles },
+            ].map(f => (
+              <div key={f.label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+                <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{f.label}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>{f.value}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: job.provider_configured ? 'var(--mint)' : 'var(--amber)' }}>
+            {job.provider_configured
+              ? '✓ Замовлення реально відправлено постачальнику'
+              : `⚠ Постачальник не підключений${'provider_note' in job && job.provider_note ? ' — ' + job.provider_note : ' — worklist сформовано, передайте CSV вручну'}`}
+          </div>
+          {job.reproducibility_receipt && (
+            <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+              SHA-256: {job.reproducibility_receipt.receipt_hash.slice(0, 24)}…
+            </div>
+          )}
+          {jobId && (
+            <button onClick={() => downloadCsv(jobId)} disabled={downloading} style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: '1px solid var(--mint)', color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, padding: '0.5rem 1rem', cursor: downloading ? 'not-allowed' : 'pointer', opacity: downloading ? 0.6 : 1 }}>
+              {downloading ? <Loader2 size={13} /> : <Download size={13} />} ЗАВАНТАЖИТИ CSV
+            </button>
+          )}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div style={panelStyle}>
+          <div className="section-label" style={{ marginBottom: '0.6rem' }}>ІСТОРІЯ WORKLIST'ІВ</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {history.map(h => (
+              <button key={h.job_id} onClick={() => loadJob(h.job_id)} style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
+                padding: '0.4rem 0.7rem', background: 'var(--bg-void)', border: '1px solid var(--border)',
+                color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', cursor: 'pointer', textAlign: 'left',
+              }}>
+                <span>{h.provider} · {h.n_entries} записів{h.n_skipped_no_smiles > 0 ? ` (${h.n_skipped_no_smiles} пропущено)` : ''}</span>
+                <span style={{ color: h.provider_configured ? 'var(--mint)' : 'var(--amber)', fontWeight: 700 }}>
+                  {h.provider_configured ? 'ВІДПРАВЛЕНО' : 'НЕ ПІДКЛЮЧЕНО'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade' | 'ucf' | 'cascade_bench';
+type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade' | 'ucf' | 'cascade_bench' | 'synthesis';
 
 export default function ScreenPage() {
   const [tab, setTab] = useState<TabId>('screen');
@@ -2142,6 +2344,7 @@ export default function ScreenPage() {
           { id: 'cascade' as const, label: 'КАСКАД', icon: FlaskConical },
           { id: 'ucf' as const, label: 'УНІВЕРСАЛЬНИЙ КАСКАД', icon: Layers },
           { id: 'cascade_bench' as const, label: 'БЕНЧМАРК КАСКАДУ', icon: Gauge },
+          { id: 'synthesis' as const, label: 'СИНТЕЗ', icon: Beaker },
         ].map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)} style={{
             padding: '0.55rem 1rem', background: 'transparent',
@@ -2162,6 +2365,7 @@ export default function ScreenPage() {
       {tab === 'cascade' && <CascadeTab />}
       {tab === 'ucf' && <UniversalCascadeTab />}
       {tab === 'cascade_bench' && <CascadeBenchmarkTab />}
+      {tab === 'synthesis' && <SynthesisTab />}
     </div>
   );
 }
