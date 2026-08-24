@@ -444,26 +444,44 @@ class MathematicalCertaintyVerifier:
             )
 
     def _p7_spectral_gap_bound(self, n_eff: int) -> PredicateVerdict:
-        """P7: λ₁ satisfies Cheeger inequality for N<10, or equals 0 for N>=10."""
+        """
+        P7: the curvature-based "spectral_gap" heuristic is finite,
+        non-negative everywhere, and measurably positive for N<10.
+
+        CORRECTED 24.08.2026 (docs/reports/
+        THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md): previously required
+        spectral_gap == 0.0 EXACTLY for all N>=10, and cited "Cheeger:
+        λ₁ >= h²/2" for N<10. Both were wrong: (1) core/amplitude_certifier.py
+        no longer hard-codes an exact zero for N>=10 -- the underlying
+        curvature term decays smoothly and is not negligible right at N=10
+        (~0.21 for a typical point), only becoming near-zero around N>=50-100,
+        so an exact-equality check at N=10 would now fail even for a
+        correctly-behaving certificate; (2) "λ₁ >= h²/2" is not a standard
+        Cheeger form and was empirically refuted (0/7 real QUBO-derived
+        graphs, same audit). This predicate now checks the property that IS
+        actually true of the heuristic (finite, non-negative, positive in
+        the small-N regime) rather than an exact threshold this codebase
+        never rigorously derived.
+        """
         try:
             from core.amplitude_certifier import get_certifier
             certifier = get_certifier()
             cert = certifier.certify_at_n(n_eff)
 
-            if n_eff >= 10:
-                # Degenerate regime: spectral gap must be 0
-                ok = cert.spectral_gap == 0.0
-                detail = (
-                    f"N_eff={n_eff} >= 10: spectral_gap={cert.spectral_gap} "
-                    f"(expected 0.0)"
-                )
-            else:
-                # Interesting geometry: spectral gap > 0
-                # Cheeger: λ₁ >= h²/2 where h = isoperimetric constant
-                ok = cert.spectral_gap > 0.0
+            finite_nonneg = math.isfinite(cert.spectral_gap) and cert.spectral_gap >= 0.0
+
+            if n_eff < 10:
+                ok = finite_nonneg and cert.spectral_gap > 0.0
                 detail = (
                     f"N_eff={n_eff} < 10: spectral_gap={cert.spectral_gap:.6f} > 0 "
-                    f"(Cheeger bound satisfied)"
+                    f"(curvature-difficulty heuristic positive, as expected)"
+                )
+            else:
+                ok = finite_nonneg
+                detail = (
+                    f"N_eff={n_eff} >= 10: spectral_gap={cert.spectral_gap:.6e} "
+                    f"(finite and non-negative; no longer required to be "
+                    f"exactly 0.0 -- see docstring)"
                 )
 
             return PredicateVerdict(

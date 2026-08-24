@@ -34,8 +34,26 @@ Amplitude Manifold — Unified Analytical Computation on the Poincaré Disk
       — converges in O(log N) steps vs O(√N) for Euclidean
    4. CURVATURE = COMPLEXITY: Gaussian curvature K(N) predicts
       the computational difficulty of amplitude evaluation
-   5. SPECTRAL GAP: λ₁ of the amplitude Laplacian bounds the
-      convergence rate of any iterative solver
+   5. LOCAL CURVATURE HEURISTIC ("spectral_gap" field, |K|·R²):
+      a difficulty/sensitivity proxy computed per manifold point.
+      CORRECTED 24.08.2026 (see docs/reports/
+      THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md): this quantity was
+      previously mislabeled as "λ₁ of the amplitude Laplacian [that]
+      bounds the convergence rate of any iterative solver" — that
+      claim was never derived and was empirically tested against a
+      real solver (CardinalitySwapSolver) on real QUBO instances with
+      a NULL result (no measurable correlation). It also carried a
+      factual error: a comment here claimed "For Poincaré disk: λ₁ = 1
+      (constant)" — the real bottom of the L²-spectrum of the
+      hyperbolic plane H² is **1/4** (McKean's theorem / the
+      Breitenlohner-Freedman bound), a GLOBAL constant independent of
+      position, not 1 and not something this per-point heuristic
+      actually computes. A literal graph-Laplacian spectral gap, if
+      one is needed, requires a real discrete weighted graph — see
+      `experiments/spectral_gap_qubo_probe.py` for a live example
+      built from a real QUBO matrix (there, the standard discrete
+      Cheeger/Alon-Milman inequality λ₁ ≥ h²/(2·d_max) was confirmed
+      to hold on 7/7 real instances).
 
  Author: ORACLE — Amplitude Manifold Unification
 ═══════════════════════════════════════════════════════════════════════════════
@@ -53,6 +71,40 @@ from collections import OrderedDict
 
 _LOG2 = math.log(2)
 _PI_OVER_4 = math.pi / 4.0
+
+# The TRUE bottom of the L2-spectrum of the Laplace-Beltrami operator on the
+# hyperbolic plane H^2 (Poincare disk, constant curvature -1) is 1/4, per
+# McKean's theorem (1970) / the Breitenlohner-Freedman bound -- a GLOBAL
+# constant independent of position, NOT 1 as an earlier version of this
+# module claimed. Kept here for citation/context only: it is a DIFFERENT
+# quantity from CURVATURE_DIFFICULTY_HEURISTIC below (that one is a
+# per-point local proxy, not this global spectral floor). Verified via
+# external search 24.08.2026 -- docs/reports/
+# THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md.
+HYPERBOLIC_PLANE_SPECTRAL_FLOOR = 0.25
+
+
+def curvature_difficulty_heuristic(curvature: float, poincare_radius: float) -> float:
+    """
+    Local curvature-based difficulty/sensitivity proxy: |K| * R^2.
+
+    CORRECTED 24.08.2026 (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md,
+    Крок 2/3): this is the SINGLE canonical implementation of what this
+    codebase has historically called "spectral_gap" / "lambda_1" in three
+    independent, mutually inconsistent places (this module's geodesic_path,
+    core/amplitude_certifier.py, and a formula cited but never implemented
+    in Paper #26 Section 3.6). It is honestly a HEURISTIC, not a literally
+    computed spectral gap of any real Laplacian -- a genuine graph-Laplacian
+    lambda_1 requires an actual discrete weighted graph (see
+    experiments/spectral_gap_qubo_probe.py for a real example built from a
+    QUBO matrix). Both known callers now share this single function so they
+    can no longer silently diverge.
+
+    Naturally decays toward (not artificially snapped to) 0 as N grows,
+    because the underlying curvature K already vanishes smoothly for large
+    N -- no separate hard cutoff is needed or used.
+    """
+    return abs(curvature) * poincare_radius * poincare_radius
 
 
 @dataclass(frozen=True)
@@ -87,7 +139,10 @@ class GeodesicResult:
         path: List of ManifoldPoints along the geodesic
         total_hyperbolic_length: Σ d_P(point_i, point_{i+1})
         convergence_steps: Steps to reach amplitude ≥ target
-        spectral_gap: λ₁ of the amplitude Laplacian
+        spectral_gap: curvature-based difficulty heuristic, NOT a literal
+            graph-Laplacian λ₁ (see curvature_difficulty_heuristic() docstring
+            above -- corrected 24.08.2026, previously overclaimed as bounding
+            solver convergence rate, which was tested and not confirmed)
         difficulty_index: κ = |K| · R² (curvature × radius²)
     """
     path: List[ManifoldPoint]
@@ -514,11 +569,13 @@ class AmplitudeManifold:
                 convergence_steps = i
                 break
 
-        # Spectral gap: λ₁ ≈ |K| · R² (simplified)
-        # For Poincaré disk: λ₁ = 1 (constant)
-        # For amplitude manifold: λ₁ = 1 + |K_avg|
+        # Curvature-based difficulty heuristic (was mislabeled "spectral gap
+        # lambda_1 = 1 + |K|*R^2" -- the "1.0 +" baseline assumed the false
+        # claim "lambda_1=1 for Poincare disk"; real value is 1/4, see
+        # HYPERBOLIC_PLANE_SPECTRAL_FLOOR above. Corrected 24.08.2026: no
+        # added constant -- see curvature_difficulty_heuristic() docstring.
         K_avg = sum(p.curvature for p in path) / len(path)
-        spectral_gap = 1.0 + abs(K_avg) * R_end ** 2
+        spectral_gap = curvature_difficulty_heuristic(K_avg, R_end)
 
         # Difficulty index: κ = |K| · R²
         difficulty = abs(K_avg) * R_end ** 2

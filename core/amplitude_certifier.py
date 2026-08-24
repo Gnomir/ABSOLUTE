@@ -24,8 +24,17 @@ Amplitude Certifier — Standalone Solution Verification via Manifold Geometry
 
    2. DEGENERATE (N ≥ 10):
       - P ≈ 1.0 for all ε
-      - d_geo = 0 (manifold is flat)
-      - λ₁ = 0 (spectral gap vanishes)
+      - d_geo = 0 (manifold is flat, as measured by raw ΔP -- see
+        docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md Знахідка A
+        for why this is a metric-choice artifact of using raw P instead of
+        log2(P_fail), not a deep fact about the hyperbolic geometry itself)
+      - spectral_gap heuristic decays SMOOTHLY toward 0 as curvature
+        vanishes -- CORRECTED 24.08.2026: previously hard-coded to exactly
+        0.0 for all N >= 10 via a threshold branch; live-checked, the
+        underlying curvature term is NOT negligible right at N=10
+        (~0.21) and only becomes truly tiny around N>=50-100. The branch
+        has been removed; see curvature_difficulty_heuristic() in
+        core/amplitude_manifold.py, now the single shared implementation.
       - ∂P/∂ε = 0 (no sensitivity)
 
  CERTIFIER OUTPUT:
@@ -45,7 +54,12 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional
 
-from core.amplitude_manifold import AmplitudeManifold, ManifoldPoint, get_manifold
+from core.amplitude_manifold import (
+    AmplitudeManifold,
+    ManifoldPoint,
+    get_manifold,
+    curvature_difficulty_heuristic,
+)
 from core.log_scalar_regime import (
     compute_theta_dispatch,
     FRAC_PI_4,
@@ -88,7 +102,9 @@ class AmplitudeCertificate:
         amplitude: P = cos²(2εθ) ∈ [0, 1]
         regime: "INTERESTING_GEOMETRY" | "DEGENERATE" | "CERTAINTY"
         curvature: Gaussian curvature K at this point (K ≤ 0)
-        spectral_gap: λ₁ — convergence rate bound
+        spectral_gap: curvature-based difficulty heuristic |K|*R^2, NOT a
+            literally-computed graph-Laplacian λ₁ (corrected 24.08.2026,
+            see _compute_spectral_gap() docstring)
         confidence: "CERTIFIED" (P > 0.95) | "PROBABLE" (P > 0.75) | "UNVERIFIED"
         n_eff: Effective qubit count (dimensionality)
         epsilon: Rounding deviation ε ∈ [-0.5, 0.5]
@@ -277,26 +293,35 @@ class AmplitudeCertifier:
 
     def _compute_spectral_gap(self, n_eff: int, point: ManifoldPoint) -> float:
         """
-        Compute spectral gap λ₁ of the amplitude Laplacian.
+        Curvature-based difficulty heuristic (historically labeled "spectral
+        gap λ₁" in this module -- CORRECTED 24.08.2026, see
+        docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md, Крок 2/3):
 
-        Paper #26, Section 3.6:
-            λ₁ = -ΔP/P (ratio of Laplacian to amplitude)
-
-        For N ≥ 10: λ₁ = 0.0 (Paper #26, Table 5)
-        For N < 10: λ₁ > 0 (Cheeger's inequality: λ₁ ≥ h²/2)
-
-        Simplified estimate using curvature:
-            λ₁ ≈ |K| · R² (matches geodesic_path spectral gap computation)
+        - Paper #26 Section 3.6 cites a DIFFERENT, unimplemented formula
+          (λ₁ = -ΔP/P) that neither this function nor
+          core/amplitude_manifold.py::geodesic_path() ever computed --
+          three independent, mutually inconsistent "λ₁" definitions existed
+          in this codebase before this fix.
+        - The claim "Cheeger's inequality: λ₁ ≥ h²/2" is NOT a standard
+          form of Cheeger's inequality (Riemannian form: λ₁ ≥ h²/4, Cheeger
+          1970; discrete graph form: λ₁ ≥ h²/(2·d_max), Alon-Milman) and
+          was empirically REFUTED (0/7 real QUBO-derived graphs) in the
+          audit above. This function's return value is not literally a
+          graph-Laplacian spectral gap at all -- it is a local heuristic
+          (see curvature_difficulty_heuristic() docstring for what IS
+          verified: the discrete Cheeger/Alon-Milman form, on a REAL graph
+          built from a real QUBO matrix, held 7/7 in that same audit).
+        - The hard "N >= 10 -> exactly 0.0" branch that used to be here has
+          been removed: it was based on the same "Paper #26 Table 5"
+          framing above, but live-checked, the underlying curvature term is
+          not negligible at N=10 (~0.21) -- it only decays to near-zero
+          around N>=50-100. Now shares the same formula as
+          core/amplitude_manifold.py::geodesic_path() (single source of
+          truth, structurally can no longer diverge).
         """
-        if n_eff >= INTERESTING_GEOMETRY_THRESHOLD:
-            return 0.0
-
-        # For N < 10: spectral gap from curvature × radius²
         R = point.poincare_radius
         K = point.curvature
-        spectral_gap = abs(K) * R * R
-
-        return spectral_gap
+        return curvature_difficulty_heuristic(K, R)
 
     def _classify_regime(self, n_eff: int, point: ManifoldPoint) -> str:
         """

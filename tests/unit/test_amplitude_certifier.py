@@ -186,12 +186,27 @@ class TestSpectralGap:
                 assert cert.spectral_gap > 0, \
                     f"λ₁={cert.spectral_gap} should be > 0 for N={n_eff}"
 
-    def test_spectral_gap_zero_for_large_n(self, certifier):
-        """N ≥ 10 → λ₁ = 0 (Paper #26, Table 5)."""
-        for n_eff in [10, 100, 1000]:
+    def test_spectral_gap_decays_toward_zero_for_large_n(self, certifier):
+        """
+        CORRECTED 24.08.2026 (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md):
+        this used to assert spectral_gap == 0.0 exactly for N in [10, 100, 1000],
+        matching a hard-coded threshold branch in core/amplitude_certifier.py.
+        That branch was removed -- it was based on the "Paper #26 Table 5"
+        claim that lambda_1 vanishes exactly at N=10, but the underlying
+        curvature-based heuristic (now the single shared implementation with
+        core/amplitude_manifold.py) does NOT actually reach negligible values
+        until roughly N>=50-100 (at N=10 it is ~0.21, not 0). This test now
+        checks what is actually true: non-negative everywhere, and small/near-
+        zero once N is large enough for curvature to genuinely underflow.
+        """
+        cert_10 = certifier.certify_at_n(10)
+        assert cert_10.spectral_gap >= 0.0
+        # N=10 no longer forces an exact zero -- curvature is not yet negligible there.
+
+        for n_eff in [1000, 10000]:
             cert = certifier.certify_at_n(n_eff)
-            assert cert.spectral_gap == 0.0, \
-                f"λ₁={cert.spectral_gap} should be 0.0 for N={n_eff}"
+            assert 0.0 <= cert.spectral_gap < 1e-6, \
+                f"spectral_gap={cert.spectral_gap} should be near-zero for N={n_eff}"
 
 
 # ── Test: Substrate Independence ──────────────────────────────────────────────
