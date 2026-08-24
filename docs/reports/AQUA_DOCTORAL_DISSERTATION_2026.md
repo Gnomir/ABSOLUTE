@@ -566,6 +566,39 @@ The `n_eff` boundary pointer is the only mutable state during training. All orth
 
 This is the correct production implementation referenced in the speedup claims of Chapter 9. □
 
+> **КОРЕКЦІЯ (24.08.2026,
+> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`, Крок 25):**
+> Твердження вище ("this is the correct production implementation")
+> не відповідає реальному, живому коду. `core/n_annealing.py::
+> NAnnealingModule` (єдиний клас N-Annealing, реально імпортований і
+> протестований — `tests/unit/test_aqinn.py`, 10+ тестів) реалізує
+> **принципово іншу архітектуру**: не дискретний "boundary pointer" з
+> `grow()`/O(1)-інкрементом, а **безперервні, диференційовні
+> sigmoid-маски** (`N_eff = Σ σ(logit_i)`), з forward-проходом
+> `x @ (W * masks)`, не зрізом `W[:n_eff]`. Це не випадкова
+> розбіжність — власний докстрінг `n_annealing.py` прямо каже, що
+> це **"Mathematician's Corrected Implementation"**, що вирішує
+> "CATEGORICAL ERROR": дискретна розмірність (як boundary pointer
+> вище) не диференційовна — не можна взяти похідну за розмірністю
+> векторного простору. Тобто реальний код — пізніша, свідома
+> математична корекція підходу, описаного в §6.2-6.3 вище, а не його
+> реалізація.
+>
+> **Ризик, від якого Remark 6.1 явно застерігає, живий у реальному
+> коді:** `NAnnealingModule.orthogonal_expand()` (шлях зростання
+> розмірності) реально викликає `torch.linalg.qr()` під час навчання
+> (через `FractalInit.orthogonal_nullspace()`) — саме той
+> "hardware-incompatible... GPU pipeline stalls... multi-second
+> pauses" сценарій, який Remark 6.1 описує як вирішений через "Static
+> Pre-allocation". Реальний код цього рішення не має.
+>
+> Це не позначає реальний код як хибний — власна математична
+> аргументація докстрінга коректна (безперервна маска дійсно
+> диференційовна там, де дискретний покажчик — ні). Позначає лише, що
+> §6.3's твердження про "the correct production implementation" і
+> пряме посилання на Розділ 9 — застаріле й не відповідає поточному
+> коду.
+
 ## 6.4 Convergence Analysis
 
 **Theorem 6.2:** Under QALF + topological penalty, N_eff converges to N* as:
