@@ -146,15 +146,61 @@ def check_health(host: str) -> bool:
 
 def check_auth(host: str) -> bool:
     section("Authentication")
+    # 2026-08-25: this whole check used to be silently meaningless --
+    # three compounding bugs, found live while investigating why a
+    # genuinely working login/logout reported "token length=0" and a
+    # hollow "Logout: success":
+    #   1. `body.get("access_token")` -- stale since the C2 SECURITY fix
+    #      made JWT tokens httpOnly-cookie-only, never in the response
+    #      body (XSS mitigation; see medicine-portal/lib/services/
+    #      auth-service.ts's AuthResponse comment). Always None.
+    #   2. `_request()` uses a bare urllib call with no cookie jar, so
+    #      even a real Set-Cookie from login was discarded immediately --
+    #      the "session" never actually carried over to the logout call.
+    #   3. api/routes/auth.py::logout() checks `authorization.startswith
+    #      ("Bearer ")`, which the literal string "Bearer None" (from
+    #      f"Bearer {token}" with token=None) satisfies -- so logout
+    #      always "succeeded" by revoking the nonsense token "None",
+    #      never proving a real session was ever established or ended.
+    # Fixed by using a real cookiejar-backed opener for this check only,
+    # so login's Set-Cookie genuinely carries into the logout call --
+    # this now proves an actual authenticated round trip, not a
+    # coincidental 200.
+    import http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+    def _cookie_request(url, method="GET", data=None, csrf_token=None):
+        req_headers = {"Content-Type": "application/json"}
+        if csrf_token:
+            # CSRF protection (docs/ARCHITECTURE.md: Redis-backed, Origin/
+            # Referer + token) rejects state-changing requests without
+            # this header -- confirmed live: omitting it on the POST
+            # logout call below returns a real 403, not a check-script bug.
+            req_headers["X-CSRF-Token"] = csrf_token
+        body_bytes = json.dumps(data).encode() if data else None
+        req = urllib.request.Request(url, data=body_bytes, headers=req_headers, method=method)
+        try:
+            with opener.open(req, timeout=10) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read())
+            except Exception:
+                return e.code, {}
+        except Exception as e:
+            return 0, {"error": str(e)}
+
     # Login
-    status, body, _ = _request(
-        f"{host}/api/v1/auth/login",
-        method="POST",
+    status, body = _cookie_request(
+        f"{host}/api/v1/auth/login", method="POST",
         data={"user_id": "admin", "password": "Admin123!"},
     )
     if status == 200:
-        token = body.get("access_token")
-        ok(f"Login: success (token length={len(token or '')})")
+        csrf_token = body.get("csrf_token")
+        has_session_cookie = any(c.name == "access_token" for c in cj)
+        ok(f"Login: success (csrf_token length={len(csrf_token or '')}, "
+           f"session cookie set={has_session_cookie})")
     elif status == 401:
         warn("Login: 401 — admin user may not exist yet (run setup)")
         return True
@@ -162,14 +208,12 @@ def check_auth(host: str) -> bool:
         fail(f"Login failed: HTTP {status}")
         return False
 
-    # Logout
-    status2, _, _ = _request(
-        f"{host}/api/v1/auth/logout",
-        method="POST",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+    # Logout -- real cookie now genuinely carries over via `opener`;
+    # CSRF token from the login response is required on this
+    # state-changing POST (see _cookie_request's csrf_token param note).
+    status2, _ = _cookie_request(f"{host}/api/v1/auth/logout", method="POST", csrf_token=csrf_token)
     if status2 == 200:
-        ok("Logout: success")
+        ok("Logout: success (real session cookie, not a placeholder token)")
     else:
         warn(f"Logout: HTTP {status2}")
 
@@ -233,9 +277,16 @@ def check_benchmark(host: str) -> bool:
     status2, body2, _ = _request(f"{host}/api/v1/benchmark/quick", timeout=30)
     elapsed = (time.perf_counter() - t0) * 1000
     if status2 == 200:
-        ops = body2.get("ops_per_sec", 0)
+        # 2026-08-25: was `body2.get("ops_per_sec", 0)` -- always the
+        # default 0. The real /benchmark/quick response nests this field
+        # under "rust_native"/"wasm_log_scalar" sub-objects (live-
+        # confirmed: rust_native.ops_per_sec = 651,208,244 for the exact
+        # response this silently reported as "0 ops/sec").
         engine = body2.get("engine", "?")
-        ok(f"Quick benchmark: {ops:,.0f} ops/sec | {engine} | {elapsed:.0f}ms")
+        rust_ops = body2.get("rust_native", {}).get("ops_per_sec", 0)
+        wasm_ops = body2.get("wasm_log_scalar", {}).get("ops_per_sec", 0)
+        ok(f"Quick benchmark: Rust={rust_ops:,.0f} ops/sec | "
+           f"WASM={wasm_ops:,.0f} ops/sec | {engine} | {elapsed:.0f}ms")
     else:
         fail(f"Quick benchmark: HTTP {status2}")
 
