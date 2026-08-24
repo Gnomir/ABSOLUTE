@@ -4501,4 +4501,41 @@ Actions і rewrites, XSS у CSP-nonce та `beforeInteractive`-скриптах,
 
 ---
 
+### K-112 — Python-сторона: `cryptography` CVE закрито; побічна знахідка в `license_server` (не виправлено, поза обсягом) (25.08.2026)
+
+Той самий sweep, тепер на backend. `pip-audit` (192+ пакети venv) —
+знайшов **лише один** реальний CVE: `cryptography 49.0.0` →
+`PYSEC-2026-3552`/`CVE-2026-69247` (Bleichenbacher-подібний оракул у
+`pkcs7_decrypt_der/pem/smime`, вузько специфічний для S/MIME
+`EnvelopedData`). `grep` по всьому `api/`+`core/`+`license_server/`+
+`mcp_server/` підтвердив: **жодного виклику `pkcs7_decrypt_*` в усьому
+проєкті** — реальна експозиція нульова, той самий клас, що K-109's
+sharp-знахідка.
+
+**Виправлено:** `cryptography` 49.0.0 → 50.0.0 у venv.
+`requirements.txt`/`requirements.docker.txt` вже мали відкритий
+діапазон (`>=42.0.0`) — жодної зміни файлу не потрібно, наступна
+Docker-збірка підхопить фікс автоматично.
+
+**Живо перевірено:** повторний прогін підмножини pharma/genomics/
+compliance/synthesis/universal_cascade — **1229/1229**, без регресій.
+`test_lab_agent_byok.py` (реально використовує `cryptography` для
+BYOK-шифрування) — **45/45**.
+
+**Побічна знахідка, НЕ виправлена (свідомо, поза обсягом):** ширший
+прогін (додано `-k "... or auth or license"`) показав 45 провалів у
+`tests/unit/test_license_security.py`/`test_session61_heal_api.py`.
+Розслідувано до кореня — **не пов'язано з cryptography взагалі**:
+`test_license_security.py` імпортує `ChallengeValidationRequest` з
+`license_server.routes.validation`, а такого класу **не існує ніде**
+в `license_server/` — постійна, попередньо наявна помилка імпорту.
+`test_session61_heal_api.py`'s провал зник при ізольованому запуску
+(order-dependent, окрема проблема тестового ізолювання). `license_server/`
+— уже задокументований (аудит 04.08.2026) як сервіс, орфанований від
+живого прод-трафіку, поза межами медичного домену — не чіпав.
+
+Коміт: [ЗАПОВНЮЄТЬСЯ].
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
