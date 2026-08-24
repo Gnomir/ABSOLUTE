@@ -38,6 +38,39 @@ interface ComplianceReport {
   mitigation_measures: string[];
 }
 
+// GET /compliance/article9/gap-analysis/{assessment_id} -- Annex IV (9
+// sections) coverage inventory, built and tested on the backend but never
+// surfaced anywhere in medicine-portal (found auditing api/routes/
+// compliance.py against this page). Distinct from ComplianceReport above
+// (which lists the Article 9 checks the assessment ran) -- this maps those
+// same results onto the actual 9-section structure the regulation's Annex
+// IV technical-documentation requirement uses, section by section.
+interface AnnexIVSection {
+  section: string;
+  title: string;
+  requires: string;
+  status: 'covered' | 'partial' | 'requires_manufacturer_input';
+  evidence: string;
+  gap: string | null;
+}
+
+interface AnnexIVGapAnalysis {
+  system_id: string;
+  domain: string;
+  annexReference: string;
+  sections: AnnexIVSection[];
+  summary: { total: number; covered: number; partial: number; requires_manufacturer_input: number };
+  legalNote: string;
+}
+
+const ANNEX_STATUS_COLOR: Record<string, string> = {
+  covered: 'var(--mint)', partial: 'var(--amber)', requires_manufacturer_input: 'var(--text-dim)',
+};
+
+const ANNEX_STATUS_LABEL: Record<string, string> = {
+  covered: 'ПОКРИТО', partial: 'ЧАСТКОВО', requires_manufacturer_input: 'ПОТРЕБУЄ ВИРОБНИКА',
+};
+
 interface CertifyResult {
   certificate_id: string;
   system_id: string;
@@ -174,6 +207,10 @@ function ComplianceTab() {
   const [reportLoading, setReportLoading] = useState(false);
   const [report, setReport] = useState<ComplianceReport | null>(null);
 
+  const [gapOpen, setGapOpen] = useState(false);
+  const [gapLoading, setGapLoading] = useState(false);
+  const [gapAnalysis, setGapAnalysis] = useState<AnnexIVGapAnalysis | null>(null);
+
   const [certifying, setCertifying] = useState(false);
   const [certifyError, setCertifyError] = useState<string | null>(null);
   const [certificate, setCertificate] = useState<CertifyResult | null>(null);
@@ -185,6 +222,8 @@ function ComplianceTab() {
     setCertificate(null);
     setReport(null);
     setReportOpen(false);
+    setGapAnalysis(null);
+    setGapOpen(false);
     try {
       const r = await apiClient.post('/compliance/article9/assess', {
         system_id: systemId.trim(),
@@ -215,6 +254,22 @@ function ComplianceTab() {
       setReport(null);
     } finally {
       setReportLoading(false);
+    }
+  }
+
+  async function toggleGapAnalysis() {
+    if (!assessment) return;
+    if (gapOpen) { setGapOpen(false); return; }
+    setGapOpen(true);
+    if (gapAnalysis) return;
+    setGapLoading(true);
+    try {
+      const r = await apiClient.get(`/compliance/article9/gap-analysis/${assessment.assessment_id}`);
+      setGapAnalysis(r.data);
+    } catch {
+      setGapAnalysis(null);
+    } finally {
+      setGapLoading(false);
     }
   }
 
@@ -312,6 +367,44 @@ function ComplianceTab() {
                       )}
                     </div>
                   ))}
+                </div>
+              ) : null
+            )}
+
+            <button onClick={toggleGapAnalysis} style={{ marginTop: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.35rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', padding: '0.4rem 0.7rem', cursor: 'pointer' }}>
+              <FileCheck2 size={12} /> ANNEX IV GAP-АНАЛІЗ (9 РОЗДІЛІВ) {gapOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+
+            {gapOpen && (
+              gapLoading ? (
+                <div style={{ padding: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
+                  <Loader2 size={12} /> ЗАВАНТАЖЕННЯ…
+                </div>
+              ) : gapAnalysis ? (
+                <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                    {(['covered', 'partial', 'requires_manufacturer_input'] as const).map(s => (
+                      <span key={s} style={{ color: ANNEX_STATUS_COLOR[s], border: `1px solid ${ANNEX_STATUS_COLOR[s]}`, padding: '0.15rem 0.5rem' }}>
+                        {ANNEX_STATUS_LABEL[s]}: {gapAnalysis.summary[s]}/{gapAnalysis.summary.total}
+                      </span>
+                    ))}
+                  </div>
+                  {gapAnalysis.sections.map(s => (
+                    <div key={s.section} style={{ background: 'var(--bg-void)', border: `1px solid ${s.status === 'covered' ? 'var(--border)' : ANNEX_STATUS_COLOR[s.status]}`, padding: '0.6rem 0.75rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>§{s.section}. {s.title}</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: ANNEX_STATUS_COLOR[s.status], border: `1px solid ${ANNEX_STATUS_COLOR[s.status]}`, padding: '0.1rem 0.4rem' }}>
+                          {ANNEX_STATUS_LABEL[s.status]}
+                        </span>
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginBottom: '0.3rem' }}>{s.requires}</div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)' }}>{s.evidence}</div>
+                      {s.gap && (
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', marginTop: '0.3rem' }}>→ {s.gap}</div>
+                      )}
+                    </div>
+                  ))}
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>{gapAnalysis.legalNote}</div>
                 </div>
               ) : null
             )}
