@@ -41,12 +41,36 @@ Manifold Geometric Optimizer — Hyperbolic Search on the Amplitude Manifold
       λ₁ ≥ (1 - R²) / (4 · κ · log(n))
       This bounds: convergence_rate ≤ exp(-λ₁ · t)
 
+      *** WARNING — LIVE-REFUTED 24.08.2026, NOT JUST UNVERIFIED ***
+      This formula was never derived anywhere in this codebase (the
+      "Cheeger-type" label has no proof attached). Live-tested on 5 real
+      Portfolio/MIS QUBO instances with REAL condition numbers
+      (numpy.linalg.cond) in
+      docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md (Крок 7):
+      predict_optimal_passes() over-predicted the true empirical
+      convergence point by 525-3650% (real convergence always took
+      exactly 8 passes; formula predicted 50-300), and certify()'s
+      convergence_guaranteed was False for 5/5 instances -- including
+      one with 87641% real improvement and independently-confirmed
+      convergence at pass 8. Root cause: this formula models
+      convergence as continuous exponential decay at rate λ₁
+      (appropriate for gradient flows / Markov mixing time), but
+      solve() actually runs discrete greedy 1-opt/2-opt local search,
+      which converges by reaching a local optimum directly -- a
+      fundamentally different mechanism. No corrected formula has been
+      derived (deliberately -- avoiding replacing one unverified claim
+      with another). Treat predict_optimal_passes() and
+      convergence_guaranteed as NOT reliable for real decisions until
+      this is properly re-derived for discrete local search.
+
    3. Curvature-adaptive threshold:
       τ(K) = base_threshold · (1 + |K| · R²)
       Higher curvature → tighter acceptance threshold
 
    4. Geometric convergence certificate:
       cert = (amplitude, spectral_gap, curvature, predicted_passes)
+      -- see WARNING above: convergence_guaranteed is not currently
+      trustworthy.
 
  Author: ORACLE — Manifold Geometric Optimization
 ═══════════════════════════════════════════════════════════════════════════════
@@ -76,7 +100,9 @@ class ManifoldEmbedding:
     - N_eff: effective dimensionality (accounts for sparsity and condition)
     - R: Poincaré radius of the embedded problem
     - K: Gaussian curvature at the embedding point
-    - λ₁: spectral gap of the manifold Laplacian
+    - λ₁: spectral gap estimate -- NOT reliable, see the module docstring's
+      WARNING (live-refuted 24.08.2026, docs/reports/
+      THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md Крок 7)
     - difficulty: overall geometric difficulty index κ = |K| · R²
     """
     n: int                        # Raw dimensionality
@@ -98,10 +124,13 @@ class GeometricCertificate:
 
     Combines amplitude certification with manifold geometry:
     - amplitude: P = cos²(2εθ) — quantum oracle confidence
-    - spectral_gap: λ₁ — convergence rate bound
+    - spectral_gap: λ₁ estimate -- NOT reliable, see module docstring WARNING
     - curvature: K — landscape difficulty
     - hyperbolic_length: geodesic distance from initial to final state
-    - convergence_guaranteed: λ₁ · passes > log(1/tolerance)
+    - convergence_guaranteed: λ₁ · passes > log(1/tolerance) -- live-tested
+      False for 5/5 real instances, including cases with verified real
+      convergence (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md
+      Крок 7). Do NOT treat this boolean as a real guarantee.
     """
     energy: float                 # Final energy x^T Q x
     amplitude: float              # AQOE amplitude P ∈ [0, 1]
@@ -196,6 +225,7 @@ class ManifoldGeometricOptimizer:
 
         # Spectral gap estimate (Cheeger-type on Poincaré disk)
         # λ₁ ≥ (1 - R²) / (4 · κ · log₂(n+1))
+        # WARNING: live-refuted, not just unverified -- see module docstring.
         R = point.poincare_radius
         log_n = max(math.log2(n + 1), 1.0)
         spectral_gap = (1.0 - R * R) / (4.0 * kappa * log_n)
@@ -291,13 +321,23 @@ class ManifoldGeometricOptimizer:
 
         This gives the MINIMUM passes needed for convergence.
 
+        *** WARNING — NOT RELIABLE, live-refuted 24.08.2026 ***
+        Tested against real convergence on 5 real QUBO instances
+        (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md, Крок 7):
+        this over-predicted the true empirical convergence point by
+        525-3650% (always ~8 real passes; this returned 50-300). The
+        underlying exponential-decay model doesn't match how solve()'s
+        discrete 1-opt/2-opt local search actually converges. Treat the
+        returned value as an unreliable upper-bound-style guess, not a
+        derived prediction.
+
         Args:
             embedding: Manifold embedding
             max_passes: Upper bound on passes
             tolerance: Desired convergence tolerance
 
         Returns:
-            Predicted optimal passes ∈ [1, max_passes]
+            Predicted optimal passes ∈ [1, max_passes] -- see WARNING above
         """
         lambda_1 = max(embedding.spectral_gap, 1e-15)
 
@@ -433,8 +473,16 @@ class ManifoldGeometricOptimizer:
         - Curvature analysis (landscape difficulty)
         - Pass efficiency (predicted vs actual)
 
-        The certificate PROVES convergence when:
+        The certificate claims to PROVE convergence when:
             λ₁ · passes_used > log(1/tolerance)
+
+        *** WARNING — convergence_guaranteed is NOT reliable, live-refuted
+        24.08.2026 (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md,
+        Крок 7). Tested False for 5/5 real QUBO instances, including one
+        with 87641% real improvement and independently-confirmed real
+        convergence -- i.e. it is currently a near-constant False that
+        carries no information about whether the solution actually
+        converged. Do not use it as a real convergence proof. ***
 
         Args:
             solve_result: Output from solve()
@@ -443,7 +491,8 @@ class ManifoldGeometricOptimizer:
             elapsed_ms: Wall-clock time
 
         Returns:
-            GeometricCertificate with full convergence analysis
+            GeometricCertificate with full convergence analysis -- see
+            WARNING above regarding convergence_guaranteed
         """
         energy = solve_result["energy"]
         passes_used = solve_result["passes_used"]
