@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Activity, Atom, Beaker, CheckCircle2, Dna, Flame, GitCompareArrows, Layers, Loader2,
+  Activity, Atom, Beaker, CheckCircle2, Dna, Flame, FlaskConical, GitCompareArrows, Layers, Loader2,
   Magnet, Thermometer, Waves, X, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
@@ -46,6 +46,50 @@ interface ChemistryResult {
   operation: string;
   result: Record<string, number | string | boolean>;
   quantum_engine: string | null;
+}
+
+// ─── Universal VQE types (matching api/routes/pharma_vqe_universal.py +
+// engines/universal_vqe_engine.py::VQEResult -- a DIFFERENT, real ab-initio
+// pipeline from the heuristic VQEResult above; see UniversalVqeTab) ─────────
+
+interface UniversalVQEEngineResult {
+  smiles: string;
+  basis_set: string;
+  n_atoms: number;
+  n_electrons: number;
+  n_orbitals: number;
+  n_qubits_used: number;
+  active_space_applied: boolean;
+  charge: number;
+  multiplicity: number;
+  hartree_fock_energy_hartree: number;
+  ground_state_energy_hartree: number;
+  ground_state_energy_ev: number;
+  exact_ground_state_energy_hartree: number;
+  exact_ground_state_energy_ev: number;
+  vqe_error_hartree: number;
+  converged: boolean;
+  iterations: number;
+  n_ansatz_parameters: number;
+  ansatz: string;
+  computation_time_ms: number;
+  methodology_notes: string[];
+  reproducibility_receipt: { receipt_hash: string; code_version: string } | null;
+}
+
+interface UniversalVQEJob {
+  job_id: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  smiles: string;
+  basis_set: string;
+  n_qubits_used: number | null;
+  ground_state_energy_hartree: number | null;
+  vqe_error_hartree: number | null;
+  created_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  error: string | null;
+  result?: UniversalVQEEngineResult | null;
 }
 
 const panelStyle: React.CSSProperties = {
@@ -292,6 +336,234 @@ function VqeTab() {
           <Field label="ПОХИБКА ЕНЕРГІЇ" value={result.energy_error_hartree.toExponential(2)} />
           <Field label="ЗБІЖНІСТЬ" value={result.converged ? <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--mint)' }}><CheckCircle2 size={13} /> Так</span> : 'Ні'} />
           <Field label="КУБІТІВ" value={result.qubits_used} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Universal VQE tab ──────────────────────────────────────────────────────
+// POST /pharma/vqe/universal/jobs -- a real ab-initio pipeline (SMILES ->
+// RDKit 3D -> PySCF Hartree-Fock -> OpenFermion Jordan-Wigner -> UCCSD-VQE
+// + exact diagonalization ground truth), fully built and tested but with
+// zero UI anywhere in medicine-portal until now (found auditing this
+// route against the frontend). Distinct from the "VQE" tab above, which
+// calls the older, honestly-heuristic POST /pharma/vqe (8-molecule
+// tabulated lookup, no electronic integrals). Async job pattern requires
+// active client-side polling, unlike the existing "load a finished job by
+// ID from history" hooks elsewhere in this portal.
+
+const BASIS_SETS = ['sto-3g', '6-31g', 'cc-pvdz'] as const;
+const POLL_INTERVAL_MS = 2500;
+
+function UniversalVqeResultCard({ job }: { job: UniversalVQEJob }) {
+  const r = job.result;
+  if (!r) return null;
+  const errorPct = r.exact_ground_state_energy_hartree !== 0
+    ? Math.abs(r.vqe_error_hartree / r.exact_ground_state_energy_hartree) * 100
+    : 0;
+  return (
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem' }}>
+        <Field label="HARTREE-FOCK" value={`${r.hartree_fock_energy_hartree.toFixed(6)} Ha`} />
+        <Field label="VQE ОСНОВНИЙ СТАН" value={`${r.ground_state_energy_hartree.toFixed(6)} Ha`} />
+        <Field label="ТОЧНА ДІАГОНАЛІЗАЦІЯ" value={`${r.exact_ground_state_energy_hartree.toFixed(6)} Ha`} />
+        <Field
+          label="ПОХИБКА VQE"
+          value={<span style={{ color: r.converged ? 'var(--mint)' : 'var(--amber)' }}>{r.vqe_error_hartree.toExponential(3)} Ha ({errorPct.toFixed(2)}%)</span>}
+        />
+        <Field label="ЗБІЖНІСТЬ" value={r.converged ? <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--mint)' }}><CheckCircle2 size={13} /> Так</span> : 'Ні'} />
+        <Field label="АНСАЦ" value={r.ansatz} />
+        <Field label="КУБІТІВ" value={r.n_qubits_used} />
+        <Field label="ПАРАМЕТРІВ АНСАЦУ" value={r.n_ansatz_parameters} />
+        <Field label="ІТЕРАЦІЙ" value={r.iterations} />
+        <Field label="АТОМІВ / ЕЛЕКТРОНІВ / ОРБІТАЛЕЙ" value={`${r.n_atoms} / ${r.n_electrons} / ${r.n_orbitals}`} />
+        <Field label="ЗАРЯД / МУЛЬТИПЛЕТНІСТЬ" value={`${r.charge} / ${r.multiplicity}`} />
+        <Field label="ЧАС ОБЧИСЛЕННЯ" value={`${r.computation_time_ms.toFixed(0)} мс`} />
+      </div>
+      {r.active_space_applied && (
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)', border: '1px solid var(--amber)', padding: '0.5rem 0.7rem' }}>
+          ⚠ ЗАСТОСОВАНО АКТИВНИЙ ПРОСТІР (не повна молекула)
+        </div>
+      )}
+      {r.methodology_notes?.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          {r.methodology_notes.map((note, i) => (
+            <div key={i} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
+              ℹ {note}
+            </div>
+          ))}
+        </div>
+      )}
+      {r.reproducibility_receipt && (
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+          SHA-256: {r.reproducibility_receipt.receipt_hash.slice(0, 24)}…
+        </div>
+      )}
+    </>
+  );
+}
+
+function UniversalVqeTab() {
+  const [smiles, setSmiles] = useState('O');
+  const [basisSet, setBasisSet] = useState<typeof BASIS_SETS[number]>('sto-3g');
+  const [qubitCeiling, setQubitCeiling] = useState(10);
+  const [maxIterations, setMaxIterations] = useState(300);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [job, setJob] = useState<UniversalVQEJob | null>(null);
+
+  const [history, setHistory] = useState<UniversalVQEJob[]>([]);
+  const [differsFrom, setDiffersFrom] = useState<string | null>(null);
+
+  // Live disclosure text from the endpoint itself, not hardcoded --
+  // /capabilities is the source of truth for "how this differs from /pharma/vqe".
+  useEffect(() => {
+    apiClient.get('/pharma/vqe/universal/capabilities')
+      .then(r => setDiffersFrom(r.data?.differs_from?.how ?? null))
+      .catch(() => { /* disclaimer is best-effort -- form still works without it */ });
+    refreshHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Active polling until the job leaves queued/running -- GET /jobs/{id}
+  // is the only way to observe progress (no server push / SSE on this route).
+  useEffect(() => {
+    if (!job || job.status === 'completed' || job.status === 'failed') return;
+    const id = setInterval(async () => {
+      try {
+        const r = await apiClient.get(`/pharma/vqe/universal/jobs/${job.job_id}`);
+        setJob(r.data);
+        if (r.data.status === 'completed' || r.data.status === 'failed') {
+          refreshHistory();
+        }
+      } catch (err: unknown) {
+        setSubmitError(extractApiError(err, 'Втрачено з\'єднання під час очікування завдання'));
+      }
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [job?.job_id, job?.status]);
+
+  async function refreshHistory() {
+    try {
+      const r = await apiClient.get('/pharma/vqe/universal/jobs', { params: { limit: 10 } });
+      setHistory(r.data?.jobs ?? []);
+    } catch {
+      /* history panel is supplementary -- form still works without it */
+    }
+  }
+
+  async function submit() {
+    const s = smiles.trim();
+    if (!s) { setSubmitError('Введіть SMILES-рядок молекули'); return; }
+    setSubmitting(true); setSubmitError(null); setJob(null);
+    try {
+      const r = await apiClient.post('/pharma/vqe/universal/jobs', {
+        smiles: s, basis_set: basisSet, qubit_ceiling: qubitCeiling, max_iterations: maxIterations,
+      });
+      setJob({
+        job_id: r.data.job_id, status: 'queued', smiles: s, basis_set: basisSet,
+        n_qubits_used: null, ground_state_energy_hartree: null, vqe_error_hartree: null,
+        created_at: null, started_at: null, completed_at: null, error: null,
+      });
+    } catch (err: unknown) {
+      setSubmitError(extractApiError(err, 'Не вдалося запустити VQE-завдання'));
+    } finally { setSubmitting(false); }
+  }
+
+  async function loadJob(jobId: string) {
+    try {
+      const r = await apiClient.get(`/pharma/vqe/universal/jobs/${jobId}`);
+      setJob(r.data);
+    } catch (err: unknown) {
+      setSubmitError(extractApiError(err, 'Не вдалося завантажити завдання'));
+    }
+  }
+
+  const isPending = job && (job.status === 'queued' || job.status === 'running');
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div style={{ ...panelStyle, borderLeft: '3px solid var(--cyan)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
+          <FlaskConical size={14} style={{ color: 'var(--cyan)' }} />
+          <span className="section-label">РЕАЛЬНИЙ AB-INITIO РОЗРАХУНОК, НЕ ЕВРИСТИКА</span>
+        </div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+          SMILES → RDKit 3D-геометрія → PySCF Hartree-Fock → OpenFermion (Jordan-Wigner) → UCCSD-VQE (класична симуляція, без квантового заліза) + точна діагоналізація як незалежний еталон.
+          {differsFrom && <> {differsFrom}</>}
+          {' '}Розрахунок триває від секунд до кількох хвилин — не сплутуйте зі швидкою вкладкою «VQE» вище (табличний пошук лише для 8 молекул).
+        </p>
+      </div>
+
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.4rem' }}>SMILES МОЛЕКУЛИ</div>
+        <input value={smiles} onChange={e => setSmiles(e.target.value)} placeholder="напр. O (вода), CCO (етанол), c1ccccc1 (бензол)" style={inputStyle} disabled={!!isPending} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.3rem' }}>БАЗИСНИЙ НАБІР</div>
+            <select value={basisSet} onChange={e => setBasisSet(e.target.value as typeof BASIS_SETS[number])} style={inputStyle} disabled={!!isPending}>
+              {BASIS_SETS.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.3rem' }}>МЕЖА КУБІТІВ (2–12)</div>
+            <input type="number" min={2} max={12} value={qubitCeiling} onChange={e => setQubitCeiling(Number(e.target.value))} style={inputStyle} disabled={!!isPending} />
+          </div>
+          <div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.3rem' }}>МАКС. ІТЕРАЦІЙ</div>
+            <input type="number" min={1} max={5000} value={maxIterations} onChange={e => setMaxIterations(Number(e.target.value))} style={inputStyle} disabled={!!isPending} />
+          </div>
+        </div>
+        <button onClick={submit} disabled={submitting || !!isPending} style={{ marginTop: '0.9rem', padding: '0.6rem 1.4rem', background: 'var(--mint)', border: '1px solid var(--mint)', color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: (submitting || isPending) ? 'not-allowed' : 'pointer', opacity: (submitting || isPending) ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          {submitting || isPending ? <Loader2 size={13} /> : <FlaskConical size={13} />} РОЗРАХУВАТИ
+        </button>
+      </div>
+
+      {submitError && <ErrBox msg={submitError} />}
+
+      {job && (
+        <div style={panelStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <span className="section-label">ЗАВДАННЯ {job.job_id.slice(0, 8)}…</span>
+            {isPending && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--amber)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700 }}>
+                <Loader2 size={12} /> {job.status === 'queued' ? 'У ЧЕРЗІ' : 'ОБЧИСЛЮЄТЬСЯ'}
+              </span>
+            )}
+            {job.status === 'completed' && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700 }}>
+                <CheckCircle2 size={12} /> ЗАВЕРШЕНО
+              </span>
+            )}
+            {job.status === 'failed' && (
+              <span style={{ color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700 }}>ПОМИЛКА</span>
+            )}
+          </div>
+          {job.status === 'failed' && job.error && <ErrBox msg={job.error} />}
+          {job.status === 'completed' && job.result && <UniversalVqeResultCard job={job} />}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div style={panelStyle}>
+          <div className="section-label" style={{ marginBottom: '0.6rem' }}>ІСТОРІЯ ЗАПУСКІВ</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            {history.map(h => (
+              <button key={h.job_id} onClick={() => loadJob(h.job_id)} style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
+                padding: '0.4rem 0.7rem', background: 'var(--bg-void)', border: '1px solid var(--border)',
+                color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', cursor: 'pointer', textAlign: 'left',
+              }}>
+                <span>{h.smiles} · {h.basis_set}</span>
+                <span style={{
+                  color: h.status === 'completed' ? 'var(--mint)' : h.status === 'failed' ? 'var(--red)' : 'var(--amber)',
+                  fontWeight: 700,
+                }}>{h.status.toUpperCase()}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -866,7 +1138,7 @@ function AdvancedChemTab() {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ChemPage() {
-  const [tab, setTab] = useState<'fold' | 'vqe' | 'bonds' | 'advanced'>('fold');
+  const [tab, setTab] = useState<'fold' | 'vqe' | 'universal_vqe' | 'bonds' | 'advanced'>('fold');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -884,6 +1156,7 @@ export default function ChemPage() {
         {[
           { id: 'fold' as const, label: 'ЗГОРТАННЯ БІЛКА', icon: Dna },
           { id: 'vqe' as const, label: 'VQE', icon: Atom },
+          { id: 'universal_vqe' as const, label: 'UNIVERSAL VQE (AB-INITIO)', icon: FlaskConical },
           { id: 'bonds' as const, label: "ЗВ'ЯЗКИ ТА КІНЕТИКА", icon: Zap },
           { id: 'advanced' as const, label: 'РОЗШИРЕНА ХІМІЯ', icon: GitCompareArrows },
         ].map(({ id, label, icon: Icon }) => (
@@ -901,6 +1174,7 @@ export default function ChemPage() {
 
       {tab === 'fold' && <FoldTab />}
       {tab === 'vqe' && <VqeTab />}
+      {tab === 'universal_vqe' && <UniversalVqeTab />}
       {tab === 'bonds' && <BondsKineticsTab />}
       {tab === 'advanced' && <AdvancedChemTab />}
     </div>
