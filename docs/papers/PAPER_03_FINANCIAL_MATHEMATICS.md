@@ -9,6 +9,30 @@
 **Target Journals:** Quantitative Finance (Taylor & Francis) · Journal of Financial Economics · Applied Mathematical Finance · The Journal of Portfolio Management · Risk Magazine · arXiv:q-fin  
 **Keywords:** portfolio optimisation · fraud detection · quantum-inspired computation · O(1) complexity · risk quantisation · Monte Carlo acceleration · mean-variance optimisation
 
+> **КОРЕКЦІЯ (24.08.2026,
+> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`): три
+> окремі твердження абстракту не відповідають живому коду.** Живо
+> перепідтверджено (`api/routes/finance.py`, той самий стан, що й в
+> оригінальному аудиті 25.07.2026):
+> 1. **VaR — перевернуте твердження.** Абстракт заявляє усунення
+>    накладних витрат Монте-Карло через амплітудну інверсію. Живий
+>    ендпоінт `POST /finance/var` явно реалізований і задокументований
+>    саме як **Monte Carlo VaR** — симуляція з розкладом Холецького,
+>    антитетичними варіатами й корекцією Корніша-Фішера
+>    (`_monte_carlo_var()`, рядки 1101+) — точнісінько та техніка, яку
+>    абстракт заявляє замінено.
+> 2. **`detection_accuracy_pct` (шахрайство) — не виміряна величина.**
+>    Обчислюється як змішана константна формула
+>    (`BASE_ACCURACY_AMP × amp + 0.5×(1−amp)×BASE_ACCURACY_RANDOM`),
+>    не звірена проти жодного розміченого датасету.
+> 3. **"253× прискорення проти scipy QP" — немає порівняльного коду.**
+>    Пошук на `253` в `finance.py` — нуль влучень; число не походить з
+>    жодного реального бенчмарку в цьому файлі.
+> 4. Окремо: "оптимізація" портфеля — евристика сортування за
+>    risk_tolerance, де амплітуда лише збурює ваги на `±30%`
+>    (`q_weight = base_weight × (1.0 + amp × 0.3)`, рядок 292), не
+>    заявлений амплітуда-максимізуючий пошук.
+
 ---
 
 ## Abstract
