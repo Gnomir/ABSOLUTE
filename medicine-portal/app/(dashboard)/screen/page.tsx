@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
   Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Gauge, Layers, Loader2, Search, Shield, ShieldCheck, Sparkles, Target, Upload, X,
@@ -350,11 +350,32 @@ const UCF_TEMPLATES: Array<{ id: string; name: string; description: string }> = 
   { id: 'genomics', name: 'Геноміка', description: 'Нуклеозидні/нуклеотидні аналоги' },
 ];
 
+// 2026-08-24: was missing VALIDATE entirely (real backend mode, needs no
+// extra request fields -- CALIBRATE + consistency_score/pipeline_verdict
+// in the response) -- users had no way to select it through this UI.
+// CUSTOM deliberately excluded: it requires a caller-supplied
+// custom_stages list (api/routes/universal_cascade.py line ~304) that
+// this form has no editor for -- selecting it here would just 400.
 const UCF_MODES: Array<{ id: string; label: string }> = [
   { id: 'STANDARD', label: 'STANDARD' },
   { id: 'ITERATIVE', label: 'ITERATIVE (3 раунди)' },
   { id: 'CALIBRATE', label: 'CALIBRATE' },
+  { id: 'VALIDATE', label: 'VALIDATE (+ verdict)' },
 ];
+
+// GET /universal-cascade/templates -- live source of truth for which
+// templates/modes actually exist server-side. UCF_TEMPLATES/UCF_MODES
+// above carry the Ukrainian labels (kept, since the API only returns
+// English name/description) but were never cross-checked against the
+// live endpoint -- found auditing this page (0 calls to /templates
+// anywhere in the file). Any template/mode the backend adds later that
+// isn't in the static Ukrainian list still appears (English label,
+// better than invisible).
+interface LiveTemplatesResponse {
+  total: number;
+  templates: Record<string, { name: string; description: string; n_stages: number; target_hit_pct: number }>;
+  modes: string[];
+}
 
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
@@ -1429,6 +1450,25 @@ function CascadeTab() {
 function UniversalCascadeTab() {
   const [template, setTemplate] = useState('pharma');
   const [mode, setMode] = useState('STANDARD');
+  const [templates, setTemplates] = useState(UCF_TEMPLATES);
+  const [modes, setModes] = useState(UCF_MODES);
+
+  useEffect(() => {
+    apiClient.get<LiveTemplatesResponse>('/universal-cascade/templates').then(r => {
+      const known = new Set(UCF_TEMPLATES.map(t => t.id));
+      const extra = Object.entries(r.data.templates)
+        .filter(([id]) => !known.has(id))
+        .map(([id, t]) => ({ id, name: t.name, description: t.description }));
+      if (extra.length > 0) setTemplates([...UCF_TEMPLATES, ...extra]);
+
+      const knownModes = new Set(UCF_MODES.map(m => m.id));
+      const extraModes = r.data.modes
+        .filter(id => id !== 'CUSTOM' && !knownModes.has(id))
+        .map(id => ({ id, label: id }));
+      if (extraModes.length > 0) setModes([...UCF_MODES, ...extraModes]);
+    }).catch(() => { /* static fallback lists still work without this */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [target, setTarget] = useState('');
   const [nCompounds, setNCompounds] = useState('10000');
   const [topKFinal, setTopKFinal] = useState('20');
@@ -1516,7 +1556,7 @@ function UniversalCascadeTab() {
 
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>ШАБЛОН ДОМЕНУ</div>
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-          {UCF_TEMPLATES.map(t => (
+          {templates.map(t => (
             <button
               key={t.id}
               onClick={() => setTemplate(t.id)}
@@ -1536,7 +1576,7 @@ function UniversalCascadeTab() {
 
         <div className="section-label" style={{ marginBottom: '0.4rem' }}>РЕЖИМ</div>
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
-          {UCF_MODES.map(m => (
+          {modes.map(m => (
             <button
               key={m.id}
               onClick={() => setMode(m.id)}
