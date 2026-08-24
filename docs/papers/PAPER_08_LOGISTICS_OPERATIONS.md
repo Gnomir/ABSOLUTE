@@ -9,6 +9,27 @@
 **Target Journals:** European Journal of Operational Research (EJOR) · Transportation Research Part B · Computers & Operations Research · Operations Research · Transportation Science  
 **Keywords:** vehicle routing problem · supply chain · quantum-inspired optimisation · amplitude amplification · NP-hard · real-time logistics · humanitarian logistics · last-mile delivery
 
+> **КОРЕКЦІЯ (24.08.2026,
+> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`):
+> заявлений алгоритм не відповідає реальному коду.** Живо
+> перепідтверджено (`api/routes/logistics.py`, той самий стан, що й в
+> оригінальному аудиті 25.07.2026): вибір маршруту НЕ керується
+> амплітудою — це реалізовано й задокументовано у власному коді як
+> "Amplitude-Coherent Morton Z-Order Pipeline" — Morton Z-order
+> просторово-заповнююча крива (Golden Ratio межі) визначає весь
+> маршрут; єдине використання амплітуди — "Phase 5 O(1): amplitude
+> modulates `route_quality_score`" — косметичне поле в результаті, що
+> ніколи не впливає на сам вибір маршруту. Заявлений "3-phase
+> pipeline: O(1) amplitude scan → O(√N) verification → certified
+> solution" і "EU AI Act Art. 9 certified routing decisions" — нуль
+> влучень на `holomisha`/`precision_proof`/`certif`/блокчейн-виклик
+> будь-де у файлі; ці етапи не існують. Solomon-бенчмарк таблиця §4.1
+> не має відповідної фікстури в репозиторії. **Реальний алгоритм —
+> Morton Z-order маршрутизація — самостійна, реально працююча O(n log
+> n) техніка** (не помилка чи заглушка), просто не та, що заявлена в
+> цьому абстракті; коректний опис жив би в новому папері про Morton-
+> маршрутизацію, а не як "амплітудна" техніка тут.
+
 ---
 
 ## Abstract
