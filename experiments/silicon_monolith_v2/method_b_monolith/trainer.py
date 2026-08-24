@@ -6,6 +6,20 @@ CORRECTED Implementation with:
 2. Q-ADAM Optimizer (HYBRID: preserves Adam's second moment)
 3. Entropy Cooling (cosine annealing with warm restarts)
 4. Topological Pruning (CORRECTED: 64.0 normalization)
+5. Output scale (alpha) + bias (2026-08-24, docs/reports/
+   THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md Крок 13/14): the real,
+   previously-unrun comparison (reports/comparison_results.json) showed
+   this trainer catastrophically failing (accuracy 1.0 -> 0.0156, loss
+   0.000169 -> 66.73) versus Method A. Root cause: binary weights are
+   always exactly +/-1 (np.sign(), never small-magnitude like Method
+   A's Xavier init) and the forward pass had NO bias/scale term at all
+   -- none of fixes 1-4 above (all about HOW to train) address WHAT the
+   model can represent. Real BNN literature (XNOR-Net et al.) always
+   pairs a binary weight layer with a learned per-layer scale factor;
+   added here as alpha (Xavier-scaled init) + bias (zero init), trained
+   by plain SGD alongside the existing Q-ADAM step for the binary
+   weights -- fixes 1-4 are otherwise UNCHANGED, isolating the effect
+   of this one addition.
 
 This is a NEW experimental method - isolated from production system.
 """
@@ -263,12 +277,22 @@ class SiliconMonolithTrainer:
             self.learning_rate, self.topological_lambda)
         self.cooling = EntropyCooling(self.epochs, warm_restarts=True)
 
+        # Output scale + bias (2026-08-24 fix, see module docstring) --
+        # Xavier-like init for alpha (1/sqrt(dim), matching Method A's own
+        # Xavier weight scale) so the binary layer's raw +/-1 dot product
+        # starts on a comparable output scale to Method A, not an arbitrary
+        # one; bias starts at 0 like Method A's.
+        self.alpha = 1.0 / np.sqrt(self.dimension)
+        self.bias = 0.0
+
         # Metrics tracking
         self.loss_history = []
         self.accuracy_history = []
         self.entropy_history = []
         self.symmetry_history = []
         self.gradient_norms = []
+        self.alpha_history = []
+        self.bias_history = []
         self.epoch = 0
 
     def compute_grover_regulator(self, loss: float) -> float:
@@ -303,8 +327,12 @@ class SiliconMonolithTrainer:
         """
         # Forward pass with binary weights
         self.shadow_weights.crystallize()
-        predictions = np.dot(
+        raw_output = np.dot(
             X_batch, self.shadow_weights.binary.astype(np.float32))
+        # 2026-08-24 fix: scale + bias on the binary layer's output (see
+        # module docstring) -- was `predictions = raw_output` with no
+        # scale/bias at all.
+        predictions = self.alpha * raw_output + self.bias
 
         # Compute loss
         loss = np.mean((predictions - y_batch) ** 2)
@@ -315,12 +343,21 @@ class SiliconMonolithTrainer:
         # Compute gradients (with Straight-Through Estimator)
         batch_size = X_batch.shape[0]
         error = predictions - y_batch
-        gradients = np.dot(X_batch.T, error) / batch_size
+        # Chain rule through alpha: d(loss)/d(binary) = alpha * d(loss)/d(raw_output)
+        gradients = self.alpha * np.dot(X_batch.T, error) / batch_size
 
         # Gradient clipping
         grad_norm = np.linalg.norm(gradients)
         if grad_norm > 5.0:
             gradients = gradients * (5.0 / grad_norm)
+
+        # Plain SGD update for alpha/bias (fixes 1-4 -- Q-ADAM, cooling,
+        # topology penalty, L2 reg -- are unchanged and still apply only
+        # to the binary weights themselves, isolating this addition's effect)
+        grad_alpha = float(np.mean(error * raw_output))
+        grad_bias = float(np.mean(error))
+        self.alpha -= self.learning_rate * grad_alpha
+        self.bias -= self.learning_rate * grad_bias
 
         # Get Grover regulator
         p_regulator = self.compute_grover_regulator(loss)
@@ -347,6 +384,8 @@ class SiliconMonolithTrainer:
             TopologicalPenalty.combined_penalty(symmetry_mask, 0.5)
         self.symmetry_history.append(symmetry_ratio)
         self.gradient_norms.append(grad_norm)
+        self.alpha_history.append(self.alpha)
+        self.bias_history.append(self.bias)
 
         # Advance cooling schedule
         self.cooling.step()
@@ -359,6 +398,8 @@ class SiliconMonolithTrainer:
             'entropy': float(self.cooling.get_epsilon()),
             'symmetry_ratio': float(symmetry_ratio),
             'p_regulator': float(p_regulator),
+            'alpha': float(self.alpha),
+            'bias': float(self.bias),
             'epoch': self.epoch
         }
 
@@ -407,4 +448,6 @@ class SiliconMonolithTrainer:
             'entropy_history': self.entropy_history,
             'symmetry_history': self.symmetry_history,
             'gradient_norms': self.gradient_norms,
+            'alpha_history': self.alpha_history,
+            'bias_history': self.bias_history,
         }
