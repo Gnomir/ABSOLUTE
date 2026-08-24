@@ -288,12 +288,25 @@ class TestScreenEndpointV3:
         assert resp.json()["reference_compound_name"] == "Remdesivir"
 
     def test_no_reference_comparison_without_ref(self, client):
+        # 2026-08-25: was `assert "reference_comparison" not in hits[0]` --
+        # stale since K-58 (2026-08-22) made ScreenHit a typed Pydantic
+        # response_model. hit_entry itself still only sets the key
+        # conditionally (api/routes/pharma.py's virtual_screening(), ~line
+        # 1122), but FastAPI's response_model validation coerces every
+        # hit dict into a ScreenHit instance at the HTTP boundary, and a
+        # declared Optional[...] = None field always serializes as
+        # `null` in JSON -- it can never be genuinely absent from a typed
+        # model's output. This is the correct, intentional contract for a
+        # project shipping 30+ typed-language SDKs (a stable schema beats
+        # a variably-shaped one for static deserialization) -- matches the
+        # sibling test right below, which already asserts `is None`, not
+        # absence, for the equivalent top-level field.
         body = _screen_body(n=3, threshold=-5.0)
         resp = client.post("/api/v1/pharma/screen", json=body)
         assert resp.status_code == 200
         hits = resp.json()["hits"]
         if hits:
-            assert "reference_comparison" not in hits[0]
+            assert hits[0]["reference_comparison"] is None
 
     def test_reference_compound_name_none_without_ref(self, client):
         body = _screen_body(n=3, threshold=-5.0)

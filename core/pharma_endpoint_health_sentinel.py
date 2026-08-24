@@ -267,11 +267,18 @@ def _build_probes(client) -> List[Callable[[], EndpointProbeResult]]:
             lambda r: f"n_screened={r.json().get('n_screened')}")
 
     def p_cascade_screen():
+        # 2026-08-25: was `== 3` -- stale since session 243 (19.08.2026)
+        # added a real "sector_prune" pre-filter stage as Stage 0 ahead of
+        # the original lipinski/admet/vqe three (api/routes/pharma_cascade.py
+        # _DEFAULT_STAGES, now 4 entries). The probe was never updated when
+        # that stage shipped, so it has been silently, incorrectly failing
+        # every run since -- confirmed live: the endpoint genuinely returns
+        # 4 stage_results today, not a regression.
         return _probe(
             "cascade_screen", "POST", "/api/v1/pharma/cascade-screen",
             lambda: client.post("/api/v1/pharma/cascade-screen", json={
                 "n_compounds": 1000, "qubits": 100, "target": "sentinel-health-check"}),
-            lambda r: len(r.json().get("stage_results", [])) == 3
+            lambda r: len(r.json().get("stage_results", [])) == 4
                       and r.json().get("data_source") == "synthetic_demonstration",
             lambda r: f"n_stages={len(r.json().get('stage_results', []))}")
 
