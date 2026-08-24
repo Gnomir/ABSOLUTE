@@ -188,6 +188,7 @@ export default function IntegrationsPage() {
                     <button
                       onClick={() => copyCmd(item.id, item.install_cmd)}
                       title="Скопіювати"
+                      aria-label={copiedId === item.id ? 'Скопійовано' : `Скопіювати команду встановлення для ${item.name}`}
                       style={{ background: 'transparent', border: 'none', color: copiedId === item.id ? 'var(--mint)' : 'var(--text-dim)', cursor: 'pointer', flexShrink: 0 }}
                     >
                       {copiedId === item.id ? <Check size={12} /> : <Copy size={12} />}
