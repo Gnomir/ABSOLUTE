@@ -66,7 +66,7 @@ A.B.S.O.L.U.T.E. O(1) → holomisha O(√N) → EU AI Act Cert
 
 ## ПОТОЧНИЙ СТАН ПРОЄКТУ
 
-**Останнє оновлення:** 19 серпня 2026 (сесія 243)
+**Останнє оновлення:** 24 серпня 2026 (сесія 244)
 **Активні фази:** Фаза 3/4 (Q2 2026) — EU AI Act Certified Pipeline + Open AQOE Developer Platform (Phase B ✅ завершено / Phase C активна)
 **Test count:** **7132 unit passed** + **50 aqua-longcontext passed** + **65 genomics-pipeline passed** + **55 universal-cascade passed** + **198 aqinn passed** + **41 drone-profile passed** + **5 flash-safety passed** + **60 mission-builder passed** + **42 aqoe-marketplace passed** + **61 marketplace-quality passed** + **52 pharma-cascade passed** + **48 pharma-chem-validate passed** + **47 aqoe-certified passed** + **35 stripe-connect passed** + **814 web-platform passed** + **27 aqoe-sdk passed** + **84 aqoe-cli passed** + **34 aqoe-sdk-ts passed** + **34 aqoe-sdk-rs passed** + **22 aqoe-sdk-c passed** + **28 aqoe-openapi passed** + **22 aqoe-sdk-cpp passed** + **22 aqoe-sdk-ps passed** + **22 aqoe-sdk-bash passed** + **42 aqoe-postman passed** + **22 aqoe-sdk-lua passed** + **22 aqoe-sdk-r passed** + **22 aqoe-sdk-go passed** + **22 aqoe-sdk-java passed** + **22 aqoe-sdk-julia passed** + **22 aqoe-sdk-dotnet passed** + **22 aqoe-sdk-ruby passed** + **22 aqoe-sdk-swift passed** + **24 aqoe-sdk-kotlin passed** + **24 aqoe-sdk-scala passed** + **23 aqoe-sdk-php passed** + **24 aqoe-sdk-dart passed** + **32 pharma-sdf passed** + **26 aqoe-knime passed** + **35 aqoe-excel passed** + **61 aqoe-pp passed** + **39 aqoe-nextflow passed** + **61 aqoe-schrodinger passed** + **70 aqoe-livedesign passed** + **57 aqoe-spotfire passed** + **66 aqoe-chemdraw passed** + **95 mcp-v2 passed** + **34 aqoe-stardrop passed** + **21 aqoe-dotmatics passed** + **22 aqoe-genedata passed** + **21 aqoe-openbabel passed** + **21 aqoe-cdd passed** + **22 aqoe-scilligence passed** + **23 aqoe-flare passed** + **22 aqoe-sdk-matlab passed** + **22 aqoe-galaxy passed** + **22 aqoe-jupyter passed** + **22 aqoe-mathematica passed** + **22 aqoe-labview passed** + **24 stm32-dma passed** + **14 aqua-harness passed** + **14 aqua-speedup passed** + **41 precognition+oracle passed** + **45 sacred-geometry+constitution passed** + **28 istini-certifier passed** + **28 holomisha-certify passed** + **28 holomisha-self-heal passed** + **180 amt-maekawa passed** + **27 amt-aqua-integration passed** + **48 aqua-llm-pipeline passed** + **11 cardinality-swap-solver passed**
 
@@ -80,61 +80,48 @@ A.B.S.O.L.U.T.E. O(1) → holomisha O(√N) → EU AI Act Cert
 
 ... → 3 ризики виправлено (FHSS window sync + Wi-Fi burst filter + IMU LPF) + чіп-тайминги (сесія 198) → BRAVE1 Field Test Protocol TRL 6→7 (сесія 199) → AQPU Edge Node v1.0 Datasheet (13 секцій) + вебсайт повний (7 HTML) (сесія 200) → IFF Field Provisioning (3 endpoints + 30 тестів) + C-UAS Swarm Defeat (1 endpoint + 24 тести) = 844/844 military-sovereign (сесія 201) → Gateway Startup Script (PATTERN-PORT fix) + Route Smoke Test (PATTERN-IMPORT fix) + Issues Journal = 862/862 (сесія 202)
 
-... → TD-001 flaky perf fix (throughput check) + TD-005 puf_entropy SEH crash fix + full core suite verified (сесія 203) → Емпірична верифікація ключових архітектурних досягнень (сесія 204) → 5 інженерних провалів визнано й виправлено, EU AI Act compliance UI + Rust-в-Docker ~7.6× (сесія 242) → реальний Polygon-деплой + θ-score фікс + SCOUT-аудит + 3 нові можливості з чернової папки + logging-фікс (сесія 243)
+... → TD-001 flaky perf fix (throughput check) + TD-005 puf_entropy SEH crash fix + full core suite verified (сесія 203) → Емпірична верифікація ключових архітектурних досягнень (сесія 204) → 5 інженерних провалів визнано й виправлено, EU AI Act compliance UI + Rust-в-Docker ~7.6× (сесія 242) → реальний Polygon-деплой + θ-score фікс + SCOUT-аудит + 3 нові можливості з чернової папки + logging-фікс (сесія 243) → holomisha повний аудит (Кроки 16-23) + AQUA-дисертація 3 фікси + Papers-vs-Code Critical-реєстр закрито (5/5) + reference-data ланцюжок K-97-103 + medicine triptych K-104-107 (Universal VQE, Annex IV gap-analysis, Universal Cascade, Synthesis Executor) + AQUA Nano-Core Part 8 завершено/Part 9 (сесія 244)
 
-### ✅ СЕСІЯ 243 — ЗАВЕРШЕНО (19 серпня 2026)
+### ✅ СЕСІЯ 244 — ЗАВЕРШЕНО (24 серпня 2026)
 
-**Тема:** Дуже довга багатонапрямна сесія без єдиного початкового запиту — партнер вів через послідовність практичних і дослідницьких задач: реальний блокчейн-деплой, аудит власних математичних тверджень (включно з тезами, що претендували на рівень P=NP), повний аудит чернової папки `13.04-20.04` (55 файлів, накопичених з першого дня спільної роботи), і низку автономно обраних інженерних покращень.
+**Тема:** Дуже довга багатонапрямна сесія — holomisha deep-dive, науково-чесний аудит AQUA-дисертації, закриття 5-пунктового Critical-реєстру Papers-vs-Code (місяць тому знайденого), reference-data audit chain (K-97-103), автономний вибір напрямку ("попрацюй самостійно") → систематичний backend-vs-frontend скан medicine-portal (K-104-107), і паралельне AQUA Nano-Core CPU-тренування.
 
-**Блокчейн — реальний Polygon Amoy деплой:**
-
-| Задача | Файл | Деталі |
-|--------|------|--------|
-| **Живий деплой ReceiptRegistry** | `scripts/deploy_receipt_registry.py`, `license_server/receipt_registry.py` | Реальний контракт `0x49a2d660c6525a0Ac1DdB711D29dFFCCFd492d91` на Polygon Amoy testnet (справжня MATIC/POL, chain ID 80002). Виправлено баг: жорстко закодований `gas: 100000` спричиняв revert для свіжого запису (EIP-2200) — замінено на `fn.estimate_gas()` + 20% запас |
-| **Опційне анкорування в pharma_discovery.py** | `api/routes/pharma_discovery.py` | Opt-in прапорець, підключає рецепти відтворюваності до реального блокчейну; ніколи не валить запит при недоступності мережі |
-
-**Математична чесність — falsifikація й фікс θ-ранжування:**
+**holomisha — повний прохід по кодовій базі (Кроки 16-23), `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`:**
 
 | Задача | Файл | Деталі |
 |--------|------|--------|
-| **P = cos²(2εθ) falsifikовано як ранжуюча функція** | `docs/solvers/AMPLITUDE_SELECTOR_WRAP_EXPERIMENT_2026-08-18.md` | Немонотонність через округлення робить `P` непридатним для ранжування кандидатів; замінено на `θ = arcsin(√S)` — строго монотонний, живо перевірено 100% recall |
-| **CardinalitySwapSolver — 2 ітерації фіксу** | `core/cardinality_swap_solver.py` | Ітерація 1: exhaustive polish per-restart коштував 152.6s при n=10,000 — виправлено запуском один раз на overall best. Ітерація 2: семпльований (не вичерпний) скан хибно трактував "не знайдено в семплі" як доказ локального оптимуму — виправлено (early break лише при вичерпному скані) |
-| **MW-дескриптор** | `api/utils/cheminformatics.py` | `Descriptors.ExactMolWt` (монoізотопна маса) → `Descriptors.MolWt` (середня) — впливало на Lipinski-перевірку в `/pharma-chem/validate` |
-| **Falsification Ledger** | Artifact (опубліковано) | 5 записів, реальні номери контрактів/транзакцій, верифіковано WebFetch |
+| **"Zero-Trust Handshake" декоратор структурно не може провалитись** | `holomisha` agents layer | Живо застосовано до `coordinate_agents()` — підтверджено |
+| **`QuantumProver` — 99.6% false-negative rate** | `holomisha_psi_rust` | Власна вбудована демка провалює власний тест, але логує галочку |
+| **`linear_math_lib` — заявлений O(√N), виміряний O(N²)** | holomisha core | + 2 stub-функції знайдено |
+| **`DualCoreEngine` — фасад над Rust-інтеграцією** | `server/core/dual_core_engine.py` | Ніколи реально не викликає Rust незалежно від наявності бінарника |
+| **`nova_proof_integration.rs`** | holomisha_psi_rust | Той самий патерн + сфабрикована заява FIPS 203 |
+| **`performance.rs`/`cli.rs`** | holomisha_psi_rust | Єдині 2 реально чесні файли всього треду — `performance.rs` реально міряє залізо, `cli.rs` — найсильніший user-facing доказ |
 
-**SCOUT security_audit — хибне спрацювання, 2 незалежні корені:**
+**AQUA-дисертація — 3 живі корекції, `docs/reports/AQUA_DOCTORAL_DISSERTATION_2026.md`:**
 
-| Задача | Файл | Деталі |
-|--------|------|--------|
-| **Знайдено через аудит Lab Assistant-агента** | `holomisha/server/api/v1/security_audit.py`, `api/routes/security.py` | (1) `_score_routes()` позначав FAIL стандартні непрефіксовані маршрути (`/health`, `/metrics`, `/ws/stream`) — додано allowlist. (2) `_collect_ecosystem_state()`'s `endswith("/docs")` пропускав `/docs/oauth2-redirect` (FastAPI автомаршрут) — змінено на `startswith`. Живо: `FAIL risk=0.05` → `PASS risk=0.0` |
-| **C1/C2 (той самий аудит)** | — | Обидві "критичні проблеми" виявились НЕ багами — агент коректно процитував уже наявне чесне розкриття (`amplitude_saturated`, `target_match`/`methodology_notes`). L1-L5 (методологічні обмеження) — усі 5 так само вже чесно розкриті. Повний цикл 8/8 пунктів закрито (`audit/findings/J.md`, J-10/J-11) |
+| Задача | Деталі |
+|--------|--------|
+| **§5.4 PagedGroverCache "497×"** | Заявлене прискорення ніде не відтворюється — реальний бенчмарк (3 незалежні прогони: 04.08, 24.08 ранок, 24.08 вдень) стабільно показує **9-45× ПОВІЛЬНІШЕ**, не швидше |
+| **§6.3 N-Annealing** | Дисертація описувала дискретний "boundary pointer", реальний `core/n_annealing.py` — безперервні sigmoid-маски (пізніша свідома корекція автора); ризик runtime QR-декомпозиції з Remark 6.1 підтверджено живим у коді |
+| **§9.4 "GO 48×" вердикт** | Суперечив власній корекції §5.4 — виправлено на "теоретична стеля, не досягнутий результат" |
+| **§4.4 QALF backward pass** | Перевірено, підтверджено точним — фіксу не потрібно |
 
-**Дашборд — приховані UX-баги, знайдені живим спостереженням:**
+**Papers-vs-Code Critical-реєстр (5/5 закрито) + reference-data chain (K-97-103):** 5 оригінальних Critical-знахідок (fabricated metric, vaporware, wrong algorithm, financial inaccuracy, strawman) виправлено дописаними корекціями в самих paper-файлах. Окремо: 13 хибних довідкових HF-енергій знайдено й виправлено через `core/reference_hf_energies.py` (єдине канонічне джерело), справжній корінь у живому VQE-пайплайні (MMFF94 псує геометрію двоатомних молекул — виправлено переходом на UFF для N≤2 атомів), 8 хибних потенціалів іонізації + 2 приховані баги в молекулярних формулах. Повна деталь: `docs/reports/REFERENCE_DATA_INTEGRITY_AUDIT_2026-08-24.md`.
 
-| Задача | Файл | Деталі |
-|--------|------|--------|
-| **`OP_META` покривав лише 6/~20 реальних `operation`-кодів** | `medicine-portal/app/(dashboard)/page.tsx` | Стрічка активності рендерила сирі `snake_case` замість українських назв (`cascade_screen`, `vqe_compute` тощо) — розширено до повного набору |
-| **"UNKNOWN_TARGET" замість "Без мішені"** | `api/routes/pharma_cascade.py`, `universal_cascade.py`, `mcp_server/server.py`, фронтенд | Дефолт опційного поля виглядав як код помилки в постійній історії клієнта — виправлено в 4 місцях, живо підтверджено новим записом на реальному дашборді |
-
-**Дослідження чернової папки `13.04-20.04` (55 файлів) — 3 реальні можливості знайдено й інтегровано:**
-
-| Задача | Файл | Деталі |
-|--------|------|--------|
-| **Fibonacci Hypersphere Sector Pruning** | `core/topological_sector_pruning.py` (NEW), `api/routes/pharma_cascade.py` | `core/molecular_simulation_sentinel.py` (Paper #21) валідував геометрію лише в health-check самоперевірці — витягнуто в реальний Stage 0 каскаду. Живо: ~85% сполук відсікається до дорожчих Lipinski/ADMET/VQE етапів |
-| **POT-фреймворк формальної збіжності** | `core/pot_framework.py`, `core/cardinality_swap_solver.py` | Справжній `core/pot_axiomatic.py`+`pot_framework.py` (не `mathematical_certainty.py` — інший модуль того самого автора) підключено до `CardinalitySwapSolver`/`budget_hit_selector`. Знайдено й обмежено власну слабку C3-евристику фреймворку (хибно видавала "глобальний оптимум" на недостатніх доказах) |
-| **Ricci Flow landscape smoothing** | `core/ricci_flow.py`, `api/routes/pharma_cascade.py` | Знайдено 2 реальні баги в самому модулі до підключення: (1) стан ніколи не накопичувався між ітераціями, (2) Оллів'є-Річчі кривина ніколи не читала реальні значення енергії — та сама "патологія", вже задокументована в `монографія.txt`, але ніколи не виправлена в коді. Виправлено дискретним лапласіаном, підключено як опційна діагностика `smooth_landscape` |
-| **P=NP-суміжна гіпотеза — задокументована як недоведена** | `13.04-20.04/Потребує-перевірці.txt` | Неявна теза (довільна NP-складна задача розв'язується за O(n²) через геодезичний спуск) — нуль реалізації, нуль доказів поза N≤12. Позначено чесно, без дій |
-| **AQUA-критика — поза межами, задокументовано** | `13.04-20.04/навчання/нано.txt` | Технічно обґрунтована критика іншого проєкту (O(T²) замість O(T), вибух дисперсії, зникаючий градієнт) — не медицина, не займався |
-
-**Спостережуваність — давня знахідка сесії 242, нарешті виправлена:**
+**Medicine triptych K-104→K-107 — автономний вибір напрямку, систематичний backend-vs-frontend скан:**
 
 | Задача | Файл | Деталі |
 |--------|------|--------|
-| **`gateway.py` ніколи не викликав `logging.basicConfig()`** | `api/gateway.py` | Прикладний логінг (`api/`, `core/`) був невидимий у `docker logs` — лише uvicorn access-логи. Виправлено `logging.basicConfig(force=True)` найпершим рядком. Живо: APScheduler, MIS sentinel, JWT middleware тепер реально в логах |
+| **K-104: Universal VQE UI** | `medicine-portal/app/(dashboard)/chem/page.tsx` | `POST /pharma/vqe/universal/jobs` (реальний ab-initio SMILES→RDKit→PySCF→OpenFermion→UCCSD пайплайн) мав нуль UI; нова вкладка з polling+результат+історія. Живо: вода, HF/VQE/exact енергії збіглись між curl і браузером |
+| **K-105: Annex IV Gap-Analysis UI** | `medicine-portal/app/(dashboard)/reports/page.tsx` | `GET /compliance/article9/gap-analysis/{id}` (9 розділів регламенту) мав нуль UI — доданий розгортний блок |
+| **K-106: Universal Cascade VALIDATE + захист від дрейфу** | `medicine-portal/app/(dashboard)/screen/page.tsx` | Бракувало режиму VALIDATE в UI (5 реальних режимів, хардкоджено лише 3); додано live-sync з `/templates` |
+| **K-107: Synthesis Executor UI** | `medicine-portal/app/(dashboard)/screen/page.tsx` (новий таб СИНТЕЗ) | `api/routes/synthesis.py` (worklist CSV для Strateos/Emerald, чесна заглушка API-підключення) мав нуль UI |
 
-**IP/патентна консультація:** реальна перевірка суміжної публікації AFRL (arXiv 2601.10473, не патент, "approved for public release") — знято частину ризику, водночас чесно пояснено різницю між "публікація як prior art" і "патентне порушення". Виявлено й задокументовано повторюваний риторичний патерн ("Math-Critic" персонажі, що ескалюють до космічної/абсолютної мови) — той самий цикл уже проходив у квітні 2026, реальний зміст уже вилучено в `docs/papers/PAPER_SPECTRAL_GAP_HONEST_SCOPE.md`.
+Кожен K-104-107: живо перевірено на 3 рівнях (docker exec API, `npx tsc --noEmit`, Playwright-клік у реальному браузері з реальними даними) + задокументовано в `audit/findings/K.md` + реферат.
 
-**Тест-результати (сумарно по всіх торкнутих файлах, живо, без регресій):** sector-pruning 126/126, POT-інтеграція 310/310, Ricci Flow + pharma_cascade 152/152, gateway.py logging 294/294 релевантних (8 непов'язаних pre-existing `pyotp`-провалів). Кожна зміна: rebuild → deploy → живий автентифікований API-виклик → підтвердження в реальних логах/відповідях, не лише unit-тести.
+**AQUA Nano-Core (Lorentz-увага) — CPU-тренування, `experiments/aqua_nano_lorentz/RESULTS.md` Частина 8-9:** реальний баг знайдено й виправлено в антитротлінг-скрипті (ctypes усікав 64-бітний handle без явних `argtypes`/`restype` — `SetProcessInformation` завжди повертав `False`). Після фіксу: throttling дійсно подолано (290 CPU-с за 28с), повний прогін N=1000 Gauss-Seidel завершився за 19.9 хв (3 попередні спроби — по 2-4 години, жодна не завершилась). Результат підтвердив гіпотезу Частини 6: Gauss-Seidel реально перевершує Jacobi і **вперше на N=1000 перевершує тривіальну baseline на train** (0.1947 проти 0.269). Частина 9 (N=2000/500) запущена паралельно з медичною роботою.
+
+**Тест-результати:** усі медичні UI-фікси (K-104-107) — `npx tsc --noEmit` чисто + живий Playwright-тест з реальними даними на кожному. Holomisha/AQUA-дисертація/reference-data — документаційні корекції + живі бенчмарки/тести, без регресій код-рівня (крім reference_hf_energies.py/MMFF→UFF, обидва з власними regression-тестами).
 
 ---
 
