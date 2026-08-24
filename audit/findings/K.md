@@ -4178,4 +4178,68 @@ pharma_discovery.py — anomaly detection/pareto/evidence packages,
 
 ---
 
+### K-104 — Universal VQE: реальний ab-initio пайплайн отримав UI (24.08.2026)
+
+Знайдено автономно (партнер попросив самостійно обрати пріоритетний
+напрямок з user-facing цінністю), тим самим методом, що K-19-30/K-103:
+систематична звірка 63 pharma/genomics/compliance ендпоінтів проти
+`medicine-portal`'s фронтенду.
+
+**Знахідка:** `POST /pharma/vqe/universal/jobs` (`api/routes/
+pharma_vqe_universal.py` + `engines/universal_vqe_engine.py`) —
+повний, вже протестований, реальний ab-initio пайплайн (SMILES →
+RDKit 3D → PySCF Hartree-Fock → OpenFermion Jordan-Wigner → UCCSD-VQE
++ точна діагоналізація як незалежний еталон) — мав **нуль
+презентації на сайті**. Вкладка "VQE" на `/chem` викликала інший,
+старіший, чесно задокументований ЕВРИСТИЧНИЙ ендпоінт (`POST
+/pharma/vqe`, `engines/vita_engine.py::compute_vqe()` — табличний
+lookup для 8 жорстко заданих молекул, без електронних інтегралів).
+Дослідник, що хоче реальний розрахунок для довільної молекули
+(SMILES), не мав способу зробити це через сайт.
+
+**Виправлено:** новий під-таб "UNIVERSAL VQE (AB-INITIO)" на `/chem`
+(`medicine-portal/app/(dashboard)/chem/page.tsx`) — форма (SMILES,
+basis_set, qubit_ceiling, max_iterations) → `POST .../jobs` → активний
+клієнтський polling (`setInterval` 2.5с, `GET .../jobs/{id}`, зупинка
+на completed/failed) → картка результату (усі 19 полів `VQEResult` +
+`methodology_notes` + `reproducibility_receipt`) → історія запусків
+(`GET .../jobs?limit=10`). Дисклеймер вгорі вкладки завантажується
+живо з `GET .../capabilities`'s `differs_from.how`, не хардкоджений.
+
+**Живо перевірено (4 рівні WORK_DISCIPLINE):**
+1. Ядро: `engines/universal_vqe_engine.py` — не чіпав, вже мав власні
+   тести з попередньої сесії.
+2. API: живий `docker exec` у `absolute-api` (реально запущений,
+   healthy) — логін тестовим адміном (cookie-based JWT + CSRF) →
+   `POST /api/v1/pharma/vqe/universal/jobs` (`smiles:"O"`,
+   `qubit_ceiling:4`) → реальний `job_id` → polling → `status:
+   "completed"` за ~5.7с. Реальні числа: HF `-74.96444912` Ha, VQE
+   `-74.96569663` Ha, точна діагоналізація `-74.96569664` Ha, похибка
+   `1.46e-08` Ha (37 ітерацій, 2 параметри ансацу, active space
+   застосовано — `methodology_notes` чесно розкриває зведення 14→4
+   кубіти).
+3. UI: `npx tsc --noEmit` на всьому проєкті — 0 помилок у зміненому
+   файлі. `docker compose build web` (фоновий процес, run_in_background)
+   → успішна збірка → `docker compose up -d web` → живий клік у
+   браузері (Chrome, `localhost:3000/chem`, тестовий адмін-акаунт):
+   форма → submit → активний polling → картка з реальними числами
+   (незалежний запуск води, HF `-74.964449` Ha, VQE `-74.965697` Ha,
+   похибка `3.9e-9` Ha — узгоджено з п.2, той самий active-space
+   текст). Клік на записі історії "CCO · sto-3g" (етанол) підвантажив
+   і показав ІНШИЙ реальний job (12 кубітів, 810 ітерацій), **чесно
+   відобразивши "Ні" для незбіжного результату** — жодного
+   приховування недозбіжності.
+4. Документування: цей запис + новий Етап 12 у медичному рефераті.
+
+**Свідомо поза обсягом, задокументовано, не приховано (Принцип 5):**
+2 менші реальні гапи знайдено тим самим скором — `/compliance/
+article9/gap-analysis/{assessment_id}` (0 звернень у `reports/
+page.tsx`) і `/universal-cascade/templates` (5 доменних шаблонів на
+клієнті захардкоджені, не отримуються живо) — кандидати для окремого
+проходу.
+
+Коміт: `432aa84`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
