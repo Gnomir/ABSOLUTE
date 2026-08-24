@@ -4134,4 +4134,48 @@ Redis badge-кеш (`pharma_chem:validate:badge:v1`, TTL 6г) явно очищ�
 
 ---
 
+### K-103 — Precognition: `universal_cascade.py` отримав фікс `pharma_discovery.py` (01.08.2026)
+
+Знайдено й виправлено в ході окремого дослідницького треку (партнерів
+реєстр "6 теоретичних парадигм", `docs/reports/
+THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`, Кроки 9-10) — записується
+тут для безперервності K-ланцюжка, повна нарація в тому журналі.
+
+**Знахідка:** `AUDIT_PHARMA_DISCOVERY_2026-08-01.md` (задовго до цієї
+сесії) знайшла й того ж дня виправила `pharma_discovery.py`'s
+`_generate_compound_library()` — синтезувала лише `√n_compounds`
+"сполук" тригонометричними формулами, `n_compounds` (навіть "100M")
+використовувався лише для тексту звіту. Фікс: `use_real_library=True`
+семплує `√N` РЕАЛЬНИХ сполук із `compound_library`, кожна відповідь
+має чесне поле `data_source`. **Живо підтверджено, що фікс і досі на
+місці** (`test_pharma_discovery.py` 69/69, було 30/30).
+
+**Той самий баг, без розкриття, знайдено в сусідньому файлі:**
+`api/routes/universal_cascade.py` імпортує ті самі
+`_generate_compound_library`/`_precognition_sample`, будував відповідь
+з `total_input`/`precognition_sample` без жодного поля `data_source` чи
+згадки "synthetic" — 0 збігів по всьому файлу.
+
+**Виправлено тим самим патерном** (мінімально, без пізніших надбудов
+pharma_discovery.py — anomaly detection/pareto/evidence packages,
+яких не було й на момент оригінального фіксу): `UCFRequest` отримав
+`use_real_library`/`library_id`; ендпоінт резолвить особу через
+`resolve_account_id`, викликає ту саму `_fetch_real_library_sample`
+(перевикористано, не переписано); кожна відповідь тепер має
+`data_source`.
+
+**Живо перевірено (усі 4 рівні готовності):** 3 нові тести, файл
+63/63 (було 60/60); ширша регресія 205/205
+(`test_pharma_discovery.py`+`test_universal_cascade.py`+
+`test_pharma_cascade.py`); rebuild+redeploy `absolute-api` →
+`curl POST /api/v1/universal-cascade/screen` підтвердив
+`data_source:"synthetic_demonstration"` на синтетичному шляху;
+`docker exec` у передеплоєний контейнер підтвердив, що спільна
+функція реально повертає 31 836 реальних сполук (ZINC15+ChEMBL+COCONUT)
+із реальними SMILES.
+
+Коміти: `36286b9`, `c867fb0`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
