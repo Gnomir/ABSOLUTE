@@ -644,10 +644,52 @@ candidates" — тобто ніде не стверджує обробку N р�
 **Висновок:** реєстр партнера №5 — точний на момент першого запису
 (до 01.08.2026), уже виправлений в одному з двох (тепер трьох
 відомих) місць використання того самого патерну, чесно зроблений у
-третьому, і досі відкритий у `universal_cascade.py`. **Не виправлено
-цим проходом** (розплутати — не фіксити; той самий фікс, що вже є в
-`pharma_discovery.py`, можна дослівно перенести в `universal_
-cascade.py`, якщо партнер захоче — окреме рішення).
+третьому, і досі відкритий у `universal_cascade.py`.
+
+### Крок 10 (24.08.2026) — Партнер попросив виправити `universal_cascade.py` так само
+
+Той самий фікс, що вже є в `pharma_discovery.py` (01.08.2026), перенесено
+в `universal_cascade.py`, мінімально — без переносу пізніших надбудов
+(anomaly detection, pareto-select, evidence packages), яких там ще не
+було на момент оригінального фіксу:
+
+- `UCFRequest` отримав `use_real_library: bool` + `library_id: Optional[str]`.
+- Ендпоінт (`universal_screen`) тепер приймає `request: Request`; коли
+  `use_real_library=True` — `resolve_account_id(request)` (той самий
+  верифікований JWT/API-key механізм, що й `pharma_discovery.py`) →
+  `_fetch_real_library_sample(user_id, library_id)` (та сама, вже
+  готова, theta-score-ranked функція — не переписана заново) → `n_compounds`
+  ПЕРЕЗАПИСУЄТЬСЯ реальним `COUNT(*)`; якщо реальних сполук 0 —
+  `HTTPException(404)` з інструкцією спочатку завантажити бібліотеку.
+- Кожна відповідь тепер має поле `data_source`
+  ("real_compound_library" | "synthetic_demonstration") — раніше було
+  відсутнє повністю.
+- `cascade_efficiency.final_pct_of_library` виправлено рахувати від
+  реального (можливо перезаписаного) `n_compounds`, не від сирого
+  `body.n_compounds` запиту.
+
+**Живо перевірено:** 3 нові тести (`TestRealLibraryMode` — реальний
+рахунок замість запитаного, 404 без бібліотеки; +1 в `TestScreenEndpoint`
+— синтетичний шлях за замовчуванням розкриває `data_source`), увесь
+файл **63/63 passed** (було 60/60 до фіксу, 0 регресій). Ширша
+регресія: `test_pharma_discovery.py` + `test_universal_cascade.py` +
+`test_pharma_cascade.py` разом — **205/205 passed**.
+
+**DoD (4-рівнева готовність, `docs/WORK_DISCIPLINE.md`) — виконано:**
+- **Ядро/тести:** вище, 63/63 + 205/205 регресія.
+- **API, живо:** rebuild+redeploy `absolute-api` → `curl POST /api/v1/
+  universal-cascade/screen` (синтетичний шлях, `n_compounds=50000`):
+  відповідь містить `"data_source":"synthetic_demonstration"`,
+  `"precognition_sample":223` (=⌊√50000⌋), `HTTP 200`.
+- **Реальні дані, живо (docker exec у передеплоєний контейнер):**
+  `_fetch_real_library_sample('UNLIMITED-TEST-KEY-DEV', None)` —
+  та сама, спільна функція, тепер використовувана й `universal_
+  cascade.py` — повернула **real_total=31836** (реальний `COUNT(*)`
+  з `compound_library`: ZINC15+ChEMBL+COCONUT), **sampled=178**
+  (=⌊√31836⌋) реальних сполук із реальними SMILES (напр.
+  `ZINC000004371221`, `CO[C@H]1OC[C@@H](O)[C@H](O)[C@H]1O`).
+
+Коміт: `(наступний)`.
 
 **Ключовий методологічний урок сесії:** знахідка "виродження при N≥10"
 у §3.6 паперу v3.0 виявилась артефактом того самого класу помилок, що

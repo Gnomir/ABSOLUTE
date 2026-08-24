@@ -39,7 +39,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from api.routes._engine_shared import _amplitude, _dominant
@@ -49,7 +49,12 @@ from api.routes.pharma_cascade import (
     _fifo_set,
     StageConfig,
 )
-from api.routes.pharma_discovery import _generate_compound_library, _precognition_sample
+from api.routes.pharma_discovery import (
+    _generate_compound_library,
+    _precognition_sample,
+    _fetch_real_library_sample,
+)
+from api.utils.org_manager import resolve_account_id
 from api.utils.eu_ai_act import (
     analyze_annex_iv_gap,
     assess_article9,
@@ -276,10 +281,25 @@ class UCFRequest(BaseModel):
                             description="Domain template: pharma | antibiotic | antiviral | materials | genomics")
     mode:      str  = Field("STANDARD",
                             description="STANDARD | CALIBRATE | ITERATIVE | VALIDATE | CUSTOM")
-    n_compounds: int   = Field(10_000, ge=100, le=1_000_000)
+    n_compounds: int   = Field(10_000, ge=100, le=1_000_000,
+                               description="Synthetic demo library size — IGNORED when "
+                                           "use_real_library=True, where the real COUNT(*) "
+                                           "of your compound_library is used instead")
     qubits:    int   = Field(1_000,  ge=1,   le=5_000_000_000)
     target:    str   = Field("Без мішені", max_length=128)  # 2026-08-18: same fix as pharma_cascade.py
     seed_smiles: Optional[str] = Field(None, max_length=512)
+    # 2026-08-24: same audit finding + fix as api/routes/pharma_discovery.py
+    # (docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md) -- this endpoint
+    # imported the exact same _generate_compound_library/_precognition_sample
+    # functions but never got the real-library mode or the data_source
+    # disclosure added to pharma_discovery.py that same day. See
+    # docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md Крок 9.
+    use_real_library: bool = Field(
+        False, description="If True, sample √N from YOUR real compounds uploaded via "
+                            "POST /pharma/library/upload instead of synthesizing a "
+                            "demonstration library. Requires at least one uploaded compound.")
+    library_id: Optional[str] = Field(
+        None, description="Restrict to one uploaded library_id (optional, real-library mode only)")
     custom_stages: Optional[List[Dict[str, Any]]] = Field(
         None, description="Required for CUSTOM mode — list of {stage_type, min_score, top_k_pct}")
     top_k_final: int   = Field(20, ge=1, le=500)
@@ -323,7 +343,7 @@ class UCFRequest(BaseModel):
 # ── POST /universal-cascade/screen ────────────────────────────────────────────
 
 @router.post("/universal-cascade/screen", status_code=200)
-async def universal_screen(body: UCFRequest):
+async def universal_screen(body: UCFRequest, request: Request):
     """
     Universal Cascade Filter — domain-agnostic molecular screening.
 
@@ -335,6 +355,14 @@ async def universal_screen(body: UCFRequest):
       CUSTOM     — STANDARD with user-provided stage configs
 
     Template presets: pharma / antibiotic / antiviral / materials / genomics
+
+    DATA SOURCE (2026-08-24 fix, same pattern as POST /pharma/discovery/screen
+    — docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md): with
+    `use_real_library=True`, Stage "Precognition" samples √N REAL compounds
+    from your uploaded compound_library (n_compounds is then OVERRIDDEN by
+    the real COUNT(*)). Without it, the endpoint falls back to
+    _generate_compound_library() — a closed-form synthetic demonstration —
+    and the response's `data_source` field says so explicitly.
     """
     t_total = time.perf_counter()
     job_id = f"UCF_{uuid.uuid4().hex[:8].upper()}"
@@ -351,8 +379,23 @@ async def universal_screen(body: UCFRequest):
     amp = _dominant(x, y)
 
     # ── Precognition: sample √N from chemical space ───────────────────────────
-    n_sample = _precognition_sample(body.n_compounds, amp)
-    compounds = _generate_compound_library(n_sample, amp, body.seed_smiles)
+    n_compounds = body.n_compounds
+    data_source = "synthetic_demonstration"
+    if body.use_real_library:
+        user_id = await resolve_account_id(request)
+        real_total, real_compounds = await _fetch_real_library_sample(user_id, body.library_id)
+        if real_total == 0:
+            raise HTTPException(
+                404, "No compounds found in your compound_library — "
+                     "upload one via POST /pharma/library/upload first, "
+                     "or omit use_real_library for the synthetic demonstration mode.")
+        n_compounds = real_total          # honest: real count, not the request's guess
+        compounds = real_compounds
+        n_sample = len(real_compounds)
+        data_source = "real_compound_library"
+    else:
+        n_sample = _precognition_sample(n_compounds, amp)
+        compounds = _generate_compound_library(n_sample, amp, body.seed_smiles)
 
     # ── Resolve stage configs ─────────────────────────────────────────────────
     tmpl = _TEMPLATES[body.template]
@@ -369,8 +412,9 @@ async def universal_screen(body: UCFRequest):
         "template": body.template,
         "template_name": tmpl["name"],
         "target": body.target,
-        "total_input": body.n_compounds,
+        "total_input": n_compounds,
         "precognition_sample": n_sample,
+        "data_source": data_source,
         "amplitude": round(amp, 6),
         "engine_used": engine,
     }
@@ -393,7 +437,7 @@ async def universal_screen(body: UCFRequest):
         cascade_efficiency = {
             "total_screened": n_sample,
             "final_candidates": n_final,
-            "final_pct_of_library": round(n_final / body.n_compounds * 100, 3),
+            "final_pct_of_library": round(n_final / n_compounds * 100, 3),
             "reduction_factor": f"{reduction}x",
             "stage_retention_chain": " → ".join(
                 f"{sr['actual_retention_pct']:.1f}%" for sr in stage_results

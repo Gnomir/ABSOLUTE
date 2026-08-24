@@ -2,11 +2,12 @@
 Tests for Universal Cascade Filter Engine — Session 169
 api/routes/universal_cascade.py
 
-55 pytest tests:
+63 pytest tests:
   TestTemplateRegistry(5) + TestCalibrationLoop(8) + TestBuildRoundConfigs(5)
   + TestRunIterative(5) + TestStandardMode(5) + TestCustomMode(4)
   + TestCalibrateMode(5) + TestIterativeMode(5) + TestValidateMode(5)
-  + TestScreenEndpoint(4) + TestTemplatesEndpoint(3) + TestRetrieveEndpoint(1)
+  + TestScreenEndpoint(7) + TestRealLibraryMode(2, 2026-08-24 fix)
+  + TestTemplatesEndpoint(3) + TestRetrieveEndpoint(1) + TestAnchorOnChain(3)
 """
 from __future__ import annotations
 
@@ -413,6 +414,82 @@ class TestScreenEndpoint:
         assert job["evidence_package"]["legalStatus"]["isOfficialCertificate"] is False
         assert len(job["annex_iv_gap_analysis"]["sections"]) == 9
         assert "Annex V" in job["declaration_of_conformity_template"]["annexReference"]
+
+    def test_synthetic_default_discloses_data_source(self):
+        # 2026-08-24 fix (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md
+        # Крок 9) -- same audit finding + fix as api/routes/pharma_discovery.py
+        # (docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md): every response
+        # now honestly discloses whether the scored compounds are real or
+        # synthetic, never silently either.
+        resp = _client.post("/universal-cascade/screen", json={"mode": "STANDARD"})
+        job = resp.json()["job"]
+        assert job["data_source"] == "synthetic_demonstration"
+
+
+# ── TestRealLibraryMode (2026-08-24 fix) ──────────────────────────────────────
+
+class TestRealLibraryMode:
+    """use_real_library=True path -- same fix as api/routes/pharma_discovery.py's
+    2026-08-01 audit (docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md), applied
+    here 2026-08-24 (docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md
+    Крок 9) -- this endpoint imported the same _generate_compound_library/
+    _precognition_sample functions but never got the real-library mode."""
+
+    _JWT_USER = "universal_cascade_test@example.com"
+
+    @staticmethod
+    async def _fake_jwt_user(request):
+        return {"user_id": TestRealLibraryMode._JWT_USER,
+                "sub": TestRealLibraryMode._JWT_USER}
+
+    @pytest.fixture(autouse=True)
+    async def _seed_real_library(self):
+        from api.db.database import AsyncSessionLocal, engine
+        from sqlalchemy import text as sql_text
+
+        # Same event-loop/pool pitfall as test_pharma_discovery.py's
+        # TestRealLibraryMode -- dispose() before AND after so this fixture's
+        # loop doesn't leak a stale connection into the TestClient's own
+        # execution context.
+        await engine.dispose()
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM compound_library WHERE user_id = :uid"),
+                {"uid": self._JWT_USER})
+            for i in range(20):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      (:uid, 'uc-test-lib', :name, 'CCO', :mw, 2.5, 1, 2, 3, 60.0, TRUE)
+                """), {"uid": self._JWT_USER, "name": f"REAL_CPD_{i}", "mw": 300.0 + i})
+            await session.commit()
+        await engine.dispose()
+
+    def test_real_library_uses_actual_count(self):
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=self._fake_jwt_user):
+            r = _client.post("/universal-cascade/screen", json={
+                "mode": "STANDARD", "n_compounds": 999_999,
+                "use_real_library": True, "library_id": "uc-test-lib",
+            })
+        assert r.status_code == 200, r.text
+        job = r.json()["job"]
+        assert job["data_source"] == "real_compound_library"
+        assert job["total_input"] == 20          # real COUNT(*), not the requested 999,999
+        assert job["precognition_sample"] == 4   # floor(sqrt(20)) == 4
+        assert job["cascade_efficiency"]["final_pct_of_library"] <= 100.0
+
+    def test_no_library_raises_404(self):
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=self._fake_jwt_user):
+            r = _client.post("/universal-cascade/screen", json={
+                "mode": "STANDARD",
+                "use_real_library": True, "library_id": "no-such-library",
+            })
+        assert r.status_code == 404
 
 
 # ── TestTemplatesEndpoint (3) ─────────────────────────────────────────────────
