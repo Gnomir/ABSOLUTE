@@ -4363,4 +4363,44 @@ c1ccccc1,...`). `npx tsc --noEmit` чисто. Живий клік у брауз
 
 ---
 
+### K-108 — 2 реальні застарілі тест-твердження знайдено й виправлено (комерційна готовність, 25.08.2026)
+
+Партнер попросив підняти якість екосистеми до комерційного продукту.
+Прогнав повну pharma/genomics/compliance/synthesis/universal_cascade
+підмножину (1229 тестів) — знайдено 6 реальних провалів, розслідувано
+кожен до кореня (не довіряючи докстрінгам чи попереднім записам).
+
+**Знахідка 1 (5 провалів з одного кореня):**
+`core/pharma_endpoint_health_sentinel.py::p_cascade_screen()` хардкодив
+`stage_results == 3` — застаріле з сесії 243 (19.08.2026), коли
+Fibonacci Hypersphere Sector Pruning додав реальну Stage 0
+(`sector_prune`) перед наявними lipinski/admet/vqe — `/pharma/
+cascade-screen` живо повертає 4 стадії з того часу. Проба мовчки
+провалювалась кожен прогін, каскадуючись у 5 тестів
+(`test_all_probes_pass_on_healthy_codebase`, `test_n_tested_matches_
+n_passed`, `test_every_probe_has_a_name_and_status`, `test_deployment_
+gate_true_on_healthy_code`, `test_response_structure`). K-103 раніше
+задокументував ці 5 як "pre-existing backlog" (підтверджено `git
+stash`), але не дійшов до кореня — цей прохід довів розслідування до
+кінця.
+
+**Знахідка 2 (1 провал):** `tests/unit/test_pharma_reality_upgrade_v3.py::
+test_no_reference_comparison_without_ref` стверджував, що ключ
+`reference_comparison` відсутній у hit, коли референс не задано —
+застаріле з K-58 (22.08.2026), коли `ScreenHit` став типізованою
+Pydantic response_model. Задекларований `Optional[...] = None`
+завжди серіалізується як `null` на HTTP-межі — ніколи не є genuinely
+відсутнім. Це свідомий, кращий дизайн для проєкту з 30+ типізованих
+SDK (стабільна схема). Виправлено тест на `is None`, узгоджено з
+сусіднім тестом того ж файлу (`test_reference_compound_name_none_
+without_ref`), який уже коректно перевіряв саме так.
+
+**Живо перевірено:** обидва фікси, повторний прогін підмножини —
+**1229/1229** (було 1223/1229). `test_pharma_endpoint_health_
+sentinel.py` окремо — **15/15** (було 10/15).
+
+Коміт: `f2b0820`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
