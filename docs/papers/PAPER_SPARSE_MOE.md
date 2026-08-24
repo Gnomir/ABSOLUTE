@@ -7,6 +7,21 @@
 **Target Journals:** NeurIPS · ICML · ICLR · MLSys  
 **Keywords:** mixture-of-experts · sparse routing · Grover amplitude · gating mechanism · computational efficiency · load balancing
 
+> **STATUS (КОРЕКЦІЯ 24.08.2026,
+> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`):
+> NOT IMPLEMENTED — theoretical design only.** Живо перепідтверджено:
+> пошук по всьому репозиторію на `GroverMoE`, `expert_centroid`,
+> `top_k_gates` дає нуль влучень поза цим документом (той самий стан,
+> що й в оригінальному аудиті 25.07.2026 — не регрес, фікс просто
+> ніколи не був зроблений). `docs/ABSOLUTE_ARCHITECTURE_ARTICLE.md`
+> сам перелічує Sparse MoE з плейсхолдером "—", підтверджуючи це як
+> невиконаний пункт дорожньої карти. Конкретні бенчмарки нижче
+> (прискорення 2.5×, "GroverMoE-1B: 1.2B params") — проєктні цілі,
+> не виміряні результати. Математична ідея (Grover-амплітуда як
+> gating-функція) залишається валідною пропозицією для майбутньої
+> роботи; ця корекція стосується лише статусу реалізації, не
+> математичного обґрунтування.
+
 ---
 
 ## Abstract
