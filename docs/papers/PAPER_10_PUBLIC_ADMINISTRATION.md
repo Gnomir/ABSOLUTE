@@ -9,6 +9,26 @@
 **Target Journals:** Government Information Quarterly (Elsevier) · Decision Support Systems (Elsevier) · Public Administration Review · International Journal of Information Management · European Journal of Information Systems  
 **Keywords:** e-government · decision support systems · budget allocation · urban planning · emergency dispatch · quantum-inspired · EU AI Act · public sector AI · post-conflict reconstruction
 
+> **КОРЕКЦІЯ (24.08.2026,
+> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`): диспетч-
+> алгоритм Є базовою лінією, яку заявляє перевершити.** Живо
+> перепідтверджено (`api/routes/government.py`, той самий стан, що й
+> в оригінальному аудиті 25.07.2026): Таблиця 4.2 заявляє покращення
+> 11-23% над евристикою "найближчий підрозділ" через maximin-fairness
+> оцінку амплітудою. `dispatch_emergency()` (рядки 612+) буквально
+> обчислює `key=lambda u: _haversine_km(u.lat, u.lon, inc.lat,
+> inc.lon)` і бере мінімум — **це і є** евристика найближчого
+> підрозділу; амплітуда лише збурює звітований ETA, ніколи не впливає
+> на те, який підрозділ обрано. Обчислення Джині/Лоренца не існує
+> ніде у файлі — нуль влучень на `Gini`/`Lorenz`, попри присвячену
+> математичну секцію §2.2 й заголовне твердження абстракту
+> ("покращення Джині на 0.07"). API нагляду людиною (HRT-токени,
+> `/explain/{id}`, `/override/{id}`) із §5.2 — нуль влучень, не
+> існує взагалі. Емерджентний алгоритм диспетчеризації реально
+> працює (Haversine-відстань, коректна геометрія) — проблема не в
+> тому, що він зламаний, а в тому, що абстракт заявляє покращення над
+> самим собою, поданим як зовнішня базова лінія.
+
 ---
 
 ## Abstract
