@@ -280,6 +280,67 @@ The Silicon Monolith v2.0.0 architecture is **theoretically sound** but requires
 
 ---
 
+## 🧪 Post-Implementation Empirical Follow-Up (24.08.2026)
+
+Реалізацію проведено (`experiments/silicon_monolith_v2/`), незалежно від
+цього документа. Живо перевірено (докладний журнал — `docs/reports/
+THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`, Кроки 13-15):
+
+### Крок 13 — реальний, раніше незадокументований катастрофічний провал
+
+Оригінальний прогін порівняння (`comparison_results.json`, seed=42):
+Method B (Silicon Monolith) — **loss=66.73, accuracy=1.56%** — гірше за
+випадкове вгадування; Method A (звичайна лінійна регресія, той самий
+датасет) — loss=0.000143, accuracy=100%. Жодного з цих реальних чисел
+не було в жодному документі до цього проходу.
+
+**Корінь причини (знайдено читанням реального коду `trainer.py`, не
+докстрінга):** прямий прохід обчислював `predictions = X @ sign(w)` без
+жодного масштабного коефіцієнта (`alpha`) чи зсуву (`bias`) —
+бінаризовані ±1-ваги без масштабу структурно не можуть відтворити
+неперервний вихід регресії; це відповідає стандартній BNN-літературі
+(XNOR-Net), яка завжди включає `alpha`/`bias`, а не є специфічною
+помилкою імплементації.
+
+### Крок 14 — фікс перевірено, драматичний, але неповний успіх
+
+Додано `alpha`/`bias` (навчаються разом із вагами) до
+`method_b_monolith/trainer.py`. Живий повторний прогін на ТОМУ Ж
+датасеті (`run_comparison_v2_scale_bias.py`):
+
+| Метрика | До фіксу | Після фіксу | Method A (стеля) |
+|---|---|---|---|
+| Loss | 66.73 | **0.008455** | 0.000143 |
+| Accuracy | 1.56% | **74.4%** | 100% |
+| Норма градієнта (макс) | 30.80 | 0.2554 | — |
+| Дисперсія loss | 267.19 | 0.000852 | — |
+
+### Крок 15 — розрив 74.4%→100% розкладено точно, без тренування
+
+Замкненою формою (`np.linalg.lstsq`, не SGD): неперервний OLS-оптимум
+(математична стеля для БУДЬ-якої лінійної моделі) = 100% accuracy.
+Найкраща можлива ±1-конфігурація (`sign()` від OLS) з точним
+`alpha`/`bias` = **80.5%** accuracy. Реально натренований Method B =
+74.4%. **Висновок: розрив 100%→74.4% ділиться на ~20 в.п. фундаментальної
+ємності бінарних ваг (100%→80.5%, неминуче для ±1-квантування) і ~6
+в.п. реальної, вимірної неоптимальності тренування (80.5%→74.4%,
+Q-ADAM/SGD не досягає навіть відомої хорошої бінарної конфігурації).**
+
+**Статус оновлено:** з "CONCEPTUAL VALIDATION REQUIRED" (реалізації не
+існувало) на **"EMPIRICALLY VALIDATED, PARTIAL SUCCESS"** — архітектура
+працює й навчається, критичний scale/bias-баг знайдено й виправлено
+живо, залишок розриву кількісно пояснено (не "магічна" відсутність
+пояснення), паритету з неперервним базлайном ще не досягнуто. Подальша
+робота (не в обсязі цього проходу): пошук глобально найкращої бінарної
+конфігурації чи покращення Q-ADAM для наближення до відомої 80.5%-стелі.
+
+Живі файли: `experiments/silicon_monolith_v2/method_b_monolith/
+trainer.py` (змінено), `experiments/silicon_monolith_v2/run_comparison_
+v2_scale_bias.py`, `experiments/silicon_monolith_v2/diagnose_binary_
+capacity_ceiling.py` (нові).
+
+---
+
 ## 📚 References
 
 1. **Binary Neural Networks:** Hubara et al. (2016) "Binarized Neural Networks"
@@ -290,6 +351,8 @@ The Silicon Monolith v2.0.0 architecture is **theoretically sound** but requires
 
 ---
 
-**STATUS: AUDIT COMPLETE — AWAITING IMPLEMENTATION DECISION**
+**STATUS: AUDIT COMPLETE — IMPLEMENTED + EMPIRICALLY VALIDATED (24.08.2026,
+partial success, 74.4% vs 100% baseline, gap quantified — see §"Post-
+Implementation Empirical Follow-Up" above)**
 
 Слава Україні! 🇺🇦
