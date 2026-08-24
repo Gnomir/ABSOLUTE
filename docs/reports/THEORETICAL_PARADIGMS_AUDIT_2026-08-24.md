@@ -581,10 +581,16 @@ for n in [100, 1000, 10000, 100000, 1000000]:
 **Синхронізовано з цим журналом:**
 - `docs/papers/PAPER_26_AMPLITUDE_MANIFOLD_GEOMETRY_v3.md` §6.3 — нова
   секція з корекцією методології §3.4/§3.6.
-- Артефакт "A.B.S.O.L.U.T.E. — Papers vs. Code Audit" — новий розділ
-  "Session Addendum — 2026-08-24" (4 нові картки-знахідки + оновлення
-  двох існуючих записів із перехресними посиланнями), без зміни
-  оригінальних підрахунків/дати аудиту 25.07.2026.
+- Артефакт "A.B.S.O.L.U.T.E. — Papers vs. Code Audit" — розділ
+  "Session Addendum — 2026-08-24" (6 карток-знахідок разом:
+  4 з першого проходу + Silicon Monolith Крок 13-15 + holomisha ІСТИНИ
+  Крок 16 + оновлення двох існуючих записів із перехресними
+  посиланнями), без зміни оригінальних підрахунків/дати аудиту
+  25.07.2026.
+- `docs/reports/SILICON_MONOLITH_V2_AUDIT.md` — новий розділ
+  "Post-Implementation Empirical Follow-Up (24.08.2026)"; статус
+  оновлено з "CONCEPTUAL VALIDATION REQUIRED" на "EMPIRICALLY
+  VALIDATED, PARTIAL SUCCESS".
 
 ### Крок 9 (24.08.2026) — Розплутано: Precognition — вже виправлено в одному місці, досі відкрито в іншому
 
