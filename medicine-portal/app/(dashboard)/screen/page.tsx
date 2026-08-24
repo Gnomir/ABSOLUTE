@@ -1535,7 +1535,7 @@ function UniversalCascadeTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={panelStyle}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.9rem' }}>
-          Той самий каскадний рушій (`_cascade_pipeline`), параметризований під 5 доменних шаблонів і 5 режимів роботи — від одного проходу (STANDARD) до 3 раундів прогресивного звуження (ITERATIVE) чи негативного контролю на відкинутих сполуках (CALIBRATE).
+          Той самий каскадний рушій (`_cascade_pipeline`), параметризований під 5 доменних шаблонів і 5 режимів роботи — від одного проходу (STANDARD) до 3 раундів прогресивного звуження (ITERATIVE), негативного контролю на відкинутих сполуках (CALIBRATE) чи повної валідації з підсумковим вердиктом (VALIDATE).
         </p>
         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
           <input
