@@ -28,11 +28,11 @@ SUCCESS: Circuit remains CLOSED with 0 failures
 
 ================================================================================
 
-  File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 325, in <module>
+  File "D:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 325, in <module>
     main()
-  File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 304, in main
+  File "D:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 304, in main
     demo_failure_threshold()
-  File "E:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 68, in demo_failure_threshold
+  File "D:\A.B.S.O.L.U.T.E\scripts\demo_circuit_breaker.py", line 68, in demo_failure_threshold
     print("DEMO 2: Failure Threshold Reached (CLOSED \u2192 OPEN)")
   File "C:\Users\Lenovo\AppData\Local\Programs\Python\Python311\Lib\encodings\cp1251.py", line 19, in encode
     return codecs.charmap_encode(input,self.errors,encoding_table)[0]

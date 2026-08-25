@@ -1,0 +1,98 @@
+PowerShell 7.5.5
+
+   A new PowerShell stable release is available: v7.6.5
+   Upgrade now, or check out the release page at:
+     https://aka.ms/PowerShell-Release?tag=v7.6.5
+
+PS C:\Users\mama> cd E:\skript
+PS E:\skript> python verify_cross_machine_determinism.py
+========================================================================
+A.B.S.O.L.U.T.E. cross-machine determinism check
+========================================================================
+Python:   3.11.9 (cpython)
+Platform: Windows-10-10.0.19045-SP0
+Machine:  AMD64 / Intel64 Family 6 Model 37 Stepping 5, GenuineIntel
+------------------------------------------------------------------------
+      qubits               P (amplitude)
+------------------------------------------------------------------------
+           1          0.5000000000000001
+           2                         1.0
+           3          0.9453124999999999
+           5          0.9991823155432941
+           8          0.9999470421032736
+          13          0.9999157752494188
+          15          0.9999868295189768
+          20           0.999999756965361
+          21          0.9999999715839161
+          25          0.9999999999825291
+          30          0.9999999993207263
+          34          0.9999999999899198
+          35          0.9999999999985427
+          40          0.9999999999999014
+          45          0.9999999999999993
+          50          0.9999999999999998
+          53                         1.0
+          54                         1.0
+          60                         1.0
+         100                         1.0
+        1023                         1.0
+        1024                         1.0
+        5000                         1.0
+      100000                         1.0
+  5000000000                         1.0
+------------------------------------------------------------------------
+RESULT HASH:  89cebf96b354d4da1f9abd7b0636816e5f3efa083f6e7b16fef9c915420d0272
+RECEIPT HASH: c6db77031ceda2fdc1c0e6209c17a3707c254b4be248a0cc538ce9137fbd2d2e
+========================================================================
+Compare BOTH hash lines across all machines. Identical RESULT HASH
+= the O(1) formula is hardware-independent (raw math). Identical
+RECEIPT HASH = the actual reproducibility_receipt mechanism the
+product ships (JSON canonicalization + SHA-256) is ALSO hardware-
+independent, not just the underlying formula. A mismatch in either
+will show exactly where via the table above.
+PS E:\skript> py verify_cross_machine_determinism.py
+========================================================================
+A.B.S.O.L.U.T.E. cross-machine determinism check
+========================================================================
+Python:   3.11.9 (cpython)
+Platform: Windows-10-10.0.19045-SP0
+Machine:  AMD64 / Intel64 Family 6 Model 37 Stepping 5, GenuineIntel
+------------------------------------------------------------------------
+      qubits               P (amplitude)
+------------------------------------------------------------------------
+           1          0.5000000000000001
+           2                         1.0
+           3          0.9453124999999999
+           5          0.9991823155432941
+           8          0.9999470421032736
+          13          0.9999157752494188
+          15          0.9999868295189768
+          20           0.999999756965361
+          21          0.9999999715839161
+          25          0.9999999999825291
+          30          0.9999999993207263
+          34          0.9999999999899198
+          35          0.9999999999985427
+          40          0.9999999999999014
+          45          0.9999999999999993
+          50          0.9999999999999998
+          53                         1.0
+          54                         1.0
+          60                         1.0
+         100                         1.0
+        1023                         1.0
+        1024                         1.0
+        5000                         1.0
+      100000                         1.0
+  5000000000                         1.0
+------------------------------------------------------------------------
+RESULT HASH:  89cebf96b354d4da1f9abd7b0636816e5f3efa083f6e7b16fef9c915420d0272
+RECEIPT HASH: c6db77031ceda2fdc1c0e6209c17a3707c254b4be248a0cc538ce9137fbd2d2e
+========================================================================
+Compare BOTH hash lines across all machines. Identical RESULT HASH
+= the O(1) formula is hardware-independent (raw math). Identical
+RECEIPT HASH = the actual reproducibility_receipt mechanism the
+product ships (JSON canonicalization + SHA-256) is ALSO hardware-
+independent, not just the underlying formula. A mismatch in either
+will show exactly where via the table above.
+PS E:\skript>
