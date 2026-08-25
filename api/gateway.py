@@ -249,6 +249,19 @@ async def lifespan(app: FastAPI):
         except Exception as _e:
             print(f"⚠️  ADMET model pre-warm failed (non-fatal, lazy-loads on first request): {_e}")
 
+        # K-119 follow-up: same lazy-singleton pattern (_load_attempted
+        # guard, joblib.load), a different resource -- the target-
+        # similarity reference-ligand dataset used by pharma.py's
+        # ligand-based 2D Tanimoto screening. Smaller cold cost (~380ms
+        # measured, a 143KB file, vs. the ADMET models' 3-4s) but the
+        # same fix at negligible extra startup cost.
+        try:
+            import core.target_reference_screening as _target_ref
+            await asyncio.to_thread(_target_ref._load)
+            print("✅ Target-reference-ligand dataset pre-warmed")
+        except Exception as _e:
+            print(f"⚠️  Target-reference-ligand pre-warm failed (non-fatal, lazy-loads on first request): {_e}")
+
     yield
 
     # Shutdown: Cleanup

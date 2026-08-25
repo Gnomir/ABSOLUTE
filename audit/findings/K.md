@@ -4825,6 +4825,14 @@ lazy-singleton (`_load_attempted`) коректний, але "лінивий" �
 
 **Файл:** `api/gateway.py` (`lifespan()`).
 
+**Доповнення (той самий коміт-серія):** той самий lazy-singleton
+патерн (`_load_attempted`, `joblib.load`) знайдено втретє —
+`core/target_reference_screening.py` (Tanimoto-подібність до
+референс-лігандів, живо використовується в `pharma.py`, cold cost
+~380мс на 143KB файлі). Додано до того самого pre-warm блоку.
+Живо: `docker logs` показує `✅ Target-reference-ligand dataset
+pre-warmed`, контейнер здоровий після редеплою.
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
