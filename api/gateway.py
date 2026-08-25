@@ -122,6 +122,7 @@ from api.middleware.specnaz_guard import specnaz_guard
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, WebSocket, Request, Query
 from fastapi.responses import JSONResponse
+import asyncio
 import os
 import time
 import json
@@ -227,6 +228,26 @@ async def lifespan(app: FastAPI):
             start_scheduler()
         except Exception as _e:
             print(f"⚠️  Notification scheduler failed to start (non-fatal): {_e}")
+
+        # K-113: the ADMET/DILI/hERG RandomForest models (core/ml_models/
+        # *.joblib) were only ever loaded lazily on first request --
+        # sentinel probes and real users alike paid a real, one-off
+        # joblib.load cost (live-measured 3-4s) on whichever request
+        # happened to be first. The models themselves already cache
+        # correctly after that (double-checked-locking singleton, no bug
+        # there) -- this just moves the one-time cost to startup, before
+        # any real traffic arrives, instead of onto an unlucky user.
+        # Guarded like the scheduler above: hundreds of tests construct a
+        # fresh app via TestClient and don't need this ~4-8s load.
+        try:
+            import core.cns_penetration_predictor as _cns_predictor
+            import core.dili_herg_predictor as _dili_herg_predictor
+            import core.prediction_uncertainty  # noqa: F401 -- shares the two modules above, nothing extra to warm
+            await asyncio.to_thread(_cns_predictor._load_models)
+            await asyncio.to_thread(_dili_herg_predictor._load_models)
+            print("✅ ADMET/DILI/hERG RandomForest models pre-warmed")
+        except Exception as _e:
+            print(f"⚠️  ADMET model pre-warm failed (non-fatal, lazy-loads on first request): {_e}")
 
     yield
 
