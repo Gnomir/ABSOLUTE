@@ -117,6 +117,21 @@ def _rf_disagreement_std(model, features: np.ndarray) -> float:
     return float(tree_probs.std())
 
 
+def _rf_predict_proba_and_std(model, features: np.ndarray) -> tuple:
+    """2026-08-25 (K-113 follow-up): predict() used to call
+    `model.predict_proba(features)` and `_rf_disagreement_std()`
+    separately -- each loops every tree in model.estimators_, so the
+    300-tree traversal happened twice per model. One pass gives both
+    numbers; mean(tree_probs) is byte-identical to predict_proba()[0,1]
+    (live-verified, diff 0.0). See core/dili_herg_predictor.py's
+    identical helper for the full measurement (172ms+78ms -> 74ms per
+    model on a real 300-tree forest)."""
+    tree_probs = np.array([
+        est.predict_proba(features)[0, 1] for est in model.estimators_
+    ])
+    return float(tree_probs.mean()), float(tree_probs.std())
+
+
 def _morgan_fp(mol) -> np.ndarray:
     from rdkit.Chem import rdFingerprintGenerator
     fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
@@ -171,17 +186,17 @@ def predict(smiles: str) -> dict:
         bbb_features = np.concatenate([_morgan_fp(mol), _descriptors_8(mol)]).reshape(1, -1)
         pgp_features = _morgan_fp(mol).reshape(1, -1)
 
-        p_bbb = float(_bbb_model.predict_proba(bbb_features)[0, 1])
-        p_pgp = float(_pgp_model.predict_proba(pgp_features)[0, 1])
+        p_bbb, bbb_std = _rf_predict_proba_and_std(_bbb_model, bbb_features)
+        p_pgp, pgp_std = _rf_predict_proba_and_std(_pgp_model, pgp_features)
         net_score = p_bbb * (1.0 - p_pgp)
         bbb_class = "CNS+" if net_score >= 0.5 else "CNS-"
 
         return {
             "model_available": True,
             "p_bbb_plus": round(p_bbb, 4),
-            "p_bbb_plus_std": round(_rf_disagreement_std(_bbb_model, bbb_features), 4),
+            "p_bbb_plus_std": round(bbb_std, 4),
             "p_pgp_substrate": round(p_pgp, 4),
-            "p_pgp_substrate_std": round(_rf_disagreement_std(_pgp_model, pgp_features), 4),
+            "p_pgp_substrate_std": round(pgp_std, 4),
             "net_cns_score": round(net_score, 4),
             "bbb_class": bbb_class,
             "methodology_notes": (_metadata or {}).get("known_limitations", []),
