@@ -4713,6 +4713,14 @@ WebSocket: handshake succeeded (/ws/stream, authenticated)` →
 перебудований `check_auth`/`main`), `api/gateway.py`
 (`websocket_endpoint` — license_key параметр + forward).
 
+**Чесна межа (Рівень 3/4 з `WORK_DISCIPLINE.md`):** перевірено —
+жоден клієнт у цьому репозиторії (`medicine-portal`, `sdk-python`,
+`sdk-js`, `mcp_server`, `vscode-extension`) наразі НЕ викликає
+`/ws/stream` взагалі (`grep` по всіх, 0 збігів). Ендпоінт тепер
+структурно коректний і живо перевірений напряму, але жоден реальний
+клієнтський UI/SDK ще ним не користується — не заявляю "готово" на
+рівні 3/4, лише "ендпоінт більше не зламаний".
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
