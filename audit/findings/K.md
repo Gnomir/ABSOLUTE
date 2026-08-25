@@ -4919,6 +4919,18 @@ artifacts). Обсяг: лише медичний/фарма-дотичний к
 сканувались на предмет власного мертвого коду цим проходом (поза
 явним медичним скоупом, без окремого підтвердження партнера).
 
+**Доповнення — 4 поодинокі пари розібрано:** `docs/AQOE_ACCURACY_
+TIERS.md` vs `docs/reports/AQOE_ACCURACY_TIERS.md` — README.md і
+SESSIONS_ARCHIVE.md явно вказують на `docs/AQOE_ACCURACY_TIERS.md` як
+канонічний → `docs/reports/` копію переміщено в
+`archive/obsolete_docs/`. `quantum_irrelevance_..._spec.md` vs
+`.pdf.md` — НЕ дублікат, INDEX.md явно трактує їх як 2 окремі записи
+("English" vs "PDF version") — не чіпав. `ADMIN_AI_DASHBOARD_TEST_
+COVERAGE.md` (docs/ vs tests/) і `vscode-extension/AUDIT_REPORT.md`
+(root vs docs/02-reference-guides/) — недостатньо чіткий сигнал
+канонічності (жодного явного посилання-вказівника), залишено без
+змін.
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
