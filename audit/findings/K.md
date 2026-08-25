@@ -4762,4 +4762,37 @@ passed + 1 xfailed у `test_pharma_endpoint_health_sentinel.py`, без
 
 ---
 
+### K-118 — K-117 продовжено: той самий подвійний прохід дерев знайдено втретє, у `core/prediction_uncertainty.py` (25.08.2026)
+
+Після K-117 перевірив, чи не повторюється той самий патерн деінде —
+`grep -rl "estimators_"` знайшов третій файл:
+`core/prediction_uncertainty.py::quantify()` (обгортає ті самі 4
+ADMET-моделі для `POST /compliance/uncertainty-quantification/check`).
+Той самий баг: `model.predict_proba(features)` (сама вже проходить усі
+дерева) + окремий ручний Python-цикл по `model.estimators_` для
+`std` — подвійний прохід. `tree_vote_agreement_pct()` — окрема,
+законна третя функція (`est.predict()` — жорсткий клас, не ймовірність,
+не перетинається з proba-циклом, не чіпав).
+
+**Виправлено:** замінено на вже наявний з K-117
+`mod._rf_predict_proba_and_std(model, features)` (файл динамічно
+імпортує `cns_penetration_predictor`/`dili_herg_predictor` як `mod`,
+обидва вже мають цю функцію).
+
+**Живо перевірено:** ізольований виклик `quantify('bbb', ...)` —
+byte-exact той самий словник до і після фіксу (`assert` пройшов).
+Ізольована тепла латентність: 216мс → 118мс (~1.8×). 4/4
+`test_compliance.py -k uncertainty` пройшли. Пересобраний і
+передеплоєний `absolute-api`, реальний `POST
+/compliance/uncertainty-quantification/check` через `curl` з реальною
+сесією/CSRF: та сама відповідь (`point_estimate=0.758,
+prediction_std=0.4274, tree_vote_agreement_pct=75.7`), теплі виклики
+402-641мс (включає auth/CSRF/rate-limiter middleware + RDKit SMILES-
+парсинг поверх самого ML-фіксу, тож не пряме порівняння з
+ізольованими 118мс).
+
+**Файл:** `core/prediction_uncertainty.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

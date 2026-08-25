@@ -114,11 +114,16 @@ def quantify(model_name: str, smiles: str) -> Dict[str, Any]:
     else:
         features = mod._morgan_fp(mol).reshape(1, -1)
 
-    point_estimate = float(model.predict_proba(features)[0, 1])
-    tree_probs = np.array([
-        est.predict_proba(features)[0, 1] for est in model.estimators_
-    ])
-    std = float(tree_probs.std())
+    # 2026-08-25 (K-117 follow-up): was `model.predict_proba(features)`
+    # (loops every tree in model.estimators_ and averages -- that's what
+    # predict_proba IS) plus a second, separate manual loop over the same
+    # trees for `std` -- the exact same double-traversal bug K-117 fixed
+    # in the two source modules this file wraps. Uses the fix from
+    # whichever of those two modules `mod` is (both now expose the same
+    # helper); tree_vote_agreement_pct's own loop below is genuinely
+    # separate work (hard-class predict(), not predict_proba()), not
+    # touched.
+    point_estimate, std = mod._rf_predict_proba_and_std(model, features)
     agreement = tree_vote_agreement_pct(model, features)
 
     return {
