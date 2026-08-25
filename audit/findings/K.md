@@ -4933,4 +4933,23 @@ COVERAGE.md` (docs/ vs tests/) і `vscode-extension/AUDIT_REPORT.md`
 
 ---
 
+### K-121 — CSV-шаблон бібліотеки: реальна UX-прогалина закрита (25.08.2026)
+
+Побічна знахідка з K-120: `medicine-portal/public/compound_library_
+template.csv` (реальний, свіжий приклад — Aspirin/Caffeine з коректним
+SMILES/дескрипторами) ніде не був підключений в UI, хоча сторінка
+`library` має живий CSV/TSV-upload. Не мертвий код, а гап — додано
+посилання "Завантажити приклад CSV-шаблону" одразу під описом
+обов'язкових колонок.
+
+**Живо перевірено (4/4 рівні):** `npx tsc --noEmit` чисто;
+пересобраний+передеплоєний `absolute-web` (порт 3000); Playwright —
+реальний логін admin/Admin123! → `/library` → посилання рендериться з
+коректним `href="/compound_library_template.csv"`; `curl` на той URL
+— `200`, реальний CSV-вміст.
+
+**Файл:** `medicine-portal/app/(dashboard)/library/page.tsx`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

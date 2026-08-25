@@ -555,6 +555,16 @@ export default function LibraryPage() {
         <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
           Обов&apos;язкові колонки: name, smiles. Опційно: formula, mw, logp, hbd, hba, rotatable_bonds, tpsa, source, notes. До 10 000 рядків.
         </div>
+        <a
+          href="/compound_library_template.csv"
+          download
+          style={{
+            marginTop: '0.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+            fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', textDecoration: 'none',
+          }}
+        >
+          <Download size={11} /> Завантажити приклад CSV-шаблону
+        </a>
       </div>
 
       {/* Library screen — bulk filter over real uploaded compounds */}
