@@ -140,13 +140,23 @@ def main():
     return input_tokens, target_tokens, chosen, holdout_input, holdout_target, holdout_row
 
 
-def prepare_batch(n_train: int = 150, n_holdout: int = 40, scan_limit: int = 2000):
+def prepare_batch(n_train: int = 150, n_holdout: int = 40, scan_limit: int = 2000,
+                   split_seed: int = None):
     """Part 5 (фінал.txt): a real batch of N molecules instead of 4 -- each
     molecule is ONE token (seq_len=1, see lib.rs Part 5 comment for why),
     real 12-dim target (NOT tiled to 64 -- the whole point of the Linear
     Readout Head is that it maps D_HEAD->NUM_LABELS itself), plus a real
     mask array (1.0 = real Tox21 label present, 0.0 = missing) instead of
     silently treating missing labels as p=0.5 like Parts 3/4 did.
+
+    split_seed (Part 13, 2026-08-25): None (default) keeps the original
+    behavior every prior part (1-12) depends on -- deterministic first-N/
+    next-N split in the real CSV's own row order. Passing an int instead
+    shuffles the row order (Random(split_seed).shuffle) before splitting,
+    so a different, still-reproducible train/holdout partition of the
+    same molecules can be tested. Part 12 varied weight-init seed on a
+    FIXED split; this is the complementary check the honest limit in
+    RESULTS.md Part 12 called out -- split-sensitivity was never tested.
     """
     print(f"[INFO] Reading real Tox21 data from {TOX21_CSV}")
     rows = load_valid_rows(limit_scan=scan_limit)
@@ -170,8 +180,13 @@ def prepare_batch(n_train: int = 150, n_holdout: int = 40, scan_limit: int = 200
     if len(rows) < need:
         raise ValueError(f"only {len(rows)} usable rows, need {need}")
 
+    if split_seed is not None:
+        import random
+        random.Random(split_seed).shuffle(rows)
+
     # Deterministic split: first n_train rows (in the real CSV's own order,
-    # not shuffled/cherry-picked) train, next n_holdout are held out.
+    # not shuffled/cherry-picked, unless split_seed shuffled them above)
+    # train, next n_holdout are held out.
     train_rows = rows[:n_train]
     holdout_rows = rows[n_train:n_train + n_holdout]
 
