@@ -29,10 +29,10 @@ interface LedgerEntry {
     id: string;
     amount: number;
     balance_after: number;
-    operation_type: string;
-    package_id: string | null;
+    type: string;
+    package: string | null;
     endpoint: string | null;
-    created_at: string;
+    timestamp: string | null;
 }
 
 interface EstimateResult {
@@ -73,7 +73,8 @@ function fmtNum(n: number) {
     return n.toLocaleString();
 }
 
-function fmtDate(iso: string) {
+function fmtDate(iso: string | null) {
+    if (!iso) return '—';
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -248,8 +249,8 @@ export default function CreditsPage() {
     useEffect(() => {
         if (tab !== 'history') return;
         setLoadingHistory(true);
-        apiFetch<{ items: LedgerEntry[]; total: number; page: number }>(`/billing/credits/history?page=${historyPage}&page_size=20`)
-            .then(d => { setHistory(d.items); setHistoryTotal(d.total); })
+        apiFetch<{ transactions: LedgerEntry[]; total: number; page: number }>(`/billing/credits/history?page=${historyPage}&page_size=20`)
+            .then(d => { setHistory(d.transactions ?? []); setHistoryTotal(d.total ?? 0); })
             .catch(() => { setHistory([]); setHistoryTotal(0); })
             .finally(() => setLoadingHistory(false));
     }, [tab, historyPage]);
@@ -398,9 +399,9 @@ export default function CreditsPage() {
                                 <tbody>
                                     {history.map((entry, i) => (
                                         <tr key={entry.id} style={{ borderBottom: '1px solid var(--border)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)' }}>
-                                            <td style={{ padding: '0.45rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>{fmtDate(entry.created_at)}</td>
+                                            <td style={{ padding: '0.45rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>{fmtDate(entry.timestamp)}</td>
                                             <td style={{ padding: '0.45rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: entry.amount > 0 ? 'var(--mint)' : 'var(--text-primary)' }}>
-                                                {OP_LABEL[entry.operation_type] || entry.operation_type}
+                                                {OP_LABEL[entry.type] || entry.type}
                                             </td>
                                             <td style={{ padding: '0.45rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, color: entry.amount > 0 ? 'var(--mint)' : 'var(--red)' }}>
                                                 {entry.amount > 0 ? '+' : ''}{entry.amount.toLocaleString()}
@@ -409,7 +410,7 @@ export default function CreditsPage() {
                                                 {entry.balance_after.toLocaleString()}
                                             </td>
                                             <td style={{ padding: '0.45rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {entry.endpoint || entry.package_id || '—'}
+                                                {entry.endpoint || entry.package || '—'}
                                             </td>
                                         </tr>
                                     ))}

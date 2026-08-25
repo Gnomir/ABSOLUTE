@@ -5139,4 +5139,61 @@ aqua_dialogue_agent.py`, `tests/unit/test_api_dialogue.py`.
 
 ---
 
+### K-126 — 3 реальні баги від живого користування сайтом: History-крах, кеш іконок структур, регістр пошуку перевірено (25.08.2026)
+
+Партнер повідомив 3 конкретні знахідки з реального користування сайтом
+(не з коду). Усі перевірено живо перед фіксом.
+
+**1. `/billing/credits`, вкладка HISTORY — крах при будь-якому
+відкритті, живо відтворено (`TypeError: Cannot read properties of
+undefined (reading 'length')`).** Корінь: фронтенд
+(`medicine-portal/.../billing/credits/page.tsx`) очікував
+`{items: LedgerEntry[]}` від `GET /billing/credits/history`, реальний
+бекенд (`api/utils/credit_manager.py::get_history`) повертає
+`{transactions: [...]}` — поле `items` НІКОЛИ не існувало, `d.items`
+завжди `undefined`, `history.length` завжди падав. Плюс поля
+всередині кожного запису теж не збігались: `operation_type`→`type`,
+`package_id`→`package`, `created_at`→`timestamp`. Виправлено
+фронтенд (бекенд-контракт уже використовується SDK+тестами, чіпати
+ризикованіше) — `LedgerEntry` та рендер приведено до реальних полів,
+`fmtDate` тепер приймає `string | null`.
+
+**2. `/library` — іконки структур сполук ніколи не кешувались,
+підтягувались заново після кожного перезавантаження сторінки.**
+Корінь: усі 3 ендпоінти рендерингу 2D-структури
+(`api/routes/pharma_library.py` — `GET /{compound_id}/structure`,
+`POST` і `GET /structure/preview`) поверталися голим
+`Response(content=image_bytes, ...)` — жодного `Cache-Control`
+взагалі. Рендеринг детермінований (той самий SMILES+формат+розмір →
+той самий байт-у-байт результат), тож ідеальний кандидат для довгого
+кешу. Виправлено: `public, max-age=31536000, immutable` на двох
+SMILES-based (без автентифікації за задумом) ендпоінтах, `private,
+max-age=31536000, immutable` на owner-scoped ендпоінті (щоб публічний
+кеш не міг віддати структуру одного користувача іншому). Живо
+перевірено: `curl` — реальний заголовок `cache-control: public,
+max-age=31536000, immutable` присутній.
+
+**3. Регістрозалежний пошук — перевірено, НЕ відтворено для пошуку за
+назвою.** Живо: пошук `aspirin` (мала літера) коректно знайшов
+`Aspirin` (з великої) і в прямому curl-виклику, і в реальному
+браузері через Playwright — код `api/routes/pharma_library.py` вже
+має `LOWER(name) LIKE :search_name` (коментар у коді описує саме
+цей фікс з минулого). SMILES-гілка пошуку дійсно регістрозалежна —
+підтверджено окремим тестом (`CC(=O)...` знайшов, регістр-перевернутий
+варіант — ні) — але це навмисно (регістр у SMILES хімічно значущий:
+велика/мала літера = різний тип атома), не баг.
+
+**Живо перевірено (усі 3):** `pytest tests/unit/test_pharma_library.py`
+— 78/78; `tsc --noEmit` чисто; пересобрані+передеплоєні `absolute-api`
++ `absolute-web`; Playwright — реальний логін → `/billing/credits` →
+HISTORY → таблиця з реальними транзакціями (включно з викликами цієї
+ж сесії — `/pharma/admet`, `/compliance/uncertainty-quantification/
+check`), 0 консольних помилок; `curl` підтвердив `Cache-Control` на
+структурному ендпоінті.
+
+**Файли:** `medicine-portal/app/(dashboard)/billing/credits/page.tsx`,
+`api/routes/pharma_library.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

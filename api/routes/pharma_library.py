@@ -718,7 +718,16 @@ async def get_compound_structure(
     except RuntimeError as e:
         raise HTTPException(503, str(e))
 
-    return Response(content=image_bytes, media_type=_MEDIA_TYPES[format])
+    # 2026-08-25 (K-126): owner-scoped, so `private` (not `public`) --
+    # rendering is deterministic for a given compound_id+format+size, but
+    # a shared/proxy cache must not serve one user's structure image to
+    # another. Same underlying fix as the two preview endpoints below
+    # (no Cache-Control at all previously -- every page load re-fetched
+    # every structure icon, live-reported by the partner).
+    return Response(
+        content=image_bytes, media_type=_MEDIA_TYPES[format],
+        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+    )
 
 
 @router.post("/pharma/library/structure/preview")
@@ -733,7 +742,13 @@ async def preview_structure(payload: StructurePreviewRequest, request: Request):
     except RuntimeError as e:
         raise HTTPException(503, str(e))
 
-    return Response(content=image_bytes, media_type=_MEDIA_TYPES[payload.format])
+    # K-126: public -- unauthenticated by design (docstring above), and
+    # rendering is a pure function of (smiles, format, width, height), so
+    # the same output is safe to share across users/caches.
+    return Response(
+        content=image_bytes, media_type=_MEDIA_TYPES[payload.format],
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 @router.get("/pharma/library/structure/preview")
@@ -757,7 +772,17 @@ async def preview_structure_get(
     except RuntimeError as e:
         raise HTTPException(503, str(e))
 
-    return Response(content=image_bytes, media_type=_MEDIA_TYPES[format])
+    # K-126: this is the endpoint MoleculeStructure.tsx actually renders
+    # via <img src="...">, so this Cache-Control is what makes the "same
+    # structure icon reloads on every page visit" fix real for users --
+    # public (unauthenticated by design) + immutable (rendering is a pure
+    # function of smiles/format/width/height, so the same URL never
+    # produces a different image, matching every other structure-preview
+    # response above).
+    return Response(
+        content=image_bytes, media_type=_MEDIA_TYPES[format],
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
