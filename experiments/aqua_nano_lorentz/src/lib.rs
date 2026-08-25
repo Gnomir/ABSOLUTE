@@ -186,6 +186,21 @@ fn rand_f32() -> f32 {
     }
 }
 
+/// 2026-08-25 (AQUA Part 12 prep): SEED was a hardcoded constant with no
+/// way to change it from Python -- every training run (Parts 1-11)
+/// therefore started from byte-identical weight initialization, making
+/// repeated full runs on the same data produce identical numbers, not a
+/// real robustness check. Exposed so Python can vary it between runs.
+/// 0 is refused: xorshift with an all-zero state stays 0 forever
+/// (rand_f32() would return 0.0 on every call).
+#[pyfunction]
+fn set_seed(seed: u32) -> PyResult<()> {
+    unsafe {
+        SEED = if seed == 0 { 1 } else { seed };
+    }
+    Ok(())
+}
+
 // === ЦИКЛ НАВЧАННЯ (TRAINING LOOP) ===
 //
 // PyO3 adaptation: the draft's `fn main()` is exposed as a callable Python
@@ -265,6 +280,7 @@ fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_holdout_v2, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_reg, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_gs, m)?)?;
+    m.add_function(wrap_pyfunction!(set_seed, m)?)?;
     Ok(())
 }
 
