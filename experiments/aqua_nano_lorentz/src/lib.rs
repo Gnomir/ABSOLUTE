@@ -278,6 +278,7 @@ fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_holdout_bce, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_holdout_v2, m)?)?;
+    m.add_function(wrap_pyfunction!(predict_batch_v2, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_reg, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_gs, m)?)?;
     m.add_function(wrap_pyfunction!(set_seed, m)?)?;
@@ -668,7 +669,15 @@ fn evaluate_holdout_bce(
 // splitting descriptors into sub-groups) is left as future work, not
 // needed for this specific check.
 
-const NUM_LABELS: usize = 12; // Real number of Tox21 tasks
+// NUM_LABELS used to be a hardcoded `const = 12` (Tox21's task count).
+// Converted to a runtime value (2026-08-25, B3DB binary-classification
+// adaptation): every use below was already Vec-based, not a fixed-size
+// array, so nothing structurally required a compile-time constant --
+// `AquaNanoModelV2::new()` now takes `num_labels` explicitly, and
+// everywhere else derives it from `b_out.len()` (b_out's real length IS
+// the label count, no separate tracking needed). PyO3 default=12 on the
+// public training functions keeps every existing Tox21 script (Parts
+// 5-13) calling unchanged.
 
 enum WeightTargetV2 { Q, K, V, OutW, OutB }
 
@@ -677,8 +686,8 @@ struct AquaNanoModelV2 {
     w_q: Vec<f32>,
     w_k: Vec<f32>,
     w_v: Vec<f32>,
-    w_out: Vec<f32>, // [D_HEAD * NUM_LABELS]
-    b_out: Vec<f32>, // [NUM_LABELS]
+    w_out: Vec<f32>, // [D_HEAD * num_labels]
+    b_out: Vec<f32>, // [num_labels] -- its .len() IS the label count
     beta_base: f32,
     gamma: f32,
 }
@@ -713,14 +722,14 @@ impl ForwardScratch {
 }
 
 impl AquaNanoModelV2 {
-    fn new(beta_base: f32, gamma: f32) -> Self {
+    fn new(beta_base: f32, gamma: f32, num_labels: usize) -> Self {
         let init_w = |size: usize| (0..size).map(|_| (rand_f32() - 0.5) * 0.1).collect();
         Self {
             w_q: init_w(D_HEAD * D_HEAD),
             w_k: init_w(D_HEAD * D_HEAD),
             w_v: init_w(D_HEAD * D_HEAD),
-            w_out: init_w(D_HEAD * NUM_LABELS),
-            b_out: vec![0.0; NUM_LABELS],
+            w_out: init_w(D_HEAD * num_labels),
+            b_out: vec![0.0; num_labels],
             beta_base,
             gamma,
         }
@@ -830,10 +839,11 @@ impl AquaNanoModelV2 {
             }
         }
 
-        for l in 0..NUM_LABELS {
+        let num_labels = self.b_out.len();
+        for l in 0..num_labels {
             let mut sum = self.b_out[l];
             for d in 0..D_HEAD {
-                sum += pooled[d] * self.w_out[d * NUM_LABELS + l];
+                sum += pooled[d] * self.w_out[d * num_labels + l];
             }
             logits[l] = sum;
         }
@@ -857,13 +867,14 @@ fn calc_bce_loss_masked(logits: &[f32], targets: &[f32], mask: &[f32]) -> f32 {
 }
 
 fn evaluate_batch_v2(model: &AquaNanoModelV2, inp: &[f32], tgt: &[f32], msk: &[f32], num_mols: usize, seq_len: usize) -> f32 {
+    let num_labels = model.b_out.len();
     let mut total = 0.0;
-    let mut logits = vec![0.0; NUM_LABELS];
+    let mut logits = vec![0.0; num_labels];
     let mut scratch = ForwardScratch::new(seq_len); // allocated once, reused for all num_mols molecules
     for m in 0..num_mols {
         let mol_inp = &inp[m * seq_len * D_HEAD..(m + 1) * seq_len * D_HEAD];
-        let mol_tgt = &tgt[m * NUM_LABELS..(m + 1) * NUM_LABELS];
-        let mol_msk = &msk[m * NUM_LABELS..(m + 1) * NUM_LABELS];
+        let mol_tgt = &tgt[m * num_labels..(m + 1) * num_labels];
+        let mol_msk = &msk[m * num_labels..(m + 1) * num_labels];
         model.forward_single_molecule(mol_inp, seq_len, &mut logits, &mut scratch);
         total += calc_bce_loss_masked(&logits, mol_tgt, mol_msk);
     }
@@ -906,6 +917,7 @@ fn perturb_field_v2_parallel(
 /// Linear Readout Head, masked BCE, the same LR-decay+noise adaptive loop
 /// as Parts 2/4.
 #[pyfunction]
+#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, num_labels=12))]
 fn run_readout_head_training(
     epochs: usize,
     initial_lr: f32,
@@ -913,8 +925,9 @@ fn run_readout_head_training(
     targets: Vec<f32>,
     masks: Vec<f32>,
     seq_len: usize,
+    num_labels: usize,
 ) -> PyResult<(Vec<(usize, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
-    let num_molecules = targets.len() / NUM_LABELS;
+    let num_molecules = targets.len() / num_labels;
     if inputs.len() != num_molecules * seq_len * D_HEAD {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
@@ -925,10 +938,10 @@ fn run_readout_head_training(
     println!("==================================================");
     println!(" AQUA NANO-TRAINER V2 -- LINEAR READOUT HEAD + BATCH ");
     println!("==================================================");
-    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, NUM_LABELS={}, threads={}",
-        num_molecules, seq_len, D_HEAD, NUM_LABELS, rayon::current_num_threads());
+    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, num_labels={}, threads={}",
+        num_molecules, seq_len, D_HEAD, num_labels, rayon::current_num_threads());
 
-    let mut model = AquaNanoModelV2::new(1.0, 0.5);
+    let mut model = AquaNanoModelV2::new(1.0, 0.5, num_labels);
     let mut lr = initial_lr;
     let min_lr = 0.0001;
     let decay_factor = 0.8;
@@ -999,6 +1012,34 @@ fn run_readout_head_training(
     Ok((history, model.w_q, model.w_k, model.w_v, model.w_out, model.b_out))
 }
 
+/// B3DB adaptation (2026-08-25, partner request): returns per-molecule
+/// sigmoid probabilities instead of an aggregate loss -- needed to compute
+/// accuracy/ROC-AUC on the Python side (BCE alone isn't comparable to the
+/// sklearn baseline's headline accuracy=0.8917/ROC-AUC=0.9593 numbers).
+/// Only meaningful for num_labels=1 callers (B3DB binary task); for
+/// multi-label callers it still returns one probability per label per
+/// molecule, flattened in the same [mol0_label0, mol0_label1, ...] order
+/// as targets/masks elsewhere in this file.
+#[pyfunction]
+fn predict_batch_v2(
+    w_q: Vec<f32>, w_k: Vec<f32>, w_v: Vec<f32>, w_out: Vec<f32>, b_out: Vec<f32>,
+    inputs: Vec<f32>, num_mols: usize, seq_len: usize,
+) -> PyResult<Vec<f32>> {
+    let num_labels = b_out.len();
+    let model = AquaNanoModelV2 { w_q, w_k, w_v, w_out, b_out, beta_base: 1.0, gamma: 0.5 };
+    let mut scratch = ForwardScratch::new(seq_len);
+    let mut logits = vec![0.0; num_labels];
+    let mut probs = vec![0.0; num_mols * num_labels];
+    for m in 0..num_mols {
+        let mol_inp = &inputs[m * seq_len * D_HEAD..(m + 1) * seq_len * D_HEAD];
+        model.forward_single_molecule(mol_inp, seq_len, &mut logits, &mut scratch);
+        for l in 0..num_labels {
+            probs[m * num_labels + l] = 1.0 / (1.0 + (-logits[l]).exp());
+        }
+    }
+    Ok(probs)
+}
+
 /// Held-out evaluation for V2 (readout head): run already-trained weights
 /// on new molecules with zero further training.
 #[pyfunction]
@@ -1006,7 +1047,10 @@ fn evaluate_holdout_v2(
     w_q: Vec<f32>, w_k: Vec<f32>, w_v: Vec<f32>, w_out: Vec<f32>, b_out: Vec<f32>,
     inputs: Vec<f32>, targets: Vec<f32>, masks: Vec<f32>, seq_len: usize,
 ) -> PyResult<f32> {
-    let num_molecules = targets.len() / NUM_LABELS;
+    // b_out.len() IS the label count -- derived, not passed separately, so
+    // this already works unchanged for both 12-label Tox21 and 1-label
+    // B3DB weights (the caller passes back whatever b_out training produced).
+    let num_molecules = targets.len() / b_out.len();
     let model = AquaNanoModelV2 { w_q, w_k, w_v, w_out, b_out, beta_base: 1.0, gamma: 0.5 };
     Ok(evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len))
 }
@@ -1083,6 +1127,7 @@ fn perturb_field_v2_parallel_reg(
 /// Part 5 / baselines) and the regularized total (what the optimizer
 /// actually minimized), so a caller can tell them apart.
 #[pyfunction]
+#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, l2_lambda, num_labels=12))]
 fn run_readout_head_training_reg(
     epochs: usize,
     initial_lr: f32,
@@ -1091,8 +1136,9 @@ fn run_readout_head_training_reg(
     masks: Vec<f32>,
     seq_len: usize,
     l2_lambda: f32,
+    num_labels: usize,
 ) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
-    let num_molecules = targets.len() / NUM_LABELS;
+    let num_molecules = targets.len() / num_labels;
     if inputs.len() != num_molecules * seq_len * D_HEAD {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
@@ -1103,10 +1149,10 @@ fn run_readout_head_training_reg(
     println!("==================================================");
     println!(" AQUA NANO-TRAINER V2b -- L2-REGULARIZED READOUT HEAD ");
     println!("==================================================");
-    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, NUM_LABELS={}, l2_lambda={}, threads={}",
-        num_molecules, seq_len, D_HEAD, NUM_LABELS, l2_lambda, rayon::current_num_threads());
+    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, num_labels={}, l2_lambda={}, threads={}",
+        num_molecules, seq_len, D_HEAD, num_labels, l2_lambda, rayon::current_num_threads());
 
-    let mut model = AquaNanoModelV2::new(1.0, 0.5);
+    let mut model = AquaNanoModelV2::new(1.0, 0.5, num_labels);
     let mut lr = initial_lr;
     let min_lr = 0.0001;
     let decay_factor = 0.8;
@@ -1252,6 +1298,7 @@ fn perturb_field_v2_chunked(
 /// Part 5b's already-known numbers) down to small chunks (more
 /// Gauss-Seidel-like, more re-basing, slower).
 #[pyfunction]
+#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, l2_lambda, chunk_size, num_labels=12))]
 fn run_readout_head_training_gs(
     epochs: usize,
     initial_lr: f32,
@@ -1261,8 +1308,9 @@ fn run_readout_head_training_gs(
     seq_len: usize,
     l2_lambda: f32,
     chunk_size: usize,
+    num_labels: usize,
 ) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
-    let num_molecules = targets.len() / NUM_LABELS;
+    let num_molecules = targets.len() / num_labels;
     if inputs.len() != num_molecules * seq_len * D_HEAD {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
@@ -1274,10 +1322,10 @@ fn run_readout_head_training_gs(
     println!("==================================================");
     println!(" AQUA NANO-TRAINER V2c -- BLOCKED GAUSS-SEIDEL READOUT HEAD ");
     println!("==================================================");
-    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, NUM_LABELS={}, l2_lambda={}, chunk_size={}, threads={}",
-        num_molecules, seq_len, D_HEAD, NUM_LABELS, l2_lambda, chunk, rayon::current_num_threads());
+    println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, num_labels={}, l2_lambda={}, chunk_size={}, threads={}",
+        num_molecules, seq_len, D_HEAD, num_labels, l2_lambda, chunk, rayon::current_num_threads());
 
-    let mut model = AquaNanoModelV2::new(1.0, 0.5);
+    let mut model = AquaNanoModelV2::new(1.0, 0.5, num_labels);
     let mut lr = initial_lr;
     let min_lr = 0.0001;
     let decay_factor = 0.8;
