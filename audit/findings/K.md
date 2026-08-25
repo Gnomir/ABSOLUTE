@@ -4655,4 +4655,64 @@ WASM=8,051 ops/sec`.
 
 ---
 
+### K-116 — реалізовано 2 задекларовані-але-відсутні перевірки (`check_production_ready.py`) + знайдено й виправлено реальний блокер `/ws/stream` (25.08.2026)
+
+Продовження K-115: власний докстрінг скрипта обіцяв 10 перевірок, а
+пункти 9 («WebSocket connection») і 10 («Database connectivity via
+admin health») не мали реалізації взагалі — просто відсутні як
+функції. Додано `check_database()` (реальний `SELECT 1` через
+`GET /admin/system/health`) і `check_websocket()` (реальний handshake
+на `/ws/stream`).
+
+**Побічна знахідка під час живої перевірки — справжній rate-limit
+self-lockout, не баг перевірки:** кожен окремий логін для
+database/websocket-перевірок (додатково до логіну в `check_auth()`)
+за секунди наздоганяв реальний burst-захист
+(`api/middleware/rate_limiter.py`, `rl_burst:{client_id}`, 10-секундне
+вікно, спільне для ВСІХ ендпоінтів одного клієнта, не лише auth) —
+3-4 login/logout цикли поспіль давали справжній 429. Виправлено
+архітектурно: `check_auth()` тепер повертає незакритий `(opener, jwt,
+csrf_token)`, ця сама сесія передається в `check_database`/
+`check_websocket`, logout — один раз, наприкінці `main()`. Один логін
+на весь прогін замість трьох-чотирьох.
+
+**Реальний, окремий від check-скрипта баг, знайдений живою перевіркою
+`check_websocket()` — `/ws/stream` був структурно непрацездатний для
+БУДЬ-ЯКОГО клієнта, не лише перевірки:** `api/gateway.py`'s
+`websocket_endpoint` (рядок ~863) ніколи не читав ліцензійний ключ
+із запиту — ні заголовок, ні query-параметр не існували в сигнатурі
+— і викликав `ws_manager.connect(websocket, client_id,
+jwt_token=token)` без `license_key` взагалі. Тим часом
+`api/websocket.py::ConnectionManager.connect()` →
+`_validate_client_authenticated()` безумовно вимагає непорожній
+`license_key` поза `TEST_MODE`. Результат: кожен виклик — навіть з
+дійсним JWT — падав з 403 "Connection attempt without license key"
+ще до `websocket.accept()`. Підтверджено живо через `curl` (сирий
+HTTP upgrade, без обгортки `websockets`-бібліотеки) — `HTTP/1.1 403
+Forbidden`, і через `docker logs absolute-api` —
+`WARNING [api.websocket] Connection attempt without license key:
+readiness-check`.
+
+**Виправлено:** додано `license_key: Optional[str] = Query(None)` +
+fallback на заголовок `X-License-Key`, протягнуто в
+`ws_manager.connect(..., license_key=license_key)` — той самий
+патерн, що вже застосований до JWT-токена (header preferred, query
+param backward-compatible).
+
+**Живо перевірено (усі 4 рівні готовності):** пересобраний і
+передеплоєний `absolute-api` (`docker compose build api && docker
+compose up -d api`) → повний прогін `check_production_ready.py`:
+`Login: success` → `Database Connectivity: PostgreSQL: connected
+(real SELECT 1 via /admin/system/health)` → `WebSocket Connection:
+WebSocket: handshake succeeded (/ws/stream, authenticated)` →
+`Logout: success`. Жодного 429 у тому самому прогоні — burst-фікс
+підтверджено разом з функціональним.
+
+**Файли:** `scripts/check_production_ready.py` (нові
+`_login_for_session`, `check_database`, `check_websocket`, `_logout`,
+перебудований `check_auth`/`main`), `api/gateway.py`
+(`websocket_endpoint` — license_key параметр + forward).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

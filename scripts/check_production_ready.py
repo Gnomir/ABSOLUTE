@@ -144,7 +144,21 @@ def check_health(host: str) -> bool:
         return False
 
 
-def check_auth(host: str) -> bool:
+def check_auth(host: str):
+    """Returns (ok, opener, jwt, csrf_token). Login only -- logout is a
+    separate call (_logout, invoked once at the very end of main()) so
+    this same authenticated session can be reused by check_database/
+    check_websocket instead of each doing its own fresh login.
+
+    2026-08-25: originally logged out again immediately, and
+    check_database/check_websocket each did their OWN separate login on
+    top of that. Live-verified this was tripping the real production
+    burst rate limiter (api/middleware/rate_limiter.py: `rl_burst:
+    {client_id}`, a 10-second window shared across ALL endpoints for the
+    same client, not just auth) -- 3-4 login/logout round trips fired by
+    this script in well under 10 seconds is enough on its own to 429,
+    even though each individual check is legitimate. One login for the
+    whole script run, reused everywhere, stays clear of that."""
     section("Authentication")
     # 2026-08-25: this whole check used to be silently meaningless --
     # three compounding bugs, found live while investigating why a
@@ -201,23 +215,39 @@ def check_auth(host: str) -> bool:
         has_session_cookie = any(c.name == "access_token" for c in cj)
         ok(f"Login: success (csrf_token length={len(csrf_token or '')}, "
            f"session cookie set={has_session_cookie})")
+        jwt = next((c.value for c in cj if c.name == "access_token"), None)
+        return True, opener, jwt, csrf_token
     elif status == 401:
         warn("Login: 401 — admin user may not exist yet (run setup)")
-        return True
+        return False, None, None, None
     else:
         fail(f"Login failed: HTTP {status}")
-        return False
+        return False, None, None, None
 
-    # Logout -- real cookie now genuinely carries over via `opener`;
-    # CSRF token from the login response is required on this
-    # state-changing POST (see _cookie_request's csrf_token param note).
-    status2, _ = _cookie_request(f"{host}/api/v1/auth/logout", method="POST", csrf_token=csrf_token)
+
+def _logout(host: str, opener, csrf_token) -> None:
+    """Closes the session check_auth() opened. Called once, at the very
+    end of main(), after every check that needed authentication."""
+    section("Logout")
+    if opener is None:
+        warn("Logout skipped — no active session")
+        return
+    req_headers = {"Content-Type": "application/json"}
+    if csrf_token:
+        req_headers["X-CSRF-Token"] = csrf_token
+    req = urllib.request.Request(f"{host}/api/v1/auth/logout", headers=req_headers, method="POST")
+    try:
+        with opener.open(req, timeout=10) as resp:
+            status2 = resp.status
+    except urllib.error.HTTPError as e:
+        status2 = e.code
+    except Exception as e:
+        warn(f"Logout: {e}")
+        return
     if status2 == 200:
         ok("Logout: success (real session cookie, not a placeholder token)")
     else:
         warn(f"Logout: HTTP {status2}")
-
-    return True
 
 
 def check_roi(host: str) -> bool:
@@ -383,6 +413,115 @@ def check_rate_limit_headers(host: str) -> bool:
     return True
 
 
+def _login_for_session(host: str):
+    """Shared by check_database/check_websocket -- self-contained login
+    (own cookiejar), matching this file's existing per-check independence
+    rather than threading state from check_auth() (which already logs
+    itself out by the time later checks run). Returns
+    (opener, raw_jwt_or_None) -- raw_jwt is the access_token cookie's
+    literal value, the only way to get the actual JWT string now that
+    it's httpOnly-cookie-only (see check_auth's note)."""
+    import http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    req = urllib.request.Request(
+        f"{host}/api/v1/auth/login",
+        data=json.dumps({"user_id": "admin", "password": "Admin123!"}).encode(),
+        headers={"Content-Type": "application/json"}, method="POST",
+    )
+    try:
+        with opener.open(req, timeout=10) as resp:
+            if resp.status != 200:
+                return None, None
+    except Exception:
+        return None, None
+    jwt = next((c.value for c in cj if c.name == "access_token"), None)
+    return opener, jwt
+
+
+def check_database(host: str, session=None) -> bool:
+    """Item 10 from this script's own docstring ('Database connectivity
+    via admin health') -- found, while auditing this file (K-115), never
+    actually implemented despite being advertised. GET /admin/system/
+    health runs a real `SELECT 1` against PostgreSQL (api/routes/
+    admin.py) and requires admin auth.
+
+    `session`, if given, is the (opener, jwt) pair from check_auth()'s
+    single login, reused here -- see check_auth's own docstring for why
+    a second login was actively wrong (real burst rate-limit 429, not
+    just wasteful). Falls back to its own login only if this check is
+    ever called standalone."""
+    section("Database Connectivity")
+    opener, _ = session if session else _login_for_session(host)
+    if opener is None:
+        warn("Database check skipped — admin login failed")
+        return True
+
+    req = urllib.request.Request(f"{host}/api/v1/admin/system/health", method="GET")
+    try:
+        with opener.open(req, timeout=10) as resp:
+            body = json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        fail(f"Database check: HTTP {e.code} on /admin/system/health")
+        return False
+    except Exception as e:
+        fail(f"Database check failed: {e}")
+        return False
+
+    db_status = body.get("database", "?")
+    if db_status == "connected":
+        ok(f"PostgreSQL: {db_status} (real SELECT 1 via /admin/system/health)")
+        return True
+    else:
+        fail(f"PostgreSQL: {db_status}")
+        return False
+
+
+def check_websocket(host: str, session=None) -> bool:
+    """Item 9 from this script's own docstring ('WebSocket connection')
+    -- same as check_database, advertised but never implemented. /ws/
+    stream mandates a valid JWT (query param or Authorization header,
+    api/gateway.py) -- reuses the raw JWT from the access_token cookie
+    (the actual token value; the login response body never carries it,
+    see check_auth's note) plus a required client_id.
+
+    `session`, if given, reuses check_auth()'s single login -- see
+    check_auth's docstring for why (real burst rate limit)."""
+    section("WebSocket Connection")
+    try:
+        import websockets
+    except ImportError:
+        warn("WebSocket check skipped — `websockets` package not installed locally")
+        return True
+
+    _opener, jwt = session if session else _login_for_session(host)
+    if not jwt:
+        warn("WebSocket check skipped — could not obtain a session token")
+        return True
+
+    ws_host = host.replace("https://", "wss://").replace("http://", "ws://")
+    # K-116: /ws/stream requires a license key in addition to the JWT
+    # (api/websocket.py::_validate_client_authenticated) -- the test key
+    # from docs/TESTING.md works against the dev-mode license validator.
+    uri = (f"{ws_host}/ws/stream?client_id=readiness-check&token={jwt}"
+           f"&license_key=UNLIMITED-TEST-KEY-DEV")
+
+    async def _try_connect():
+        async with websockets.connect(uri, open_timeout=10) as ws:
+            return True
+
+    try:
+        import asyncio
+        connected = asyncio.run(_try_connect())
+        if connected:
+            ok("WebSocket: handshake succeeded (/ws/stream, authenticated)")
+            return True
+    except Exception as e:
+        fail(f"WebSocket handshake failed: {e}")
+        return False
+    return False
+
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
@@ -411,12 +550,20 @@ def main():
     if not check_health(host):
         failures.append("health")
 
-    check_auth(host)
+    # One login for the entire run, reused by check_database/
+    # check_websocket, logged out once at the very end -- see
+    # check_auth's docstring for why (real burst rate limiter, not just
+    # avoiding redundant work).
+    _auth_ok, _opener, _jwt, _csrf = check_auth(host)
+    _session = (_opener, _jwt) if _auth_ok else None
     check_roi(host)
     check_benchmark(host)
     check_security_headers(host)
     check_ssl(host)
     check_rate_limit_headers(host)
+    check_database(host, session=_session)
+    check_websocket(host, session=_session)
+    _logout(host, _opener, _csrf)
 
     # Summary
     print(f"\n{BOLD}{'=' * 60}{RESET}")

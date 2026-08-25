@@ -864,24 +864,38 @@ def create_app() -> FastAPI:
     async def websocket_endpoint(
         websocket: WebSocket,
         client_id: str = Query(...),
-        token: Optional[str] = Query(None)
+        token: Optional[str] = Query(None),
+        license_key: Optional[str] = Query(None)
     ):
         """
         WebSocket endpoint for real-time streaming
 
-        SECURITY: Requires authentication token (MANDATORY)
+        SECURITY: Requires authentication token AND license key (MANDATORY)
 
         Authentication methods (both supported):
-        1. Authorization header (preferred, more secure)
+        1. Authorization header / X-License-Key header (preferred, more secure)
         2. Query parameter (backward compatible)
 
         Example:
-        - Header: ws.connect with Authorization: Bearer <token>
-        - Query: /ws/stream?client_id=xxx&token=yyy
+        - Header: ws.connect with Authorization: Bearer <token>, X-License-Key: <key>
+        - Query: /ws/stream?client_id=xxx&token=yyy&license_key=zzz
 
         CRITICAL FIX: No unauthenticated connections allowed
         All WebSocket connections MUST provide valid JWT token
+
+        2026-08-25 (K-116): this endpoint never actually read a license
+        key from the incoming request at all -- neither header nor query
+        param existed on the signature -- yet `ws_manager.connect()`
+        (api/websocket.py::_validate_client_authenticated) unconditionally
+        requires one outside TEST_MODE. Every real client, not just a
+        malformed one, was rejected with 403 "Connection attempt without
+        license key" before ever reaching the app's echo loop -- live-
+        confirmed via docker logs against a real JWT-authenticated
+        request. Added the missing `license_key` query param + header
+        fallback, mirroring the existing JWT token pattern.
         """
+        if not license_key:
+            license_key = websocket.headers.get("x-license-key")
         # SECURITY: Validate Origin header to prevent CSRF
         origin = websocket.headers.get("origin")
         if origin:
@@ -935,7 +949,7 @@ def create_app() -> FastAPI:
             )
             return
 
-        await ws_manager.connect(websocket, client_id, jwt_token=token)
+        await ws_manager.connect(websocket, client_id, jwt_token=token, license_key=license_key)
         try:
             while True:
                 # Keep connection alive, wait for messages
