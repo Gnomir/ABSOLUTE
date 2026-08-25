@@ -4835,4 +4835,90 @@ pre-warmed`, контейнер здоровий після редеплою.
 
 ---
 
+### K-120 — глибока архівація проєкту: 12 осиротілих модулів `core/`, 22 кореневих артефакти, систематична перевірка дублікатів (25.08.2026)
+
+Партнер попросив явно: знайти мертвий код/дублікати/технічний борг,
+архівувати без видалення (`git mv`, не `rm`). Нова структура
+`archive/{dead_code,obsolete_docs,temp_artifacts,old_backups,
+unused_assets}/` — доповнює, не замінює вже наявний `docs/06-archive/`
+(той лишається канонічним місцем для наративних markdown-звітів
+відповідно до `AGENT_ONBOARDING_PIPELINE.md` Етап 6; новий `archive/`
+— для коду/бінарників/тимчасових файлів, під які старе місце не
+підходило).
+
+**`core/` — 12 модулів, перевірено двома незалежними методами
+(`core.X`-grep по всьому активному коду + окрема перевірка
+відносних/голих імпортів усередині `core/`):** `agents_core.py`,
+`orchestrator.py`, `orchestrator_llm.py`, `ensemble_orchestrator.py`
+(оркестрація/агенти — "Copied and refactored from: agent_system/..."
+у докстрінгах, порт ніколи не був підключений), `auth_manager.py`,
+`backup_manager.py`, `connection_pool.py` (рання інфраструктура,
+замінена FastAPI/PostgreSQL/Redis), `amplitude_crypto_sentinel.py`,
+`two_stage_amplitude_crypto_sentinel.py`,
+`math_optimized_amplitude_system.py` (Paper #23/24/25 — самостійні
+дослідницькі реалізації, ніколи не інтегровані), `ai_weight_optimizer.py`,
+`constants.py`. Плюс `core/ensemble_orchestrator – копія.py` —
+byte-identical дублікат (diff=0 рядків, той самий розмір/mtime).
+Перевірено на CORE_FREEZE_CERTIFICATE.md — жоден із 12 не входить у
+заморожений/hash-verified список, безпечно чіпати. **Підтверджено з
+партнером перед переміщенням** (питання через AskUserQuestion) — це
+залишки перерваної роботи інших напрямків (не медицина), не помилка.
+
+**Кореневий рівень, 22 файли:**
+- `temp_artifacts/` (16): захоплення консолі/одноразові діагностичні
+  дампи (`benchmarks_output.txt`, `demo_output.txt`, `diag_out.txt`
+  [порожній], `e2e_test_output.txt`, `full_execution_log.txt`,
+  `hardening2.txt`, `hardening_full.txt`, `test_hardening_output.txt`,
+  `test_military.txt` [pytest-захоплення для вже відокремленого
+  військового репо], `test_results.txt`, `test_results_full.txt`,
+  `directory_analysis_output.txt`/`duplicates_report.txt` [власні
+  звіти попереднього агента, перевірено застарілими — їхня єдина
+  конкретна знахідка вже не існує], `scripts.txt`, `Флауд.txt`,
+  `КРУТОЙ ШІ.txt`).
+- `obsolete_docs/` (1): `PROMETHEUS_METRICS_VERIFICATION_REPORT.txt`
+  (датований 07.05.2026, завершена одноразова перевірка).
+- `old_backups/` (10): `ABSOLUTE_COLAB_V11.zip`—`V20.zip` — застарілі
+  знімки того самого Colab-ноутбука; `V21.zip` лишено в корені —
+  досі живо цитується в `docs/ARCHITECTURE.md` і свіжих K-записах.
+
+**Перевірено й НЕ чіпав:** `requirements*.txt` (живі Docker-залежності),
+`tinyshakespeare.txt` (активно імпортується 5+ реальними тренувальними
+скриптами в `ABSOLUTE_COLAB/`), `теза.txt` (коротка особиста нотатка —
+не сміття), `medicine-portal/public/compound_library_template.csv`
+(не мертвий — реальна прогалина: сторінка `library` має живий
+CSV-upload, але жодного посилання "завантажити шаблон" на цей файл —
+UX-гап, не дублікат/сміття, залишено для окремого фіксу).
+
+**Систематична перевірка дублікатів `.md` (128 хеш-груп, увесь
+репозиторій, свіжий MD5-скан, не довіряв застарілому
+`duplicates_report.txt`):** 65 пар — `docs/repowiki/en/content/`↔
+`wiki/` (задумане дзеркало, підтверджено спільним
+`repowiki-metadata.json` в обох місцях); 40+ пар —
+`docs/papers/`↔`docs-site/docs/{Перевірені,общі}/` (задумане
+дзеркало docs-site-публікації); 6 пар — `holomisha/docs/`↔
+`holomisha/ІСТИНИ/ДОКУМЕНТАЦІЯ_ІСТИНИ/` (той самий навмисний патерн
+збереження "істин", що вже задокументовано в
+[[project_partner_full_history_letter]]); 6 пар —
+`firmware/stm32h743/`↔`PATENT/прошивка/stm32h743/` (патентний пакет).
+**Жодну з цих 117+ пар не чіпав** — це задумані/автогенеровані
+дзеркала, ризик зламати робочий publish-пайплайн переважує вигоду від
+"очищення". Реальні (некатегоризовані) кандидати лишились: 4-6
+поодиноких пар (`docs/AQOE_ACCURACY_TIERS.md`↔`docs/reports/
+AQOE_ACCURACY_TIERS.md`, `quantum_irrelevance_..._spec.md`↔`.pdf.md`,
+`docs/ADMIN_AI_DASHBOARD_TEST_COVERAGE.md`↔`tests/...`,
+`vscode-extension/AUDIT_REPORT.md`↔`docs/02-reference-guides/...`) —
+**не переміщено**, потребує підтвердження, який бік канонічний, перед
+дією.
+
+**Звільнено:** ~17MB (`old_backups/` — 16MB, переважно).
+
+**Файли/коміти:** `c46374b` (core/ dead code), `730403d` (root
+artifacts). Обсяг: лише медичний/фарма-дотичний код + кореневі
+артефакти без бізнес-прив'язки; `holomisha/`, `PATENT/`,
+`license_server/`, `vscode-extension/`, SDK-екосистема (30+ мов) — не
+сканувались на предмет власного мертвого коду цим проходом (поза
+явним медичним скоупом, без окремого підтвердження партнера).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
