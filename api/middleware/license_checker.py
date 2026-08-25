@@ -441,6 +441,19 @@ class LicenseValidator:
             # routes call _check_license()/_check_verify_credits()
             # (api/routes/synergy.py) but were never added here.
             "/api/v1/synergy",
+            # 2026-08-25 (K-123/K-125): same bug class again -- /dialogue
+            # (api/routes/dialogue.py, AQUADialogueAgent) never appeared
+            # here, so request.state.license_key was never set for it.
+            # Unlike the entries above, dialogue.py's handlers didn't even
+            # call a license check themselves, so the practical effect was
+            # worse than a spurious 401: EVERY caller, licensed or not,
+            # fell through to the same module-global agent singleton with
+            # zero identity to key isolation on. Adding this path is step
+            # 1 of that fix -- it makes request.state.license_key reliably
+            # available so the handler can key per-caller state on it, and
+            # rejects callers with no key at all instead of silently
+            # sharing state with everyone else.
+            "/api/v1/dialogue",
         ]
 
         return any(path.startswith(p) for p in quantum_paths)

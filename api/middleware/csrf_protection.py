@@ -256,6 +256,12 @@ _EXEMPT_PATHS = frozenset({
     "/api/v1/genomics",
     # Cryptography (NIST PQC FIPS 203/204/205, PUF, key exchange) — X-License-Key auth
     "/api/v1/crypto",
+    # Dialogue agent (AQUADialogueAgent) — X-License-Key auth via SDK
+    # (sdk-python's dialogue_message/dialogue_reply); found live 2026-08-25
+    # (K-123/K-125) the same way as the domains above -- a real SDK caller
+    # sends X-License-Key but never Origin/Referer, so every call 403'd
+    # with "Missing Origin or Referer header" regardless of a valid key.
+    "/api/v1/dialogue",
 })
 
 

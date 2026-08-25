@@ -40,7 +40,12 @@ class AQUADialogueAgent:
             page_size=page_size,
             eviction_threshold=self.threshold
         )
-        # TODO Phase B: migrate to PostgreSQL via Alembic
+        # 2026-08-25 (K-125): deliberately in-memory only, not a gap.
+        # PagedGroverCache holds torch tensors, not JSON-serializable
+        # data, and generate_reply() below is still a stub (returns
+        # placeholder tokens, not real model output) -- there is no
+        # real conversational content yet worth persisting across a
+        # restart. Revisit once generate_reply() produces real output.
         self.history_tokens: List[int] = []
 
     def compute_amplitude(self, token_embeddings: torch.Tensor, query_embedding: torch.Tensor) -> torch.Tensor:

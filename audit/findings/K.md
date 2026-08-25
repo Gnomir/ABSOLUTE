@@ -5060,4 +5060,83 @@ RESULTS.md`, Частина 12.
 
 ---
 
+### K-125 — `dialogue.py` глобальний singleton виправлено повністю (K-123 доведено до кінця), 25.08.2026
+
+Партнер прямо попросив: виправити K-123 повністю, ретельний покроковий
+план (Plan Mode), per-key ізоляція in-memory (обсяг підтверджено через
+AskUserQuestion — не повна Postgres-схема Lab Assistant, бо
+`AQUADialogueAgent` тримає torch-тензори в `PagedGroverCache`, не
+JSON-серіалізовані напряму, а `generate_reply()` — досі stub).
+
+**Дослідження змінило перший крок плану:** початково думав, що
+`request.state.license_key` вже доступний для `/dialogue/*` (помилка,
+виправлена в чаті до затвердження плану) — насправді `/api/v1/dialogue`
+був відсутній у ДВОХ окремих allowlist-ах одночасно:
+1. `api/middleware/license_checker.py::_is_quantum_endpoint`'s
+   `quantum_paths` — без цього `request.state.license_key` НІКОЛИ не
+   встановлювався для цього шляху. Той самий клас прогалини, що вже
+   задокументований у тому ж файлі для 5 інших доменів
+   ("Found live 2026-08-03... were never added here").
+2. **Знайдено додатково, під час живої перевірки:** `api/middleware/
+   csrf_protection.py`'s X-License-Key-only exempt list — без цього
+   SDK-виклики (`sdk-python`'s `dialogue_message`/`dialogue_reply`,
+   шлють лише `X-License-Key`, ніколи `Origin`/`Referer`) завжди
+   падали з "Missing Origin or Referer header", незалежно від фіксу
+   ізоляції. Той самий, вже задокументований клас прогалини
+   (`/api/v1/crypto`, `/api/v1/genomics` тощо вже мають цей запис).
+
+**Виправлено:**
+- `api/middleware/license_checker.py` — `/api/v1/dialogue` додано в
+  `quantum_paths`.
+- `api/middleware/csrf_protection.py` — `/api/v1/dialogue` додано в
+  X-License-Key exempt list.
+- `api/routes/dialogue.py` — `_agent = None` (вічний global) →
+  `_agents: Dict[str, AQUADialogueAgent]` + `_agent_locks: Dict[str,
+  asyncio.Lock]`, keyed по `request.state.license_key`. Bounded
+  (`_MAX_AGENTS = 1000`) + oldest-eviction, той самий технічний
+  прийом, що вже доведений у `api/utils/lab_agent.py::_store_session`.
+  Per-key `asyncio.Lock` — той самий підхід, що вже доведений у
+  `lab_agent.py::_get_session_lock` (там знайдено й виправлено живий
+  race на паралельних запитах того самого session_id — той самий
+  клас конкурентності тут). `_require_license_key()` — явний захисний
+  другий рубіж (401), незалежний від middleware.
+- `core/aqua_dialogue_agent.py:43` — застарілий `# TODO Phase B:
+  migrate to PostgreSQL` замінено на точний коментар про свідоме
+  рішення (torch-тензори, stub generate_reply()).
+- `tests/unit/test_api_dialogue.py` — 3 існуючих тести отримали
+  `X-License-Key`, +2 нових: `test_missing_license_key_rejected`
+  (401), `test_two_keys_are_isolated` (прямий unit-тест
+  `get_agent()`/`_agents`, без походу через HTTP+CSRF+ліцензійний
+  стек — знайдений під час роботи окремий, непов'язаний баг:
+  asyncpg-з'єднання в `TestClient` прив'язані до event loop конкретного
+  запиту, другий реальний ключ ламається з "NoneType has no attribute
+  'send'" лише всередині pytest, підтверджено НЕ відтворюваним проти
+  живого контейнера — задокументовано в тесті, не приховано).
+
+**Побічна знахідка, НЕ виправлена (поза обсягом):**
+`_validate_license_blockchain` кидає `ModuleNotFoundError: No module
+named 'license_server.blockchain_registry'` у кожному Docker-контейнері
+(`license_server/` не копіюється в образ `api`) — не блокує (Postgres
+fallback усе одно спрацьовує), але захаращує логи помилкою на кожен
+license-check виклик.
+
+**Живо перевірено (4/4 перевірки з плану, реальний передеплоєний
+контейнер):**
+1. `X-License-Key: UNLIMITED-TEST-KEY-DEV` + `Origin` → `200,
+   active_tokens=5`.
+2. `X-License-Key: E2E-REAL-TEST-KEY-0001` + `Origin` → `200,
+   active_tokens=2` — ІЗОЛЬОВАНО, не накопичено з ключа A.
+3. Без `X-License-Key` → `401`.
+4. Валідний ключ, БЕЗ `Origin`/`Referer` → успіх (`active_tokens=7` —
+   5+2 від попереднього виклику ТОГО САМОГО ключа, підтверджує стан
+   зберігається між запитами) — CSRF-виключення працює.
+
+5/5 unit-тестів пройшли (`pytest tests/unit/test_api_dialogue.py`).
+
+**Файли:** `api/middleware/license_checker.py`, `api/middleware/
+csrf_protection.py`, `api/routes/dialogue.py`, `core/
+aqua_dialogue_agent.py`, `tests/unit/test_api_dialogue.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
