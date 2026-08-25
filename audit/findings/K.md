@@ -5001,4 +5001,38 @@ PostgreSQL), просто живе не на своєму місці.
 
 ---
 
+### K-123 — `POST /dialogue/message`/`reply`: глобальний singleton-агент без per-session ізоляції (знайдено, не виправлено — поза медичним скоупом), 25.08.2026
+
+Легка (без CPU-навантаження, паралельно з AQUA Частиною 12) перевірка
+TODO/FIXME-маркерів у медично-дотичному коді знайшла
+`core/aqua_dialogue_agent.py:43` — `# TODO Phase B: migrate to
+PostgreSQL via Alembic` над `self.history_tokens: List[int] = []`.
+Слід привів до `api/routes/dialogue.py::get_agent()` — `_agent`
+ГЛОБАЛЬНИЙ модульний singleton (`global _agent`), спільний для
+**всіх** запитів і всіх користувачів одночасно, без будь-якого
+session_id/user_id у запиті. `POST /dialogue/message` приймає сирі
+`tokens: List[int]` і накопичує їх у той самий спільний
+`history_tokens` через будь-якого викликача.
+
+**Реальний, живий: `tests/unit/test_api_dialogue.py`,
+`sdk-python/absolute_sdk/client.py` — не мертвий код, підключений до
+SDK.** Але сам ендпоінт self-documented як POC/stub — модель
+`NanoAQUAModel(vocab_size=50257, d_model=16, num_layers=1,
+num_heads=1)` явно позначена коментарем "though it's a stub",
+"1M tokens capacity limit logically (here 8192 for POC)". Це не
+production-чат і не витік реальних медичних розмов між пацієнтами —
+демонструє механізм PagedGroverCache eviction на довільних
+токен-ID, не на змістовних розмовах.
+
+**Рішення партнера:** лише задокументувати, не виправляти — це
+окремий від медицини AQUA-core демо-ендпоінт (`core/
+aqua_dialogue_agent.py` — "Infinite Context Dialogue Agent", не
+pharma/medicine), фікс (per-session isolation + PostgreSQL) — окрема
+задача поза цією сесією.
+
+**Файли:** `api/routes/dialogue.py`, `core/aqua_dialogue_agent.py`
+(лише прочитано, не змінено).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
