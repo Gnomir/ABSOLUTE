@@ -281,6 +281,7 @@ fn aqua_nano_lorentz(_py: Python, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(predict_batch_v2, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_reg, m)?)?;
     m.add_function(wrap_pyfunction!(run_readout_head_training_gs, m)?)?;
+    m.add_function(wrap_pyfunction!(run_readout_head_training_gs_tracked, m)?)?;
     m.add_function(wrap_pyfunction!(set_seed, m)?)?;
     Ok(())
 }
@@ -1356,6 +1357,40 @@ fn run_readout_head_training_gs(
     println!("[INFO] {} molecules, seq_len={}, D_HEAD={}, num_labels={}, l2_lambda={}, chunk_size={}, threads={}",
         num_molecules, seq_len, D_HEAD, num_labels, l2_lambda, chunk, rayon::current_num_threads());
 
+    let (history, _curve, _best_epoch, final_model, _best_model) = gs_core(
+        epochs, initial_lr, &inputs, &targets, &masks, seq_len, l2_lambda, chunk,
+        num_labels, max_lr, skip_dead_qk, num_molecules, None,
+    );
+    Ok((history, final_model.w_q, final_model.w_k, final_model.w_v,
+        final_model.w_out, final_model.b_out))
+}
+
+/// Shared training loop for both the plain and the holdout-tracked entry
+/// points, so the two can never silently drift apart.
+///
+/// `holdout` (2026-08-26): when supplied as (inputs, targets, masks, n_mols),
+/// the model is scored on it once per epoch. That evaluation is a single
+/// forward pass over the holdout set, versus the ~2 * n_weights * n_train
+/// forward passes the epoch itself costs -- i.e. free in practice, and it is
+/// the only way to see overfitting while it happens instead of discovering
+/// it from one final number. Also snapshots the weights at the lowest
+/// holdout BCE seen, which is real early stopping rather than an after-the-
+/// fact excuse for a bad final epoch.
+fn gs_core(
+    epochs: usize,
+    initial_lr: f32,
+    inputs: &[f32],
+    targets: &[f32],
+    masks: &[f32],
+    seq_len: usize,
+    l2_lambda: f32,
+    chunk: usize,
+    num_labels: usize,
+    max_lr: f32,
+    skip_dead_qk: bool,
+    num_molecules: usize,
+    holdout: Option<(&[f32], &[f32], &[f32], usize)>,
+) -> (Vec<(usize, f32, f32, f32)>, Vec<f32>, usize, AquaNanoModelV2, AquaNanoModelV2) {
     let mut model = AquaNanoModelV2::new(1.0, 0.5, num_labels);
     let mut lr = initial_lr;
     let min_lr = 0.0001;
@@ -1363,29 +1398,53 @@ fn run_readout_head_training_gs(
     let start_time = Instant::now();
 
     let mut history: Vec<(usize, f32, f32, f32)> = Vec::with_capacity(epochs);
+    let mut holdout_curve: Vec<f32> = Vec::with_capacity(if holdout.is_some() { epochs } else { 0 });
+    let mut best_model = model.clone();
+    let mut best_holdout = f32::MAX;
+    let mut best_epoch = 0usize;
     let mut noise_events = 0usize;
 
     for epoch in 1..=epochs {
-        let bce_loss = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len);
+        let bce_loss = evaluate_batch_v2(&model, inputs, targets, masks, num_molecules, seq_len);
         let l2 = calc_l2_penalty(&model, skip_dead_qk);
         let total = bce_loss + l2_lambda * l2;
         history.push((epoch, bce_loss, total, lr));
 
+        // Scored BEFORE this epoch's updates, so holdout_curve[i] pairs with
+        // history[i]: both describe the same model state.
+        let ho_bce = if let Some((h_in, h_tgt, h_msk, h_n)) = holdout {
+            let v = evaluate_batch_v2(&model, h_in, h_tgt, h_msk, h_n, seq_len);
+            holdout_curve.push(v);
+            if v < best_holdout {
+                best_holdout = v;
+                best_model = model.clone();
+                best_epoch = epoch;
+            }
+            Some(v)
+        } else { None };
+
         if epoch == 1 || epoch % 10 == 0 {
-            println!("Epoch {:03} | LR: {:.6} | BCE: {:.6} | L2pen: {:.6} | Total: {:.6}",
-                epoch, lr, bce_loss, l2_lambda * l2, total);
+            match ho_bce {
+                Some(h) => println!(
+                    "Epoch {:03} | LR: {:.6} | BCE: {:.6} | L2pen: {:.6} | Total: {:.6} | HOLDOUT: {:.6}{}",
+                    epoch, lr, bce_loss, l2_lambda * l2, total, h,
+                    if epoch == best_epoch { "  <-- best" } else { "" }),
+                None => println!(
+                    "Epoch {:03} | LR: {:.6} | BCE: {:.6} | L2pen: {:.6} | Total: {:.6}",
+                    epoch, lr, bce_loss, l2_lambda * l2, total),
+            }
         }
 
-        let ob_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutB, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
-        let ow_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutW, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+        let ob_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutB, inputs, targets, masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+        let ow_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutW, inputs, targets, masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
         let (q_imp, k_imp) = if skip_dead_qk {
             (0, 0) // provably cannot change the output at seq_len=1 -- see calc_l2_penalty's comment
         } else {
-            let q = perturb_field_v2_chunked(&mut model, &WeightTargetV2::Q, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
-            let k = perturb_field_v2_chunked(&mut model, &WeightTargetV2::K, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+            let q = perturb_field_v2_chunked(&mut model, &WeightTargetV2::Q, inputs, targets, masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+            let k = perturb_field_v2_chunked(&mut model, &WeightTargetV2::K, inputs, targets, masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
             (q, k)
         };
-        let v_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+        let v_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::V, inputs, targets, masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
 
         let improvements = ob_imp + ow_imp + q_imp + k_imp + v_imp;
         if improvements == 0 {
@@ -1412,6 +1471,67 @@ fn run_readout_head_training_gs(
     let elapsed = start_time.elapsed();
     println!("==================================================");
     println!("[SUCCESS] Done in {:.2?}. Noise injections: {}", elapsed, noise_events);
+    if holdout.is_some() {
+        println!("[INFO] Best holdout BCE {:.6} at epoch {} of {}",
+            best_holdout, best_epoch, epochs);
+    }
 
-    Ok((history, model.w_q, model.w_k, model.w_v, model.w_out, model.b_out))
+    (history, holdout_curve, best_epoch, model, best_model)
+}
+
+/// Holdout-tracked variant. Returns the per-epoch holdout curve alongside the
+/// usual history, and the weights are the EARLY-STOPPED snapshot (lowest
+/// holdout BCE), not the final epoch's -- use run_readout_head_training_gs if
+/// you want the final-epoch weights instead.
+#[pyfunction]
+#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, hold_inputs, hold_targets, hold_masks, seq_len, l2_lambda, chunk_size, num_labels=12, max_lr=0.1, skip_dead_qk=false))]
+fn run_readout_head_training_gs_tracked(
+    epochs: usize,
+    initial_lr: f32,
+    inputs: Vec<f32>,
+    targets: Vec<f32>,
+    masks: Vec<f32>,
+    hold_inputs: Vec<f32>,
+    hold_targets: Vec<f32>,
+    hold_masks: Vec<f32>,
+    seq_len: usize,
+    l2_lambda: f32,
+    chunk_size: usize,
+    num_labels: usize,
+    max_lr: f32,
+    skip_dead_qk: bool,
+) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, usize,
+               Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+    let num_molecules = targets.len() / num_labels;
+    let hold_molecules = hold_targets.len() / num_labels;
+    if inputs.len() != num_molecules * seq_len * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
+            inputs.len(), num_molecules, seq_len, D_HEAD)));
+    }
+    if hold_inputs.len() != hold_molecules * seq_len * D_HEAD {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "hold_inputs length {} doesn't match hold_molecules={} * seq_len={} * D_HEAD={}",
+            hold_inputs.len(), hold_molecules, seq_len, D_HEAD)));
+    }
+    if skip_dead_qk && seq_len != 1 {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "skip_dead_qk=True is only valid at seq_len=1; got seq_len={}", seq_len)));
+    }
+    let chunk = chunk_size.max(1);
+
+    println!("==================================================");
+    println!(" AQUA NANO-TRAINER V2d -- GAUSS-SEIDEL + HOLDOUT TRACKING ");
+    println!("==================================================");
+    println!("[INFO] {} train / {} holdout molecules, seq_len={}, D_HEAD={}, num_labels={}, l2_lambda={}, chunk_size={}, threads={}",
+        num_molecules, hold_molecules, seq_len, D_HEAD, num_labels, l2_lambda, chunk,
+        rayon::current_num_threads());
+
+    let (history, curve, best_epoch, _final_model, best) = gs_core(
+        epochs, initial_lr, &inputs, &targets, &masks, seq_len, l2_lambda, chunk,
+        num_labels, max_lr, skip_dead_qk, num_molecules,
+        Some((&hold_inputs, &hold_targets, &hold_masks, hold_molecules)),
+    );
+
+    Ok((history, curve, best_epoch, best.w_q, best.w_k, best.w_v, best.w_out, best.b_out))
 }
