@@ -1070,7 +1070,25 @@ fn evaluate_holdout_v2(
 // across different-sized weight blocks (Q/K/V at D_HEAD*D_HEAD=4096 each vs
 // w_out at D_HEAD*NUM_LABELS=768) instead of being dominated by whichever
 // block is largest.
-fn calc_l2_penalty(model: &AquaNanoModelV2) -> f32 {
+// `skip_qk` (2026-08-26): at seq_len=1 the attention degenerates so
+// completely that w_q/w_k provably cannot reach the output at all --
+// proven bit-for-bit live (fully randomizing both matrices leaves every
+// prediction identical to the last digit, max abs diff = 0.0). They are
+// 8192 of the model's 12353 weights (66.3%). Leaving them inside the L2
+// term is what broke the LR schedule: the optimizer could always shrink a
+// dead weight toward zero, lowering `total` without touching BCE, so
+// `improvements` was never 0, so `lr *= decay_factor` never fired and the
+// model was pinned at the coarse ceiling LR for the entire run (confirmed
+// in Part 15's own log: LR=0.1 from epoch 20 to 60, 0 noise injections).
+// When skipping them, they are frozen, so including them would only add a
+// constant offset -- excluded here so the reported `total` stays meaningful.
+fn calc_l2_penalty(model: &AquaNanoModelV2, skip_qk: bool) -> f32 {
+    if skip_qk {
+        let sum_sq: f32 = model.w_v.iter().chain(model.w_out.iter())
+            .map(|w| w * w).sum();
+        let n = (model.w_v.len() + model.w_out.len()) as f32;
+        return sum_sq / n;
+    }
     let sum_sq: f32 = model.w_q.iter().chain(model.w_k.iter())
         .chain(model.w_v.iter()).chain(model.w_out.iter())
         .map(|w| w * w).sum();
@@ -1103,7 +1121,7 @@ fn perturb_field_v2_parallel_reg(
             WeightTargetV2::OutB => m.b_out[i] = v,
         };
         let total_of = |m: &AquaNanoModelV2| {
-            evaluate_batch_v2(m, inp, tgt, msk, num_mols, seq_len) + l2_lambda * calc_l2_penalty(m)
+            evaluate_batch_v2(m, inp, tgt, msk, num_mols, seq_len) + l2_lambda * calc_l2_penalty(m, false)
         };
 
         set(&mut local, w_val + lr);
@@ -1163,7 +1181,7 @@ fn run_readout_head_training_reg(
 
     for epoch in 1..=epochs {
         let bce_loss = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len);
-        let l2 = calc_l2_penalty(&model);
+        let l2 = calc_l2_penalty(&model, false);
         let mut running_total = bce_loss + l2_lambda * l2;
         history.push((epoch, bce_loss, running_total, lr));
 
@@ -1174,16 +1192,16 @@ fn run_readout_head_training_reg(
 
         let (ob_upd, ob_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::OutB, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
         model.b_out = ob_upd;
-        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model, false);
         let (ow_upd, ow_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::OutW, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
         model.w_out = ow_upd;
-        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model, false);
         let (q_upd, q_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::Q, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
         model.w_q = q_upd;
-        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model, false);
         let (k_upd, k_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::K, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
         model.w_k = k_upd;
-        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model);
+        running_total = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len) + l2_lambda * calc_l2_penalty(&model, false);
         let (v_upd, v_imp) = perturb_field_v2_parallel_reg(&model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, running_total, l2_lambda);
         model.w_v = v_upd;
 
@@ -1236,7 +1254,7 @@ fn run_readout_head_training_reg(
 fn perturb_field_v2_chunked(
     model: &mut AquaNanoModelV2, which: &WeightTargetV2,
     inp: &[f32], tgt: &[f32], msk: &[f32], num_mols: usize, seq_len: usize,
-    lr: f32, l2_lambda: f32, chunk_size: usize,
+    lr: f32, l2_lambda: f32, chunk_size: usize, skip_qk: bool,
 ) -> usize {
     let field_len = match which {
         WeightTargetV2::Q => model.w_q.len(), WeightTargetV2::K => model.w_k.len(),
@@ -1260,13 +1278,13 @@ fn perturb_field_v2_chunked(
         let end = (start + chunk_size).min(field_len);
         let original_chunk: Vec<f32> = field_ref(model, which)[start..end].to_vec();
         let base_total = evaluate_batch_v2(model, inp, tgt, msk, num_mols, seq_len)
-            + l2_lambda * calc_l2_penalty(model);
+            + l2_lambda * calc_l2_penalty(model, skip_qk);
 
         let updates: Vec<f32> = original_chunk.par_iter().enumerate().map(|(local_i, &w_val)| {
             let i = start + local_i;
             let mut local = model.clone();
             let total_of = |m: &AquaNanoModelV2| {
-                evaluate_batch_v2(m, inp, tgt, msk, num_mols, seq_len) + l2_lambda * calc_l2_penalty(m)
+                evaluate_batch_v2(m, inp, tgt, msk, num_mols, seq_len) + l2_lambda * calc_l2_penalty(m, skip_qk)
             };
 
             set(&mut local, i, w_val + lr);
@@ -1298,7 +1316,7 @@ fn perturb_field_v2_chunked(
 /// Part 5b's already-known numbers) down to small chunks (more
 /// Gauss-Seidel-like, more re-basing, slower).
 #[pyfunction]
-#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, l2_lambda, chunk_size, num_labels=12, max_lr=0.1))]
+#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, l2_lambda, chunk_size, num_labels=12, max_lr=0.1, skip_dead_qk=false))]
 fn run_readout_head_training_gs(
     epochs: usize,
     initial_lr: f32,
@@ -1310,12 +1328,24 @@ fn run_readout_head_training_gs(
     chunk_size: usize,
     num_labels: usize,
     max_lr: f32,
+    skip_dead_qk: bool,
 ) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
     let num_molecules = targets.len() / num_labels;
     if inputs.len() != num_molecules * seq_len * D_HEAD {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "inputs length {} doesn't match num_molecules={} * seq_len={} * D_HEAD={}",
             inputs.len(), num_molecules, seq_len, D_HEAD
+        )));
+    }
+    // Hard guard, not a convention: w_q/w_k are dead ONLY at seq_len=1. At
+    // seq_len>1 the Lorentz attention genuinely uses them, and skipping
+    // would silently freeze two thirds of a live model rather than an inert
+    // one -- exactly the class of "quietly wrong but still trains" bug this
+    // codebase has been bitten by before. Refuse instead of trusting the caller.
+    if skip_dead_qk && seq_len != 1 {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "skip_dead_qk=True is only valid at seq_len=1 (w_q/w_k are provably \
+             unreachable there); got seq_len={} where they are live parameters", seq_len
         )));
     }
     let chunk = chunk_size.max(1);
@@ -1337,7 +1367,7 @@ fn run_readout_head_training_gs(
 
     for epoch in 1..=epochs {
         let bce_loss = evaluate_batch_v2(&model, &inputs, &targets, &masks, num_molecules, seq_len);
-        let l2 = calc_l2_penalty(&model);
+        let l2 = calc_l2_penalty(&model, skip_dead_qk);
         let total = bce_loss + l2_lambda * l2;
         history.push((epoch, bce_loss, total, lr));
 
@@ -1346,19 +1376,29 @@ fn run_readout_head_training_gs(
                 epoch, lr, bce_loss, l2_lambda * l2, total);
         }
 
-        let ob_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutB, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
-        let ow_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutW, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
-        let q_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::Q, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
-        let k_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::K, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
-        let v_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk);
+        let ob_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutB, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+        let ow_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::OutW, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+        let (q_imp, k_imp) = if skip_dead_qk {
+            (0, 0) // provably cannot change the output at seq_len=1 -- see calc_l2_penalty's comment
+        } else {
+            let q = perturb_field_v2_chunked(&mut model, &WeightTargetV2::Q, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+            let k = perturb_field_v2_chunked(&mut model, &WeightTargetV2::K, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
+            (q, k)
+        };
+        let v_imp = perturb_field_v2_chunked(&mut model, &WeightTargetV2::V, &inputs, &targets, &masks, num_molecules, seq_len, lr, l2_lambda, chunk, skip_dead_qk);
 
         let improvements = ob_imp + ow_imp + q_imp + k_imp + v_imp;
         if improvements == 0 {
             lr *= decay_factor;
             if lr < min_lr {
                 println!(">> [Epoch {}] Plateau. Injecting micro-noise...", epoch);
-                apply_micro_noise(&mut model.w_q, 0.01);
-                apply_micro_noise(&mut model.w_k, 0.01);
+                if !skip_dead_qk {
+                    // Noising w_q/w_k under skip_dead_qk would be a no-op that
+                    // still reads like a real escape from the plateau -- skip
+                    // it so the log means what it says.
+                    apply_micro_noise(&mut model.w_q, 0.01);
+                    apply_micro_noise(&mut model.w_k, 0.01);
+                }
                 apply_micro_noise(&mut model.w_v, 0.01);
                 apply_micro_noise(&mut model.w_out, 0.01);
                 lr = initial_lr * 0.5;
