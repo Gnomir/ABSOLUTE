@@ -1,0 +1,34 @@
+{
+  "n_actives": 5,
+  "n_decoys": 7805,
+  "n_total": 7810,
+  "scoring_ms_total": 1423.4883000026457,
+  "rank_of_active": {
+    "Brigatinib": {
+      "rank": 5,
+      "similarity": 0.76
+    },
+    "Dacomitinib": {
+      "rank": 6,
+      "similarity": 0.6944
+    },
+    "Olmutinib": {
+      "rank": 7,
+      "similarity": 0.5904
+    },
+    "Icotinib": {
+      "rank": 8,
+      "similarity": 0.55
+    },
+    "Vandetanib": {
+      "rank": 11,
+      "similarity": 0.5
+    }
+  },
+  "recall_at_k127_sample_size_88": {
+    "hits": 5,
+    "n_actives": 5,
+    "recall_pct": 100.0,
+    "expected_hits_under_random_ranking": 0.056
+  }
+}
