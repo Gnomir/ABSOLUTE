@@ -1298,7 +1298,7 @@ fn perturb_field_v2_chunked(
 /// Part 5b's already-known numbers) down to small chunks (more
 /// Gauss-Seidel-like, more re-basing, slower).
 #[pyfunction]
-#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, l2_lambda, chunk_size, num_labels=12))]
+#[pyo3(signature = (epochs, initial_lr, inputs, targets, masks, seq_len, l2_lambda, chunk_size, num_labels=12, max_lr=0.1))]
 fn run_readout_head_training_gs(
     epochs: usize,
     initial_lr: f32,
@@ -1309,6 +1309,7 @@ fn run_readout_head_training_gs(
     l2_lambda: f32,
     chunk_size: usize,
     num_labels: usize,
+    max_lr: f32,
 ) -> PyResult<(Vec<(usize, f32, f32, f32)>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
     let num_molecules = targets.len() / num_labels;
     if inputs.len() != num_molecules * seq_len * D_HEAD {
@@ -1364,7 +1365,7 @@ fn run_readout_head_training_gs(
                 noise_events += 1;
             }
         } else {
-            lr = (lr * 1.05).min(0.1);
+            lr = (lr * 1.05).min(max_lr);
         }
     }
 
