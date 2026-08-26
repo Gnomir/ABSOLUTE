@@ -1,0 +1,36 @@
+{
+  "BRAF": {
+    "target": "BRAF",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1800.0741000287235,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Dabrafenib",
+      "Vemurafenib"
+    ],
+    "missed": []
+  },
+  "VEGFR2": {
+    "target": "VEGFR2",
+    "n_actives": 5,
+    "n_inserted": 7810,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1582.4743999983184,
+    "recall_hits": 3,
+    "recall_pct": 60.0,
+    "caught": [
+      "Lenvatinib",
+      "Pazopanib",
+      "Regorafenib"
+    ],
+    "missed": [
+      "Nintedanib",
+      "Sunitinib"
+    ]
+  }
+}

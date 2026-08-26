@@ -1,0 +1,72 @@
+{
+  "BRAF": {
+    "Vemurafenib": {
+      "cid": 42611257,
+      "smiles": "CCCS(=O)(=O)NC1=C(C(=C(C=C1)F)C(=O)C2=CNC3=C2C=C(C=N3)C4=CC=C(C=C4)Cl)F",
+      "similarity_to_reference": 0.4365,
+      "leak_free": true
+    },
+    "Dabrafenib": {
+      "cid": 44462760,
+      "smiles": "CC(C)(C)C1=NC(=C(S1)C2=NC(=NC=C2)N)C3=C(C(=CC=C3)NS(=O)(=O)C4=C(C=CC=C4F)F)F",
+      "similarity_to_reference": 0.5676,
+      "leak_free": true
+    },
+    "Encorafenib": {
+      "cid": 50922675,
+      "smiles": "C[C@@H](CNC1=NC=CC(=N1)C2=CN(N=C2C3=C(C(=CC(=C3)Cl)NS(=O)(=O)C)F)C(C)C)NC(=O)OC",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "VEGFR2": {
+    "Sunitinib": {
+      "cid": 5329102,
+      "smiles": "CCN(CC)CCNC(=O)C1=C(NC(=C1C)/C=C\\2/C3=C(C=CC(=C3)F)NC2=O)C",
+      "similarity_to_reference": 0.2874,
+      "leak_free": true
+    },
+    "Sorafenib": {
+      "cid": 216239,
+      "smiles": "CNC(=O)C1=NC=CC(=C1)OC2=CC=C(C=C2)NC(=O)NC3=CC(=C(C=C3)Cl)C(F)(F)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Regorafenib": {
+      "cid": 11167602,
+      "smiles": "CNC(=O)C1=NC=CC(=C1)OC2=CC(=C(C=C2)NC(=O)NC3=CC(=C(C=C3)Cl)C(F)(F)F)F",
+      "similarity_to_reference": 0.8305,
+      "leak_free": true
+    },
+    "Axitinib": {
+      "cid": 6450551,
+      "smiles": "CNC(=O)C1=CC=CC=C1SC2=CC3=C(C=C2)C(=NN3)/C=C/C4=CC=CC=N4",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Pazopanib": {
+      "cid": 10113978,
+      "smiles": "CC1=C(C=C(C=C1)NC2=NC=CC(=N2)N(C)C3=CC4=NN(C(=C4C=C3)C)C)S(=O)(=O)N",
+      "similarity_to_reference": 0.5,
+      "leak_free": true
+    },
+    "Cabozantinib": {
+      "cid": 25102847,
+      "smiles": "COC1=CC2=C(C=CN=C2C=C1OC)OC3=CC=C(C=C3)NC(=O)C4(CC4)C(=O)NC5=CC=C(C=C5)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Lenvatinib": {
+      "cid": 9823820,
+      "smiles": "COC1=CC2=NC=CC(=C2C=C1C(=O)N)OC3=CC(=C(C=C3)NC(=O)NC4CC4)Cl",
+      "similarity_to_reference": 0.662,
+      "leak_free": true
+    },
+    "Nintedanib": {
+      "cid": 135423438,
+      "smiles": "CN1CCN(CC1)CC(=O)N(C)C2=CC=C(C=C2)N=C(C3=CC=CC=C3)C4=C(NC5=C4C=CC(=C5)C(=O)OC)O",
+      "similarity_to_reference": 0.2264,
+      "leak_free": true
+    }
+  }
+}
