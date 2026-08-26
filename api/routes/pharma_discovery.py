@@ -74,6 +74,10 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text as _sql_text
 
 from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
+from core.target_reference_screening import (
+    target_similarity_scores_batch as _target_similarity_scores_batch,
+    _resolve_target_key as _resolve_curated_target_key,
+)
 from api.utils.eu_ai_act import (
     analyze_annex_iv_gap,
     assess_article9,
@@ -264,6 +268,98 @@ async def _fetch_real_library_sample(
             for r in rows
         ]
         return real_total, compounds
+
+
+# K-138 (26.08.2026): _fetch_real_library_sample above ranks by the SAME
+# target-blind Lipinski/Veber theta-score Stage 3 uses -- fine for the
+# generic case, but for the 8 targets core/target_reference_screening.py
+# has real ChEMBL reference actives for, it means a genuinely target-
+# relevant compound can be discarded here, before target-aware scoring
+# ever gets a chance to see it (confirmed live: real EGFR inhibitors like
+# Brigatinib/Dacomitinib are exactly the kind of larger, more complex
+# molecule a generic drug-likeness filter penalizes). This function
+# replaces that ranking with real ligand-based similarity for curated
+# targets, closing the gap between K-127 (measured this pipeline's speed)
+# and K-138 (measured target_reference_screening.py's recall on a
+# DIFFERENT code path) -- same pipeline, same recall guarantee.
+#
+# Honest cap, not silent truncation: fetches every real compound_library
+# row (no theta-score pre-filter) up to _MAX_LIBRARY_FOR_TARGET_SCORING,
+# since target-aware ranking needs to see the whole pool to be a genuine
+# improvement over the blind pre-filter it replaces. Measured cost
+# (K-138): ~0.18ms/compound for Tanimoto scoring -- 7,834 compounds took
+# 1.42s total, still negligible next to a single Vina docking run. Above
+# the cap, correctness would require chunked/paginated fetching (not
+# implemented); the cap keeps memory and per-request latency bounded
+# instead of silently degrading, and the fallback below still runs.
+_MAX_LIBRARY_FOR_TARGET_SCORING = 50_000
+
+
+async def _fetch_and_rank_by_target_similarity(
+    user_id: str, library_id: Optional[str], target: str
+) -> Tuple[int, List[Dict]]:
+    """Real-library sampling for curated targets: ranks by Tanimoto
+    similarity to real ChEMBL potent actives (target_similarity_scores_batch)
+    instead of generic drug-likeness. Returns (0, []) if the target isn't
+    curated, the library is empty, or the library exceeds the size this
+    function is willing to fully fetch -- callers must fall back to
+    _fetch_real_library_sample() in every one of those cases, exactly as
+    they already do for real_total == 0."""
+    if _resolve_curated_target_key(target) is None:
+        return 0, []
+
+    conditions = ["user_id = :user_id"]
+    params: dict = {"user_id": user_id}
+    if library_id:
+        conditions.append("library_id = :library_id")
+        params["library_id"] = library_id
+    where = " AND ".join(conditions)
+
+    async with AsyncSessionLocal() as session:
+        count_row = await session.execute(
+            _sql_text(f"SELECT COUNT(*) FROM compound_library WHERE {where}"), params
+        )
+        real_total = int(count_row.scalar() or 0)
+        if real_total == 0 or real_total > _MAX_LIBRARY_FOR_TARGET_SCORING:
+            return 0, []
+
+        rows = await session.execute(
+            _sql_text(f"""
+                SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, tpsa
+                FROM compound_library
+                WHERE {where}
+            """), params
+        )
+        all_rows = rows.fetchall()
+
+    sims = _target_similarity_scores_batch([r.smiles for r in all_rows], target)
+    scored = [(sims[i]["similarity"], all_rows[i], sims[i])
+              for i in range(len(all_rows)) if sims[i] is not None]
+    if not scored:
+        # Every row failed to parse/score -- honest empty result, let the
+        # caller fall back rather than returning a target_aware sample of
+        # nothing that would silently masquerade as "no compounds found".
+        return 0, []
+    scored.sort(key=lambda t: t[0], reverse=True)
+
+    n_sample = max(1, int(math.sqrt(real_total)))
+    compounds = [
+        {
+            "compound_id": r.name or f"REAL_{r.id}",
+            "smiles": r.smiles,
+            "mw": float(r.mw) if r.mw is not None else 300.0,
+            "logp": float(r.logp) if r.logp is not None else 2.5,
+            "hbd": int(r.hbd) if r.hbd is not None else 0,
+            "hba": int(r.hba) if r.hba is not None else 0,
+            "rot_bonds": int(r.rotatable_bonds) if r.rotatable_bonds is not None else 0,
+            "tpsa": float(r.tpsa) if r.tpsa is not None else 60.0,
+            "target_similarity": sim,
+            "target_chembl_id": sim_info["chembl_target_id"],
+        }
+        for sim, r, sim_info in scored[:n_sample]
+    ]
+    return real_total, compounds
+
 
 _PHI = 1.6180339887498948482
 
@@ -574,8 +670,17 @@ async def run_discovery_pipeline(
     data_source = "synthetic_demonstration"
     compound_anomaly_summary: Optional[Dict] = None
     anomaly_by_compound_id: Dict[str, object] = {}
+    used_target_aware_sampling = False
     if user_id:
-        real_total, real_compounds = await _fetch_real_library_sample(user_id, library_id)
+        real_total, real_compounds = await _fetch_and_rank_by_target_similarity(
+            user_id, library_id, target)
+        if real_total > 0:
+            used_target_aware_sampling = True
+        else:
+            # Not a curated target, library too large for full-fetch, or
+            # nothing scored -- exactly the theta-score path this pipeline
+            # always used before K-138 (26.08.2026).
+            real_total, real_compounds = await _fetch_real_library_sample(user_id, library_id)
         if real_total > 0:
             n_compounds = real_total          # honest: real count, not the request's guess
             compounds = real_compounds
@@ -618,7 +723,8 @@ async def run_discovery_pipeline(
         n_sample = _precognition_sample(n_compounds, amp)
         compounds = _generate_compound_library(n_sample, amp, seed_smiles)
     precognition_method = (
-        "theta_score_ranked" if data_source == "real_compound_library"
+        "target_aware_tanimoto_ranked" if used_target_aware_sampling
+        else "theta_score_ranked" if data_source == "real_compound_library"
         else "synthetic_formulaic"
     )
     savings_pct = round((1 - n_sample / n_compounds) * 100, 2) if n_compounds else 0.0

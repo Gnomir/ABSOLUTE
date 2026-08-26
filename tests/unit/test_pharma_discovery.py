@@ -316,9 +316,30 @@ class TestRealLibraryMode:
         assert "your real compound_library" in r.breakthrough_note.lower() \
             or "real" in r.breakthrough_note.lower()
 
-    async def test_precognition_method_is_theta_score_ranked(self):
+    async def test_precognition_method_is_target_aware_for_curated_target(self):
+        """K-138 (26.08.2026): "EGFR" is one of the 8 curated targets in
+        core/target_reference_screening.py, so this now correctly routes
+        through _fetch_and_rank_by_target_similarity (real Tanimoto-vs-
+        ChEMBL-actives ranking) instead of the target-blind theta-score
+        filter -- this test used to assert the OLD, pre-fix behavior
+        (precognition_method == "theta_score_ranked" even for a curated
+        target); that assertion is exactly the gap K-138 found and this
+        pipeline change closes. See test_precognition_method_is_theta_score_
+        ranked_for_uncurated_target below for the still-correct fallback
+        case."""
         r = await run_discovery_pipeline(
             "EGFR", 999_999_999, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert r.precognition_method == "target_aware_tanimoto_ranked"
+
+    async def test_precognition_method_is_theta_score_ranked_for_uncurated_target(self):
+        """A target with no curated ChEMBL reference set must still fall
+        back to the original theta-score ranking, unchanged -- this is the
+        byte-for-byte-compatible path K-138's fix preserves for every
+        target outside the curated 8."""
+        r = await run_discovery_pipeline(
+            "SOME_UNCURATED_TARGET_XYZ", 999_999_999, 512, False, "test", top_k=5,
             user_id="pytest-user", library_id="test-lib",
         )
         assert r.precognition_method == "theta_score_ranked"
