@@ -1,0 +1,166 @@
+{
+  "HER2": {
+    "Lapatinib": {
+      "cid": 208908,
+      "smiles": "CS(=O)(=O)CCNCC1=CC=C(O1)C2=CC3=C(C=C2)N=CN=C3NC4=CC(=C(C=C4)OCC5=CC(=CC=C5)F)Cl",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Tucatinib": {
+      "cid": 51039094,
+      "smiles": "CC1=C(C=CC(=C1)NC2=NC=NC3=C2C=C(C=C3)NC4=NC(CO4)(C)C)OC5=CC6=NC=NN6C=C5",
+      "similarity_to_reference": 0.5158,
+      "leak_free": true
+    },
+    "Neratinib": {
+      "cid": 9915743,
+      "smiles": "CCOC1=C(C=C2C(=C1)N=CC(=C2NC3=CC(=C(C=C3)OCC4=CC=CC=N4)Cl)C#N)NC(=O)/C=C/CN(C)C",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "ABL1": {
+    "Imatinib": {
+      "cid": 5291,
+      "smiles": "CC1=C(C=C(C=C1)NC(=O)C2=CC=C(C=C2)CN3CCN(CC3)C)NC4=NC=CC(=N4)C5=CN=CC=C5",
+      "similarity_to_reference": 0.398,
+      "leak_free": true
+    },
+    "Nilotinib": {
+      "cid": 644241,
+      "smiles": "CC1=C(C=C(C=C1)C(=O)NC2=CC(=CC(=C2)C(F)(F)F)N3C=C(N=C3)C)NC4=NC=CC(=N4)C5=CN=CC=C5",
+      "similarity_to_reference": 0.28,
+      "leak_free": true
+    },
+    "Dasatinib": {
+      "cid": 3062316,
+      "smiles": "CC1=C(C(=CC=C1)Cl)NC(=O)C2=CN=C(S2)NC3=CC(=NC(=N3)C)N4CCN(CC4)CCO",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Bosutinib": {
+      "cid": 5328940,
+      "smiles": "CN1CCN(CC1)CCCOC2=C(C=C3C(=C2)N=CC(=C3NC4=CC(=C(C=C4Cl)Cl)OC)C#N)OC",
+      "similarity_to_reference": 0.2547,
+      "leak_free": true
+    },
+    "Ponatinib": {
+      "cid": 24826799,
+      "smiles": "CC1=C(C=C(C=C1)C(=O)NC2=CC(=C(C=C2)CN3CCN(CC3)C)C(F)(F)F)C#CC4=CN=C5N4N=CC=C5",
+      "similarity_to_reference": 0.7143,
+      "leak_free": true
+    }
+  },
+  "JAK2": {
+    "Ruxolitinib": {
+      "cid": 25126798,
+      "smiles": "C1CCC(C1)[C@@H](CC#N)N2C=C(C=N2)C3=C4C=CNC4=NC=N3",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Fedratinib": {
+      "cid": 16722836,
+      "smiles": "CC1=CN=C(N=C1NC2=CC(=CC=C2)S(=O)(=O)NC(C)(C)C)NC3=CC=C(C=C3)OCCN4CCCC4",
+      "similarity_to_reference": 0.4091,
+      "leak_free": true
+    },
+    "Pacritinib": {
+      "cid": 46216796,
+      "smiles": "C1CCN(C1)CCOC2=C3COC/C=C/COCC4=CC(=CC=C4)C5=NC(=NC=C5)NC(=C3)C=C2",
+      "similarity_to_reference": 0.1981,
+      "leak_free": true
+    }
+  },
+  "MTOR": {
+    "Everolimus": {
+      "cid": 6442177,
+      "smiles": "C[C@@H]1CC[C@H]2C[C@@H](/C(=C/C=C/C=C/[C@H](C[C@H](C(=O)[C@@H]([C@@H](/C(=C/[C@H](C(=O)C[C@H](OC(=O)[C@@H]3CCCCN3C(=O)C(=O)[C@@]1(O2)O)[C@H](C)C[C@@H]4CC[C@H]([C@@H](C4)OC)OCCO)C)/C)O)OC)C)C)/C)OC",
+      "similarity_to_reference": 0.8727,
+      "leak_free": true
+    },
+    "Temsirolimus": {
+      "cid": 6918289,
+      "smiles": "C[C@@H]1CC[C@H]2C[C@@H](/C(=C/C=C/C=C/[C@H](C[C@H](C(=O)[C@@H]([C@@H](/C(=C/[C@H](C(=O)C[C@H](OC(=O)[C@@H]3CCCCN3C(=O)C(=O)[C@@]1(O2)O)[C@H](C)C[C@@H]4CC[C@H]([C@@H](C4)OC)OC(=O)C(C)(CO)CO)C)/C)O)OC)C)C)/C)OC",
+      "similarity_to_reference": 0.8421,
+      "leak_free": true
+    },
+    "Sirolimus": {
+      "cid": 5284616,
+      "smiles": "C[C@@H]1CC[C@H]2C[C@@H](/C(=C/C=C/C=C/[C@H](C[C@H](C(=O)[C@@H]([C@@H](/C(=C/[C@H](C(=O)C[C@H](OC(=O)[C@@H]3CCCCN3C(=O)C(=O)[C@@]1(O2)O)[C@H](C)C[C@@H]4CC[C@H]([C@@H](C4)OC)O)C)/C)O)OC)C)C)/C)OC",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "PARP1": {
+    "Olaparib": {
+      "cid": 23725625,
+      "smiles": "C1CC1C(=O)N2CCN(CC2)C(=O)C3=C(C=CC(=C3)CC4=NNC(=O)C5=CC=CC=C54)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Rucaparib": {
+      "cid": 9931954,
+      "smiles": "CNCC1=CC=C(C=C1)C2=C3CCNC(=O)C4=C3C(=CC(=C4)F)N2",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Niraparib": {
+      "cid": 24958200,
+      "smiles": "C1C[C@H](CNC1)C2=CC=C(C=C2)N3C=C4C=CC=C(C4=N3)C(=O)N",
+      "similarity_to_reference": 0.3235,
+      "leak_free": true
+    },
+    "Talazoparib": {
+      "cid": 135565082,
+      "smiles": "CN1C(=NC=N1)[C@@H]2[C@H](NC3=CC(=CC4=C3C2=NNC4=O)F)C5=CC=C(C=C5)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "ALK": {
+    "Crizotinib": {
+      "cid": 11626560,
+      "smiles": "C[C@H](C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3=CN(N=C3)C4CCNCC4)N",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Ceritinib": {
+      "cid": 57379345,
+      "smiles": "CC1=CC(=C(C=C1C2CCNCC2)OC(C)C)NC3=NC=C(C(=N3)NC4=CC=CC=C4S(=O)(=O)C(C)C)Cl",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Alectinib": {
+      "cid": 49806720,
+      "smiles": "CCC1=CC2=C(C=C1N3CCC(CC3)N4CCOCC4)C(C5=C(C2=O)C6=C(N5)C=C(C=C6)C#N)(C)C",
+      "similarity_to_reference": 0.8676,
+      "leak_free": true
+    },
+    "Brigatinib": {
+      "cid": 68165256,
+      "smiles": "CN1CCN(CC1)C2CCN(CC2)C3=CC(=C(C=C3)NC4=NC=C(C(=N4)NC5=CC=CC=C5P(=O)(C)C)Cl)OC",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Lorlatinib": {
+      "cid": 71731823,
+      "smiles": "C[C@@H]1C2=C(C=CC(=C2)F)C(=O)N(CC3=NN(C(=C3C4=CC(=C(N=C4)N)O1)C#N)C)C",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "MET": {
+    "Capmatinib": {
+      "cid": 25145656,
+      "smiles": "CNC(=O)C1=C(C=C(C=C1)C2=NN3C(=CN=C3N=C2)CC4=CC5=C(C=C4)N=CC=C5)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "Tepotinib": {
+      "cid": 25171648,
+      "smiles": "CN1CCC(CC1)COC2=CN=C(N=C2)C3=CC=CC(=C3)CN4C(=O)C=CC(=N4)C5=CC=CC(=C5)C#N",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  }
+}

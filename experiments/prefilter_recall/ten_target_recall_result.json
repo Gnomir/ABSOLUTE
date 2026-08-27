@@ -1,0 +1,93 @@
+{
+  "HER2": {
+    "target": "HER2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1939.6097999997437,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "Tucatinib"
+    ],
+    "missed": []
+  },
+  "ABL1": {
+    "target": "ABL1",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1545.8270999997694,
+    "recall_hits": 3,
+    "recall_pct": 75.0,
+    "caught": [
+      "Imatinib",
+      "Nilotinib",
+      "Ponatinib"
+    ],
+    "missed": [
+      "Bosutinib"
+    ]
+  },
+  "JAK2": {
+    "target": "JAK2",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1633.093500000541,
+    "recall_hits": 1,
+    "recall_pct": 50.0,
+    "caught": [
+      "Fedratinib"
+    ],
+    "missed": [
+      "Pacritinib"
+    ]
+  },
+  "MTOR": {
+    "target": "MTOR",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2257.8238000005513,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Everolimus",
+      "Temsirolimus"
+    ],
+    "missed": []
+  },
+  "PARP1": {
+    "target": "PARP1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2406.7465999996784,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "Niraparib"
+    ],
+    "missed": []
+  },
+  "ALK": {
+    "target": "ALK",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2289.1183000001547,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "Alectinib"
+    ],
+    "missed": []
+  }
+}

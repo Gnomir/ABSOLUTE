@@ -68,6 +68,13 @@ TARGETS = {
     "vegfr2": {"search": "KDR", "aliases": ["vegfr2", "kdr", "vegfr-2"]},
     "mtor":   {"search": "MTOR", "aliases": ["mtor", "frap1"]},
     "parp1":  {"search": "PARP1", "aliases": ["parp1", "parp-1"]},
+    # Added 28.08.2026 (partner request: expand curated coverage 8 -> 10
+    # for real, live-verified recall on a broader target set). Same
+    # selection criteria as the original 8: well-documented, abundant
+    # high-confidence ChEMBL potency data, real FDA-approved inhibitors
+    # exist for leak-free positive-control testing.
+    "alk":    {"search": "ALK", "aliases": ["alk", "anaplastic lymphoma kinase"]},
+    "met":    {"search": "MET", "aliases": ["met", "c-met", "hgfr"]},
 }
 
 
