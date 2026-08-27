@@ -31,7 +31,9 @@ from api.routes._engine_shared import (
     _amplitude,
     _check_license,
     ENGINE_CAPABILITIES,
-    _get_wasm_engine
+    _get_wasm_engine,
+    _get_rust_engine,
+    get_engine_usage_snapshot,
 )
 from api.db.async_repo import AsyncComputeRepository
 from api.middleware.jwt_auth import get_current_user_from_request
@@ -193,6 +195,11 @@ class EngineStatus(BaseModel):
     peak_ops_sec: int
     current_load: float  # 0-100
     description: str
+    # Real-time usage since process start (28.08.2026) — what actually ran,
+    # not just what the engine table claims exists. None until first call.
+    calls_total: int = 0
+    avg_duration_ms: Optional[float] = None
+    last_used_seconds_ago: Optional[float] = None
 
 
 class BenchmarkRequest(BaseModel):
@@ -547,21 +554,54 @@ async def get_engines_status() -> List[EngineStatus]:
     - Qubit range
     - Peak performance
     - Current load
+    - Real usage since process start: calls_total, avg_duration_ms,
+      last_used_seconds_ago (empty until the engine has actually served
+      a request — see api/routes/_engine_shared.py::_record_engine_usage)
+
+    FIX (28.08.2026, partner request to always know which engine actually
+    runs): rust_native status was previously hardcoded to "online"
+    unconditionally — it never reflected reality. This machine has a live,
+    documented case where that hardcoding was actively misleading: Windows
+    Smart App Control silently blocks the unsigned omega_core_native.pyd
+    (K-141, audit/findings/K.md), so every real request already falls back
+    to WASM/Python while this endpoint kept claiming Rust was online. Now
+    performs the same kind of live functional probe wasm_status already did.
     """
     # Check WASM engine status
     wasm_engine = _get_wasm_engine()
     wasm_status = "online" if wasm_engine and wasm_engine.simd_initialized else "offline"
 
+    # Check Rust Native engine status — a real functional probe, not a
+    # hardcoded assumption. qubits=1 is lru_cached so repeat health checks
+    # are ~free once the engine is confirmed working; a blocked/missing
+    # .pyd raises on every call (lru_cache does not cache exceptions).
+    try:
+        _get_rust_engine(1).run_batch([1.0])
+        rust_status = "online"
+    except Exception as e:
+        logger.warning("Rust Native engine health probe failed: %s", e)
+        rust_status = "offline"
+
     cpu_load = round(_psutil.cpu_percent(interval=0.1), 1) if _psutil else 0.0
+    usage = get_engine_usage_snapshot()
+
+    def _usage_fields(label: str) -> dict:
+        u = usage.get(label, {})
+        return {
+            "calls_total": u.get("calls_total", 0),
+            "avg_duration_ms": u.get("avg_duration_ms"),
+            "last_used_seconds_ago": u.get("last_used_seconds_ago"),
+        }
 
     return [
         EngineStatus(
             engine_name="rust_native",
-            status="online",
+            status=rust_status,
             qubit_range=ENGINE_CAPABILITIES["rust_native"]["qubit_range"],
             peak_ops_sec=ENGINE_CAPABILITIES["rust_native"]["peak_ops_sec"],
             current_load=cpu_load,
             description=ENGINE_CAPABILITIES["rust_native"]["description"],
+            **_usage_fields("rust_native"),
         ),
         EngineStatus(
             engine_name="wasm_log_tensor",
@@ -570,6 +610,7 @@ async def get_engines_status() -> List[EngineStatus]:
             peak_ops_sec=ENGINE_CAPABILITIES["wasm_log_tensor"]["peak_ops_sec"],
             current_load=cpu_load,
             description=ENGINE_CAPABILITIES["wasm_log_tensor"]["description"],
+            **_usage_fields("wasm_log_tensor"),
         ),
         EngineStatus(
             engine_name="wasm_unlimited_sovereign",
@@ -578,6 +619,16 @@ async def get_engines_status() -> List[EngineStatus]:
             peak_ops_sec=ENGINE_CAPABILITIES["wasm_unlimited_sovereign"]["peak_ops_sec"],
             current_load=cpu_load,
             description=ENGINE_CAPABILITIES["wasm_unlimited_sovereign"]["description"],
+            **_usage_fields("wasm_unlimited_sovereign"),
+        ),
+        EngineStatus(
+            engine_name="python_fallback",
+            status="online",  # always available, pure Python
+            qubit_range=ENGINE_CAPABILITIES["python_fallback"]["qubit_range"],
+            peak_ops_sec=ENGINE_CAPABILITIES["python_fallback"]["peak_ops_sec"],
+            current_load=cpu_load,
+            description=ENGINE_CAPABILITIES["python_fallback"]["description"],
+            **_usage_fields("python_fallback"),
         ),
     ]
 

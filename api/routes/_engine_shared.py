@@ -55,8 +55,9 @@ from kernel.types import (
 )
 from core.utils.grover_math import (
     compute_grover_theta,
-    compute_optimal_iterations,
-    compute_amplitude_direct,
+    compute_k_raw,
+    compute_phase_deviation,
+    compute_amplitude_stable,
 )
 from kernel.types import LICENSE_LIMITS
 import contextvars
@@ -70,7 +71,7 @@ import time
 import logging
 from decimal import Decimal, getcontext
 from functools import lru_cache
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # ── Engine Override Context Variable ─────────────────────────────────────────
 # Set per-request by engine_preference_middleware in api/gateway.py.
@@ -630,45 +631,142 @@ def _python_fallback_amplitude(
 
     CORRECTNESS FIX (2026-07-24 audit): the previous implementation computed
     a placeholder theta=1e-308 whenever compute_grover_theta() returned None
-    (qubits ≥ 107 — the Mantissa Horizon, per core/log_scalar_regime.py) and
-    fed it into compute_amplitude_direct(), the UNSTABLE direct sin() form
-    that grover_math.py's own docstring restricts to N ≤ 53. The placeholder
-    theta has no relationship to the true (underflowed) theta, so
-    compute_optimal_iterations() capped k at GROVER_ITERATIONS_CAP and the
-    resulting sin((2k+1)*1e-308) collapsed to ~0 — silently returning
-    prob=0.0 for qubits ≥ 107 instead of the mathematically correct P=1.0
-    (Theorem 3 / Mantissa Horizon, Paper 09). This is the system's last-resort
-    safety net (triggered only when Rust AND WASM are both unavailable), so a
-    wrong-but-plausible-looking 0.0 is worse than a crash: it silently
-    corrupts state = data.
+    and fed it into the unstable direct sin() form, silently returning
+    prob=0.0 instead of the correct P=1.0 for large qubits.
 
-    Regime IIb/III (qubits ≥ 107, theta is None): return the analytically
-    exact asymptotic limit P=1.0, matching the same convention already used
-    for "asymptotic_crossover" elsewhere in this module — no placeholder
-    theta, no unstable trig on a meaningless angle.
+    SECOND, RELATED BUG FOUND AND FIXED (2026-07-26): the fix above assumed
+    compute_grover_theta() still returned None starting at qubits=107. It no
+    longer does — core/log_scalar_regime.py was fixed the same week so theta
+    is a real, valid value for the WHOLE 54<=qubits<=1023 range (Theorem 1,
+    Paper 09), not just qubits<=106. This function's `else` branch (direct
+    sin() form via compute_optimal_iterations + compute_amplitude_direct)
+    therefore started silently executing for qubits in [107,1023] too —
+    compute_optimal_iterations() caps k at GROVER_ITERATIONS_CAP=1e9 once the
+    true k_raw exceeds its 1e17 overflow guard (true k_raw there is
+    astronomically larger, e.g. ~1e75 at qubits=500), so the direct sin() form
+    ran on a meaningless truncated k and returned garbage probabilities like
+    1.22e-132 instead of 1.0. Live-verified broken before this fix (qubits=200:
+    prob=2.49e-42, qubits=500: prob=1.22e-132, qubits=1023: prob=4.45e-290),
+    caught via the same bug independently rediscovered while stress-testing
+    the D:\\CORE ecosystem-independent extraction of this exact function.
 
-    Regime I/II (qubits ≤ 106): theta is a real, finite value — safe to use
-    the direct sin() form (this range never triggers catastrophic
-    cancellation in the direct formula; that risk only exists for the large
-    angles produced when qubits ≥ 54, which is exactly the range folded into
-    Regime IIb here).
+    Regime III (qubits > 1023, theta is None): return the analytically exact
+    asymptotic limit P=1.0 (Theorem 3, Paper 09 — Mantissa Horizon).
+
+    Regime I/II (qubits <= 1023, theta is a real finite value for the WHOLE
+    range): use the numerically STABLE cos²(2εθ) identity (compute_k_raw +
+    compute_phase_deviation + compute_amplitude_stable) rather than the
+    direct sin((2k+1)θ) form, which grover_math.py's own docstring restricts
+    to N <= 53 — Python's round() handles arbitrarily large k_raw natively,
+    no artificial cap needed.
 
     Returns:
         (probability, x_amplitude, y_amplitude)
     """
     theta = compute_grover_theta(qubits)
     if theta is None:
-        # Mantissa Horizon (qubits ≥ 107): P → 1.0 exactly (Theorem 3, Paper 09).
+        # Mantissa Horizon (qubits > 1023): P → 1.0 exactly (Theorem 3, Paper 09).
         return 1.0, 0.0, 1.0
-    k = compute_optimal_iterations(theta)
-    amp = abs(compute_amplitude_direct(k, theta))
-    prob = amp ** 2
-    return prob, amp, math.sqrt(max(0.0, 1.0 - amp ** 2))
+    k_raw = compute_k_raw(theta)
+    k_star = round(k_raw) if math.isfinite(k_raw) else 0
+    epsilon = k_star - k_raw
+    phase_dev = compute_phase_deviation(epsilon, theta)
+    prob = compute_amplitude_stable(phase_dev)
+    # Convention: y is the dominant/cos-like component (-> 1.0 as P -> 1.0),
+    # x is the small/sin-like component (-> 0.0) — matches the hardcoded
+    # (1.0, 0.0, 1.0) returned above for the true Mantissa Horizon.
+    y = math.sqrt(prob)
+    x = math.sqrt(max(0.0, 1.0 - prob))
+    return prob, x, y
+
+
+# ── Engine Usage Tracking (real-time observability) ──────────────────────────
+# Partner's explicit request (28.08.2026): "додати в ядро системи код який
+# фіксував час, режим праці. Щоб завжди знати коли працює раст, васм чи
+# резервний пайтон" — record which engine ACTUALLY served each call and how
+# long it took, not just the static ENGINE_CAPABILITIES table (which lists
+# what engines exist, not what ran).
+#
+# Found while implementing this: api/routes/prometheus_metrics.py already
+# defines record_engine_computation() / ENGINE_COMPUTATIONS_TOTAL /
+# ENGINE_COMPUTATION_DURATION — but grep confirms it was NEVER called from
+# _amplitude() or anywhere in the actual engine-routing code, only referenced
+# by a test asserting it's importable. Exactly the "same logic under a
+# different name, orphaned" pattern the partner hypothesized — this is the
+# real instance of it, in the metrics layer rather than a duplicate engine
+# file. Wired in below instead of writing a second, parallel tracker.
+_engine_usage_lock = threading.Lock()
+_engine_usage_stats: Dict[str, Dict[str, float]] = {}
+
+
+def _record_engine_usage(engine_label: str, duration_s: float) -> None:
+    """Record one _amplitude() call's actual engine + wall time.
+
+    Thread-safe, O(1), never raises — observability must never break the
+    request it's observing.
+    """
+    with _engine_usage_lock:
+        st = _engine_usage_stats.setdefault(
+            engine_label, {"count": 0.0, "total_s": 0.0, "last_ts": 0.0}
+        )
+        st["count"] += 1
+        st["total_s"] += duration_s
+        st["last_ts"] = time.time()
+
+    try:
+        from api.routes.prometheus_metrics import record_engine_computation
+        record_engine_computation(
+            engine_type=engine_label, duration=duration_s, success=True
+        )
+    except Exception:
+        # Prometheus is observability, not a request dependency — a metrics
+        # failure (e.g. registry unavailable in a standalone script) must
+        # never propagate into the actual computation path.
+        pass
+
+
+def get_engine_usage_snapshot() -> Dict[str, Dict[str, Optional[float]]]:
+    """Return per-engine call counts/timing since process start.
+
+    Used by GET /compute/engines/status to show which engine is ACTUALLY
+    running (and when it last ran), not just which engines exist.
+    """
+    now = time.time()
+    with _engine_usage_lock:
+        return {
+            label: {
+                "calls_total": int(st["count"]),
+                "avg_duration_ms": (
+                    round((st["total_s"] / st["count"]) * 1000, 4)
+                    if st["count"] else 0.0
+                ),
+                "last_used_seconds_ago": (
+                    round(now - st["last_ts"], 1) if st["last_ts"] else None
+                ),
+            }
+            for label, st in _engine_usage_stats.items()
+        }
 
 
 # ── Core helpers ───────────────────────────────────────────────────────────────
 
 def _amplitude(
+    qubits: int,
+    target: float = 1.0,
+) -> Tuple[float, float, float, str]:
+    """
+    Timed wrapper around _amplitude_core() — records which engine actually
+    served this call and how long it took (see _record_engine_usage above).
+    Every one of this module's ~81 call sites goes through this wrapper
+    unchanged; the routing/circuit-breaker logic itself is unmodified below.
+    """
+    _t0 = time.perf_counter()
+    result = _amplitude_core(qubits, target)
+    _record_engine_usage(result[3], time.perf_counter() - _t0)
+    return result
+
+
+def _amplitude_core(
     qubits: int,
     target: float = 1.0,
 ) -> Tuple[float, float, float, str]:

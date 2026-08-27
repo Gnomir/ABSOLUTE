@@ -6157,4 +6157,137 @@ WASM проти Python fallback (обидва рушії живі й досяж�
 
 ---
 
+### K-142 — реальний облік часу/режиму роботи двигуна: Prometheus-метрика існувала, але НІКОЛИ не викликалась + `/compute/engines/status` брехав про Rust (28.08.2026)
+
+Партнерів прямий запит після K-141: "додати в ядро системи код який
+фіксував час, режим праці. Щоб завжди знати коли працює раст, васм чи
+резервний пайтон" — і уточнення після цього: не обмежуватись пошуком
+файлів з однаковою назвою, а шукати методи/функції, що можуть
+дублювати одну й ту саму логіку під іншою назвою (той самий клас
+технічного боргу, що K-141, але в шарі метрик, не в шарі рушіїв).
+
+**Знахідка (search-before-build, Етап 3 пайплайну):**
+`api/routes/prometheus_metrics.py` вже визначав повний набір —
+`ENGINE_COMPUTATIONS_TOTAL` (Counter), `ENGINE_COMPUTATION_DURATION`
+(Histogram), і готову функцію `record_engine_computation(engine_type,
+duration, success)`. `grep -rn "record_engine_computation"` по всьому
+репо дав лише 2 файли: саме визначення і один тест, що перевіряє
+ЛИШЕ "функція існує та викликається" (`assert callable(...)`) — жодного
+реального виклику з `_amplitude()` чи будь-якого шляху диспетчеризації
+рушія. Точно той клас "осиротілої логіки під іншою назвою", який
+партнер підозрював — не дублікат файлу, а мертва метрика.
+
+**Другорядна знахідка того ж класу:** `GET /compute/engines/status`
+(`api/routes/compute.py`) хардкодив `rust_native.status = "online"`
+безумовно — WASM-статус вже перевірявся живою пробою
+(`wasm_engine.simd_initialized`), а Rust — ні. На цій машині (K-141)
+це означало, що ендпоінт активно брехав: стверджував Rust "online",
+поки кожен реальний запит тихо йшов через WASM. Існуючий тест
+`test_rust_always_online` буквально закодував цей баг як очікувану
+поведінку (Принцип 6 `WORK_DISCIPLINE.md` — виправлено в тому ж коміті).
+
+**Фікс:**
+1. `api/routes/_engine_shared.py`: `_amplitude()` перейменовано на
+   `_amplitude_core()` (логіка рушіїв — без змін), додано тонку обгортку
+   `_amplitude()`, що заміряє `time.perf_counter()` навколо кожного з
+   ~81 місць виклику і викликає `_record_engine_usage(label, duration)`
+   — записує (а) в Prometheus через щойно підключену
+   `record_engine_computation()`, (б) у власний in-process
+   `_engine_usage_stats` (потоко-безпечний, O(1)) для читання без
+   Grafana/Prometheus.
+2. `api/routes/compute.py`: `GET /compute/engines/status` тепер робить
+   реальну функціональну пробу Rust (`_get_rust_engine(1).run_batch(...)`
+   у try/except, той самий стиль, що вже мав WASM), плюс новий
+   4-й рядок `python_fallback` (партнер явно просив бачити і резервний
+   Python), плюс нові поля на кожному рушії: `calls_total`,
+   `avg_duration_ms`, `last_used_seconds_ago` — з `get_engine_usage_snapshot()`.
+
+**Живо перевірено (не лише unit-тести):**
+- `/compute/engines/status` на цій машині: `rust_native status=offline
+  calls=0` (коректно відображає K-141 — Smart App Control), `wasm_log_tensor
+  status=online calls=3 avg_ms=91.6 last_used_s_ago=0.3` після 4 реальних
+  `_amplitude()` викликів на qubits=(10, 500, 2000, 10_000_000).
+- `/metrics` (Prometheus) після тих самих викликів: `engine_computations_total
+  {engine_type="wasm_log_tensor",status="success"} 2.0` і
+  `engine_computation_duration_seconds_sum{...} 0.2737...` — метрика
+  вперше в історії проєкту реально populated, не лише визначена.
+- Регресія: 155/155 (`test_industry_modules.py`, `test_government_module.py`,
+  `test_optimize_endpoints.py`, `test_benchmark.py`, `test_batch_endpoints.py`,
+  `tests/performance/test_speed.py`, виключаючи 2 наперед підтверджені
+  НЕпов'язані falls — `TestPharmaModule` (sklearn DLL заблокований тим
+  самим Smart App Control, підтверджено `git stash` до змін) і
+  `test_unlimited_max` (застарілий ліміт, не стосується цієї задачі)).
+  `test_engine_shared.py` 40/40, `test_prometheus_metrics.py` (весь файл)
+  зелені. `test_compute_api.py` — 5 тестів оновлено/додано за Принципом 6
+  (`test_returns_four_engines`, `test_rust_online_when_probe_succeeds`,
+  `test_rust_offline_when_probe_fails`, `test_usage_fields_populated_after_
+  amplitude_call` + оновлений `test_engine_names_correct`), 28/28 зелені.
+
+**Рівень готовності (Принцип 2, `WORK_DISCIPLINE.md`):** Ядро — так
+(живий тест вище). API — так (`/compute/engines/status` живо
+перевірено). SDK/CLI — не зачіпається цією задачею. Сайт/UI — не
+зачіпається (це внутрішній observability-шар, не клієнтська фіча).
+
+**Файли:** `api/routes/_engine_shared.py`, `api/routes/compute.py`,
+`tests/unit/test_compute_api.py`.
+
+---
+
+### K-143 — Smart App Control (K-141) блокує НЕ ЛИШЕ Rust-рушій: torch і sklearn native extensions теж (28.08.2026)
+
+Партнер попросив навмисно відтворити дії, що спричиняють спливаючі
+повідомлення антивірусу, щоб визначити точний процес/файл. Живо
+перевірено (`python -c "import torch; ... import sklearn.metrics.pairwise;
+... import omega_core_native"`) + звірено з Windows Event Log
+(`Microsoft-Windows-CodeIntegrity/Operational`, Id 3077/3033) у
+тримінутному вікні одразу після — усі три блокування від того самого
+процесу (`python.exe`) і того самого Policy ID
+(`{0283ac0f-fff1-49ae-ada1-8a933130cad6}`):
+
+| Дія | Заблокований файл |
+|---|---|
+| `_amplitude()` на qubits<108 | `omega_core_native.pyd` (K-141, наш білд) |
+| `import torch` | `.venv\Lib\site-packages\torch\lib\shm.dll` |
+| `import sklearn.metrics.pairwise` | `.venv\Lib\site-packages\sklearn\metrics\_dist_metrics.cp311-win_amd64.pyd` |
+
+**Висновок:** це не проєктна проблема, а системна — Smart App Control
+на цій (новій, за словами партнера) машині блокує БУДЬ-ЯКИЙ непідписаний
+нативний `.pyd`/`.dll`, що завантажує Python — і наш власний Rust-білд,
+і сторонні pip-пакети. Пояснює одразу кілька раніше незалежно помічених
+symptoms: K-141 (Rust офлайн), `[AQUA conftest] Failed to load ...` warnings
+на старті кожного pytest-прогону цієї сесії (torch недоступний), і
+`TestPharmaModule::test_import` падіння в `test_industry_modules.py`
+(sklearn pairwise недоступний) — усі три мали один корінь, не три окремі
+баги.
+
+**Практичний масштаб ширший за K-141:** AQUA-тренування (`torch`) на цій
+машині зараз повністю недоступне, не лише Rust-рушій деградований до
+WASM. Жодних з 3 варіантів рішення (K-141: підписати / вимкнути Smart
+App Control / залишити з WASM-fallback) не змінюється цією знахідкою —
+вона лише підтверджує масштаб і дає партнеру точний список файлів, якщо
+обере варіант "додати виняток" (якщо Smart App Control таку опцію
+підтримує — не перевірено, окреме дослідження).
+
+**Файли:** нічого не змінено — жива діагностика на пряме прохання
+партнера, не фікс.
+
+**УТОЧНЕННЯ (28.08.2026, продовження тієї ж діагностики):** попереднє
+формулювання в K-141 ("це НЕ видно нікому без перевірки Windows Event
+Log") було неточним. Партнер надав URL зі спливного вікна:
+`support.microsoft.com/.../smart-app-control-has-blocked-part-of-this-app`
+— офіційна сторінка Microsoft підтверджує, що Smart App Control РЕАЛЬНО
+показує toast-повідомлення при блокуванні. Живо перевірено чому воно не
+з'явилось при моєму навмисному повторному відтворенні: Windows,
+схоже, дедублікує — показує toast лише при ПЕРШОМУ блокуванні
+конкретного файлу (за це відтворення сесії), не при кожному повторному.
+Окремо підтверджено: сам виклик `Get-WinEvent` і звичайне збереження
+файлу (Edit-tool write) — НЕ тригери, жодного нового запису в
+CodeIntegrity/Defender Operational/Application логах після них. Активний
+антивірус на машині — стороннній Reason Cybersecurity (ReasonLabs EPP,
+`C:\Program Files\ReasonLabs\EPP\`), Windows Defender RTP вимкнено на
+його користь, але сам попап — від Smart App Control (компонент Windows,
+не ReasonLabs).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

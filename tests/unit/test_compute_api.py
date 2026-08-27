@@ -389,49 +389,112 @@ class TestEngineStatus:
     """Tests for GET /api/v1/compute/engines/status"""
 
     @pytest.mark.asyncio
-    async def test_returns_three_engines(self):
+    async def test_returns_four_engines(self):
+        """FIX (28.08.2026): now includes python_fallback alongside rust_native/
+        wasm_log_tensor/wasm_unlimited_sovereign — the partner explicitly asked
+        to always be able to see when the Python fallback is the one running,
+        not just the two hardware engines."""
         from api.routes.compute import get_engines_status
 
-        with patch("api.routes.compute._get_wasm_engine") as mock_wasm:
+        with patch("api.routes.compute._get_wasm_engine") as mock_wasm, \
+             patch("api.routes.compute._get_rust_engine") as mock_rust:
             mock_wasm.return_value = MagicMock(simd_initialized=True)
+            mock_rust.return_value = MagicMock(run_batch=MagicMock(return_value=([1.0], [0.0], [1.0])))
             result = await get_engines_status()
 
-        assert len(result) == 3
+        assert len(result) == 4
 
     @pytest.mark.asyncio
     async def test_engine_names_correct(self):
         from api.routes.compute import get_engines_status
 
-        with patch("api.routes.compute._get_wasm_engine") as mock_wasm:
+        with patch("api.routes.compute._get_wasm_engine") as mock_wasm, \
+             patch("api.routes.compute._get_rust_engine") as mock_rust:
             mock_wasm.return_value = MagicMock(simd_initialized=True)
+            mock_rust.return_value = MagicMock(run_batch=MagicMock(return_value=([1.0], [0.0], [1.0])))
             result = await get_engines_status()
 
         names = {e.engine_name for e in result}
         assert "rust_native" in names
         assert "wasm_log_tensor" in names
         assert "wasm_unlimited_sovereign" in names
+        assert "python_fallback" in names
 
     @pytest.mark.asyncio
-    async def test_rust_always_online(self):
+    async def test_rust_online_when_probe_succeeds(self):
+        """FIX (28.08.2026): status was previously hardcoded "online"
+        unconditionally, regardless of whether the Rust engine could actually
+        be reached — live-confirmed misleading on this machine, where Windows
+        Smart App Control silently blocks the unsigned omega_core_native.pyd
+        (K-141, audit/findings/K.md) while this endpoint kept claiming Rust
+        was online. Now a real functional probe: online only when it
+        actually succeeds."""
         from api.routes.compute import get_engines_status
 
-        with patch("api.routes.compute._get_wasm_engine") as mock_wasm:
+        with patch("api.routes.compute._get_wasm_engine") as mock_wasm, \
+             patch("api.routes.compute._get_rust_engine") as mock_rust:
             mock_wasm.return_value = None  # WASM unavailable
+            mock_rust.return_value = MagicMock(run_batch=MagicMock(return_value=([1.0], [0.0], [1.0])))
             result = await get_engines_status()
 
         rust = next(e for e in result if e.engine_name == "rust_native")
         assert rust.status == "online"
 
     @pytest.mark.asyncio
+    async def test_rust_offline_when_probe_fails(self):
+        """The case the old hardcoded "online" could never express: a real
+        probe failure (blocked/missing .pyd) must report offline."""
+        from api.routes.compute import get_engines_status
+
+        with patch("api.routes.compute._get_wasm_engine") as mock_wasm, \
+             patch("api.routes.compute._get_rust_engine") as mock_rust:
+            mock_wasm.return_value = MagicMock(simd_initialized=True)
+            mock_rust.side_effect = RuntimeError("Application Control policy blocked this file")
+            result = await get_engines_status()
+
+        rust = next(e for e in result if e.engine_name == "rust_native")
+        assert rust.status == "offline"
+
+    @pytest.mark.asyncio
     async def test_wasm_offline_when_unavailable(self):
         from api.routes.compute import get_engines_status
 
-        with patch("api.routes.compute._get_wasm_engine") as mock_wasm:
+        with patch("api.routes.compute._get_wasm_engine") as mock_wasm, \
+             patch("api.routes.compute._get_rust_engine") as mock_rust:
             mock_wasm.return_value = None
+            mock_rust.return_value = MagicMock(run_batch=MagicMock(return_value=([1.0], [0.0], [1.0])))
             result = await get_engines_status()
 
         wasm = next(e for e in result if e.engine_name == "wasm_log_tensor")
         assert wasm.status == "offline"
+
+    @pytest.mark.asyncio
+    async def test_usage_fields_populated_after_amplitude_call(self):
+        """New (28.08.2026): calls_total/avg_duration_ms/last_used_seconds_ago
+        reflect real _amplitude() calls via the shared usage tracker."""
+        from api.routes.compute import get_engines_status
+        from api.routes import _engine_shared
+
+        with _engine_shared._engine_usage_lock:
+            _engine_shared._engine_usage_stats.clear()
+
+        with patch("api.routes.compute._get_wasm_engine") as mock_wasm, \
+             patch("api.routes.compute._get_rust_engine") as mock_rust, \
+             patch("api.routes._engine_shared._get_rust_engine") as mock_rust_core:
+            mock_wasm.return_value = None
+            mock_rust.return_value = MagicMock(run_batch=MagicMock(return_value=([1.0], [0.0], [1.0])))
+            # _amplitude_core() (the actual dispatch _amplitude() wraps) has its
+            # own _get_rust_engine reference — must be mocked separately from
+            # compute.py's live-probe import.
+            mock_rust_core.return_value = MagicMock(run_batch=MagicMock(return_value=([1.0], [0.0], [1.0])))
+            # A real amplitude call through the tracked wrapper
+            _engine_shared._amplitude(1)
+            result = await get_engines_status()
+
+        rust = next(e for e in result if e.engine_name == "rust_native")
+        assert rust.calls_total >= 1
+        assert rust.avg_duration_ms is not None
+        assert rust.last_used_seconds_ago is not None
 
 
 # ── Test benchmark ────────────────────────────────────────────────────────────
