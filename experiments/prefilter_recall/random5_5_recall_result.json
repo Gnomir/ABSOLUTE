@@ -1,0 +1,76 @@
+{
+  "CYP17A1": {
+    "target": "CYP17A1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1902.5083999986236,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "LEVOKETOCONAZOLE"
+    ],
+    "missed": []
+  },
+  "ROCK2": {
+    "target": "ROCK2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1554.4036000028427,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "BELUMOSUDIL"
+    ],
+    "missed": []
+  },
+  "RYR1": {
+    "target": "RYR1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1631.751600001735,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DANTROLENE SODIUM"
+    ]
+  },
+  "KEAP1": {
+    "target": "KEAP1",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1568.5207999995328,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DIMETHYL FUMARATE",
+      "DIROXIMEL FUMARATE",
+      "MONOMETHYL FUMARATE"
+    ]
+  },
+  "SLC10A2": {
+    "target": "SLC10A2",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1595.9266999998363,
+    "recall_hits": 3,
+    "recall_pct": 100.0,
+    "caught": [
+      "MARALIXIBAT CHLORIDE",
+      "ODEVIXIBAT",
+      "ODEVIXIBAT SESQUIHYDRATE"
+    ],
+    "missed": []
+  }
+}

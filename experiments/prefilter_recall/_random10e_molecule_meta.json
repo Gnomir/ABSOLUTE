@@ -1,0 +1,137 @@
+{
+  "CHEMBL17879": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MARALIXIBAT CHLORIDE",
+    "canonical_smiles": "CCCCC1(CCCC)CS(=O)(=O)c2ccc(N(C)C)cc2[C@@H](c2ccc(OCc3ccc(C[N+]45CCN(CC4)CC5)cc3)cc2)[C@H]1O.[Cl-]"
+  },
+  "CHEMBL295698": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVOKETOCONAZOLE",
+    "canonical_smiles": "CC(=O)N1CCN(c2ccc(OC[C@@H]3CO[C@@](Cn4ccnc4)(c4ccc(Cl)cc4Cl)O3)cc2)CC1"
+  },
+  "CHEMBL363392": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MARALIXIBAT",
+    "canonical_smiles": "CCCCC1(CCCC)CS(=O)(=O)c2ccc(N(C)C)cc2[C@@H](c2ccc(OCc3ccc(C[N+]45CCN(CC4)CC5)cc3)cc2)[C@H]1O"
+  },
+  "CHEMBL254328": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ABIRATERONE",
+    "canonical_smiles": "C[C@]12CC[C@H](O)CC1=CC[C@@H]1[C@@H]2CC[C@]2(C)C(c3cccnc3)=CC[C@@H]12"
+  },
+  "CHEMBL271227": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ABIRATERONE ACETATE",
+    "canonical_smiles": "CC(=O)O[C@H]1CC[C@@]2(C)C(=CC[C@@H]3[C@@H]2CC[C@]2(C)C(c4cccnc4)=CC[C@@H]32)C1"
+  },
+  "CHEMBL1201604": {
+    "molecule_type": "Antibody",
+    "pref_name": "TOSITUMOMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201506": {
+    "molecule_type": "Antibody drug conjugate",
+    "pref_name": "GEMTUZUMAB OZOGAMICIN",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201532": {
+    "molecule_type": "Unknown",
+    "pref_name": "THYROTROPIN",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201576": {
+    "molecule_type": "Antibody",
+    "pref_name": "RITUXIMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201533": {
+    "molecule_type": "Protein",
+    "pref_name": "THYROTROPIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201836": {
+    "molecule_type": "Antibody",
+    "pref_name": "OFATUMUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL1237024": {
+    "molecule_type": "Cell",
+    "pref_name": "SIPULEUCEL-T",
+    "canonical_smiles": null
+  },
+  "CHEMBL1743048": {
+    "molecule_type": "Antibody",
+    "pref_name": "OBINUTUZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2005186": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BELUMOSUDIL",
+    "canonical_smiles": "CC(C)NC(=O)COc1cccc(-c2nc(Nc3ccc4[nH]ncc4c3)c3ccccc3n2)c1"
+  },
+  "CHEMBL2107333": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIMETHYL FUMARATE",
+    "canonical_smiles": "COC(=O)/C=C/C(=O)OC"
+  },
+  "CHEMBL2108041": {
+    "molecule_type": "Antibody",
+    "pref_name": "OCRELIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108354": {
+    "molecule_type": "Antibody",
+    "pref_name": "UBLITUXIMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108667": {
+    "molecule_type": "Antibody",
+    "pref_name": "YTTRIUM Y 90 IBRITUMOMAB TIUXETAN",
+    "canonical_smiles": null
+  },
+  "CHEMBL3545191": {
+    "molecule_type": "Antibody",
+    "pref_name": "EVINACUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL3989944": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIROXIMEL FUMARATE",
+    "canonical_smiles": "COC(=O)/C=C/C(=O)OCCN1C(=O)CCC1=O"
+  },
+  "CHEMBL4297588": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ODEVIXIBAT",
+    "canonical_smiles": "CCCCC1(CCCC)CN(c2ccccc2)c2cc(SC)c(OCC(=O)N[C@@H](C(=O)N[C@@H](CC)C(=O)O)c3ccc(O)cc3)cc2S(=O)(=O)N1"
+  },
+  "CHEMBL4297788": {
+    "molecule_type": "Antibody",
+    "pref_name": "MOSUNETUZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL4298092": {
+    "molecule_type": "Antibody",
+    "pref_name": "GLOFITAMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL4650393": {
+    "molecule_type": "Antibody",
+    "pref_name": "EPCORITAMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL5315120": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ODEVIXIBAT SESQUIHYDRATE",
+    "canonical_smiles": "CCCCC1(CCCC)CN(c2ccccc2)c2cc(SC)c(OCC(=O)N[C@@H](C(=O)N[C@@H](CC)C(=O)O)c3ccc(O)cc3)cc2S(=O)(=O)N1.CCCCC1(CCCC)CN(c2ccccc2)c2cc(SC)c(OCC(=O)N[C@@H](C(=O)N[C@@H](CC)C(=O)O)c3ccc(O)cc3)cc2S(=O)(=O)N1.O.O.O"
+  },
+  "CHEMBL928": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DANTROLENE SODIUM",
+    "canonical_smiles": "O=C1CN(/N=C/c2ccc(-c3ccc([N+](=O)[O-])cc3)o2)C(=O)[N-]1.[Na+]"
+  },
+  "CHEMBL589586": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MONOMETHYL FUMARATE",
+    "canonical_smiles": "COC(=O)/C=C/C(=O)O"
+  }
+}

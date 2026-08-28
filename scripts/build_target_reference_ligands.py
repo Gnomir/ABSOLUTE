@@ -177,6 +177,13 @@ TARGETS = {
     "ptgdr2": {"chembl_id": "CHEMBL5071", "pref_name": "Prostaglandin D2 receptor 2", "aliases": ["ptgdr2", "crth2"]},
     "slc22a6": {"chembl_id": "CHEMBL1641347", "pref_name": "Solute carrier family 22 member 6", "aliases": ["slc22a6", "oat1"]},
     "ache":   {"chembl_id": "CHEMBL220", "pref_name": "Acetylcholinesterase", "aliases": ["ache", "acetylcholinesterase"]},
+    # Added 28.08.2026 (K-151/152/153 continuation, fifth random census
+    # wave, seed=20260902, partner: "продовжуй, ще одну хвилю на +10").
+    "cyp17a1": {"chembl_id": "CHEMBL3522", "pref_name": "Steroid 17-alpha-hydroxylase/17,20 lyase", "aliases": ["cyp17a1"]},
+    "rock2":   {"chembl_id": "CHEMBL2973", "pref_name": "Rho-associated protein kinase 2", "aliases": ["rock2"]},
+    "ryr1":    {"chembl_id": "CHEMBL1846", "pref_name": "Ryanodine receptor 1", "aliases": ["ryr1"]},
+    "keap1":   {"chembl_id": "CHEMBL2069156", "pref_name": "Kelch-like ECH-associated protein 1", "aliases": ["keap1"]},
+    "slc10a2": {"chembl_id": "CHEMBL2778", "pref_name": "Ileal sodium/bile acid cotransporter", "aliases": ["slc10a2"]},
 }
 
 

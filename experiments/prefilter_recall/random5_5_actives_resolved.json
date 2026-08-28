@@ -1,0 +1,84 @@
+{
+  "CYP17A1": {
+    "ABIRATERONE": {
+      "chembl_molecule_id": "CHEMBL254328",
+      "smiles": "C[C@]12CC[C@H](O)CC1=CC[C@@H]1[C@@H]2CC[C@]2(C)C(c3cccnc3)=CC[C@@H]12",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "ABIRATERONE ACETATE": {
+      "chembl_molecule_id": "CHEMBL271227",
+      "smiles": "CC(=O)O[C@H]1CC[C@@]2(C)C(=CC[C@@H]3[C@@H]2CC[C@]2(C)C(c4cccnc4)=CC[C@@H]32)C1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "LEVOKETOCONAZOLE": {
+      "chembl_molecule_id": "CHEMBL295698",
+      "smiles": "CC(=O)N1CCN(c2ccc(OC[C@@H]3CO[C@@](Cn4ccnc4)(c4ccc(Cl)cc4Cl)O3)cc2)CC1",
+      "similarity_to_reference": 0.8026,
+      "leak_free": true
+    }
+  },
+  "ROCK2": {
+    "BELUMOSUDIL": {
+      "chembl_molecule_id": "CHEMBL2005186",
+      "smiles": "CC(C)NC(=O)COc1cccc(-c2nc(Nc3ccc4[nH]ncc4c3)c3ccccc3n2)c1",
+      "similarity_to_reference": 0.7606,
+      "leak_free": true
+    }
+  },
+  "RYR1": {
+    "DANTROLENE SODIUM": {
+      "chembl_molecule_id": "CHEMBL928",
+      "smiles": "O=C1CN(/N=C/c2ccc(-c3ccc([N+](=O)[O-])cc3)o2)C(=O)[N-]1.[Na+]",
+      "similarity_to_reference": 0.08,
+      "leak_free": true
+    }
+  },
+  "KEAP1": {
+    "DIMETHYL FUMARATE": {
+      "chembl_molecule_id": "CHEMBL2107333",
+      "smiles": "COC(=O)/C=C/C(=O)OC",
+      "similarity_to_reference": 0.1333,
+      "leak_free": true
+    },
+    "DIROXIMEL FUMARATE": {
+      "chembl_molecule_id": "CHEMBL3989944",
+      "smiles": "COC(=O)/C=C/C(=O)OCCN1C(=O)CCC1=O",
+      "similarity_to_reference": 0.1389,
+      "leak_free": true
+    },
+    "MONOMETHYL FUMARATE": {
+      "chembl_molecule_id": "CHEMBL589586",
+      "smiles": "COC(=O)/C=C/C(=O)O",
+      "similarity_to_reference": 0.1458,
+      "leak_free": true
+    }
+  },
+  "SLC10A2": {
+    "MARALIXIBAT CHLORIDE": {
+      "chembl_molecule_id": "CHEMBL17879",
+      "smiles": "CCCCC1(CCCC)CS(=O)(=O)c2ccc(N(C)C)cc2[C@@H](c2ccc(OCc3ccc(C[N+]45CCN(CC4)CC5)cc3)cc2)[C@H]1O.[Cl-]",
+      "similarity_to_reference": 0.9857,
+      "leak_free": true
+    },
+    "MARALIXIBAT": {
+      "chembl_molecule_id": "CHEMBL363392",
+      "smiles": "CCCCC1(CCCC)CS(=O)(=O)c2ccc(N(C)C)cc2[C@@H](c2ccc(OCc3ccc(C[N+]45CCN(CC4)CC5)cc3)cc2)[C@H]1O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "ODEVIXIBAT": {
+      "chembl_molecule_id": "CHEMBL4297588",
+      "smiles": "CCCCC1(CCCC)CN(c2ccccc2)c2cc(SC)c(OCC(=O)N[C@@H](C(=O)N[C@@H](CC)C(=O)O)c3ccc(O)cc3)cc2S(=O)(=O)N1",
+      "similarity_to_reference": 0.3113,
+      "leak_free": true
+    },
+    "ODEVIXIBAT SESQUIHYDRATE": {
+      "chembl_molecule_id": "CHEMBL5315120",
+      "smiles": "CCCCC1(CCCC)CN(c2ccccc2)c2cc(SC)c(OCC(=O)N[C@@H](C(=O)N[C@@H](CC)C(=O)O)c3ccc(O)cc3)cc2S(=O)(=O)N1.CCCCC1(CCCC)CN(c2ccccc2)c2cc(SC)c(OCC(=O)N[C@@H](C(=O)N[C@@H](CC)C(=O)O)c3ccc(O)cc3)cc2S(=O)(=O)N1.O.O.O",
+      "similarity_to_reference": 0.3084,
+      "leak_free": true
+    }
+  }
+}

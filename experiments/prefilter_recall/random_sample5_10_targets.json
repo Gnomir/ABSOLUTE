@@ -1,0 +1,79 @@
+{
+  "CHEMBL3522": {
+    "pref_name": "Steroid 17-alpha-hydroxylase/17,20 lyase",
+    "approved_molecule_ids": [
+      "CHEMBL254328",
+      "CHEMBL271227",
+      "CHEMBL295698"
+    ]
+  },
+  "CHEMBL2973": {
+    "pref_name": "Rho-associated protein kinase 2",
+    "approved_molecule_ids": [
+      "CHEMBL2005186"
+    ]
+  },
+  "CHEMBL2058": {
+    "pref_name": "B-lymphocyte antigen CD20",
+    "approved_molecule_ids": [
+      "CHEMBL1201576",
+      "CHEMBL1201604",
+      "CHEMBL1201836",
+      "CHEMBL1743048",
+      "CHEMBL2108041",
+      "CHEMBL2108354",
+      "CHEMBL2108667",
+      "CHEMBL4297788",
+      "CHEMBL4298092",
+      "CHEMBL4650393"
+    ]
+  },
+  "CHEMBL1846": {
+    "pref_name": "Ryanodine receptor 1",
+    "approved_molecule_ids": [
+      "CHEMBL928"
+    ]
+  },
+  "CHEMBL2633": {
+    "pref_name": "Prostatic acid phosphatase",
+    "approved_molecule_ids": [
+      "CHEMBL1237024"
+    ]
+  },
+  "CHEMBL1963": {
+    "pref_name": "Thyrotropin receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201532",
+      "CHEMBL1201533"
+    ]
+  },
+  "CHEMBL3710485": {
+    "pref_name": "Angiopoietin-related protein 3",
+    "approved_molecule_ids": [
+      "CHEMBL3545191"
+    ]
+  },
+  "CHEMBL2069156": {
+    "pref_name": "Kelch-like ECH-associated protein 1",
+    "approved_molecule_ids": [
+      "CHEMBL2107333",
+      "CHEMBL3989944",
+      "CHEMBL589586"
+    ]
+  },
+  "CHEMBL1842": {
+    "pref_name": "Myeloid cell surface antigen CD33",
+    "approved_molecule_ids": [
+      "CHEMBL1201506"
+    ]
+  },
+  "CHEMBL2778": {
+    "pref_name": "Ileal sodium/bile acid cotransporter",
+    "approved_molecule_ids": [
+      "CHEMBL17879",
+      "CHEMBL363392",
+      "CHEMBL4297588",
+      "CHEMBL5315120"
+    ]
+  }
+}
