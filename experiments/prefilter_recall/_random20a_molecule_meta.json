@@ -1,0 +1,462 @@
+{
+  "CHEMBL21536": {
+    "molecule_type": "Small molecule",
+    "pref_name": "XANOMELINE",
+    "canonical_smiles": "CCCCCCOc1nsnc1C1=CCCN(C)C1"
+  },
+  "CHEMBL142635": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NAFTOPIDIL",
+    "canonical_smiles": "COc1ccccc1N1CCN(CC(O)COc2cccc3ccccc23)CC1"
+  },
+  "CHEMBL1324": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TOLCAPONE",
+    "canonical_smiles": "Cc1ccc(C(=O)c2cc(O)c(O)c([N+](=O)[O-])c2)cc1"
+  },
+  "CHEMBL1421": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DASATINIB ANHYDROUS",
+    "canonical_smiles": "Cc1nc(Nc2ncc(C(=O)Nc3c(C)cccc3Cl)s2)cc(N2CCN(CCO)CC2)n1"
+  },
+  "CHEMBL230158": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SELADELPAR",
+    "canonical_smiles": "CCO[C@H](COc1ccc(C(F)(F)F)cc1)CSc1ccc(OCC(=O)O)c(C)c1"
+  },
+  "CHEMBL1514": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVOMETHADYL ACETATE",
+    "canonical_smiles": "CC[C@H](OC(C)=O)C(C[C@H](C)N(C)C)(c1ccccc1)c1ccccc1"
+  },
+  "CHEMBL1580": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PENTOSTATIN",
+    "canonical_smiles": "OC[C@H]1O[C@@H](n2cnc3c2N=CNC[C@H]3O)C[C@@H]1O"
+  },
+  "CHEMBL1642": {
+    "molecule_type": "Small molecule",
+    "pref_name": "IMATINIB MESYLATE",
+    "canonical_smiles": "CS(=O)(=O)O.Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1"
+  },
+  "CHEMBL1685": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEZOCINE",
+    "canonical_smiles": "C[C@@]12CCCCC[C@@H](Cc3ccc(O)cc31)[C@@H]2N"
+  },
+  "CHEMBL1701": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MEPERIDINE HYDROCHLORIDE",
+    "canonical_smiles": "CCOC(=O)C1(c2ccccc2)CCN(C)CC1.Cl"
+  },
+  "CHEMBL1707": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LOPERAMIDE HYDROCHLORIDE",
+    "canonical_smiles": "CN(C)C(=O)C(CCN1CCC(O)(c2ccc(Cl)cc2)CC1)(c1ccccc1)c1ccccc1.Cl"
+  },
+  "CHEMBL1089318": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OPICAPONE",
+    "canonical_smiles": "Cc1c(Cl)c(C)[n+]([O-])c(Cl)c1-c1noc(-c2cc(O)c(O)c([N+](=O)[O-])c2)n1"
+  },
+  "CHEMBL1094636": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NIRAPARIB",
+    "canonical_smiles": "NC(=O)c1cccc2cn(-c3ccc([C@@H]4CCCNC4)cc3)nc12"
+  },
+  "CHEMBL1200485": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SORAFENIB TOSYLATE",
+    "canonical_smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1.Cc1ccc(S(=O)(=O)O)cc1"
+  },
+  "CHEMBL1200531": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ALFENTANIL HYDROCHLORIDE",
+    "canonical_smiles": "CCC(=O)N(c1ccccc1)C1(COC)CCN(CCn2nnn(CC)c2=O)CC1.Cl"
+  },
+  "CHEMBL1200543": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ANILERIDINE PHOSPHATE",
+    "canonical_smiles": "CCOC(=O)C1(c2ccccc2)CCN(CCc2ccc(N)cc2)CC1.O=P(O)(O)O"
+  },
+  "CHEMBL1200599": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIFENOXIN HYDROCHLORIDE",
+    "canonical_smiles": "Cl.N#CC(CCN1CCC(C(=O)O)(c2ccccc2)CC1)(c1ccccc1)c1ccccc1"
+  },
+  "CHEMBL1200665": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIPHENOXYLATE HYDROCHLORIDE",
+    "canonical_smiles": "CCOC(=O)C1(c2ccccc2)CCN(CCC(C#N)(c2ccccc2)c2ccccc2)CC1.Cl"
+  },
+  "CHEMBL1200817": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVOMETHADYL ACETATE HYDROCHLORIDE",
+    "canonical_smiles": "CC[C@H](OC(C)=O)C(C[C@H](C)N(C)C)(c1ccccc1)c1ccccc1.Cl"
+  },
+  "CHEMBL1200825": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHADONE HYDROCHLORIDE",
+    "canonical_smiles": "CCC(=O)C(CC(C)N(C)C)(c1ccccc1)c1ccccc1.Cl"
+  },
+  "CHEMBL1200890": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OXYCODONE HYDROCHLORIDE",
+    "canonical_smiles": "COc1ccc2c3c1O[C@H]1C(=O)CC[C@@]4(O)[C@@H](C2)N(C)CC[C@]314.Cl"
+  },
+  "CHEMBL1201047": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ANILERIDINE HYDROCHLORIDE",
+    "canonical_smiles": "CCOC(=O)C1(c2ccccc2)CCN(CCc2ccc(N)cc2)CC1.Cl"
+  },
+  "CHEMBL1201120": {
+    "molecule_type": "Small molecule",
+    "pref_name": "REMIFENTANIL HYDROCHLORIDE",
+    "canonical_smiles": "CCC(=O)N(c1ccccc1)C1(C(=O)OC)CCN(CCC(=O)OC)CC1.Cl"
+  },
+  "CHEMBL1201159": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FENTANYL HYDROCHLORIDE",
+    "canonical_smiles": "CCC(=O)N(c1ccccc1)C1CCN(CCc2ccccc2)CC1.Cl"
+  },
+  "CHEMBL1201163": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SUFENTANIL CITRATE",
+    "canonical_smiles": "CCC(=O)N(c1ccccc1)C1(COC)CCN(CCc2cccs2)CC1.O=C(O)CC(O)(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL1201184": {
+    "molecule_type": "Protein",
+    "pref_name": "LANREOTIDE ACETATE",
+    "canonical_smiles": "CC(=O)O.CC(C)[C@@H]1NC(=O)[C@H](CCCCN)NC(=O)[C@@H](Cc2c[nH]c3ccccc23)NC(=O)[C@H](Cc2ccc(O)cc2)NC(=O)[C@@H](NC(=O)[C@H](N)Cc2ccc3ccccc3c2)CSSC[C@@H](C(=O)N[C@H](C(N)=O)[C@@H](C)O)NC1=O"
+  },
+  "CHEMBL1201733": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PAZOPANIB HYDROCHLORIDE",
+    "canonical_smiles": "Cc1ccc(Nc2nccc(N(C)c3ccc4c(C)n(C)nc4c3)n2)cc1S(N)(=O)=O.Cl"
+  },
+  "CHEMBL1201770": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYLNALTREXONE BROMIDE",
+    "canonical_smiles": "C[N+]1(CC2CC2)CC[C@]23c4c5ccc(O)c4O[C@H]2C(=O)CC[C@@]3(O)[C@H]1C5.[Br-]"
+  },
+  "CHEMBL1201777": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TAPENTADOL HYDROCHLORIDE",
+    "canonical_smiles": "CC[C@@H](c1cccc(O)c1)[C@@H](C)CN(C)C.Cl"
+  },
+  "CHEMBL1237055": {
+    "molecule_type": "Small molecule",
+    "pref_name": "HYDROMORPHONE HYDROCHLORIDE",
+    "canonical_smiles": "CN1CC[C@]23c4c5ccc(O)c4O[C@H]2C(=O)CC[C@H]3[C@H]1C5.Cl"
+  },
+  "CHEMBL1237065": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TRAMADOL HYDROCHLORIDE",
+    "canonical_smiles": "COc1cccc(C2(O)CCCCC2CN(C)C)c1.Cl"
+  },
+  "CHEMBL1237104": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PROPOXYPHENE HYDROCHLORIDE",
+    "canonical_smiles": "CCC(=O)O[C@](Cc1ccccc1)(c1ccccc1)[C@H](C)CN(C)C.Cl"
+  },
+  "CHEMBL1697725": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AUROTHIOGLUCOSE",
+    "canonical_smiles": null
+  },
+  "CHEMBL1789844": {
+    "molecule_type": "Antibody",
+    "pref_name": "IPILIMUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2062266": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIHYDROCODEINE BITARTRATE",
+    "canonical_smiles": "COc1ccc2c3c1O[C@H]1[C@@H](O)CC[C@H]4[C@@H](C2)N(C)CC[C@@]341.O=C(O)C(O)C(O)C(=O)O"
+  },
+  "CHEMBL2062276": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVALLORPHAN TARTRATE",
+    "canonical_smiles": "C=CCN1CC[C@]23CCCC[C@H]2[C@H]1Cc1ccc(O)cc13.O=C(O)C(O)C(O)C(=O)O"
+  },
+  "CHEMBL2103744": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MORPHINE SULFATE",
+    "canonical_smiles": "CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5.CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5.O.O.O.O.O.O=S(=O)(O)O"
+  },
+  "CHEMBL2105749": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SAMIDORPHAN L-MALATE",
+    "canonical_smiles": "NC(=O)c1ccc2c(c1O)[C@]13CCN(CC4CC4)[C@H](C2)[C@]1(O)CCC(=O)C3.O=C(O)C[C@H](O)C(=O)O"
+  },
+  "CHEMBL2105755": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NALDEMEDINE",
+    "canonical_smiles": "CC(C)(NC(=O)C1=C(O)[C@@H]2Oc3c(O)ccc4c3[C@@]23CCN(CC2CC2)[C@H](C4)[C@]3(O)C1)c1nc(-c2ccccc2)no1"
+  },
+  "CHEMBL2105756": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TIVOZANIB HYDROCHLORIDE",
+    "canonical_smiles": "COc1cc2nccc(Oc3ccc(NC(=O)Nc4cc(C)on4)c(Cl)c3)c2cc1OC.Cl.O"
+  },
+  "CHEMBL2108175": {
+    "molecule_type": "Unknown",
+    "pref_name": "HUMAN COAGULATION FACTOR VIII",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108286": {
+    "molecule_type": "Protein",
+    "pref_name": "TUROCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108319": {
+    "molecule_type": "Protein",
+    "pref_name": "SIMOCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108658": {
+    "molecule_type": "Antibody",
+    "pref_name": "TREMELIMUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109065": {
+    "molecule_type": "Protein",
+    "pref_name": "DROTRECOGIN ALFA (ACTIVATED)",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109137": {
+    "molecule_type": "Protein",
+    "pref_name": "MOROCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2159122": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ELUXADOLINE",
+    "canonical_smiles": "COc1ccc(CN(C(=O)[C@@H](N)Cc2c(C)cc(C(N)=O)cc2C)[C@@H](C)c2ncc(-c3ccccc3)[nH]2)cc1C(=O)O"
+  },
+  "CHEMBL2219416": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NALOXEGOL OXALATE",
+    "canonical_smiles": "C=CCN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](OCCOCCOCCOCCOCCOCCOCCOC)CC[C@@]3(O)[C@H]1C5.O=C(O)C(=O)O"
+  },
+  "CHEMBL2336050": {
+    "molecule_type": "Small molecule",
+    "pref_name": "XANOMELINE TARTRATE",
+    "canonical_smiles": "CCCCCCOc1nsnc1C1=CCCN(C)C1.O=C(O)C(O)C(O)C(=O)O"
+  },
+  "CHEMBL2364617": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MACIMORELIN ACETATE",
+    "canonical_smiles": "CC(=O)O.CC(C)(N)C(=O)N[C@H](Cc1c[nH]c2ccccc12)C(=O)N[C@H](Cc1c[nH]c2ccccc12)NC=O"
+  },
+  "CHEMBL535": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SUNITINIB",
+    "canonical_smiles": "CCN(CC)CCNC(=O)c1c(C)[nH]c(/C=C2\\C(=O)Nc3ccc(F)cc32)c1C"
+  },
+  "CHEMBL596": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FENTANYL",
+    "canonical_smiles": "CCC(=O)N(c1ccccc1)C1CCN(CCc2ccccc2)CC1"
+  },
+  "CHEMBL278623": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MACIMORELIN",
+    "canonical_smiles": "CC(C)(N)C(=O)N[C@H](Cc1c[nH]c2ccccc12)C(=O)N[C@H](Cc1c[nH]c2ccccc12)NC=O"
+  },
+  "CHEMBL656": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OXYCODONE",
+    "canonical_smiles": "COc1ccc2c3c1O[C@H]1C(=O)CC[C@@]4(O)[C@@H](C2)N(C)CC[C@]314"
+  },
+  "CHEMBL688": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FENTANYL CITRATE",
+    "canonical_smiles": "CCC(=O)N(c1ccccc1)C1CCN(CCc2ccccc2)CC1.O=C(O)CC(O)(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL295698": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVOKETOCONAZOLE",
+    "canonical_smiles": "CC(=O)N1CCN(c2ccc(OC[C@@H]3CO[C@@](Cn4ccnc4)(c4ccc(Cl)cc4Cl)O3)cc2)CC1"
+  },
+  "CHEMBL299400": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BUTORPHANOL TARTRATE",
+    "canonical_smiles": "O=C(O)C(O)C(O)C(=O)O.Oc1ccc2c(c1)[C@@]13CCCC[C@@]1(O)[C@@H](C2)N(CC1CCC1)CC3"
+  },
+  "CHEMBL953": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ENTACAPONE",
+    "canonical_smiles": "CCN(CC)C(=O)/C(C#N)=C/c1cc(O)c(O)c([N+](=O)[O-])c1"
+  },
+  "CHEMBL314437": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MEPTAZINOL",
+    "canonical_smiles": "CCC1(c2cccc(O)c2)CCCCN(C)C1"
+  },
+  "CHEMBL426084": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SAMIDORPHAN",
+    "canonical_smiles": "NC(=O)c1ccc2c(c1O)[C@]13CCN(CC4CC4)[C@H](C2)[C@]1(O)CCC(=O)C3"
+  },
+  "CHEMBL270190": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ALVIMOPAN",
+    "canonical_smiles": "C[C@H]1CN(C[C@H](Cc2ccccc2)C(=O)NCC(=O)O)CC[C@@]1(C)c1cccc(O)c1"
+  },
+  "CHEMBL511142": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BUPRENORPHINE",
+    "canonical_smiles": "CO[C@@]12CC[C@@]3(C[C@@H]1[C@](C)(O)C(C)(C)C)[C@H]1Cc4ccc(O)c5c4[C@@]3(CCN1CC1CC1)[C@H]2O5"
+  },
+  "CHEMBL2368861": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BUPRENORPHINE HYDROCHLORIDE",
+    "canonical_smiles": "CO[C@@]12CC[C@@]3(C[C@@H]1[C@](C)(O)C(C)(C)C)[C@H]1Cc4ccc(O)c5c4[C@@]3(CCN1CC1CC1)[C@H]2O5.Cl"
+  },
+  "CHEMBL2443262": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OLICERIDINE",
+    "canonical_smiles": "COc1ccsc1CNCC[C@@]1(c2ccccn2)CCOC2(CCCC2)C1"
+  },
+  "CHEMBL3039508": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NALDEMEDINE TOSYLATE",
+    "canonical_smiles": "CC(C)(NC(=O)C1=C(O)[C@@H]2Oc3c(O)ccc4c3[C@@]23CCN(CC2CC2)[C@H](C4)[C@]3(O)C1)c1nc(-c2ccccc2)no1.Cc1ccc(S(=O)(=O)O)cc1"
+  },
+  "CHEMBL3137318": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TALAZOPARIB TOSYLATE",
+    "canonical_smiles": "Cc1ccc(S(=O)(=O)O)cc1.Cn1ncnc1[C@H]1c2n[nH]c(=O)c3cc(F)cc(c23)N[C@@H]1c1ccc(F)cc1"
+  },
+  "CHEMBL3137320": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TALAZOPARIB",
+    "canonical_smiles": "Cn1ncnc1[C@H]1c2n[nH]c(=O)c3cc(F)cc(c23)N[C@@H]1c1ccc(F)cc1"
+  },
+  "CHEMBL3608680": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FEZOLINETANT",
+    "canonical_smiles": "Cc1nsc(-c2nnc3n2CCN(C(=O)c2ccc(F)cc2)[C@@H]3C)n1"
+  },
+  "CHEMBL3707247": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OZANIMOD",
+    "canonical_smiles": "CC(C)Oc1ccc(-c2nc(-c3cccc4c3CC[C@@H]4NCCO)no2)cc1C#N"
+  },
+  "CHEMBL3707326": {
+    "molecule_type": "Antibody",
+    "pref_name": "BUROSUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL3707395": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ELAFIBRANOR",
+    "canonical_smiles": "CSc1ccc(C(=O)/C=C/c2cc(C)c(OC(C)(C)C(=O)O)c(C)c2)cc1"
+  },
+  "CHEMBL3989716": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PROPOXYPHENE NAPSYLATE",
+    "canonical_smiles": "CCC(=O)O[C@](Cc1ccccc1)(c1ccccc1)[C@H](C)CN(C)C.O.O=S(=O)(O)c1ccc2ccccc2c1"
+  },
+  "CHEMBL3989768": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVORPHANOL TARTRATE",
+    "canonical_smiles": "CN1CC[C@]23CCCC[C@H]2[C@H]1Cc1ccc(O)cc13.O.O.O=C(O)C(O)C(O)C(=O)O"
+  },
+  "CHEMBL3989826": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OXYCODONE TEREPHTHALATE",
+    "canonical_smiles": "COc1ccc2c3c1O[C@H]1C(=O)CC[C@@]4(O)[C@@H](C2)N(C)CC[C@]314.COc1ccc2c3c1O[C@H]1C(=O)CC[C@@]4(O)[C@@H](C2)N(C)CC[C@]314.O=C(O)c1ccc(C(=O)O)cc1"
+  },
+  "CHEMBL3989922": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NIRAPARIB TOSYLATE MONOHYDRATE",
+    "canonical_smiles": "Cc1ccc(S(=O)(=O)O)cc1.NC(=O)c1cccc2cn(-c3ccc([C@@H]4CCCNC4)cc3)nc12.O"
+  },
+  "CHEMBL3989933": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ETRASIMOD ARGININE",
+    "canonical_smiles": "N=C(N)NCCC[C@@H](N)C(=O)O.O=C(O)C[C@H]1CCc2c1[nH]c1ccc(OCc3ccc(C4CCCC4)c(C(F)(F)F)c3)cc21"
+  },
+  "CHEMBL3989960": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SELADELPAR LYSINE",
+    "canonical_smiles": "CCO[C@H](COc1ccc(C(F)(F)F)cc1)CSc1ccc(OCC(=O)O)c(C)c1.NCCCC[C@H](N)C(=O)O.O.O"
+  },
+  "CHEMBL4297873": {
+    "molecule_type": "Protein",
+    "pref_name": "OCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL4297945": {
+    "molecule_type": "Protein",
+    "pref_name": "EFMOROCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL4594311": {
+    "molecule_type": "Gene",
+    "pref_name": "BETIBEGLOGENE AUTOTEMCEL",
+    "canonical_smiles": null
+  },
+  "CHEMBL4594584": {
+    "molecule_type": "Unknown",
+    "pref_name": "ANTIHEMOPHILIC FACTOR, PEGYLATED (MW 20000) HUMAN SEQUENCE RECOMBINANT",
+    "canonical_smiles": null
+  },
+  "CHEMBL4594603": {
+    "molecule_type": "Protein",
+    "pref_name": "LONOCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL4650269": {
+    "molecule_type": "Gene",
+    "pref_name": "LOVOTIBEGLOGENE AUTOTEMCEL",
+    "canonical_smiles": null
+  },
+  "CHEMBL5095049": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PACRITINIB CITRATE",
+    "canonical_smiles": "C1=C/COCc2cc(ccc2OCCN2CCCC2)Nc2nccc(n2)-c2cccc(c2)COC/1.O=C(O)CC(O)(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL5095275": {
+    "molecule_type": "Protein",
+    "pref_name": "EFANESOCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL5314380": {
+    "molecule_type": "Protein",
+    "pref_name": "PASIREOTIDE DIASPARTATE",
+    "canonical_smiles": "NCCCC[C@@H]1NC(=O)[C@@H](Cc2c[nH]c3ccccc23)NC(=O)[C@H](c2ccccc2)NC(=O)[C@@H]2C[C@@H](OC(=O)NCCN)CN2C(=O)[C@H](Cc2ccccc2)NC(=O)[C@H](Cc2ccc(OCc3ccccc3)cc2)NC1=O.N[C@@H](CC(=O)O)C(=O)O.N[C@@H](CC(=O)O)C(=O)O"
+  },
+  "CHEMBL5314382": {
+    "molecule_type": "Protein",
+    "pref_name": "PASIREOTIDE PAMOATE",
+    "canonical_smiles": "NCCCC[C@@H]1NC(=O)[C@@H](Cc2c[nH]c3ccccc23)NC(=O)[C@H](c2ccccc2)NC(=O)[C@@H]2C[C@@H](OC(=O)NCCN)CN2C(=O)[C@H](Cc2ccccc2)NC(=O)[C@H](Cc2ccc(OCc3ccccc3)cc2)NC1=O.O=C(O)c1cc2ccccc2c(Cc2c(O)c(C(=O)O)cc3ccccc23)c1O"
+  },
+  "CHEMBL5315055": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+    "canonical_smiles": "C=C1CC[C@@]2(O)[C@H]3Cc4ccc(O)c5c4[C@@]2(CCN3CC2CC2)[C@H]1O5.Cl.O.O"
+  },
+  "CHEMBL5315069": {
+    "molecule_type": "Protein",
+    "pref_name": "DAMOCTOCOG ALFA PEGOL",
+    "canonical_smiles": null
+  },
+  "CHEMBL5315071": {
+    "molecule_type": "Protein",
+    "pref_name": "TUROCTOCOG ALFA PEGOL",
+    "canonical_smiles": null
+  },
+  "CHEMBL5315075": {
+    "molecule_type": "Protein",
+    "pref_name": "SUSOCTOCOG ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL5483015": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ARSENIC TRIOXIDE",
+    "canonical_smiles": "O=[As][As+](=O)[O-]"
+  }
+}

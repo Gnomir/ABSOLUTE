@@ -271,6 +271,27 @@ TARGETS = {
     "agtr1":  {"chembl_id": "CHEMBL227", "pref_name": "Type-1 angiotensin II receptor", "aliases": ["agtr1", "at1r"]},
     "slc12a1": {"chembl_id": "CHEMBL1874", "pref_name": "Solute carrier family 12 member 1", "aliases": ["slc12a1", "nkcc2"]},
     "drd1":   {"chembl_id": "CHEMBL2056", "pref_name": "D(1A) dopamine receptor", "aliases": ["drd1"]},
+    # Added 28.08.2026 (K-151..165 continuation, fourteenth random census
+    # wave, seed=20260911, n=20, partner: "продовжуємо ще 20 і усе").
+    # 15/20 drawn targets had a small-molecule approved drug (highest
+    # ABSOLUTE count of any wave); 5/20 (sstr2, f8, ctla4, fgf23, hbb)
+    # are biologics-only (peptide agonists, recombinant clotting factor,
+    # antibodies, gene therapy).
+    "parp2":  {"chembl_id": "CHEMBL5366", "pref_name": "Poly [ADP-ribose] polymerase 2", "aliases": ["parp2"]},
+    "tacr3":  {"chembl_id": "CHEMBL4429", "pref_name": "Neuromedin-K receptor", "aliases": ["tacr3", "nk3r"]},
+    "pdgfrb": {"chembl_id": "CHEMBL1913", "pref_name": "Platelet-derived growth factor receptor beta", "aliases": ["pdgfrb"]},
+    "irak1":  {"chembl_id": "CHEMBL3357", "pref_name": "Interleukin-1 receptor-associated kinase 1", "aliases": ["irak1"]},
+    "adra1d": {"chembl_id": "CHEMBL223", "pref_name": "Alpha-1D adrenergic receptor", "aliases": ["adra1d"]},
+    "ppard":  {"chembl_id": "CHEMBL3979", "pref_name": "Peroxisome proliferator-activated receptor delta", "aliases": ["ppard"]},
+    "s1pr5":  {"chembl_id": "CHEMBL2274", "pref_name": "Sphingosine 1-phosphate receptor 5", "aliases": ["s1pr5"]},
+    "itk":    {"chembl_id": "CHEMBL2959", "pref_name": "Tyrosine-protein kinase ITK/TSK", "aliases": ["itk"]},
+    "oprm1":  {"chembl_id": "CHEMBL233", "pref_name": "Mu-type opioid receptor", "aliases": ["oprm1", "mor"]},
+    "txnrd1": {"chembl_id": "CHEMBL1927", "pref_name": "Thioredoxin reductase 1, cytoplasmic", "aliases": ["txnrd1"]},
+    "chrm4":  {"chembl_id": "CHEMBL1821", "pref_name": "Muscarinic acetylcholine receptor M4", "aliases": ["chrm4"]},
+    "comt":   {"chembl_id": "CHEMBL2023", "pref_name": "Catechol O-methyltransferase", "aliases": ["comt"]},
+    "cyp11b2": {"chembl_id": "CHEMBL2722", "pref_name": "Cytochrome P450 11B2, mitochondrial", "aliases": ["cyp11b2"]},
+    "ghsr":   {"chembl_id": "CHEMBL4616", "pref_name": "Growth hormone secretagogue receptor type 1", "aliases": ["ghsr"]},
+    "ada":    {"chembl_id": "CHEMBL1910", "pref_name": "Adenosine deaminase", "aliases": ["ada"]},
 }
 
 

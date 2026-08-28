@@ -1,0 +1,234 @@
+{
+  "PARP2": {
+    "target": "PARP2",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 3021.3473999974667,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "NIRAPARIB TOSYLATE MONOHYDRATE",
+      "TALAZOPARIB TOSYLATE"
+    ],
+    "missed": []
+  },
+  "TACR3": {
+    "target": "TACR3",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 3061.8365999980597,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "FEZOLINETANT"
+    ],
+    "missed": []
+  },
+  "PDGFRB": {
+    "target": "PDGFRB",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1702.8053999965778,
+    "recall_hits": 4,
+    "recall_pct": 100.0,
+    "caught": [
+      "DASATINIB ANHYDROUS",
+      "IMATINIB MESYLATE",
+      "SORAFENIB TOSYLATE",
+      "TIVOZANIB HYDROCHLORIDE"
+    ],
+    "missed": []
+  },
+  "IRAK1": {
+    "target": "IRAK1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1557.3884999976144,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "PACRITINIB CITRATE"
+    ],
+    "missed": []
+  },
+  "ADRA1D": {
+    "target": "ADRA1D",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1579.063999997743,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "NAFTOPIDIL"
+    ],
+    "missed": []
+  },
+  "PPARD": {
+    "target": "PPARD",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1559.0417999992496,
+    "recall_hits": 2,
+    "recall_pct": 66.66666666666666,
+    "caught": [
+      "SELADELPAR",
+      "SELADELPAR LYSINE"
+    ],
+    "missed": [
+      "ELAFIBRANOR"
+    ]
+  },
+  "S1PR5": {
+    "target": "S1PR5",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1582.1503999977722,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "ETRASIMOD ARGININE",
+      "OZANIMOD"
+    ]
+  },
+  "ITK": {
+    "target": "ITK",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1534.393200003251,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "PAZOPANIB HYDROCHLORIDE"
+    ]
+  },
+  "OPRM1": {
+    "target": "OPRM1",
+    "n_actives": 40,
+    "n_inserted": 7845,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1668.4478000024683,
+    "recall_hits": 7,
+    "recall_pct": 17.5,
+    "caught": [
+      "BUPRENORPHINE HYDROCHLORIDE",
+      "BUTORPHANOL TARTRATE",
+      "LEVORPHANOL TARTRATE",
+      "MORPHINE SULFATE",
+      "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+      "REMIFENTANIL HYDROCHLORIDE",
+      "SAMIDORPHAN L-MALATE"
+    ],
+    "missed": [
+      "ALFENTANIL HYDROCHLORIDE",
+      "ALVIMOPAN",
+      "ANILERIDINE HYDROCHLORIDE",
+      "ANILERIDINE PHOSPHATE",
+      "DEZOCINE",
+      "DIFENOXIN HYDROCHLORIDE",
+      "DIHYDROCODEINE BITARTRATE",
+      "DIPHENOXYLATE HYDROCHLORIDE",
+      "ELUXADOLINE",
+      "FENTANYL",
+      "FENTANYL CITRATE",
+      "FENTANYL HYDROCHLORIDE",
+      "HYDROMORPHONE HYDROCHLORIDE",
+      "LEVALLORPHAN TARTRATE",
+      "LEVOMETHADYL ACETATE",
+      "LEVOMETHADYL ACETATE HYDROCHLORIDE",
+      "LOPERAMIDE HYDROCHLORIDE",
+      "MEPERIDINE HYDROCHLORIDE",
+      "MEPTAZINOL",
+      "METHADONE HYDROCHLORIDE",
+      "METHYLNALTREXONE BROMIDE",
+      "NALDEMEDINE",
+      "NALDEMEDINE TOSYLATE",
+      "NALOXEGOL OXALATE",
+      "OLICERIDINE",
+      "OXYCODONE",
+      "OXYCODONE HYDROCHLORIDE",
+      "OXYCODONE TEREPHTHALATE",
+      "PROPOXYPHENE HYDROCHLORIDE",
+      "PROPOXYPHENE NAPSYLATE",
+      "SUFENTANIL CITRATE",
+      "TAPENTADOL HYDROCHLORIDE",
+      "TRAMADOL HYDROCHLORIDE"
+    ]
+  },
+  "TXNRD1": {
+    "target": "TXNRD1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1549.4413999986136,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "ARSENIC TRIOXIDE"
+    ]
+  },
+  "CHRM4": {
+    "target": "CHRM4",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1571.13009999739,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "XANOMELINE",
+      "XANOMELINE TARTRATE"
+    ],
+    "missed": []
+  },
+  "CYP11B2": {
+    "target": "CYP11B2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1558.9028999966104,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "LEVOKETOCONAZOLE"
+    ]
+  },
+  "GHSR": {
+    "target": "GHSR",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1569.737100006023,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "MACIMORELIN",
+      "MACIMORELIN ACETATE"
+    ],
+    "missed": []
+  }
+}

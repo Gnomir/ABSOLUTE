@@ -1,0 +1,194 @@
+{
+  "CHEMBL5366": {
+    "pref_name": "Poly [ADP-ribose] polymerase 2",
+    "approved_molecule_ids": [
+      "CHEMBL1094636",
+      "CHEMBL3137318",
+      "CHEMBL3137320",
+      "CHEMBL3989922"
+    ]
+  },
+  "CHEMBL1804": {
+    "pref_name": "Somatostatin receptor type 2",
+    "approved_molecule_ids": [
+      "CHEMBL1201184",
+      "CHEMBL5314380",
+      "CHEMBL5314382"
+    ]
+  },
+  "CHEMBL4429": {
+    "pref_name": "Neuromedin-K receptor",
+    "approved_molecule_ids": [
+      "CHEMBL3608680"
+    ]
+  },
+  "CHEMBL1913": {
+    "pref_name": "Platelet-derived growth factor receptor beta",
+    "approved_molecule_ids": [
+      "CHEMBL1200485",
+      "CHEMBL1421",
+      "CHEMBL1642",
+      "CHEMBL2105756",
+      "CHEMBL535"
+    ]
+  },
+  "CHEMBL3143": {
+    "pref_name": "Coagulation factor VIII",
+    "approved_molecule_ids": [
+      "CHEMBL2108175",
+      "CHEMBL2108286",
+      "CHEMBL2108319",
+      "CHEMBL2109065",
+      "CHEMBL2109137",
+      "CHEMBL4297873",
+      "CHEMBL4297945",
+      "CHEMBL4594584",
+      "CHEMBL4594603",
+      "CHEMBL5095275",
+      "CHEMBL5315069",
+      "CHEMBL5315071",
+      "CHEMBL5315075"
+    ]
+  },
+  "CHEMBL3357": {
+    "pref_name": "Interleukin-1 receptor-associated kinase 1",
+    "approved_molecule_ids": [
+      "CHEMBL5095049"
+    ]
+  },
+  "CHEMBL223": {
+    "pref_name": "Alpha-1D adrenergic receptor",
+    "approved_molecule_ids": [
+      "CHEMBL142635"
+    ]
+  },
+  "CHEMBL3979": {
+    "pref_name": "Peroxisome proliferator-activated receptor delta",
+    "approved_molecule_ids": [
+      "CHEMBL230158",
+      "CHEMBL3707395",
+      "CHEMBL3989960"
+    ]
+  },
+  "CHEMBL2274": {
+    "pref_name": "Sphingosine 1-phosphate receptor 5",
+    "approved_molecule_ids": [
+      "CHEMBL3707247",
+      "CHEMBL3989933"
+    ]
+  },
+  "CHEMBL2959": {
+    "pref_name": "Tyrosine-protein kinase ITK/TSK",
+    "approved_molecule_ids": [
+      "CHEMBL1201733"
+    ]
+  },
+  "CHEMBL233": {
+    "pref_name": "Mu-type opioid receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1200531",
+      "CHEMBL1200543",
+      "CHEMBL1200599",
+      "CHEMBL1200665",
+      "CHEMBL1200817",
+      "CHEMBL1200825",
+      "CHEMBL1200890",
+      "CHEMBL1201047",
+      "CHEMBL1201120",
+      "CHEMBL1201159",
+      "CHEMBL1201163",
+      "CHEMBL1201770",
+      "CHEMBL1201777",
+      "CHEMBL1237055",
+      "CHEMBL1237065",
+      "CHEMBL1237104",
+      "CHEMBL1514",
+      "CHEMBL1685",
+      "CHEMBL1701",
+      "CHEMBL1707",
+      "CHEMBL2062266",
+      "CHEMBL2062276",
+      "CHEMBL2103744",
+      "CHEMBL2105749",
+      "CHEMBL2105755",
+      "CHEMBL2159122",
+      "CHEMBL2219416",
+      "CHEMBL2368861",
+      "CHEMBL2443262",
+      "CHEMBL270190",
+      "CHEMBL299400",
+      "CHEMBL3039508",
+      "CHEMBL314437",
+      "CHEMBL3989716",
+      "CHEMBL3989768",
+      "CHEMBL3989826",
+      "CHEMBL426084",
+      "CHEMBL511142",
+      "CHEMBL5315055",
+      "CHEMBL596",
+      "CHEMBL656",
+      "CHEMBL688"
+    ]
+  },
+  "CHEMBL2364164": {
+    "pref_name": "Cytotoxic T-lymphocyte protein 4",
+    "approved_molecule_ids": [
+      "CHEMBL1789844",
+      "CHEMBL2108658"
+    ]
+  },
+  "CHEMBL1927": {
+    "pref_name": "Thioredoxin reductase 1, cytoplasmic",
+    "approved_molecule_ids": [
+      "CHEMBL1697725",
+      "CHEMBL5483015"
+    ]
+  },
+  "CHEMBL1821": {
+    "pref_name": "Muscarinic acetylcholine receptor M4",
+    "approved_molecule_ids": [
+      "CHEMBL21536",
+      "CHEMBL2336050"
+    ]
+  },
+  "CHEMBL3713913": {
+    "pref_name": "Fibroblast growth factor 23",
+    "approved_molecule_ids": [
+      "CHEMBL3707326"
+    ]
+  },
+  "CHEMBL2023": {
+    "pref_name": "Catechol O-methyltransferase",
+    "approved_molecule_ids": [
+      "CHEMBL1089318",
+      "CHEMBL1324",
+      "CHEMBL953"
+    ]
+  },
+  "CHEMBL2722": {
+    "pref_name": "Cytochrome P450 11B2, mitochondrial",
+    "approved_molecule_ids": [
+      "CHEMBL295698"
+    ]
+  },
+  "CHEMBL4616": {
+    "pref_name": "Growth hormone secretagogue receptor type 1",
+    "approved_molecule_ids": [
+      "CHEMBL2364617",
+      "CHEMBL278623"
+    ]
+  },
+  "CHEMBL4331": {
+    "pref_name": "Hemoglobin subunit beta",
+    "approved_molecule_ids": [
+      "CHEMBL4594311",
+      "CHEMBL4650269"
+    ]
+  },
+  "CHEMBL1910": {
+    "pref_name": "Adenosine deaminase",
+    "approved_molecule_ids": [
+      "CHEMBL1580"
+    ]
+  }
+}
