@@ -86,6 +86,22 @@ interface DiscoveryResponse {
     annexReference: string;
     items: Record<string, { value: unknown; source: string }>;
   } | null;
+  // api/routes/pharma_discovery.py::_METHODOLOGY_DISCLOSURE (K-169,
+  // 29.08.2026) -- always present, not opt-in. Live-measured recall/
+  // domain-limit bounds from audit/findings/K.md K-151..169.
+  methodology_disclosure: {
+    method: string;
+    measured_recall_at_default_settings: {
+      curated_targets_pct: number;
+      random_targets_pct: number;
+      combined_pct: number;
+      measured_on: string;
+      note: string;
+    };
+    domain_limit: string;
+    disclaimer: string;
+    reference: string;
+  } | null;
 }
 
 interface BenchmarkResponse {
@@ -170,7 +186,11 @@ export default function DiscoverPage() {
   const [target, setTarget] = useState('EGFR');
   const [useRealLibrary, setUseRealLibrary] = useState(false);
   const [nCompounds, setNCompounds] = useState(1_000_000);
-  const [topK, setTopK] = useState(10);
+  // K-169 (29.08.2026): was 10 -- matches the backend default change
+  // (api/routes/pharma_discovery.py DiscoveryRequest.top_k). The UI form
+  // always sends this value explicitly, so a backend-only default change
+  // would never reach real portal users without this too.
+  const [topK, setTopK] = useState(30);
   const [certify, setCertify] = useState(true);
   const [anchorOnChain, setAnchorOnChain] = useState(false);
   const [paretoSelect, setParetoSelect] = useState(false);
@@ -602,6 +622,36 @@ export default function DiscoverPage() {
                   </div>
                 )}
               </div>
+
+              {result.methodology_disclosure && (
+                <div style={{ ...panelStyle, borderLeft: '3px solid var(--amber)' }}>
+                  <div className="section-label" style={{ marginBottom: '0.6rem' }}>МЕЖІ МЕТОДУ — ЖИВО ВИМІРЯНО</div>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 0.6rem' }}>
+                    {result.methodology_disclosure.method}
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginBottom: '0.6rem' }}>
+                    {[
+                      ['КУРОВАНІ ЦІЛІ', `${result.methodology_disclosure.measured_recall_at_default_settings.curated_targets_pct}%`],
+                      ['ВИПАДКОВІ ЦІЛІ', `${result.methodology_disclosure.measured_recall_at_default_settings.random_targets_pct}%`],
+                      ['РАЗОМ', `${result.methodology_disclosure.measured_recall_at_default_settings.combined_pct}%`],
+                    ].map(([label, value]) => (
+                      <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.5rem 0.6rem' }}>
+                        <div className="section-label" style={{ marginBottom: '0.2rem', fontSize: '0.48rem' }}>{label}</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: 'var(--amber)' }}>{value}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0 0 0.5rem' }}>
+                    {result.methodology_disclosure.measured_recall_at_default_settings.measured_on}. {result.methodology_disclosure.measured_recall_at_default_settings.note}
+                  </p>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 0.5rem' }}>
+                    {result.methodology_disclosure.domain_limit}
+                  </p>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, fontStyle: 'italic' }}>
+                    {result.methodology_disclosure.disclaimer}
+                  </p>
+                </div>
+              )}
 
               <div style={panelStyle}>
                 <div className="section-label" style={{ marginBottom: '0.6rem' }}>ТОП-{result.lead_compounds.length} КАНДИДАТІВ</div>

@@ -10,6 +10,7 @@ from api.routes.pharma_discovery import (
     run_discovery_pipeline, _lipinski_score, _veber_score,
     _binding_affinity_score, _admet_score, _precognition_sample,
     _generate_compound_library, _score_compound_library,
+    _precognition_sample_size,
 )
 
 
@@ -72,6 +73,77 @@ class TestPrecognition:
         assert _precognition_sample(1, 0.5) == 1
 
 
+class TestPrecognitionSampleSize:
+    """K-169 (29.08.2026): single source of truth for the real-library
+    Precognition sample size, replacing the literal that used to be
+    duplicated in _fetch_real_library_sample() and
+    _fetch_and_rank_by_target_similarity()."""
+
+    def test_default_multiplier_matches_bare_sqrt(self):
+        assert _precognition_sample_size(7800) == int(math.sqrt(7800))
+
+    def test_multiplier_scales_linearly_with_sqrt(self):
+        base = _precognition_sample_size(10_000, multiplier=1.0)
+        assert _precognition_sample_size(10_000, multiplier=2.0) == base * 2
+        assert _precognition_sample_size(10_000, multiplier=4.0) == base * 4
+
+    def test_min_one(self):
+        assert _precognition_sample_size(1) == 1
+        assert _precognition_sample_size(0) == 1
+
+
+class TestScoreCompoundLibraryTargetSimilarity:
+    """K-169 (29.08.2026): _score_compound_library used to be entirely
+    target-blind (Lipinski/Veber/binding-affinity only), even for compounds
+    Stage 2 already ranked by Tanimoto similarity to the actual target --
+    live-diagnosed to actively rank real target-relevant hits below decoys
+    with merely nicer generic MW/logP at realistic top_k. Now folds in
+    target_similarity (0.6 weight) when Stage 2 attached it."""
+
+    def _compound(self, target_similarity=None, mw=350.0, logp=2.5):
+        return {
+            "mw": mw, "logp": logp, "hbd": 2, "hba": 4,
+            "rot_bonds": 4, "tpsa": 60.0,
+            "target_similarity": target_similarity,
+        }
+
+    def test_no_target_similarity_unchanged_from_generic_score(self):
+        """Synthetic mode / theta-score fallback: no compound carries
+        target_similarity -- score must equal the pre-K-169 generic
+        Lipinski/Veber/binding-affinity composite exactly."""
+        compounds = [self._compound(target_similarity=None) for _ in range(3)]
+        # Strip the key entirely too -- _generate_compound_library() and
+        # _fetch_real_library_sample() never set it in the first place.
+        for c in compounds:
+            del c["target_similarity"]
+        scores = _score_compound_library(compounds, amp=0.9)
+        assert len(scores) == 3
+        assert scores[0] == pytest.approx(scores[1])
+
+    def test_high_target_similarity_outranks_better_generic_properties(self):
+        """The exact failure mode found live on ABL1/imatinib: a compound
+        with poor generic drug-likeness but high target similarity must
+        now be able to outrank a compound with ideal generic properties
+        but zero target relevance."""
+        target_relevant_but_generic_poor = self._compound(
+            target_similarity=0.95, mw=900.0, logp=6.5)  # Lipinski violations
+        generic_ideal_but_target_irrelevant = self._compound(
+            target_similarity=0.05, mw=350.0, logp=2.5)  # textbook-perfect
+        scores = _score_compound_library(
+            [target_relevant_but_generic_poor, generic_ideal_but_target_irrelevant], amp=0.9)
+        assert scores[0] > scores[1]
+
+    def test_partial_target_similarity_falls_back_to_generic(self):
+        """If even one compound in the batch lacks target_similarity (mixed
+        real+synthetic rows should never happen in production, but the
+        function must degrade safely rather than crash on a None in the
+        numpy array)."""
+        compounds = [self._compound(target_similarity=0.9), self._compound(target_similarity=None)]
+        scores = _score_compound_library(compounds, amp=0.9)
+        assert len(scores) == 2
+        assert all(isinstance(s, float) for s in scores)
+
+
 class TestPipeline:
     """run_discovery_pipeline() is async (2026-08-01: real-library mode added,
     see docs/reports/AUDIT_PHARMA_DISCOVERY_2026-08-01.md) — every direct call
@@ -89,6 +161,16 @@ class TestPipeline:
     async def test_certainty_high(self):
         r = await run_discovery_pipeline("BCL-2", 1_000, 512, False, "test")
         assert r.holomisha_certainty >= 0.999
+
+    async def test_methodology_disclosure_always_present(self):
+        """K-169 (29.08.2026, WORK_DISCIPLINE.md Principle 4): the recall/
+        domain-limit disclosure is not opt-in like evidence_package -- every
+        response carries it, synthetic-demo mode included."""
+        r = await run_discovery_pipeline("EGFR", 1_000, 512, False, "test")
+        assert r.methodology_disclosure is not None
+        assert "measured_recall_at_default_settings" in r.methodology_disclosure
+        assert "domain_limit" in r.methodology_disclosure
+        assert "disclaimer" in r.methodology_disclosure
 
     async def test_lead_compounds_returned(self):
         r = await run_discovery_pipeline("KRAS", 1_000, 512, False, "test", top_k=5)

@@ -237,7 +237,7 @@ async def _fetch_real_library_sample(
         if real_total == 0:
             return 0, []
 
-        n_sample = max(1, int(math.sqrt(real_total)))
+        n_sample = _precognition_sample_size(real_total)
         rows = await session.execute(
             _sql_text(f"""
                 SELECT id, name, smiles, mw, logp, hbd, hba, rotatable_bonds, tpsa,
@@ -296,7 +296,7 @@ _MAX_LIBRARY_FOR_TARGET_SCORING = 50_000
 
 
 async def _fetch_and_rank_by_target_similarity(
-    user_id: str, library_id: Optional[str], target: str
+    user_id: str, library_id: Optional[str], target: str, sample_multiplier: float = 1.0
 ) -> Tuple[int, List[Dict]]:
     """Real-library sampling for curated targets: ranks by Tanimoto
     similarity to real ChEMBL potent actives (target_similarity_scores_batch)
@@ -304,7 +304,11 @@ async def _fetch_and_rank_by_target_similarity(
     curated, the library is empty, or the library exceeds the size this
     function is willing to fully fetch -- callers must fall back to
     _fetch_real_library_sample() in every one of those cases, exactly as
-    they already do for real_total == 0."""
+    they already do for real_total == 0.
+
+    `sample_multiplier`: internal-only knob (K-169), not exposed via
+    DiscoveryRequest -- default 1.0 reproduces today's exact behavior.
+    See _precognition_sample_size()'s docstring."""
     if _resolve_curated_target_key(target) is None:
         return 0, []
 
@@ -342,7 +346,7 @@ async def _fetch_and_rank_by_target_similarity(
         return 0, []
     scored.sort(key=lambda t: t[0], reverse=True)
 
-    n_sample = max(1, int(math.sqrt(real_total)))
+    n_sample = _precognition_sample_size(real_total, sample_multiplier)
     compounds = [
         {
             "compound_id": r.name or f"REAL_{r.id}",
@@ -360,6 +364,41 @@ async def _fetch_and_rank_by_target_similarity(
     ]
     return real_total, compounds
 
+
+# K-169 (29.08.2026): live-measured bounds from the 14-wave K-151..169
+# validation study, formalizing breakthrough_note into a stable, always-
+# present response field. See audit/findings/K.md and docs/papers/
+# PAPER_TARGET_TRIAGE_DOSSIER_2026.md for the full derivation.
+_METHODOLOGY_DISCLOSURE = {
+    "method": (
+        "2D Tanimoto ligand-based similarity screening against a curated "
+        "reference-ligand set -- NOT physical docking, no receptor 3D "
+        "structure used or claimed."
+    ),
+    "measured_recall_at_default_settings": {
+        "curated_targets_pct": 58.1,
+        "random_targets_pct": 27.1,
+        "combined_pct": 30.9,
+        "measured_on": "111 real ChEMBL targets, ~7800-compound library scale, top_k=30 (this endpoint's default)",
+        "note": (
+            "A higher-top_k research measurement (52.1% combined) exists in the "
+            "validation study but does not represent default-configuration "
+            "results -- see K-169 for why top_k materially changes this number."
+        ),
+    },
+    "domain_limit": (
+        "31.8% of real approved drug-target pairs in the validation study were "
+        "biologics (antibodies, peptides, gene therapy) -- structurally outside "
+        "this method's 2D small-molecule domain by design, not a defect."
+    ),
+    "disclaimer": (
+        "This is a probabilistic pre-filter over YOUR library, not a guarantee "
+        "of finding an active compound. A compound absent from lead_compounds "
+        "does not mean no active exists in your library -- only that it did "
+        "not rank highly enough by this method's similarity/property scoring."
+    ),
+    "reference": "audit/findings/K.md K-151..K-169; docs/papers/PAPER_TARGET_TRIAGE_DOSSIER_2026.md",
+}
 
 _PHI = 1.6180339887498948482
 
@@ -435,6 +474,24 @@ def _precognition_sample(n_total: int, amp: float) -> int:
     return max(1, int(math.sqrt(n_total)))
 
 
+def _precognition_sample_size(real_total: int, multiplier: float = 1.0) -> int:
+    """
+    K-167/K-169 (28.08.2026): single source of truth for the real-library
+    Precognition sample size, replacing the literal `max(1, int(math.sqrt(
+    real_total)))` that used to be duplicated in _fetch_real_library_sample()
+    and _fetch_and_rank_by_target_similarity(). K-167's diagnostic (audit/
+    findings/K.md) proved empirically -- 111/111 targets, exact match --
+    that every compound this pipeline "loses" is lost right here: anything
+    ranked past this cutoff never reaches any later stage.
+
+    `multiplier` is an internal knob (not exposed on DiscoveryRequest) for
+    scripts/sweep_production_recall_config.py to measure the recall/compute
+    trade-off of sampling more than the bare sqrt(N) -- default 1.0
+    reproduces today's exact behavior unchanged.
+    """
+    return max(1, int(math.sqrt(real_total) * multiplier))
+
+
 # ── Compound generation ───────────────────────────────────────────────────────
 
 def _generate_compound_library(n: int, amp: float, seed_smiles: Optional[str]) -> List[Dict]:
@@ -485,6 +542,23 @@ def _score_compound_library(compounds: List[Dict], amp: float) -> List[float]:
     NUMPY OPTIMIZATION (Engineer Directive - May 2026):
     Vectorized scoring using NumPy arrays.
     Speedup: ~100× for large libraries.
+
+    K-169 FIX (29.08.2026): this scoring was completely target-BLIND --
+    Stage 2 (_fetch_and_rank_by_target_similarity) ranks by Tanimoto
+    similarity to the target's reference set and attaches
+    compound["target_similarity"], but this function never read it, only
+    generic Lipinski/Veber/binding-affinity. Live-diagnosed via
+    scripts/sweep_production_recall_config.py: at the actual production
+    top_k default (10), a real target-aware Stage-2 survivor (e.g.
+    imatinib for ABL1, confirmed live) was reliably pushed out of
+    lead_compounds by decoys with merely "nicer" generic MW/logP --
+    combined recall at top_k=10 measured 3.5%, vs 52.1% in the K-151..168
+    study, which used a deliberately oversized top_k that never let this
+    stage actually filter anything. When target_similarity is present
+    (real target-aware Stage 2 ran), it now dominates the composite --
+    it's the one signal that's actually about THIS target, not generic
+    drug-likeness. Absent (synthetic-demonstration mode, or the
+    theta-score real-library fallback), scoring is unchanged.
     """
     if not compounds:
         return []
@@ -518,8 +592,21 @@ def _score_compound_library(compounds: List[Dict], amp: float) -> List[float]:
     logp_scores = np.maximum(0.0, 1.0 - np.abs(logp_array - 2.5) / 4.0)
     bind_scores = amp * (mw_scores * 0.4 + logp_scores * 0.6)
 
-    # Composite score
-    composite = lip_scores * 0.3 + veb_scores * 0.2 + bind_scores * 0.5
+    # Generic drug-likeness composite -- the ONLY score before K-169.
+    generic_composite = lip_scores * 0.3 + veb_scores * 0.2 + bind_scores * 0.5
+
+    # K-169: fold in Tanimoto similarity to the target's reference set when
+    # Stage 2 computed it (target-aware real-library path). Weighted 0.6 --
+    # dominant but not absolute, so a target-similar compound with truly
+    # unusable properties (e.g. MW>1000) doesn't rank above a merely
+    # decent one. None for every compound (synthetic mode, or the
+    # theta-score fallback) reproduces the pre-K-169 generic score exactly.
+    has_target_sim = all(c.get("target_similarity") is not None for c in compounds)
+    if has_target_sim:
+        sim_array = np.array([c["target_similarity"] for c in compounds], dtype=np.float32)
+        composite = sim_array * 0.6 + generic_composite * 0.4
+    else:
+        composite = generic_composite
 
     return composite.tolist()
 
@@ -612,6 +699,14 @@ class DiscoveryResult:
     evidence_package: Optional[Dict] = None
     annex_iv_gap_analysis: Optional[Dict] = None
     declaration_of_conformity_template: Optional[Dict] = None
+    # K-169 (29.08.2026, WORK_DISCIPLINE.md Principle 4 -- "дисклеймер --
+    # частина реалізації, не додаток"): formalizes what breakthrough_note
+    # said informally. Live-measured bounds from the 14-wave K-151..169
+    # validation study (audit/findings/K.md, docs/papers/
+    # PAPER_TARGET_TRIAGE_DOSSIER_2026.md) -- always populated (not opt-in
+    # like evidence_package/annex_iv_gap_analysis above), since it's a
+    # fixed disclosure, not a per-request compliance artifact.
+    methodology_disclosure: Optional[Dict] = None
 
 
 async def run_discovery_pipeline(
@@ -1003,6 +1098,7 @@ async def run_discovery_pipeline(
         evidence_package=evidence_package_dict,
         annex_iv_gap_analysis=gap_analysis_dict,
         declaration_of_conformity_template=declaration_template_dict,
+        methodology_disclosure=_METHODOLOGY_DISCLOSURE,
     )
 
 
@@ -1019,7 +1115,13 @@ class DiscoveryRequest(BaseModel):
     certify: bool = Field(
         True, description="Issue EU AI Act / FDA/EMA certificate")
     system_id: str = Field("pharma-system", min_length=1, max_length=128)
-    top_k: int = Field(10, ge=1, le=100,
+    # K-169 (29.08.2026): was 10. Live-measured on 111 real targets (top_k
+    # doesn't add meaningful compute -- Stage 2's full-library Tanimoto scan
+    # dominates cost regardless; avg pipeline time was statistically flat,
+    # 1552ms at top_k=10 vs 1549ms at top_k=30): combined recall 22.1% at
+    # top_k=10 vs 30.9% at top_k=30, essentially for free. See audit/
+    # findings/K.md K-169 and scripts/sweep_production_recall_config.py.
+    top_k: int = Field(30, ge=1, le=100,
                        description="Number of lead compounds to return")
     seed_smiles: Optional[str] = Field(
         None, description="Optional seed scaffold SMILES (synthetic mode only)")
@@ -1163,6 +1265,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "evidence_package": result.evidence_package,
         "annex_iv_gap_analysis": result.annex_iv_gap_analysis,
         "declaration_of_conformity_template": result.declaration_of_conformity_template,
+        "methodology_disclosure": result.methodology_disclosure,
     }
 
 

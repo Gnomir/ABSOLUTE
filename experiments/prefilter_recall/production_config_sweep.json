@@ -1,0 +1,15 @@
+{
+  "note": "top_k=10,mult=1.0 is TODAY'S actual production default. Other cells show the cost/benefit of raising either knob.",
+  "grid": {
+    "top_k=30,mult=1.0": {
+      "top_k": 30,
+      "sample_multiplier": 1.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 27.1,
+      "combined_recall_pct": 30.9,
+      "combined_hits": 109,
+      "combined_n": 353,
+      "avg_pipeline_ms": 1549.1
+    }
+  }
+}
