@@ -1,0 +1,81 @@
+{
+  "CHEMBL1944": {
+    "pref_name": "Neprilysin",
+    "approved_molecule_ids": [
+      "CHEMBL2103772",
+      "CHEMBL3137301"
+    ]
+  },
+  "CHEMBL1795108": {
+    "pref_name": "Elongation factor 2",
+    "approved_molecule_ids": [
+      "CHEMBL1201550",
+      "CHEMBL1743043",
+      "CHEMBL4297573"
+    ]
+  },
+  "CHEMBL3588735": {
+    "pref_name": "Inhibin beta A chain",
+    "approved_molecule_ids": [
+      "CHEMBL1743073"
+    ]
+  },
+  "CHEMBL5467": {
+    "pref_name": "Bone morphogenetic protein receptor type-2",
+    "approved_molecule_ids": [
+      "CHEMBL2108594",
+      "CHEMBL2109171"
+    ]
+  },
+  "CHEMBL1966": {
+    "pref_name": "Dihydroorotate dehydrogenase (quinone), mitochondrial",
+    "approved_molecule_ids": [
+      "CHEMBL960",
+      "CHEMBL973"
+    ]
+  },
+  "CHEMBL1783": {
+    "pref_name": "Vascular endothelial growth factor A, long form",
+    "approved_molecule_ids": [
+      "CHEMBL1201421",
+      "CHEMBL1201583",
+      "CHEMBL1201825",
+      "CHEMBL1742982",
+      "CHEMBL3707357",
+      "CHEMBL4297750",
+      "CHEMBL5314727"
+    ]
+  },
+  "CHEMBL5903": {
+    "pref_name": "Activin receptor type-1",
+    "approved_molecule_ids": [
+      "CHEMBL2108594",
+      "CHEMBL2109171",
+      "CHEMBL5095049",
+      "CHEMBL6068336"
+    ]
+  },
+  "CHEMBL4398": {
+    "pref_name": "P2Y purinoceptor 2",
+    "approved_molecule_ids": [
+      "CHEMBL1767408"
+    ]
+  },
+  "CHEMBL1782": {
+    "pref_name": "Farnesyl pyrophosphate synthase",
+    "approved_molecule_ids": [
+      "CHEMBL1654",
+      "CHEMBL319144",
+      "CHEMBL3989401",
+      "CHEMBL3989569",
+      "CHEMBL4303669",
+      "CHEMBL675"
+    ]
+  },
+  "CHEMBL4444": {
+    "pref_name": "Vitamin K-dependent protein C",
+    "approved_molecule_ids": [
+      "CHEMBL5315087"
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "CHEMBL675": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ALENDRONATE SODIUM",
+    "canonical_smiles": "NCCCC(O)(P(=O)([O-])O)P(=O)(O)O.[Na+]"
+  },
+  "CHEMBL319144": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MINODRONIC ACID",
+    "canonical_smiles": "O=P(O)(O)C(O)(Cc1cnc2ccccn12)P(=O)(O)O"
+  },
+  "CHEMBL1654": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RISEDRONATE SODIUM",
+    "canonical_smiles": "O=P([O-])(O)C(O)(Cc1cccnc1)P(=O)(O)O.[Na+]"
+  },
+  "CHEMBL1201550": {
+    "molecule_type": "Protein",
+    "pref_name": "DENILEUKIN DIFTITOX",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201421": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PEGAPTANIB SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201583": {
+    "molecule_type": "Antibody",
+    "pref_name": "BEVACIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201825": {
+    "molecule_type": "Antibody",
+    "pref_name": "RANIBIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL1742982": {
+    "molecule_type": "Protein",
+    "pref_name": "AFLIBERCEPT",
+    "canonical_smiles": null
+  },
+  "CHEMBL1743043": {
+    "molecule_type": "Antibody drug conjugate",
+    "pref_name": "MOXETUMOMAB PASUDOTOX",
+    "canonical_smiles": null
+  },
+  "CHEMBL1743073": {
+    "molecule_type": "Protein",
+    "pref_name": "SOTATERCEPT",
+    "canonical_smiles": null
+  },
+  "CHEMBL1767408": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIQUAFOSOL TETRASODIUM",
+    "canonical_smiles": "O=c1ccn([C@@H]2O[C@H](COP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OC[C@H]3O[C@@H](n4ccc(=O)[nH]c4=O)[C@H](O)[C@@H]3O)[C@@H](O)[C@H]2O)c(=O)[nH]1.[Na+].[Na+].[Na+].[Na+]"
+  },
+  "CHEMBL2103772": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RACECADOTRIL",
+    "canonical_smiles": "CC(=O)SCC(Cc1ccccc1)C(=O)NCC(=O)OCc1ccccc1"
+  },
+  "CHEMBL2108594": {
+    "molecule_type": "Protein",
+    "pref_name": "EPTOTERMIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109171": {
+    "molecule_type": "Protein",
+    "pref_name": "DIBOTERMIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL3137301": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SACUBITRIL",
+    "canonical_smiles": "CCOC(=O)[C@H](C)C[C@@H](Cc1ccc(-c2ccccc2)cc1)NC(=O)CCC(=O)O"
+  },
+  "CHEMBL3707357": {
+    "molecule_type": "Antibody",
+    "pref_name": "BROLUCIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL3989401": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PAMIDRONATE DISODIUM",
+    "canonical_smiles": "NCCC(O)(P(=O)([O-])O)P(=O)([O-])O.O.O.O.O.O.[Na+].[Na+]"
+  },
+  "CHEMBL3989569": {
+    "molecule_type": "Small molecule",
+    "pref_name": "IBANDRONATE SODIUM",
+    "canonical_smiles": "CCCCCN(C)CCC(O)(P(=O)([O-])O)P(=O)(O)O.O.[Na+]"
+  },
+  "CHEMBL4297573": {
+    "molecule_type": "Protein",
+    "pref_name": "TAGRAXOFUSP",
+    "canonical_smiles": null
+  },
+  "CHEMBL4297750": {
+    "molecule_type": "Antibody",
+    "pref_name": "FARICIMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL4303669": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ZOLEDRONIC ACID",
+    "canonical_smiles": "O.O=P(O)(O)C(O)(Cn1ccnc1)P(=O)(O)O"
+  },
+  "CHEMBL5095049": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PACRITINIB CITRATE",
+    "canonical_smiles": "C1=C/COCc2cc(ccc2OCCN2CCCC2)Nc2nccc(n2)-c2cccc(c2)COC/1.O=C(O)CC(O)(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL5314727": {
+    "molecule_type": "Antibody",
+    "pref_name": "BEVACIZUMAB GAMMA",
+    "canonical_smiles": null
+  },
+  "CHEMBL5315087": {
+    "molecule_type": "Unknown",
+    "pref_name": "PROTEIN C CONCENTRATE (HUMAN)",
+    "canonical_smiles": null
+  },
+  "CHEMBL6068336": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MOMELOTINIB DIHYDROCHLORIDE MONOHYDRATE",
+    "canonical_smiles": "Cl.Cl.N#CCNC(=O)c1ccc(-c2ccnc(Nc3ccc(N4CCOCC4)cc3)n2)cc1.O"
+  },
+  "CHEMBL960": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEFLUNOMIDE",
+    "canonical_smiles": "Cc1oncc1C(=O)Nc1ccc(C(F)(F)F)cc1"
+  },
+  "CHEMBL973": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TERIFLUNOMIDE",
+    "canonical_smiles": "C/C(O)=C(\\C#N)C(=O)Nc1ccc(C(F)(F)F)cc1"
+  }
+}

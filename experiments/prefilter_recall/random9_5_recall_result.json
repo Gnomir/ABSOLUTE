@@ -1,0 +1,79 @@
+{
+  "NEP": {
+    "target": "NEP",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1863.820599995961,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "RACECADOTRIL",
+      "SACUBITRIL"
+    ],
+    "missed": []
+  },
+  "DHODH": {
+    "target": "DHODH",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1573.116999999911,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "LEFLUNOMIDE",
+      "TERIFLUNOMIDE"
+    ]
+  },
+  "ACVR1": {
+    "target": "ACVR1",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1634.4721999994363,
+    "recall_hits": 1,
+    "recall_pct": 50.0,
+    "caught": [
+      "MOMELOTINIB DIHYDROCHLORIDE MONOHYDRATE"
+    ],
+    "missed": [
+      "PACRITINIB CITRATE"
+    ]
+  },
+  "P2RY2": {
+    "target": "P2RY2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1522.7988999977242,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "DIQUAFOSOL TETRASODIUM"
+    ],
+    "missed": []
+  },
+  "FDPS": {
+    "target": "FDPS",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1549.472100006824,
+    "recall_hits": 4,
+    "recall_pct": 100.0,
+    "caught": [
+      "ALENDRONATE SODIUM",
+      "IBANDRONATE SODIUM",
+      "PAMIDRONATE DISODIUM",
+      "RISEDRONATE SODIUM"
+    ],
+    "missed": []
+  }
+}

@@ -210,6 +210,13 @@ TARGETS = {
     "dio1":   {"chembl_id": "CHEMBL2019", "pref_name": "Type I iodothyronine deiodinase", "aliases": ["dio1"]},
     "ppara":  {"chembl_id": "CHEMBL239", "pref_name": "Peroxisome proliferator-activated receptor alpha", "aliases": ["ppara"]},
     "pah":    {"chembl_id": "CHEMBL3076", "pref_name": "Phenylalanine-4-hydroxylase", "aliases": ["pah"]},
+    # Added 28.08.2026 (K-151..158 continuation, ninth random census
+    # wave, seed=20260906, partner: "продовжуй, ще одну хвилю на +10").
+    "nep":    {"chembl_id": "CHEMBL1944", "pref_name": "Neprilysin", "aliases": ["nep", "mme", "neprilysin"]},
+    "dhodh":  {"chembl_id": "CHEMBL1966", "pref_name": "Dihydroorotate dehydrogenase (quinone), mitochondrial", "aliases": ["dhodh"]},
+    "acvr1":  {"chembl_id": "CHEMBL5903", "pref_name": "Activin receptor type-1", "aliases": ["acvr1", "alk2"]},
+    "p2ry2":  {"chembl_id": "CHEMBL4398", "pref_name": "P2Y purinoceptor 2", "aliases": ["p2ry2"]},
+    "fdps":   {"chembl_id": "CHEMBL1782", "pref_name": "Farnesyl pyrophosphate synthase", "aliases": ["fdps"]},
 }
 
 

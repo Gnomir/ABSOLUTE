@@ -1,0 +1,90 @@
+{
+  "NEP": {
+    "RACECADOTRIL": {
+      "chembl_molecule_id": "CHEMBL2103772",
+      "smiles": "CC(=O)SCC(Cc1ccccc1)C(=O)NCC(=O)OCc1ccccc1",
+      "similarity_to_reference": 0.46,
+      "leak_free": true
+    },
+    "SACUBITRIL": {
+      "chembl_molecule_id": "CHEMBL3137301",
+      "smiles": "CCOC(=O)[C@H](C)C[C@@H](Cc1ccc(-c2ccccc2)cc1)NC(=O)CCC(=O)O",
+      "similarity_to_reference": 0.6316,
+      "leak_free": true
+    }
+  },
+  "DHODH": {
+    "LEFLUNOMIDE": {
+      "chembl_molecule_id": "CHEMBL960",
+      "smiles": "Cc1oncc1C(=O)Nc1ccc(C(F)(F)F)cc1",
+      "similarity_to_reference": 0.25,
+      "leak_free": true
+    },
+    "TERIFLUNOMIDE": {
+      "chembl_molecule_id": "CHEMBL973",
+      "smiles": "C/C(O)=C(\\C#N)C(=O)Nc1ccc(C(F)(F)F)cc1",
+      "similarity_to_reference": 0.1839,
+      "leak_free": true
+    }
+  },
+  "ACVR1": {
+    "PACRITINIB CITRATE": {
+      "chembl_molecule_id": "CHEMBL5095049",
+      "smiles": "C1=C/COCc2cc(ccc2OCCN2CCCC2)Nc2nccc(n2)-c2cccc(c2)COC/1.O=C(O)CC(O)(CC(=O)O)C(=O)O",
+      "similarity_to_reference": 0.2241,
+      "leak_free": true
+    },
+    "MOMELOTINIB DIHYDROCHLORIDE MONOHYDRATE": {
+      "chembl_molecule_id": "CHEMBL6068336",
+      "smiles": "Cl.Cl.N#CCNC(=O)c1ccc(-c2ccnc(Nc3ccc(N4CCOCC4)cc3)n2)cc1.O",
+      "similarity_to_reference": 0.9821,
+      "leak_free": true
+    }
+  },
+  "P2RY2": {
+    "DIQUAFOSOL TETRASODIUM": {
+      "chembl_molecule_id": "CHEMBL1767408",
+      "smiles": "O=c1ccn([C@@H]2O[C@H](COP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OC[C@H]3O[C@@H](n4ccc(=O)[nH]c4=O)[C@H](O)[C@@H]3O)[C@@H](O)[C@H]2O)c(=O)[nH]1.[Na+].[Na+].[Na+].[Na+]",
+      "similarity_to_reference": 0.481,
+      "leak_free": true
+    }
+  },
+  "FDPS": {
+    "RISEDRONATE SODIUM": {
+      "chembl_molecule_id": "CHEMBL1654",
+      "smiles": "O=P([O-])(O)C(O)(Cc1cccnc1)P(=O)(O)O.[Na+]",
+      "similarity_to_reference": 0.8,
+      "leak_free": true
+    },
+    "MINODRONIC ACID": {
+      "chembl_molecule_id": "CHEMBL319144",
+      "smiles": "O=P(O)(O)C(O)(Cc1cnc2ccccn12)P(=O)(O)O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "PAMIDRONATE DISODIUM": {
+      "chembl_molecule_id": "CHEMBL3989401",
+      "smiles": "NCCC(O)(P(=O)([O-])O)P(=O)([O-])O.O.O.O.O.O.[Na+].[Na+]",
+      "similarity_to_reference": 0.6,
+      "leak_free": true
+    },
+    "IBANDRONATE SODIUM": {
+      "chembl_molecule_id": "CHEMBL3989569",
+      "smiles": "CCCCCN(C)CCC(O)(P(=O)([O-])O)P(=O)(O)O.O.[Na+]",
+      "similarity_to_reference": 0.7714,
+      "leak_free": true
+    },
+    "ZOLEDRONIC ACID": {
+      "chembl_molecule_id": "CHEMBL4303669",
+      "smiles": "O.O=P(O)(O)C(O)(Cn1ccnc1)P(=O)(O)O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "ALENDRONATE SODIUM": {
+      "chembl_molecule_id": "CHEMBL675",
+      "smiles": "NCCCC(O)(P(=O)([O-])O)P(=O)(O)O.[Na+]",
+      "similarity_to_reference": 0.7308,
+      "leak_free": true
+    }
+  }
+}
