@@ -8,6 +8,7 @@ import {
     BookMarked,
     Code2,
     CreditCard,
+    Cpu,
     Dna,
     FlaskConical,
     Gauge,
@@ -28,8 +29,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+interface NavItem {
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    tag: string;
+    adminOnly?: boolean;
+}
+
 // Ordered by frequency-of-use in a real research workflow, not by API structure.
-const navItems = [
+const navItems: NavItem[] = [
     { href: '/',                label: 'КАБІНЕТ',      icon: LayoutDashboard, tag: 'HOME' },
     { href: '/ask',             label: 'ЗАПИТАТИ',     icon: Search,          tag: 'ASK'  },
     { href: '/screen',          label: 'ДОСЛІДИТИ',    icon: Target,          tag: 'RUN'  },
@@ -47,6 +56,10 @@ const navItems = [
     { href: '/billing',         label: 'ПІДПИСКА',      icon: CreditCard,      tag: 'SUB'  },
     { href: '/billing/credits', label: 'ПАКЕТИ',        icon: Zap,             tag: 'PAY'  },
     { href: '/settings',        label: 'НАЛАШТУВАННЯ', icon: Settings,        tag: 'CFG'  },
+    // Admin-only (28.08.2026, partner request: "статистику ядра... тільки
+    // для адмінів, в мій кабінет") — filtered by role in the component below,
+    // not shown to regular users at all.
+    { href: '/admin/monitoring', label: 'ЯДРО',        icon: Cpu,             tag: 'SYS', adminOnly: true },
 ];
 
 function CreditsGlance() {
@@ -120,7 +133,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
             </div>
 
             <nav style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0' }}>
-                {navItems.map((item) => {
+                {navItems.filter(item => !item.adminOnly || user?.role === 'admin').map((item) => {
                     const Icon = item.icon;
                     // Longest-match wins so sibling routes (e.g. /billing vs
                     // /billing/credits) don't both light up at once — a real
