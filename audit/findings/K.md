@@ -7113,7 +7113,7 @@ n=177 випадкових сполук через 57 незалежно виб�
 
 ---
 
-### K-161 — Decimal-тотожність O(1) амплітудного оракула для скринінгу: sin²((2k+1)θ) ≡ cos²(2εθ) підтверджено; знайдено хибну заяву "50-digit" для N≤53 (28.08.2026)
+### K-161 — Decimal-тотожність O(1) амплітудного оракула для скринінгу підтверджена; хибна заява "50-digit" для N≤53 + осиротіла ISS-002-регресія знайдені й ВИПРАВЛЕНІ (28.08.2026)
 
 Партнер: "спробуємо застосувати бібліотеку довільної точки десимал, як
 тестовий інструмент, створимо тотожність" — новий незалежний
@@ -7143,19 +7143,46 @@ n=177 випадкових сполук через 57 незалежно виб�
 межею f64. Живий рушій збігається з Decimal-еталоном скрізь (delta
 2e-16…9e-309, все в межах `F64_DECIMAL_TOLERANCE`).
 
-**Побічна знахідка (не production-баг, задокументовано, не виправлено —
-поза обсягом цього проходу):** `AmplitudeEngine._fallback_high_precision(N,
-precision=50)` заявляє 50-значну точність через `getcontext().prec`, але
-для Regime I (N≤53) насправді дає лише 16-23 правильні знаки — θ
-береться з ОДНОГО виклику `math.asin()` (float64) і ніколи не
-уточнюється в Decimal-просторі. `verify_precision_at_scale()` цього не
-ловить (звіряє лише довжину рядка, не коректність проти незалежного
-еталона). Не production-шлях (жива маршрутизація `_amplitude()` це не
-використовує), але сама заява "50 digits" — хибна для N≤53. Regime II
-(N≥54) — чисто 50/50.
+**Побічна знахідка → ВИПРАВЛЕНО (партнер: "так, виправ"):**
+`AmplitudeEngine._fallback_high_precision(N, precision=50)` заявляла
+50-значну точність через `getcontext().prec`, але для Regime I (N≤53)
+насправді давала лише 16-23 правильні знаки — θ бралась з ОДНОГО
+виклику `math.asin()` (float64) і ніколи не уточнювалась у
+Decimal-просторі. `verify_precision_at_scale()` цього не ловила
+(звіряє лише довжину рядка, не коректність проти незалежного еталона).
+Не production-шлях (жива маршрутизація `_amplitude()` це не
+використовує), але сама заява "50 digits" була хибною для N≤53.
+
+**Фікс:** додано `AmplitudeEngine._decimal_sin()` (ряд Тейлора,
+компаньйон до наявного `_decimal_cos()`) і `_decimal_arcsin()` (метод
+Ньютона: float64-seed → квадратичне уточнення в Decimal-просторі до
+повної точності). Regime I тепер реально видає всі запитані знаки —
+`fallback_50digit_claim` тепер 50/50 на N=1/3/10/53 (було 16-23/50).
+
+**Побічна знахідка №2, виявлена по дорозі (регресія, не пов'язана з
+моєю зміною) → ВИПРАВЛЕНО:** `core/omega_core_native_fallback.py`
+(осиротілий модуль — жоден `api/`/`core/` файл його не імпортує, лише
+тестові) досі рахував СТАРУ хибну формулу `amplitude = 1/√N`, яку
+ISS-002 нібито виправив ще в квітні 2026 — `tests/test_bigdecimal_
+consistency.py`'s власний докстрінг це стверджує, але 11/16 тестів у
+тому файлі реально падали (підтверджено live-прогоном, а не читанням
+докстрінгу — саме той клас пастки, що глобальні інструкції явно
+попереджають). Виправлено делегуванням до вже-виправленого
+`AmplitudeEngine._fallback_high_precision()`.
+
+**Тест-результати:** `tests/test_bigdecimal_consistency.py` — 6
+passed/2 skipped (було 6 failed з 8). Ширший прогін
+(`test_amplitude_engine_*`, `test_cross_platform_integration`,
+`test_large_scale_computation`, `test_performance_validation`,
+`test_were_critics_correct`, `engine_bigdecimal_audit`) — 171 passed, 2
+skipped, 1 failed; той 1 фейл (`test_high_precision_throughput`) —
+підтверджено `git stash`-порівнянням як preexisting flaky (працює
+виключно через скомпільований Rust `omega_core_native.pyd`, взагалі не
+торкається зміненого Python-коду).
 
 **Файли:** `scripts/verify_pharma_amplitude_identity.py` (новий),
-`experiments/pharma_amplitude_identity_result.json` (звіт).
+`core/amplitude_engine.py` (фікс), `core/omega_core_native_fallback.py`
+(фікс), `experiments/pharma_amplitude_identity_result.json` (звіт).
 
 ---
 
