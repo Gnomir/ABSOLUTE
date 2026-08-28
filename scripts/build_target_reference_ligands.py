@@ -202,6 +202,14 @@ TARGETS = {
     "cftr":   {"chembl_id": "CHEMBL4051", "pref_name": "Cystic fibrosis transmembrane conductance regulator", "aliases": ["cftr"]},
     "kcnj11": {"chembl_id": "CHEMBL1886", "pref_name": "ATP-sensitive inward rectifier potassium channel 11", "aliases": ["kcnj11"]},
     "top2a":  {"chembl_id": "CHEMBL1806", "pref_name": "DNA topoisomerase 2-alpha", "aliases": ["top2a"]},
+    # Added 28.08.2026 (K-151..157 continuation, eighth random census
+    # wave, seed=20260905, partner: "продовжуй, ще одну хвилю на +10").
+    "scn10a": {"chembl_id": "CHEMBL5451", "pref_name": "Sodium channel protein type 10 subunit alpha", "aliases": ["scn10a", "nav1.8"]},
+    "fkbp1a": {"chembl_id": "CHEMBL1902", "pref_name": "Peptidyl-prolyl cis-trans isomerase FKBP1A", "aliases": ["fkbp1a"]},
+    "jak3":   {"chembl_id": "CHEMBL2148", "pref_name": "Tyrosine-protein kinase JAK3", "aliases": ["jak3"]},
+    "dio1":   {"chembl_id": "CHEMBL2019", "pref_name": "Type I iodothyronine deiodinase", "aliases": ["dio1"]},
+    "ppara":  {"chembl_id": "CHEMBL239", "pref_name": "Peroxisome proliferator-activated receptor alpha", "aliases": ["ppara"]},
+    "pah":    {"chembl_id": "CHEMBL3076", "pref_name": "Phenylalanine-4-hydroxylase", "aliases": ["pah"]},
 }
 
 

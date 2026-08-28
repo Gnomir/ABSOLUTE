@@ -1,0 +1,86 @@
+{
+  "CHEMBL4630894": {
+    "pref_name": "Interleukin-31 receptor subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL4297794"
+    ]
+  },
+  "CHEMBL5451": {
+    "pref_name": "Sodium channel protein type 10 subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL1200612"
+    ]
+  },
+  "CHEMBL1902": {
+    "pref_name": "Peptidyl-prolyl cis-trans isomerase FKBP1A",
+    "approved_molecule_ids": [
+      "CHEMBL1200686",
+      "CHEMBL1201182",
+      "CHEMBL1908360",
+      "CHEMBL3989887",
+      "CHEMBL413"
+    ]
+  },
+  "CHEMBL3712988": {
+    "pref_name": "Melanocyte protein PMEL",
+    "approved_molecule_ids": [
+      "CHEMBL4297990"
+    ]
+  },
+  "CHEMBL2148": {
+    "pref_name": "Tyrosine-protein kinase JAK3",
+    "approved_molecule_ids": [
+      "CHEMBL3301607",
+      "CHEMBL4085457",
+      "CHEMBL4298167",
+      "CHEMBL4594382",
+      "CHEMBL5314649",
+      "CHEMBL5315119"
+    ]
+  },
+  "CHEMBL2019": {
+    "pref_name": "Type I iodothyronine deiodinase",
+    "approved_molecule_ids": [
+      "CHEMBL1518"
+    ]
+  },
+  "CHEMBL2414": {
+    "pref_name": "C-C chemokine receptor type 4",
+    "approved_molecule_ids": [
+      "CHEMBL1743041"
+    ]
+  },
+  "CHEMBL239": {
+    "pref_name": "Peroxisome proliferator-activated receptor alpha",
+    "approved_molecule_ids": [
+      "CHEMBL1201745",
+      "CHEMBL247951",
+      "CHEMBL3707395",
+      "CHEMBL457",
+      "CHEMBL557555",
+      "CHEMBL565",
+      "CHEMBL672",
+      "CHEMBL981"
+    ]
+  },
+  "CHEMBL3076": {
+    "pref_name": "Phenylalanine-4-hydroxylase",
+    "approved_molecule_ids": [
+      "CHEMBL1201775"
+    ]
+  },
+  "CHEMBL1817": {
+    "pref_name": "Erythropoietin receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201565",
+      "CHEMBL1201566",
+      "CHEMBL1963684",
+      "CHEMBL2107866",
+      "CHEMBL2108290",
+      "CHEMBL2108593",
+      "CHEMBL2109092",
+      "CHEMBL2109093",
+      "CHEMBL3707314"
+    ]
+  }
+}

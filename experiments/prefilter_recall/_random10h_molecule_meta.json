@@ -1,0 +1,172 @@
+{
+  "CHEMBL413": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SIROLIMUS",
+    "canonical_smiles": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](O)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C"
+  },
+  "CHEMBL247951": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PEMAFIBRATE",
+    "canonical_smiles": "CC[C@@H](Oc1cccc(CN(CCCOc2ccc(OC)cc2)c2nc3ccccc3o2)c1)C(=O)O"
+  },
+  "CHEMBL1518": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PROPYLTHIOURACIL",
+    "canonical_smiles": "CCCc1cc(=O)[nH]c(=S)[nH]1"
+  },
+  "CHEMBL1200612": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIBUCAINE HYDROCHLORIDE",
+    "canonical_smiles": "CCCCOc1cc(C(=O)NCCN(CC)CC)c2ccccc2n1.Cl"
+  },
+  "CHEMBL1200686": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PIMECROLIMUS",
+    "canonical_smiles": "CC[C@@H]1/C=C(\\C)C[C@H](C)C[C@H](OC)[C@H]2O[C@@](O)(C(=O)C(=O)N3CCCC[C@H]3C(=O)O[C@H](/C(C)=C/[C@@H]3CC[C@H](Cl)[C@H](OC)C3)[C@H](C)[C@@H](O)CC1=O)[C@H](C)C[C@@H]2OC"
+  },
+  "CHEMBL1201182": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TEMSIROLIMUS",
+    "canonical_smiles": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](OC(=O)C(C)(CO)CO)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C"
+  },
+  "CHEMBL1201565": {
+    "molecule_type": "Protein",
+    "pref_name": "EPOETIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201566": {
+    "molecule_type": "Protein",
+    "pref_name": "DARBEPOETIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201745": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CHOLINE FENOFIBRATE",
+    "canonical_smiles": "CC(C)(Oc1ccc(C(=O)c2ccc(Cl)cc2)cc1)C(=O)[O-].C[N+](C)(C)CCO"
+  },
+  "CHEMBL1201775": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SAPROPTERIN DIHYDROCHLORIDE",
+    "canonical_smiles": "C[C@H](O)[C@H](O)[C@H]1CNc2[nH]c(N)nc(=O)c2N1.Cl.Cl"
+  },
+  "CHEMBL1743041": {
+    "molecule_type": "Antibody",
+    "pref_name": "MOGAMULIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL1908360": {
+    "molecule_type": "Small molecule",
+    "pref_name": "EVEROLIMUS",
+    "canonical_smiles": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](OCCO)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C"
+  },
+  "CHEMBL1963684": {
+    "molecule_type": "Protein",
+    "pref_name": "PEGINESATIDE ACETATE",
+    "canonical_smiles": null
+  },
+  "CHEMBL2107866": {
+    "molecule_type": "Protein",
+    "pref_name": "PEGINESATIDE",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108290": {
+    "molecule_type": "Protein",
+    "pref_name": "EPOETIN THETA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108593": {
+    "molecule_type": "Protein",
+    "pref_name": "EPOETIN ZETA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109092": {
+    "molecule_type": "Protein",
+    "pref_name": "EPOETIN BETA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109093": {
+    "molecule_type": "Protein",
+    "pref_name": "EPOETIN DELTA",
+    "canonical_smiles": null
+  },
+  "CHEMBL3301607": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FILGOTINIB",
+    "canonical_smiles": "O=C(Nc1nc2cccc(-c3ccc(CN4CCS(=O)(=O)CC4)cc3)n2n1)C1CC1"
+  },
+  "CHEMBL3707314": {
+    "molecule_type": "Protein",
+    "pref_name": "METHOXY POLYETHYLENE GLYCOL-EPOETIN BETA",
+    "canonical_smiles": null
+  },
+  "CHEMBL3707395": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ELAFIBRANOR",
+    "canonical_smiles": "CSc1ccc(C(=O)/C=C/c2cc(C)c(OC(C)(C)C(=O)O)c(C)c2)cc1"
+  },
+  "CHEMBL3989887": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TACROLIMUS",
+    "canonical_smiles": "C=CC[C@@H]1/C=C(\\C)C[C@H](C)C[C@H](OC)[C@H]2O[C@@](O)(C(=O)C(=O)N3CCCC[C@H]3C(=O)O[C@H](/C(C)=C/[C@@H]3CC[C@@H](O)[C@H](OC)C3)[C@H](C)[C@@H](O)CC1=O)[C@H](C)C[C@@H]2OC.O"
+  },
+  "CHEMBL4085457": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RITLECITINIB",
+    "canonical_smiles": "C=CC(=O)N1C[C@H](Nc2ncnc3[nH]ccc23)CC[C@@H]1C"
+  },
+  "CHEMBL4297794": {
+    "molecule_type": "Antibody",
+    "pref_name": "NEMOLIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL4297990": {
+    "molecule_type": "Protein",
+    "pref_name": "TEBENTAFUSP",
+    "canonical_smiles": null
+  },
+  "CHEMBL457": {
+    "molecule_type": "Small molecule",
+    "pref_name": "GEMFIBROZIL",
+    "canonical_smiles": "Cc1ccc(C)c(OCCCC(C)(C)C(=O)O)c1"
+  },
+  "CHEMBL565": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CLOFIBRATE",
+    "canonical_smiles": "CCOC(=O)C(C)(C)Oc1ccc(Cl)cc1"
+  },
+  "CHEMBL672": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FENOFIBRATE",
+    "canonical_smiles": "CC(C)OC(=O)C(C)(C)Oc1ccc(C(=O)c2ccc(Cl)cc2)cc1"
+  },
+  "CHEMBL981": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FENOFIBRIC ACID",
+    "canonical_smiles": "CC(C)(Oc1ccc(C(=O)c2ccc(Cl)cc2)cc1)C(=O)O"
+  },
+  "CHEMBL557555": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CIPROFIBRATE",
+    "canonical_smiles": "CC(C)(Oc1ccc(C2CC2(Cl)Cl)cc1)C(=O)O"
+  },
+  "CHEMBL4298167": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FILGOTINIB MALEATE",
+    "canonical_smiles": "O=C(Nc1nc2cccc(-c3ccc(CN4CCS(=O)(=O)CC4)cc3)n2n1)C1CC1.O=C(O)/C=C\\C(=O)O"
+  },
+  "CHEMBL4594382": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEURUXOLITINIB PHOSPHATE",
+    "canonical_smiles": "O=P(O)(O)O.[2H]C1([2H])C([C@@H](CC#N)n2cc(-c3ncnc4[nH]ccc34)cn2)C([2H])([2H])C([2H])([2H])C1([2H])[2H]"
+  },
+  "CHEMBL5314649": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RITLECITINIB TOSYLATE",
+    "canonical_smiles": "C=CC(=O)N1C[C@H](Nc2ncnc3[nH]ccc23)CC[C@@H]1C.Cc1ccc(S(=O)(=O)O)cc1"
+  },
+  "CHEMBL5315119": {
+    "molecule_type": "Small molecule",
+    "pref_name": "UPADACITINIB HEMIHYDRATE",
+    "canonical_smiles": "CC[C@@H]1CN(C(=O)NCC(F)(F)F)C[C@@H]1c1cnc2cnc3[nH]ccc3n12.CC[C@@H]1CN(C(=O)NCC(F)(F)F)C[C@@H]1c1cnc2cnc3[nH]ccc3n12.O"
+  }
+}

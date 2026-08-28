@@ -1,0 +1,74 @@
+{
+  "SCN10A": {
+    "target": "SCN10A",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1882.9224000000977,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DIBUCAINE HYDROCHLORIDE"
+    ]
+  },
+  "FKBP1A": {
+    "target": "FKBP1A",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1574.9267999999574,
+    "recall_hits": 3,
+    "recall_pct": 100.0,
+    "caught": [
+      "EVEROLIMUS",
+      "PIMECROLIMUS",
+      "TEMSIROLIMUS"
+    ],
+    "missed": []
+  },
+  "JAK3": {
+    "target": "JAK3",
+    "n_actives": 6,
+    "n_inserted": 7811,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1612.115800002357,
+    "recall_hits": 4,
+    "recall_pct": 66.66666666666666,
+    "caught": [
+      "DEURUXOLITINIB PHOSPHATE",
+      "RITLECITINIB",
+      "RITLECITINIB TOSYLATE",
+      "UPADACITINIB HEMIHYDRATE"
+    ],
+    "missed": [
+      "FILGOTINIB",
+      "FILGOTINIB MALEATE"
+    ]
+  },
+  "PPARA": {
+    "target": "PPARA",
+    "n_actives": 8,
+    "n_inserted": 7813,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2769.895199999155,
+    "recall_hits": 5,
+    "recall_pct": 62.5,
+    "caught": [
+      "CIPROFIBRATE",
+      "CLOFIBRATE",
+      "FENOFIBRIC ACID",
+      "GEMFIBROZIL",
+      "PEMAFIBRATE"
+    ],
+    "missed": [
+      "CHOLINE FENOFIBRATE",
+      "ELAFIBRANOR",
+      "FENOFIBRATE"
+    ]
+  }
+}

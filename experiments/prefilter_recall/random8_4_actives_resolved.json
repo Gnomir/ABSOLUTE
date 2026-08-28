@@ -1,0 +1,130 @@
+{
+  "SCN10A": {
+    "DIBUCAINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200612",
+      "smiles": "CCCCOc1cc(C(=O)NCCN(CC)CC)c2ccccc2n1.Cl",
+      "similarity_to_reference": 0.2436,
+      "leak_free": true
+    }
+  },
+  "FKBP1A": {
+    "PIMECROLIMUS": {
+      "chembl_molecule_id": "CHEMBL1200686",
+      "smiles": "CC[C@@H]1/C=C(\\C)C[C@H](C)C[C@H](OC)[C@H]2O[C@@](O)(C(=O)C(=O)N3CCCC[C@H]3C(=O)O[C@H](/C(C)=C/[C@@H]3CC[C@H](Cl)[C@H](OC)C3)[C@H](C)[C@@H](O)CC1=O)[C@H](C)C[C@@H]2OC",
+      "similarity_to_reference": 0.9,
+      "leak_free": true
+    },
+    "TEMSIROLIMUS": {
+      "chembl_molecule_id": "CHEMBL1201182",
+      "smiles": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](OC(=O)C(C)(CO)CO)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C",
+      "similarity_to_reference": 0.8421,
+      "leak_free": true
+    },
+    "EVEROLIMUS": {
+      "chembl_molecule_id": "CHEMBL1908360",
+      "smiles": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](OCCO)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C",
+      "similarity_to_reference": 0.8727,
+      "leak_free": true
+    },
+    "TACROLIMUS": {
+      "chembl_molecule_id": "CHEMBL3989887",
+      "smiles": "C=CC[C@@H]1/C=C(\\C)C[C@H](C)C[C@H](OC)[C@H]2O[C@@](O)(C(=O)C(=O)N3CCCC[C@H]3C(=O)O[C@H](/C(C)=C/[C@@H]3CC[C@@H](O)[C@H](OC)C3)[C@H](C)[C@@H](O)CC1=O)[C@H](C)C[C@@H]2OC.O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "SIROLIMUS": {
+      "chembl_molecule_id": "CHEMBL413",
+      "smiles": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](O)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "JAK3": {
+    "FILGOTINIB": {
+      "chembl_molecule_id": "CHEMBL3301607",
+      "smiles": "O=C(Nc1nc2cccc(-c3ccc(CN4CCS(=O)(=O)CC4)cc3)n2n1)C1CC1",
+      "similarity_to_reference": 0.1848,
+      "leak_free": true
+    },
+    "RITLECITINIB": {
+      "chembl_molecule_id": "CHEMBL4085457",
+      "smiles": "C=CC(=O)N1C[C@H](Nc2ncnc3[nH]ccc23)CC[C@@H]1C",
+      "similarity_to_reference": 0.3415,
+      "leak_free": true
+    },
+    "FILGOTINIB MALEATE": {
+      "chembl_molecule_id": "CHEMBL4298167",
+      "smiles": "O=C(Nc1nc2cccc(-c3ccc(CN4CCS(=O)(=O)CC4)cc3)n2n1)C1CC1.O=C(O)/C=C\\C(=O)O",
+      "similarity_to_reference": 0.1735,
+      "leak_free": true
+    },
+    "DEURUXOLITINIB PHOSPHATE": {
+      "chembl_molecule_id": "CHEMBL4594382",
+      "smiles": "O=P(O)(O)O.[2H]C1([2H])C([C@@H](CC#N)n2cc(-c3ncnc4[nH]ccc34)cn2)C([2H])([2H])C([2H])([2H])C1([2H])[2H]",
+      "similarity_to_reference": 0.2955,
+      "leak_free": true
+    },
+    "RITLECITINIB TOSYLATE": {
+      "chembl_molecule_id": "CHEMBL5314649",
+      "smiles": "C=CC(=O)N1C[C@H](Nc2ncnc3[nH]ccc23)CC[C@@H]1C.Cc1ccc(S(=O)(=O)O)cc1",
+      "similarity_to_reference": 0.3563,
+      "leak_free": true
+    },
+    "UPADACITINIB HEMIHYDRATE": {
+      "chembl_molecule_id": "CHEMBL5315119",
+      "smiles": "CC[C@@H]1CN(C(=O)NCC(F)(F)F)C[C@@H]1c1cnc2cnc3[nH]ccc3n12.CC[C@@H]1CN(C(=O)NCC(F)(F)F)C[C@@H]1c1cnc2cnc3[nH]ccc3n12.O",
+      "similarity_to_reference": 0.2841,
+      "leak_free": true
+    }
+  },
+  "PPARA": {
+    "CHOLINE FENOFIBRATE": {
+      "chembl_molecule_id": "CHEMBL1201745",
+      "smiles": "CC(C)(Oc1ccc(C(=O)c2ccc(Cl)cc2)cc1)C(=O)[O-].C[N+](C)(C)CCO",
+      "similarity_to_reference": 0.2794,
+      "leak_free": true
+    },
+    "PEMAFIBRATE": {
+      "chembl_molecule_id": "CHEMBL247951",
+      "smiles": "CC[C@@H](Oc1cccc(CN(CCCOc2ccc(OC)cc2)c2nc3ccccc3o2)c1)C(=O)O",
+      "similarity_to_reference": 0.3523,
+      "leak_free": true
+    },
+    "ELAFIBRANOR": {
+      "chembl_molecule_id": "CHEMBL3707395",
+      "smiles": "CSc1ccc(C(=O)/C=C/c2cc(C)c(OC(C)(C)C(=O)O)c(C)c2)cc1",
+      "similarity_to_reference": 0.2468,
+      "leak_free": true
+    },
+    "GEMFIBROZIL": {
+      "chembl_molecule_id": "CHEMBL457",
+      "smiles": "Cc1ccc(C)c(OCCCC(C)(C)C(=O)O)c1",
+      "similarity_to_reference": 0.3333,
+      "leak_free": true
+    },
+    "CIPROFIBRATE": {
+      "chembl_molecule_id": "CHEMBL557555",
+      "smiles": "CC(C)(Oc1ccc(C2CC2(Cl)Cl)cc1)C(=O)O",
+      "similarity_to_reference": 0.3621,
+      "leak_free": true
+    },
+    "CLOFIBRATE": {
+      "chembl_molecule_id": "CHEMBL565",
+      "smiles": "CCOC(=O)C(C)(C)Oc1ccc(Cl)cc1",
+      "similarity_to_reference": 0.3448,
+      "leak_free": true
+    },
+    "FENOFIBRATE": {
+      "chembl_molecule_id": "CHEMBL672",
+      "smiles": "CC(C)OC(=O)C(C)(C)Oc1ccc(C(=O)c2ccc(Cl)cc2)cc1",
+      "similarity_to_reference": 0.2857,
+      "leak_free": true
+    },
+    "FENOFIBRIC ACID": {
+      "chembl_molecule_id": "CHEMBL981",
+      "smiles": "CC(C)(Oc1ccc(C(=O)c2ccc(Cl)cc2)cc1)C(=O)O",
+      "similarity_to_reference": 0.4074,
+      "leak_free": true
+    }
+  }
+}
