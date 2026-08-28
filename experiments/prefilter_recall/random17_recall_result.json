@@ -1,0 +1,182 @@
+{
+  "PTGER2": {
+    "target": "PTGER2",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1944.4767999993928,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "ALPROSTADIL",
+      "OMIDENEPAG ISOPROPYL"
+    ],
+    "missed": []
+  },
+  "SCN4A": {
+    "target": "SCN4A",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1591.312200001994,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "BUPIVACAINE",
+      "BUPIVACAINE HYDROCHLORIDE",
+      "LEVOBUPIVACAINE HYDROCHLORIDE",
+      "RANOLAZINE"
+    ]
+  },
+  "PTAFR": {
+    "target": "PTAFR",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1683.1152999984624,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "RUPATADINE"
+    ]
+  },
+  "CHRM1": {
+    "target": "CHRM1",
+    "n_actives": 29,
+    "n_inserted": 7834,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1707.4133999994956,
+    "recall_hits": 10,
+    "recall_pct": 34.48275862068966,
+    "caught": [
+      "ATROPINE SULFATE",
+      "BENZTROPINE MESYLATE",
+      "CLIDINIUM BROMIDE",
+      "DICYCLOMINE HYDROCHLORIDE",
+      "MEPENZOLATE BROMIDE",
+      "OXYPHENCYCLIMINE HYDROCHLORIDE",
+      "OXYPHENONIUM BROMIDE",
+      "PIRENZEPINE",
+      "SCOPOLAMINE",
+      "XANOMELINE TARTRATE"
+    ],
+    "missed": [
+      "ANISOTROPINE METHYLBROMIDE",
+      "BIPERIDEN HYDROCHLORIDE",
+      "BIPERIDEN LACTATE",
+      "CEVIMELINE HYDROCHLORIDE",
+      "CYCRIMINE HYDROCHLORIDE",
+      "DIPHEMANIL METHYLSULFATE",
+      "DIPHENIDOL HYDROCHLORIDE",
+      "ETHOPROPAZINE HYDROCHLORIDE",
+      "HEXOCYCLIUM METHYLSULFATE",
+      "ISOPROPAMIDE IODIDE",
+      "METHIXENE HYDROCHLORIDE",
+      "MINAPRINE",
+      "MINAPRINE HYDROCHLORIDE",
+      "PILOCARPINE",
+      "PILOCARPINE HYDROCHLORIDE",
+      "PROCYCLIDINE HYDROCHLORIDE",
+      "PROPANTHELINE BROMIDE",
+      "TRIDIHEXETHYL CHLORIDE",
+      "TRIHEXYPHENIDYL HYDROCHLORIDE"
+    ]
+  },
+  "PKLR": {
+    "target": "PKLR",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1562.9203000025882,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "MITAPIVAT",
+      "MITAPIVAT SULFATE"
+    ]
+  },
+  "F2": {
+    "target": "F2",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1655.7557999985875,
+    "recall_hits": 2,
+    "recall_pct": 66.66666666666666,
+    "caught": [
+      "ARGATROBAN",
+      "XIMELAGATRAN"
+    ],
+    "missed": [
+      "DABIGATRAN ETEXILATE MESYLATE"
+    ]
+  },
+  "HTR1B": {
+    "target": "HTR1B",
+    "n_actives": 6,
+    "n_inserted": 7811,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1738.3904000016628,
+    "recall_hits": 5,
+    "recall_pct": 83.33333333333334,
+    "caught": [
+      "ALMOTRIPTAN MALATE",
+      "ELETRIPTAN HYDROBROMIDE",
+      "NARATRIPTAN HYDROCHLORIDE",
+      "RIZATRIPTAN BENZOATE",
+      "SUMATRIPTAN SUCCINATE"
+    ],
+    "missed": [
+      "FROVATRIPTAN SUCCINATE"
+    ]
+  },
+  "MAP2K2": {
+    "target": "MAP2K2",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1683.9708000006794,
+    "recall_hits": 4,
+    "recall_pct": 100.0,
+    "caught": [
+      "BINIMETINIB",
+      "COBIMETINIB FUMARATE",
+      "SELUMETINIB SULFATE",
+      "TRAMETINIB DIMETHYL SULFOXIDE"
+    ],
+    "missed": []
+  },
+  "HTR1A": {
+    "target": "HTR1A",
+    "n_actives": 8,
+    "n_inserted": 7813,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1688.3137000004353,
+    "recall_hits": 2,
+    "recall_pct": 25.0,
+    "caught": [
+      "ARIPIPRAZOLE",
+      "VILAZODONE HYDROCHLORIDE"
+    ],
+    "missed": [
+      "ARIPIPRAZOLE LAUROXIL",
+      "BUSPIRONE HYDROCHLORIDE",
+      "GEPIRONE",
+      "GEPIRONE HYDROCHLORIDE",
+      "METHYSERGIDE MALEATE",
+      "VORTIOXETINE HYDROBROMIDE"
+    ]
+  }
+}

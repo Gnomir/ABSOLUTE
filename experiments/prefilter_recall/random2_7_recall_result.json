@@ -1,0 +1,89 @@
+{
+  "SMO": {
+    "target": "SMO",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1925.353599999653,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "GLASDEGIB",
+      "GLASDEGIB MALEATE"
+    ]
+  },
+  "RARG": {
+    "target": "RARG",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2797.101299998758,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "PALOVAROTENE",
+      "TRIFAROTENE"
+    ],
+    "missed": []
+  },
+  "CPT1B": {
+    "target": "CPT1B",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2533.9609000002383,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "PERHEXILINE MALEATE"
+    ]
+  },
+  "PDE10A": {
+    "target": "PDE10A",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2173.6595000002126,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "IBUDILAST"
+    ]
+  },
+  "LCK": {
+    "target": "LCK",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2157.3035000001255,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "PAZOPANIB HYDROCHLORIDE"
+    ],
+    "missed": []
+  },
+  "AVPR2": {
+    "target": "AVPR2",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2345.9235000009357,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "CONIVAPTAN HYDROCHLORIDE",
+      "MOZAVAPTAN"
+    ],
+    "missed": []
+  }
+}

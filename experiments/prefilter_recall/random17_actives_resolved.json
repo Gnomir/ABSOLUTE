@@ -1,0 +1,476 @@
+{
+  "PTGER2": {
+    "OMIDENEPAG ISOPROPYL": {
+      "chembl_molecule_id": "CHEMBL4297666",
+      "smiles": "CC(C)OC(=O)CNc1cccc(CN(Cc2ccc(-n3cccn3)cc2)S(=O)(=O)c2cccnc2)n1",
+      "similarity_to_reference": 0.8,
+      "leak_free": true
+    },
+    "ALPROSTADIL": {
+      "chembl_molecule_id": "CHEMBL495",
+      "smiles": "CCCCC[C@H](O)/C=C/[C@H]1[C@H](O)CC(=O)[C@@H]1CCCCCCC(=O)O",
+      "similarity_to_reference": 0.7273,
+      "leak_free": true
+    }
+  },
+  "SCN4A": {
+    "BUPIVACAINE": {
+      "chembl_molecule_id": "CHEMBL1098",
+      "smiles": "CCCCN1CCCCC1C(=O)Nc1c(C)cccc1C",
+      "similarity_to_reference": 0.186,
+      "leak_free": true
+    },
+    "BUPIVACAINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200396",
+      "smiles": "CCCCN1CCCCC1C(=O)Nc1c(C)cccc1C.Cl",
+      "similarity_to_reference": 0.1839,
+      "leak_free": true
+    },
+    "LEVOBUPIVACAINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200749",
+      "smiles": "CCCCN1CCCC[C@H]1C(=O)Nc1c(C)cccc1C.Cl",
+      "similarity_to_reference": 0.1839,
+      "leak_free": true
+    },
+    "RANOLAZINE": {
+      "chembl_molecule_id": "CHEMBL1404",
+      "smiles": "COc1ccccc1OCC(O)CN1CCN(CC(=O)Nc2c(C)cccc2C)CC1",
+      "similarity_to_reference": 0.1579,
+      "leak_free": true
+    }
+  },
+  "PTGDR": {
+    "LAROPIPRANT": {
+      "chembl_molecule_id": "CHEMBL426559",
+      "smiles": "CS(=O)(=O)c1cc(F)cc2c3c(n(Cc4ccc(Cl)cc4)c12)[C@@H](CC(=O)O)CC3",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "PTAFR": {
+    "RUPATADINE": {
+      "chembl_molecule_id": "CHEMBL91397",
+      "smiles": "Cc1cncc(CN2CCC(=C3c4ccc(Cl)cc4CCc4cccnc43)CC2)c1",
+      "similarity_to_reference": 0.25,
+      "leak_free": true
+    }
+  },
+  "CHRM1": {
+    "TRIHEXYPHENIDYL HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1092",
+      "smiles": "Cl.OC(CCN1CCCCC1)(c1ccccc1)C1CCCCC1",
+      "similarity_to_reference": 0.3922,
+      "leak_free": true
+    },
+    "PILOCARPINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200330",
+      "smiles": "CC[C@@H]1C(=O)OC[C@@H]1Cc1cncn1C.Cl",
+      "similarity_to_reference": 0.15,
+      "leak_free": true
+    },
+    "ISOPROPAMIDE IODIDE": {
+      "chembl_molecule_id": "CHEMBL1200347",
+      "smiles": "CC(C)[N+](C)(CCC(C(N)=O)(c1ccccc1)c1ccccc1)C(C)C.[I-]",
+      "similarity_to_reference": 0.3667,
+      "leak_free": true
+    },
+    "BENZTROPINE MESYLATE": {
+      "chembl_molecule_id": "CHEMBL1200383",
+      "smiles": "CN1[C@@H]2CC[C@H]1C[C@@H](OC(c1ccccc1)c1ccccc1)C2.CS(=O)(=O)O",
+      "similarity_to_reference": 0.8056,
+      "leak_free": true
+    },
+    "METHIXENE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200426",
+      "smiles": "CN1CCCC(CC2c3ccccc3Sc3ccccc32)C1.Cl.O",
+      "similarity_to_reference": 0.2586,
+      "leak_free": true
+    },
+    "DICYCLOMINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200479",
+      "smiles": "CCN(CC)CCOC(=O)C1(C2CCCCC2)CCCCC1.Cl",
+      "similarity_to_reference": 0.9722,
+      "leak_free": true
+    },
+    "TRIDIHEXETHYL CHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200771",
+      "smiles": "CC[N+](CC)(CC)CCC(O)(c1ccccc1)C1CCCCC1.[Cl-]",
+      "similarity_to_reference": 0.3729,
+      "leak_free": true
+    },
+    "CYCRIMINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200828",
+      "smiles": "Cl.OC(CCN1CCCCC1)(c1ccccc1)C1CCCC1",
+      "similarity_to_reference": 0.3922,
+      "leak_free": true
+    },
+    "DIPHEMANIL METHYLSULFATE": {
+      "chembl_molecule_id": "CHEMBL1200880",
+      "smiles": "COS(=O)(=O)[O-].C[N+]1(C)CCC(=C(c2ccccc2)c2ccccc2)CC1",
+      "similarity_to_reference": 0.3333,
+      "leak_free": true
+    },
+    "OXYPHENCYCLIMINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200891",
+      "smiles": "CN1CCCN=C1COC(=O)C(O)(c1ccccc1)C1CCCCC1.Cl",
+      "similarity_to_reference": 0.5161,
+      "leak_free": true
+    },
+    "OXYPHENONIUM BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1200906",
+      "smiles": "CC[N+](C)(CC)CCOC(=O)C(O)(c1ccccc1)C1CCCCC1.[Br-]",
+      "similarity_to_reference": 0.5614,
+      "leak_free": true
+    },
+    "CLIDINIUM BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1200950",
+      "smiles": "C[N+]12CCC(CC1)C(OC(=O)C(O)(c1ccccc1)c1ccccc1)C2.[Br-]",
+      "similarity_to_reference": 0.6735,
+      "leak_free": true
+    },
+    "ETHOPROPAZINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200970",
+      "smiles": "CCN(CC)C(C)CN1c2ccccc2Sc2ccccc21.Cl",
+      "similarity_to_reference": 0.1852,
+      "leak_free": true
+    },
+    "GLYCOPYRRONIUM BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1201027",
+      "smiles": "C[N+]1(C)CCC(OC(=O)C(O)(c2ccccc2)C2CCCC2)C1.[Br-]",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "BIPERIDEN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1201035",
+      "smiles": "Cl.OC(CCN1CCCCC1)(c1ccccc1)C1CC2C=CC1C2",
+      "similarity_to_reference": 0.3036,
+      "leak_free": true
+    },
+    "BIPERIDEN LACTATE": {
+      "chembl_molecule_id": "CHEMBL1201067",
+      "smiles": "CC(O)C(=O)O.OC(CCN1CCCCC1)(c1ccccc1)C1CC2C=CC1C2",
+      "similarity_to_reference": 0.3065,
+      "leak_free": true
+    },
+    "PROPANTHELINE BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1240",
+      "smiles": "CC(C)[N+](C)(CCOC(=O)C1c2ccccc2Oc2ccccc21)C(C)C.[Br-]",
+      "similarity_to_reference": 0.386,
+      "leak_free": true
+    },
+    "METHSCOPOLAMINE BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1354199",
+      "smiles": "C[N+]1(C)[C@@H]2C[C@@H](OC(=O)[C@H](CO)c3ccccc3)C[C@H]1[C@@H]1O[C@@H]12.[Br-]",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "MINAPRINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1364551",
+      "smiles": "Cc1cc(-c2ccccc2)nnc1NCCN1CCOCC1.Cl.Cl",
+      "similarity_to_reference": 0.1846,
+      "leak_free": true
+    },
+    "DIPHENIDOL HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1529",
+      "smiles": "Cl.OC(CCCN1CCCCC1)(c1ccccc1)c1ccccc1",
+      "similarity_to_reference": 0.3696,
+      "leak_free": true
+    },
+    "ANISOTROPINE METHYLBROMIDE": {
+      "chembl_molecule_id": "CHEMBL1578",
+      "smiles": "CCCC(CCC)C(=O)O[C@H]1C[C@H]2CC[C@@H](C1)[N+]2(C)C.[Br-]",
+      "similarity_to_reference": 0.4,
+      "leak_free": true
+    },
+    "HEXOCYCLIUM METHYLSULFATE": {
+      "chembl_molecule_id": "CHEMBL1626570",
+      "smiles": "COS(=O)(=O)[O-].C[N+]1(C)CCN(CC(O)(c2ccccc2)C2CCCCC2)CC1",
+      "similarity_to_reference": 0.3968,
+      "leak_free": true
+    },
+    "MEPENZOLATE BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1724",
+      "smiles": "C[N+]1(C)CCCC(OC(=O)C(O)(c2ccccc2)c2ccccc2)C1.[Br-]",
+      "similarity_to_reference": 0.6458,
+      "leak_free": true
+    },
+    "PROCYCLIDINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1761",
+      "smiles": "Cl.OC(CCN1CCCC1)(c1ccccc1)C1CCCCC1",
+      "similarity_to_reference": 0.3922,
+      "leak_free": true
+    },
+    "ATROPINE SULFATE": {
+      "chembl_molecule_id": "CHEMBL2146146",
+      "smiles": "CN1[C@@H]2CC[C@H]1C[C@@H](OC(=O)C(CO)c1ccccc1)C2.O=S(=O)(O)O",
+      "similarity_to_reference": 0.9048,
+      "leak_free": true
+    },
+    "XANOMELINE": {
+      "chembl_molecule_id": "CHEMBL21536",
+      "smiles": "CCCCCCOc1nsnc1C1=CCCN(C)C1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "CEVIMELINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL2218917",
+      "smiles": "CC1OC2(CS1)CN1CCC2CC1.Cl.O",
+      "similarity_to_reference": 0.1864,
+      "leak_free": true
+    },
+    "XANOMELINE TARTRATE": {
+      "chembl_molecule_id": "CHEMBL2336050",
+      "smiles": "CCCCCCOc1nsnc1C1=CCCN(C)C1.O=C(O)C(O)C(O)C(=O)O",
+      "similarity_to_reference": 0.8039,
+      "leak_free": true
+    },
+    "MINAPRINE": {
+      "chembl_molecule_id": "CHEMBL278819",
+      "smiles": "Cc1cc(-c2ccccc2)nnc1NCCN1CCOCC1",
+      "similarity_to_reference": 0.1875,
+      "leak_free": true
+    },
+    "ATROPINE": {
+      "chembl_molecule_id": "CHEMBL517712",
+      "smiles": "CN1[C@@H]2CC[C@H]1C[C@@H](OC(=O)C(CO)c1ccccc1)C2",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "PILOCARPINE": {
+      "chembl_molecule_id": "CHEMBL550",
+      "smiles": "CC[C@@H]1C(=O)OC[C@@H]1Cc1cncn1C",
+      "similarity_to_reference": 0.1525,
+      "leak_free": true
+    },
+    "SCOPOLAMINE": {
+      "chembl_molecule_id": "CHEMBL569713",
+      "smiles": "CN1[C@@H]2C[C@@H](OC(=O)[C@H](CO)c3ccccc3)C[C@H]1[C@@H]1O[C@@H]12",
+      "similarity_to_reference": 0.6939,
+      "leak_free": true
+    },
+    "PIRENZEPINE": {
+      "chembl_molecule_id": "CHEMBL9967",
+      "smiles": "CN1CCN(CC(=O)N2c3ccccc3C(=O)Nc3cccnc32)CC1",
+      "similarity_to_reference": 0.4789,
+      "leak_free": true
+    }
+  },
+  "AKR1B1": {
+    "TOLRESTAT": {
+      "chembl_molecule_id": "CHEMBL436",
+      "smiles": "COc1ccc2c(C(=S)N(C)CC(=O)O)cccc2c1C(F)(F)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "EPALRESTAT": {
+      "chembl_molecule_id": "CHEMBL56337",
+      "smiles": "CC(/C=C1\\SC(=S)N(CC(=O)O)C1=O)=C\\c1ccccc1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "SLC9A3": {
+    "TENAPANOR HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL3301627",
+      "smiles": "CN1Cc2c(Cl)cc(Cl)cc2[C@H](c2cccc(S(=O)(=O)NCCOCCOCCNC(=O)NCCCCNC(=O)NCCOCCOCCNS(=O)(=O)c3cccc([C@@H]4CN(C)Cc5c(Cl)cc(Cl)cc54)c3)c2)C1.Cl.Cl",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "PKLR": {
+    "MITAPIVAT SULFATE": {
+      "chembl_molecule_id": "CHEMBL4297223",
+      "smiles": "O.O.O.O=C(c1ccc(NS(=O)(=O)c2cccc3cccnc23)cc1)N1CCN(CC2CC2)CC1.O=C(c1ccc(NS(=O)(=O)c2cccc3cccnc23)cc1)N1CCN(CC2CC2)CC1.O=S(=O)(O)O",
+      "similarity_to_reference": 0.0769,
+      "leak_free": true
+    },
+    "MITAPIVAT": {
+      "chembl_molecule_id": "CHEMBL4299940",
+      "smiles": "O=C(c1ccc(NS(=O)(=O)c2cccc3cccnc23)cc1)N1CCN(CC2CC2)CC1",
+      "similarity_to_reference": 0.08,
+      "leak_free": true
+    }
+  },
+  "XPO1": {
+    "SELINEXOR": {
+      "chembl_molecule_id": "CHEMBL3545185",
+      "smiles": "O=C(/C=C\\n1cnc(-c2cc(C(F)(F)F)cc(C(F)(F)F)c2)n1)NNc1cnccn1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "NTRK3": {
+    "REPOTRECTINIB": {
+      "chembl_molecule_id": "CHEMBL4298138",
+      "smiles": "C[C@H]1CNC(=O)c2cnn3ccc(nc23)N[C@H](C)c2cc(F)ccc2O1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "NTRK2": {
+    "REPOTRECTINIB": {
+      "chembl_molecule_id": "CHEMBL4298138",
+      "smiles": "C[C@H]1CNC(=O)c2cnn3ccc(nc23)N[C@H](C)c2cc(F)ccc2O1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "F2": {
+    "ARGATROBAN": {
+      "chembl_molecule_id": "CHEMBL1166",
+      "smiles": "CC1CNc2c(cccc2S(=O)(=O)N[C@@H](CCCNC(=N)N)C(=O)N2CC[C@@H](C)C[C@@H]2C(=O)O)C1",
+      "similarity_to_reference": 0.375,
+      "leak_free": true
+    },
+    "DABIGATRAN ETEXILATE MESYLATE": {
+      "chembl_molecule_id": "CHEMBL1615369",
+      "smiles": "CCCCCCOC(=O)NC(=N)c1ccc(NCc2nc3cc(C(=O)N(CCC(=O)OCC)c4ccccn4)ccc3n2C)cc1.CS(=O)(=O)O",
+      "similarity_to_reference": 0.1951,
+      "leak_free": true
+    },
+    "XIMELAGATRAN": {
+      "chembl_molecule_id": "CHEMBL522038",
+      "smiles": "CCOC(=O)CN[C@@H](C(=O)N1CC[C@H]1C(=O)NCc1ccc(/C(N)=N\\O)cc1)C1CCCCC1",
+      "similarity_to_reference": 0.4186,
+      "leak_free": true
+    }
+  },
+  "HTR1B": {
+    "ZOLMITRIPTAN": {
+      "chembl_molecule_id": "CHEMBL1185",
+      "smiles": "CN(C)CCc1c[nH]c2ccc(C[C@H]3COC(=O)N3)cc12",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "ALMOTRIPTAN MALATE": {
+      "chembl_molecule_id": "CHEMBL1200521",
+      "smiles": "CN(C)CCc1c[nH]c2ccc(CS(=O)(=O)N3CCCC3)cc12.O=C(O)CC(O)C(=O)O",
+      "similarity_to_reference": 0.5231,
+      "leak_free": true
+    },
+    "NARATRIPTAN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200601",
+      "smiles": "CNS(=O)(=O)CCc1ccc2[nH]cc(C3CCN(C)CC3)c2c1.Cl",
+      "similarity_to_reference": 0.9792,
+      "leak_free": true
+    },
+    "ELETRIPTAN HYDROBROMIDE": {
+      "chembl_molecule_id": "CHEMBL1201003",
+      "smiles": "Br.CN1CCC[C@@H]1Cc1c[nH]c2ccc(CCS(=O)(=O)c3ccccc3)cc12",
+      "similarity_to_reference": 0.4321,
+      "leak_free": true
+    },
+    "RIZATRIPTAN BENZOATE": {
+      "chembl_molecule_id": "CHEMBL1201032",
+      "smiles": "CN(C)CCc1c[nH]c2ccc(Cn3cncn3)cc12.O=C(O)c1ccccc1",
+      "similarity_to_reference": 0.4545,
+      "leak_free": true
+    },
+    "SUMATRIPTAN SUCCINATE": {
+      "chembl_molecule_id": "CHEMBL1201150",
+      "smiles": "CNS(=O)(=O)Cc1ccc2[nH]cc(CCN(C)C)c2c1.O=C(O)CCC(=O)O",
+      "similarity_to_reference": 0.8542,
+      "leak_free": true
+    },
+    "SUMATRIPTAN": {
+      "chembl_molecule_id": "CHEMBL128",
+      "smiles": "CNS(=O)(=O)Cc1ccc2[nH]cc(CCN(C)C)c2c1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "FROVATRIPTAN SUCCINATE": {
+      "chembl_molecule_id": "CHEMBL2138684",
+      "smiles": "CN[C@@H]1CCc2[nH]c3ccc(C(N)=O)cc3c2C1.O.O=C(O)CCC(=O)O",
+      "similarity_to_reference": 0.3226,
+      "leak_free": true
+    }
+  },
+  "MAP2K2": {
+    "SELUMETINIB SULFATE": {
+      "chembl_molecule_id": "CHEMBL2105684",
+      "smiles": "Cn1cnc2c(F)c(Nc3ccc(Br)cc3Cl)c(C(=O)NOCCO)cc21.O=S(=O)(O)O",
+      "similarity_to_reference": 0.9365,
+      "leak_free": true
+    },
+    "TRAMETINIB DIMETHYL SULFOXIDE": {
+      "chembl_molecule_id": "CHEMBL2105741",
+      "smiles": "CC(=O)Nc1cccc(-n2c(=O)n(C3CC3)c(=O)c3c(Nc4ccc(I)cc4F)n(C)c(=O)c(C)c32)c1.C[S+](C)[O-]",
+      "similarity_to_reference": 0.9296,
+      "leak_free": true
+    },
+    "COBIMETINIB": {
+      "chembl_molecule_id": "CHEMBL2146883",
+      "smiles": "O=C(c1ccc(F)c(F)c1Nc1ccc(I)cc1F)N1CC(O)([C@@H]2CCCCN2)C1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "COBIMETINIB FUMARATE": {
+      "chembl_molecule_id": "CHEMBL2364607",
+      "smiles": "O=C(O)/C=C/C(=O)O.O=C(c1ccc(F)c(F)c1Nc1ccc(I)cc1F)N1CC(O)([C@@H]2CCCCN2)C1.O=C(c1ccc(F)c(F)c1Nc1ccc(I)cc1F)N1CC(O)([C@@H]2CCCCN2)C1",
+      "similarity_to_reference": 0.9048,
+      "leak_free": true
+    },
+    "BINIMETINIB": {
+      "chembl_molecule_id": "CHEMBL3187723",
+      "smiles": "Cn1cnc2c(F)c(Nc3ccc(Br)cc3F)c(C(=O)NOCCO)cc21",
+      "similarity_to_reference": 0.8413,
+      "leak_free": true
+    }
+  },
+  "HTR1A": {
+    "ARIPIPRAZOLE": {
+      "chembl_molecule_id": "CHEMBL1112",
+      "smiles": "O=C1CCc2ccc(OCCCCN3CCN(c4cccc(Cl)c4Cl)CC3)cc2N1",
+      "similarity_to_reference": 0.4861,
+      "leak_free": true
+    },
+    "BUSPIRONE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200399",
+      "smiles": "Cl.O=C1CC2(CCCC2)CC(=O)N1CCCCN1CCN(c2ncccn2)CC1",
+      "similarity_to_reference": 0.3378,
+      "leak_free": true
+    },
+    "METHYSERGIDE MALEATE": {
+      "chembl_molecule_id": "CHEMBL1200938",
+      "smiles": "CC[C@@H](CO)NC(=O)[C@@H]1C=C2c3cccc4c3c(cn4C)C[C@H]2N(C)C1.O=C(O)/C=C\\C(=O)O",
+      "similarity_to_reference": 0.3426,
+      "leak_free": true
+    },
+    "GEPIRONE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1204187",
+      "smiles": "CC1(C)CC(=O)N(CCCCN2CCN(c3ncccn3)CC2)C(=O)C1.Cl",
+      "similarity_to_reference": 0.339,
+      "leak_free": true
+    },
+    "VILAZODONE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1615374",
+      "smiles": "Cl.N#Cc1ccc2[nH]cc(CCCCN3CCN(c4ccc5oc(C(N)=O)cc5c4)CC3)c2c1",
+      "similarity_to_reference": 0.9844,
+      "leak_free": true
+    },
+    "BREXPIPRAZOLE": {
+      "chembl_molecule_id": "CHEMBL2105760",
+      "smiles": "O=c1ccc2ccc(OCCCCN3CCN(c4cccc5sccc45)CC3)cc2[nH]1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "VORTIOXETINE HYDROBROMIDE": {
+      "chembl_molecule_id": "CHEMBL2107387",
+      "smiles": "Br.Cc1ccc(Sc2ccccc2N2CCNCC2)c(C)c1",
+      "similarity_to_reference": 0.2208,
+      "leak_free": true
+    },
+    "ARIPIPRAZOLE LAUROXIL": {
+      "chembl_molecule_id": "CHEMBL2219425",
+      "smiles": "CCCCCCCCCCCC(=O)OCN1C(=O)CCc2ccc(OCCCCN3CCN(c4cccc(Cl)c4Cl)CC3)cc21",
+      "similarity_to_reference": 0.3889,
+      "leak_free": true
+    },
+    "GEPIRONE": {
+      "chembl_molecule_id": "CHEMBL284092",
+      "smiles": "CC1(C)CC(=O)N(CCCCN2CCN(c3ncccn3)CC2)C(=O)C1",
+      "similarity_to_reference": 0.3448,
+      "leak_free": true
+    }
+  }
+}

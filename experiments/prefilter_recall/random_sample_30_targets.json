@@ -1,0 +1,275 @@
+{
+  "CHEMBL1881": {
+    "pref_name": "Prostaglandin E2 receptor EP2 subtype",
+    "approved_molecule_ids": [
+      "CHEMBL4297666",
+      "CHEMBL495"
+    ]
+  },
+  "CHEMBL2072": {
+    "pref_name": "Sodium channel protein type 4 subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL1098",
+      "CHEMBL1200396",
+      "CHEMBL1200749",
+      "CHEMBL1404"
+    ]
+  },
+  "CHEMBL3218": {
+    "pref_name": "B-cell receptor CD22",
+    "approved_molecule_ids": [
+      "CHEMBL1743043",
+      "CHEMBL2108611"
+    ]
+  },
+  "CHEMBL4427": {
+    "pref_name": "Prostaglandin D2 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL426559"
+    ]
+  },
+  "CHEMBL250": {
+    "pref_name": "Platelet-activating factor receptor",
+    "approved_molecule_ids": [
+      "CHEMBL91397"
+    ]
+  },
+  "CHEMBL216": {
+    "pref_name": "Muscarinic acetylcholine receptor M1",
+    "approved_molecule_ids": [
+      "CHEMBL1092",
+      "CHEMBL1200330",
+      "CHEMBL1200347",
+      "CHEMBL1200383",
+      "CHEMBL1200426",
+      "CHEMBL1200479",
+      "CHEMBL1200771",
+      "CHEMBL1200828",
+      "CHEMBL1200880",
+      "CHEMBL1200891",
+      "CHEMBL1200906",
+      "CHEMBL1200950",
+      "CHEMBL1200970",
+      "CHEMBL1201027",
+      "CHEMBL1201035",
+      "CHEMBL1201067",
+      "CHEMBL1240",
+      "CHEMBL1354199",
+      "CHEMBL1364551",
+      "CHEMBL1529",
+      "CHEMBL1578",
+      "CHEMBL1626570",
+      "CHEMBL1724",
+      "CHEMBL1761",
+      "CHEMBL2146146",
+      "CHEMBL21536",
+      "CHEMBL2218917",
+      "CHEMBL2336050",
+      "CHEMBL278819",
+      "CHEMBL517712",
+      "CHEMBL550",
+      "CHEMBL569713",
+      "CHEMBL9967"
+    ]
+  },
+  "CHEMBL1996": {
+    "pref_name": "Granulocyte colony-stimulating factor receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201567",
+      "CHEMBL1201568",
+      "CHEMBL2109128",
+      "CHEMBL3833384",
+      "CHEMBL4297950",
+      "CHEMBL4594230"
+    ]
+  },
+  "CHEMBL1900": {
+    "pref_name": "Aldo-keto reductase family 1 member B1",
+    "approved_molecule_ids": [
+      "CHEMBL436",
+      "CHEMBL56337"
+    ]
+  },
+  "CHEMBL3580482": {
+    "pref_name": "Mucin-16",
+    "approved_molecule_ids": [
+      "CHEMBL2109036"
+    ]
+  },
+  "CHEMBL3273": {
+    "pref_name": "Sodium/hydrogen exchanger 3",
+    "approved_molecule_ids": [
+      "CHEMBL3301627"
+    ]
+  },
+  "CHEMBL2364156": {
+    "pref_name": "T-lymphocyte activation antigen CD86",
+    "approved_molecule_ids": [
+      "CHEMBL1201823",
+      "CHEMBL1742990"
+    ]
+  },
+  "CHEMBL1075126": {
+    "pref_name": "Pyruvate kinase PKLR",
+    "approved_molecule_ids": [
+      "CHEMBL4297223",
+      "CHEMBL4299940"
+    ]
+  },
+  "CHEMBL5661": {
+    "pref_name": "Exportin-1",
+    "approved_molecule_ids": [
+      "CHEMBL3545185"
+    ]
+  },
+  "CHEMBL2487": {
+    "pref_name": "Amyloid-beta precursor protein",
+    "approved_molecule_ids": [
+      "CHEMBL3039540",
+      "CHEMBL3833321",
+      "CHEMBL4297245"
+    ]
+  },
+  "CHEMBL1795122": {
+    "pref_name": "Elongation factor 1-alpha 2",
+    "approved_molecule_ids": [
+      "CHEMBL451930"
+    ]
+  },
+  "CHEMBL5608": {
+    "pref_name": "NT-3 growth factor receptor",
+    "approved_molecule_ids": [
+      "CHEMBL4298138"
+    ]
+  },
+  "CHEMBL4898": {
+    "pref_name": "BDNF/NT-3 growth factors receptor",
+    "approved_molecule_ids": [
+      "CHEMBL4298138"
+    ]
+  },
+  "CHEMBL259": {
+    "pref_name": "Melanocortin receptor 4",
+    "approved_molecule_ids": [
+      "CHEMBL2070241",
+      "CHEMBL3301624",
+      "CHEMBL4297533",
+      "CHEMBL4650273"
+    ]
+  },
+  "CHEMBL2016": {
+    "pref_name": "Coagulation factor IX",
+    "approved_molecule_ids": [
+      "CHEMBL2108348",
+      "CHEMBL2109205",
+      "CHEMBL3990034",
+      "CHEMBL4297579",
+      "CHEMBL4297986",
+      "CHEMBL4594598",
+      "CHEMBL5095451",
+      "CHEMBL5315076"
+    ]
+  },
+  "CHEMBL5466": {
+    "pref_name": "Activin receptor type-2B",
+    "approved_molecule_ids": [
+      "CHEMBL2109171"
+    ]
+  },
+  "CHEMBL3580490": {
+    "pref_name": "Interleukin-4 receptor subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL2108675"
+    ]
+  },
+  "CHEMBL2362986": {
+    "pref_name": "Phospholipid-transporting ATPase ABCA1",
+    "approved_molecule_ids": [
+      "CHEMBL608"
+    ]
+  },
+  "CHEMBL2045": {
+    "pref_name": "Pancreatic alpha-amylase",
+    "approved_molecule_ids": [
+      "CHEMBL404271"
+    ]
+  },
+  "CHEMBL204": {
+    "pref_name": "Prothrombin",
+    "approved_molecule_ids": [
+      "CHEMBL1166",
+      "CHEMBL1201554",
+      "CHEMBL1201662",
+      "CHEMBL1201666",
+      "CHEMBL1615369",
+      "CHEMBL522038",
+      "CHEMBL5314348",
+      "CHEMBL6068492"
+    ]
+  },
+  "CHEMBL2821": {
+    "pref_name": "Coagulation factor XII",
+    "approved_molecule_ids": [
+      "CHEMBL1592101",
+      "CHEMBL4297549"
+    ]
+  },
+  "CHEMBL1784": {
+    "pref_name": "Glucagon-like peptide 1 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL2107841",
+      "CHEMBL2108027",
+      "CHEMBL2108336",
+      "CHEMBL2108724",
+      "CHEMBL4084119",
+      "CHEMBL414357",
+      "CHEMBL4297839"
+    ]
+  },
+  "CHEMBL1898": {
+    "pref_name": "5-hydroxytryptamine receptor 1B",
+    "approved_molecule_ids": [
+      "CHEMBL1185",
+      "CHEMBL1200521",
+      "CHEMBL1200601",
+      "CHEMBL1201003",
+      "CHEMBL1201032",
+      "CHEMBL1201150",
+      "CHEMBL128",
+      "CHEMBL2138684",
+      "CHEMBL2311030"
+    ]
+  },
+  "CHEMBL2964": {
+    "pref_name": "Dual specificity mitogen-activated protein kinase kinase 2",
+    "approved_molecule_ids": [
+      "CHEMBL2105684",
+      "CHEMBL2105741",
+      "CHEMBL2146883",
+      "CHEMBL2364607",
+      "CHEMBL3187723"
+    ]
+  },
+  "CHEMBL214": {
+    "pref_name": "5-hydroxytryptamine receptor 1A",
+    "approved_molecule_ids": [
+      "CHEMBL1112",
+      "CHEMBL1200399",
+      "CHEMBL1200938",
+      "CHEMBL1204187",
+      "CHEMBL1615374",
+      "CHEMBL2105760",
+      "CHEMBL2107387",
+      "CHEMBL2219425",
+      "CHEMBL2311030",
+      "CHEMBL284092"
+    ]
+  },
+  "CHEMBL2364155": {
+    "pref_name": "Interleukin-6 receptor subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL1237022",
+      "CHEMBL2108730"
+    ]
+  }
+}

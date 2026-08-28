@@ -1,0 +1,70 @@
+{
+  "CHEMBL1912": {
+    "pref_name": "CAMPATH-1 antigen",
+    "approved_molecule_ids": [
+      "CHEMBL1201587"
+    ]
+  },
+  "CHEMBL5971": {
+    "pref_name": "Protein smoothened",
+    "approved_molecule_ids": [
+      "CHEMBL2043437",
+      "CHEMBL3137317",
+      "CHEMBL4297534",
+      "CHEMBL473417"
+    ]
+  },
+  "CHEMBL1997": {
+    "pref_name": "Equilibrative nucleoside transporter 1",
+    "approved_molecule_ids": [
+      "CHEMBL932"
+    ]
+  },
+  "CHEMBL3618": {
+    "pref_name": "Coagulation factor V",
+    "approved_molecule_ids": [
+      "CHEMBL2109065"
+    ]
+  },
+  "CHEMBL2003": {
+    "pref_name": "Retinoic acid receptor gamma",
+    "approved_molecule_ids": [
+      "CHEMBL2105648",
+      "CHEMBL3707313"
+    ]
+  },
+  "CHEMBL4445": {
+    "pref_name": "Protein phosphatase 3 catalytic subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL5314379"
+    ]
+  },
+  "CHEMBL2216739": {
+    "pref_name": "Carnitine O-palmitoyltransferase 1, muscle isoform",
+    "approved_molecule_ids": [
+      "CHEMBL1334033"
+    ]
+  },
+  "CHEMBL4409": {
+    "pref_name": "cAMP and cAMP-inhibited cGMP 3',5'-cyclic phosphodiesterase 10A",
+    "approved_molecule_ids": [
+      "CHEMBL19449"
+    ]
+  },
+  "CHEMBL258": {
+    "pref_name": "Tyrosine-protein kinase Lck",
+    "approved_molecule_ids": [
+      "CHEMBL1201733"
+    ]
+  },
+  "CHEMBL1790": {
+    "pref_name": "Vasopressin V2 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201108",
+      "CHEMBL1201528",
+      "CHEMBL2135460",
+      "CHEMBL344159",
+      "CHEMBL420762"
+    ]
+  }
+}

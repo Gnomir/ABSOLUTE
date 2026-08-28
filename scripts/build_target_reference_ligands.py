@@ -114,6 +114,48 @@ TARGETS = {
     "hdac1":  {"chembl_id": "CHEMBL325", "pref_name": "Histone deacetylase 1", "aliases": ["hdac1"]},
     "dpp4":   {"chembl_id": "CHEMBL284", "pref_name": "Dipeptidyl peptidase 4", "aliases": ["dpp4", "dpp-4", "cd26"]},
     "ptgs2":  {"chembl_id": "CHEMBL230", "pref_name": "Prostaglandin G/H synthase 2", "aliases": ["ptgs2", "cox2", "cox-2"]},
+    # Added 28.08.2026 (partner pushback on curation bias: "цільова
+    # вибірка з пам'яті це не статистика" -- correct). Sourced
+    # SYSTEMATICALLY, not from memory: full ChEMBL /mechanism census of
+    # max_phase=4 (approved) molecular mechanisms -> 850 unique target
+    # ids -> 448 filtered to Homo sapiens + SINGLE PROTEIN -> 418 not
+    # already curated -> random.seed(2026) sample of 30 -> 17 of those
+    # had >=1 approved SMALL MOLECULE drug (13 were biologic-only
+    # targets -- antibodies/peptides, outside this method's domain,
+    # itself a documented finding, K-151). Candidate SMILES fetched
+    # directly from ChEMBL /molecule (canonical_smiles), NOT from
+    # memory or PubChem name lookup -- removes the human-recall
+    # bottleneck/bias entirely. Keys are standard HGNC-style gene
+    # symbols, not drug-class names.
+    "ptger2": {"chembl_id": "CHEMBL1881", "pref_name": "Prostaglandin E2 receptor EP2 subtype", "aliases": ["ptger2", "ep2"]},
+    "scn4a":  {"chembl_id": "CHEMBL2072", "pref_name": "Sodium channel protein type 4 subunit alpha", "aliases": ["scn4a", "nav1.4"]},
+    "ptgdr":  {"chembl_id": "CHEMBL4427", "pref_name": "Prostaglandin D2 receptor", "aliases": ["ptgdr", "dp1"]},
+    "ptafr":  {"chembl_id": "CHEMBL250", "pref_name": "Platelet-activating factor receptor", "aliases": ["ptafr", "pafr"]},
+    "chrm1":  {"chembl_id": "CHEMBL216", "pref_name": "Muscarinic acetylcholine receptor M1", "aliases": ["chrm1", "m1 receptor"]},
+    "akr1b1": {"chembl_id": "CHEMBL1900", "pref_name": "Aldo-keto reductase family 1 member B1", "aliases": ["akr1b1", "aldose reductase"]},
+    "slc9a3": {"chembl_id": "CHEMBL3273", "pref_name": "Sodium/hydrogen exchanger 3", "aliases": ["slc9a3", "nhe3"]},
+    "pklr":   {"chembl_id": "CHEMBL1075126", "pref_name": "Pyruvate kinase PKLR", "aliases": ["pklr"]},
+    "xpo1":   {"chembl_id": "CHEMBL5661", "pref_name": "Exportin-1", "aliases": ["xpo1", "crm1"]},
+    "eef1a2": {"chembl_id": "CHEMBL1795122", "pref_name": "Elongation factor 1-alpha 2", "aliases": ["eef1a2"]},
+    "ntrk3":  {"chembl_id": "CHEMBL5608", "pref_name": "NT-3 growth factor receptor", "aliases": ["ntrk3", "trkc"]},
+    "ntrk2":  {"chembl_id": "CHEMBL4898", "pref_name": "BDNF/NT-3 growth factors receptor", "aliases": ["ntrk2", "trkb"]},
+    "abca1":  {"chembl_id": "CHEMBL2362986", "pref_name": "Phospholipid-transporting ATPase ABCA1", "aliases": ["abca1"]},
+    "f2":     {"chembl_id": "CHEMBL204", "pref_name": "Prothrombin", "aliases": ["f2", "prothrombin", "thrombin"]},
+    "htr1b":  {"chembl_id": "CHEMBL1898", "pref_name": "5-hydroxytryptamine receptor 1B", "aliases": ["htr1b", "5-ht1b"]},
+    "map2k2": {"chembl_id": "CHEMBL2964", "pref_name": "Dual specificity mitogen-activated protein kinase kinase 2", "aliases": ["map2k2", "mek2"]},
+    "htr1a":  {"chembl_id": "CHEMBL214", "pref_name": "5-hydroxytryptamine receptor 1A", "aliases": ["htr1a", "5-ht1a"]},
+    # Added 28.08.2026 (K-151 continuation, partner: "це лише початок... +10").
+    # Second wave of the same systematic census sample (seed=20260828,
+    # continuing from the pool already excluding the first 30-target
+    # random draw + the 30 pre-existing curated targets -- 388 remaining).
+    # 7 of the 10 draws had >=1 approved SMALL MOLECULE drug.
+    "smo":     {"chembl_id": "CHEMBL5971", "pref_name": "Protein smoothened", "aliases": ["smo", "smoothened"]},
+    "slc29a1": {"chembl_id": "CHEMBL1997", "pref_name": "Equilibrative nucleoside transporter 1", "aliases": ["slc29a1", "ent1"]},
+    "rarg":    {"chembl_id": "CHEMBL2003", "pref_name": "Retinoic acid receptor gamma", "aliases": ["rarg", "rar-gamma"]},
+    "cpt1b":   {"chembl_id": "CHEMBL2216739", "pref_name": "Carnitine O-palmitoyltransferase 1, muscle isoform", "aliases": ["cpt1b"]},
+    "pde10a":  {"chembl_id": "CHEMBL4409", "pref_name": "cAMP and cAMP-inhibited cGMP 3',5'-cyclic phosphodiesterase 10A", "aliases": ["pde10a"]},
+    "lck":     {"chembl_id": "CHEMBL258", "pref_name": "Tyrosine-protein kinase Lck", "aliases": ["lck"]},
+    "avpr2":   {"chembl_id": "CHEMBL1790", "pref_name": "Vasopressin V2 receptor", "aliases": ["avpr2", "v2 receptor"]},
 }
 
 

@@ -1,0 +1,94 @@
+{
+  "SMO": {
+    "GLASDEGIB": {
+      "chembl_molecule_id": "CHEMBL2043437",
+      "smiles": "CN1CC[C@@H](NC(=O)Nc2ccc(C#N)cc2)C[C@@H]1c1nc2ccccc2[nH]1",
+      "similarity_to_reference": 0.2766,
+      "leak_free": true
+    },
+    "SONIDEGIB PHOSPHATE": {
+      "chembl_molecule_id": "CHEMBL3137317",
+      "smiles": "Cc1c(C(=O)Nc2ccc(N3C[C@@H](C)O[C@@H](C)C3)nc2)cccc1-c1ccc(OC(F)(F)F)cc1.O=P(O)(O)O.O=P(O)(O)O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "GLASDEGIB MALEATE": {
+      "chembl_molecule_id": "CHEMBL4297534",
+      "smiles": "CN1CC[C@@H](NC(=O)Nc2ccc(C#N)cc2)C[C@@H]1c1nc2ccccc2[nH]1.O=C(O)/C=C\\C(=O)O",
+      "similarity_to_reference": 0.26,
+      "leak_free": true
+    },
+    "VISMODEGIB": {
+      "chembl_molecule_id": "CHEMBL473417",
+      "smiles": "CS(=O)(=O)c1ccc(C(=O)Nc2ccc(Cl)c(-c3ccccn3)c2)c(Cl)c1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "SLC29A1": {
+    "DIPYRIDAMOLE": {
+      "chembl_molecule_id": "CHEMBL932",
+      "smiles": "OCCN(CCO)c1nc(N2CCCCC2)c2nc(N(CCO)CCO)nc(N3CCCCC3)c2n1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "RARG": {
+    "PALOVAROTENE": {
+      "chembl_molecule_id": "CHEMBL2105648",
+      "smiles": "CC1(C)CCC(C)(C)c2cc(Cn3cccn3)c(/C=C/c3ccc(C(=O)O)cc3)cc21",
+      "similarity_to_reference": 0.4262,
+      "leak_free": true
+    },
+    "TRIFAROTENE": {
+      "chembl_molecule_id": "CHEMBL3707313",
+      "smiles": "CC(C)(C)c1cc(-c2cc(-c3ccc(C(=O)O)cc3)ccc2OCCO)ccc1N1CCCC1",
+      "similarity_to_reference": 0.3284,
+      "leak_free": true
+    }
+  },
+  "CPT1B": {
+    "PERHEXILINE MALEATE": {
+      "chembl_molecule_id": "CHEMBL1334033",
+      "smiles": "C1CCC(C(CC2CCCCN2)C2CCCCC2)CC1.O=C(O)/C=C\\C(=O)O",
+      "similarity_to_reference": 0.0889,
+      "leak_free": true
+    }
+  },
+  "PDE10A": {
+    "IBUDILAST": {
+      "chembl_molecule_id": "CHEMBL19449",
+      "smiles": "CC(C)C(=O)c1c(C(C)C)nn2ccccc12",
+      "similarity_to_reference": 0.1687,
+      "leak_free": true
+    }
+  },
+  "LCK": {
+    "PAZOPANIB HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1201733",
+      "smiles": "Cc1ccc(Nc2nccc(N(C)c3ccc4c(C)n(C)nc4c3)n2)cc1S(N)(=O)=O.Cl",
+      "similarity_to_reference": 0.3256,
+      "leak_free": true
+    }
+  },
+  "AVPR2": {
+    "CONIVAPTAN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1201108",
+      "smiles": "Cc1nc2c([nH]1)-c1ccccc1N(C(=O)c1ccc(NC(=O)c3ccccc3-c3ccccc3)cc1)CC2.Cl",
+      "similarity_to_reference": 0.9828,
+      "leak_free": true
+    },
+    "TOLVAPTAN": {
+      "chembl_molecule_id": "CHEMBL344159",
+      "smiles": "Cc1ccccc1C(=O)Nc1ccc(C(=O)N2CCCC(O)c3cc(Cl)ccc32)c(C)c1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "MOZAVAPTAN": {
+      "chembl_molecule_id": "CHEMBL420762",
+      "smiles": "Cc1ccccc1C(=O)Nc1ccc(C(=O)N2CCCC(N(C)C)c3ccccc32)cc1",
+      "similarity_to_reference": 0.7719,
+      "leak_free": true
+    }
+  }
+}
