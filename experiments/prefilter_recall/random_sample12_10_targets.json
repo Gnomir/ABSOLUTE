@@ -1,0 +1,115 @@
+{
+  "CHEMBL1876": {
+    "pref_name": "Solute carrier family 12 member 3",
+    "approved_molecule_ids": [
+      "CHEMBL1054",
+      "CHEMBL1055",
+      "CHEMBL1200616",
+      "CHEMBL1201039",
+      "CHEMBL1532",
+      "CHEMBL1577",
+      "CHEMBL1587",
+      "CHEMBL1684",
+      "CHEMBL1763",
+      "CHEMBL406",
+      "CHEMBL435",
+      "CHEMBL61593",
+      "CHEMBL842",
+      "CHEMBL878"
+    ]
+  },
+  "CHEMBL1950": {
+    "pref_name": "Antithrombin-III",
+    "approved_molecule_ids": [
+      "CHEMBL1200644",
+      "CHEMBL1201414",
+      "CHEMBL1201448",
+      "CHEMBL1201460",
+      "CHEMBL1201476",
+      "CHEMBL1201513",
+      "CHEMBL1201534",
+      "CHEMBL1201657",
+      "CHEMBL2109204",
+      "CHEMBL4650299"
+    ]
+  },
+  "CHEMBL238": {
+    "pref_name": "Sodium-dependent dopamine transporter",
+    "approved_molecule_ids": [
+      "CHEMBL1200377",
+      "CHEMBL1200387",
+      "CHEMBL1200483",
+      "CHEMBL1200782",
+      "CHEMBL1201178",
+      "CHEMBL1201192",
+      "CHEMBL1201735",
+      "CHEMBL1373",
+      "CHEMBL1693",
+      "CHEMBL1698",
+      "CHEMBL1722",
+      "CHEMBL2062163",
+      "CHEMBL3544971",
+      "CHEMBL3989844",
+      "CHEMBL405",
+      "CHEMBL4298139",
+      "CHEMBL4301162",
+      "CHEMBL501",
+      "CHEMBL612",
+      "CHEMBL796",
+      "CHEMBL904"
+    ]
+  },
+  "CHEMBL3267": {
+    "pref_name": "Phosphatidylinositol 4,5-bisphosphate 3-kinase catalytic subunit gamma isoform",
+    "approved_molecule_ids": [
+      "CHEMBL5315125"
+    ]
+  },
+  "CHEMBL2000": {
+    "pref_name": "Plasma kallikrein",
+    "approved_molecule_ids": [
+      "CHEMBL1201619",
+      "CHEMBL1201837",
+      "CHEMBL3545189",
+      "CHEMBL4297549",
+      "CHEMBL6067995"
+    ]
+  },
+  "CHEMBL236": {
+    "pref_name": "Delta-type opioid receptor",
+    "approved_molecule_ids": [
+      "CHEMBL2105749",
+      "CHEMBL5315055"
+    ]
+  },
+  "CHEMBL1843": {
+    "pref_name": "Aromatic-L-amino-acid decarboxylase",
+    "approved_molecule_ids": [
+      "CHEMBL1200748",
+      "CHEMBL4802240"
+    ]
+  },
+  "CHEMBL2364158": {
+    "pref_name": "Tumor necrosis factor ligand superfamily member 13B",
+    "approved_molecule_ids": [
+      "CHEMBL1789843"
+    ]
+  },
+  "CHEMBL1801": {
+    "pref_name": "Plasminogen",
+    "approved_molecule_ids": [
+      "CHEMBL1046",
+      "CHEMBL1201619",
+      "CHEMBL2108147",
+      "CHEMBL2108250",
+      "CHEMBL3707226",
+      "CHEMBL877"
+    ]
+  },
+  "CHEMBL5844": {
+    "pref_name": "Glucagon-like peptide 2 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL2104987"
+    ]
+  }
+}

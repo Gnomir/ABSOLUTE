@@ -1,0 +1,312 @@
+{
+  "CHEMBL405": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMPHETAMINE",
+    "canonical_smiles": "CC(N)Cc1ccccc1"
+  },
+  "CHEMBL406": {
+    "molecule_type": "Small molecule",
+    "pref_name": "INDAPAMIDE",
+    "canonical_smiles": "CC1Cc2ccccc2N1NC(=O)c1ccc(Cl)c(S(N)(=O)=O)c1"
+  },
+  "CHEMBL435": {
+    "molecule_type": "Small molecule",
+    "pref_name": "HYDROCHLOROTHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1Cl)NCNS2(=O)=O"
+  },
+  "CHEMBL1046": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMINOCAPROIC ACID",
+    "canonical_smiles": "NCCCCCC(=O)O"
+  },
+  "CHEMBL1054": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TRICHLORMETHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1Cl)NC(C(Cl)Cl)NS2(=O)=O"
+  },
+  "CHEMBL1055": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CHLORTHALIDONE",
+    "canonical_smiles": "NS(=O)(=O)c1cc(C2(O)NC(=O)c3ccccc32)ccc1Cl"
+  },
+  "CHEMBL1373": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MODAFINIL",
+    "canonical_smiles": "NC(=O)C[S+]([O-])C(c1ccccc1)c1ccccc1"
+  },
+  "CHEMBL1532": {
+    "molecule_type": "Small molecule",
+    "pref_name": "QUINETHAZONE",
+    "canonical_smiles": "CCC1NC(=O)c2cc(S(N)(=O)=O)c(Cl)cc2N1"
+  },
+  "CHEMBL1577": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYCLOTHIAZIDE",
+    "canonical_smiles": "CN1C(CCl)Nc2cc(Cl)c(S(N)(=O)=O)cc2S1(=O)=O"
+  },
+  "CHEMBL1587": {
+    "molecule_type": "Small molecule",
+    "pref_name": "POLYTHIAZIDE",
+    "canonical_smiles": "CN1C(CSCC(F)(F)F)Nc2cc(Cl)c(S(N)(=O)=O)cc2S1(=O)=O"
+  },
+  "CHEMBL1684": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BENDROFLUMETHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1C(F)(F)F)NC(Cc1ccccc1)NS2(=O)=O"
+  },
+  "CHEMBL1693": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIETHYLPROPION HYDROCHLORIDE",
+    "canonical_smiles": "CCN(CC)C(C)C(=O)c1ccccc1.Cl"
+  },
+  "CHEMBL1698": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BUPROPION HYDROCHLORIDE",
+    "canonical_smiles": "CC(NC(C)(C)C)C(=O)c1cccc(Cl)c1.Cl"
+  },
+  "CHEMBL1722": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYLPHENIDATE HYDROCHLORIDE",
+    "canonical_smiles": "COC(=O)C(c1ccccc1)C1CCCCN1.Cl"
+  },
+  "CHEMBL1763": {
+    "molecule_type": "Small molecule",
+    "pref_name": "HYDROFLUMETHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1C(F)(F)F)NCNS2(=O)=O"
+  },
+  "CHEMBL1200377": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMPHETAMINE ASPARTATE",
+    "canonical_smiles": "CC(N)Cc1ccccc1.NC(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL1200387": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMPHETAMINE ADIPATE",
+    "canonical_smiles": "CC(N)Cc1ccccc1.O=C(O)CCCCC(=O)O"
+  },
+  "CHEMBL1200483": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PHENMETRAZINE HYDROCHLORIDE",
+    "canonical_smiles": "CC1NCCOC1c1ccccc1.Cl"
+  },
+  "CHEMBL1200616": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CHLOROTHIAZIDE SODIUM",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1Cl)N=C[N-]S2(=O)=O.[Na+]"
+  },
+  "CHEMBL1200644": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "FONDAPARINUX SODIUM",
+    "canonical_smiles": "CO[C@H]1O[C@H](COS(=O)(=O)[O-])[C@@H](O[C@@H]2O[C@@H](C(=O)[O-])[C@@H](O[C@H]3O[C@H](COS(=O)(=O)[O-])[C@@H](O[C@@H]4O[C@H](C(=O)[O-])[C@@H](O[C@H]5O[C@H](COS(=O)(=O)[O-])[C@@H](O)[C@H](O)[C@H]5NS(=O)(=O)[O-])[C@H](O)[C@H]4O)[C@H](OS(=O)(=O)[O-])[C@H]3NS(=O)(=O)[O-])[C@H](O)[C@H]2OS(=O)(=O)[O-])[C@H](O)[C@H]1NS(=O)(=O)[O-].[Na+].[Na+].[Na+].[Na+].[Na+].[Na+].[Na+].[Na+].[Na+].[Na+]"
+  },
+  "CHEMBL1200748": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CARBIDOPA",
+    "canonical_smiles": "C[C@@](Cc1ccc(O)c(O)c1)(NN)C(=O)O.O"
+  },
+  "CHEMBL1200782": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEXTROAMPHETAMINE ADIPATE",
+    "canonical_smiles": "C[C@H](N)Cc1ccccc1.O=C(O)CCCCC(=O)O"
+  },
+  "CHEMBL1201039": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BENZTHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1Cl)N=C(CSCc1ccccc1)NS2(=O)=O"
+  },
+  "CHEMBL1201178": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LISDEXAMFETAMINE DIMESYLATE",
+    "canonical_smiles": "CS(=O)(=O)O.CS(=O)(=O)O.C[C@@H](Cc1ccccc1)NC(=O)[C@@H](N)CCCCN"
+  },
+  "CHEMBL1201192": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ARMODAFINIL",
+    "canonical_smiles": "NC(=O)C[S@@+]([O-])C(c1ccccc1)c1ccccc1"
+  },
+  "CHEMBL1201476": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "ENOXAPARIN SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201448": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "ARDEPARIN SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201513": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "HEPARIN CALCIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201657": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "HEPARIN SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201414": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "TINZAPARIN SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201619": {
+    "molecule_type": "Unknown",
+    "pref_name": "APROTININ",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201460": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "DALTEPARIN SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201534": {
+    "molecule_type": "Unknown",
+    "pref_name": "DANAPAROID SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201735": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BUPROPION HYDROBROMIDE",
+    "canonical_smiles": "Br.CC(NC(C)(C)C)C(=O)c1cccc(Cl)c1"
+  },
+  "CHEMBL1201837": {
+    "molecule_type": "Protein",
+    "pref_name": "ECALLANTIDE",
+    "canonical_smiles": null
+  },
+  "CHEMBL1789843": {
+    "molecule_type": "Antibody",
+    "pref_name": "BELIMUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2062163": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PHENDIMETRAZINE TARTRATE",
+    "canonical_smiles": "C[C@H]1[C@H](c2ccccc2)OCCN1C.O=C(O)C(O)C(O)C(=O)O"
+  },
+  "CHEMBL2104987": {
+    "molecule_type": "Protein",
+    "pref_name": "TEDUGLUTIDE",
+    "canonical_smiles": "CC[C@H](C)[C@H](NC(=O)[C@H](Cc1ccccc1)NC(=O)[C@H](CC(=O)O)NC(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](C)NC(=O)[C@H](C)NC(=O)[C@H](CC(C)C)NC(=O)[C@H](CC(N)=O)NC(=O)[C@H](CC(=O)O)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](NC(=O)[C@@H](NC(=O)[C@H](CC(N)=O)NC(=O)[C@H](CCSC)NC(=O)[C@H](CCC(=O)O)NC(=O)[C@H](CC(=O)O)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1ccccc1)NC(=O)[C@H](CO)NC(=O)CNC(=O)[C@H](CC(=O)O)NC(=O)CNC(=O)[C@@H](N)Cc1c[nH]cn1)[C@@H](C)O)[C@@H](C)CC)C(=O)N[C@@H](CC(N)=O)C(=O)N[C@@H](Cc1c[nH]c2ccccc12)C(=O)N[C@@H](CC(C)C)C(=O)N[C@H](C(=O)N[C@@H](CCC(N)=O)C(=O)N[C@H](C(=O)N[C@@H](CCCCN)C(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@@H](CC(=O)O)C(=O)O)[C@@H](C)O)[C@@H](C)CC)[C@@H](C)O)[C@@H](C)CC"
+  },
+  "CHEMBL2105749": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SAMIDORPHAN L-MALATE",
+    "canonical_smiles": "NC(=O)c1ccc2c(c1O)[C@]13CCN(CC4CC4)[C@H](C2)[C@]1(O)CCC(=O)C3.O=C(O)C[C@H](O)C(=O)O"
+  },
+  "CHEMBL2108147": {
+    "molecule_type": "Enzyme",
+    "pref_name": "STREPTOKINASE",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108250": {
+    "molecule_type": "Enzyme",
+    "pref_name": "ANISTREPLASE",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109204": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "NADROPARIN CALCIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL3544971": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEXTROAMPHETAMINE SULFATE",
+    "canonical_smiles": "C[C@H](N)Cc1ccccc1.C[C@H](N)Cc1ccccc1.O=S(=O)(O)O"
+  },
+  "CHEMBL3545189": {
+    "molecule_type": "Antibody",
+    "pref_name": "LANADELUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL3707226": {
+    "molecule_type": "Oligonucleotide",
+    "pref_name": "DEFIBROTIDE SODIUM",
+    "canonical_smiles": null
+  },
+  "CHEMBL3989844": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEXTROAMPHETAMINE SACCHARATE",
+    "canonical_smiles": "C[C@H](N)Cc1ccccc1.O=C(O)[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C(=O)O"
+  },
+  "CHEMBL4297549": {
+    "molecule_type": "Protein",
+    "pref_name": "HUMAN C1-ESTERASE INHIBITOR",
+    "canonical_smiles": null
+  },
+  "CHEMBL4298139": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SERDEXMETHYLPHENIDATE CHLORIDE",
+    "canonical_smiles": "COC(=O)[C@H](c1ccccc1)[C@H]1CCCCN1C(=O)OC[n+]1cccc(C(=O)N[C@@H](CO)C(=O)O)c1.[Cl-]"
+  },
+  "CHEMBL4301162": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SERDEXMETHYLPHENIDATE",
+    "canonical_smiles": "COC(=O)[C@H](c1ccccc1)[C@H]1CCCCN1C(=O)OC[n+]1cccc(C(=O)N[C@@H](CO)C(=O)O)c1"
+  },
+  "CHEMBL4650299": {
+    "molecule_type": "Oligosaccharide",
+    "pref_name": "HEPARIN",
+    "canonical_smiles": null
+  },
+  "CHEMBL501": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMPHETAMINE SULFATE",
+    "canonical_smiles": "CC(N)Cc1ccccc1.O=S(=O)(O)O"
+  },
+  "CHEMBL612": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEXTROAMPHETAMINE",
+    "canonical_smiles": "C[C@H](N)Cc1ccccc1"
+  },
+  "CHEMBL796": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYLPHENIDATE",
+    "canonical_smiles": "COC(=O)C(c1ccccc1)C1CCCCN1"
+  },
+  "CHEMBL842": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CHLOROTHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1Cl)N=CNS2(=O)=O"
+  },
+  "CHEMBL877": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TRANEXAMIC ACID",
+    "canonical_smiles": "NC[C@H]1CC[C@H](C(=O)O)CC1"
+  },
+  "CHEMBL878": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METOLAZONE",
+    "canonical_smiles": "Cc1ccccc1N1C(=O)c2cc(S(N)(=O)=O)c(Cl)cc2NC1C"
+  },
+  "CHEMBL904": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEXMETHYLPHENIDATE HYDROCHLORIDE",
+    "canonical_smiles": "COC(=O)[C@H](c1ccccc1)[C@H]1CCCCN1.Cl"
+  },
+  "CHEMBL61593": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CYCLOTHIAZIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc2c(cc1Cl)NC(C1CC3C=CC1C3)NS2(=O)=O"
+  },
+  "CHEMBL4802240": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FOSCARBIDOPA",
+    "canonical_smiles": "C[C@@](Cc1ccc(OP(=O)(O)O)c(O)c1)(NN)C(=O)O"
+  },
+  "CHEMBL5315055": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+    "canonical_smiles": "C=C1CC[C@@]2(O)[C@H]3Cc4ccc(O)c5c4[C@@]2(CCN3CC2CC2)[C@H]1O5.Cl.O.O"
+  },
+  "CHEMBL5315125": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DUVELISIB MONOHYDRATE",
+    "canonical_smiles": "C[C@H](Nc1ncnc2nc[nH]c12)c1cc2cccc(Cl)c2c(=O)n1-c1ccccc1.O"
+  },
+  "CHEMBL6067995": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BEROTRALSTAT HYDROCHLORIDE",
+    "canonical_smiles": "Cl.Cl.N#Cc1cccc([C@@H](NCC2CC2)c2ccc(F)c(NC(=O)c3cc(C(F)(F)F)nn3-c3cccc(CN)c3)c2)c1"
+  }
+}

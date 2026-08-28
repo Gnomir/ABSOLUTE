@@ -244,6 +244,19 @@ TARGETS = {
     "clcn2":  {"chembl_id": "CHEMBL1628478", "pref_name": "Chloride channel protein 2", "aliases": ["clcn2"]},
     "pnlip":  {"chembl_id": "CHEMBL1812", "pref_name": "Pancreatic triacylglycerol lipase", "aliases": ["pnlip"]},
     "ren":    {"chembl_id": "CHEMBL286", "pref_name": "Renin", "aliases": ["ren", "renin"]},
+    # Added 28.08.2026 (K-151..163 continuation, twelfth random census
+    # wave, seed=20260909, partner: "продовжуємо"). 7/10 drawn targets
+    # had a small-molecule approved drug (slc12a3/dat/pik3cg/klkb1/
+    # oprd1/ddc/plg); the other 3 (antithrombin-iii, tnfsf13b, glp2r)
+    # are biologics-only (heparins/oligosaccharides, antibody, protein)
+    # -- same documented pattern as every prior wave.
+    "slc12a3": {"chembl_id": "CHEMBL1876", "pref_name": "Solute carrier family 12 member 3", "aliases": ["slc12a3", "ncc"]},
+    "dat":    {"chembl_id": "CHEMBL238", "pref_name": "Sodium-dependent dopamine transporter", "aliases": ["dat", "slc6a3"]},
+    "pik3cg": {"chembl_id": "CHEMBL3267", "pref_name": "Phosphatidylinositol 4,5-bisphosphate 3-kinase catalytic subunit gamma isoform", "aliases": ["pik3cg"]},
+    "klkb1":  {"chembl_id": "CHEMBL2000", "pref_name": "Plasma kallikrein", "aliases": ["klkb1"]},
+    "oprd1":  {"chembl_id": "CHEMBL236", "pref_name": "Delta-type opioid receptor", "aliases": ["oprd1"]},
+    "ddc":    {"chembl_id": "CHEMBL1843", "pref_name": "Aromatic-L-amino-acid decarboxylase", "aliases": ["ddc", "aadc"]},
+    "plg":    {"chembl_id": "CHEMBL1801", "pref_name": "Plasminogen", "aliases": ["plg"]},
 }
 
 

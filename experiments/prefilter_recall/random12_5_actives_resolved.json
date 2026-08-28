@@ -1,0 +1,174 @@
+{
+  "DAT": {
+    "AMPHETAMINE ASPARTATE": {
+      "chembl_molecule_id": "CHEMBL1200377",
+      "smiles": "CC(N)Cc1ccccc1.NC(CC(=O)O)C(=O)O",
+      "similarity_to_reference": 0.2615,
+      "leak_free": true
+    },
+    "AMPHETAMINE ADIPATE": {
+      "chembl_molecule_id": "CHEMBL1200387",
+      "smiles": "CC(N)Cc1ccccc1.O=C(O)CCCCC(=O)O",
+      "similarity_to_reference": 0.2698,
+      "leak_free": true
+    },
+    "PHENMETRAZINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200483",
+      "smiles": "CC1NCCOC1c1ccccc1.Cl",
+      "similarity_to_reference": 0.24,
+      "leak_free": true
+    },
+    "DEXTROAMPHETAMINE ADIPATE": {
+      "chembl_molecule_id": "CHEMBL1200782",
+      "smiles": "C[C@H](N)Cc1ccccc1.O=C(O)CCCCC(=O)O",
+      "similarity_to_reference": 0.2698,
+      "leak_free": true
+    },
+    "LISDEXAMFETAMINE DIMESYLATE": {
+      "chembl_molecule_id": "CHEMBL1201178",
+      "smiles": "CS(=O)(=O)O.CS(=O)(=O)O.C[C@@H](Cc1ccccc1)NC(=O)[C@@H](N)CCCCN",
+      "similarity_to_reference": 0.2237,
+      "leak_free": true
+    },
+    "ARMODAFINIL": {
+      "chembl_molecule_id": "CHEMBL1201192",
+      "smiles": "NC(=O)C[S@@+]([O-])C(c1ccccc1)c1ccccc1",
+      "similarity_to_reference": 0.3148,
+      "leak_free": true
+    },
+    "BUPROPION HYDROBROMIDE": {
+      "chembl_molecule_id": "CHEMBL1201735",
+      "smiles": "Br.CC(NC(C)(C)C)C(=O)c1cccc(Cl)c1",
+      "similarity_to_reference": 0.2131,
+      "leak_free": true
+    },
+    "MODAFINIL": {
+      "chembl_molecule_id": "CHEMBL1373",
+      "smiles": "NC(=O)C[S+]([O-])C(c1ccccc1)c1ccccc1",
+      "similarity_to_reference": 0.3148,
+      "leak_free": true
+    },
+    "DIETHYLPROPION HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1693",
+      "smiles": "CCN(CC)C(C)C(=O)c1ccccc1.Cl",
+      "similarity_to_reference": 0.2,
+      "leak_free": true
+    },
+    "BUPROPION HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1698",
+      "smiles": "CC(NC(C)(C)C)C(=O)c1cccc(Cl)c1.Cl",
+      "similarity_to_reference": 0.2131,
+      "leak_free": true
+    },
+    "METHYLPHENIDATE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1722",
+      "smiles": "COC(=O)C(c1ccccc1)C1CCCCN1.Cl",
+      "similarity_to_reference": 0.6596,
+      "leak_free": true
+    },
+    "PHENDIMETRAZINE TARTRATE": {
+      "chembl_molecule_id": "CHEMBL2062163",
+      "smiles": "C[C@H]1[C@H](c2ccccc2)OCCN1C.O=C(O)C(O)C(O)C(=O)O",
+      "similarity_to_reference": 0.25,
+      "leak_free": true
+    },
+    "DEXTROAMPHETAMINE SULFATE": {
+      "chembl_molecule_id": "CHEMBL3544971",
+      "smiles": "C[C@H](N)Cc1ccccc1.C[C@H](N)Cc1ccccc1.O=S(=O)(O)O",
+      "similarity_to_reference": 0.2623,
+      "leak_free": true
+    },
+    "DEXTROAMPHETAMINE SACCHARATE": {
+      "chembl_molecule_id": "CHEMBL3989844",
+      "smiles": "C[C@H](N)Cc1ccccc1.O=C(O)[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C(=O)O",
+      "similarity_to_reference": 0.2712,
+      "leak_free": true
+    },
+    "AMPHETAMINE": {
+      "chembl_molecule_id": "CHEMBL405",
+      "smiles": "CC(N)Cc1ccccc1",
+      "similarity_to_reference": 0.2456,
+      "leak_free": true
+    },
+    "SERDEXMETHYLPHENIDATE CHLORIDE": {
+      "chembl_molecule_id": "CHEMBL4298139",
+      "smiles": "COC(=O)[C@H](c1ccccc1)[C@H]1CCCCN1C(=O)OC[n+]1cccc(C(=O)N[C@@H](CO)C(=O)O)c1.[Cl-]",
+      "similarity_to_reference": 0.2651,
+      "leak_free": true
+    },
+    "SERDEXMETHYLPHENIDATE": {
+      "chembl_molecule_id": "CHEMBL4301162",
+      "smiles": "COC(=O)[C@H](c1ccccc1)[C@H]1CCCCN1C(=O)OC[n+]1cccc(C(=O)N[C@@H](CO)C(=O)O)c1",
+      "similarity_to_reference": 0.2683,
+      "leak_free": true
+    },
+    "AMPHETAMINE SULFATE": {
+      "chembl_molecule_id": "CHEMBL501",
+      "smiles": "CC(N)Cc1ccccc1.O=S(=O)(O)O",
+      "similarity_to_reference": 0.2623,
+      "leak_free": true
+    },
+    "DEXTROAMPHETAMINE": {
+      "chembl_molecule_id": "CHEMBL612",
+      "smiles": "C[C@H](N)Cc1ccccc1",
+      "similarity_to_reference": 0.2456,
+      "leak_free": true
+    },
+    "METHYLPHENIDATE": {
+      "chembl_molecule_id": "CHEMBL796",
+      "smiles": "COC(=O)C(c1ccccc1)C1CCCCN1",
+      "similarity_to_reference": 0.6739,
+      "leak_free": true
+    },
+    "DEXMETHYLPHENIDATE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL904",
+      "smiles": "COC(=O)[C@H](c1ccccc1)[C@H]1CCCCN1.Cl",
+      "similarity_to_reference": 0.6596,
+      "leak_free": true
+    }
+  },
+  "PIK3CG": {
+    "DUVELISIB MONOHYDRATE": {
+      "chembl_molecule_id": "CHEMBL5315125",
+      "smiles": "C[C@H](Nc1ncnc2nc[nH]c12)c1cc2cccc(Cl)c2c(=O)n1-c1ccccc1.O",
+      "similarity_to_reference": 0.9825,
+      "leak_free": true
+    }
+  },
+  "KLKB1": {
+    "BEROTRALSTAT HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL6067995",
+      "smiles": "Cl.Cl.N#Cc1cccc([C@@H](NCC2CC2)c2ccc(F)c(NC(=O)c3cc(C(F)(F)F)nn3-c3cccc(CN)c3)c2)c1",
+      "similarity_to_reference": 0.9867,
+      "leak_free": true
+    }
+  },
+  "OPRD1": {
+    "SAMIDORPHAN L-MALATE": {
+      "chembl_molecule_id": "CHEMBL2105749",
+      "smiles": "NC(=O)c1ccc2c(c1O)[C@]13CCN(CC4CC4)[C@H](C2)[C@]1(O)CCC(=O)C3.O=C(O)C[C@H](O)C(=O)O",
+      "similarity_to_reference": 0.5854,
+      "leak_free": true
+    },
+    "NALMEFENE HYDROCHLORIDE DIHYDRATE": {
+      "chembl_molecule_id": "CHEMBL5315055",
+      "smiles": "C=C1CC[C@@]2(O)[C@H]3Cc4ccc(O)c5c4[C@@]2(CCN3CC2CC2)[C@H]1O5.Cl.O.O",
+      "similarity_to_reference": 0.6769,
+      "leak_free": true
+    }
+  },
+  "PLG": {
+    "AMINOCAPROIC ACID": {
+      "chembl_molecule_id": "CHEMBL1046",
+      "smiles": "NCCCCCC(=O)O",
+      "similarity_to_reference": 0.1549,
+      "leak_free": true
+    },
+    "TRANEXAMIC ACID": {
+      "chembl_molecule_id": "CHEMBL877",
+      "smiles": "NC[C@H]1CC[C@H](C(=O)O)CC1",
+      "similarity_to_reference": 0.2025,
+      "leak_free": true
+    }
+  }
+}

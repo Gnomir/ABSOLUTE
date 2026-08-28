@@ -1,0 +1,95 @@
+{
+  "DAT": {
+    "target": "DAT",
+    "n_actives": 21,
+    "n_inserted": 7826,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1941.4331000007223,
+    "recall_hits": 3,
+    "recall_pct": 14.285714285714285,
+    "caught": [
+      "DEXMETHYLPHENIDATE HYDROCHLORIDE",
+      "METHYLPHENIDATE",
+      "METHYLPHENIDATE HYDROCHLORIDE"
+    ],
+    "missed": [
+      "AMPHETAMINE",
+      "AMPHETAMINE ADIPATE",
+      "AMPHETAMINE ASPARTATE",
+      "AMPHETAMINE SULFATE",
+      "ARMODAFINIL",
+      "BUPROPION HYDROBROMIDE",
+      "BUPROPION HYDROCHLORIDE",
+      "DEXTROAMPHETAMINE",
+      "DEXTROAMPHETAMINE ADIPATE",
+      "DEXTROAMPHETAMINE SACCHARATE",
+      "DEXTROAMPHETAMINE SULFATE",
+      "DIETHYLPROPION HYDROCHLORIDE",
+      "LISDEXAMFETAMINE DIMESYLATE",
+      "MODAFINIL",
+      "PHENDIMETRAZINE TARTRATE",
+      "PHENMETRAZINE HYDROCHLORIDE",
+      "SERDEXMETHYLPHENIDATE",
+      "SERDEXMETHYLPHENIDATE CHLORIDE"
+    ]
+  },
+  "PIK3CG": {
+    "target": "PIK3CG",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1689.9505999972462,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "DUVELISIB MONOHYDRATE"
+    ],
+    "missed": []
+  },
+  "KLKB1": {
+    "target": "KLKB1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1732.6663999992888,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "BEROTRALSTAT HYDROCHLORIDE"
+    ],
+    "missed": []
+  },
+  "OPRD1": {
+    "target": "OPRD1",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1627.677999997104,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+      "SAMIDORPHAN L-MALATE"
+    ],
+    "missed": []
+  },
+  "PLG": {
+    "target": "PLG",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1664.048200000252,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "AMINOCAPROIC ACID",
+      "TRANEXAMIC ACID"
+    ]
+  }
+}
