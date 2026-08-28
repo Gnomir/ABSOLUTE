@@ -1,0 +1,88 @@
+{
+  "MMP1": {
+    "target": "MMP1",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2869.720700000471,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DOXYCYCLINE",
+      "DOXYCYCLINE CALCIUM",
+      "DOXYCYCLINE HYCLATE"
+    ]
+  },
+  "MGAM": {
+    "target": "MGAM",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2599.4476999985636,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "MIGLITOL"
+    ],
+    "missed": []
+  },
+  "EDNRA": {
+    "target": "EDNRA",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2843.0128999971203,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "SPARSENTAN"
+    ],
+    "missed": []
+  },
+  "P2RY1": {
+    "target": "P2RY1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2522.1916000009514,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DIQUAFOSOL TETRASODIUM"
+    ]
+  },
+  "CLCN2": {
+    "target": "CLCN2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2227.885599997535,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "LUBIPROSTONE"
+    ]
+  },
+  "REN": {
+    "target": "REN",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2420.5202999946778,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "ALISKIREN FUMARATE"
+    ]
+  }
+}

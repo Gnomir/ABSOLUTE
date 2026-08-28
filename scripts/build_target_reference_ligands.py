@@ -231,6 +231,19 @@ TARGETS = {
     "ptk6":   {"chembl_id": "CHEMBL4601", "pref_name": "Protein-tyrosine kinase 6", "aliases": ["ptk6", "brk"]},
     "sigmar1": {"chembl_id": "CHEMBL287", "pref_name": "Sigma non-opioid intracellular receptor 1", "aliases": ["sigmar1", "sigma1"]},
     "paics":  {"chembl_id": "CHEMBL3972", "pref_name": "Trifunctional purine biosynthetic protein adenosine-3", "aliases": ["paics"]},
+    # Added 28.08.2026 (K-151..162 continuation, eleventh random census
+    # wave, seed=20260908, partner: "продовжуємо"). 7/10 drawn targets
+    # had a small-molecule approved drug (mmp1/mgam/ednra/p2ry1/clcn2/
+    # pnlip/ren); the other 3 (sstr1, cd3e, smn1) are biologics-only
+    # (cyclic peptide, antibody, gene therapy) -- same documented
+    # pattern as every prior wave.
+    "mmp1":   {"chembl_id": "CHEMBL332", "pref_name": "Interstitial collagenase", "aliases": ["mmp1", "collagenase1"]},
+    "mgam":   {"chembl_id": "CHEMBL2074", "pref_name": "Maltase-glucoamylase", "aliases": ["mgam"]},
+    "ednra":  {"chembl_id": "CHEMBL252", "pref_name": "Endothelin-1 receptor", "aliases": ["ednra", "eta"]},
+    "p2ry1":  {"chembl_id": "CHEMBL4315", "pref_name": "P2Y purinoceptor 1", "aliases": ["p2ry1"]},
+    "clcn2":  {"chembl_id": "CHEMBL1628478", "pref_name": "Chloride channel protein 2", "aliases": ["clcn2"]},
+    "pnlip":  {"chembl_id": "CHEMBL1812", "pref_name": "Pancreatic triacylglycerol lipase", "aliases": ["pnlip"]},
+    "ren":    {"chembl_id": "CHEMBL286", "pref_name": "Renin", "aliases": ["ren", "renin"]},
 }
 
 

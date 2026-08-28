@@ -1,0 +1,70 @@
+{
+  "MMP1": {
+    "DOXYCYCLINE": {
+      "chembl_molecule_id": "CHEMBL1200699",
+      "smiles": "C[C@H]1c2cccc(O)c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.O",
+      "similarity_to_reference": 0.1333,
+      "leak_free": true
+    },
+    "DOXYCYCLINE CALCIUM": {
+      "chembl_molecule_id": "CHEMBL2364574",
+      "smiles": "C[C@H]1c2cccc([O-])c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.C[C@H]1c2cccc([O-])c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.[Ca+2]",
+      "similarity_to_reference": 0.1444,
+      "leak_free": true
+    },
+    "DOXYCYCLINE HYCLATE": {
+      "chembl_molecule_id": "CHEMBL3989740",
+      "smiles": "CCO.C[C@H]1c2cccc(O)c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.C[C@H]1c2cccc(O)c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.Cl.Cl.O",
+      "similarity_to_reference": 0.1321,
+      "leak_free": true
+    }
+  },
+  "MGAM": {
+    "MIGLITOL": {
+      "chembl_molecule_id": "CHEMBL1561",
+      "smiles": "OCCN1C[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO",
+      "similarity_to_reference": 0.6176,
+      "leak_free": true
+    }
+  },
+  "EDNRA": {
+    "SPARSENTAN": {
+      "chembl_molecule_id": "CHEMBL539423",
+      "smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2S(=O)(=O)Nc2noc(C)c2C)c(COCC)c1",
+      "similarity_to_reference": 0.4554,
+      "leak_free": true
+    }
+  },
+  "P2RY1": {
+    "DIQUAFOSOL TETRASODIUM": {
+      "chembl_molecule_id": "CHEMBL1767408",
+      "smiles": "O=c1ccn([C@@H]2O[C@H](COP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OC[C@H]3O[C@@H](n4ccc(=O)[nH]c4=O)[C@H](O)[C@@H]3O)[C@@H](O)[C@H]2O)c(=O)[nH]1.[Na+].[Na+].[Na+].[Na+]",
+      "similarity_to_reference": 0.129,
+      "leak_free": true
+    }
+  },
+  "CLCN2": {
+    "LUBIPROSTONE": {
+      "chembl_molecule_id": "CHEMBL1201134",
+      "smiles": "CCCCC(F)(F)[C@@]1(O)CC[C@H]2[C@@H](CC(=O)[C@@H]2CCCCCCC(=O)O)O1",
+      "similarity_to_reference": 0.0706,
+      "leak_free": true
+    }
+  },
+  "PNLIP": {
+    "ORLISTAT": {
+      "chembl_molecule_id": "CHEMBL175247",
+      "smiles": "CCCCCCCCCCC[C@@H](C[C@@H]1OC(=O)[C@H]1CCCCCC)OC(=O)[C@H](CC(C)C)NC=O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "REN": {
+    "ALISKIREN FUMARATE": {
+      "chembl_molecule_id": "CHEMBL3545059",
+      "smiles": "COCCCOc1cc(C[C@@H](C[C@H](N)[C@@H](O)C[C@H](C(=O)NCC(C)(C)C(N)=O)C(C)C)C(C)C)ccc1OC.COCCCOc1cc(C[C@@H](C[C@H](N)[C@@H](O)C[C@H](C(=O)NCC(C)(C)C(N)=O)C(C)C)C(C)C)ccc1OC.O=C(O)/C=C/C(=O)O",
+      "similarity_to_reference": 0.246,
+      "leak_free": true
+    }
+  }
+}

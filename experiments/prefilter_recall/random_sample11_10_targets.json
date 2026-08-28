@@ -1,0 +1,66 @@
+{
+  "CHEMBL332": {
+    "pref_name": "Interstitial collagenase",
+    "approved_molecule_ids": [
+      "CHEMBL1200699",
+      "CHEMBL2364574",
+      "CHEMBL3989740"
+    ]
+  },
+  "CHEMBL2074": {
+    "pref_name": "Maltase-glucoamylase",
+    "approved_molecule_ids": [
+      "CHEMBL1561",
+      "CHEMBL404271"
+    ]
+  },
+  "CHEMBL252": {
+    "pref_name": "Endothelin-1 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL539423"
+    ]
+  },
+  "CHEMBL1917": {
+    "pref_name": "Somatostatin receptor type 1",
+    "approved_molecule_ids": [
+      "CHEMBL5314380",
+      "CHEMBL5314382"
+    ]
+  },
+  "CHEMBL4315": {
+    "pref_name": "P2Y purinoceptor 1",
+    "approved_molecule_ids": [
+      "CHEMBL1767408"
+    ]
+  },
+  "CHEMBL1975": {
+    "pref_name": "T-cell surface glycoprotein CD3 epsilon chain",
+    "approved_molecule_ids": [
+      "CHEMBL1743078"
+    ]
+  },
+  "CHEMBL1628478": {
+    "pref_name": "Chloride channel protein 2",
+    "approved_molecule_ids": [
+      "CHEMBL1201134"
+    ]
+  },
+  "CHEMBL1812": {
+    "pref_name": "Pancreatic triacylglycerol lipase",
+    "approved_molecule_ids": [
+      "CHEMBL175247"
+    ]
+  },
+  "CHEMBL286": {
+    "pref_name": "Renin",
+    "approved_molecule_ids": [
+      "CHEMBL3545059"
+    ]
+  },
+  "CHEMBL1293232": {
+    "pref_name": "Survival motor neuron protein",
+    "approved_molecule_ids": [
+      "CHEMBL4297240"
+    ]
+  }
+}
