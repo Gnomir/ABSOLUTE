@@ -1,7 +1,7 @@
 {
   "identity": "sin((2k+1)*theta)^2 == cos(2*eps*theta)^2",
   "context": "pharma_discovery.py O(1) amplitude oracle, independent Decimal cross-check",
-  "elapsed_seconds": 0.12353530000109458,
+  "elapsed_seconds": 0.11670190000586445,
   "all_identity_holds": true,
   "all_live_matches_decimal": true,
   "results": [
@@ -20,7 +20,7 @@
       "live_probability": 0.5000000000000002,
       "live_vs_decimal_abs_diff": 2e-16,
       "live_matches_decimal": true,
-      "claimed_precision_digits_matched": 16
+      "claimed_precision_digits_matched": 50
     },
     {
       "n_qubits": 3,
@@ -37,7 +37,7 @@
       "live_probability": 0.9453124999999999,
       "live_vs_decimal_abs_diff": 1e-16,
       "live_matches_decimal": true,
-      "claimed_precision_digits_matched": 16
+      "claimed_precision_digits_matched": 50
     },
     {
       "n_qubits": 10,
@@ -54,7 +54,7 @@
       "live_probability": 0.9994612447444079,
       "live_vs_decimal_abs_diff": 2.8076652846685445e-17,
       "live_matches_decimal": true,
-      "claimed_precision_digits_matched": 17
+      "claimed_precision_digits_matched": 50
     },
     {
       "n_qubits": 53,
@@ -71,7 +71,7 @@
       "live_probability": 1.0,
       "live_vs_decimal_abs_diff": 2.0757343049508404e-17,
       "live_matches_decimal": true,
-      "claimed_precision_digits_matched": 23
+      "claimed_precision_digits_matched": 50
     },
     {
       "n_qubits": 54,

@@ -296,6 +296,64 @@ class AmplitudeEngine:
             getcontext().prec = old_prec
 
     @staticmethod
+    def _decimal_sin(x: 'Decimal', prec: int = 60) -> 'Decimal':
+        """Compute sin(x) using Decimal Taylor series.
+
+        sin(x) = Σ (-1)^n * x^(2n+1) / (2n+1)!
+
+        Companion to _decimal_cos — same convergence characteristics.
+        """
+        from decimal import Decimal, getcontext
+        old_prec = getcontext().prec
+        getcontext().prec = prec + 10
+        try:
+            x = Decimal(x)
+            term = x
+            result = x
+            x_sq = x * x
+            for n in range(1, 80):
+                term *= -x_sq / ((2 * n) * (2 * n + 1))
+                result += term
+                if abs(term) < Decimal(10) ** (-(prec + 5)):
+                    break
+            return +result  # unary + applies current precision
+        finally:
+            getcontext().prec = old_prec
+
+    @staticmethod
+    def _decimal_arcsin(s: 'Decimal', prec: int = 60) -> 'Decimal':
+        """Compute arcsin(s) at full Decimal precision via Newton's method.
+
+        K-161 FIX (28.08.2026): Regime I of _fallback_high_precision() used
+        to seed theta from a SINGLE float64 math.asin() call and never
+        refine it — silently capping the claimed `precision`-digit output
+        at the float64 ceiling (~16-23 actual correct digits for N<=53,
+        despite the caller asking for 50). Caught live by scripts/
+        verify_pharma_amplitude_identity.py, an independent Decimal
+        cross-check of the same identity this engine implements.
+
+        Seeds from that same float64 asin (cheap, ~15 correct digits) then
+        refines in Decimal space: theta_{n+1} = theta_n - (sin(theta_n) - s)
+        / cos(theta_n). Quadratic convergence — doubles correct digits each
+        iteration, so 6 iterations is generous headroom even at prec~150
+        (the largest this is ever called with, N=53).
+        """
+        from decimal import Decimal, getcontext
+        import math as _math
+        old_prec = getcontext().prec
+        getcontext().prec = prec + 15
+        try:
+            s = Decimal(s)
+            theta = Decimal(repr(_math.asin(min(1.0, max(-1.0, float(s))))))
+            for _ in range(6):
+                sin_t = AmplitudeEngine._decimal_sin(theta, prec)
+                cos_t = AmplitudeEngine._decimal_cos(theta, prec)
+                theta = theta - (sin_t - s) / cos_t
+            return +theta
+        finally:
+            getcontext().prec = old_prec
+
+    @staticmethod
     def _fallback_high_precision(num_qubits: int, precision: int = 50) -> str:
         """Python Decimal fallback for calculate_amplitude_high_precision.
 
@@ -309,7 +367,6 @@ class AmplitudeEngine:
         θ → k_raw → k* → ε → phase → cos²(phase).
         """
         from decimal import Decimal, getcontext, ROUND_HALF_UP
-        import math as _math
         getcontext().prec = precision + 10
 
         N = num_qubits
@@ -324,13 +381,14 @@ class AmplitudeEngine:
 
         # θ computation via log_scalar_regime dispatch
         if N <= 53:
-            # Regime I: exact arcsin formula
-            # For N ≤ 53, float64 arcsin gives ~15 digits which is sufficient
+            # Regime I: exact arcsin formula, refined to full Decimal
+            # precision (K-161 fix, 28.08.2026) — see _decimal_arcsin's
+            # docstring for why the old float64-seed-only version silently
+            # broke the `precision`-digit claim for N<=53.
             M = Decimal(1)
             two_N = Decimal(2) ** N
             ratio = M / two_N
-            theta_f = _math.asin(_math.sqrt(float(ratio)))
-            theta = Decimal(str(theta_f))
+            theta = AmplitudeEngine._decimal_arcsin(ratio.sqrt(), prec=precision + 10)
         elif N <= 1023:
             # Regime II: log-space formula (full Decimal precision)
             ln2 = Decimal(2).ln()
