@@ -1,0 +1,76 @@
+{
+  "CHEMBL2754": {
+    "pref_name": "T-cell surface glycoprotein CD4",
+    "approved_molecule_ids": [
+      "CHEMBL1743029"
+    ]
+  },
+  "CHEMBL3810": {
+    "pref_name": "Fibronectin",
+    "approved_molecule_ids": [
+      "CHEMBL2095222"
+    ]
+  },
+  "CHEMBL1976": {
+    "pref_name": "Growth hormone receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201515",
+      "CHEMBL1201620",
+      "CHEMBL1201621",
+      "CHEMBL3707290",
+      "CHEMBL4297830",
+      "CHEMBL4298185"
+    ]
+  },
+  "CHEMBL5476": {
+    "pref_name": "Bone morphogenetic protein receptor type-1B",
+    "approved_molecule_ids": [
+      "CHEMBL2108594",
+      "CHEMBL2109171"
+    ]
+  },
+  "CHEMBL3710": {
+    "pref_name": "Prostaglandin E2 receptor EP3 subtype",
+    "approved_molecule_ids": [
+      "CHEMBL606"
+    ]
+  },
+  "CHEMBL2782": {
+    "pref_name": "Sterol O-acyltransferase 1",
+    "approved_molecule_ids": [
+      "CHEMBL400599"
+    ]
+  },
+  "CHEMBL218": {
+    "pref_name": "Cannabinoid receptor 1",
+    "approved_molecule_ids": [
+      "CHEMBL111",
+      "CHEMBL190461",
+      "CHEMBL2218896",
+      "CHEMBL465"
+    ]
+  },
+  "CHEMBL4305": {
+    "pref_name": "Intermediate conductance calcium-activated potassium channel protein 4",
+    "approved_molecule_ids": [
+      "CHEMBL1371"
+    ]
+  },
+  "CHEMBL1169600": {
+    "pref_name": "Interleukin-5",
+    "approved_molecule_ids": [
+      "CHEMBL2107884",
+      "CHEMBL2108429"
+    ]
+  },
+  "CHEMBL249": {
+    "pref_name": "Substance-P receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201782",
+      "CHEMBL1471",
+      "CHEMBL206253",
+      "CHEMBL3707330",
+      "CHEMBL3989919"
+    ]
+  }
+}

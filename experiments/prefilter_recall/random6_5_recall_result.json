@@ -1,0 +1,77 @@
+{
+  "PTGER3": {
+    "target": "PTGER3",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1857.3781000013696,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "MISOPROSTOL"
+    ],
+    "missed": []
+  },
+  "SOAT1": {
+    "target": "SOAT1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1533.6820000011357,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "BENFLUOREX"
+    ]
+  },
+  "CNR1": {
+    "target": "CNR1",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1706.5125000008265,
+    "recall_hits": 3,
+    "recall_pct": 100.0,
+    "caught": [
+      "CANNABIDIOL",
+      "DRONABINOL",
+      "NABILONE"
+    ],
+    "missed": []
+  },
+  "KCNN4": {
+    "target": "KCNN4",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1616.3603000022704,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "CHLORZOXAZONE"
+    ]
+  },
+  "TACR1": {
+    "target": "TACR1",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1633.7593999996898,
+    "recall_hits": 4,
+    "recall_pct": 100.0,
+    "caught": [
+      "FOSAPREPITANT DIMEGLUMINE",
+      "FOSNETUPITANT CHLORIDE HYDROCHLORIDE",
+      "NETUPITANT",
+      "ROLAPITANT HYDROCHLORIDE"
+    ],
+    "missed": []
+  }
+}

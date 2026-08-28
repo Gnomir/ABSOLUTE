@@ -184,6 +184,14 @@ TARGETS = {
     "ryr1":    {"chembl_id": "CHEMBL1846", "pref_name": "Ryanodine receptor 1", "aliases": ["ryr1"]},
     "keap1":   {"chembl_id": "CHEMBL2069156", "pref_name": "Kelch-like ECH-associated protein 1", "aliases": ["keap1"]},
     "slc10a2": {"chembl_id": "CHEMBL2778", "pref_name": "Ileal sodium/bile acid cotransporter", "aliases": ["slc10a2"]},
+    # Added 28.08.2026 (K-151..154 continuation, sixth random census
+    # wave, seed=20260903, partner: "продовжуй, ще одну хвилю на +10").
+    "ghr":    {"chembl_id": "CHEMBL1976", "pref_name": "Growth hormone receptor", "aliases": ["ghr"]},
+    "ptger3": {"chembl_id": "CHEMBL3710", "pref_name": "Prostaglandin E2 receptor EP3 subtype", "aliases": ["ptger3", "ep3"]},
+    "soat1":  {"chembl_id": "CHEMBL2782", "pref_name": "Sterol O-acyltransferase 1", "aliases": ["soat1"]},
+    "cnr1":   {"chembl_id": "CHEMBL218", "pref_name": "Cannabinoid receptor 1", "aliases": ["cnr1", "cb1"]},
+    "kcnn4":  {"chembl_id": "CHEMBL4305", "pref_name": "Intermediate conductance calcium-activated potassium channel protein 4", "aliases": ["kcnn4"]},
+    "tacr1":  {"chembl_id": "CHEMBL249", "pref_name": "Substance-P receptor", "aliases": ["tacr1", "nk1"]},
 }
 
 

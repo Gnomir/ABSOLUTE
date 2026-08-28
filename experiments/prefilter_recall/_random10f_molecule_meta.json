@@ -1,0 +1,122 @@
+{
+  "CHEMBL465": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DRONABINOL",
+    "canonical_smiles": "CCCCCc1cc(O)c2c(c1)OC(C)(C)[C@@H]1CCC(C)=C[C@@H]21"
+  },
+  "CHEMBL111": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RIMONABANT",
+    "canonical_smiles": "Cc1c(C(=O)NN2CCCCC2)nn(-c2ccc(Cl)cc2Cl)c1-c1ccc(Cl)cc1"
+  },
+  "CHEMBL606": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MISOPROSTOL",
+    "canonical_smiles": "CCCCC(C)(O)C/C=C/[C@H]1[C@H](O)CC(=O)[C@@H]1CCCCCCC(=O)OC"
+  },
+  "CHEMBL1371": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CHLORZOXAZONE",
+    "canonical_smiles": "O=c1[nH]c2cc(Cl)ccc2o1"
+  },
+  "CHEMBL190461": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CANNABIDIOL",
+    "canonical_smiles": "C=C(C)[C@@H]1CCC(C)=C[C@H]1c1c(O)cc(CCCCC)cc1O"
+  },
+  "CHEMBL206253": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NETUPITANT",
+    "canonical_smiles": "Cc1ccccc1-c1cc(N2CCN(C)CC2)ncc1N(C)C(=O)C(C)(C)c1cc(C(F)(F)F)cc(C(F)(F)F)c1"
+  },
+  "CHEMBL1471": {
+    "molecule_type": "Small molecule",
+    "pref_name": "APREPITANT",
+    "canonical_smiles": "C[C@@H](O[C@H]1OCCN(Cc2n[nH]c(=O)[nH]2)[C@H]1c1ccc(F)cc1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1"
+  },
+  "CHEMBL400599": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BENFLUOREX",
+    "canonical_smiles": "CC(Cc1cccc(C(F)(F)F)c1)NCCOC(=O)c1ccccc1"
+  },
+  "CHEMBL1201620": {
+    "molecule_type": "Protein",
+    "pref_name": "SOMATREM",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201515": {
+    "molecule_type": "Protein",
+    "pref_name": "PEGVISOMANT",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201621": {
+    "molecule_type": "Protein",
+    "pref_name": "SOMATROPIN",
+    "canonical_smiles": null
+  },
+  "CHEMBL1201782": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FOSAPREPITANT DIMEGLUMINE",
+    "canonical_smiles": "CNC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO.CNC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO.C[C@@H](O[C@H]1OCCN(Cc2nn(P(=O)(O)O)c(=O)[nH]2)[C@H]1c1ccc(F)cc1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1"
+  },
+  "CHEMBL1743029": {
+    "molecule_type": "Antibody",
+    "pref_name": "IBALIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2095222": {
+    "molecule_type": "Protein",
+    "pref_name": "OCRIPLASMIN",
+    "canonical_smiles": null
+  },
+  "CHEMBL2107884": {
+    "molecule_type": "Antibody",
+    "pref_name": "RESLIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108429": {
+    "molecule_type": "Antibody",
+    "pref_name": "MEPOLIZUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2108594": {
+    "molecule_type": "Protein",
+    "pref_name": "EPTOTERMIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2109171": {
+    "molecule_type": "Protein",
+    "pref_name": "DIBOTERMIN ALFA",
+    "canonical_smiles": null
+  },
+  "CHEMBL2218896": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NABILONE",
+    "canonical_smiles": "CCCCCCC(C)(C)c1cc(O)c2c(c1)OC(C)(C)C1CCC(=O)CC21"
+  },
+  "CHEMBL3707290": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SOMAPACITAN",
+    "canonical_smiles": "C=C(CCCCCCCCCCCCCCCc1nnn[nH]1)NS(=O)(=O)CCCC(=O)NCCOCCOCC(=O)N[C@@H](CCC(=O)N[C@@H](CCC(=O)NCCOCCOCC(=O)N[C@@H](CCCCNC(=O)CSC[C@H](N)C(=O)O)C(N)=O)C(=O)O)C(=O)O"
+  },
+  "CHEMBL3707330": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ROLAPITANT HYDROCHLORIDE",
+    "canonical_smiles": "C[C@@H](OC[C@@]1(c2ccccc2)CC[C@]2(CCC(=O)N2)CN1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1.Cl.O"
+  },
+  "CHEMBL3989919": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FOSNETUPITANT CHLORIDE HYDROCHLORIDE",
+    "canonical_smiles": "Cc1ccccc1-c1cc(N2CC[N+](C)(COP(=O)(O)O)CC2)ncc1N(C)C(=O)C(C)(C)c1cc(C(F)(F)F)cc(C(F)(F)F)c1.Cl.[Cl-]"
+  },
+  "CHEMBL4297830": {
+    "molecule_type": "Protein",
+    "pref_name": "SOMATROGON",
+    "canonical_smiles": null
+  },
+  "CHEMBL4298185": {
+    "molecule_type": "Protein",
+    "pref_name": "LONAPEGSOMATROPIN",
+    "canonical_smiles": null
+  }
+}

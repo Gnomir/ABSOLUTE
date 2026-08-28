@@ -1,0 +1,84 @@
+{
+  "PTGER3": {
+    "MISOPROSTOL": {
+      "chembl_molecule_id": "CHEMBL606",
+      "smiles": "CCCCC(C)(O)C/C=C/[C@H]1[C@H](O)CC(=O)[C@@H]1CCCCCCC(=O)OC",
+      "similarity_to_reference": 0.3699,
+      "leak_free": true
+    }
+  },
+  "SOAT1": {
+    "BENFLUOREX": {
+      "chembl_molecule_id": "CHEMBL400599",
+      "smiles": "CC(Cc1cccc(C(F)(F)F)c1)NCCOC(=O)c1ccccc1",
+      "similarity_to_reference": 0.2857,
+      "leak_free": true
+    }
+  },
+  "CNR1": {
+    "RIMONABANT": {
+      "chembl_molecule_id": "CHEMBL111",
+      "smiles": "Cc1c(C(=O)NN2CCCCC2)nn(-c2ccc(Cl)cc2Cl)c1-c1ccc(Cl)cc1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "CANNABIDIOL": {
+      "chembl_molecule_id": "CHEMBL190461",
+      "smiles": "C=C(C)[C@@H]1CCC(C)=C[C@H]1c1c(O)cc(CCCCC)cc1O",
+      "similarity_to_reference": 0.4,
+      "leak_free": true
+    },
+    "NABILONE": {
+      "chembl_molecule_id": "CHEMBL2218896",
+      "smiles": "CCCCCCC(C)(C)c1cc(O)c2c(c1)OC(C)(C)C1CCC(=O)CC21",
+      "similarity_to_reference": 0.6721,
+      "leak_free": true
+    },
+    "DRONABINOL": {
+      "chembl_molecule_id": "CHEMBL465",
+      "smiles": "CCCCCc1cc(O)c2c(c1)OC(C)(C)[C@@H]1CCC(C)=C[C@@H]21",
+      "similarity_to_reference": 0.7018,
+      "leak_free": true
+    }
+  },
+  "KCNN4": {
+    "CHLORZOXAZONE": {
+      "chembl_molecule_id": "CHEMBL1371",
+      "smiles": "O=c1[nH]c2cc(Cl)ccc2o1",
+      "similarity_to_reference": 0.1515,
+      "leak_free": true
+    }
+  },
+  "TACR1": {
+    "FOSAPREPITANT DIMEGLUMINE": {
+      "chembl_molecule_id": "CHEMBL1201782",
+      "smiles": "CNC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO.CNC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO.C[C@@H](O[C@H]1OCCN(Cc2nn(P(=O)(O)O)c(=O)[nH]2)[C@H]1c1ccc(F)cc1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1",
+      "similarity_to_reference": 0.6111,
+      "leak_free": true
+    },
+    "APREPITANT": {
+      "chembl_molecule_id": "CHEMBL1471",
+      "smiles": "C[C@@H](O[C@H]1OCCN(Cc2n[nH]c(=O)[nH]2)[C@H]1c1ccc(F)cc1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "NETUPITANT": {
+      "chembl_molecule_id": "CHEMBL206253",
+      "smiles": "Cc1ccccc1-c1cc(N2CCN(C)CC2)ncc1N(C)C(=O)C(C)(C)c1cc(C(F)(F)F)cc(C(F)(F)F)c1",
+      "similarity_to_reference": 0.4762,
+      "leak_free": true
+    },
+    "ROLAPITANT HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL3707330",
+      "smiles": "C[C@@H](OC[C@@]1(c2ccccc2)CC[C@]2(CCC(=O)N2)CN1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1.Cl.O",
+      "similarity_to_reference": 0.4706,
+      "leak_free": true
+    },
+    "FOSNETUPITANT CHLORIDE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL3989919",
+      "smiles": "Cc1ccccc1-c1cc(N2CC[N+](C)(COP(=O)(O)O)CC2)ncc1N(C)C(=O)C(C)(C)c1cc(C(F)(F)F)cc(C(F)(F)F)c1.Cl.[Cl-]",
+      "similarity_to_reference": 0.4271,
+      "leak_free": true
+    }
+  }
+}
