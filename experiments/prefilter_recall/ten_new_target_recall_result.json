@@ -1,0 +1,82 @@
+{
+  "AR": {
+    "target": "AR",
+    "n_actives": 6,
+    "n_inserted": 7811,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1888.3034000009502,
+    "recall_hits": 3,
+    "recall_pct": 50.0,
+    "caught": [
+      "Bicalutamide",
+      "Flutamide",
+      "Nilutamide"
+    ],
+    "missed": [
+      "Apalutamide",
+      "Darolutamide",
+      "Enzalutamide"
+    ]
+  },
+  "ESR1": {
+    "target": "ESR1",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1603.0969000003097,
+    "recall_hits": 3,
+    "recall_pct": 100.0,
+    "caught": [
+      "Fulvestrant",
+      "Tamoxifen",
+      "Toremifene"
+    ],
+    "missed": []
+  },
+  "TOP1": {
+    "target": "TOP1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1618.4503000004042,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "Irinotecan"
+    ],
+    "missed": []
+  },
+  "DPP4": {
+    "target": "DPP4",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1582.705500000884,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Alogliptin",
+      "Sitagliptin"
+    ],
+    "missed": []
+  },
+  "PTGS2": {
+    "target": "PTGS2",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1562.4281000000337,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Etoricoxib",
+      "Valdecoxib"
+    ],
+    "missed": []
+  }
+}

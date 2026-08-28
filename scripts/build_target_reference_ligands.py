@@ -92,6 +92,28 @@ TARGETS = {
     "kit":    {"chembl_id": "CHEMBL1936", "pref_name": "Mast/stem cell growth factor receptor Kit", "aliases": ["kit", "cd117"]},
     "pik3ca": {"chembl_id": "CHEMBL4005", "pref_name": "Phosphatidylinositol 4,5-bisphosphate 3-kinase catalytic subunit alpha isoform", "aliases": ["pik3ca"]},
     "ntrk1":  {"chembl_id": "CHEMBL2815", "pref_name": "High affinity nerve growth factor receptor", "aliases": ["ntrk1", "trka"]},
+    # Added 28.08.2026 (partner request: expand 20 -> 30 curated targets).
+    # Deliberately diversified beyond kinases this round: 2 nuclear hormone
+    # receptors (AR/ESR1, strong sample size), 1 apoptosis regulator
+    # (BCL2), 2 metabolic enzymes (IDH1/IDH2, mutant-selective drugs), 1
+    # epigenetic writer (EZH2), 1 DNA topoisomerase (TOP1, natural-product
+    # chemotype -- structurally very different from the kinase inhibitors
+    # dominating the rest of this set), 1 epigenetic eraser (HDAC1), 1
+    # non-oncology metabolic target (DPP4, diabetes), 1 non-oncology
+    # inflammation target (PTGS2/COX-2). Each chembl_id cross-checked via
+    # a disambiguating query (Homo sapiens + SINGLE PROTEIN only -- several
+    # of these, e.g. AR/ESR1/IDH1/IDH2, returned PROTEIN-PROTEIN
+    # INTERACTION or PROTEIN FAMILY entries first that had to be excluded).
+    "ar":     {"chembl_id": "CHEMBL1871", "pref_name": "Androgen receptor", "aliases": ["ar", "androgen receptor", "nr3c4"]},
+    "esr1":   {"chembl_id": "CHEMBL206", "pref_name": "Estrogen receptor", "aliases": ["esr1", "estrogen receptor", "er-alpha", "era"]},
+    "bcl2":   {"chembl_id": "CHEMBL4860", "pref_name": "Apoptosis regulator Bcl-2", "aliases": ["bcl2", "bcl-2"]},
+    "idh1":   {"chembl_id": "CHEMBL2007625", "pref_name": "Isocitrate dehydrogenase [NADP] cytoplasmic", "aliases": ["idh1"]},
+    "idh2":   {"chembl_id": "CHEMBL3991501", "pref_name": "Isocitrate dehydrogenase [NADP], mitochondrial", "aliases": ["idh2"]},
+    "ezh2":   {"chembl_id": "CHEMBL2189110", "pref_name": "Histone-lysine N-methyltransferase EZH2", "aliases": ["ezh2"]},
+    "top1":   {"chembl_id": "CHEMBL1781", "pref_name": "DNA topoisomerase 1", "aliases": ["top1", "topoisomerase i", "topo1"]},
+    "hdac1":  {"chembl_id": "CHEMBL325", "pref_name": "Histone deacetylase 1", "aliases": ["hdac1"]},
+    "dpp4":   {"chembl_id": "CHEMBL284", "pref_name": "Dipeptidyl peptidase 4", "aliases": ["dpp4", "dpp-4", "cd26"]},
+    "ptgs2":  {"chembl_id": "CHEMBL230", "pref_name": "Prostaglandin G/H synthase 2", "aliases": ["ptgs2", "cox2", "cox-2"]},
 }
 
 
