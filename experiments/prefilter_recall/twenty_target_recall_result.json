@@ -1,0 +1,92 @@
+{
+  "FLT3": {
+    "target": "FLT3",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1907.2058000001562,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "Midostaurin"
+    ],
+    "missed": []
+  },
+  "BTK": {
+    "target": "BTK",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1639.373799999703,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Acalabrutinib",
+      "Zanubrutinib"
+    ],
+    "missed": []
+  },
+  "MAP2K1": {
+    "target": "MAP2K1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1683.7059999998019,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "Binimetinib"
+    ],
+    "missed": []
+  },
+  "KIT": {
+    "target": "KIT",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1553.3833999998024,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Regorafenib",
+      "Ripretinib"
+    ],
+    "missed": []
+  },
+  "PIK3CA": {
+    "target": "PIK3CA",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1585.5940000001283,
+    "recall_hits": 2,
+    "recall_pct": 66.66666666666666,
+    "caught": [
+      "Alpelisib",
+      "Copanlisib"
+    ],
+    "missed": [
+      "Duvelisib"
+    ]
+  },
+  "CDK4": {
+    "target": "CDK4",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1599.6047999997245,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "Palbociclib",
+      "Ribociclib"
+    ],
+    "missed": []
+  }
+}

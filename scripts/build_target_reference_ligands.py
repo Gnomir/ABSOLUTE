@@ -75,6 +75,23 @@ TARGETS = {
     # exist for leak-free positive-control testing.
     "alk":    {"search": "ALK", "aliases": ["alk", "anaplastic lymphoma kinase"]},
     "met":    {"search": "MET", "aliases": ["met", "c-met", "hgfr"]},
+    # Added 28.08.2026 (K-148: partner request to expand 10 -> 20 curated
+    # targets for a statistically stronger aggregate recall figure).
+    # Pinned by chembl_id (see build_target()'s pin path above) -- each ID
+    # cross-checked with a disambiguating query before use, e.g. "FGFR1"
+    # itself (not "fibroblast growth factor receptor 1", which returned
+    # the FGF ligands, not the receptor) and "TrkA" (alternate name for
+    # NTRK1, cross-confirmed against the same ID as a literal "NTRK1" query).
+    "cdk4":   {"chembl_id": "CHEMBL331", "pref_name": "Cyclin-dependent kinase 4", "aliases": ["cdk4"]},
+    "flt3":   {"chembl_id": "CHEMBL1974", "pref_name": "Receptor-type tyrosine-protein kinase FLT3", "aliases": ["flt3"]},
+    "btk":    {"chembl_id": "CHEMBL5251", "pref_name": "Tyrosine-protein kinase BTK", "aliases": ["btk", "bruton tyrosine kinase"]},
+    "ret":    {"chembl_id": "CHEMBL2041", "pref_name": "Proto-oncogene tyrosine-protein kinase receptor Ret", "aliases": ["ret"]},
+    "map2k1": {"chembl_id": "CHEMBL3587", "pref_name": "Dual specificity mitogen-activated protein kinase kinase 1", "aliases": ["map2k1", "mek1"]},
+    "fgfr1":  {"chembl_id": "CHEMBL3650", "pref_name": "Fibroblast growth factor receptor 1", "aliases": ["fgfr1"]},
+    "ros1":   {"chembl_id": "CHEMBL5568", "pref_name": "Proto-oncogene tyrosine-protein kinase ROS", "aliases": ["ros1", "ros"]},
+    "kit":    {"chembl_id": "CHEMBL1936", "pref_name": "Mast/stem cell growth factor receptor Kit", "aliases": ["kit", "cd117"]},
+    "pik3ca": {"chembl_id": "CHEMBL4005", "pref_name": "Phosphatidylinositol 4,5-bisphosphate 3-kinase catalytic subunit alpha isoform", "aliases": ["pik3ca"]},
+    "ntrk1":  {"chembl_id": "CHEMBL2815", "pref_name": "High affinity nerve growth factor receptor", "aliases": ["ntrk1", "trka"]},
 }
 
 
@@ -140,6 +157,19 @@ def fetch_potent_activities(target_id: str):
 
 
 def build_target(key: str, cfg: dict):
+    # Optional "chembl_id"/"pref_name" pin bypasses the free-text search
+    # entirely. Added 28.08.2026 (K-148) after find_human_target_id()'s
+    # naive first-match logic was caught returning the wrong target for
+    # ambiguous queries under load -- "fibroblast growth factor receptor 1"
+    # returned FGF1/FGF2 (the ligands, not the receptor) and "MET" once
+    # returned "Granzyme M". Every target added since K-141 is pinned by
+    # ID, manually cross-checked via a disambiguating query before adding.
+    if "chembl_id" in cfg:
+        target_id, pref_name = cfg["chembl_id"], cfg["pref_name"]
+        log(f"=== {key} ({target_id}, pinned) ===")
+        log(f"  using pinned ID: {target_id} ({pref_name})")
+        return _build_from_resolved(key, target_id, pref_name, cfg)
+
     log(f"=== {key} ({cfg['search']}) ===")
     found = find_human_target_id(cfg["search"])
     if found is None:
@@ -147,7 +177,12 @@ def build_target(key: str, cfg: dict):
         return None
     target_id, pref_name = found
     log(f"  resolved: {target_id} ({pref_name})")
+    return _build_from_resolved(key, target_id, pref_name, cfg)
 
+
+def _build_from_resolved(key: str, target_id: str, pref_name: str, cfg: dict):
+    """Shared tail of build_target(): fetch/filter/fingerprint once a
+    target_chembl_id is known, whether via free-text search or a pin."""
     activities = fetch_potent_activities(target_id)
     log(f"  {len(activities)} total IC50/Ki (nM) records")
 
