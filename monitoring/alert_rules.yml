@@ -354,3 +354,37 @@ groups:
           summary: "HoloMisha circuit breaker recovery failing"
           description: "Circuit breaker attempting recovery but failing. HALF_OPEN → OPEN
             transitions detected. Service not yet stable."
+
+  # ── Universal Architecture Monitoring (28.08.2026) ─────────────────────────
+  # Partner request: "універсальний моніторинг-сервіс для ядра,
+  # архітектурних подій, RAST, WASM, PYTHON як резервних компонентів".
+  # Metrics from api/routes/prometheus_metrics.py (ENGINE_CIRCUIT_BREAKER_STATE,
+  # ENGINE_AVAILABILITY), fed by api/utils/architectural_events.py.
+  - name: architecture_monitoring
+    interval: 15s
+    rules:
+      - alert: AbsoluteEngineCircuitBreakerOpen
+        expr: engine_circuit_breaker_state == 2
+        for: 5m
+        labels:
+          severity: warning
+          service: engine
+        annotations:
+          summary: "A.B.S.O.L.U.T.E. engine circuit breaker OPEN: {{ $labels.engine }}"
+          description: "Circuit breaker for {{ $labels.engine }} has been OPEN for 5+
+            minutes — requests are falling back to the next engine tier. Check
+            GET /api/v1/monitoring/architecture/events for the triggering failures."
+
+      - alert: AbsoluteAllComputeEnginesDown
+        expr: |
+          sum(engine_availability{engine=~"rust_native|wasm_log_tensor|wasm_unlimited_sovereign"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: engine
+        annotations:
+          summary: "CRITICAL: all A.B.S.O.L.U.T.E. compute engines offline"
+          description: "Rust Native, WASM Log-Tensor, and WASM Unlimited Sovereign are
+            all reporting offline simultaneously — only the Python fallback (O(1) but
+            far below production throughput) is serving requests. Immediate
+            investigation required."

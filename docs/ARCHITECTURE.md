@@ -151,7 +151,14 @@ api/
 │   ├── subscriptions.py          # Stripe billing
 │   ├── license.py                # License info/usage/compliance/audit
 │   ├── roi.py                    # Public ROI calculator (no auth required)
+│   ├── architecture_monitor.py   # Universal architecture monitoring service (28.08.2026):
+│   │                              #   GET /monitoring/architecture/{status,events} — engine
+│   │                              #   online/offline + circuit breaker state + event history
 │   └── [batch, demo, blockchain, telemetry, kernel_route]
+├── utils/
+│   └── architectural_events.py   # Event store backing architecture_monitor.py — records
+│                                  #   circuit breaker transitions, engine status flips,
+│                                  #   WASM cold start (bounded ring buffer, never raises)
 ├── middleware/
 │   ├── jwt_auth.py               # JWT HS256 + bcrypt+SHA3-512 + Redis revocation
 │   ├── rate_limiter.py           # Redis sliding window (trusted-proxy IP extraction)

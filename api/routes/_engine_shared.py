@@ -314,6 +314,35 @@ _CB_HALF_OPEN_PROBES: int = int(
     _os.environ.get("ABSOLUTE_CB_HALF_OPEN_PROBES", "3"))
 
 
+def _record_cb_event(
+    category: str, engine: str, severity: str, message: str,
+    details: Optional[dict] = None,
+) -> None:
+    """Record a circuit-breaker state-transition as an architectural
+    event + update the Prometheus state gauge. Lazy imports (same
+    pattern as _record_engine_usage) so a standalone script importing
+    this module doesn't need the full FastAPI/prometheus stack, and a
+    metrics failure never breaks the circuit breaker itself.
+    """
+    try:
+        from api.utils.architectural_events import record_event
+        record_event(category, engine or "engine", severity, message, details)
+    except Exception:
+        pass
+    try:
+        from api.routes.prometheus_metrics import set_circuit_breaker_state
+        state_by_category = {
+            "circuit_breaker_open": "OPEN",
+            "circuit_breaker_half_open": "HALF_OPEN",
+            "circuit_breaker_closed": "CLOSED",
+        }
+        cb_state = state_by_category.get(category)
+        if cb_state:
+            set_circuit_breaker_state(engine or "engine", cb_state)
+    except Exception:
+        pass
+
+
 class EngineCircuitBreaker:
     """
     3-state circuit breaker (CLOSED → OPEN → HALF_OPEN → CLOSED).
@@ -400,6 +429,13 @@ class EngineCircuitBreaker:
                     self.window_seconds,
                     self.cooldown_seconds,
                 )
+                _record_cb_event(
+                    "circuit_breaker_open", self.name, "critical",
+                    f"Circuit breaker [{self.name or 'engine'}] OPEN: "
+                    f"weighted_sum={weighted_sum:.1f} (threshold={self.max_failures}) "
+                    f"in {self.window_seconds}s window, cooldown={self.cooldown_seconds}s",
+                    {"weighted_sum": weighted_sum, "max_failures": self.max_failures},
+                )
 
     def record_success(self) -> None:
         """Record a successful probe during HALF_OPEN state.
@@ -422,6 +458,11 @@ class EngineCircuitBreaker:
                     self.name or "engine",
                     self.half_open_max_probes,
                 )
+                _record_cb_event(
+                    "circuit_breaker_closed", self.name, "info",
+                    f"Circuit breaker [{self.name or 'engine'}] CLOSED after "
+                    f"{self.half_open_max_probes} probe successes",
+                )
 
     def is_open(self) -> bool:
         """Return True when circuit is OPEN (should skip this engine).
@@ -439,6 +480,11 @@ class EngineCircuitBreaker:
                     logger.info(
                         "Circuit breaker [%s] HALF_OPEN: allowing probe requests.",
                         self.name or "engine",
+                    )
+                    _record_cb_event(
+                        "circuit_breaker_half_open", self.name, "warning",
+                        f"Circuit breaker [{self.name or 'engine'}] HALF_OPEN: "
+                        f"allowing probe requests",
                     )
                     return False
                 return True
@@ -597,9 +643,17 @@ def _warm_wasm_engine() -> None:
     """
     try:
         _get_wasm_engine()
+        _record_cb_event(
+            "wasm_cold_start", "wasm_log_tensor", "info",
+            "WASM engine cold start succeeded",
+        )
     except Exception as e:
         # Non-fatal: WASM may be unavailable in some environments (CI, dev)
         logger.warning("Eager WASM warm-up skipped: %s", e)
+        _record_cb_event(
+            "wasm_cold_start", "wasm_log_tensor", "warning",
+            f"WASM engine cold start failed: {e}",
+        )
 
 
 # Trigger pre-warm at import time — effective with gunicorn --preload.

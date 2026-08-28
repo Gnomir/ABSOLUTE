@@ -113,6 +113,7 @@ from api.routes import module_config as module_config_routes
 from api.routes import sovereign as sovereign_routes
 from api.routes import crypto as crypto_routes
 from api.routes import dialogue as dialogue_routes
+from api.routes import architecture_monitor as architecture_monitor_routes
 # NEW: Hybrid Pipeline API
 from api.routes import hybrid_pipeline as hybrid_pipeline_routes
 from api.db.param_schema_loader import seed_parameter_schemas
@@ -688,6 +689,10 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         dialogue_routes.router, prefix="/api/v1", tags=["dialogue"]
+    )
+    app.include_router(
+        architecture_monitor_routes.router, prefix="/api/v1",
+        tags=["architecture-monitor"],
     )
 
     # Prometheus metrics endpoint

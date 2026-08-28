@@ -95,6 +95,28 @@ ENGINE_ACTIVE_JOBS = Gauge(
     ["engine_type"],
 )
 
+# Architectural Event Metrics (28.08.2026, partner request: universal
+# monitoring service for core/architecture/Rust/WASM/Python) — see
+# api/utils/architectural_events.py for the underlying event store.
+ARCHITECTURAL_EVENTS_TOTAL = Counter(
+    "architectural_events_total",
+    "Total architectural events (circuit breaker transitions, engine "
+    "status flips, cold starts, consensus/sentinel checks)",
+    ["category", "engine", "severity"],
+)
+
+ENGINE_CIRCUIT_BREAKER_STATE = Gauge(
+    "engine_circuit_breaker_state",
+    "Circuit breaker state per engine (0=CLOSED, 1=HALF_OPEN, 2=OPEN)",
+    ["engine"],
+)
+
+ENGINE_AVAILABILITY = Gauge(
+    "engine_availability",
+    "Live engine availability probe result (1=online, 0=offline)",
+    ["engine"],
+)
+
 # License Metrics
 LICENSE_VALIDATIONS_TOTAL = Counter(
     "license_validations_total",
@@ -392,6 +414,34 @@ def record_engine_computation(
         ENGINE_OPS_PER_SECOND.labels(
             engine_type=engine_type
         ).set(ops_per_sec)
+
+
+def record_architectural_event(category: str, engine: str, severity: str):
+    """Increment the architectural-event counter. Called from
+    api/utils/architectural_events.py::record_event() — kept as a thin
+    wrapper so the event store itself has no direct prometheus_client
+    import (mirrors the _record_engine_usage -> record_engine_computation
+    split already established for engine usage tracking).
+    """
+    ARCHITECTURAL_EVENTS_TOTAL.labels(
+        category=category, engine=engine, severity=severity
+    ).inc()
+
+
+_CB_STATE_VALUES = {"CLOSED": 0, "HALF_OPEN": 1, "OPEN": 2}
+
+
+def set_circuit_breaker_state(engine: str, state: str):
+    """Set the circuit breaker state gauge. `state` must be one of
+    CLOSED/HALF_OPEN/OPEN (EngineCircuitBreaker's own state strings)."""
+    value = _CB_STATE_VALUES.get(state)
+    if value is not None:
+        ENGINE_CIRCUIT_BREAKER_STATE.labels(engine=engine).set(value)
+
+
+def set_engine_availability(engine: str, online: bool):
+    """Set the live engine-availability gauge (1=online, 0=offline)."""
+    ENGINE_AVAILABILITY.labels(engine=engine).set(1 if online else 0)
 
 
 def record_license_validation(valid: bool, expired: bool = False):

@@ -539,6 +539,38 @@ async def cancel_job(job_id: str) -> dict:
     }
 
 
+# Last-known status per engine, for online<->offline transition detection
+# (module-level, process-lifetime — same scope as _engine_usage_stats in
+# api/routes/_engine_shared.py). Not thread-lock-protected: a lost update
+# under a rare race just means a transition event is missed or duplicated
+# once, never a crash or wrong computation result — acceptable for
+# observability, unlike the circuit breaker itself.
+_last_engine_status: dict = {}
+
+
+def _track_engine_status_transition(engine: str, status: str) -> None:
+    """Emit an architectural event + update the availability gauge only
+    when `status` differs from what was last observed for this engine."""
+    try:
+        from api.utils.architectural_events import record_event
+        from api.routes.prometheus_metrics import set_engine_availability
+
+        online = status == "online"
+        set_engine_availability(engine, online)
+
+        prev = _last_engine_status.get(engine)
+        _last_engine_status[engine] = status
+        if prev is not None and prev != status:
+            record_event(
+                "engine_status_changed", engine,
+                "warning" if not online else "info",
+                f"Engine [{engine}] status changed: {prev} -> {status}",
+                {"previous_status": prev, "new_status": status},
+            )
+    except Exception:
+        pass
+
+
 @router.get(
     "/compute/engines/status",
     response_model=List[EngineStatus],
@@ -584,6 +616,15 @@ async def get_engines_status() -> List[EngineStatus]:
 
     cpu_load = round(_psutil.cpu_percent(interval=0.1), 1) if _psutil else 0.0
     usage = get_engine_usage_snapshot()
+
+    # Architectural events (28.08.2026, partner request): emit an event
+    # only on an online<->offline TRANSITION, not on every poll of this
+    # endpoint — a monitoring dashboard polling every few seconds would
+    # otherwise flood the event store with "still online" noise.
+    _track_engine_status_transition("rust_native", rust_status)
+    _track_engine_status_transition("wasm_log_tensor", wasm_status)
+    _track_engine_status_transition("wasm_unlimited_sovereign", wasm_status)
+    _track_engine_status_transition("python_fallback", "online")
 
     def _usage_fields(label: str) -> dict:
         u = usage.get(label, {})
