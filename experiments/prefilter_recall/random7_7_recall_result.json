@@ -1,0 +1,99 @@
+{
+  "DNMT3A": {
+    "target": "DNMT3A",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1882.0287000053213,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "AZACITIDINE",
+      "DECITABINE"
+    ]
+  },
+  "CRHR1": {
+    "target": "CRHR1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1575.743199995486,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "CRINECERFONT"
+    ],
+    "missed": []
+  },
+  "TEK": {
+    "target": "TEK",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1646.2627000000793,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "VANDETANIB"
+    ]
+  },
+  "DHCR24": {
+    "target": "DHCR24",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1544.5391999965068,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "TRIPARANOL"
+    ]
+  },
+  "CFTR": {
+    "target": "CFTR",
+    "n_actives": 6,
+    "n_inserted": 7811,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1517.6944999984698,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DEUTIVACAFTOR",
+      "ELEXACAFTOR",
+      "IVACAFTOR",
+      "LUMACAFTOR",
+      "TEZACAFTOR",
+      "VANZACAFTOR"
+    ]
+  },
+  "TOP2A": {
+    "target": "TOP2A",
+    "n_actives": 7,
+    "n_inserted": 7812,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1608.100799996464,
+    "recall_hits": 5,
+    "recall_pct": 71.42857142857143,
+    "caught": [
+      "DAUNORUBICIN CITRATE",
+      "DAUNORUBICIN HYDROCHLORIDE",
+      "DOXORUBICIN HYDROCHLORIDE",
+      "IDARUBICIN HYDROCHLORIDE",
+      "VALRUBICIN"
+    ],
+    "missed": [
+      "ETOPOSIDE PHOSPHATE",
+      "MITOXANTRONE HYDROCHLORIDE"
+    ]
+  }
+}

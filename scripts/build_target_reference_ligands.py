@@ -192,6 +192,16 @@ TARGETS = {
     "cnr1":   {"chembl_id": "CHEMBL218", "pref_name": "Cannabinoid receptor 1", "aliases": ["cnr1", "cb1"]},
     "kcnn4":  {"chembl_id": "CHEMBL4305", "pref_name": "Intermediate conductance calcium-activated potassium channel protein 4", "aliases": ["kcnn4"]},
     "tacr1":  {"chembl_id": "CHEMBL249", "pref_name": "Substance-P receptor", "aliases": ["tacr1", "nk1"]},
+    # Added 28.08.2026 (K-151..155 continuation, seventh random census
+    # wave, seed=20260904, partner: "продовжуй, чекаю решту цілей").
+    "dnmt3a": {"chembl_id": "CHEMBL1992", "pref_name": "DNA (cytosine-5)-methyltransferase 3A", "aliases": ["dnmt3a"]},
+    "crhr1":  {"chembl_id": "CHEMBL1800", "pref_name": "Corticotropin-releasing factor receptor 1", "aliases": ["crhr1"]},
+    "tek":    {"chembl_id": "CHEMBL4128", "pref_name": "Angiopoietin-1 receptor", "aliases": ["tek", "tie2"]},
+    "dhcr24": {"chembl_id": "CHEMBL2331059", "pref_name": "Delta(24)-sterol reductase", "aliases": ["dhcr24"]},
+    "hck":    {"chembl_id": "CHEMBL3234", "pref_name": "Tyrosine-protein kinase HCK", "aliases": ["hck"]},
+    "cftr":   {"chembl_id": "CHEMBL4051", "pref_name": "Cystic fibrosis transmembrane conductance regulator", "aliases": ["cftr"]},
+    "kcnj11": {"chembl_id": "CHEMBL1886", "pref_name": "ATP-sensitive inward rectifier potassium channel 11", "aliases": ["kcnj11"]},
+    "top2a":  {"chembl_id": "CHEMBL1806", "pref_name": "DNA topoisomerase 2-alpha", "aliases": ["top2a"]},
 }
 
 

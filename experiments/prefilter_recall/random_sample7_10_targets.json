@@ -1,0 +1,77 @@
+{
+  "CHEMBL1959": {
+    "pref_name": "Interleukin-1 receptor type 1",
+    "approved_molecule_ids": [
+      "CHEMBL1201570"
+    ]
+  },
+  "CHEMBL1992": {
+    "pref_name": "DNA (cytosine-5)-methyltransferase 3A",
+    "approved_molecule_ids": [
+      "CHEMBL1201129",
+      "CHEMBL1489"
+    ]
+  },
+  "CHEMBL1800": {
+    "pref_name": "Corticotropin-releasing factor receptor 1",
+    "approved_molecule_ids": [
+      "CHEMBL291657"
+    ]
+  },
+  "CHEMBL4128": {
+    "pref_name": "Angiopoietin-1 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1946170",
+      "CHEMBL24828"
+    ]
+  },
+  "CHEMBL2331059": {
+    "pref_name": "Delta(24)-sterol reductase",
+    "approved_molecule_ids": [
+      "CHEMBL187709"
+    ]
+  },
+  "CHEMBL3234": {
+    "pref_name": "Tyrosine-protein kinase HCK",
+    "approved_molecule_ids": [
+      "CHEMBL288441"
+    ]
+  },
+  "CHEMBL4051": {
+    "pref_name": "Cystic fibrosis transmembrane conductance regulator",
+    "approved_molecule_ids": [
+      "CHEMBL2010601",
+      "CHEMBL2103870",
+      "CHEMBL2108184",
+      "CHEMBL3544914",
+      "CHEMBL4297603",
+      "CHEMBL4298128",
+      "CHEMBL5314934"
+    ]
+  },
+  "CHEMBL1887": {
+    "pref_name": "Interferon alpha/beta receptor 1",
+    "approved_molecule_ids": [
+      "CHEMBL2364653"
+    ]
+  },
+  "CHEMBL1886": {
+    "pref_name": "ATP-sensitive inward rectifier potassium channel 11",
+    "approved_molecule_ids": [
+      "CHEMBL181"
+    ]
+  },
+  "CHEMBL1806": {
+    "pref_name": "DNA topoisomerase 2-alpha",
+    "approved_molecule_ids": [
+      "CHEMBL1096885",
+      "CHEMBL1200475",
+      "CHEMBL1200645",
+      "CHEMBL1200976",
+      "CHEMBL1417019",
+      "CHEMBL1563",
+      "CHEMBL178",
+      "CHEMBL359744"
+    ]
+  }
+}

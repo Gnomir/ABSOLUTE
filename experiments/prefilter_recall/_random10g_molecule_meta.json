@@ -1,0 +1,127 @@
+{
+  "CHEMBL24828": {
+    "molecule_type": "Small molecule",
+    "pref_name": "VANDETANIB",
+    "canonical_smiles": "COc1cc2/c(=N/c3ccc(Br)cc3F)nc[nH]c2cc1OCC1CCN(C)CC1"
+  },
+  "CHEMBL288441": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BOSUTINIB",
+    "canonical_smiles": "COc1cc(Nc2c(C#N)cnc3cc(OCCCN4CCN(C)CC4)c(OC)cc23)c(Cl)cc1Cl"
+  },
+  "CHEMBL291657": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CRINECERFONT",
+    "canonical_smiles": "C#CCN(c1nc(-c2cc(C)c(OC)cc2Cl)c(C)s1)[C@@H](CC1CC1)c1ccc(C)c(F)c1"
+  },
+  "CHEMBL187709": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TRIPARANOL",
+    "canonical_smiles": "CCN(CC)CCOc1ccc(C(O)(Cc2ccc(Cl)cc2)c2ccc(C)cc2)cc1"
+  },
+  "CHEMBL178": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DAUNORUBICIN",
+    "canonical_smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(C)=O)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1"
+  },
+  "CHEMBL181": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIAZOXIDE",
+    "canonical_smiles": "CC1=Nc2ccc(Cl)cc2S(=O)(=O)N1"
+  },
+  "CHEMBL1489": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AZACITIDINE",
+    "canonical_smiles": "Nc1ncn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1"
+  },
+  "CHEMBL1563": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DAUNORUBICIN HYDROCHLORIDE",
+    "canonical_smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(C)=O)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1.Cl"
+  },
+  "CHEMBL359744": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DOXORUBICIN HYDROCHLORIDE",
+    "canonical_smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(=O)CO)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1.Cl"
+  },
+  "CHEMBL1096885": {
+    "molecule_type": "Small molecule",
+    "pref_name": "VALRUBICIN",
+    "canonical_smiles": "CCCCC(=O)OCC(=O)[C@]1(O)Cc2c(O)c3c(c(O)c2[C@@H](O[C@H]2C[C@H](NC(=O)C(F)(F)F)[C@H](O)[C@H](C)O2)C1)C(=O)c1c(OC)cccc1C3=O"
+  },
+  "CHEMBL1200475": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DAUNORUBICIN CITRATE",
+    "canonical_smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(C)=O)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1.O=C(O)CC(O)(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL1200645": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ETOPOSIDE PHOSPHATE",
+    "canonical_smiles": "COc1cc([C@@H]2c3cc4c(cc3[C@@H](O[C@@H]3O[C@@H]5CO[C@@H](C)O[C@H]5[C@H](O)[C@H]3O)[C@H]3COC(=O)[C@H]23)OCO4)cc(OC)c1OP(=O)(O)O"
+  },
+  "CHEMBL1200976": {
+    "molecule_type": "Small molecule",
+    "pref_name": "IDARUBICIN HYDROCHLORIDE",
+    "canonical_smiles": "CC(=O)[C@]1(O)Cc2c(O)c3c(c(O)c2[C@@H](O[C@H]2C[C@H](N)[C@H](O)[C@H](C)O2)C1)C(=O)c1ccccc1C3=O.Cl"
+  },
+  "CHEMBL1201129": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DECITABINE",
+    "canonical_smiles": "Nc1ncn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)n1"
+  },
+  "CHEMBL1201570": {
+    "molecule_type": "Protein",
+    "pref_name": "ANAKINRA",
+    "canonical_smiles": null
+  },
+  "CHEMBL1417019": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MITOXANTRONE HYDROCHLORIDE",
+    "canonical_smiles": "Cl.Cl.O=C1c2c(O)ccc(O)c2C(=O)c2c(NCCNCCO)ccc(NCCNCCO)c21"
+  },
+  "CHEMBL1946170": {
+    "molecule_type": "Small molecule",
+    "pref_name": "REGORAFENIB",
+    "canonical_smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)c(F)c2)ccn1"
+  },
+  "CHEMBL2010601": {
+    "molecule_type": "Small molecule",
+    "pref_name": "IVACAFTOR",
+    "canonical_smiles": "CC(C)(C)c1cc(C(C)(C)C)c(NC(=O)c2c[nH]c3ccccc3c2=O)cc1O"
+  },
+  "CHEMBL2103870": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LUMACAFTOR",
+    "canonical_smiles": "Cc1ccc(NC(=O)C2(c3ccc4c(c3)OC(F)(F)O4)CC2)nc1-c1cccc(C(=O)O)c1"
+  },
+  "CHEMBL2108184": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CROFELEMER",
+    "canonical_smiles": null
+  },
+  "CHEMBL2364653": {
+    "molecule_type": "Antibody",
+    "pref_name": "ANIFROLUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL3544914": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TEZACAFTOR",
+    "canonical_smiles": "CC(C)(CO)c1cc2cc(NC(=O)C3(c4ccc5c(c4)OC(F)(F)O5)CC3)c(F)cc2n1C[C@@H](O)CO"
+  },
+  "CHEMBL4297603": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEUTIVACAFTOR",
+    "canonical_smiles": "[2H]C([2H])([2H])C(c1cc(C(C)(C)C)c(NC(=O)c2c[nH]c3ccccc3c2=O)cc1O)(C([2H])([2H])[2H])C([2H])([2H])[2H]"
+  },
+  "CHEMBL4298128": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ELEXACAFTOR",
+    "canonical_smiles": "Cc1nn(C)cc1S(=O)(=O)NC(=O)c1ccc(-n2ccc(OCC(C)(C)C(F)(F)F)n2)nc1N1C[C@@H](C)CC1(C)C"
+  },
+  "CHEMBL5314934": {
+    "molecule_type": "Small molecule",
+    "pref_name": "VANZACAFTOR",
+    "canonical_smiles": "CC1(C)C[C@@H]2CCCNc3cccc(n3)S(=O)(=O)NC(=O)c3ccc(-n4ccc(OCCC5C6(CC6)C56CC6)n4)nc3N1C2"
+  }
+}

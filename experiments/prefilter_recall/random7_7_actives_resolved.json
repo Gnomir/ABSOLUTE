@@ -1,0 +1,142 @@
+{
+  "DNMT3A": {
+    "DECITABINE": {
+      "chembl_molecule_id": "CHEMBL1201129",
+      "smiles": "Nc1ncn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)n1",
+      "similarity_to_reference": 0.1075,
+      "leak_free": true
+    },
+    "AZACITIDINE": {
+      "chembl_molecule_id": "CHEMBL1489",
+      "smiles": "Nc1ncn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1",
+      "similarity_to_reference": 0.0978,
+      "leak_free": true
+    }
+  },
+  "CRHR1": {
+    "CRINECERFONT": {
+      "chembl_molecule_id": "CHEMBL291657",
+      "smiles": "C#CCN(c1nc(-c2cc(C)c(OC)cc2Cl)c(C)s1)[C@@H](CC1CC1)c1ccc(C)c(F)c1",
+      "similarity_to_reference": 0.9851,
+      "leak_free": true
+    }
+  },
+  "TEK": {
+    "REGORAFENIB": {
+      "chembl_molecule_id": "CHEMBL1946170",
+      "smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)c(F)c2)ccn1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "VANDETANIB": {
+      "chembl_molecule_id": "CHEMBL24828",
+      "smiles": "COc1cc2/c(=N/c3ccc(Br)cc3F)nc[nH]c2cc1OCC1CCN(C)CC1",
+      "similarity_to_reference": 0.2621,
+      "leak_free": true
+    }
+  },
+  "DHCR24": {
+    "TRIPARANOL": {
+      "chembl_molecule_id": "CHEMBL187709",
+      "smiles": "CCN(CC)CCOc1ccc(C(O)(Cc2ccc(Cl)cc2)c2ccc(C)cc2)cc1",
+      "similarity_to_reference": 0.0851,
+      "leak_free": true
+    }
+  },
+  "HCK": {
+    "BOSUTINIB": {
+      "chembl_molecule_id": "CHEMBL288441",
+      "smiles": "COc1cc(Nc2c(C#N)cnc3cc(OCCCN4CCN(C)CC4)c(OC)cc23)c(Cl)cc1Cl",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "CFTR": {
+    "IVACAFTOR": {
+      "chembl_molecule_id": "CHEMBL2010601",
+      "smiles": "CC(C)(C)c1cc(C(C)(C)C)c(NC(=O)c2c[nH]c3ccccc3c2=O)cc1O",
+      "similarity_to_reference": 0.1316,
+      "leak_free": true
+    },
+    "LUMACAFTOR": {
+      "chembl_molecule_id": "CHEMBL2103870",
+      "smiles": "Cc1ccc(NC(=O)C2(c3ccc4c(c3)OC(F)(F)O4)CC2)nc1-c1cccc(C(=O)O)c1",
+      "similarity_to_reference": 0.1939,
+      "leak_free": true
+    },
+    "TEZACAFTOR": {
+      "chembl_molecule_id": "CHEMBL3544914",
+      "smiles": "CC(C)(CO)c1cc2cc(NC(=O)C3(c4ccc5c(c4)OC(F)(F)O5)CC3)c(F)cc2n1C[C@@H](O)CO",
+      "similarity_to_reference": 0.1333,
+      "leak_free": true
+    },
+    "DEUTIVACAFTOR": {
+      "chembl_molecule_id": "CHEMBL4297603",
+      "smiles": "[2H]C([2H])([2H])C(c1cc(C(C)(C)C)c(NC(=O)c2c[nH]c3ccccc3c2=O)cc1O)(C([2H])([2H])[2H])C([2H])([2H])[2H]",
+      "similarity_to_reference": 0.13,
+      "leak_free": true
+    },
+    "ELEXACAFTOR": {
+      "chembl_molecule_id": "CHEMBL4298128",
+      "smiles": "Cc1nn(C)cc1S(=O)(=O)NC(=O)c1ccc(-n2ccc(OCC(C)(C)C(F)(F)F)n2)nc1N1C[C@@H](C)CC1(C)C",
+      "similarity_to_reference": 0.1721,
+      "leak_free": true
+    },
+    "VANZACAFTOR": {
+      "chembl_molecule_id": "CHEMBL5314934",
+      "smiles": "CC1(C)C[C@@H]2CCCNc3cccc(n3)S(=O)(=O)NC(=O)c3ccc(-n4ccc(OCCC5C6(CC6)C56CC6)n4)nc3N1C2",
+      "similarity_to_reference": 0.1333,
+      "leak_free": true
+    }
+  },
+  "TOP2A": {
+    "VALRUBICIN": {
+      "chembl_molecule_id": "CHEMBL1096885",
+      "smiles": "CCCCC(=O)OCC(=O)[C@]1(O)Cc2c(O)c3c(c(O)c2[C@@H](O[C@H]2C[C@H](NC(=O)C(F)(F)F)[C@H](O)[C@H](C)O2)C1)C(=O)c1c(OC)cccc1C3=O",
+      "similarity_to_reference": 0.6162,
+      "leak_free": true
+    },
+    "DAUNORUBICIN CITRATE": {
+      "chembl_molecule_id": "CHEMBL1200475",
+      "smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(C)=O)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1.O=C(O)CC(O)(CC(=O)O)C(=O)O",
+      "similarity_to_reference": 0.85,
+      "leak_free": true
+    },
+    "ETOPOSIDE PHOSPHATE": {
+      "chembl_molecule_id": "CHEMBL1200645",
+      "smiles": "COc1cc([C@@H]2c3cc4c(cc3[C@@H](O[C@@H]3O[C@@H]5CO[C@@H](C)O[C@H]5[C@H](O)[C@H]3O)[C@H]3COC(=O)[C@H]23)OCO4)cc(OC)c1OP(=O)(O)O",
+      "similarity_to_reference": 0.1979,
+      "leak_free": true
+    },
+    "IDARUBICIN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200976",
+      "smiles": "CC(=O)[C@]1(O)Cc2c(O)c3c(c(O)c2[C@@H](O[C@H]2C[C@H](N)[C@H](O)[C@H](C)O2)C1)C(=O)c1ccccc1C3=O.Cl",
+      "similarity_to_reference": 0.9836,
+      "leak_free": true
+    },
+    "MITOXANTRONE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1417019",
+      "smiles": "Cl.Cl.O=C1c2c(O)ccc(O)c2C(=O)c2c(NCCNCCO)ccc(NCCNCCO)c21",
+      "similarity_to_reference": 0.1333,
+      "leak_free": true
+    },
+    "DAUNORUBICIN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1563",
+      "smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(C)=O)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1.Cl",
+      "similarity_to_reference": 0.9855,
+      "leak_free": true
+    },
+    "DAUNORUBICIN": {
+      "chembl_molecule_id": "CHEMBL178",
+      "smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(C)=O)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "DOXORUBICIN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL359744",
+      "smiles": "COc1cccc2c1C(=O)c1c(O)c3c(c(O)c1C2=O)C[C@@](O)(C(=O)CO)C[C@@H]3O[C@H]1C[C@H](N)[C@H](O)[C@H](C)O1.Cl",
+      "similarity_to_reference": 0.9861,
+      "leak_free": true
+    }
+  }
+}
