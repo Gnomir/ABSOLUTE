@@ -1,0 +1,102 @@
+{
+  "HTR3A": {
+    "target": "HTR3A",
+    "n_actives": 8,
+    "n_inserted": 7813,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2945.322399995348,
+    "recall_hits": 7,
+    "recall_pct": 87.5,
+    "caught": [
+      "ALOSETRON HYDROCHLORIDE",
+      "DOLASETRON MESYLATE",
+      "GRANISETRON",
+      "GRANISETRON HYDROCHLORIDE",
+      "METOCLOPRAMIDE HYDROCHLORIDE",
+      "ONDANSETRON HYDROCHLORIDE",
+      "PALONOSETRON HYDROCHLORIDE"
+    ],
+    "missed": [
+      "VORTIOXETINE HYDROBROMIDE"
+    ]
+  },
+  "DNMT1": {
+    "target": "DNMT1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2302.31449999701,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "AZACITIDINE"
+    ],
+    "missed": []
+  },
+  "RXRA": {
+    "target": "RXRA",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2433.3302000013646,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DANTHRON"
+    ]
+  },
+  "CGRPR1": {
+    "target": "CGRPR1",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2308.869799999229,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "RIMEGEPANT SULFATE",
+      "ZAVEGEPANT HYDROCHLORIDE"
+    ],
+    "missed": []
+  },
+  "AGTR1": {
+    "target": "AGTR1",
+    "n_actives": 7,
+    "n_inserted": 7812,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2733.2009000019752,
+    "recall_hits": 7,
+    "recall_pct": 100.0,
+    "caught": [
+      "AZILSARTAN KAMEDOXOMIL",
+      "CANDESARTAN CILEXETIL",
+      "EPROSARTAN MESYLATE",
+      "IRBESARTAN HYDROCHLORIDE",
+      "LOSARTAN POTASSIUM",
+      "OLMESARTAN MEDOXOMIL",
+      "VALSARTAN"
+    ],
+    "missed": []
+  },
+  "DRD1": {
+    "target": "DRD1",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2791.5944999986095,
+    "recall_hits": 2,
+    "recall_pct": 100.0,
+    "caught": [
+      "FENOLDOPAM MESYLATE",
+      "METHYLERGONOVINE MALEATE"
+    ],
+    "missed": []
+  }
+}

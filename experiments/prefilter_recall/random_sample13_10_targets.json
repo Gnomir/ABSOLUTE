@@ -1,0 +1,94 @@
+{
+  "CHEMBL2033": {
+    "pref_name": "Cholesterol side-chain cleavage enzyme, mitochondrial",
+    "approved_molecule_ids": [
+      "CHEMBL1670",
+      "CHEMBL295698",
+      "CHEMBL488"
+    ]
+  },
+  "CHEMBL2050": {
+    "pref_name": "Interleukin-11 receptor subunit alpha",
+    "approved_molecule_ids": [
+      "CHEMBL1201573"
+    ]
+  },
+  "CHEMBL1899": {
+    "pref_name": "5-hydroxytryptamine receptor 3A",
+    "approved_molecule_ids": [
+      "CHEMBL1200885",
+      "CHEMBL1200940",
+      "CHEMBL1237080",
+      "CHEMBL1720",
+      "CHEMBL2107387",
+      "CHEMBL2368924",
+      "CHEMBL289469",
+      "CHEMBL3186492",
+      "CHEMBL46"
+    ]
+  },
+  "CHEMBL1993": {
+    "pref_name": "DNA (cytosine-5)-methyltransferase 1",
+    "approved_molecule_ids": [
+      "CHEMBL1201129",
+      "CHEMBL1489"
+    ]
+  },
+  "CHEMBL2061": {
+    "pref_name": "Retinoic acid receptor RXR-alpha",
+    "approved_molecule_ids": [
+      "CHEMBL53418"
+    ]
+  },
+  "CHEMBL3798": {
+    "pref_name": "Calcitonin gene-related peptide type 1 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL2178422",
+      "CHEMBL2364629",
+      "CHEMBL2364638",
+      "CHEMBL3833329",
+      "CHEMBL3991065",
+      "CHEMBL4650220"
+    ]
+  },
+  "CHEMBL2062": {
+    "pref_name": "Ryanodine receptor 3",
+    "approved_molecule_ids": [
+      "CHEMBL928"
+    ]
+  },
+  "CHEMBL227": {
+    "pref_name": "Type-1 angiotensin II receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1014",
+      "CHEMBL1017",
+      "CHEMBL1069",
+      "CHEMBL1200670",
+      "CHEMBL1200692",
+      "CHEMBL1200987",
+      "CHEMBL1513",
+      "CHEMBL2103795",
+      "CHEMBL3989932",
+      "CHEMBL539423",
+      "CHEMBL6068339",
+      "CHEMBL995"
+    ]
+  },
+  "CHEMBL1874": {
+    "pref_name": "Solute carrier family 12 member 1",
+    "approved_molecule_ids": [
+      "CHEMBL1072",
+      "CHEMBL1148",
+      "CHEMBL1200487",
+      "CHEMBL35",
+      "CHEMBL456"
+    ]
+  },
+  "CHEMBL2056": {
+    "pref_name": "D(1A) dopamine receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1026",
+      "CHEMBL1200843"
+    ]
+  }
+}

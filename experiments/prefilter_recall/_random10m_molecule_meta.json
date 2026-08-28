@@ -1,0 +1,212 @@
+{
+  "CHEMBL35": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FUROSEMIDE",
+    "canonical_smiles": "NS(=O)(=O)c1cc(C(=O)O)c(NCc2ccco2)cc1Cl"
+  },
+  "CHEMBL456": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ETHACRYNIC ACID",
+    "canonical_smiles": "C=C(CC)C(=O)c1ccc(OCC(=O)O)c(Cl)c1Cl"
+  },
+  "CHEMBL46": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ONDANSETRON",
+    "canonical_smiles": "Cc1nccn1CC1CCc2c(c3ccccc3n2C)C1=O"
+  },
+  "CHEMBL488": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMINOGLUTETHIMIDE",
+    "canonical_smiles": "CCC1(c2ccc(N)cc2)CCC(=O)NC1=O"
+  },
+  "CHEMBL289469": {
+    "molecule_type": "Small molecule",
+    "pref_name": "GRANISETRON",
+    "canonical_smiles": "CN1C2CCCC1CC(NC(=O)c1nn(C)c3ccccc13)C2"
+  },
+  "CHEMBL295698": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEVOKETOCONAZOLE",
+    "canonical_smiles": "CC(=O)N1CCN(c2ccc(OC[C@@H]3CO[C@@](Cn4ccnc4)(c4ccc(Cl)cc4Cl)O3)cc2)CC1"
+  },
+  "CHEMBL53418": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DANTHRON",
+    "canonical_smiles": "O=C1c2cccc(O)c2C(=O)c2c(O)cccc21"
+  },
+  "CHEMBL928": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DANTROLENE SODIUM",
+    "canonical_smiles": "O=C1CN(/N=C/c2ccc(-c3ccc([N+](=O)[O-])cc3)o2)C(=O)[N-]1.[Na+]"
+  },
+  "CHEMBL995": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LOSARTAN POTASSIUM",
+    "canonical_smiles": "CCCCc1nc(Cl)c(CO)n1Cc1ccc(-c2ccccc2-c2nnn[n-]2)cc1.[K+]"
+  },
+  "CHEMBL1014": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CANDESARTAN CILEXETIL",
+    "canonical_smiles": "CCOc1nc2cccc(C(=O)OC(C)OC(=O)OC3CCCCC3)c2n1Cc1ccc(-c2ccccc2-c2nn[nH]n2)cc1"
+  },
+  "CHEMBL1017": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TELMISARTAN",
+    "canonical_smiles": "CCCc1nc2c(C)cc(-c3nc4ccccc4n3C)cc2n1Cc1ccc(-c2ccccc2C(=O)O)cc1"
+  },
+  "CHEMBL1026": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FENOLDOPAM MESYLATE",
+    "canonical_smiles": "CS(=O)(=O)O.Oc1ccc(C2CNCCc3c2cc(O)c(O)c3Cl)cc1"
+  },
+  "CHEMBL1069": {
+    "molecule_type": "Small molecule",
+    "pref_name": "VALSARTAN",
+    "canonical_smiles": "CCCCC(=O)N(Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1)[C@H](C(=O)O)C(C)C"
+  },
+  "CHEMBL1072": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BUMETANIDE",
+    "canonical_smiles": "CCCCNc1cc(C(=O)O)cc(S(N)(=O)=O)c1Oc1ccccc1"
+  },
+  "CHEMBL1148": {
+    "molecule_type": "Small molecule",
+    "pref_name": "TORSEMIDE",
+    "canonical_smiles": "Cc1cccc(Nc2ccncc2S(=O)(=O)NC(=O)NC(C)C)c1"
+  },
+  "CHEMBL539423": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SPARSENTAN",
+    "canonical_smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2S(=O)(=O)Nc2noc(C)c2C)c(COCC)c1"
+  },
+  "CHEMBL1489": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AZACITIDINE",
+    "canonical_smiles": "Nc1ncn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1"
+  },
+  "CHEMBL1513": {
+    "molecule_type": "Small molecule",
+    "pref_name": "IRBESARTAN",
+    "canonical_smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1"
+  },
+  "CHEMBL1670": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MITOTANE",
+    "canonical_smiles": "Clc1ccc(C(c2ccccc2Cl)C(Cl)Cl)cc1"
+  },
+  "CHEMBL1720": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PALONOSETRON HYDROCHLORIDE",
+    "canonical_smiles": "Cl.O=C1c2cccc3c2[C@H](CCC3)CN1[C@@H]1CN2CCC1CC2"
+  },
+  "CHEMBL1200487": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ETHACRYNATE SODIUM",
+    "canonical_smiles": "C=C(CC)C(=O)c1ccc(OCC(=O)[O-])c(Cl)c1Cl.[Na+]"
+  },
+  "CHEMBL1200670": {
+    "molecule_type": "Protein",
+    "pref_name": "SARALASIN ACETATE",
+    "canonical_smiles": "CC(=O)O.CNCC(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@H](C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)N[C@H](C(=O)N[C@@H](Cc1cnc[nH]1)C(=O)N1CCC[C@H]1C(=O)N[C@@H](C)C(=O)O)C(C)C)C(C)C.O"
+  },
+  "CHEMBL1200692": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OLMESARTAN MEDOXOMIL",
+    "canonical_smiles": "CCCc1nc(C(C)(C)O)c(C(=O)OCc2oc(=O)oc2C)n1Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1"
+  },
+  "CHEMBL1200843": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYLERGONOVINE MALEATE",
+    "canonical_smiles": "CC[C@@H](CO)NC(=O)[C@@H]1C=C2c3cccc4[nH]cc(c34)C[C@H]2N(C)C1.O=C(O)/C=C\\C(=O)O"
+  },
+  "CHEMBL1200885": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ALOSETRON HYDROCHLORIDE",
+    "canonical_smiles": "Cc1[nH]cnc1CN1CCc2c(c3ccccc3n2C)C1=O.Cl"
+  },
+  "CHEMBL1200940": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METOCLOPRAMIDE HYDROCHLORIDE",
+    "canonical_smiles": "CCN(CC)CCNC(=O)c1cc(Cl)c(N)cc1OC.Cl.O"
+  },
+  "CHEMBL1200987": {
+    "molecule_type": "Small molecule",
+    "pref_name": "EPROSARTAN MESYLATE",
+    "canonical_smiles": "CCCCc1ncc(/C=C(\\Cc2cccs2)C(=O)O)n1Cc1ccc(C(=O)O)cc1.CS(=O)(=O)O"
+  },
+  "CHEMBL1201129": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DECITABINE",
+    "canonical_smiles": "Nc1ncn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)n1"
+  },
+  "CHEMBL1201573": {
+    "molecule_type": "Protein",
+    "pref_name": "OPRELVEKIN",
+    "canonical_smiles": null
+  },
+  "CHEMBL1237080": {
+    "molecule_type": "Small molecule",
+    "pref_name": "GRANISETRON HYDROCHLORIDE",
+    "canonical_smiles": "CN1C2CCCC1CC(NC(=O)c1nn(C)c3ccccc13)C2.Cl"
+  },
+  "CHEMBL2103795": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AZILSARTAN KAMEDOXOMIL",
+    "canonical_smiles": "CCOc1nc2cccc(C(=O)OCc3oc(=O)oc3C)c2n1Cc1ccc(-c2ccccc2-c2noc(=O)[n-]2)cc1.[K+]"
+  },
+  "CHEMBL2107387": {
+    "molecule_type": "Small molecule",
+    "pref_name": "VORTIOXETINE HYDROBROMIDE",
+    "canonical_smiles": "Br.Cc1ccc(Sc2ccccc2N2CCNCC2)c(C)c1"
+  },
+  "CHEMBL2178422": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RIMEGEPANT",
+    "canonical_smiles": "N[C@@H]1c2cccnc2[C@H](OC(=O)N2CCC(n3c(=O)[nH]c4ncccc43)CC2)CC[C@H]1c1cccc(F)c1F"
+  },
+  "CHEMBL2364629": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RIMEGEPANT SULFATE",
+    "canonical_smiles": "N[C@@H]1c2cccnc2[C@H](OC(=O)N2CCC(n3c(=O)[nH]c4ncccc43)CC2)CC[C@H]1c1cccc(F)c1F.N[C@@H]1c2cccnc2[C@H](OC(=O)N2CCC(n3c(=O)[nH]c4ncccc43)CC2)CC[C@H]1c1cccc(F)c1F.O.O.O.O=S(=O)(O)O"
+  },
+  "CHEMBL2364638": {
+    "molecule_type": "Small molecule",
+    "pref_name": "UBROGEPANT",
+    "canonical_smiles": "C[C@@H]1[C@H](c2ccccc2)C[C@H](NC(=O)c2cnc3c(c2)C[C@@]2(C3)C(=O)Nc3ncccc32)C(=O)N1CC(F)(F)F"
+  },
+  "CHEMBL2368924": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DOLASETRON MESYLATE",
+    "canonical_smiles": "CS(=O)(=O)O.O.O=C(O[C@@H]1C[C@@H]2C[C@H]3C[C@H](C1)N2CC3=O)c1c[nH]c2ccccc12"
+  },
+  "CHEMBL3186492": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ONDANSETRON HYDROCHLORIDE",
+    "canonical_smiles": "Cc1nccn1CC1CCc2c(c3ccccc3n2C)C1=O.Cl.O.O"
+  },
+  "CHEMBL3833329": {
+    "molecule_type": "Antibody",
+    "pref_name": "ERENUMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL3989932": {
+    "molecule_type": "Protein",
+    "pref_name": "ANGIOTENSIN II ACETATE",
+    "canonical_smiles": "CC(=O)O.CC[C@H](C)[C@H](NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@@H](NC(=O)[C@H](CCCNC(=N)N)NC(=O)[C@@H](N)CC(=O)O)C(C)C)C(=O)N[C@@H](Cc1cnc[nH]1)C(=O)N1CCC[C@H]1C(=O)N[C@@H](Cc1ccccc1)C(=O)O"
+  },
+  "CHEMBL3991065": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ATOGEPANT",
+    "canonical_smiles": "C[C@@H]1[C@H](c2c(F)ccc(F)c2F)C[C@H](NC(=O)c2cnc3c(c2)C[C@@]2(C3)C(=O)Nc3ncccc32)C(=O)N1CC(F)(F)F"
+  },
+  "CHEMBL4650220": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ZAVEGEPANT HYDROCHLORIDE",
+    "canonical_smiles": "Cc1cc(C[C@@H](NC(=O)N2CCC(c3cc4ccccc4[nH]c3=O)CC2)C(=O)N2CCN(C3CCN(C)CC3)CC2)cc2cn[nH]c12.Cl"
+  },
+  "CHEMBL6068339": {
+    "molecule_type": "Small molecule",
+    "pref_name": "IRBESARTAN HYDROCHLORIDE",
+    "canonical_smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1.Cl"
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "HTR3A": {
+    "ALOSETRON HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200885",
+      "smiles": "Cc1[nH]cnc1CN1CCc2c(c3ccccc3n2C)C1=O.Cl",
+      "similarity_to_reference": 0.9792,
+      "leak_free": true
+    },
+    "METOCLOPRAMIDE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200940",
+      "smiles": "CCN(CC)CCNC(=O)c1cc(Cl)c(N)cc1OC.Cl.O",
+      "similarity_to_reference": 0.4426,
+      "leak_free": true
+    },
+    "GRANISETRON HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1237080",
+      "smiles": "CN1C2CCCC1CC(NC(=O)c1nn(C)c3ccccc13)C2.Cl",
+      "similarity_to_reference": 0.7358,
+      "leak_free": true
+    },
+    "PALONOSETRON HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1720",
+      "smiles": "Cl.O=C1c2cccc3c2[C@H](CCC3)CN1[C@@H]1CN2CCC1CC2",
+      "similarity_to_reference": 0.9767,
+      "leak_free": true
+    },
+    "VORTIOXETINE HYDROBROMIDE": {
+      "chembl_molecule_id": "CHEMBL2107387",
+      "smiles": "Br.Cc1ccc(Sc2ccccc2N2CCNCC2)c(C)c1",
+      "similarity_to_reference": 0.2586,
+      "leak_free": true
+    },
+    "DOLASETRON MESYLATE": {
+      "chembl_molecule_id": "CHEMBL2368924",
+      "smiles": "CS(=O)(=O)O.O.O=C(O[C@@H]1C[C@@H]2C[C@H]3C[C@H](C1)N2CC3=O)c1c[nH]c2ccccc12",
+      "similarity_to_reference": 0.4118,
+      "leak_free": true
+    },
+    "GRANISETRON": {
+      "chembl_molecule_id": "CHEMBL289469",
+      "smiles": "CN1C2CCCC1CC(NC(=O)c1nn(C)c3ccccc13)C2",
+      "similarity_to_reference": 0.75,
+      "leak_free": true
+    },
+    "ONDANSETRON HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL3186492",
+      "smiles": "Cc1nccn1CC1CCc2c(c3ccccc3n2C)C1=O.Cl.O.O",
+      "similarity_to_reference": 0.9592,
+      "leak_free": true
+    },
+    "ONDANSETRON": {
+      "chembl_molecule_id": "CHEMBL46",
+      "smiles": "Cc1nccn1CC1CCc2c(c3ccccc3n2C)C1=O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "DNMT1": {
+    "DECITABINE": {
+      "chembl_molecule_id": "CHEMBL1201129",
+      "smiles": "Nc1ncn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)n1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "AZACITIDINE": {
+      "chembl_molecule_id": "CHEMBL1489",
+      "smiles": "Nc1ncn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1",
+      "similarity_to_reference": 0.617,
+      "leak_free": true
+    }
+  },
+  "RXRA": {
+    "DANTHRON": {
+      "chembl_molecule_id": "CHEMBL53418",
+      "smiles": "O=C1c2cccc(O)c2C(=O)c2c(O)cccc21",
+      "similarity_to_reference": 0.1754,
+      "leak_free": true
+    }
+  },
+  "CGRPR1": {
+    "RIMEGEPANT": {
+      "chembl_molecule_id": "CHEMBL2178422",
+      "smiles": "N[C@@H]1c2cccnc2[C@H](OC(=O)N2CCC(n3c(=O)[nH]c4ncccc43)CC2)CC[C@H]1c1cccc(F)c1F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "RIMEGEPANT SULFATE": {
+      "chembl_molecule_id": "CHEMBL2364629",
+      "smiles": "N[C@@H]1c2cccnc2[C@H](OC(=O)N2CCC(n3c(=O)[nH]c4ncccc43)CC2)CC[C@H]1c1cccc(F)c1F.N[C@@H]1c2cccnc2[C@H](OC(=O)N2CCC(n3c(=O)[nH]c4ncccc43)CC2)CC[C@H]1c1cccc(F)c1F.O.O.O.O=S(=O)(O)O",
+      "similarity_to_reference": 0.9306,
+      "leak_free": true
+    },
+    "UBROGEPANT": {
+      "chembl_molecule_id": "CHEMBL2364638",
+      "smiles": "C[C@@H]1[C@H](c2ccccc2)C[C@H](NC(=O)c2cnc3c(c2)C[C@@]2(C3)C(=O)Nc3ncccc32)C(=O)N1CC(F)(F)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "ATOGEPANT": {
+      "chembl_molecule_id": "CHEMBL3991065",
+      "smiles": "C[C@@H]1[C@H](c2c(F)ccc(F)c2F)C[C@H](NC(=O)c2cnc3c(c2)C[C@@]2(C3)C(=O)Nc3ncccc32)C(=O)N1CC(F)(F)F",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "ZAVEGEPANT HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL4650220",
+      "smiles": "Cc1cc(C[C@@H](NC(=O)N2CCC(c3cc4ccccc4[nH]c3=O)CC2)C(=O)N2CCN(C3CCN(C)CC3)CC2)cc2cn[nH]c12.Cl",
+      "similarity_to_reference": 0.9872,
+      "leak_free": true
+    }
+  },
+  "AGTR1": {
+    "CANDESARTAN CILEXETIL": {
+      "chembl_molecule_id": "CHEMBL1014",
+      "smiles": "CCOc1nc2cccc(C(=O)OC(C)OC(=O)OC3CCCCC3)c2n1Cc1ccc(-c2ccccc2-c2nn[nH]n2)cc1",
+      "similarity_to_reference": 0.5,
+      "leak_free": true
+    },
+    "TELMISARTAN": {
+      "chembl_molecule_id": "CHEMBL1017",
+      "smiles": "CCCc1nc2c(C)cc(-c3nc4ccccc4n3C)cc2n1Cc1ccc(-c2ccccc2C(=O)O)cc1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "VALSARTAN": {
+      "chembl_molecule_id": "CHEMBL1069",
+      "smiles": "CCCCC(=O)N(Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1)[C@H](C(=O)O)C(C)C",
+      "similarity_to_reference": 0.44,
+      "leak_free": true
+    },
+    "OLMESARTAN MEDOXOMIL": {
+      "chembl_molecule_id": "CHEMBL1200692",
+      "smiles": "CCCc1nc(C(C)(C)O)c(C(=O)OCc2oc(=O)oc2C)n1Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1",
+      "similarity_to_reference": 0.4598,
+      "leak_free": true
+    },
+    "EPROSARTAN MESYLATE": {
+      "chembl_molecule_id": "CHEMBL1200987",
+      "smiles": "CCCCc1ncc(/C=C(\\Cc2cccs2)C(=O)O)n1Cc1ccc(C(=O)O)cc1.CS(=O)(=O)O",
+      "similarity_to_reference": 0.6533,
+      "leak_free": true
+    },
+    "IRBESARTAN": {
+      "chembl_molecule_id": "CHEMBL1513",
+      "smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "AZILSARTAN KAMEDOXOMIL": {
+      "chembl_molecule_id": "CHEMBL2103795",
+      "smiles": "CCOc1nc2cccc(C(=O)OCc3oc(=O)oc3C)c2n1Cc1ccc(-c2ccccc2-c2noc(=O)[n-]2)cc1.[K+]",
+      "similarity_to_reference": 0.4719,
+      "leak_free": true
+    },
+    "SPARSENTAN": {
+      "chembl_molecule_id": "CHEMBL539423",
+      "smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2S(=O)(=O)Nc2noc(C)c2C)c(COCC)c1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "IRBESARTAN HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL6068339",
+      "smiles": "CCCCC1=NC2(CCCC2)C(=O)N1Cc1ccc(-c2ccccc2-c2nnn[nH]2)cc1.Cl",
+      "similarity_to_reference": 0.9828,
+      "leak_free": true
+    },
+    "LOSARTAN POTASSIUM": {
+      "chembl_molecule_id": "CHEMBL995",
+      "smiles": "CCCCc1nc(Cl)c(CO)n1Cc1ccc(-c2ccccc2-c2nnn[n-]2)cc1.[K+]",
+      "similarity_to_reference": 0.6719,
+      "leak_free": true
+    }
+  },
+  "DRD1": {
+    "FENOLDOPAM MESYLATE": {
+      "chembl_molecule_id": "CHEMBL1026",
+      "smiles": "CS(=O)(=O)O.Oc1ccc(C2CNCCc3c2cc(O)c(O)c3Cl)cc1",
+      "similarity_to_reference": 0.4333,
+      "leak_free": true
+    },
+    "METHYLERGONOVINE MALEATE": {
+      "chembl_molecule_id": "CHEMBL1200843",
+      "smiles": "CC[C@@H](CO)NC(=O)[C@@H]1C=C2c3cccc4[nH]cc(c34)C[C@H]2N(C)C1.O=C(O)/C=C\\C(=O)O",
+      "similarity_to_reference": 0.5395,
+      "leak_free": true
+    }
+  }
+}

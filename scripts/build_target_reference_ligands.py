@@ -257,6 +257,20 @@ TARGETS = {
     "oprd1":  {"chembl_id": "CHEMBL236", "pref_name": "Delta-type opioid receptor", "aliases": ["oprd1"]},
     "ddc":    {"chembl_id": "CHEMBL1843", "pref_name": "Aromatic-L-amino-acid decarboxylase", "aliases": ["ddc", "aadc"]},
     "plg":    {"chembl_id": "CHEMBL1801", "pref_name": "Plasminogen", "aliases": ["plg"]},
+    # Added 28.08.2026 (K-151..164 continuation, thirteenth random
+    # census wave, seed=20260910, partner: "продовжуємо"). 9/10 drawn
+    # targets had a small-molecule approved drug (cyp11a1/htr3a/dnmt1/
+    # rxra/cgrpr1/ryr3/agtr1/slc12a1/drd1); only 1/10 (il11ra) is
+    # biologics-only (oprelvekin protein).
+    "cyp11a1": {"chembl_id": "CHEMBL2033", "pref_name": "Cholesterol side-chain cleavage enzyme, mitochondrial", "aliases": ["cyp11a1"]},
+    "htr3a":  {"chembl_id": "CHEMBL1899", "pref_name": "5-hydroxytryptamine receptor 3A", "aliases": ["htr3a", "5ht3"]},
+    "dnmt1":  {"chembl_id": "CHEMBL1993", "pref_name": "DNA (cytosine-5)-methyltransferase 1", "aliases": ["dnmt1"]},
+    "rxra":   {"chembl_id": "CHEMBL2061", "pref_name": "Retinoic acid receptor RXR-alpha", "aliases": ["rxra"]},
+    "cgrpr1": {"chembl_id": "CHEMBL3798", "pref_name": "Calcitonin gene-related peptide type 1 receptor", "aliases": ["cgrpr1", "calcrl"]},
+    "ryr3":   {"chembl_id": "CHEMBL2062", "pref_name": "Ryanodine receptor 3", "aliases": ["ryr3"]},
+    "agtr1":  {"chembl_id": "CHEMBL227", "pref_name": "Type-1 angiotensin II receptor", "aliases": ["agtr1", "at1r"]},
+    "slc12a1": {"chembl_id": "CHEMBL1874", "pref_name": "Solute carrier family 12 member 1", "aliases": ["slc12a1", "nkcc2"]},
+    "drd1":   {"chembl_id": "CHEMBL2056", "pref_name": "D(1A) dopamine receptor", "aliases": ["drd1"]},
 }
 
 
