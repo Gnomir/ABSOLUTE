@@ -1,0 +1,1858 @@
+{
+  "hypothesis": "caught <=> survives Stage 2 Tanimoto top-sqrt(N) cut; nothing downstream drops a survivor",
+  "n_targets_checked": 111,
+  "n_exact_match": 111,
+  "n_mismatch": 0,
+  "rows": [
+    {
+      "target": "ABL1",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "IMATINIB",
+        "NILOTINIB",
+        "PONATINIB"
+      ],
+      "actual_caught": [
+        "IMATINIB",
+        "NILOTINIB",
+        "PONATINIB"
+      ],
+      "actual_missed": [
+        "BOSUTINIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ACHE",
+      "n_actives": 18,
+      "stage2_survivors": [
+        "DEMECARIUM BROMIDE",
+        "DONEPEZIL HYDROCHLORIDE",
+        "NEOSTIGMINE METHYLSULFATE",
+        "PHYSOSTIGMINE SALICYLATE",
+        "PYRIDOSTIGMINE BROMIDE"
+      ],
+      "actual_caught": [
+        "DEMECARIUM BROMIDE",
+        "DONEPEZIL HYDROCHLORIDE",
+        "NEOSTIGMINE METHYLSULFATE",
+        "PHYSOSTIGMINE SALICYLATE",
+        "PYRIDOSTIGMINE BROMIDE"
+      ],
+      "actual_missed": [
+        "AMBENONIUM CHLORIDE",
+        "BENZGALANTAMINE GLUCONATE",
+        "DISTIGMINE",
+        "ECHOTHIOPHATE",
+        "ECHOTHIOPHATE IODIDE",
+        "EDROPHONIUM CHLORIDE",
+        "GALANTAMINE HYDROBROMIDE",
+        "HEXAFLUORENIUM BROMIDE",
+        "ISOFLUROPHATE",
+        "MINAPRINE",
+        "MINAPRINE HYDROCHLORIDE",
+        "PRALIDOXIME CHLORIDE",
+        "PROPANIDID"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7823,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ACVR1",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "MOMELOTINIB DIHYDROCHLORIDE MONOHYDRATE"
+      ],
+      "actual_caught": [
+        "MOMELOTINIB DIHYDROCHLORIDE MONOHYDRATE"
+      ],
+      "actual_missed": [
+        "PACRITINIB CITRATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ADRA1D",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "NAFTOPIDIL"
+      ],
+      "actual_caught": [
+        "NAFTOPIDIL"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "AGTR1",
+      "n_actives": 7,
+      "stage2_survivors": [
+        "AZILSARTAN KAMEDOXOMIL",
+        "CANDESARTAN CILEXETIL",
+        "EPROSARTAN MESYLATE",
+        "IRBESARTAN HYDROCHLORIDE",
+        "LOSARTAN POTASSIUM",
+        "OLMESARTAN MEDOXOMIL",
+        "VALSARTAN"
+      ],
+      "actual_caught": [
+        "AZILSARTAN KAMEDOXOMIL",
+        "CANDESARTAN CILEXETIL",
+        "EPROSARTAN MESYLATE",
+        "IRBESARTAN HYDROCHLORIDE",
+        "LOSARTAN POTASSIUM",
+        "OLMESARTAN MEDOXOMIL",
+        "VALSARTAN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7812,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ALK",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "ALECTINIB"
+      ],
+      "actual_caught": [
+        "ALECTINIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "AR",
+      "n_actives": 6,
+      "stage2_survivors": [
+        "BICALUTAMIDE",
+        "FLUTAMIDE",
+        "NILUTAMIDE"
+      ],
+      "actual_caught": [
+        "BICALUTAMIDE",
+        "FLUTAMIDE",
+        "NILUTAMIDE"
+      ],
+      "actual_missed": [
+        "APALUTAMIDE",
+        "DAROLUTAMIDE",
+        "ENZALUTAMIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7811,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "AVPR1A",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "CONIVAPTAN HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "CONIVAPTAN HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "AVPR2",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "CONIVAPTAN HYDROCHLORIDE",
+        "MOZAVAPTAN"
+      ],
+      "actual_caught": [
+        "CONIVAPTAN HYDROCHLORIDE",
+        "MOZAVAPTAN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "BCHE",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "PROPANIDID"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "BRAF",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "DABRAFENIB",
+        "VEMURAFENIB"
+      ],
+      "actual_caught": [
+        "DABRAFENIB",
+        "VEMURAFENIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "BTK",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "ACALABRUTINIB",
+        "ZANUBRUTINIB"
+      ],
+      "actual_caught": [
+        "ACALABRUTINIB",
+        "ZANUBRUTINIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CDK4",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "PALBOCICLIB",
+        "RIBOCICLIB"
+      ],
+      "actual_caught": [
+        "PALBOCICLIB",
+        "RIBOCICLIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CFTR",
+      "n_actives": 6,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DEUTIVACAFTOR",
+        "ELEXACAFTOR",
+        "IVACAFTOR",
+        "LUMACAFTOR",
+        "TEZACAFTOR",
+        "VANZACAFTOR"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7811,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CGRPR1",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "RIMEGEPANT SULFATE",
+        "ZAVEGEPANT HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "RIMEGEPANT SULFATE",
+        "ZAVEGEPANT HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CHRM1",
+      "n_actives": 29,
+      "stage2_survivors": [
+        "ATROPINE SULFATE",
+        "BENZTROPINE MESYLATE",
+        "CLIDINIUM BROMIDE",
+        "DICYCLOMINE HYDROCHLORIDE",
+        "MEPENZOLATE BROMIDE",
+        "OXYPHENCYCLIMINE HYDROCHLORIDE",
+        "OXYPHENONIUM BROMIDE",
+        "PIRENZEPINE",
+        "SCOPOLAMINE",
+        "XANOMELINE TARTRATE"
+      ],
+      "actual_caught": [
+        "ATROPINE SULFATE",
+        "BENZTROPINE MESYLATE",
+        "CLIDINIUM BROMIDE",
+        "DICYCLOMINE HYDROCHLORIDE",
+        "MEPENZOLATE BROMIDE",
+        "OXYPHENCYCLIMINE HYDROCHLORIDE",
+        "OXYPHENONIUM BROMIDE",
+        "PIRENZEPINE",
+        "SCOPOLAMINE",
+        "XANOMELINE TARTRATE"
+      ],
+      "actual_missed": [
+        "ANISOTROPINE METHYLBROMIDE",
+        "BIPERIDEN HYDROCHLORIDE",
+        "BIPERIDEN LACTATE",
+        "CEVIMELINE HYDROCHLORIDE",
+        "CYCRIMINE HYDROCHLORIDE",
+        "DIPHEMANIL METHYLSULFATE",
+        "DIPHENIDOL HYDROCHLORIDE",
+        "ETHOPROPAZINE HYDROCHLORIDE",
+        "HEXOCYCLIUM METHYLSULFATE",
+        "ISOPROPAMIDE IODIDE",
+        "METHIXENE HYDROCHLORIDE",
+        "MINAPRINE",
+        "MINAPRINE HYDROCHLORIDE",
+        "PILOCARPINE",
+        "PILOCARPINE HYDROCHLORIDE",
+        "PROCYCLIDINE HYDROCHLORIDE",
+        "PROPANTHELINE BROMIDE",
+        "TRIDIHEXETHYL CHLORIDE",
+        "TRIHEXYPHENIDYL HYDROCHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7834,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CHRM4",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "XANOMELINE",
+        "XANOMELINE TARTRATE"
+      ],
+      "actual_caught": [
+        "XANOMELINE",
+        "XANOMELINE TARTRATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CLCN2",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "LUBIPROSTONE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CNR1",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "CANNABIDIOL",
+        "DRONABINOL",
+        "NABILONE"
+      ],
+      "actual_caught": [
+        "CANNABIDIOL",
+        "DRONABINOL",
+        "NABILONE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CPT1B",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "PERHEXILINE MALEATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CRHR1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "CRINECERFONT"
+      ],
+      "actual_caught": [
+        "CRINECERFONT"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CYP11B2",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "LEVOKETOCONAZOLE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "CYP17A1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "LEVOKETOCONAZOLE"
+      ],
+      "actual_caught": [
+        "LEVOKETOCONAZOLE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DAT",
+      "n_actives": 21,
+      "stage2_survivors": [
+        "DEXMETHYLPHENIDATE HYDROCHLORIDE",
+        "METHYLPHENIDATE",
+        "METHYLPHENIDATE HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "DEXMETHYLPHENIDATE HYDROCHLORIDE",
+        "METHYLPHENIDATE",
+        "METHYLPHENIDATE HYDROCHLORIDE"
+      ],
+      "actual_missed": [
+        "AMPHETAMINE",
+        "AMPHETAMINE ADIPATE",
+        "AMPHETAMINE ASPARTATE",
+        "AMPHETAMINE SULFATE",
+        "ARMODAFINIL",
+        "BUPROPION HYDROBROMIDE",
+        "BUPROPION HYDROCHLORIDE",
+        "DEXTROAMPHETAMINE",
+        "DEXTROAMPHETAMINE ADIPATE",
+        "DEXTROAMPHETAMINE SACCHARATE",
+        "DEXTROAMPHETAMINE SULFATE",
+        "DIETHYLPROPION HYDROCHLORIDE",
+        "LISDEXAMFETAMINE DIMESYLATE",
+        "MODAFINIL",
+        "PHENDIMETRAZINE TARTRATE",
+        "PHENMETRAZINE HYDROCHLORIDE",
+        "SERDEXMETHYLPHENIDATE",
+        "SERDEXMETHYLPHENIDATE CHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7826,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DDR2",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "REGORAFENIB"
+      ],
+      "actual_caught": [
+        "REGORAFENIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DHCR24",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "TRIPARANOL"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DHODH",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "LEFLUNOMIDE",
+        "TERIFLUNOMIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DNMT1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "AZACITIDINE"
+      ],
+      "actual_caught": [
+        "AZACITIDINE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DNMT3A",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "AZACITIDINE",
+        "DECITABINE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DPP4",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "ALOGLIPTIN",
+        "SITAGLIPTIN"
+      ],
+      "actual_caught": [
+        "ALOGLIPTIN",
+        "SITAGLIPTIN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "DRD1",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "FENOLDOPAM MESYLATE",
+        "METHYLERGONOVINE MALEATE"
+      ],
+      "actual_caught": [
+        "FENOLDOPAM MESYLATE",
+        "METHYLERGONOVINE MALEATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "EDNRA",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "SPARSENTAN"
+      ],
+      "actual_caught": [
+        "SPARSENTAN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ESR1",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "FULVESTRANT",
+        "TAMOXIFEN",
+        "TOREMIFENE"
+      ],
+      "actual_caught": [
+        "FULVESTRANT",
+        "TAMOXIFEN",
+        "TOREMIFENE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "F2",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "ARGATROBAN",
+        "XIMELAGATRAN"
+      ],
+      "actual_caught": [
+        "ARGATROBAN",
+        "XIMELAGATRAN"
+      ],
+      "actual_missed": [
+        "DABIGATRAN ETEXILATE MESYLATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "FDPS",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "ALENDRONATE SODIUM",
+        "IBANDRONATE SODIUM",
+        "PAMIDRONATE DISODIUM",
+        "RISEDRONATE SODIUM"
+      ],
+      "actual_caught": [
+        "ALENDRONATE SODIUM",
+        "IBANDRONATE SODIUM",
+        "PAMIDRONATE DISODIUM",
+        "RISEDRONATE SODIUM"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "FKBP1A",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "EVEROLIMUS",
+        "PIMECROLIMUS",
+        "TEMSIROLIMUS"
+      ],
+      "actual_caught": [
+        "EVEROLIMUS",
+        "PIMECROLIMUS",
+        "TEMSIROLIMUS"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "FLT3",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "MIDOSTAURIN"
+      ],
+      "actual_caught": [
+        "MIDOSTAURIN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "GHSR",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "MACIMORELIN",
+        "MACIMORELIN ACETATE"
+      ],
+      "actual_caught": [
+        "MACIMORELIN",
+        "MACIMORELIN ACETATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "GNRHR",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "ELAGOLIX",
+        "ELAGOLIX SODIUM"
+      ],
+      "actual_caught": [
+        "ELAGOLIX",
+        "ELAGOLIX SODIUM"
+      ],
+      "actual_missed": [
+        "LINZAGOLIX",
+        "LINZAGOLIX CHOLINE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "GSR",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "CARMUSTINE",
+        "OXIGLUTATIONE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HCRTR2",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "DARIDOREXANT HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "DARIDOREXANT HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HER2",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "TUCATINIB"
+      ],
+      "actual_caught": [
+        "TUCATINIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HMGCR",
+      "n_actives": 7,
+      "stage2_survivors": [
+        "ATORVASTATIN CALCIUM",
+        "CERIVASTATIN SODIUM",
+        "FLUVASTATIN SODIUM",
+        "PITAVASTATIN CALCIUM",
+        "PITAVASTATIN MAGNESIUM",
+        "PITAVASTATIN SODIUM",
+        "ROSUVASTATIN CALCIUM"
+      ],
+      "actual_caught": [
+        "ATORVASTATIN CALCIUM",
+        "CERIVASTATIN SODIUM",
+        "FLUVASTATIN SODIUM",
+        "PITAVASTATIN CALCIUM",
+        "PITAVASTATIN MAGNESIUM",
+        "PITAVASTATIN SODIUM",
+        "ROSUVASTATIN CALCIUM"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7812,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HTR1A",
+      "n_actives": 8,
+      "stage2_survivors": [
+        "ARIPIPRAZOLE",
+        "VILAZODONE HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "ARIPIPRAZOLE",
+        "VILAZODONE HYDROCHLORIDE"
+      ],
+      "actual_missed": [
+        "ARIPIPRAZOLE LAUROXIL",
+        "BUSPIRONE HYDROCHLORIDE",
+        "GEPIRONE",
+        "GEPIRONE HYDROCHLORIDE",
+        "METHYSERGIDE MALEATE",
+        "VORTIOXETINE HYDROBROMIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7813,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HTR1B",
+      "n_actives": 6,
+      "stage2_survivors": [
+        "ALMOTRIPTAN MALATE",
+        "ELETRIPTAN HYDROBROMIDE",
+        "NARATRIPTAN HYDROCHLORIDE",
+        "RIZATRIPTAN BENZOATE",
+        "SUMATRIPTAN SUCCINATE"
+      ],
+      "actual_caught": [
+        "ALMOTRIPTAN MALATE",
+        "ELETRIPTAN HYDROBROMIDE",
+        "NARATRIPTAN HYDROCHLORIDE",
+        "RIZATRIPTAN BENZOATE",
+        "SUMATRIPTAN SUCCINATE"
+      ],
+      "actual_missed": [
+        "FROVATRIPTAN SUCCINATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7811,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HTR2B",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "METHYLERGONOVINE MALEATE"
+      ],
+      "actual_caught": [
+        "METHYLERGONOVINE MALEATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "HTR3A",
+      "n_actives": 8,
+      "stage2_survivors": [
+        "ALOSETRON HYDROCHLORIDE",
+        "DOLASETRON MESYLATE",
+        "GRANISETRON",
+        "GRANISETRON HYDROCHLORIDE",
+        "METOCLOPRAMIDE HYDROCHLORIDE",
+        "ONDANSETRON HYDROCHLORIDE",
+        "PALONOSETRON HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "ALOSETRON HYDROCHLORIDE",
+        "DOLASETRON MESYLATE",
+        "GRANISETRON",
+        "GRANISETRON HYDROCHLORIDE",
+        "METOCLOPRAMIDE HYDROCHLORIDE",
+        "ONDANSETRON HYDROCHLORIDE",
+        "PALONOSETRON HYDROCHLORIDE"
+      ],
+      "actual_missed": [
+        "VORTIOXETINE HYDROBROMIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7813,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "IMPDH1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "RIBAVIRIN"
+      ],
+      "actual_caught": [
+        "RIBAVIRIN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "IRAK1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "PACRITINIB CITRATE"
+      ],
+      "actual_caught": [
+        "PACRITINIB CITRATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ITK",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "PAZOPANIB HYDROCHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "JAK2",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "FEDRATINIB"
+      ],
+      "actual_caught": [
+        "FEDRATINIB"
+      ],
+      "actual_missed": [
+        "PACRITINIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "JAK3",
+      "n_actives": 6,
+      "stage2_survivors": [
+        "DEURUXOLITINIB PHOSPHATE",
+        "RITLECITINIB",
+        "RITLECITINIB TOSYLATE",
+        "UPADACITINIB HEMIHYDRATE"
+      ],
+      "actual_caught": [
+        "DEURUXOLITINIB PHOSPHATE",
+        "RITLECITINIB",
+        "RITLECITINIB TOSYLATE",
+        "UPADACITINIB HEMIHYDRATE"
+      ],
+      "actual_missed": [
+        "FILGOTINIB",
+        "FILGOTINIB MALEATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7811,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "KCNN4",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "CHLORZOXAZONE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "KEAP1",
+      "n_actives": 3,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DIMETHYL FUMARATE",
+        "DIROXIMEL FUMARATE",
+        "MONOMETHYL FUMARATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "KIT",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "REGORAFENIB",
+        "RIPRETINIB"
+      ],
+      "actual_caught": [
+        "REGORAFENIB",
+        "RIPRETINIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "KLKB1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "BEROTRALSTAT HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "BEROTRALSTAT HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "LCK",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "PAZOPANIB HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "PAZOPANIB HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MAP2K1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "BINIMETINIB"
+      ],
+      "actual_caught": [
+        "BINIMETINIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MAP2K2",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "BINIMETINIB",
+        "COBIMETINIB FUMARATE",
+        "SELUMETINIB SULFATE",
+        "TRAMETINIB DIMETHYL SULFOXIDE"
+      ],
+      "actual_caught": [
+        "BINIMETINIB",
+        "COBIMETINIB FUMARATE",
+        "SELUMETINIB SULFATE",
+        "TRAMETINIB DIMETHYL SULFOXIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MAPK11",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "REGORAFENIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MGAM",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "MIGLITOL"
+      ],
+      "actual_caught": [
+        "MIGLITOL"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MMP1",
+      "n_actives": 3,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DOXYCYCLINE",
+        "DOXYCYCLINE CALCIUM",
+        "DOXYCYCLINE HYCLATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MMP13",
+      "n_actives": 3,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DOXYCYCLINE",
+        "DOXYCYCLINE CALCIUM",
+        "DOXYCYCLINE HYCLATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "MTOR",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "EVEROLIMUS",
+        "TEMSIROLIMUS"
+      ],
+      "actual_caught": [
+        "EVEROLIMUS",
+        "TEMSIROLIMUS"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "NEP",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "RACECADOTRIL",
+        "SACUBITRIL"
+      ],
+      "actual_caught": [
+        "RACECADOTRIL",
+        "SACUBITRIL"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "OPRD1",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+        "SAMIDORPHAN L-MALATE"
+      ],
+      "actual_caught": [
+        "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+        "SAMIDORPHAN L-MALATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "OPRM1",
+      "n_actives": 40,
+      "stage2_survivors": [
+        "BUPRENORPHINE HYDROCHLORIDE",
+        "BUTORPHANOL TARTRATE",
+        "LEVORPHANOL TARTRATE",
+        "MORPHINE SULFATE",
+        "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+        "REMIFENTANIL HYDROCHLORIDE",
+        "SAMIDORPHAN L-MALATE"
+      ],
+      "actual_caught": [
+        "BUPRENORPHINE HYDROCHLORIDE",
+        "BUTORPHANOL TARTRATE",
+        "LEVORPHANOL TARTRATE",
+        "MORPHINE SULFATE",
+        "NALMEFENE HYDROCHLORIDE DIHYDRATE",
+        "REMIFENTANIL HYDROCHLORIDE",
+        "SAMIDORPHAN L-MALATE"
+      ],
+      "actual_missed": [
+        "ALFENTANIL HYDROCHLORIDE",
+        "ALVIMOPAN",
+        "ANILERIDINE HYDROCHLORIDE",
+        "ANILERIDINE PHOSPHATE",
+        "DEZOCINE",
+        "DIFENOXIN HYDROCHLORIDE",
+        "DIHYDROCODEINE BITARTRATE",
+        "DIPHENOXYLATE HYDROCHLORIDE",
+        "ELUXADOLINE",
+        "FENTANYL",
+        "FENTANYL CITRATE",
+        "FENTANYL HYDROCHLORIDE",
+        "HYDROMORPHONE HYDROCHLORIDE",
+        "LEVALLORPHAN TARTRATE",
+        "LEVOMETHADYL ACETATE",
+        "LEVOMETHADYL ACETATE HYDROCHLORIDE",
+        "LOPERAMIDE HYDROCHLORIDE",
+        "MEPERIDINE HYDROCHLORIDE",
+        "MEPTAZINOL",
+        "METHADONE HYDROCHLORIDE",
+        "METHYLNALTREXONE BROMIDE",
+        "NALDEMEDINE",
+        "NALDEMEDINE TOSYLATE",
+        "NALOXEGOL OXALATE",
+        "OLICERIDINE",
+        "OXYCODONE",
+        "OXYCODONE HYDROCHLORIDE",
+        "OXYCODONE TEREPHTHALATE",
+        "PROPOXYPHENE HYDROCHLORIDE",
+        "PROPOXYPHENE NAPSYLATE",
+        "SUFENTANIL CITRATE",
+        "TAPENTADOL HYDROCHLORIDE",
+        "TRAMADOL HYDROCHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7845,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "P2RX3",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "GEFAPIXANT",
+        "GEFAPIXANT CITRATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "P2RY1",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DIQUAFOSOL TETRASODIUM"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "P2RY2",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "DIQUAFOSOL TETRASODIUM"
+      ],
+      "actual_caught": [
+        "DIQUAFOSOL TETRASODIUM"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PAICS",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "PEMETREXED DIPOTASSIUM",
+        "PEMETREXED DISODIUM",
+        "PEMETREXED MONOHYDRATE",
+        "PEMETREXED TROMETHAMINE"
+      ],
+      "actual_caught": [
+        "PEMETREXED DIPOTASSIUM",
+        "PEMETREXED DISODIUM",
+        "PEMETREXED MONOHYDRATE",
+        "PEMETREXED TROMETHAMINE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PARP1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "NIRAPARIB"
+      ],
+      "actual_caught": [
+        "NIRAPARIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PARP2",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "NIRAPARIB TOSYLATE MONOHYDRATE",
+        "TALAZOPARIB TOSYLATE"
+      ],
+      "actual_caught": [
+        "NIRAPARIB TOSYLATE MONOHYDRATE",
+        "TALAZOPARIB TOSYLATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PDE10A",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "IBUDILAST"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PDGFRB",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "DASATINIB ANHYDROUS",
+        "IMATINIB MESYLATE",
+        "SORAFENIB TOSYLATE",
+        "TIVOZANIB HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "DASATINIB ANHYDROUS",
+        "IMATINIB MESYLATE",
+        "SORAFENIB TOSYLATE",
+        "TIVOZANIB HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PIK3CA",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "ALPELISIB",
+        "COPANLISIB"
+      ],
+      "actual_caught": [
+        "ALPELISIB",
+        "COPANLISIB"
+      ],
+      "actual_missed": [
+        "DUVELISIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PIK3CG",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "DUVELISIB MONOHYDRATE"
+      ],
+      "actual_caught": [
+        "DUVELISIB MONOHYDRATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PKLR",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "MITAPIVAT",
+        "MITAPIVAT SULFATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PLG",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "AMINOCAPROIC ACID",
+        "TRANEXAMIC ACID"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PPARA",
+      "n_actives": 8,
+      "stage2_survivors": [
+        "CIPROFIBRATE",
+        "CLOFIBRATE",
+        "FENOFIBRIC ACID",
+        "GEMFIBROZIL",
+        "PEMAFIBRATE"
+      ],
+      "actual_caught": [
+        "CIPROFIBRATE",
+        "CLOFIBRATE",
+        "FENOFIBRIC ACID",
+        "GEMFIBROZIL",
+        "PEMAFIBRATE"
+      ],
+      "actual_missed": [
+        "CHOLINE FENOFIBRATE",
+        "ELAFIBRANOR",
+        "FENOFIBRATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7813,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PPARD",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "SELADELPAR",
+        "SELADELPAR LYSINE"
+      ],
+      "actual_caught": [
+        "SELADELPAR",
+        "SELADELPAR LYSINE"
+      ],
+      "actual_missed": [
+        "ELAFIBRANOR"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PTAFR",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "RUPATADINE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PTGDR2",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "RAMATROBAN"
+      ],
+      "actual_caught": [
+        "RAMATROBAN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PTGER2",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "ALPROSTADIL",
+        "OMIDENEPAG ISOPROPYL"
+      ],
+      "actual_caught": [
+        "ALPROSTADIL",
+        "OMIDENEPAG ISOPROPYL"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PTGER3",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "MISOPROSTOL"
+      ],
+      "actual_caught": [
+        "MISOPROSTOL"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PTGS2",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "ETORICOXIB",
+        "VALDECOXIB"
+      ],
+      "actual_caught": [
+        "ETORICOXIB",
+        "VALDECOXIB"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "PTK6",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "VANDETANIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "RARG",
+      "n_actives": 2,
+      "stage2_survivors": [
+        "PALOVAROTENE",
+        "TRIFAROTENE"
+      ],
+      "actual_caught": [
+        "PALOVAROTENE",
+        "TRIFAROTENE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "REN",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "ALISKIREN FUMARATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "ROCK2",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "BELUMOSUDIL"
+      ],
+      "actual_caught": [
+        "BELUMOSUDIL"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "RXRA",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DANTHRON"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "RYR1",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DANTROLENE SODIUM"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "S1PR4",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "ETRASIMOD ARGININE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "S1PR5",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "ETRASIMOD ARGININE",
+        "OZANIMOD"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SCN10A",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "DIBUCAINE HYDROCHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SCN4A",
+      "n_actives": 4,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "BUPIVACAINE",
+        "BUPIVACAINE HYDROCHLORIDE",
+        "LEVOBUPIVACAINE HYDROCHLORIDE",
+        "RANOLAZINE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SIGMAR1",
+      "n_actives": 5,
+      "stage2_survivors": [
+        "PENTAZOCINE HYDROCHLORIDE",
+        "PENTAZOCINE LACTATE"
+      ],
+      "actual_caught": [
+        "PENTAZOCINE HYDROCHLORIDE",
+        "PENTAZOCINE LACTATE"
+      ],
+      "actual_missed": [
+        "CARBETAPENTANE CITRATE",
+        "DEXTROMETHORPHAN HYDROBROMIDE",
+        "FENFLURAMINE HYDROCHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7810,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SLC10A2",
+      "n_actives": 3,
+      "stage2_survivors": [
+        "MARALIXIBAT CHLORIDE",
+        "ODEVIXIBAT",
+        "ODEVIXIBAT SESQUIHYDRATE"
+      ],
+      "actual_caught": [
+        "MARALIXIBAT CHLORIDE",
+        "ODEVIXIBAT",
+        "ODEVIXIBAT SESQUIHYDRATE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7808,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SLC22A6",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "PROBENECID"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SLC5A1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "SOTAGLIFLOZIN"
+      ],
+      "actual_caught": [
+        "SOTAGLIFLOZIN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SMO",
+      "n_actives": 2,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "GLASDEGIB",
+        "GLASDEGIB MALEATE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7807,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "SOAT1",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "BENFLUOREX"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TACR1",
+      "n_actives": 4,
+      "stage2_survivors": [
+        "FOSAPREPITANT DIMEGLUMINE",
+        "FOSNETUPITANT CHLORIDE HYDROCHLORIDE",
+        "NETUPITANT",
+        "ROLAPITANT HYDROCHLORIDE"
+      ],
+      "actual_caught": [
+        "FOSAPREPITANT DIMEGLUMINE",
+        "FOSNETUPITANT CHLORIDE HYDROCHLORIDE",
+        "NETUPITANT",
+        "ROLAPITANT HYDROCHLORIDE"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7809,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TACR3",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "FEZOLINETANT"
+      ],
+      "actual_caught": [
+        "FEZOLINETANT"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TBXA2R",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "PICOTAMIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TEK",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "VANDETANIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TOP1",
+      "n_actives": 1,
+      "stage2_survivors": [
+        "IRINOTECAN"
+      ],
+      "actual_caught": [
+        "IRINOTECAN"
+      ],
+      "actual_missed": [],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TOP2A",
+      "n_actives": 7,
+      "stage2_survivors": [
+        "DAUNORUBICIN CITRATE",
+        "DAUNORUBICIN HYDROCHLORIDE",
+        "DOXORUBICIN HYDROCHLORIDE",
+        "IDARUBICIN HYDROCHLORIDE",
+        "VALRUBICIN"
+      ],
+      "actual_caught": [
+        "DAUNORUBICIN CITRATE",
+        "DAUNORUBICIN HYDROCHLORIDE",
+        "DOXORUBICIN HYDROCHLORIDE",
+        "IDARUBICIN HYDROCHLORIDE",
+        "VALRUBICIN"
+      ],
+      "actual_missed": [
+        "ETOPOSIDE PHOSPHATE",
+        "MITOXANTRONE HYDROCHLORIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7812,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TRPM8",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "MENTHOL"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "TXNRD1",
+      "n_actives": 1,
+      "stage2_survivors": [],
+      "actual_caught": [],
+      "actual_missed": [
+        "ARSENIC TRIOXIDE"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7806,
+      "stage2_matches_actual": true
+    },
+    {
+      "target": "VEGFR2",
+      "n_actives": 5,
+      "stage2_survivors": [
+        "LENVATINIB",
+        "PAZOPANIB",
+        "REGORAFENIB"
+      ],
+      "actual_caught": [
+        "LENVATINIB",
+        "PAZOPANIB",
+        "REGORAFENIB"
+      ],
+      "actual_missed": [
+        "NINTEDANIB",
+        "SUNITINIB"
+      ],
+      "n_sample_stage2": 88,
+      "real_total": 7810,
+      "stage2_matches_actual": true
+    }
+  ]
+}
