@@ -217,6 +217,20 @@ TARGETS = {
     "acvr1":  {"chembl_id": "CHEMBL5903", "pref_name": "Activin receptor type-1", "aliases": ["acvr1", "alk2"]},
     "p2ry2":  {"chembl_id": "CHEMBL4398", "pref_name": "P2Y purinoceptor 2", "aliases": ["p2ry2"]},
     "fdps":   {"chembl_id": "CHEMBL1782", "pref_name": "Farnesyl pyrophosphate synthase", "aliases": ["fdps"]},
+    # Added 28.08.2026 (K-151..161 continuation, tenth random census wave,
+    # seed=20260907, partner: "виправ! Ппісля збільшити реальний recall
+    # ще на 10 цілей"). 7/10 drawn targets had a small-molecule approved
+    # drug (mmp13/tbxa2r/mapk11/trpm8/ptk6/sigmar1/paics); the other 3
+    # (sstr3, vwf, rpe65) are biologics-only (cyclic peptide, protein,
+    # gene therapy) -- structurally outside 2D Tanimoto's domain, same
+    # documented pattern as every prior wave.
+    "mmp13":  {"chembl_id": "CHEMBL280", "pref_name": "Collagenase 3", "aliases": ["mmp13", "collagenase3"]},
+    "tbxa2r": {"chembl_id": "CHEMBL2069", "pref_name": "Thromboxane A2 receptor", "aliases": ["tbxa2r", "txa2r"]},
+    "mapk11": {"chembl_id": "CHEMBL3961", "pref_name": "Mitogen-activated protein kinase 11", "aliases": ["mapk11", "p38beta"]},
+    "trpm8":  {"chembl_id": "CHEMBL1075319", "pref_name": "Transient receptor potential cation channel subfamily M member 8", "aliases": ["trpm8"]},
+    "ptk6":   {"chembl_id": "CHEMBL4601", "pref_name": "Protein-tyrosine kinase 6", "aliases": ["ptk6", "brk"]},
+    "sigmar1": {"chembl_id": "CHEMBL287", "pref_name": "Sigma non-opioid intracellular receptor 1", "aliases": ["sigmar1", "sigma1"]},
+    "paics":  {"chembl_id": "CHEMBL3972", "pref_name": "Trifunctional purine biosynthetic protein adenosine-3", "aliases": ["paics"]},
 }
 
 

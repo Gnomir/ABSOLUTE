@@ -1,0 +1,78 @@
+{
+  "CHEMBL280": {
+    "pref_name": "Collagenase 3",
+    "approved_molecule_ids": [
+      "CHEMBL1200699",
+      "CHEMBL2364574",
+      "CHEMBL3989740"
+    ]
+  },
+  "CHEMBL2028": {
+    "pref_name": "Somatostatin receptor type 3",
+    "approved_molecule_ids": [
+      "CHEMBL5314380",
+      "CHEMBL5314382"
+    ]
+  },
+  "CHEMBL2069": {
+    "pref_name": "Thromboxane A2 receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1257015",
+      "CHEMBL361812",
+      "CHEMBL70972"
+    ]
+  },
+  "CHEMBL3961": {
+    "pref_name": "Mitogen-activated protein kinase 11",
+    "approved_molecule_ids": [
+      "CHEMBL1946170"
+    ]
+  },
+  "CHEMBL1075319": {
+    "pref_name": "Transient receptor potential cation channel subfamily M member 8",
+    "approved_molecule_ids": [
+      "CHEMBL256087"
+    ]
+  },
+  "CHEMBL2021748": {
+    "pref_name": "von Willebrand factor",
+    "approved_molecule_ids": [
+      "CHEMBL2107873",
+      "CHEMBL2109624",
+      "CHEMBL4298126"
+    ]
+  },
+  "CHEMBL4601": {
+    "pref_name": "Protein-tyrosine kinase 6",
+    "approved_molecule_ids": [
+      "CHEMBL24828"
+    ]
+  },
+  "CHEMBL3831182": {
+    "pref_name": "Retinoid isomerohydrolase",
+    "approved_molecule_ids": [
+      "CHEMBL3707275"
+    ]
+  },
+  "CHEMBL287": {
+    "pref_name": "Sigma non-opioid intracellular receptor 1",
+    "approved_molecule_ids": [
+      "CHEMBL1201461",
+      "CHEMBL1256696",
+      "CHEMBL1256818",
+      "CHEMBL2106217",
+      "CHEMBL3989509",
+      "CHEMBL3989510"
+    ]
+  },
+  "CHEMBL3972": {
+    "pref_name": "Trifunctional purine biosynthetic protein adenosine-3",
+    "approved_molecule_ids": [
+      "CHEMBL225072",
+      "CHEMBL2360464",
+      "CHEMBL3989962",
+      "CHEMBL5315053",
+      "CHEMBL6068329"
+    ]
+  }
+}

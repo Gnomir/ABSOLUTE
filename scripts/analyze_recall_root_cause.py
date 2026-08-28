@@ -43,6 +43,7 @@ RESOLVED_FILES = [
     "random7_7_actives_resolved.json",
     "random8_4_actives_resolved.json",
     "random9_5_actives_resolved.json",
+    "random10_7_actives_resolved.json",
 ]
 RECALL_FILES = [
     "egfr_recall_result.json",
@@ -59,6 +60,7 @@ RECALL_FILES = [
     "random7_7_recall_result.json",
     "random8_4_recall_result.json",
     "random9_5_recall_result.json",
+    "random10_7_recall_result.json",
 ]
 
 

@@ -1,0 +1,110 @@
+{
+  "MMP13": {
+    "target": "MMP13",
+    "n_actives": 3,
+    "n_inserted": 7808,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2752.2693000064464,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "DOXYCYCLINE",
+      "DOXYCYCLINE CALCIUM",
+      "DOXYCYCLINE HYCLATE"
+    ]
+  },
+  "TBXA2R": {
+    "target": "TBXA2R",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2586.4606000031927,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "PICOTAMIDE"
+    ]
+  },
+  "MAPK11": {
+    "target": "MAPK11",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2886.7296000025817,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "REGORAFENIB"
+    ]
+  },
+  "TRPM8": {
+    "target": "TRPM8",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2521.8997999982093,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "MENTHOL"
+    ]
+  },
+  "PTK6": {
+    "target": "PTK6",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2468.1001999997534,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "VANDETANIB"
+    ]
+  },
+  "SIGMAR1": {
+    "target": "SIGMAR1",
+    "n_actives": 5,
+    "n_inserted": 7810,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2336.899000001722,
+    "recall_hits": 2,
+    "recall_pct": 40.0,
+    "caught": [
+      "PENTAZOCINE HYDROCHLORIDE",
+      "PENTAZOCINE LACTATE"
+    ],
+    "missed": [
+      "CARBETAPENTANE CITRATE",
+      "DEXTROMETHORPHAN HYDROBROMIDE",
+      "FENFLURAMINE HYDROCHLORIDE"
+    ]
+  },
+  "PAICS": {
+    "target": "PAICS",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 2163.3185999962734,
+    "recall_hits": 4,
+    "recall_pct": 100.0,
+    "caught": [
+      "PEMETREXED DIPOTASSIUM",
+      "PEMETREXED DISODIUM",
+      "PEMETREXED MONOHYDRATE",
+      "PEMETREXED TROMETHAMINE"
+    ],
+    "missed": []
+  }
+}

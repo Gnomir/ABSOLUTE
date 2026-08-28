@@ -1,0 +1,130 @@
+{
+  "MMP13": {
+    "DOXYCYCLINE": {
+      "chembl_molecule_id": "CHEMBL1200699",
+      "smiles": "C[C@H]1c2cccc(O)c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.O",
+      "similarity_to_reference": 0.1413,
+      "leak_free": true
+    },
+    "DOXYCYCLINE CALCIUM": {
+      "chembl_molecule_id": "CHEMBL2364574",
+      "smiles": "C[C@H]1c2cccc([O-])c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.C[C@H]1c2cccc([O-])c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.[Ca+2]",
+      "similarity_to_reference": 0.1505,
+      "leak_free": true
+    },
+    "DOXYCYCLINE HYCLATE": {
+      "chembl_molecule_id": "CHEMBL3989740",
+      "smiles": "CCO.C[C@H]1c2cccc(O)c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.C[C@H]1c2cccc(O)c2C(=O)C2=C(O)[C@]3(O)C(=O)C(C(N)=O)=C(O)[C@@H](N(C)C)[C@@H]3[C@@H](O)[C@@H]21.Cl.Cl.O",
+      "similarity_to_reference": 0.1441,
+      "leak_free": true
+    }
+  },
+  "TBXA2R": {
+    "PICOTAMIDE": {
+      "chembl_molecule_id": "CHEMBL1257015",
+      "smiles": "COc1ccc(C(=O)NCc2cccnc2)cc1C(=O)NCc1cccnc1",
+      "similarity_to_reference": 0.3026,
+      "leak_free": true
+    },
+    "RAMATROBAN": {
+      "chembl_molecule_id": "CHEMBL361812",
+      "smiles": "O=C(O)CCn1c2c(c3ccccc31)C[C@H](NS(=O)(=O)c1ccc(F)cc1)CC2",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "SERATRODAST": {
+      "chembl_molecule_id": "CHEMBL70972",
+      "smiles": "CC1=C(C)C(=O)C(C(CCCCCC(=O)O)c2ccccc2)=C(C)C1=O",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "MAPK11": {
+    "REGORAFENIB": {
+      "chembl_molecule_id": "CHEMBL1946170",
+      "smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)c(F)c2)ccn1",
+      "similarity_to_reference": 0.2188,
+      "leak_free": true
+    }
+  },
+  "TRPM8": {
+    "MENTHOL": {
+      "chembl_molecule_id": "CHEMBL256087",
+      "smiles": "CC1CCC(C(C)C)C(O)C1",
+      "similarity_to_reference": 0.0886,
+      "leak_free": true
+    }
+  },
+  "PTK6": {
+    "VANDETANIB": {
+      "chembl_molecule_id": "CHEMBL24828",
+      "smiles": "COc1cc2/c(=N/c3ccc(Br)cc3F)nc[nH]c2cc1OCC1CCN(C)CC1",
+      "similarity_to_reference": 0.266,
+      "leak_free": true
+    }
+  },
+  "SIGMAR1": {
+    "CARBETAPENTANE CITRATE": {
+      "chembl_molecule_id": "CHEMBL1256696",
+      "smiles": "CCN(CC)CCOCCOC(=O)C1(c2ccccc2)CCCC1.O=C(O)CC(O)(CC(=O)O)C(=O)O",
+      "similarity_to_reference": 0.3857,
+      "leak_free": true
+    },
+    "DEXTROMETHORPHAN HYDROBROMIDE": {
+      "chembl_molecule_id": "CHEMBL1256818",
+      "smiles": "Br.COc1ccc2c(c1)[C@]13CCCC[C@@H]1[C@H](C2)N(C)CC3.O",
+      "similarity_to_reference": 0.2958,
+      "leak_free": true
+    },
+    "FENFLURAMINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL2106217",
+      "smiles": "CCNC(C)Cc1cccc(C(F)(F)F)c1.Cl",
+      "similarity_to_reference": 0.3478,
+      "leak_free": true
+    },
+    "PENTAZOCINE LACTATE": {
+      "chembl_molecule_id": "CHEMBL3989509",
+      "smiles": "CC(C)=CCN1CCC2(C)c3cc(O)ccc3CC1C2C.CC(O)C(=O)O",
+      "similarity_to_reference": 0.5902,
+      "leak_free": true
+    },
+    "PENTAZOCINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL3989510",
+      "smiles": "CC(C)=CCN1CCC2(C)c3cc(O)ccc3CC1C2C.Cl",
+      "similarity_to_reference": 0.6604,
+      "leak_free": true
+    }
+  },
+  "PAICS": {
+    "PEMETREXED": {
+      "chembl_molecule_id": "CHEMBL225072",
+      "smiles": "Nc1nc2[nH]cc(CCc3ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc3)c2c(=O)[nH]1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "PEMETREXED DISODIUM": {
+      "chembl_molecule_id": "CHEMBL2360464",
+      "smiles": "Nc1nc2[nH]cc(CCc3ccc(C(=O)N[C@@H](CCC(=O)[O-])C(=O)[O-])cc3)c2c(=O)[nH]1.[Na+].[Na+]",
+      "similarity_to_reference": 0.75,
+      "leak_free": true
+    },
+    "PEMETREXED TROMETHAMINE": {
+      "chembl_molecule_id": "CHEMBL3989962",
+      "smiles": "NC(CO)(CO)CO.NC(CO)(CO)CO.Nc1nc(=O)c2c(CCc3ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc3)c[nH]c2[nH]1.O.O",
+      "similarity_to_reference": 0.6957,
+      "leak_free": true
+    },
+    "PEMETREXED MONOHYDRATE": {
+      "chembl_molecule_id": "CHEMBL5315053",
+      "smiles": "Nc1nc2[nH]cc(CCc3ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc3)c2c(=O)[nH]1.O",
+      "similarity_to_reference": 0.9821,
+      "leak_free": true
+    },
+    "PEMETREXED DIPOTASSIUM": {
+      "chembl_molecule_id": "CHEMBL6068329",
+      "smiles": "Nc1nc2[nH]cc(CCc3ccc(C(=O)N[C@@H](CCC(=O)[O-])C(=O)[O-])cc3)c2c(=O)[nH]1.[K+].[K+]",
+      "similarity_to_reference": 0.75,
+      "leak_free": true
+    }
+  }
+}
