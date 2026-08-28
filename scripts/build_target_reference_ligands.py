@@ -166,6 +166,17 @@ TARGETS = {
     "gnrhr":  {"chembl_id": "CHEMBL1855", "pref_name": "Gonadotropin-releasing hormone receptor", "aliases": ["gnrhr"]},
     "p2ry4":  {"chembl_id": "CHEMBL2123", "pref_name": "P2Y purinoceptor 4", "aliases": ["p2ry4"]},
     "gsr":    {"chembl_id": "CHEMBL2755", "pref_name": "Glutathione reductase, mitochondrial", "aliases": ["gsr", "glutathione reductase"]},
+    # Added 28.08.2026 (K-151/K-152 continuation, fourth random census
+    # wave, seed=20260901, partner: "продовжуй, ще одну хвилю на +10").
+    "hcrtr2": {"chembl_id": "CHEMBL4792", "pref_name": "Orexin receptor type 2", "aliases": ["hcrtr2", "orexin receptor 2"]},
+    "impdh1": {"chembl_id": "CHEMBL1822", "pref_name": "Inosine-5'-monophosphate dehydrogenase 1", "aliases": ["impdh1"]},
+    "slc5a1": {"chembl_id": "CHEMBL4979", "pref_name": "Sodium/glucose cotransporter 1", "aliases": ["slc5a1", "sglt1"]},
+    "bche":   {"chembl_id": "CHEMBL1914", "pref_name": "Cholinesterase", "aliases": ["bche", "butyrylcholinesterase"]},
+    "ddr2":   {"chembl_id": "CHEMBL5122", "pref_name": "Discoidin domain-containing receptor 2", "aliases": ["ddr2"]},
+    "hmgcr":  {"chembl_id": "CHEMBL402", "pref_name": "3-hydroxy-3-methylglutaryl-coenzyme A reductase", "aliases": ["hmgcr"]},
+    "ptgdr2": {"chembl_id": "CHEMBL5071", "pref_name": "Prostaglandin D2 receptor 2", "aliases": ["ptgdr2", "crth2"]},
+    "slc22a6": {"chembl_id": "CHEMBL1641347", "pref_name": "Solute carrier family 22 member 6", "aliases": ["slc22a6", "oat1"]},
+    "ache":   {"chembl_id": "CHEMBL220", "pref_name": "Acetylcholinesterase", "aliases": ["ache", "acetylcholinesterase"]},
 }
 
 

@@ -1,0 +1,236 @@
+{
+  "HCRTR2": {
+    "LEMBOREXANT": {
+      "chembl_molecule_id": "CHEMBL3545367",
+      "smiles": "Cc1ncc(OC[C@@]2(c3cccc(F)c3)C[C@H]2C(=O)Nc2ccc(F)cn2)c(C)n1",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "DARIDOREXANT HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL4650216",
+      "smiles": "COc1ccc(-n2nccn2)c(C(=O)N2CCC[C@@]2(C)c2nc3c(C)c(Cl)ccc3[nH]2)c1.Cl",
+      "similarity_to_reference": 0.4598,
+      "leak_free": true
+    }
+  },
+  "IMPDH1": {
+    "RIBAVIRIN": {
+      "chembl_molecule_id": "CHEMBL1643",
+      "smiles": "NC(=O)c1ncn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)n1",
+      "similarity_to_reference": 0.2875,
+      "leak_free": true
+    }
+  },
+  "SLC5A1": {
+    "SOTAGLIFLOZIN": {
+      "chembl_molecule_id": "CHEMBL3039507",
+      "smiles": "CCOc1ccc(Cc2cc([C@@H]3O[C@H](SC)[C@@H](O)[C@H](O)[C@H]3O)ccc2Cl)cc1",
+      "similarity_to_reference": 0.6522,
+      "leak_free": true
+    }
+  },
+  "BCHE": {
+    "PROPANIDID": {
+      "chembl_molecule_id": "CHEMBL2105345",
+      "smiles": "CCCOC(=O)Cc1ccc(OCC(=O)N(CC)CC)c(OC)c1",
+      "similarity_to_reference": 0.2353,
+      "leak_free": true
+    }
+  },
+  "DDR2": {
+    "REGORAFENIB": {
+      "chembl_molecule_id": "CHEMBL1946170",
+      "smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)c(F)c2)ccn1",
+      "similarity_to_reference": 0.8305,
+      "leak_free": true
+    }
+  },
+  "HMGCR": {
+    "SIMVASTATIN": {
+      "chembl_molecule_id": "CHEMBL1064",
+      "smiles": "CCC(C)(C)C(=O)O[C@H]1C[C@@H](C)C=C2C=C[C@H](C)[C@H](CC[C@@H]3C[C@@H](O)CC(=O)O3)[C@H]21",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "CERIVASTATIN SODIUM": {
+      "chembl_molecule_id": "CHEMBL1200563",
+      "smiles": "COCc1c(C(C)C)nc(C(C)C)c(/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-])c1-c1ccc(F)cc1.[Na+]",
+      "similarity_to_reference": 0.8361,
+      "leak_free": true
+    },
+    "PITAVASTATIN CALCIUM": {
+      "chembl_molecule_id": "CHEMBL1237061",
+      "smiles": "O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.[Ca+2]",
+      "similarity_to_reference": 0.5493,
+      "leak_free": true
+    },
+    "ROSUVASTATIN CALCIUM": {
+      "chembl_molecule_id": "CHEMBL1744447",
+      "smiles": "CC(C)c1nc(N(C)S(C)(=O)=O)nc(-c2ccc(F)cc2)c1/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-].CC(C)c1nc(N(C)S(C)(=O)=O)nc(-c2ccc(F)cc2)c1/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-].[Ca+2]",
+      "similarity_to_reference": 0.8413,
+      "leak_free": true
+    },
+    "FLUVASTATIN SODIUM": {
+      "chembl_molecule_id": "CHEMBL2218894",
+      "smiles": "CC(C)n1c(/C=C/C(O)CC(O)CC(=O)[O-])c(-c2ccc(F)cc2)c2ccccc21.[Na+]",
+      "similarity_to_reference": 0.8421,
+      "leak_free": true
+    },
+    "ATORVASTATIN CALCIUM": {
+      "chembl_molecule_id": "CHEMBL393220",
+      "smiles": "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)[O-].CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)[O-].[Ca+2]",
+      "similarity_to_reference": 0.8571,
+      "leak_free": true
+    },
+    "PITAVASTATIN SODIUM": {
+      "chembl_molecule_id": "CHEMBL3989920",
+      "smiles": "O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.[Na+]",
+      "similarity_to_reference": 0.5714,
+      "leak_free": true
+    },
+    "PITAVASTATIN MAGNESIUM": {
+      "chembl_molecule_id": "CHEMBL3989923",
+      "smiles": "O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.[Mg+2]",
+      "similarity_to_reference": 0.5493,
+      "leak_free": true
+    },
+    "LOVASTATIN": {
+      "chembl_molecule_id": "CHEMBL503",
+      "smiles": "CC[C@H](C)C(=O)O[C@H]1C[C@@H](C)C=C2C=C[C@H](C)[C@H](CC[C@@H]3C[C@@H](O)CC(=O)O3)[C@H]21",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    },
+    "PRAVASTATIN SODIUM": {
+      "chembl_molecule_id": "CHEMBL690",
+      "smiles": "CC[C@H](C)C(=O)O[C@H]1C[C@H](O)C=C2C=C[C@H](C)[C@H](CC[C@@H](O)C[C@@H](O)CC(=O)[O-])[C@H]21.[Na+]",
+      "similarity_to_reference": 1.0,
+      "leak_free": false
+    }
+  },
+  "PTGDR2": {
+    "RAMATROBAN": {
+      "chembl_molecule_id": "CHEMBL361812",
+      "smiles": "O=C(O)CCn1c2c(c3ccccc31)C[C@H](NS(=O)(=O)c1ccc(F)cc1)CC2",
+      "similarity_to_reference": 0.8276,
+      "leak_free": true
+    }
+  },
+  "SLC22A6": {
+    "PROBENECID": {
+      "chembl_molecule_id": "CHEMBL897",
+      "smiles": "CCCN(CCC)S(=O)(=O)c1ccc(C(=O)O)cc1",
+      "similarity_to_reference": 0.122,
+      "leak_free": true
+    }
+  },
+  "ACHE": {
+    "ISOFLUROPHATE": {
+      "chembl_molecule_id": "CHEMBL1025",
+      "smiles": "CC(C)OP(=O)(F)OC(C)C",
+      "similarity_to_reference": 0.1316,
+      "leak_free": true
+    },
+    "EDROPHONIUM CHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1128",
+      "smiles": "CC[N+](C)(C)c1cccc(O)c1.[Cl-]",
+      "similarity_to_reference": 0.3023,
+      "leak_free": true
+    },
+    "DISTIGMINE": {
+      "chembl_molecule_id": "CHEMBL1199307",
+      "smiles": "CN(CCCCCCN(C)C(=O)Oc1ccc[n+](C)c1)C(=O)Oc1ccc[n+](C)c1",
+      "similarity_to_reference": 0.3214,
+      "leak_free": true
+    },
+    "ECHOTHIOPHATE IODIDE": {
+      "chembl_molecule_id": "CHEMBL1200367",
+      "smiles": "CCOP(=O)(OCC)SCC[N+](C)(C)C.[I-]",
+      "similarity_to_reference": 0.12,
+      "leak_free": true
+    },
+    "DEMECARIUM BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1200514",
+      "smiles": "CN(CCCCCCCCCCN(C)C(=O)Oc1cccc([N+](C)(C)C)c1)C(=O)Oc1cccc([N+](C)(C)C)c1.[Br-].[Br-]",
+      "similarity_to_reference": 0.7,
+      "leak_free": true
+    },
+    "AMBENONIUM CHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1200541",
+      "smiles": "CC[N+](CC)(CCNC(=O)C(=O)NCC[N+](CC)(CC)Cc1ccccc1Cl)Cc1ccccc1Cl.[Cl-].[Cl-]",
+      "similarity_to_reference": 0.2879,
+      "leak_free": true
+    },
+    "HEXAFLUORENIUM BROMIDE": {
+      "chembl_molecule_id": "CHEMBL1200933",
+      "smiles": "C[N+](C)(CCCCCC[N+](C)(C)C1c2ccccc2-c2ccccc21)C1c2ccccc2-c2ccccc21.[Br-].[Br-]",
+      "similarity_to_reference": 0.2364,
+      "leak_free": true
+    },
+    "ECHOTHIOPHATE": {
+      "chembl_molecule_id": "CHEMBL1201341",
+      "smiles": "CCOP(=O)(OCC)SCC[N+](C)(C)C",
+      "similarity_to_reference": 0.1224,
+      "leak_free": true
+    },
+    "MINAPRINE HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1364551",
+      "smiles": "Cc1cc(-c2ccccc2)nnc1NCCN1CCOCC1.Cl.Cl",
+      "similarity_to_reference": 0.2727,
+      "leak_free": true
+    },
+    "GALANTAMINE HYDROBROMIDE": {
+      "chembl_molecule_id": "CHEMBL1555",
+      "smiles": "Br.COc1ccc2c3c1O[C@H]1C[C@@H](O)C=C[C@@]31CCN(C)C2",
+      "similarity_to_reference": 0.2,
+      "leak_free": true
+    },
+    "DONEPEZIL HYDROCHLORIDE": {
+      "chembl_molecule_id": "CHEMBL1678",
+      "smiles": "COc1cc2c(cc1OC)C(=O)C(CC1CCN(Cc3ccccc3)CC1)C2.Cl",
+      "similarity_to_reference": 0.5,
+      "leak_free": true
+    },
+    "PROPANIDID": {
+      "chembl_molecule_id": "CHEMBL2105345",
+      "smiles": "CCCOC(=O)Cc1ccc(OCC(=O)N(CC)CC)c(OC)c1",
+      "similarity_to_reference": 0.2535,
+      "leak_free": true
+    },
+    "NEOSTIGMINE METHYLSULFATE": {
+      "chembl_molecule_id": "CHEMBL211471",
+      "smiles": "CN(C)C(=O)Oc1cccc([N+](C)(C)C)c1.COS(=O)(=O)[O-]",
+      "similarity_to_reference": 0.7692,
+      "leak_free": true
+    },
+    "MINAPRINE": {
+      "chembl_molecule_id": "CHEMBL278819",
+      "smiles": "Cc1cc(-c2ccccc2)nnc1NCCN1CCOCC1",
+      "similarity_to_reference": 0.2769,
+      "leak_free": true
+    },
+    "PHYSOSTIGMINE SALICYLATE": {
+      "chembl_molecule_id": "CHEMBL338975",
+      "smiles": "CNC(=O)Oc1ccc2c(c1)[C@]1(C)CCN(C)[C@@H]1N2C.O=C(O)c1ccccc1O",
+      "similarity_to_reference": 0.7857,
+      "leak_free": true
+    },
+    "BENZGALANTAMINE GLUCONATE": {
+      "chembl_molecule_id": "CHEMBL6068431",
+      "smiles": "COc1ccc2c3c1O[C@H]1C[C@@H](OC(=O)c4ccccc4)C=C[C@@]31CCN(C)C2.O=C(O)C(O)C(O)C(O)C(O)CO",
+      "similarity_to_reference": 0.2277,
+      "leak_free": true
+    },
+    "PRALIDOXIME CHLORIDE": {
+      "chembl_molecule_id": "CHEMBL748",
+      "smiles": "C[n+]1ccccc1/C=N/O.[Cl-]",
+      "similarity_to_reference": 0.1875,
+      "leak_free": true
+    },
+    "PYRIDOSTIGMINE BROMIDE": {
+      "chembl_molecule_id": "CHEMBL812",
+      "smiles": "CN(C)C(=O)Oc1ccc[n+](C)c1.[Br-]",
+      "similarity_to_reference": 0.4878,
+      "leak_free": true
+    }
+  }
+}

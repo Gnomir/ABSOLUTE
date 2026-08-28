@@ -1,0 +1,182 @@
+{
+  "CHEMBL278819": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MINAPRINE",
+    "canonical_smiles": "Cc1cc(-c2ccccc2)nnc1NCCN1CCOCC1"
+  },
+  "CHEMBL1025": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ISOFLUROPHATE",
+    "canonical_smiles": "CC(C)OP(=O)(F)OC(C)C"
+  },
+  "CHEMBL1064": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SIMVASTATIN",
+    "canonical_smiles": "CCC(C)(C)C(=O)O[C@H]1C[C@@H](C)C=C2C=C[C@H](C)[C@H](CC[C@@H]3C[C@@H](O)CC(=O)O3)[C@H]21"
+  },
+  "CHEMBL1128": {
+    "molecule_type": "Small molecule",
+    "pref_name": "EDROPHONIUM CHLORIDE",
+    "canonical_smiles": "CC[N+](C)(C)c1cccc(O)c1.[Cl-]"
+  },
+  "CHEMBL338975": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PHYSOSTIGMINE SALICYLATE",
+    "canonical_smiles": "CNC(=O)Oc1ccc2c(c1)[C@]1(C)CCN(C)[C@@H]1N2C.O=C(O)c1ccccc1O"
+  },
+  "CHEMBL361812": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RAMATROBAN",
+    "canonical_smiles": "O=C(O)CCn1c2c(c3ccccc31)C[C@H](NS(=O)(=O)c1ccc(F)cc1)CC2"
+  },
+  "CHEMBL211471": {
+    "molecule_type": "Small molecule",
+    "pref_name": "NEOSTIGMINE METHYLSULFATE",
+    "canonical_smiles": "CN(C)C(=O)Oc1cccc([N+](C)(C)C)c1.COS(=O)(=O)[O-]"
+  },
+  "CHEMBL1555": {
+    "molecule_type": "Small molecule",
+    "pref_name": "GALANTAMINE HYDROBROMIDE",
+    "canonical_smiles": "Br.COc1ccc2c3c1O[C@H]1C[C@@H](O)C=C[C@@]31CCN(C)C2"
+  },
+  "CHEMBL1643": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RIBAVIRIN",
+    "canonical_smiles": "NC(=O)c1ncn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)n1"
+  },
+  "CHEMBL1678": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DONEPEZIL HYDROCHLORIDE",
+    "canonical_smiles": "COc1cc2c(cc1OC)C(=O)C(CC1CCN(Cc3ccccc3)CC1)C2.Cl"
+  },
+  "CHEMBL1199307": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DISTIGMINE",
+    "canonical_smiles": "CN(CCCCCCN(C)C(=O)Oc1ccc[n+](C)c1)C(=O)Oc1ccc[n+](C)c1"
+  },
+  "CHEMBL1200367": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ECHOTHIOPHATE IODIDE",
+    "canonical_smiles": "CCOP(=O)(OCC)SCC[N+](C)(C)C.[I-]"
+  },
+  "CHEMBL1200514": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DEMECARIUM BROMIDE",
+    "canonical_smiles": "CN(CCCCCCCCCCN(C)C(=O)Oc1cccc([N+](C)(C)C)c1)C(=O)Oc1cccc([N+](C)(C)C)c1.[Br-].[Br-]"
+  },
+  "CHEMBL1200541": {
+    "molecule_type": "Small molecule",
+    "pref_name": "AMBENONIUM CHLORIDE",
+    "canonical_smiles": "CC[N+](CC)(CCNC(=O)C(=O)NCC[N+](CC)(CC)Cc1ccccc1Cl)Cc1ccccc1Cl.[Cl-].[Cl-]"
+  },
+  "CHEMBL1200563": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CERIVASTATIN SODIUM",
+    "canonical_smiles": "COCc1c(C(C)C)nc(C(C)C)c(/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-])c1-c1ccc(F)cc1.[Na+]"
+  },
+  "CHEMBL1200933": {
+    "molecule_type": "Small molecule",
+    "pref_name": "HEXAFLUORENIUM BROMIDE",
+    "canonical_smiles": "C[N+](C)(CCCCCC[N+](C)(C)C1c2ccccc2-c2ccccc21)C1c2ccccc2-c2ccccc21.[Br-].[Br-]"
+  },
+  "CHEMBL1201341": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ECHOTHIOPHATE",
+    "canonical_smiles": "CCOP(=O)(OCC)SCC[N+](C)(C)C"
+  },
+  "CHEMBL1237061": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PITAVASTATIN CALCIUM",
+    "canonical_smiles": "O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.[Ca+2]"
+  },
+  "CHEMBL1364551": {
+    "molecule_type": "Small molecule",
+    "pref_name": "MINAPRINE HYDROCHLORIDE",
+    "canonical_smiles": "Cc1cc(-c2ccccc2)nnc1NCCN1CCOCC1.Cl.Cl"
+  },
+  "CHEMBL1744447": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ROSUVASTATIN CALCIUM",
+    "canonical_smiles": "CC(C)c1nc(N(C)S(C)(=O)=O)nc(-c2ccc(F)cc2)c1/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-].CC(C)c1nc(N(C)S(C)(=O)=O)nc(-c2ccc(F)cc2)c1/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-].[Ca+2]"
+  },
+  "CHEMBL1946170": {
+    "molecule_type": "Small molecule",
+    "pref_name": "REGORAFENIB",
+    "canonical_smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)c(F)c2)ccn1"
+  },
+  "CHEMBL2105345": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PROPANIDID",
+    "canonical_smiles": "CCCOC(=O)Cc1ccc(OCC(=O)N(CC)CC)c(OC)c1"
+  },
+  "CHEMBL2218894": {
+    "molecule_type": "Small molecule",
+    "pref_name": "FLUVASTATIN SODIUM",
+    "canonical_smiles": "CC(C)n1c(/C=C/C(O)CC(O)CC(=O)[O-])c(-c2ccc(F)cc2)c2ccccc21.[Na+]"
+  },
+  "CHEMBL3039507": {
+    "molecule_type": "Small molecule",
+    "pref_name": "SOTAGLIFLOZIN",
+    "canonical_smiles": "CCOc1ccc(Cc2cc([C@@H]3O[C@H](SC)[C@@H](O)[C@H](O)[C@H]3O)ccc2Cl)cc1"
+  },
+  "CHEMBL3545367": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LEMBOREXANT",
+    "canonical_smiles": "Cc1ncc(OC[C@@]2(c3cccc(F)c3)C[C@H]2C(=O)Nc2ccc(F)cn2)c(C)n1"
+  },
+  "CHEMBL503": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LOVASTATIN",
+    "canonical_smiles": "CC[C@H](C)C(=O)O[C@H]1C[C@@H](C)C=C2C=C[C@H](C)[C@H](CC[C@@H]3C[C@@H](O)CC(=O)O3)[C@H]21"
+  },
+  "CHEMBL690": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PRAVASTATIN SODIUM",
+    "canonical_smiles": "CC[C@H](C)C(=O)O[C@H]1C[C@H](O)C=C2C=C[C@H](C)[C@H](CC[C@@H](O)C[C@@H](O)CC(=O)[O-])[C@H]21.[Na+]"
+  },
+  "CHEMBL748": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PRALIDOXIME CHLORIDE",
+    "canonical_smiles": "C[n+]1ccccc1/C=N/O.[Cl-]"
+  },
+  "CHEMBL812": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PYRIDOSTIGMINE BROMIDE",
+    "canonical_smiles": "CN(C)C(=O)Oc1ccc[n+](C)c1.[Br-]"
+  },
+  "CHEMBL897": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PROBENECID",
+    "canonical_smiles": "CCCN(CCC)S(=O)(=O)c1ccc(C(=O)O)cc1"
+  },
+  "CHEMBL393220": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ATORVASTATIN CALCIUM",
+    "canonical_smiles": "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)[O-].CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)[O-].[Ca+2]"
+  },
+  "CHEMBL3989920": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PITAVASTATIN SODIUM",
+    "canonical_smiles": "O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.[Na+]"
+  },
+  "CHEMBL3989923": {
+    "molecule_type": "Small molecule",
+    "pref_name": "PITAVASTATIN MAGNESIUM",
+    "canonical_smiles": "O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.O=C([O-])C[C@H](O)C[C@H](O)/C=C/c1c(C2CC2)nc2ccccc2c1-c1ccc(F)cc1.[Mg+2]"
+  },
+  "CHEMBL4650216": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DARIDOREXANT HYDROCHLORIDE",
+    "canonical_smiles": "COc1ccc(-n2nccn2)c(C(=O)N2CCC[C@@]2(C)c2nc3c(C)c(Cl)ccc3[nH]2)c1.Cl"
+  },
+  "CHEMBL5315080": {
+    "molecule_type": "Protein",
+    "pref_name": "BULEVIRTIDE ACETATE",
+    "canonical_smiles": null
+  },
+  "CHEMBL6068431": {
+    "molecule_type": "Small molecule",
+    "pref_name": "BENZGALANTAMINE GLUCONATE",
+    "canonical_smiles": "COc1ccc2c3c1O[C@H]1C[C@@H](OC(=O)c4ccccc4)C=C[C@@]31CCN(C)C2.O=C(O)C(O)C(O)C(O)C(O)CO"
+  }
+}

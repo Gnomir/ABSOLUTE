@@ -1,0 +1,152 @@
+{
+  "HCRTR2": {
+    "target": "HCRTR2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1879.9838999984786,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "DARIDOREXANT HYDROCHLORIDE"
+    ],
+    "missed": []
+  },
+  "IMPDH1": {
+    "target": "IMPDH1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1538.8047000014922,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "RIBAVIRIN"
+    ],
+    "missed": []
+  },
+  "SLC5A1": {
+    "target": "SLC5A1",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1639.172299997881,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "SOTAGLIFLOZIN"
+    ],
+    "missed": []
+  },
+  "BCHE": {
+    "target": "BCHE",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1572.509000001446,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "PROPANIDID"
+    ]
+  },
+  "DDR2": {
+    "target": "DDR2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1545.6042000005255,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "REGORAFENIB"
+    ],
+    "missed": []
+  },
+  "HMGCR": {
+    "target": "HMGCR",
+    "n_actives": 7,
+    "n_inserted": 7812,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1558.8284000004933,
+    "recall_hits": 7,
+    "recall_pct": 100.0,
+    "caught": [
+      "ATORVASTATIN CALCIUM",
+      "CERIVASTATIN SODIUM",
+      "FLUVASTATIN SODIUM",
+      "PITAVASTATIN CALCIUM",
+      "PITAVASTATIN MAGNESIUM",
+      "PITAVASTATIN SODIUM",
+      "ROSUVASTATIN CALCIUM"
+    ],
+    "missed": []
+  },
+  "PTGDR2": {
+    "target": "PTGDR2",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1569.8617999987619,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "RAMATROBAN"
+    ],
+    "missed": []
+  },
+  "SLC22A6": {
+    "target": "SLC22A6",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1526.2536999980512,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "PROBENECID"
+    ]
+  },
+  "ACHE": {
+    "target": "ACHE",
+    "n_actives": 18,
+    "n_inserted": 7823,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1554.3204999994487,
+    "recall_hits": 5,
+    "recall_pct": 27.77777777777778,
+    "caught": [
+      "DEMECARIUM BROMIDE",
+      "DONEPEZIL HYDROCHLORIDE",
+      "NEOSTIGMINE METHYLSULFATE",
+      "PHYSOSTIGMINE SALICYLATE",
+      "PYRIDOSTIGMINE BROMIDE"
+    ],
+    "missed": [
+      "AMBENONIUM CHLORIDE",
+      "BENZGALANTAMINE GLUCONATE",
+      "DISTIGMINE",
+      "ECHOTHIOPHATE",
+      "ECHOTHIOPHATE IODIDE",
+      "EDROPHONIUM CHLORIDE",
+      "GALANTAMINE HYDROBROMIDE",
+      "HEXAFLUORENIUM BROMIDE",
+      "ISOFLUROPHATE",
+      "MINAPRINE",
+      "MINAPRINE HYDROCHLORIDE",
+      "PRALIDOXIME CHLORIDE",
+      "PROPANIDID"
+    ]
+  }
+}
