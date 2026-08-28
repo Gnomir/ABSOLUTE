@@ -1,0 +1,92 @@
+{
+  "HTR2B": {
+    "target": "HTR2B",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1922.1837999975833,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "METHYLERGONOVINE MALEATE"
+    ],
+    "missed": []
+  },
+  "P2RX3": {
+    "target": "P2RX3",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1600.536199999624,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "GEFAPIXANT",
+      "GEFAPIXANT CITRATE"
+    ]
+  },
+  "AVPR1A": {
+    "target": "AVPR1A",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1641.0608000005595,
+    "recall_hits": 1,
+    "recall_pct": 100.0,
+    "caught": [
+      "CONIVAPTAN HYDROCHLORIDE"
+    ],
+    "missed": []
+  },
+  "S1PR4": {
+    "target": "S1PR4",
+    "n_actives": 1,
+    "n_inserted": 7806,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1574.6166000026278,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "ETRASIMOD ARGININE"
+    ]
+  },
+  "GNRHR": {
+    "target": "GNRHR",
+    "n_actives": 4,
+    "n_inserted": 7809,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1569.6155000005092,
+    "recall_hits": 2,
+    "recall_pct": 50.0,
+    "caught": [
+      "ELAGOLIX",
+      "ELAGOLIX SODIUM"
+    ],
+    "missed": [
+      "LINZAGOLIX",
+      "LINZAGOLIX CHOLINE"
+    ]
+  },
+  "GSR": {
+    "target": "GSR",
+    "n_actives": 2,
+    "n_inserted": 7807,
+    "precognition_method": "target_aware_tanimoto_ranked",
+    "n_precognition": 88,
+    "elapsed_ms": 1568.0804000003263,
+    "recall_hits": 0,
+    "recall_pct": 0.0,
+    "caught": [],
+    "missed": [
+      "CARMUSTINE",
+      "OXIGLUTATIONE"
+    ]
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "CHEMBL1833": {
+    "pref_name": "5-hydroxytryptamine receptor 2B",
+    "approved_molecule_ids": [
+      "CHEMBL1200843",
+      "CHEMBL1200938"
+    ]
+  },
+  "CHEMBL2012": {
+    "pref_name": "Vitamin K-dependent gamma-carboxylase",
+    "approved_molecule_ids": [
+      "CHEMBL712"
+    ]
+  },
+  "CHEMBL2998": {
+    "pref_name": "P2X purinoceptor 3",
+    "approved_molecule_ids": [
+      "CHEMBL3716057",
+      "CHEMBL4594278"
+    ]
+  },
+  "CHEMBL1889": {
+    "pref_name": "Vasopressin V1a receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1201108",
+      "CHEMBL1201528"
+    ]
+  },
+  "CHEMBL3580489": {
+    "pref_name": "Angiopoietin-2",
+    "approved_molecule_ids": [
+      "CHEMBL4297750"
+    ]
+  },
+  "CHEMBL3230": {
+    "pref_name": "Sphingosine 1-phosphate receptor 4",
+    "approved_molecule_ids": [
+      "CHEMBL3989933"
+    ]
+  },
+  "CHEMBL1855": {
+    "pref_name": "Gonadotropin-releasing hormone receptor",
+    "approved_molecule_ids": [
+      "CHEMBL1200501",
+      "CHEMBL1200509",
+      "CHEMBL1200511",
+      "CHEMBL1200516",
+      "CHEMBL1200554",
+      "CHEMBL1200671",
+      "CHEMBL1200775",
+      "CHEMBL1208155",
+      "CHEMBL1251",
+      "CHEMBL1252",
+      "CHEMBL1800159",
+      "CHEMBL2028987",
+      "CHEMBL2103735",
+      "CHEMBL2110824",
+      "CHEMBL3668014",
+      "CHEMBL4298171",
+      "CHEMBL4802223",
+      "CHEMBL502182",
+      "CHEMBL5314377"
+    ]
+  },
+  "CHEMBL3712859": {
+    "pref_name": "Claudin-18",
+    "approved_molecule_ids": [
+      "CHEMBL2109427"
+    ]
+  },
+  "CHEMBL2123": {
+    "pref_name": "P2Y purinoceptor 4",
+    "approved_molecule_ids": [
+      "CHEMBL1767408"
+    ]
+  },
+  "CHEMBL2755": {
+    "pref_name": "Glutathione reductase, mitochondrial",
+    "approved_molecule_ids": [
+      "CHEMBL1372",
+      "CHEMBL513"
+    ]
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "CHEMBL1251": {
+    "molecule_type": "Protein",
+    "pref_name": "GANIRELIX",
+    "canonical_smiles": "CC/N=C(\\NCC)NCCCC[C@H](NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](CCCCN/C(=N/CC)NCC)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@@H](Cc1cccnc1)NC(=O)[C@@H](Cc1ccc(Cl)cc1)NC(=O)[C@@H](Cc1ccc2ccccc2c1)NC(C)=O)C(=O)N1CCC[C@H]1C(=O)N[C@H](C)C(N)=O"
+  },
+  "CHEMBL1252": {
+    "molecule_type": "Protein",
+    "pref_name": "ABARELIX",
+    "canonical_smiles": "CC(=O)N[C@H](Cc1ccc2ccccc2c1)C(=O)N[C@H](Cc1ccc(Cl)cc1)C(=O)N[C@H](Cc1cccnc1)C(=O)N[C@@H](CO)C(=O)N(C)[C@@H](Cc1ccc(O)cc1)C(=O)N[C@H](CC(N)=O)C(=O)N[C@@H](CC(C)C)C(=O)N[C@@H](CCCCNC(C)C)C(=O)N1CCC[C@H]1C(=O)N[C@H](C)C(N)=O"
+  },
+  "CHEMBL1372": {
+    "molecule_type": "Small molecule",
+    "pref_name": "OXIGLUTATIONE",
+    "canonical_smiles": "N[C@@H](CCC(=O)N[C@@H](CSSC[C@H](NC(=O)CC[C@H](N)C(=O)O)C(=O)NCC(=O)O)C(=O)NCC(=O)O)C(=O)O"
+  },
+  "CHEMBL1200501": {
+    "molecule_type": "Protein",
+    "pref_name": "GOSERELIN ACETATE",
+    "canonical_smiles": "CC(=O)O.CC(C)C[C@H](NC(=O)[C@@H](COC(C)(C)C)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)NNC(N)=O"
+  },
+  "CHEMBL1200509": {
+    "molecule_type": "Protein",
+    "pref_name": "HISTRELIN ACETATE",
+    "canonical_smiles": "CC(=O)O.CCNC(=O)[C@@H]1CCCN1C(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](Cc1cn(Cc2ccccc2)cn1)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1"
+  },
+  "CHEMBL1200511": {
+    "molecule_type": "Protein",
+    "pref_name": "GONADORELIN ACETATE",
+    "canonical_smiles": "CC(=O)O.CC(C)C[C@H](NC(=O)CNC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)NCC(N)=O"
+  },
+  "CHEMBL1200516": {
+    "molecule_type": "Protein",
+    "pref_name": "GONADORELIN HYDROCHLORIDE",
+    "canonical_smiles": "CC(C)C[C@H](NC(=O)CNC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)NCC(N)=O.Cl"
+  },
+  "CHEMBL1200554": {
+    "molecule_type": "Protein",
+    "pref_name": "TRIPTORELIN PAMOATE",
+    "canonical_smiles": "CC(C)C[C@H](NC(=O)[C@@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1c[nH]cn1)NC(=O)[C@@H]1CCC(=O)N1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)NCC(N)=O.O=C(O)c1cc2ccccc2c(Cc2c(O)c(C(=O)O)cc3ccccc23)c1O"
+  },
+  "CHEMBL1200671": {
+    "molecule_type": "Protein",
+    "pref_name": "NAFARELIN ACETATE",
+    "canonical_smiles": "CC(=O)O.CC(C)C[C@H](NC(=O)[C@@H](Cc1cccc2ccccc12)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)NCC(N)=O"
+  },
+  "CHEMBL1200775": {
+    "molecule_type": "Protein",
+    "pref_name": "LEUPROLIDE ACETATE",
+    "canonical_smiles": "CC(=O)O.CCNC(=O)[C@@H]1CCCN1C(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](CC(C)C)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1c[nH]cn1)NC(=O)[C@@H]1CCC(=O)N1"
+  },
+  "CHEMBL1200843": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYLERGONOVINE MALEATE",
+    "canonical_smiles": "CC[C@@H](CO)NC(=O)[C@@H]1C=C2c3cccc4[nH]cc(c34)C[C@H]2N(C)C1.O=C(O)/C=C\\C(=O)O"
+  },
+  "CHEMBL1200938": {
+    "molecule_type": "Small molecule",
+    "pref_name": "METHYSERGIDE MALEATE",
+    "canonical_smiles": "CC[C@@H](CO)NC(=O)[C@@H]1C=C2c3cccc4c3c(cn4C)C[C@H]2N(C)C1.O=C(O)/C=C\\C(=O)O"
+  },
+  "CHEMBL1201108": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CONIVAPTAN HYDROCHLORIDE",
+    "canonical_smiles": "Cc1nc2c([nH]1)-c1ccccc1N(C(=O)c1ccc(NC(=O)c3ccccc3-c3ccccc3)cc1)CC2.Cl"
+  },
+  "CHEMBL1201528": {
+    "molecule_type": "Protein",
+    "pref_name": "VASOPRESSIN TANNATE",
+    "canonical_smiles": null
+  },
+  "CHEMBL1208155": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ELAGOLIX",
+    "canonical_smiles": "COc1cccc(-c2c(C)n(Cc3c(F)cccc3C(F)(F)F)c(=O)n(C[C@H](NCCCC(=O)O)c3ccccc3)c2=O)c1F"
+  },
+  "CHEMBL1767408": {
+    "molecule_type": "Small molecule",
+    "pref_name": "DIQUAFOSOL TETRASODIUM",
+    "canonical_smiles": "O=c1ccn([C@@H]2O[C@H](COP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OP(=O)([O-])OC[C@H]3O[C@@H](n4ccc(=O)[nH]c4=O)[C@H](O)[C@@H]3O)[C@@H](O)[C@H]2O)c(=O)[nH]1.[Na+].[Na+].[Na+].[Na+]"
+  },
+  "CHEMBL1800159": {
+    "molecule_type": "Small molecule",
+    "pref_name": "RELUGOLIX",
+    "canonical_smiles": "CONC(=O)Nc1ccc(-c2sc3c(c2CN(C)C)c(=O)n(-c2ccc(OC)nn2)c(=O)n3Cc2c(F)cccc2F)cc1"
+  },
+  "CHEMBL2028987": {
+    "molecule_type": "Protein",
+    "pref_name": "DEGARELIX ACETATE",
+    "canonical_smiles": "CC(=O)N[C@H](Cc1ccc2ccccc2c1)C(=O)N[C@H](Cc1ccc(Cl)cc1)C(=O)N[C@H](Cc1cccnc1)C(=O)N[C@@H](CO)C(=O)N[C@@H](Cc1ccc(NC(=O)[C@@H]2CC(=O)NC(=O)N2)cc1)C(=O)N[C@H](Cc1ccc(NC(N)=O)cc1)C(=O)N[C@@H](CC(C)C)C(=O)N[C@@H](CCCCNC(C)C)C(=O)N1CCC[C@H]1C(=O)N[C@H](C)C(N)=O.CC(=O)O"
+  },
+  "CHEMBL2103735": {
+    "molecule_type": "Protein",
+    "pref_name": "CETRORELIX ACETATE",
+    "canonical_smiles": "CC(=O)N[C@H](Cc1ccc2ccccc2c1)C(=O)N[C@H](Cc1ccc(Cl)cc1)C(=O)N[C@H](Cc1cccnc1)C(=O)N[C@@H](CO)C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)N[C@H](CCCNC(N)=O)C(=O)N[C@@H](CC(C)C)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N1CCC[C@H]1C(=O)N[C@H](C)C(N)=O.CC(=O)O"
+  },
+  "CHEMBL2109427": {
+    "molecule_type": "Antibody",
+    "pref_name": "ZOLBETUXIMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL2110824": {
+    "molecule_type": "Protein",
+    "pref_name": "BUSERELIN",
+    "canonical_smiles": "CCNC(=O)[C@@H]1CCCN1C(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](COC(C)(C)C)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1"
+  },
+  "CHEMBL3668014": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LINZAGOLIX",
+    "canonical_smiles": "COc1cc(F)c(-n2c(=O)[nH]c3csc(C(=O)O)c3c2=O)cc1OCc1c(OC)ccc(F)c1F"
+  },
+  "CHEMBL3716057": {
+    "molecule_type": "Small molecule",
+    "pref_name": "GEFAPIXANT",
+    "canonical_smiles": "COc1cc(C(C)C)c(Oc2cnc(N)nc2N)cc1S(N)(=O)=O"
+  },
+  "CHEMBL3989933": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ETRASIMOD ARGININE",
+    "canonical_smiles": "N=C(N)NCCC[C@@H](N)C(=O)O.O=C(O)C[C@H]1CCc2c1[nH]c1ccc(OCc3ccc(C4CCCC4)c(C(F)(F)F)c3)cc21"
+  },
+  "CHEMBL4297750": {
+    "molecule_type": "Antibody",
+    "pref_name": "FARICIMAB",
+    "canonical_smiles": null
+  },
+  "CHEMBL513": {
+    "molecule_type": "Small molecule",
+    "pref_name": "CARMUSTINE",
+    "canonical_smiles": "O=NN(CCCl)C(=O)NCCCl"
+  },
+  "CHEMBL712": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ANISINDIONE",
+    "canonical_smiles": "COc1ccc(C2C(=O)c3ccccc3C2=O)cc1"
+  },
+  "CHEMBL502182": {
+    "molecule_type": "Small molecule",
+    "pref_name": "ELAGOLIX SODIUM",
+    "canonical_smiles": "COc1cccc(-c2c(C)n(Cc3c(F)cccc3C(F)(F)F)c(=O)n(C[C@H](NCCCC(=O)[O-])c3ccccc3)c2=O)c1F.[Na+]"
+  },
+  "CHEMBL4298171": {
+    "molecule_type": "Small molecule",
+    "pref_name": "LINZAGOLIX CHOLINE",
+    "canonical_smiles": "COc1cc(F)c(-n2c(=O)[nH]c3csc(C(=O)[O-])c3c2=O)cc1OCc1c(OC)ccc(F)c1F.C[N+](C)(C)CCO"
+  },
+  "CHEMBL4594278": {
+    "molecule_type": "Small molecule",
+    "pref_name": "GEFAPIXANT CITRATE",
+    "canonical_smiles": "COc1cc(C(C)C)c(Oc2cnc(N)nc2N)cc1S(N)(=O)=O.O=C(O)CC(O)(CC(=O)O)C(=O)O"
+  },
+  "CHEMBL4802223": {
+    "molecule_type": "Protein",
+    "pref_name": "LEUPROLIDE MESYLATE",
+    "canonical_smiles": "CCNC(=O)[C@@H]1CCCN1C(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](CC(C)C)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)[C@H](Cc1cnc[nH]1)NC(=O)[C@@H]1CCC(=O)N1.CS(=O)(=O)O"
+  },
+  "CHEMBL5314377": {
+    "molecule_type": "Protein",
+    "pref_name": "GANIRELIX ACETATE",
+    "canonical_smiles": "CC(=O)O.CC(=O)O.CC/N=C(\\NCC)NCCCC[C@H](NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](CCCCN/C(=N/CC)NCC)NC(=O)[C@H](Cc1ccc(O)cc1)NC(=O)[C@H](CO)NC(=O)[C@@H](Cc1cccnc1)NC(=O)[C@@H](Cc1ccc(Cl)cc1)NC(=O)[C@@H](Cc1ccc2ccccc2c1)NC(C)=O)C(=O)N1CCC[C@H]1C(=O)N[C@H](C)C(N)=O"
+  }
+}

@@ -156,6 +156,16 @@ TARGETS = {
     "pde10a":  {"chembl_id": "CHEMBL4409", "pref_name": "cAMP and cAMP-inhibited cGMP 3',5'-cyclic phosphodiesterase 10A", "aliases": ["pde10a"]},
     "lck":     {"chembl_id": "CHEMBL258", "pref_name": "Tyrosine-protein kinase Lck", "aliases": ["lck"]},
     "avpr2":   {"chembl_id": "CHEMBL1790", "pref_name": "Vasopressin V2 receptor", "aliases": ["avpr2", "v2 receptor"]},
+    # Added 28.08.2026 (K-151 continuation, third random census wave,
+    # seed=20260830, partner: "продовжуй, чекаю решту цілей").
+    "htr2b":  {"chembl_id": "CHEMBL1833", "pref_name": "5-hydroxytryptamine receptor 2B", "aliases": ["htr2b", "5-ht2b"]},
+    "ggcx":   {"chembl_id": "CHEMBL2012", "pref_name": "Vitamin K-dependent gamma-carboxylase", "aliases": ["ggcx"]},
+    "p2rx3":  {"chembl_id": "CHEMBL2998", "pref_name": "P2X purinoceptor 3", "aliases": ["p2rx3"]},
+    "avpr1a": {"chembl_id": "CHEMBL1889", "pref_name": "Vasopressin V1a receptor", "aliases": ["avpr1a", "v1a receptor"]},
+    "s1pr4":  {"chembl_id": "CHEMBL3230", "pref_name": "Sphingosine 1-phosphate receptor 4", "aliases": ["s1pr4"]},
+    "gnrhr":  {"chembl_id": "CHEMBL1855", "pref_name": "Gonadotropin-releasing hormone receptor", "aliases": ["gnrhr"]},
+    "p2ry4":  {"chembl_id": "CHEMBL2123", "pref_name": "P2Y purinoceptor 4", "aliases": ["p2ry4"]},
+    "gsr":    {"chembl_id": "CHEMBL2755", "pref_name": "Glutathione reductase, mitochondrial", "aliases": ["gsr", "glutathione reductase"]},
 }
 
 
