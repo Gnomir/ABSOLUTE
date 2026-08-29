@@ -62,6 +62,14 @@ _OPTIONAL_LICENSE_PATHS = frozenset({
     # hard 401 "License key required" on all 4 tools. Caught live: curl with
     # a real JWT cookie, no X-License-Key, against the deployed container.
     "/api/v1/genomics",
+    # 2026-08-29 (K-173): found in the same audit pass as K-172, same exact
+    # pattern -- universal_cascade.py::universal_screen() takes a `Request`
+    # param but only for resolve_account_id() (to find the caller's own
+    # compound_library), never for request.state.license/tier (grepped: 0
+    # hits). Every JWT-only free-tier user got the middleware's bare
+    # "License key required" 401 on POST /universal-cascade/screen and
+    # GET /universal-cascade/templates alike. Caught live the same way.
+    "/api/v1/universal-cascade",
 })
 
 
