@@ -1,0 +1,2241 @@
+{
+  "note": "K-177: exact Tanimoto rank of every historically-missed active compound (K-167's diagnostic only recorded pass/fail at n_sample =88ish). Answers whether K-170's null multiplier-sweep result is because misses are structurally far (real ceiling) or because the sweep itself didn't reach the compounds it needed to.",
+  "bucket_counts": {
+    "<=1x n_sample (should have been caught -- investigate directly)": 0,
+    "1-2x n_sample (near miss)": 33,
+    "2-4x n_sample (near miss, matches K-170's tested multiplier range)": 32,
+    "4-10x n_sample (far, beyond anything tested so far)": 32,
+    "10x+ n_sample (far -- structural-novelty ceiling)": 75
+  },
+  "n_total_misses": 172,
+  "high_crowding_near_miss_share_pct": 61.5,
+  "low_crowding_near_miss_share_pct": 27.5,
+  "per_target_summary": [
+    {
+      "target": "ABL1",
+      "n_actives": 4,
+      "n_sample": 88,
+      "crowding_ratio": 0.05,
+      "n_missed": 1,
+      "miss_ranks": [
+        201
+      ]
+    },
+    {
+      "target": "ACHE",
+      "n_actives": 18,
+      "n_sample": 88,
+      "crowding_ratio": 0.2,
+      "n_missed": 13,
+      "miss_ranks": [
+        222,
+        1306,
+        108,
+        6932,
+        7043,
+        163,
+        2486,
+        1000,
+        6471,
+        286,
+        324,
+        3304,
+        614
+      ]
+    },
+    {
+      "target": "ACVR1",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 1,
+      "miss_ranks": [
+        550
+      ]
+    },
+    {
+      "target": "AR",
+      "n_actives": 6,
+      "n_sample": 88,
+      "crowding_ratio": 0.07,
+      "n_missed": 3,
+      "miss_ranks": [
+        352,
+        487,
+        113
+      ]
+    },
+    {
+      "target": "BCHE",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        1091
+      ]
+    },
+    {
+      "target": "CFTR",
+      "n_actives": 6,
+      "n_sample": 88,
+      "crowding_ratio": 0.07,
+      "n_missed": 6,
+      "miss_ranks": [
+        5176,
+        1308,
+        4971,
+        441,
+        4759,
+        4758
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "n_actives": 29,
+      "n_sample": 88,
+      "crowding_ratio": 0.33,
+      "n_missed": 19,
+      "miss_ranks": [
+        110,
+        345,
+        325,
+        3714,
+        117,
+        198,
+        137,
+        3781,
+        111,
+        138,
+        868,
+        3614,
+        3838,
+        6148,
+        6322,
+        116,
+        120,
+        134,
+        115
+      ]
+    },
+    {
+      "target": "CLCN2",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        6167
+      ]
+    },
+    {
+      "target": "CPT1B",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        6169
+      ]
+    },
+    {
+      "target": "CYP11B2",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        801
+      ]
+    },
+    {
+      "target": "DAT",
+      "n_actives": 21,
+      "n_sample": 88,
+      "crowding_ratio": 0.24,
+      "n_missed": 18,
+      "miss_ranks": [
+        1029,
+        607,
+        736,
+        721,
+        262,
+        2068,
+        2067,
+        1024,
+        598,
+        587,
+        708,
+        2589,
+        1629,
+        259,
+        891,
+        1134,
+        623,
+        674
+      ]
+    },
+    {
+      "target": "DHCR24",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        6603
+      ]
+    },
+    {
+      "target": "DHODH",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        145,
+        1918
+      ]
+    },
+    {
+      "target": "DNMT3A",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        3559,
+        2890
+      ]
+    },
+    {
+      "target": "F2",
+      "n_actives": 3,
+      "n_sample": 88,
+      "crowding_ratio": 0.03,
+      "n_missed": 1,
+      "miss_ranks": [
+        2038
+      ]
+    },
+    {
+      "target": "GNRHR",
+      "n_actives": 4,
+      "n_sample": 88,
+      "crowding_ratio": 0.05,
+      "n_missed": 2,
+      "miss_ranks": [
+        168,
+        210
+      ]
+    },
+    {
+      "target": "GSR",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        5209,
+        3490
+      ]
+    },
+    {
+      "target": "HTR1A",
+      "n_actives": 8,
+      "n_sample": 88,
+      "crowding_ratio": 0.09,
+      "n_missed": 6,
+      "miss_ranks": [
+        97,
+        169,
+        150,
+        160,
+        154,
+        1696
+      ]
+    },
+    {
+      "target": "HTR1B",
+      "n_actives": 6,
+      "n_sample": 88,
+      "crowding_ratio": 0.07,
+      "n_missed": 1,
+      "miss_ranks": [
+        118
+      ]
+    },
+    {
+      "target": "HTR3A",
+      "n_actives": 8,
+      "n_sample": 88,
+      "crowding_ratio": 0.09,
+      "n_missed": 1,
+      "miss_ranks": [
+        383
+      ]
+    },
+    {
+      "target": "ITK",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        4900
+      ]
+    },
+    {
+      "target": "JAK2",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 1,
+      "miss_ranks": [
+        975
+      ]
+    },
+    {
+      "target": "JAK3",
+      "n_actives": 6,
+      "n_sample": 88,
+      "crowding_ratio": 0.07,
+      "n_missed": 2,
+      "miss_ranks": [
+        1634,
+        2316
+      ]
+    },
+    {
+      "target": "KCNN4",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        4678
+      ]
+    },
+    {
+      "target": "KEAP1",
+      "n_actives": 3,
+      "n_sample": 88,
+      "crowding_ratio": 0.03,
+      "n_missed": 3,
+      "miss_ranks": [
+        5608,
+        5234,
+        4753
+      ]
+    },
+    {
+      "target": "MAPK11",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        695
+      ]
+    },
+    {
+      "target": "MMP1",
+      "n_actives": 3,
+      "n_sample": 88,
+      "crowding_ratio": 0.03,
+      "n_missed": 3,
+      "miss_ranks": [
+        6809,
+        6083,
+        6894
+      ]
+    },
+    {
+      "target": "MMP13",
+      "n_actives": 3,
+      "n_sample": 88,
+      "crowding_ratio": 0.03,
+      "n_missed": 3,
+      "miss_ranks": [
+        6091,
+        5440,
+        5944
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "n_actives": 40,
+      "n_sample": 88,
+      "crowding_ratio": 0.45,
+      "n_missed": 33,
+      "miss_ranks": [
+        159,
+        265,
+        298,
+        317,
+        318,
+        375,
+        331,
+        374,
+        616,
+        121,
+        199,
+        133,
+        248,
+        180,
+        1702,
+        1827,
+        110,
+        440,
+        419,
+        675,
+        193,
+        247,
+        285,
+        261,
+        4364,
+        208,
+        223,
+        260,
+        1146,
+        1946,
+        169,
+        2461,
+        808
+      ]
+    },
+    {
+      "target": "P2RX3",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        2976,
+        3745
+      ]
+    },
+    {
+      "target": "P2RY1",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        6161
+      ]
+    },
+    {
+      "target": "PDE10A",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        2273
+      ]
+    },
+    {
+      "target": "PIK3CA",
+      "n_actives": 3,
+      "n_sample": 88,
+      "crowding_ratio": 0.03,
+      "n_missed": 1,
+      "miss_ranks": [
+        2635
+      ]
+    },
+    {
+      "target": "PKLR",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        3912,
+        4258
+      ]
+    },
+    {
+      "target": "PLG",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        3974,
+        1196
+      ]
+    },
+    {
+      "target": "PPARA",
+      "n_actives": 8,
+      "n_sample": 88,
+      "crowding_ratio": 0.09,
+      "n_missed": 3,
+      "miss_ranks": [
+        142,
+        468,
+        115
+      ]
+    },
+    {
+      "target": "PPARD",
+      "n_actives": 3,
+      "n_sample": 88,
+      "crowding_ratio": 0.03,
+      "n_missed": 1,
+      "miss_ranks": [
+        124
+      ]
+    },
+    {
+      "target": "PTAFR",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        349
+      ]
+    },
+    {
+      "target": "PTK6",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        106
+      ]
+    },
+    {
+      "target": "REN",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        213
+      ]
+    },
+    {
+      "target": "RXRA",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        2163
+      ]
+    },
+    {
+      "target": "RYR1",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        6437
+      ]
+    },
+    {
+      "target": "S1PR4",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        1433
+      ]
+    },
+    {
+      "target": "S1PR5",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        417,
+        207
+      ]
+    },
+    {
+      "target": "SCN10A",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        312
+      ]
+    },
+    {
+      "target": "SCN4A",
+      "n_actives": 4,
+      "n_sample": 88,
+      "crowding_ratio": 0.05,
+      "n_missed": 4,
+      "miss_ranks": [
+        631,
+        684,
+        678,
+        2026
+      ]
+    },
+    {
+      "target": "SIGMAR1",
+      "n_actives": 5,
+      "n_sample": 88,
+      "crowding_ratio": 0.06,
+      "n_missed": 3,
+      "miss_ranks": [
+        316,
+        987,
+        503
+      ]
+    },
+    {
+      "target": "SLC22A6",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        3162
+      ]
+    },
+    {
+      "target": "SMO",
+      "n_actives": 2,
+      "n_sample": 88,
+      "crowding_ratio": 0.02,
+      "n_missed": 2,
+      "miss_ranks": [
+        220,
+        378
+      ]
+    },
+    {
+      "target": "SOAT1",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        166
+      ]
+    },
+    {
+      "target": "TBXA2R",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        105
+      ]
+    },
+    {
+      "target": "TEK",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        108
+      ]
+    },
+    {
+      "target": "TOP2A",
+      "n_actives": 7,
+      "n_sample": 88,
+      "crowding_ratio": 0.08,
+      "n_missed": 2,
+      "miss_ranks": [
+        454,
+        4763
+      ]
+    },
+    {
+      "target": "TRPM8",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        7615
+      ]
+    },
+    {
+      "target": "TXNRD1",
+      "n_actives": 1,
+      "n_sample": 88,
+      "crowding_ratio": 0.01,
+      "n_missed": 1,
+      "miss_ranks": [
+        7666
+      ]
+    },
+    {
+      "target": "VEGFR2",
+      "n_actives": 5,
+      "n_sample": 88,
+      "crowding_ratio": 0.06,
+      "n_missed": 2,
+      "miss_ranks": [
+        651,
+        111
+      ]
+    }
+  ],
+  "all_misses": [
+    {
+      "compound": "BOSUTINIB",
+      "rank": 201,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 2.28,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "ABL1"
+    },
+    {
+      "compound": "AMBENONIUM CHLORIDE",
+      "rank": 222,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 2.52,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "BENZGALANTAMINE GLUCONATE",
+      "rank": 1306,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 14.84,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "DISTIGMINE",
+      "rank": 108,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 1.23,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "ECHOTHIOPHATE",
+      "rank": 6932,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 78.77,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "ECHOTHIOPHATE IODIDE",
+      "rank": 7043,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 80.03,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "EDROPHONIUM CHLORIDE",
+      "rank": 163,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 1.85,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "GALANTAMINE HYDROBROMIDE",
+      "rank": 2486,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 28.25,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "HEXAFLUORENIUM BROMIDE",
+      "rank": 1000,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 11.36,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "ISOFLUROPHATE",
+      "rank": 6471,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 73.53,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "MINAPRINE",
+      "rank": 286,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 3.25,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "MINAPRINE HYDROCHLORIDE",
+      "rank": 324,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 3.68,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "PRALIDOXIME CHLORIDE",
+      "rank": 3304,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 37.55,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "PROPANIDID",
+      "rank": 614,
+      "n_sample": 88,
+      "real_total": 7823,
+      "ratio_to_n_sample": 6.98,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "ACHE"
+    },
+    {
+      "compound": "PACRITINIB CITRATE",
+      "rank": 550,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 6.25,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "ACVR1"
+    },
+    {
+      "compound": "APALUTAMIDE",
+      "rank": 352,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 4.0,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "AR"
+    },
+    {
+      "compound": "DAROLUTAMIDE",
+      "rank": 487,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 5.53,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "AR"
+    },
+    {
+      "compound": "ENZALUTAMIDE",
+      "rank": 113,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 1.28,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "AR"
+    },
+    {
+      "compound": "PROPANIDID",
+      "rank": 1091,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 12.4,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "BCHE"
+    },
+    {
+      "compound": "DEUTIVACAFTOR",
+      "rank": 5176,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 58.82,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CFTR"
+    },
+    {
+      "compound": "ELEXACAFTOR",
+      "rank": 1308,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 14.86,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CFTR"
+    },
+    {
+      "compound": "IVACAFTOR",
+      "rank": 4971,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 56.49,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CFTR"
+    },
+    {
+      "compound": "LUMACAFTOR",
+      "rank": 441,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 5.01,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "CFTR"
+    },
+    {
+      "compound": "TEZACAFTOR",
+      "rank": 4759,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 54.08,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CFTR"
+    },
+    {
+      "compound": "VANZACAFTOR",
+      "rank": 4758,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 54.07,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CFTR"
+    },
+    {
+      "compound": "ANISOTROPINE METHYLBROMIDE",
+      "rank": 110,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.25,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "BIPERIDEN HYDROCHLORIDE",
+      "rank": 345,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 3.92,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "BIPERIDEN LACTATE",
+      "rank": 325,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 3.69,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "CEVIMELINE HYDROCHLORIDE",
+      "rank": 3714,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 42.2,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "CYCRIMINE HYDROCHLORIDE",
+      "rank": 117,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.33,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "DIPHEMANIL METHYLSULFATE",
+      "rank": 198,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 2.25,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "DIPHENIDOL HYDROCHLORIDE",
+      "rank": 137,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.56,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "ETHOPROPAZINE HYDROCHLORIDE",
+      "rank": 3781,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 42.97,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "HEXOCYCLIUM METHYLSULFATE",
+      "rank": 111,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.26,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "ISOPROPAMIDE IODIDE",
+      "rank": 138,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.57,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "METHIXENE HYDROCHLORIDE",
+      "rank": 868,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 9.86,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "MINAPRINE",
+      "rank": 3614,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 41.07,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "MINAPRINE HYDROCHLORIDE",
+      "rank": 3838,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 43.61,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "PILOCARPINE",
+      "rank": 6148,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 69.86,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "PILOCARPINE HYDROCHLORIDE",
+      "rank": 6322,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 71.84,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "PROCYCLIDINE HYDROCHLORIDE",
+      "rank": 116,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.32,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "PROPANTHELINE BROMIDE",
+      "rank": 120,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.36,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "TRIDIHEXETHYL CHLORIDE",
+      "rank": 134,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.52,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "TRIHEXYPHENIDYL HYDROCHLORIDE",
+      "rank": 115,
+      "n_sample": 88,
+      "real_total": 7834,
+      "ratio_to_n_sample": 1.31,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "CHRM1"
+    },
+    {
+      "compound": "LUBIPROSTONE",
+      "rank": 6167,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 70.08,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CLCN2"
+    },
+    {
+      "compound": "PERHEXILINE MALEATE",
+      "rank": 6169,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 70.1,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "CPT1B"
+    },
+    {
+      "compound": "LEVOKETOCONAZOLE",
+      "rank": 801,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 9.1,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "CYP11B2"
+    },
+    {
+      "compound": "AMPHETAMINE",
+      "rank": 1029,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 11.69,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "AMPHETAMINE ADIPATE",
+      "rank": 607,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 6.9,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "AMPHETAMINE ASPARTATE",
+      "rank": 736,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 8.36,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "AMPHETAMINE SULFATE",
+      "rank": 721,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 8.19,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "ARMODAFINIL",
+      "rank": 262,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 2.98,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "DAT"
+    },
+    {
+      "compound": "BUPROPION HYDROBROMIDE",
+      "rank": 2068,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 23.5,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "BUPROPION HYDROCHLORIDE",
+      "rank": 2067,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 23.49,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "DEXTROAMPHETAMINE",
+      "rank": 1024,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 11.64,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "DEXTROAMPHETAMINE ADIPATE",
+      "rank": 598,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 6.8,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "DEXTROAMPHETAMINE SACCHARATE",
+      "rank": 587,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 6.67,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "DEXTROAMPHETAMINE SULFATE",
+      "rank": 708,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 8.05,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "DIETHYLPROPION HYDROCHLORIDE",
+      "rank": 2589,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 29.42,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "LISDEXAMFETAMINE DIMESYLATE",
+      "rank": 1629,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 18.51,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "MODAFINIL",
+      "rank": 259,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 2.94,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "DAT"
+    },
+    {
+      "compound": "PHENDIMETRAZINE TARTRATE",
+      "rank": 891,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 10.12,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "PHENMETRAZINE HYDROCHLORIDE",
+      "rank": 1134,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 12.89,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DAT"
+    },
+    {
+      "compound": "SERDEXMETHYLPHENIDATE",
+      "rank": 623,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 7.08,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "SERDEXMETHYLPHENIDATE CHLORIDE",
+      "rank": 674,
+      "n_sample": 88,
+      "real_total": 7826,
+      "ratio_to_n_sample": 7.66,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "DAT"
+    },
+    {
+      "compound": "TRIPARANOL",
+      "rank": 6603,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 75.03,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DHCR24"
+    },
+    {
+      "compound": "LEFLUNOMIDE",
+      "rank": 145,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 1.65,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "DHODH"
+    },
+    {
+      "compound": "TERIFLUNOMIDE",
+      "rank": 1918,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 21.8,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DHODH"
+    },
+    {
+      "compound": "AZACITIDINE",
+      "rank": 3559,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 40.44,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DNMT3A"
+    },
+    {
+      "compound": "DECITABINE",
+      "rank": 2890,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 32.84,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "DNMT3A"
+    },
+    {
+      "compound": "DABIGATRAN ETEXILATE MESYLATE",
+      "rank": 2038,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 23.16,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "F2"
+    },
+    {
+      "compound": "LINZAGOLIX",
+      "rank": 168,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 1.91,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "GNRHR"
+    },
+    {
+      "compound": "LINZAGOLIX CHOLINE",
+      "rank": 210,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 2.39,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "GNRHR"
+    },
+    {
+      "compound": "CARMUSTINE",
+      "rank": 5209,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 59.19,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "GSR"
+    },
+    {
+      "compound": "OXIGLUTATIONE",
+      "rank": 3490,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 39.66,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "GSR"
+    },
+    {
+      "compound": "ARIPIPRAZOLE LAUROXIL",
+      "rank": 97,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.1,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "HTR1A"
+    },
+    {
+      "compound": "BUSPIRONE HYDROCHLORIDE",
+      "rank": 169,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.92,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "HTR1A"
+    },
+    {
+      "compound": "GEPIRONE",
+      "rank": 150,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.7,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "HTR1A"
+    },
+    {
+      "compound": "GEPIRONE HYDROCHLORIDE",
+      "rank": 160,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.82,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "HTR1A"
+    },
+    {
+      "compound": "METHYSERGIDE MALEATE",
+      "rank": 154,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.75,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "HTR1A"
+    },
+    {
+      "compound": "VORTIOXETINE HYDROBROMIDE",
+      "rank": 1696,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 19.27,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "HTR1A"
+    },
+    {
+      "compound": "FROVATRIPTAN SUCCINATE",
+      "rank": 118,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 1.34,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "HTR1B"
+    },
+    {
+      "compound": "VORTIOXETINE HYDROBROMIDE",
+      "rank": 383,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 4.35,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "HTR3A"
+    },
+    {
+      "compound": "PAZOPANIB HYDROCHLORIDE",
+      "rank": 4900,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 55.68,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "ITK"
+    },
+    {
+      "compound": "PACRITINIB",
+      "rank": 975,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 11.08,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "JAK2"
+    },
+    {
+      "compound": "FILGOTINIB",
+      "rank": 1634,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 18.57,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "JAK3"
+    },
+    {
+      "compound": "FILGOTINIB MALEATE",
+      "rank": 2316,
+      "n_sample": 88,
+      "real_total": 7811,
+      "ratio_to_n_sample": 26.32,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "JAK3"
+    },
+    {
+      "compound": "CHLORZOXAZONE",
+      "rank": 4678,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 53.16,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "KCNN4"
+    },
+    {
+      "compound": "DIMETHYL FUMARATE",
+      "rank": 5608,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 63.73,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "KEAP1"
+    },
+    {
+      "compound": "DIROXIMEL FUMARATE",
+      "rank": 5234,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 59.48,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "KEAP1"
+    },
+    {
+      "compound": "MONOMETHYL FUMARATE",
+      "rank": 4753,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 54.01,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "KEAP1"
+    },
+    {
+      "compound": "REGORAFENIB",
+      "rank": 695,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 7.9,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "MAPK11"
+    },
+    {
+      "compound": "DOXYCYCLINE",
+      "rank": 6809,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 77.38,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "MMP1"
+    },
+    {
+      "compound": "DOXYCYCLINE CALCIUM",
+      "rank": 6083,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 69.12,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "MMP1"
+    },
+    {
+      "compound": "DOXYCYCLINE HYCLATE",
+      "rank": 6894,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 78.34,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "MMP1"
+    },
+    {
+      "compound": "DOXYCYCLINE",
+      "rank": 6091,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 69.22,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "MMP13"
+    },
+    {
+      "compound": "DOXYCYCLINE CALCIUM",
+      "rank": 5440,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 61.82,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "MMP13"
+    },
+    {
+      "compound": "DOXYCYCLINE HYCLATE",
+      "rank": 5944,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 67.55,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "MMP13"
+    },
+    {
+      "compound": "ALFENTANIL HYDROCHLORIDE",
+      "rank": 159,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 1.81,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "ALVIMOPAN",
+      "rank": 265,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 3.01,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "ANILERIDINE HYDROCHLORIDE",
+      "rank": 298,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 3.39,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "ANILERIDINE PHOSPHATE",
+      "rank": 317,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 3.6,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "DEZOCINE",
+      "rank": 318,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 3.61,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "DIFENOXIN HYDROCHLORIDE",
+      "rank": 375,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 4.26,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "DIHYDROCODEINE BITARTRATE",
+      "rank": 331,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 3.76,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "DIPHENOXYLATE HYDROCHLORIDE",
+      "rank": 374,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 4.25,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "ELUXADOLINE",
+      "rank": 616,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 7.0,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "FENTANYL",
+      "rank": 121,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 1.38,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "FENTANYL CITRATE",
+      "rank": 199,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.26,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "FENTANYL HYDROCHLORIDE",
+      "rank": 133,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 1.51,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "HYDROMORPHONE HYDROCHLORIDE",
+      "rank": 248,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.82,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "LEVALLORPHAN TARTRATE",
+      "rank": 180,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.05,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "LEVOMETHADYL ACETATE",
+      "rank": 1702,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 19.34,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "LEVOMETHADYL ACETATE HYDROCHLORIDE",
+      "rank": 1827,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 20.76,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "LOPERAMIDE HYDROCHLORIDE",
+      "rank": 110,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 1.25,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "MEPERIDINE HYDROCHLORIDE",
+      "rank": 440,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 5.0,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "MEPTAZINOL",
+      "rank": 419,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 4.76,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "METHADONE HYDROCHLORIDE",
+      "rank": 675,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 7.67,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "METHYLNALTREXONE BROMIDE",
+      "rank": 193,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.19,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "NALDEMEDINE",
+      "rank": 247,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.81,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "NALDEMEDINE TOSYLATE",
+      "rank": 285,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 3.24,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "NALOXEGOL OXALATE",
+      "rank": 261,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.97,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "OLICERIDINE",
+      "rank": 4364,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 49.59,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "OXYCODONE",
+      "rank": 208,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.36,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "OXYCODONE HYDROCHLORIDE",
+      "rank": 223,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.53,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "OXYCODONE TEREPHTHALATE",
+      "rank": 260,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 2.95,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "PROPOXYPHENE HYDROCHLORIDE",
+      "rank": 1146,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 13.02,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "PROPOXYPHENE NAPSYLATE",
+      "rank": 1946,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 22.11,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "SUFENTANIL CITRATE",
+      "rank": 169,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 1.92,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "TAPENTADOL HYDROCHLORIDE",
+      "rank": 2461,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 27.97,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "TRAMADOL HYDROCHLORIDE",
+      "rank": 808,
+      "n_sample": 88,
+      "real_total": 7845,
+      "ratio_to_n_sample": 9.18,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "OPRM1"
+    },
+    {
+      "compound": "GEFAPIXANT",
+      "rank": 2976,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 33.82,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "P2RX3"
+    },
+    {
+      "compound": "GEFAPIXANT CITRATE",
+      "rank": 3745,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 42.56,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "P2RX3"
+    },
+    {
+      "compound": "DIQUAFOSOL TETRASODIUM",
+      "rank": 6161,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 70.01,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "P2RY1"
+    },
+    {
+      "compound": "IBUDILAST",
+      "rank": 2273,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 25.83,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "PDE10A"
+    },
+    {
+      "compound": "DUVELISIB",
+      "rank": 2635,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 29.94,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "PIK3CA"
+    },
+    {
+      "compound": "MITAPIVAT",
+      "rank": 3912,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 44.45,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "PKLR"
+    },
+    {
+      "compound": "MITAPIVAT SULFATE",
+      "rank": 4258,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 48.39,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "PKLR"
+    },
+    {
+      "compound": "AMINOCAPROIC ACID",
+      "rank": 3974,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 45.16,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "PLG"
+    },
+    {
+      "compound": "TRANEXAMIC ACID",
+      "rank": 1196,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 13.59,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "PLG"
+    },
+    {
+      "compound": "CHOLINE FENOFIBRATE",
+      "rank": 142,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.61,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "PPARA"
+    },
+    {
+      "compound": "ELAFIBRANOR",
+      "rank": 468,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 5.32,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "PPARA"
+    },
+    {
+      "compound": "FENOFIBRATE",
+      "rank": 115,
+      "n_sample": 88,
+      "real_total": 7813,
+      "ratio_to_n_sample": 1.31,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "PPARA"
+    },
+    {
+      "compound": "ELAFIBRANOR",
+      "rank": 124,
+      "n_sample": 88,
+      "real_total": 7808,
+      "ratio_to_n_sample": 1.41,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "PPARD"
+    },
+    {
+      "compound": "RUPATADINE",
+      "rank": 349,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 3.97,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "PTAFR"
+    },
+    {
+      "compound": "VANDETANIB",
+      "rank": 106,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 1.2,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "PTK6"
+    },
+    {
+      "compound": "ALISKIREN FUMARATE",
+      "rank": 213,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 2.42,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "REN"
+    },
+    {
+      "compound": "DANTHRON",
+      "rank": 2163,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 24.58,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "RXRA"
+    },
+    {
+      "compound": "DANTROLENE SODIUM",
+      "rank": 6437,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 73.15,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "RYR1"
+    },
+    {
+      "compound": "ETRASIMOD ARGININE",
+      "rank": 1433,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 16.28,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "S1PR4"
+    },
+    {
+      "compound": "ETRASIMOD ARGININE",
+      "rank": 417,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 4.74,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "S1PR5"
+    },
+    {
+      "compound": "OZANIMOD",
+      "rank": 207,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 2.35,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "S1PR5"
+    },
+    {
+      "compound": "DIBUCAINE HYDROCHLORIDE",
+      "rank": 312,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 3.55,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "SCN10A"
+    },
+    {
+      "compound": "BUPIVACAINE",
+      "rank": 631,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 7.17,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "SCN4A"
+    },
+    {
+      "compound": "BUPIVACAINE HYDROCHLORIDE",
+      "rank": 684,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 7.77,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "SCN4A"
+    },
+    {
+      "compound": "LEVOBUPIVACAINE HYDROCHLORIDE",
+      "rank": 678,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 7.7,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "SCN4A"
+    },
+    {
+      "compound": "RANOLAZINE",
+      "rank": 2026,
+      "n_sample": 88,
+      "real_total": 7809,
+      "ratio_to_n_sample": 23.02,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "SCN4A"
+    },
+    {
+      "compound": "CARBETAPENTANE CITRATE",
+      "rank": 316,
+      "n_sample": 88,
+      "real_total": 7810,
+      "ratio_to_n_sample": 3.59,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "SIGMAR1"
+    },
+    {
+      "compound": "DEXTROMETHORPHAN HYDROBROMIDE",
+      "rank": 987,
+      "n_sample": 88,
+      "real_total": 7810,
+      "ratio_to_n_sample": 11.22,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "SIGMAR1"
+    },
+    {
+      "compound": "FENFLURAMINE HYDROCHLORIDE",
+      "rank": 503,
+      "n_sample": 88,
+      "real_total": 7810,
+      "ratio_to_n_sample": 5.72,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "SIGMAR1"
+    },
+    {
+      "compound": "PROBENECID",
+      "rank": 3162,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 35.93,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "SLC22A6"
+    },
+    {
+      "compound": "GLASDEGIB",
+      "rank": 220,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 2.5,
+      "bucket": "2-4x n_sample (near miss, matches K-170's tested multiplier range)",
+      "target": "SMO"
+    },
+    {
+      "compound": "GLASDEGIB MALEATE",
+      "rank": 378,
+      "n_sample": 88,
+      "real_total": 7807,
+      "ratio_to_n_sample": 4.3,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "SMO"
+    },
+    {
+      "compound": "BENFLUOREX",
+      "rank": 166,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 1.89,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "SOAT1"
+    },
+    {
+      "compound": "PICOTAMIDE",
+      "rank": 105,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 1.19,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "TBXA2R"
+    },
+    {
+      "compound": "VANDETANIB",
+      "rank": 108,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 1.23,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "TEK"
+    },
+    {
+      "compound": "ETOPOSIDE PHOSPHATE",
+      "rank": 454,
+      "n_sample": 88,
+      "real_total": 7812,
+      "ratio_to_n_sample": 5.16,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "TOP2A"
+    },
+    {
+      "compound": "MITOXANTRONE HYDROCHLORIDE",
+      "rank": 4763,
+      "n_sample": 88,
+      "real_total": 7812,
+      "ratio_to_n_sample": 54.12,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "TOP2A"
+    },
+    {
+      "compound": "MENTHOL",
+      "rank": 7615,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 86.53,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "TRPM8"
+    },
+    {
+      "compound": "ARSENIC TRIOXIDE",
+      "rank": 7666,
+      "n_sample": 88,
+      "real_total": 7806,
+      "ratio_to_n_sample": 87.11,
+      "bucket": "10x+ n_sample (far -- structural-novelty ceiling)",
+      "target": "TXNRD1"
+    },
+    {
+      "compound": "NINTEDANIB",
+      "rank": 651,
+      "n_sample": 88,
+      "real_total": 7810,
+      "ratio_to_n_sample": 7.4,
+      "bucket": "4-10x n_sample (far, beyond anything tested so far)",
+      "target": "VEGFR2"
+    },
+    {
+      "compound": "SUNITINIB",
+      "rank": 111,
+      "n_sample": 88,
+      "real_total": 7810,
+      "ratio_to_n_sample": 1.26,
+      "bucket": "1-2x n_sample (near miss)",
+      "target": "VEGFR2"
+    }
+  ]
+}
