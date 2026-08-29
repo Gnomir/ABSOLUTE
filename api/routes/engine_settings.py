@@ -14,6 +14,7 @@ Endpoints:
   POST /engine-settings/reset     — reset to auto (Poincaré routing)
 """
 
+import hashlib
 import logging
 from typing import Optional
 
@@ -67,16 +68,6 @@ class EngineSettingsUpdate(BaseModel):
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _require_license_key(request: Request) -> str:
-    key = request.headers.get("X-License-Key", "").strip()
-    if not key:
-        raise HTTPException(
-            status_code=400,
-            detail="X-License-Key header is required for engine settings",
-        )
-    return key
-
-
 async def _require_jwt(request: Request):
     """Raise 401 if no valid JWT."""
     try:
@@ -86,6 +77,42 @@ async def _require_jwt(request: Request):
         raise
     except Exception as e:
         raise HTTPException(status_code=401, detail=str(e))
+
+
+def _pseudo_license_key(user_id: str) -> str:
+    """Stable per-account fallback identity for the engine_preferences.license_key
+    column (String(64), unique) when the caller has no real X-License-Key.
+
+    2026-08-29: found live -- GET/PUT/POST /engine-settings* all hard-required
+    X-License-Key, while /engine-settings/available did not. Real registered
+    accounts (auth.py::register -- user_id = email) are never issued a license
+    key at all (only Stripe checkout provisions one; live DB check: 2 license
+    rows total, both seed test keys) -- medicine is deliberately free (no
+    paywall), so the Compute Engine tab in Settings 400'd for every real
+    medicine user on page load. Hash instead of raw "user:<email>" because
+    email can exceed the 64-char column; sha256 prefix is stable and collision-
+    safe enough for a preference key (not a security boundary).
+    """
+    digest = hashlib.sha256(user_id.encode("utf-8")).hexdigest()[:24]
+    return f"u_{digest}"
+
+
+async def _resolve_identity(request: Request) -> tuple[str, dict]:
+    """JWT-authenticated user -> (engine_preferences key, decoded token).
+
+    Prefers a real X-License-Key when the caller supplies one (paid/API
+    integrators keep their existing per-license preference); otherwise falls
+    back to a per-account pseudo key so every logged-in user -- license or
+    not -- gets a working preference, not a 400.
+    """
+    user = await _require_jwt(request)
+    key = request.headers.get("X-License-Key", "").strip()
+    if not key:
+        user_id = user.get("sub") or user.get("user_id") or ""
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Could not resolve account identity")
+        key = _pseudo_license_key(user_id)
+    return key, user
 
 
 async def _pg_get(license_key: str):
@@ -171,11 +198,20 @@ def _evict_redis(license_key: str, tier: str = "enterprise") -> None:
 
 @router.get("/engine-settings")
 async def get_engine_settings(request: Request):
-    """Return current engine preference for the authenticated license key."""
-    await _require_jwt(request)
-    license_key = _require_license_key(request)
+    """Return current engine preference for the authenticated account
+    (or license key, if the caller supplies one)."""
+    license_key, _user = await _resolve_identity(request)
 
-    mode = _get_mode_from_redis(license_key)
+    # 2026-08-29: found live -- this call was missing the required `tier` arg
+    # (_get_mode_from_redis is (license_key, tier), INNO-002's tier-isolated
+    # HMAC key scheme) and 500'd unconditionally, for every caller, license
+    # key or not. No prior test exercised the real function here -- every
+    # existing endpoint test mocks it out. Confirmed live against the real
+    # Docker container before this fix (TypeError: missing 1 required
+    # positional argument: 'tier').
+    license_info = getattr(request.state, "license", {}) or {}
+    tier = license_info.get("tier", "starter")
+    mode = _get_mode_from_redis(license_key, tier)
     source = "redis" if mode else None
     preset_name: Optional[str] = None
 
@@ -210,8 +246,7 @@ async def update_engine_settings(
     Providing `preset` expands to the corresponding mode.
     Providing `mode` directly takes precedence over preset.
     """
-    await _require_jwt(request)
-    license_key = _require_license_key(request)
+    license_key, _user = await _resolve_identity(request)
 
     if body.mode is None and body.preset is None:
         raise HTTPException(
@@ -243,7 +278,9 @@ async def update_engine_settings(
         raise HTTPException(
             status_code=500, detail="Failed to persist engine preference")
 
-    _set_mode_in_redis(license_key, resolved_mode)
+    # Same missing-arg bug as get_engine_settings above -- _set_mode_in_redis
+    # is (license_key, tier, mode); `tier` is already resolved above.
+    _set_mode_in_redis(license_key, tier, resolved_mode)
 
     return {
         "license_key":    license_key[:8] + "...",
@@ -321,11 +358,19 @@ async def get_available_engines(request: Request):
 @router.post("/engine-settings/reset")
 async def reset_engine_settings(request: Request):
     """Reset engine preference to auto (Poincaré Disk routing)."""
-    user = await _require_jwt(request)
-    license_key = _require_license_key(request)
+    license_key, _user = await _resolve_identity(request)
 
-    # CRITICAL FIX (2026-05-19): Extract tier from JWT for cache isolation
-    tier = user.get("tier", "free")
+    # 2026-08-29: the prior "CRITICAL FIX (2026-05-19)" comment claimed this
+    # read tier from the JWT, but JWT payloads never carry a "tier" claim
+    # (verified: no `"tier"` claim is ever set in jwt_auth.py) -- so this
+    # always silently defaulted to "free", while get/update resolve tier from
+    # request.state.license defaulting to "starter". Mismatched tier ->
+    # mismatched HMAC-isolated Redis key (INNO-002) -> reset evicted the
+    # WRONG key, so a reset call never actually cleared the cached mode
+    # (confirmed live: GET after PUT+RESET still returned the pre-reset
+    # mode). Aligned to the same resolution PUT/GET already use.
+    license_info = getattr(request.state, "license", {}) or {}
+    tier = license_info.get("tier", "starter")
 
     await _pg_delete(license_key)
     _evict_redis(license_key, tier=tier)  # CRITICAL: Pass tier

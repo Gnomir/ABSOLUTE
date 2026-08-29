@@ -446,11 +446,31 @@ class TestEngineSettingsEndpoints:
                           headers={"X-License-Key": "TEST-LIC-001"})
         assert resp.status_code in (401, 403)
 
-    def test_get_settings_without_license_key_returns_400(self, client):
-        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+    def test_get_settings_without_license_key_falls_back_to_account_default(self, client):
+        """2026-08-29 fix: medicine is free -- real registered accounts are never
+        issued a license key (only Stripe checkout provisions one), so this used
+        to 400 for every non-paying user's Settings > Compute Engine tab. Now
+        falls back to a per-account pseudo key derived from the JWT and succeeds."""
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._get_mode_from_redis", return_value=None), \
+             patch("api.routes.engine_settings._pg_get", new_callable=AsyncMock, return_value=None):
             resp = client.get("/api/v1/engine-settings",
                               headers={"Authorization": "Bearer tok"})
-        assert resp.status_code == 400
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["mode"] == "auto"
+        assert data["source"] == "default"
+        # Pseudo key must never leak the raw user_id and must stay masked like a real one.
+        assert "u1" not in data["license_key"]
+        assert "..." in data["license_key"]
+
+    def test_get_settings_pseudo_key_is_stable_per_account(self, client):
+        """Same account must resolve to the same pseudo key across requests
+        (otherwise every GET would silently look like a different, empty account)."""
+        from api.routes.engine_settings import _pseudo_license_key
+        assert _pseudo_license_key("u1") == _pseudo_license_key("u1")
+        assert _pseudo_license_key("u1") != _pseudo_license_key("u2")
+        assert len(_pseudo_license_key("a" * 300)) <= 64  # fits engine_preferences.license_key column
 
     def test_put_settings_unknown_mode_returns_422(self, client):
         with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
@@ -515,6 +535,24 @@ class TestEngineSettingsEndpoints:
                                headers=_auth_headers())
         assert resp.status_code == 200
         assert resp.json()["mode"] == "auto"
+
+    def test_post_reset_evicts_same_tier_default_as_get_and_put(self, client):
+        """2026-08-29 fix: reset() used to read tier from the JWT payload
+        (which never carries a "tier" claim) and defaulted to "free", while
+        get/put default to "starter" from request.state.license -- a tier
+        mismatch means the HMAC-isolated Redis key (INNO-002) reset() evicts
+        is NOT the key get/put actually wrote to, so reset silently never
+        cleared the cached mode. Confirmed live against the real container
+        before this fix. Assert reset now evicts under the same default."""
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.routes.engine_settings._pg_delete", new_callable=AsyncMock), \
+             patch("api.routes.engine_settings._evict_redis") as mock_evict:
+            resp = client.post("/api/v1/engine-settings/reset",
+                               headers=_auth_headers())
+        assert resp.status_code == 200
+        mock_evict.assert_called_once()
+        _, kwargs = mock_evict.call_args
+        assert kwargs.get("tier") == "starter"
 
     def test_get_available_returns_modes(self, client):
         with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
