@@ -383,24 +383,29 @@ _METHODOLOGY_DISCLOSURE = {
         "structure used or claimed."
     ),
     "measured_recall_at_default_settings": {
-        "curated_targets_pct": 95.3,
-        "random_targets_pct": 74.5,
-        "combined_pct": 77.1,
+        "curated_targets_pct": 100.0,
+        "random_targets_pct": 85.8,
+        "combined_pct": 87.5,
         "measured_on": (
             "111 real ChEMBL targets, ~7800-compound library scale, "
-            "top_k=None + sample_multiplier=8x (this endpoint's default "
-            "since K-181 -- returns every candidate Stage 2's target-"
-            "similarity filter judged relevant from an 8x-widened pool, "
-            "~706 for a library this size, capped at 1000), ~2.4s avg"
+            "top_k=None + sample_multiplier=32x (this endpoint's default "
+            "since K-182 -- returns every candidate Stage 2's target-"
+            "similarity filter judged relevant from a 32x-widened pool, "
+            "~2825 for a library this size, capped at 3000), ~3.0s avg"
         ),
         "note": (
-            "Passing an explicit smaller top_k re-truncates this same "
-            "ranking and measurably lowers recall -- 30.9% combined at the "
-            "pre-K-178 fixed top_k=30. The full measured recall/latency "
-            "curve: 51.3% (1x, ~2.1s) -> 77.1% (8x, today's default, "
-            "~2.4s) -> 87.5% (32x, ~3.0s) -> 94.9% (64x, ~4.3s, returns "
-            "~72% of the library -- barely a 'shortlist' at that point). "
-            "See K-177..K-181."
+            "Passing an explicit smaller top_k/sample_multiplier re-"
+            "truncates this same ranking and measurably lowers recall -- "
+            "30.9% combined at the original fixed top_k=30 (pre-K-178), "
+            "77.1% at the interim 8x default (K-181). The full measured "
+            "recall/latency curve: 51.3% (1x, ~2.1s) -> 77.1% (8x, ~2.4s) "
+            "-> 87.5% (32x, today's default, ~3.0s) -> 94.9% (64x, ~4.3s, "
+            "opt-in via sample_multiplier, returns ~72% of the library -- "
+            "barely a 'shortlist' at that point). This large a candidate-"
+            "list fraction is NOT directly comparable to academic virtual-"
+            "screening benchmarks (DUD/MUV/MDDR), which typically report "
+            "recall at a 1-5% library cutoff -- a much harder bar. See "
+            "K-177..K-182."
         ),
     },
     "domain_limit": (
@@ -501,36 +506,49 @@ def _precognition_sample_size(real_total: int, multiplier: float = 1.0) -> int:
     that every compound this pipeline "loses" is lost right here: anything
     ranked past this cutoff never reaches any later stage.
 
-    `multiplier` is an internal knob (not exposed on DiscoveryRequest) for
-    scripts/sweep_production_recall_config.py to measure the recall/compute
-    trade-off of sampling more than the bare sqrt(N) -- default 1.0
-    reproduces the pre-K-181 behavior; real callers use
-    _DEFAULT_SAMPLE_MULTIPLIER (see its own docstring).
+    `multiplier` was "internal-only" through K-181; K-182 exposes it as
+    DiscoveryRequest.sample_multiplier, a real opt-in per-request override
+    -- scripts/sweep_production_recall_config.py still uses this same
+    function directly for offline sweeps. Default 1.0 reproduces the
+    original pre-K-178 behavior; real callers who don't set an explicit
+    value get _DEFAULT_SAMPLE_MULTIPLIER (see its own docstring).
     """
     return max(1, int(math.sqrt(real_total) * multiplier))
 
 
-# K-181 (29.08.2026, partner: "продовжуємо... досліди multiplier" +
-# extended joint-sweep results): the joint (top_k, sample_multiplier)
-# sweep found combined recall keeps climbing well past K-178's mult=1.0
-# default -- 51.3% (1x) -> 77.1% (8x, +271ms) -> 87.5% (32x, +875ms) ->
-# 94.9% (64x, +2.2s). 8x is the production default: still solidly
-# interactive latency (~2.4s vs today's ~2.1s), and every doubling past
-# it buys measurably less recall for measurably more latency (32x->64x:
-# +7.4pp for +1.3s). A caller who wants more can still get it -- see
-# DiscoveryRequest.sample_multiplier -- this only changes what a caller
-# who doesn't set it gets. See audit/findings/K.md K-178..K-181 and
-# experiments/prefilter_recall/joint_topk_multiplier_sweep*.json for the
-# full measured curve.
-_DEFAULT_SAMPLE_MULTIPLIER = 8.0
+# K-181/K-182 (29.08.2026, partner: "продовжуємо... досліди multiplier",
+# then K-182: "роби що потрібно" after a competitor-recall comparison --
+# see K.md for the caveat that academic VS benchmarks report recall at a
+# 1-5% library cutoff, not directly comparable to this endpoint's much
+# wider candidate list): the joint (top_k, sample_multiplier) sweep found
+# combined recall keeps climbing well past K-178's mult=1x default --
+# 51.3% (1x) -> 77.1% (8x, K-181's interim default) -> 87.5% (32x) ->
+# 94.9% (64x). K-182 moves the production default to 32x: latency ~3.0s
+# (still interactive), and it's the point where curated recall plateaus
+# at 100% -- past it, only random_targets_pct still climbs, at a steepening
+# latency cost (32x->64x: +7.4pp for +1.3s, top_k reaches ~72% of the
+# library, barely a "shortlist"). A caller who wants a different point on
+# the curve now has a REAL opt-in -- see DiscoveryRequest.sample_multiplier
+# -- this constant only sets what a caller who omits it gets. See
+# audit/findings/K.md K-178..K-182 and experiments/prefilter_recall/
+# joint_topk_multiplier_sweep*.json for the full measured curve.
+_DEFAULT_SAMPLE_MULTIPLIER = 32.0
 
-# K-181: sane ceiling for top_k=None's "return everything Stage 2 approved"
+# K-182: sane ceiling for top_k=None's "return everything Stage 2 approved"
 # behavior -- purely a response/ADMET-batch size bound for pathological
-# cases (a real library large enough that sqrt(N)*8 alone would be huge),
+# cases (a real library large enough that sqrt(N)*32 alone would be huge),
 # not a recall-affecting truncation at the library scale this was measured
-# on (~7800 compounds -> n_sample ~= 706 at the new default, comfortably
-# under this).
-_MAX_AUTO_TOP_K = 1000
+# on (~7800 compounds -> n_sample ~= 2825 at the new default; 3000 leaves
+# headroom instead of truncating right at the measured point).
+_MAX_AUTO_TOP_K = 3000
+
+# K-182: matches _MAX_AUTO_TOP_K -- the ceiling on an explicit top_k/
+# sample_multiplier request. 64x (the highest point actually measured,
+# K-178's extended sweep) needs ~5651 on the ~7800-compound scale this was
+# validated on; a caller on a much larger real library could ask for more
+# than was ever measured, so this stays a bound, not just documentation.
+_MAX_EXPLICIT_TOP_K = 6000
+_MAX_SAMPLE_MULTIPLIER = 64.0
 
 
 # ── Compound generation ───────────────────────────────────────────────────────
@@ -758,6 +776,7 @@ async def run_discovery_pipeline(
     system_id: str,
     seed_smiles: Optional[str] = None,
     top_k: Optional[int] = None,
+    sample_multiplier: Optional[float] = None,
     user_id: Optional[str] = None,
     library_id: Optional[str] = None,
     anchor_on_chain: bool = False,
@@ -807,9 +826,13 @@ async def run_discovery_pipeline(
     compound_anomaly_summary: Optional[Dict] = None
     anomaly_by_compound_id: Dict[str, object] = {}
     used_target_aware_sampling = False
+    # K-182: caller-supplied sample_multiplier (DiscoveryRequest.sample_
+    # multiplier) overrides the production default; None (the common case)
+    # falls back to _DEFAULT_SAMPLE_MULTIPLIER.
+    eff_multiplier = sample_multiplier if sample_multiplier is not None else _DEFAULT_SAMPLE_MULTIPLIER
     if user_id:
         real_total, real_compounds = await _fetch_and_rank_by_target_similarity(
-            user_id, library_id, target, sample_multiplier=_DEFAULT_SAMPLE_MULTIPLIER)
+            user_id, library_id, target, sample_multiplier=eff_multiplier)
         if real_total > 0:
             used_target_aware_sampling = True
         else:
@@ -817,7 +840,7 @@ async def run_discovery_pipeline(
             # nothing scored -- exactly the theta-score path this pipeline
             # always used before K-138 (26.08.2026).
             real_total, real_compounds = await _fetch_real_library_sample(
-                user_id, library_id, sample_multiplier=_DEFAULT_SAMPLE_MULTIPLIER)
+                user_id, library_id, sample_multiplier=eff_multiplier)
         if real_total > 0:
             n_compounds = real_total          # honest: real count, not the request's guess
             compounds = real_compounds
@@ -885,20 +908,21 @@ async def run_discovery_pipeline(
 
     # ── Stage 5: ADMET on top-K leads ────────────────────────────────────────
     t0 = time.perf_counter()
-    # K-178/K-181 (29.08.2026): top_k=None (the default, see DiscoveryRequest)
-    # means "return everything Stage 2 already judged relevant" -- capped at
-    # _MAX_AUTO_TOP_K purely so the response/ADMET-batch stays a bounded
-    # size, not because a smaller number is more honest. A fixed top_k below
-    # len(sorted_pairs) silently re-truncates the exact signal Stage 2 just
-    # computed (K-177's rank diagnostic: 37.8% of historically-missed
-    # actives sat within 1-4x n_sample -- i.e. they DID survive Stage 2 but
-    # never reached the client because of this same truncation). Live-
-    # measured across the full joint (top_k, sample_multiplier) curve:
-    # 30.9% (old fixed top_k=30) -> 51.3% (mult=1x, K-178) -> 77.1% (mult=8x,
-    # the new _DEFAULT_SAMPLE_MULTIPLIER, K-181) -- latency ~2.4s, still
-    # comfortably interactive. The cap only matters once len(sorted_pairs)
+    # K-178/K-181/K-182 (29.08.2026): top_k=None (the default, see
+    # DiscoveryRequest) means "return everything Stage 2 already judged
+    # relevant" -- capped at _MAX_AUTO_TOP_K purely so the response/ADMET-
+    # batch stays a bounded size, not because a smaller number is more
+    # honest. A fixed top_k below len(sorted_pairs) silently re-truncates
+    # the exact signal Stage 2 just computed (K-177's rank diagnostic:
+    # 37.8% of historically-missed actives sat within 1-4x n_sample -- i.e.
+    # they DID survive Stage 2 but never reached the client because of this
+    # same truncation). Live-measured across the full joint (top_k,
+    # sample_multiplier) curve: 30.9% (old fixed top_k=30) -> 51.3%
+    # (mult=1x, K-178) -> 77.1% (mult=8x, K-181's interim default) -> 87.5%
+    # (mult=32x, the new _DEFAULT_SAMPLE_MULTIPLIER, K-182) -- latency
+    # ~3.0s, still interactive. The cap only matters once len(sorted_pairs)
     # exceeds it (large real libraries); at the ~7800-compound scale this
-    # was validated on, mult=8x's n_sample (~706) never hits it.
+    # was validated on, mult=32x's n_sample (~2825) never hits it.
     top_k_actual = min(len(sorted_pairs), _MAX_AUTO_TOP_K) if top_k is None else min(top_k, len(sorted_pairs))
     lead_compounds = []
 
@@ -1171,25 +1195,42 @@ class DiscoveryRequest(BaseModel):
     certify: bool = Field(
         True, description="Issue EU AI Act / FDA/EMA certificate")
     system_id: str = Field("pharma-system", min_length=1, max_length=128)
-    # K-178/K-181 (29.08.2026): was a fixed 30 (K-169), before that 10. Both
-    # were still an arbitrary re-truncation of Stage 2's own already-
-    # computed target-similarity ranking -- K-177's rank diagnostic found
-    # 37.8% of historically-missed actives HAD survived Stage 2, just past
-    # rank 30. None now means "return everything Stage 2 judged relevant"
-    # (capped at _MAX_AUTO_TOP_K=1000 for response size, not because a
+    # K-178/K-181/K-182 (29.08.2026): was a fixed 30 (K-169), before that
+    # 10. Both were still an arbitrary re-truncation of Stage 2's own
+    # already-computed target-similarity ranking -- K-177's rank diagnostic
+    # found 37.8% of historically-missed actives HAD survived Stage 2, just
+    # past rank 30. None now means "return everything Stage 2 judged
+    # relevant" (capped at _MAX_AUTO_TOP_K for response size, not because a
     # smaller number is more honest -- see run_discovery_pipeline's Stage 5
     # comment). Live-measured full curve on 111 real targets: combined
-    # recall 30.9% (old fixed top_k=30) -> 51.3% (top_k=None at the old
-    # mult=1x) -> 77.1% (top_k=None at today's mult=8x default, K-181,
-    # ~2.4s) -> 87.5%/94.9% (32x/64x, opt-in only -- see sample_multiplier)
-    # -- see audit/findings/K.md K-178..K-181 and
-    # scripts/sweep_production_recall_config.py. Pass an explicit value to
-    # get a fixed-size list back.
-    top_k: Optional[int] = Field(None, ge=1, le=1000,
+    # recall 30.9% (old fixed top_k=30) -> 51.3% (top_k=None at mult=1x) ->
+    # 77.1% (top_k=None at mult=8x, K-181's interim default) -> 87.5%
+    # (top_k=None at today's mult=32x default, K-182, ~3.0s) -> 94.9%
+    # (mult=64x, opt-in -- see sample_multiplier) -- see audit/findings/
+    # K.md K-178..K-182 and scripts/sweep_production_recall_config.py.
+    # Pass an explicit value to get a fixed-size list back.
+    top_k: Optional[int] = Field(None, ge=1, le=_MAX_EXPLICIT_TOP_K,
                        description="Number of lead compounds to return. Omit "
                                    "(or pass null) for the default: every "
                                    "candidate Stage 2's target-similarity "
-                                   "filter judged relevant, capped at 1000.")
+                                   "filter judged relevant, capped at "
+                                   f"{_MAX_AUTO_TOP_K}.")
+    # K-182: previously an internal-only knob (see _precognition_sample_
+    # size's docstring) -- now a real opt-in override of _DEFAULT_SAMPLE_
+    # MULTIPLIER for a caller who wants a different point on the measured
+    # recall/latency curve than the 32x production default (e.g. 64x for
+    # 94.9% combined recall at ~4.3s, or 1x to reproduce the original
+    # pre-K-178 ~51.3% baseline for comparison). Bounded at
+    # _MAX_SAMPLE_MULTIPLIER -- the highest point actually measured
+    # (K-178's extended sweep); higher values are unvalidated and were
+    # deliberately not extrapolated.
+    sample_multiplier: Optional[float] = Field(
+        None, ge=1.0, le=_MAX_SAMPLE_MULTIPLIER,
+        description="Precognition Stage 2 sample-size multiplier (scales "
+                     "sqrt(library_size)). Omit for the production default "
+                     "(32x, ~87.5% combined recall). Higher values trade "
+                     "latency for recall -- see the measured curve in "
+                     "audit/findings/K.md K-178..K-182.")
     seed_smiles: Optional[str] = Field(
         None, description="Optional seed scaffold SMILES (synthetic mode only)")
     use_real_library: bool = Field(
@@ -1277,6 +1318,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         system_id=body.system_id,
         seed_smiles=body.seed_smiles,
         top_k=body.top_k,
+        sample_multiplier=body.sample_multiplier,
         user_id=user_id,
         library_id=body.library_id,
         anchor_on_chain=body.anchor_on_chain,

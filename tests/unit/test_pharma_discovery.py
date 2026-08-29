@@ -422,9 +422,9 @@ class TestRealLibraryMode:
         )
         assert r.data_source == "real_compound_library"
         assert r.n_screened == 20          # real COUNT(*), NOT the requested 999,999,999
-        # K-181 (29.08.2026): _DEFAULT_SAMPLE_MULTIPLIER=8.0 now applies --
-        # floor(sqrt(20)*8)=35, naturally capped at the actual library size
-        # (20 rows exist, SQL LIMIT can't return more than that).
+        # K-182 (29.08.2026): _DEFAULT_SAMPLE_MULTIPLIER=32.0 now applies --
+        # floor(sqrt(20)*32)=143, naturally capped at the actual library
+        # size (20 rows exist, SQL LIMIT can't return more than that).
         assert r.n_precognition == 20
         assert "your real compound_library" in r.breakthrough_note.lower() \
             or "real" in r.breakthrough_note.lower()
@@ -486,7 +486,7 @@ class TestRealLibraryMode:
         # MIN_SAMPLES_FOR_DETECTION (10) -- anomaly detection must not run
         # (would be a fabricated verdict on too few points, same principle
         # as compound_anomaly_sentinel.py's own insufficient_data guard).
-        # K-181 (29.08.2026): _DEFAULT_SAMPLE_MULTIPLIER is now 8.0 (real
+        # K-182 (29.08.2026): _DEFAULT_SAMPLE_MULTIPLIER is now 32.0 (real
         # recall-optimization default, unrelated to this guard's own
         # logic) -- pin it back to 1.0 here so this test keeps exercising
         # a genuinely small sample regardless of what the production
@@ -497,6 +497,22 @@ class TestRealLibraryMode:
                 "EGFR", 999_999_999, 512, False, "test", top_k=5,
                 user_id="pytest-user", library_id="test-lib",
             )
+        assert r.n_precognition == 4
+        assert r.compound_anomalies is None
+
+    async def test_explicit_sample_multiplier_overrides_production_default(self):
+        """K-182 (29.08.2026): sample_multiplier moved from an internal-only
+        knob (module-constant patching only, see the test above) to a real
+        DiscoveryRequest field threaded through run_discovery_pipeline's own
+        parameter -- this proves the wiring itself, not just that the
+        constant changed. Passing 1.0 explicitly must reproduce the same
+        result as patching _DEFAULT_SAMPLE_MULTIPLIER to 1.0, without
+        touching the module constant at all."""
+        r = await run_discovery_pipeline(
+            "EGFR", 999_999_999, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+            sample_multiplier=1.0,
+        )
         assert r.n_precognition == 4
         assert r.compound_anomalies is None
 
@@ -556,20 +572,23 @@ class TestThetaScorePrecognitionRecall:
         await engine.dispose()
 
     async def test_all_good_compounds_survive_precognition_every_run(self):
-        # 100 rows -> sqrt(100)*8 (K-181's _DEFAULT_SAMPLE_MULTIPLIER) = 80
-        # sampled: plenty of room for the 5 GOOD compounds to fit if (and
-        # only if) they're actually ranked above the 95 BAD ones, not
-        # drawn at random.
+        # 100 rows -> sqrt(100)*32 (K-182's _DEFAULT_SAMPLE_MULTIPLIER) =
+        # 320, naturally capped at the actual library size (100 rows exist
+        # -- the whole library is sampled at this multiplier). Still a
+        # meaningful assertion: proves the 5 GOOD compounds are genuinely
+        # ranked above the 95 BAD ones by theta-score, not merely present
+        # because everything is.
         for _ in range(3):  # repeat runs -- must be deterministic, not lucky
             r = await run_discovery_pipeline(
                 "EGFR", 999_999_999, 512, False, "test", top_k=5,
                 user_id=self._USER, library_id="mixed-lib",
             )
-            assert r.n_precognition == 80
-            # lead_compounds is only top_k=5 of the 80 sampled; re-fetch
+            assert r.n_precognition == 100
+            # lead_compounds is only top_k=5 of the 100 sampled; re-fetch
             # directly (same sample_multiplier the pipeline just used) to
-            # inspect the full 80-compound sample and confirm ALL 5
-            # GOOD_* are in it, not just whichever made top_k.
+            # inspect the full 100-compound sample (the whole library, at
+            # this multiplier) and confirm ALL 5 GOOD_* are in it, not just
+            # whichever made top_k.
             from api.routes.pharma_discovery import (
                 _fetch_real_library_sample, _DEFAULT_SAMPLE_MULTIPLIER,
             )
@@ -624,9 +643,10 @@ class TestRealLibraryAnomalyDetection:
         async with AsyncSessionLocal() as session:
             await session.execute(sql_text(
                 "DELETE FROM compound_library WHERE user_id = :uid"), {"uid": self._USER})
-            # 110 rows -> sqrt(110)*8 (K-181's _DEFAULT_SAMPLE_MULTIPLIER)
-            # = 83 sampled, comfortably past MIN_SAMPLES_FOR_DETECTION (10)
-            # so the anomaly branch runs.
+            # 110 rows -> sqrt(110)*32 (K-182's _DEFAULT_SAMPLE_MULTIPLIER)
+            # = 335, naturally capped at the actual library size (110 rows
+            # exist -- the whole library is sampled), comfortably past
+            # MIN_SAMPLES_FOR_DETECTION (10) so the anomaly branch runs.
             for i in range(110):
                 await session.execute(sql_text("""
                     INSERT INTO compound_library
@@ -643,9 +663,9 @@ class TestRealLibraryAnomalyDetection:
             "EGFR", 999_999_999, 512, False, "test", top_k=5,
             user_id=self._USER, library_id="big-lib",
         )
-        assert r.n_precognition == 83
+        assert r.n_precognition == 110
         assert r.compound_anomalies is not None
-        assert r.compound_anomalies["n_checked"] == 83
+        assert r.compound_anomalies["n_checked"] == 110
         assert "n_anomalous" in r.compound_anomalies
         assert "anomalous_compound_ids" in r.compound_anomalies
 
@@ -679,7 +699,7 @@ class TestRealLibraryAnomalyDetection:
         assert r.status_code == 200, r.text
         body = r.json()
         assert "compound_anomalies" in body
-        assert body["compound_anomalies"]["n_checked"] == 83
+        assert body["compound_anomalies"]["n_checked"] == 110
 
     async def test_synthetic_mode_never_runs_anomaly_check(self):
         # Deliberate scope boundary (see the Stage 2 comment in
