@@ -52,6 +52,16 @@ _OPTIONAL_LICENSE_PATHS = frozenset({
     # validation required" even with a real dev key, caught live while
     # verifying the deployed container.
     "/api/v1/reproducibility",
+    # 2026-08-29 (K-172): genomics_pipeline.py's 4 handlers (optimize-codon,
+    # rna-fold, crispr-screen, analyze) take no `Request` param at all and
+    # never read request.state.license/tier -- pure O(1) computation, no
+    # license-aware logic anywhere in the file. But this prefix was still in
+    # `quantum_paths` below (mandatory-license) and absent from this optional
+    # list, so every JWT-only free-tier user (the only kind real accounts
+    # produce -- see engine_settings.py's K-171 fix, same root cause) got a
+    # hard 401 "License key required" on all 4 tools. Caught live: curl with
+    # a real JWT cookie, no X-License-Key, against the deployed container.
+    "/api/v1/genomics",
 })
 
 
