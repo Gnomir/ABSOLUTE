@@ -282,27 +282,46 @@ async def _dispatch_coalition(
     client_ip: str,
 ) -> None:
     """
-    Background task: activate the appropriate holomisha alliance and
-    write an immutable audit log entry.
+    Background task: record a structured, honest log entry for a scored
+    request. This middleware never blocks a request either way (see
+    SpecnazGuardMiddleware below) -- this function's job is visibility,
+    not defense, and it no longer pretends otherwise.
 
-    Uses activate_guard_coalition() (HTTP → Direct → Stub waterfall).
-    Exceptions are silently swallowed so a failing dispatch never
-    propagates to the response.
+    K-180 (29.08.2026, partner: "надмірність та ускладнення не дають
+    переваги... подвійне призначення" -- dual-purpose-era leftover audit):
+    this used to also call neutralize_detected_threat() (holomisha/server/
+    core/threat_neutralizer.py) and activate_guard_coalition() (holomisha
+    CoalitionOrchestrator). Traced both end to end and found neither ever
+    protects anything on the live request path:
+      - neutralize_detected_threat()'s only reachable action here is
+        _block_ip(), which appends the IP to data/ip_blocklist.json --
+        a file NO other module in this codebase reads. Write-only,
+        zero enforcement, confirmed by repo-wide grep. Its sibling
+        _neutralize_file() does a real shutil.move() on a real path --
+        never reachable from here (source_file is never passed), but the
+        capability sat wired one refactor away from a real self-DoS risk
+        (a false-positive score deleting/moving an app file) for no
+        offsetting benefit.
+      - _maybe_auto_tighten() only lowers THIS middleware's own
+        threshold_guardian/threshold_singularity -- which gate nothing
+        that blocks traffic (see __call__ below: always call_next).
+        Tightening a threshold that controls no enforcement is a no-op
+        dressed as an adaptive-defense loop.
+      - activate_guard_coalition() (HTTP/direct/stub to holomisha's
+        CoalitionOrchestrator) computes a "certainty" score and returns
+        -- same pattern documented elsewhere in this codebase (see
+        docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md): a real,
+        honestly-computed number, but not a defensive action. Paid for
+        with a real HTTP round-trip / CPU cost on every scored request.
+    None of this touches _score_threat() itself (still real, still the
+    X-Specnaz-Threat-Score header, still genuinely useful Prometheus/
+    Grafana signal) or the underlying holomisha/threat_neutralizer
+    modules (left in place, just no longer called from here -- easy to
+    re-wire if a real enforcement action is ever built on top of them).
     """
     try:
-        from api.utils.holomisha_client import activate_guard_coalition
-        from api.utils.audit_logger import (
-            log_threat_detected,
-            log_coalition_activated,
-        )
-        from holomisha.server.core.threat_logger import (
-            log_threat_detection,
-            log_threat_neutralization,
-            log_code_patch,
-        )
-        from holomisha.server.core.threat_neutralizer import (
-            neutralize_detected_threat,
-        )
+        from api.utils.audit_logger import log_threat_detected
+        from holomisha.server.core.threat_logger import log_threat_detection
 
         threshold_singularity = _threshold_singularity()
         alliance = (
@@ -325,8 +344,9 @@ async def _dispatch_coalition(
         # Determine severity
         severity = "CRITICAL" if threat_score >= threshold_singularity else "HIGH"
 
-        # Log threat detection with precise timestamp
-        threat_entry = log_threat_detection(
+        # Structured detection log — the actual, honest output of this
+        # middleware: "a request scored this high, looked like this".
+        log_threat_detection(
             threat_type=threat_type,
             severity=severity,
             detecting_agent="SpecnazGuardMiddleware",
@@ -339,73 +359,17 @@ async def _dispatch_coalition(
             },
         )
 
-        # IMMEDIATE NEUTRALIZATION: Block IP + create patches
-        neutralization_report = neutralize_detected_threat(
-            threat_id=threat_entry.threat_id,
-            threat_type=threat_type,
-            source_ip=client_ip,
-            severity=severity,
-        )
-
-        # ADAPTIVE DEFENSE: real Smith->Exorcist->Apply loop. Only fires (and
-        # only ever tightens, never loosens) once this threat_type/IP pair
-        # has repeated past the configured trigger count — see
-        # _maybe_auto_tighten() and specnaz.auto_tighten_* config keys.
-        auto_tighten_result = await _maybe_auto_tighten(threat_type, client_ip, severity)
-        if auto_tighten_result and auto_tighten_result["applied"]:
-            log_threat_neutralization(
-                threat_id=threat_entry.threat_id,
-                agent="SmithAdapter+ExorcistAdapter",
-                method="auto_tighten_threshold",
-                details={"applied": auto_tighten_result["applied"]},
-            )
-            logger.warning(
-                "specnaz_guard: auto_tighten applied=%s for threat_type=%s ip=%s",
-                auto_tighten_result["applied"], threat_type, client_ip,
-            )
-
-        # Log the threat detection first
+        # Audit-trail entry (separate store from the structured log above).
         await log_threat_detected(
             actor_ip=client_ip,
             path=path,
             threat_score=threat_score,
         )
 
-        result = await activate_guard_coalition({
-            "alliance":      alliance,
-            "threat_score":  threat_score,
-            "request_path":  path,
-            "client_ip":     client_ip,
-            "timestamp":     str(time.time_ns()),
-        })
-
-        # Log threat neutralization
-        log_threat_neutralization(
-            threat_id=threat_entry.threat_id,
-            agent=f"Coalition:{alliance}",
-            method="coalition_activation",
-            details={
-                "certainty": result.get("certainty", 0.0),
-                "transport": result.get("_transport", "unknown"),
-                "guard_id": result.get("guard_id", "unknown"),
-            },
-        )
-
-        # Log the coalition activation
-        await log_coalition_activated(
-            actor_id=client_ip,
-            alliance=alliance,
-            threat_score=threat_score,
-            guard_id=result.get("guard_id", "unknown"),
-            transport=result.get("_transport", "stub"),
-        )
-
         logger.warning(
-            "specnaz_guard: alliance=%s threat=%.3f path=%s ip=%s "
-            "certainty=%.3f transport=%s",
+            "specnaz_guard: scored alliance=%s threat=%.3f path=%s ip=%s "
+            "(detection-only — see K-180, no enforcement action taken)",
             alliance, threat_score, path, client_ip,
-            result.get("certainty", 0.0),
-            result.get("_transport", "unknown"),
         )
     except Exception as exc:
         logger.debug("specnaz_guard: dispatch_error=%s", exc)
