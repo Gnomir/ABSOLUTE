@@ -7847,4 +7847,562 @@ discipline: коміт лише за прямим проханням).
 
 ---
 
+### K-173 — "Універсальний Каскад" (screen-сторінка): та сама діра, знайдена тим самим проходом (29.08.2026)
+
+Продовжив систематичний аудит решти сторінок — grep усіх
+`apiClient.get/post/put/delete` (звичайних і `<T>`-типізованих) по
+всіх `medicine-portal/app/(dashboard)/*/page.tsx` (95 викликів,
+14 унікальних префіксів), звірка кожного префіксу з `quantum_paths`/
+`_OPTIONAL_LICENSE_PATHS` у `license_checker.py`.
+
+**Знайдено:** `/api/v1/universal-cascade` — той самий, тепер уже
+тричі повторений патерн (K-172 + попередній `/reproducibility`
+2026-08-13): у `quantum_paths` (обов'язкова ліцензія), відсутній у
+`_OPTIONAL_LICENSE_PATHS`. `api/routes/universal_cascade.py::
+universal_screen()` бере `Request`, але лише для
+`resolve_account_id()` (щоб знайти власну бібліотеку користувача) —
+`request.state.license`/`tier` ніде не читається (перевірено grep).
+Живо: `GET /universal-cascade/templates` і `POST /universal-cascade/
+screen` обидва 401'or "License key required" для JWT-only акаунту —
+уся вкладка "Універсальний Каскад" на сторінці "Дослідити"
+непрацездатна для безкоштовних акаунтів.
+
+**Виправлено:** додано `"/api/v1/universal-cascade"` до
+`_OPTIONAL_LICENSE_PATHS`.
+
+**4-рівнева жива верифікація:**
+1. `pytest tests/unit/test_license_checker.py tests/unit/
+   test_universal_cascade.py` — 99 пройдено, ті самі 3 pre-existing
+   провали (`/defense`, disabled-validator), непов'язані.
+2. Живий curl (hot-copy в контейнер + restart), без X-License-Key:
+   `GET /universal-cascade/templates` 401→200, `POST .../screen`
+   401→200 (з валідним payload, `n_compounds≥100`).
+3. Поза обсягом (внутрішня фіча порталу).
+4. Живий клік у браузері (`/screen` → вкладка "Універсальний
+   Каскад", шаблон Pharmaceutical Drug Discovery, STANDARD):
+   реальний результат — job `UCF_F48B8A5B`, 100→1 кандидат,
+   `CPD_00000036` (бал каскаду 0.7489, MW 420.8, QED 0.73).
+
+**Перевірені й підтверджені справними без змін:** решта 12 префіксів
+з тих самих 95 викликів (`/auth`, `/preferences`, `/engine-settings`,
+`/billing`, `/license` — навмисно gated, домашня сторінка вже
+коректно обробляє через `Promise.allSettled`, `/developer` — не в
+`quantum_paths` взагалі, `/lab`, `/pharma-chem`, `/pharma`,
+`/chemistry`, `/compliance`, `/genomics` — усі в
+`_OPTIONAL_LICENSE_PATHS`).
+
+**Статус:** зміни в робочому дереві, НЕ закомічено (git-commit-
+discipline: коміт лише за прямим проханням).
+
+**Файли:** `api/middleware/license_checker.py`.
+
+---
+
+**Підсумок цього проходу:** усі 95 `apiClient.get/post/put/delete`
+викликів по всіх 16 сторінках `medicine-portal/app/(dashboard)`
+пройдено — 14 унікальних префіксів звірено з `license_checker.py`,
+кожен мутуючий/GET-ендпоінт живо смоук-тестовано на реальному
+контейнері з JWT-only акаунтом (без `X-License-Key`). Знайдено й
+виправлено 3 (K-171, K-172, K-173), решта — справні або навмисно й
+коректно gated. Один хибний сигнал перевірено й закрито:
+`GET /developer/partners/status` → 404 "No partner application
+found" — легітимний бізнес-стан (акаунт не подавав заявку), не баг.
+
+**Побічна задача від партнера (29.08.2026, поза обсягом цього
+проходу):** усі 3 знайдені бага мали спільний корінь — межі тіру/
+доступу захардкоджені в коді (`_OPTIONAL_LICENSE_PATHS`,
+`_LICENSE_LIMITS`, `_TIER_AGENT_MODES`), не адмін-конфігуровані.
+Партнер попросив зафіксувати напрямок "адмін-конфігурованість
+доменів/інструментів" на майбутнє — додано в
+`docs/ROADMAP_PHASES.md` (новий розділ після Фази 3) +
+`project_admin_configurable_domains_roadmap` (пам'ять).
+
+---
+
+### K-174 — код-файли з посиланням на "web-platform": поверхневий аудит + теоретичне перепрофілювання (29.08.2026)
+
+Партнер: "зміндослідиити кожен файл з кодом, в якому є запис web-
+platform... Якщо цінний? Змінити його на медичний... Якщо не несе
+цінність — перемістити до архіву, прибрати сам алгоритм." Обсяг —
+код-файли (не ~90 markdown-документів з попереднього списку).
+
+**Репрофільовано (цінний контент, невірна адреса):**
+1. `.qoder/repowiki/knowledge/.../Matrix Terminal Design System.md`
+   — випадково видалений разом зі старим repowiki (K-173's сесія),
+   відновлений з `D:\backup\21.07_A.B.S.O.L.U.T.E\`. Живо звірено з
+   `medicine-portal/app/globals.css`: та сама CSS-змінна/клас-
+   архітектура (21 спільний примітив), але **інша тема** — світла
+   клінічна палітра (`--bg-void: #F1F4F7`, glow вимкнено), не темний
+   термінал web-platform. Побічно знайдено: `--font-mono` резолвиться
+   в sans-serif шрифт, хоча `Geist_Mono`/`JetBrains_Mono` завантажені
+   — не виправлено (поза обсягом). Контент влито в мою власну
+   `Frontend-Structure.md` (обидві копії, `.qoder/`+`wiki/`).
+2. `tests/test_redirect_loop_fix.py` (root) — статична перевірка
+   `_isRedirecting` guard в `web-platform/lib/api-client.ts`. Живо
+   підтверджено: `medicine-portal/lib/api-client.ts` МАЄ той самий
+   guard (2 місця виклику), але **нуль тестового покриття**. Написано
+   новий регресійний тест у `medicine-portal/lib/api-client.test.ts`
+   (структурна перевірка, той самий рівень строгості, що й
+   оригінальний скрипт) — живо: `npm test`, 8/8 passed.
+3. `tests/unit/test_enterprise_features.py::TestMonitoringDashboard`
+   (10 входжень) — вказував на `web-platform/monitoring/
+   grafana-dashboard.json`. Живо звірено байт-в-байт з
+   `monitoring/grafana/dashboards/absolute_overview.json`
+   (`diff`, exit 0 — ідентичні) — саме останній реально змонтований
+   `docker-compose.prod.yml`'s Grafana-провіжинінгом. Усі 10 входжень
+   переспрямовано на реальний, задеплоєний файл. Живо: pytest 14/15
+   (той самий провал до і після зміни — `test_monitoring_page_has_
+   auto_refresh`, окрема, непов'язана, вже існуюча проблема в
+   web-platform's monitoring/page.tsx, не займався — поза обсягом).
+
+**Перенесено в `archive/dead_code/`** (не видалено, задокументовано
+в новому `archive/dead_code/NOTES.md`): `rebuild_and_test.ps1`
+(одноразовий, вже неправильно підписаний — каже "web-platform
+container", а реально білдить `web`=medicine-portal), `catalog_all_
+components.py` (загальний одноразовий каталогізатор, web-platform —
+лише один запис серед багатьох), `fix_overview_references.py`
+(хардкоджений одноразовий find-replace на 2 файли web-platform, нуль
+придатної для повторного використання логіки), `test_redirect_loop_
+fix.py` (замінений п.2 вище — робота зроблена краще на живому місці),
+`tests/test_admin_ai_training_page.tsx` (повністю осиротілий — імпортує
+`@reduxjs/toolkit`+`react-router-dom`, жоден з двох фронтендів це не
+використовує; нуль кореневого `package.json`/`vitest.config` — ніколи
+не був запускний).
+
+**Свідомо НЕ чіпав:**
+- `scripts/rotate_secrets.py::update_web_env()` — досі коректно
+  ротує секрети для все ще живого (dev-only) web-platform; у
+  medicine-portal немає client-side секретів взагалі (auth —
+  httpOnly-cookie проти Python `api`, перевірено `docker-compose.
+  yml`'s `web` env vars). Актуально переглянути лише після
+  фактичного decommission web-platform (окреме, відкладене рішення).
+- `tests/integration/test_user_activation_flow.py` — переважно реальні
+  бекенд-тести `/admin/users/*` (цінні, лишились); лише ОДИН метод
+  (`test_frontend_activation_flow_simulation`) грепає web-platform's
+  frontend-файл і не має medicine-еквіваленту (у medicine-portal
+  немає admin/users сторінки) — залишив як нешкідливий no-op, не
+  видаляв з інакше цінного файлу.
+- `nginx.conf`, `medicine-portal/Dockerfile`, `.dockerignore`,
+  `.gitignore`, `holomisha/Dockerfile.service.dockerignore` — усі
+  згадки коректні й актуальні (коментарі, що явно фіксують поточну
+  архітектуру, або build-ignore правила) — жодних змін не потрібно.
+
+**Статус:** зміни в робочому дереві, НЕ закомічено (git-commit-
+discipline: коміт лише за прямим проханням).
+
+**Файли:** `.qoder/repowiki/en/content/Frontend-Structure.md` +
+`wiki/Frontend-Structure.md`, `medicine-portal/lib/api-client.test.ts`,
+`tests/unit/test_enterprise_features.py`, `archive/dead_code/NOTES.md`
++ 5 переміщених файлів.
+
+---
+
+### K-175 — rate limiter блокував на 5-30 хв активне тестування, і escalation не давав повторно увійти навіть адміну (29.08.2026)
+
+Партнер: "при активній роботі або перевірці функцій, акаунт
+блокується на 5–10 хвилин... При повторній спробі входу в акаунт,
+доступ стає неможливим навіть для адміністратора." Запропонував два
+варіанти (прибрати захист повністю, або довірений IP-список), з
+делегуванням технічного рішення для динамічного IP.
+
+**Root cause (живо підтверджено):** `api/middleware/rate_limiter.py`
+ключує ВСЕ виключно по сирому IP (`get_real_client_ip`), без жодної
+обізнаності про JWT-автентифікацію — middleware-порядок в
+`gateway.py` виконує rate_limiter ДО того, як будь-яка route-рівнева
+JWT-перевірка взагалі відбувається (JWT — це `Depends()` всередині
+хендлера, не глобальний middleware). Кожна burst/minute-порушення
+викликає `_record_penalty()` — ескалація: 3 попадання → 600с (10хв)
+TTL, 5 попадань → 1800с (30хв) TTL + жорсткий блок через
+`_is_penalised()`, що перевіряється ПЕРШИМ для КОЖНОГО наступного
+запиту з того IP, включно з `/auth/login`. Оскільки лічильник не
+розрізняє успішні/невдалі запити — активне клікання по 2-3 вкладках
+(кілька паралельних apiClient-викликів на сторінку) легко тригерить
+10-секундне burst-вікно (35/10с для 'professional', 7/10с для
+'free'); а спроба повторно ввійти після блоку сама по собі рахується
+як ще один burst-хіт → ескалація ще глибша. Класична пастка:
+блокування → ретрай → ще довше блокування.
+
+**Виправлено (`_authenticated_identity()`, новий K-175):**
+1. Легке, fail-open (ніколи не кидає) читання `access_token` cookie
+   на самому вході в middleware. `role === 'admin'` → повний обхід
+   rate limiter'а. Будь-який інший валідний JWT → ключування по
+   `user:<user_id>` замість IP + щедрий 'enterprise'-тір — вирішує
+   проблему динамічного IP структурно (довіра йде за акаунтом, не за
+   мережевою адресою), саме як просив партнер.
+2. Для `/auth/login`/`/auth/register`/... (pre-auth, JWT ще нема) —
+   вікна burst/minute й далі діють (реальний захист від flood
+   лишається), але більше НЕ живлять ескалюючий penalty-лічильник —
+   прибрано саме компаундне нарощення, що перетворювало кілька
+   легітимних ретраїв на 10-30-хвилинний хардблок.
+
+**Свідомо НЕ прибрав:** сам rate limiter для анонімного/неавтентифі-
+кованого трафіку — і НЕ прибрав ескалацію для не-auth ендпоінтів
+(живий unit-тест `test_non_auth_endpoint_burst_violation_still_
+escalates` підтверджує це збережено). Партнерове обґрунтування
+("кожен клієнт має власний docker-контейнер, витік даних
+неможливий") не відповідає реально розгорнутій архітектурі — живо
+підтверджено цієї сесії: ОДИН спільний `api`/`postgres`/`redis` на
+всіх medicine-portal-користувачів (`docker-compose.yml`), ізоляція —
+через PostgreSQL RLS (row-level security), не окремі контейнери.
+Це не міняє висновок (RLS все одно обмежує зламаний акаунт лише
+його власними рядками), але важливо для точності — сказав партнеру
+прямо, не мовчки погодився з хибною передумовою.
+
+**4-рівнева жива верифікація:**
+1. `pytest tests/unit/test_rate_limit_hardening.py` — 81→85 (4 нових
+   тести: admin-bypass, identity-keying, no-escalation-on-login,
+   escalation-still-works-elsewhere). `test_developer_rate_limits.py`
+   2 провали — підтверджено `git stash` як pre-existing (UUID-каст
+   баг, непов'язаний).
+2. Живий curl на реальний контейнер (hot-copy + restart): 40
+   швидких автентифікованих запитів під admin — усі 200 (стара
+   логіка заблокувала б після ~35). Live-відтворення самого бага:
+   15 запитів з неправильним паролем на `/auth/login` → 8×401 +
+   7×429 (burst спрацював, throttling живий), але правильний пароль
+   одразу після ЗНОВУ 429 (те саме вікно), а через 11с (після
+   закінчення 10с burst-вікна) — 200, УСПІШНИЙ вхід. До фіксу цей
+   сценарій дав би 10-30хв хардблок.
+3. Поза обсягом (внутрішня фіча, немає SDK-обгортки).
+4. Живий клік у браузері (`/genomics`, залогінений admin) —
+   сторінка завантажується й відповідає без 429 після серії
+   попередніх швидких запитів.
+
+**Статус:** зміни в робочому дереві, НЕ закомічено.
+
+**Файли:** `api/middleware/rate_limiter.py`,
+`tests/unit/test_rate_limit_hardening.py`.
+
+---
+
+### K-176 — Article 9 certify не мав опційного блокчейн-анкорингу, хоч саме для цього і будувалась вся інфраструктура (29.08.2026)
+
+Партнер описав цільову послугу дослівно: "малі лабораторії, фарм-
+компанії та інші, які використовують ШІ в своїх поточних напрацю-
+ваннях. Це не офіційна послуга, ми не ліцензуємо, ми лише допомагаємо
+клієнтам пройти цю комісію. Попередньо зафіксувати для регуляторної
+комісії, зафіксовані блокчейном докази."
+
+**Знахідка:** `api/utils/eu_ai_act.py::build_evidence_package()` вже
+має `blockchainAnchor`-поле й точний legal-текст ("NOT an EU AI Act
+certificate... isOfficialCertificate: False... supports the
+manufacturer's own Declaration of Conformity or a Notified Body's own
+audit") — це вже саме та позиція, яку партнер щойно описав, реалізо-
+вана раніше. Функція викликається у 4 місцях
+(`compliance.py`, `pharma_cascade.py`, `pharma_discovery.py`,
+`universal_cascade.py`). `_try_anchor_receipt()` (реальний, живо-
+перевірений виклик на Polygon Amoy, `license_server/receipt_
+registry.py`) вже підключений як опційний `anchor_on_chain`-параметр
+у ТРЬОХ з чотирьох — `pharma_discovery.py` (оригінал, 2026-08-19),
+`pharma_cascade.py`, `universal_cascade.py`. **`compliance.py` — САМЕ
+той ендпоінт, що видає regulatory-звіт для клієнта, — був відсутній.**
+`blockchain_anchor` завжди `None`, ніколи не передавався в
+`build_evidence_package()`.
+
+**Виправлено:** додано `anchor_on_chain: bool = False` в
+`CertifyRequest`/`FullPackageRequest`, `blockchain_anchor` в
+`CertifyResponse`/`FullPackageResponse`, той самий
+`_try_anchor_receipt()` виклик (імпортований з `pharma_discovery.py`,
+не задубльовано) в обидва ендпоінти (`/certify`, `/full-package`).
+Anchor вимагає `include_evidence_package=True` (рецепт лише там
+рахується) — задокументовано в описі поля, не прихована умова.
+
+**4-рівнева жива верифікація:**
+1. `pytest tests/unit/test_compliance.py` — 116→121 (5 нових тестів:
+   default off, реальний mock-виклик реєстру + flow в evidence_
+   package, no-op без evidence_package, `/full-package` анкор +
+   пропуск на non-compliant прогоні).
+2. Живий curl на реальний контейнер (hot-copy + restart): нове поле
+   `blockchain_anchor` присутнє й коректно `null` за замовчуванням
+   (без anchor_on_chain) — жодних регресій.
+3. Поза обсягом.
+4. НЕ перевірено — `medicine-portal/app/(dashboard)/reports/page.tsx`
+   зараз взагалі не запитує `include_evidence_package`/`anchor_on_
+   chain` і не рендерить `evidence_package`/`blockchain_anchor` —
+   backend готовий, UI ще ні. Окреме рішення партнера, чи будувати
+   зараз.
+
+**НЕ зроблено, свідомо:** не запускав реальний on-chain anchor виклик
+(тестнет Amoy, але все одно витрачає gas з платформного гаманця,
+POLYGON_PRIVATE_KEY) — це зовнішня, побічна дія, потребує прямого
+дозволу партнера перед запуском, навіть на тестнеті.
+
+**Статус:** зміни в робочому дереві, НЕ закомічено.
+
+**Файли:** `api/routes/compliance.py`, `tests/unit/test_compliance.py`.
+
+---
+
+### K-177 — rank-діагностика показала: 37.8% промахів "близькі" (1-4x n_sample), суперечить K-170's нульовому результату (29.08.2026)
+
+Партнер: "30.9% - спробувати знайти реальну проблему, яка вирішить та
+підніме %". Новий скрипт `scripts/diagnose_miss_rank_distribution.py`
+порахував ТОЧНИЙ Tanimoto-ранг (не лише пройшов/не пройшов поріг 88)
+кожної з 172 історично пропущених активних сполук на 111 цілях,
+перевикористовуючи K-167's diagnostic-дані і `core/target_reference_
+screening.py::target_similarity_scores_batch()` (та сама production-
+функція, без DB — чиста numpy/RDKit).
+
+**Результат:** 0% промахів у зоні ≤1x n_sample (K-167's "100% точний
+збіг" підтверджено ще раз); 19.2% у зоні 1-2x; 18.6% у зоні 2-4x
+(разом 37.8% "близьких" промахів — саме той діапазон, що K-170
+тестував і отримав НУЛЬОВЕ покращення); 18.6% у зоні 4-10x; 43.6% у
+зоні 10x+ ("далекі", структурна новизна).
+
+**Гіпотеза причини суперечності:** K-170 тримав `top_k=30`
+фіксованим, міняючи лише `sample_multiplier` (розмір Stage 2's
+пулу, що годує Stage 3) — новий близький-промах-кандидат потрапляє
+в Stage 3, але й далі змагається за ТІ САМІ 30 фінальних слотів із
+сотнями нових конкурентів з розширеного пулу.
+
+**Файли:** `scripts/diagnose_miss_rank_distribution.py` (новий),
+`experiments/prefilter_recall/miss_rank_distribution.json`.
+
+---
+
+### K-178 — гіпотеза підтверджена й перевищена: `top_k=None` (авто, разом з `sample_multiplier`) підняв recall з 30.9% до 51.3% за ту саму латентність; новий production-дефолт (29.08.2026)
+
+Партнер: "так давай спробуємо" → "Обери сам, це твій фурор!" —
+делегував вибір конкретного дефолту.
+
+**Live-експеримент** (`scripts/sweep_production_recall_config.py`,
+перероблено на парний grid `GRID_PAIRS` замість cross-product):
+`top_k` піднімається РАЗОМ з `sample_multiplier`, так що
+`top_k ≈ n_sample` (Stage 3 нікого не відкидає, лише пере-ранжує для
+показу) — 2 прогони на повних 111 цілях:
+
+| top_k | mult | сукупний recall | latency |
+|---|---|---|---|
+| 30 | 1× | 30.9% (старий дефолт) | 2115мс |
+| 88 | 1× | **51.3%** | 2107мс |
+| 176 | 2× | 60.3% | 2147мс |
+| 353 | 4× | 69.7% | 2263мс |
+| 706 | 8× | 77.1% | 2386мс |
+| 1413 | 16× | 82.2% | 2782мс |
+
+Крива спадної віддачі (+38.8пп на 1x→4x, лише +5.1пп на 8x→16x), і
+на 16x `top_k=1413` — вже не практичний "короткий список" для
+лабораторії (ніхто не синтезує/тестує 1413 сполук). Латентність
+теж прискорено росте після 8x. Вибір: **`top_k=None` (авто, ≈88 для
+бібліотек масштабу ~7800) — той самий приріст, що й підняття 1x→4x
+разом узятий стрибок до найближчого "розумного" рівня, при
+статистично тій самій латентності, що й старий дефолт (2107мс
+проти 2115мс).**
+
+**Виправлено:**
+1. `DiscoveryRequest.top_k`: `int = Field(30, ...)` →
+   `Optional[int] = Field(None, ...)` — `None` тепер означає
+   "поверни все, що Stage 2 визнав релевантним", з жорсткою стелею
+   100 (лише заради розміру відповіді/ADMET-батчу, не через "менше
+   чесніше").
+2. `run_discovery_pipeline()`: `top_k_actual = min(len(sorted_pairs),
+   100) if top_k is None else min(top_k, len(sorted_pairs))`.
+3. `_METHODOLOGY_DISCLOSURE`: оновлено на нові виміряні числа
+   (81.4%/47.1%/51.3%), з поясненням чому явний менший `top_k`
+   знижує recall.
+4. `medicine-portal`'s `/discover`: `topK` стан → `number | null`
+   (`null` = авто, поле більше не завжди явно надсилається — інакше
+   backend-дефолт ніколи б не дійшов до реальних користувачів, той
+   самий урок, що K-169). Input показує placeholder "авто".
+
+**4-рівнева жива верифікація:**
+1. `pytest tests/unit/test_pharma_discovery.py` — 77→80 (3 нових
+   тести: авто-дефолт повертає всіх виживших Stage 2 з кепом 100,
+   авто-дефолт лишається < 100 для меншого пулу, явний `top_k`
+   і далі працює як раніше — зворотна сумісність). Ширший прогін
+   (+pharma_cascade+universal_cascade+stress_benchmark) — 261 passed,
+   6 pre-existing непов'язаних провалів (підтверджено `git stash`),
+   1 flaky (CPU-load, підтверджено ізольованим прогоном).
+2. Живий curl на реальний контейнер (hot-copy+restart): без
+   `top_k` → 100 lead_compounds + нові числа в
+   `methodology_disclosure`; з явним `top_k=30` → рівно 30 (зворотна
+   сумісність підтверджена).
+3. Поза обсягом (немає SDK-обгортки).
+4. Живий клік у браузері (`/discover`, перезбірка+редеплой Next.js
+   standalone): поле "TOP-K ЛІДЕРІВ (порожньо = авто)" з placeholder
+   "авто"; реальний прогін (1M синтетичних, n_precognition=1000) дав
+   "ТОП-100 КАНДИДАТІВ" і нову панель "МЕЖІ МЕТОДУ" з живими
+   числами.
+
+**Файли:** `api/routes/pharma_discovery.py`,
+`tests/unit/test_pharma_discovery.py`, `scripts/sweep_production_
+recall_config.py`, `medicine-portal/app/(dashboard)/discover/
+page.tsx`, `experiments/prefilter_recall/joint_topk_multiplier_
+sweep{,_extended}.json`.
+
+**Статус:** зміни в робочому дереві, НЕ закомічено (git-commit-
+discipline: коміт лише за прямим проханням).
+
+**Наступний крок (не зроблено, поза обсягом цього проходу):**
+артефакт "Target Triage Dossier" і `PAPER_TARGET_TRIAGE_DOSSIER_
+2026.md` досі показують 30.9%/58.1%/27.1% — тепер застарілі числа,
+потребують того самого K-176-стилю оновлення.
+
+---
+
+### K-179 — закрито прогалину K-176: `/reports` тепер запитує й показує пакет доказовості та блокчейн-якір (29.08.2026)
+
+Партнер, поки чекали фоновий sweep: "паралельно можеш працювати над
+сайтом. Можливо вдосконалювати вже існуючі інструменти." K-176 сам
+собі зафіксував відкритий пункт: "medicine-portal's reports/page.tsx
+зараз взагалі не запитує include_evidence_package/anchor_on_chain і
+не рендерить evidence_package/blockchain_anchor — backend готовий,
+UI ще ні." Саме цю прогалину й закрив.
+
+**Зроблено (`medicine-portal/app/(dashboard)/reports/page.tsx`):**
+1. `CertifyResult` тепер має `evidence_package`/`blockchain_anchor`
+   (той самий JSON-LD-контракт, що `api/utils/eu_ai_act.py::
+   build_evidence_package()`).
+2. Два нових чекбокси біля кнопки "ОТРИМАТИ СЕРТИФІКАТ": "Додати
+   пакет доказовості" (дефолт УВІМКНЕНО — саме ця сторінка й існує
+   для цього) і "Зафіксувати в блокчейні" (дефолт вимкнено —
+   витрачає реальний gas з гаманця платформи, лишається opt-in).
+3. Панель "ПАКЕТ ДОКАЗОВОСТІ" — legal-текст (не офіційний
+   сертифікат), стан якоря (✓ з посиланням на amoy.polygonscan.com/
+   tx/{hash} або чому не встановлено), розгортний повний JSON-LD.
+
+**4-рівнева жива верифікація:**
+1. `npx tsc --noEmit` — чисто.
+2. Поза обсягом окремо (той самий деплой, що п.4).
+3. Поза обсягом (немає SDK-обгортки).
+4. Живий клік у браузері (перезбірка+редеплой Next.js standalone):
+   реальний assess→certify цикл (qubits=50, free tier), панель
+   "ПАКЕТ ДОКАЗОВОСТІ" рендериться з реальним legal-текстом,
+   "ПОКАЗАТИ JSON-LD ПОВНІСТЮ" розгортає повний документ.
+   Blockchain-чекбокс не вмикав (реальна транзакція — той самий
+   принцип, що K-176: зовнішня дія, лише за прямим дозволом).
+
+**Статус:** зміни в робочому дереві, НЕ закомічено.
+
+**Файли:** `medicine-portal/app/(dashboard)/reports/page.tsx`.
+
+---
+
+### K-180 — SpecnazGuard's "нейтралізація" нічого реально не нейтралізувала — спадок подвійного призначення, прибрано (29.08.2026)
+
+Партнер: "Якщо десь знайдеш надмірний захист, можливо потрібно його
+прибрати... Раніше цей проєкт мав подвійне призначення, звідти і
+надлишок... Зараз проєкт чистий, повністю цивільний." Уточнив після:
+"Основна робота — це не надмірність... можливо потрібна оптимізація"
+— тобто не чіпати науку/ядро, оптимізувати лише реальну надмірність.
+
+**Дослідив вихідний код (не докстрінги) трьох модулів:**
+`api/middleware/specnaz_guard.py`, `holomisha/server/core/threat_
+neutralizer.py`, `api/utils/holomisha_client.py::activate_guard_
+coalition` → `holomisha/server/api/v1/coalition_guard.py::run_guard_
+activation`.
+
+**Знахідка: увесь ланцюжок "нейтралізації" не блокує й не нейтралізує
+нічого реального:**
+1. Сам middleware має РІВНО один `return` — завжди `call_next
+   (request)`, ніколи не відхиляє запит (підтверджено ще до фіксу).
+2. `neutralize_detected_threat()`'s єдина досяжна дія тут —
+   `_block_ip()`, що дописує IP у `data/ip_blocklist.json`. Grep по
+   всій кодовій базі: **жоден інший файл цей файл не читає**. Write-
+   only, нуль правозастосування.
+3. `_neutralize_file()` (сусідня функція) реально робить
+   `shutil.move()` на реальному шляху — недосяжна звідси
+   (`source_file` ніколи не передається), але лишалась latent-
+   можливістю: один необережний рефакторинг — і хибний спрацьовує
+   score реально пересуває/видаляє файл застосунку.
+4. `_maybe_auto_tighten()` підкручує лише власні пороги SpecnazGuard
+   (`threshold_guardian`/`threshold_singularity`) — які не блокують
+   нічого (п.1). Підкрутка порогу, що нічого не контролює.
+5. `activate_guard_coalition()` → `run_guard_activation()` →
+   `CoalitionOrchestrator.execute_alliance()` — реально обчислює
+   "certainty" (той самий патерн, що вже задокументований в
+   `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`), але не
+   виконує жодної захисної дії. Коштує реальний HTTP round-trip/CPU
+   на кожен оцінений запит.
+
+**Виправлено:** `_dispatch_coalition()` більше не викликає
+`neutralize_detected_threat`/`_maybe_auto_tighten`/
+`activate_guard_coalition` — лишились лише `log_threat_detection()` +
+`log_threat_detected()` (чесне логування, реальна діагностична
+цінність для Prometheus/Grafana). Сам `_score_threat()` — незмінний,
+`X-Specnaz-Threat-Score` header — незмінний. Модулі `threat_
+neutralizer.py`/`coalition_guard.py`/`holomisha_client.py` НЕ
+видалено з репозиторію — просто більше не викликаються з живого
+шляху (легко повернути, якщо колись з'явиться реальна дія
+правозастосування поверх них).
+
+**4-рівнева жива верифікація:**
+1. `pytest tests/unit/test_specnaz_guard.py` — 66/66 (жоден тест не
+   асертував старий виклик `_dispatch_coalition`, лише прямі тести
+   на сам `_maybe_auto_tighten`/`activate_guard_coalition` — не
+   зачеплені).
+2. Живий curl на реальний контейнер (hot-copy+restart): запит з
+   `User-Agent: sqlmap/1.0` (score=0.800) → `200 OK` (не заблоковано,
+   як і раніше), новий чесний лог-рядок "detection-only — see K-180,
+   no enforcement action taken" з'явився коректно; `data/ip_
+   blocklist.json` НЕ створено (підтверджено — старої write-only
+   поведінки більше нема).
+3. Поза обсягом.
+4. Поза обсягом (внутрішня middleware-логіка, не UI-функціонал).
+
+**Побічна знахідка під час верифікації:** Docker Desktop зупинився
+(зовнішня причина, не пов'язана з роботою) — перезапущено;
+підтверджено живо, що всі попередні hotfix-и цієї сесії (K-171-179,
+застосовані через `docker cp` у контейнер) пережили перезапуск
+Docker (контейнери відновились зі своїм writable-шаром, не
+перестворились з нуля).
+
+**Статус:** зміни в робочому дереві, НЕ закомічено.
+
+**Файли:** `api/middleware/specnaz_guard.py`.
+
+---
+
+### K-181 — production-дефолт піднято до mult=8x: сукупний recall 51.3%→77.1% за ~2.4с (майже без зміни латентності); другий шлях без цільового референсу приведено у відповідність (29.08.2026)
+
+Продовження K-177/K-178. Розширений joint-sweep (32x-64x) дав повну
+криву спадної віддачі — партнер після цього: "продовжуємо". Обрав
+`mult=8x` як новий production-дефолт (не максимум 64x) — латентність
+ще під 2.5с, приріст recall величезний, а після 32x-64x latency
+починає рости непропорційно (+1.3с на подвоєння) і "короткий список"
+перестає бути коротким (64x повертає ~72% бібліотеки).
+
+**Знахідка під час фіксу:** `_fetch_real_library_sample()` (fallback
+для цілей БЕЗ курованого референс-набору — реальний шлях для будь-
+якої дійсно нової мішені) взагалі не приймав `sample_multiplier` —
+завжди 1.0, навіть після K-169/K-178 зробили це параметром для
+`_fetch_and_rank_by_target_similarity()`. Виправлено — обидва шляхи
+тепер узгоджені.
+
+**Виправлено:**
+1. Новий модульний `_DEFAULT_SAMPLE_MULTIPLIER = 8.0` (замість
+   хардкодженого 1.0 на обох call-сайтах Stage 2).
+2. `_fetch_real_library_sample()` тепер приймає `sample_multiplier`.
+3. `_MAX_AUTO_TOP_K` (1000, було 100) — новий стельовий кеп для
+   `top_k=None`, щоб не обрізати ширший mult=8x пул (~706 для
+   бібліотеки ~7800); `DiscoveryRequest.top_k`'s `le` теж 100→1000.
+4. `_METHODOLOGY_DISCLOSURE` — нові живо виміряні числа (95.3%/
+   74.5%/77.1%) + повна крива в тексті нотатки.
+
+**4-рівнева жива верифікація:**
+1. `pytest tests/unit/test_pharma_discovery.py` — 80/80 (5 тестів
+   мали захардкоджені старі числа під mult=1.0 — виправлено за
+   Принципом 6 WORK_DISCIPLINE.md, один тест спеціально приколото
+   `patch.object(..., "_DEFAULT_SAMPLE_MULTIPLIER", 1.0)`, щоб і
+   далі перевіряти insufficient-data guard незалежно від
+   production-дефолту). Ширший прогін (+cascade+universal_cascade)
+   — 216/216, підтверджено що ці 2 файли не зачеплені.
+2. Живий curl на реальний контейнер (hot-copy+restart):
+   `methodology_disclosure` показує нові 95.3%/74.5%/77.1% живо;
+   реальна 10-сполукова бібліотека (завантажена через `/pharma/
+   library/upload`) — усі 10/10 повернулись у `lead_compounds`
+   (раніше було б лише 3 при mult=1x, `sqrt(10)≈3`).
+3. Поза обсягом.
+4. НЕ виконано — MCP-браузер відключився під час цього проходу
+   (партнер: перезавантаження ноутбука через сплив 5-годинного
+   ліміту сесії, не збій). Live curl + повний pytest на реальних
+   даних лишаються сильним доказом, але клік у браузері не
+   підтверджено.
+
+**Статус:** зміни в робочому дереві, НЕ закомічено.
+
+**Файли:** `api/routes/pharma_discovery.py`,
+`tests/unit/test_pharma_discovery.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
