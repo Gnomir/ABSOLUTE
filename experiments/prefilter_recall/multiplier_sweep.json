@@ -1,0 +1,45 @@
+{
+  "note": "K-169 follow-up: top_k fixed at the current production default (30, post-fix target_similarity-weighted Stage 3). mult=1.0 is today's actual default -- should reproduce the 30.9% combined recall already recorded in production_config_sweep.json as a sanity check. mult=2.0/3.0/4.0 show the recall/latency tradeoff of widening Stage 2's Precognition sample beyond 1x sqrt(N).",
+  "grid": {
+    "top_k=30,mult=1.0": {
+      "top_k": 30,
+      "sample_multiplier": 1.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 27.1,
+      "combined_recall_pct": 30.9,
+      "combined_hits": 109,
+      "combined_n": 353,
+      "avg_pipeline_ms": 1604.7
+    },
+    "top_k=30,mult=2.0": {
+      "top_k": 30,
+      "sample_multiplier": 2.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 26.5,
+      "combined_recall_pct": 30.3,
+      "combined_hits": 107,
+      "combined_n": 353,
+      "avg_pipeline_ms": 1579.2
+    },
+    "top_k=30,mult=3.0": {
+      "top_k": 30,
+      "sample_multiplier": 3.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 26.5,
+      "combined_recall_pct": 30.3,
+      "combined_hits": 107,
+      "combined_n": 353,
+      "avg_pipeline_ms": 1580.2
+    },
+    "top_k=30,mult=4.0": {
+      "top_k": 30,
+      "sample_multiplier": 4.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 26.5,
+      "combined_recall_pct": 30.3,
+      "combined_hits": 107,
+      "combined_n": 353,
+      "avg_pipeline_ms": 1582.1
+    }
+  }
+}

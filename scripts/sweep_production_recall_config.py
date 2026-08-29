@@ -45,8 +45,8 @@ CURATED_TARGETS = {
     "PIK3CA", "NTRK1", "CDK4", "AR", "ESR1", "TOP1", "DPP4", "PTGS2",
 }
 
-GRID_TOP_K = [10, 20, 30]
-GRID_MULTIPLIER = [1.0, 2.0, 4.0]
+GRID_TOP_K = [30]
+GRID_MULTIPLIER = [1.0, 2.0, 3.0, 4.0]
 
 
 def load_b3db_decoys(limit=8000):
@@ -166,22 +166,15 @@ async def main():
     recall_idx = build_recall_index()
     all_targets = sorted(set(actives_idx) & set(recall_idx))
 
-    # K-169: kept small and deliberately conservative after the first attempt
-    # at this script ran for >2h -- it re-inserted the same ~7800-row library
-    # PER GRID CELL (9x redundant DB work) instead of once per target. Fixed
-    # (insert_library_once + reuse across the grid); trim the target count
-    # for the full 9-cell grid (each already-inserted library adds 9 pipeline
-    # calls, ~15s) -- single-cell runs (edit GRID_TOP_K/GRID_MULTIPLIER to
-    # one value each) can afford all 111 (~10min, used for K-169's real
-    # top_k=10 vs top_k=30 before/after measurement).
-    import random as _random
-    curated_present = [t for t in all_targets if t in CURATED_TARGETS]
-    random_present = [t for t in all_targets if t not in CURATED_TARGETS]
-    _random.seed(20260169)
-    random_sample = sorted(_random.sample(random_present, min(15, len(random_present))))
-    targets = sorted(curated_present + random_sample)
-    print(f"[INFO] {len(all_targets)} targets available; sweeping a representative "
-          f"subset of {len(targets)} ({len(curated_present)} curated + {len(random_sample)} random)",
+    # K-169 follow-up (multiplier sweep, 29.08.2026): top_k is now fixed at
+    # the already-chosen production default (30), so the grid is only 4 cells
+    # wide -- affordable to run against the FULL 111-target set (same rigor
+    # as K-169's before/after measurement), not the 15-random subsample used
+    # for the original 9-cell (3x3) grid exploration.
+    targets = sorted(all_targets)
+    curated_present = [t for t in targets if t in CURATED_TARGETS]
+    print(f"[INFO] {len(all_targets)} targets available; sweeping the full set "
+          f"({len(curated_present)} curated + {len(targets) - len(curated_present)} random)",
           flush=True)
 
     print("[INFO] Loading real B3DB decoy pool...", flush=True)
@@ -246,9 +239,13 @@ async def main():
         print(f"{row['top_k']:>6} {row['sample_multiplier']:>5} {row['curated_recall_pct']:>9} "
               f"{row['random_recall_pct']:>8} {row['combined_recall_pct']:>10} {row['avg_pipeline_ms']:>8}")
 
-    out_path = BASE / "production_config_sweep.json"
+    out_path = BASE / "multiplier_sweep.json"
     out_path.write_text(json.dumps({
-        "note": "top_k=10,mult=1.0 is TODAY'S actual production default. Other cells show the cost/benefit of raising either knob.",
+        "note": "K-169 follow-up: top_k fixed at the current production default (30, post-fix "
+                "target_similarity-weighted Stage 3). mult=1.0 is today's actual default -- should "
+                "reproduce the 30.9% combined recall already recorded in production_config_sweep.json "
+                "as a sanity check. mult=2.0/3.0/4.0 show the recall/latency tradeoff of widening "
+                "Stage 2's Precognition sample beyond 1x sqrt(N).",
         "grid": grid_results,
     }, indent=2), encoding="utf-8")
     print(f"\n[INFO] Written {out_path}")
