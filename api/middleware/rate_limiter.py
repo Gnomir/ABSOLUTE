@@ -44,6 +44,37 @@ def _get_config():
         return None
 
 
+def _authenticated_identity(request: Request) -> tuple[str, str] | None:
+    """Cheap, fail-open JWT identity peek for rate-limit purposes only.
+
+    K-175 (2026-08-29): the limiter used to key EVERYTHING off raw client
+    IP with no notion of "this is a signed-in account," so an admin/tester
+    clicking through a few tool tabs (multiple parallel apiClient calls per
+    page, see medicine-portal) could trip the 10s burst window exactly like
+    anonymous scraping would -- and because a dynamic/rotating IP means the
+    same person looks like a "new" client to the raw-IP key, a plain IP
+    allowlist (the fix first proposed) doesn't actually solve it. Identity
+    solves it structurally: it travels with the account, not the network
+    location.
+
+    Returns (user_id, role) for a valid, non-revoked access_token cookie;
+    None on anything else (missing/expired/revoked/malformed token, or any
+    decode-layer hiccup) -- this must never raise. It is NOT a substitute
+    for real route-level auth; routes still do their own
+    Depends(get_current_user)/get_current_user_from_request() check
+    independently, this is purely a rate-limit exemption signal.
+    """
+    token = request.cookies.get("access_token")
+    if not token:
+        return None
+    try:
+        from api.middleware.jwt_auth import get_auth_manager
+        payload = get_auth_manager().verify_token(token)
+        return payload.get("sub", ""), payload.get("role", "")
+    except Exception:
+        return None
+
+
 # ── Lua atomic sliding-window script ────────────────────────────────────────
 # Single EVAL call — no TOCTOU race between ZREMRANGE/ZCARD/ZADD.
 # Returns 1 (allowed) or 0 (blocked).
@@ -187,11 +218,24 @@ class RateLimiter:
     # ── Public middleware entry ────────────────────────────────────────────
 
     async def __call__(self, request: Request, call_next):
-        client_id  = get_real_client_ip(request)
-        subnet_id  = _extract_subnet(client_id)
+        # K-175: authenticated identity exempts/relaxes limiting -- see
+        # _authenticated_identity()'s docstring for why (dynamic IPs make a
+        # pure IP-allowlist unworkable; identity-based trust doesn't have
+        # that problem). Admin accounts are trusted operators actively
+        # QAing the platform, not the population this defense targets.
+        identity = _authenticated_identity(request)
+        if identity and identity[1] == "admin":
+            return await call_next(request)
 
-        license_info = getattr(request.state, 'license', None)
-        tier = license_info.get('tier', 'starter') if license_info else 'professional'
+        if identity:
+            client_id = f"user:{identity[0]}"
+            subnet_id = None  # identity-keyed, no IP subnet to aggregate
+            tier = "enterprise"  # generous default for any signed-in account
+        else:
+            client_id = get_real_client_ip(request)
+            subnet_id = _extract_subnet(client_id)
+            license_info = getattr(request.state, 'license', None)
+            tier = license_info.get('tier', 'starter') if license_info else 'professional'
 
         path = request.url.path
 
@@ -212,18 +256,33 @@ class RateLimiter:
             logger.warning("RateLimiter: subnet %s exceeded aggregate limit", subnet_id)
             return _too_many(reset_ts)
 
+        # K-175: the strict-multiplier auth endpoints (login/register/...)
+        # can't use the identity bypass above -- you don't have a token yet
+        # when you're trying to get one. They still get throttled below
+        # (burst + minute windows), but no longer feed the ESCALATING
+        # penalty: a legitimate user retrying a few times after a typo or a
+        # blocked window used to compound into the 10-30min hard block
+        # (_is_penalised, 3 hits -> 600s, 5 hits -> 1800s) purely from
+        # volume, with no distinction from an actual credential-stuffing
+        # attempt -- "повторна спроба входу... доступ неможливий навіть
+        # для адміністратора" (K-175). The window-based throttle alone
+        # still slows a real attacker; it just stops compounding into a
+        # standing lockout for a real user who was simply retrying.
+        escalates = not any(path.startswith(p) for p in _STRICT_PATH_MULTIPLIER)
+
         # 3. Burst window (10-second mini-window)
         burst_limit = max(2, int(effective_limit * _BURST_RATIO))
         if not self._check_burst(client_id, burst_limit):
             logger.warning("RateLimiter: burst limit hit for %s (%s/10s)", client_id, burst_limit)
-            # Record penalty hit — don't block yet, just increment
-            self._record_penalty(client_id)
+            if escalates:
+                self._record_penalty(client_id)
             return _too_many(min(reset_ts, int(time.time()) + _BURST_WINDOW_SECONDS))
 
         # 4. Main sliding window (1-minute)
         if not self._check_rate_limit(client_id, effective_limit):
             logger.warning("RateLimiter: minute limit exceeded for %s (tier=%s, limit=%d)", client_id, tier, effective_limit)
-            self._record_penalty(client_id)
+            if escalates:
+                self._record_penalty(client_id)
             return _too_many(reset_ts)
 
         try:

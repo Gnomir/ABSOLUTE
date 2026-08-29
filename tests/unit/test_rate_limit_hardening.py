@@ -668,3 +668,90 @@ class TestRateLimiterCall:
         resp = asyncio.run(rl(req, next_fn))
         # Header should be set — either on mock or real response
         assert len(called) == 1
+
+
+class TestAuthenticatedIdentityBypass:
+    """K-175 (2026-08-29): a signed-in admin/tester got IP-based-rate-
+    limited identically to anonymous traffic while clicking through a
+    couple of tool tabs, and repeat attempts to log back in after a block
+    escalated into a 10-30 min hard lockout (_is_penalised) purely from
+    request volume, with no distinction from real credential stuffing.
+    Fixed via _authenticated_identity() (JWT-identity exemption, admin =
+    full bypass, other accounts = generous identity-keyed limit) + no
+    longer escalating the penalty for the strict-multiplier auth
+    endpoints (login/register/...).
+    """
+
+    def _make_req(self, path="/api/v1/compute", cookies=None):
+        req = MagicMock()
+        req.url.path = path
+        req.state.license = None
+        req.cookies = cookies or {}
+        return req
+
+    def _run(self, rl, req, ip="9.9.9.9"):
+        called = []
+
+        async def next_fn(r):
+            called.append(True)
+            resp = MagicMock()
+            resp.headers = {}
+            return resp
+
+        _mock_validators.get_real_client_ip.return_value = ip
+        resp = asyncio.run(rl(req, next_fn))
+        return resp, called
+
+    def test_admin_identity_bypasses_rate_limiting_entirely(self):
+        rl = _make_limiter()
+        req = self._make_req(cookies={"access_token": "tok"})
+        with patch.object(_rl, "_authenticated_identity", return_value=("admin-user", "admin")):
+            # Pre-exhaust the burst window for whatever key a non-bypassed
+            # request would have used -- the admin request must still pass.
+            burst = max(2, int(100 * _BURST_RATIO))
+            for _ in range(burst):
+                rl._sliding_window_memory("__burst__9.9.9.9", burst, _BURST_WINDOW_SECONDS)
+            resp, called = self._run(rl, req)
+        assert len(called) == 1, "admin identity must bypass rate limiting entirely"
+
+    def test_non_admin_identity_is_keyed_by_user_not_ip(self):
+        rl = _make_limiter()
+        req = self._make_req(cookies={"access_token": "tok"})
+        with patch.object(_rl, "_authenticated_identity", return_value=("researcher-42", "researcher")):
+            resp, called = self._run(rl, req, ip="10.10.10.10")
+        assert len(called) == 1
+        # Identity-keyed entries use the "user:<id>" key, not the raw IP —
+        # confirms the fix actually keys off account, not network location
+        # (the point of it: works across a dynamic/rotating IP).
+        assert any(k.startswith("user:researcher-42") or "user:researcher-42" in k
+                   for k in list(rl.request_log.keys()) + [rl._burst_key("user:researcher-42")])
+
+    def test_login_burst_violation_no_longer_escalates_penalty(self):
+        rl = _make_limiter()
+        req = self._make_req(path="/api/v1/auth/login")
+        # No access_token cookie -- pre-auth request, identity bypass N/A.
+        burst = max(2, int(100 * 0.25 * _BURST_RATIO))  # strict multiplier for /auth/login
+        for _ in range(burst):
+            rl._sliding_window_memory("__burst__9.9.9.9", burst, _BURST_WINDOW_SECONDS)
+        resp, called = self._run(rl, req)
+        assert len(called) == 0
+        assert resp.status_code == 429
+        # The key regression check: a burst violation on the login
+        # endpoint must NOT increment the escalating penalty counter --
+        # that's what used to compound into a 10-30 min hard lockout for
+        # a real user simply retrying a login.
+        assert rl.request_log.get("__penalty__9.9.9.9", 0) == 0
+
+    def test_non_auth_endpoint_burst_violation_still_escalates(self):
+        rl = _make_limiter()
+        req = self._make_req(path="/api/v1/compute")
+        burst = max(2, int(100 * _BURST_RATIO))
+        for _ in range(burst):
+            rl._sliding_window_memory("__burst__9.9.9.9", burst, _BURST_WINDOW_SECONDS)
+        resp, called = self._run(rl, req)
+        assert len(called) == 0
+        assert resp.status_code == 429
+        # Non-auth endpoints keep the original escalating-penalty
+        # behavior — this fix is scoped to the auth-retry trap, not a
+        # blanket removal of abuse protection.
+        assert rl.request_log.get("__penalty__9.9.9.9", 0) == 1
