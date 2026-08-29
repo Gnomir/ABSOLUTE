@@ -71,6 +71,28 @@ const ANNEX_STATUS_LABEL: Record<string, string> = {
   covered: 'ПОКРИТО', partial: 'ЧАСТКОВО', requires_manufacturer_input: 'ПОТРЕБУЄ ВИРОБНИКА',
 };
 
+// K-176/K-178 (29.08.2026): /compliance/article9/certify gained an opt-in
+// blockchainAnchor (same pattern already live on /pharma/discovery/screen
+// and /pharma/cascade-screen) -- this page never requested or rendered
+// either evidence_package or blockchain_anchor, so a client asking for
+// "pre-established, blockchain-anchored evidence for the regulatory
+// commission" (the exact service this page implements) had no way to
+// actually get it through the UI. Backend was ready; this closes the gap.
+interface BlockchainAnchor {
+  anchored: boolean;
+  tx_hash?: string;
+  contract_address?: string;
+  reason?: string;
+}
+
+interface EvidencePackage {
+  legalStatus: { isOfficialCertificate: boolean; note: string };
+  internalComplianceRecord: { recordId: string; immutableHash: string };
+  reproducibility: Record<string, unknown> | null;
+  blockchainAnchor: BlockchainAnchor | null;
+  [key: string]: unknown;
+}
+
 interface CertifyResult {
   certificate_id: string;
   system_id: string;
@@ -88,6 +110,8 @@ interface CertifyResult {
   immutable_hash: string;
   checks_passed: number;
   checks_total: number;
+  evidence_package: EvidencePackage | null;
+  blockchain_anchor: BlockchainAnchor | null;
 }
 
 // ─── Types (matching api/routes/pharma_chem_validate.py response shapes) ─────
@@ -214,6 +238,12 @@ function ComplianceTab() {
   const [certifying, setCertifying] = useState(false);
   const [certifyError, setCertifyError] = useState<string | null>(null);
   const [certificate, setCertificate] = useState<CertifyResult | null>(null);
+  // K-176/K-178: opt-in evidence package (JSON-LD, not an official
+  // certificate -- see legalStatus.note) + Polygon anchor. Both off by
+  // default: anchoring spends real gas from the platform's own wallet.
+  const [includeEvidence, setIncludeEvidence] = useState(true);
+  const [anchorOnChain, setAnchorOnChain] = useState(false);
+  const [evidenceJsonOpen, setEvidenceJsonOpen] = useState(false);
 
   async function runAssess() {
     setAssessing(true);
@@ -282,6 +312,8 @@ function ComplianceTab() {
       const r = await apiClient.post('/compliance/article9/certify', {
         system_id: assessment.system_id,
         assessment_id: assessment.assessment_id,
+        include_evidence_package: includeEvidence,
+        anchor_on_chain: includeEvidence && anchorOnChain,
       });
       setCertificate(r.data);
     } catch (err: unknown) {
@@ -412,6 +444,19 @@ function ComplianceTab() {
 
           {assessment.compliant && !certificate && (
             <div style={panelStyle}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.9rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={includeEvidence} onChange={e => setIncludeEvidence(e.target.checked)} />
+                  Додати пакет доказовості (не офіційний сертифікат — див. нижче)
+                </label>
+                <label
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: includeEvidence ? 'var(--text-secondary)' : 'var(--text-dim)', cursor: includeEvidence ? 'pointer' : 'not-allowed', paddingLeft: '1.2rem' }}
+                  title="Анкорує SHA-256 ресіпт відтворюваності реальною транзакцією в блокчейні Polygon Amoy — незалежний, публічно перевірний доказ дати й цілісності для регулятора (не потребує довіри до нас)"
+                >
+                  <input type="checkbox" checked={anchorOnChain} disabled={!includeEvidence} onChange={e => setAnchorOnChain(e.target.checked)} />
+                  Зафіксувати в блокчейні (Polygon Amoy) — незалежний доказ дати й цілісності
+                </label>
+              </div>
               <button onClick={runCertify} disabled={certifying} style={{ padding: '0.6rem 1.4rem', background: 'transparent', border: '1px solid var(--cyan)', color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: certifying ? 'not-allowed' : 'pointer', opacity: certifying ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 {certifying ? <Loader2 size={13} /> : <Award size={13} />} ОТРИМАТИ СЕРТИФІКАТ
               </button>
@@ -444,6 +489,46 @@ function ComplianceTab() {
                 <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>НЕЗМІННИЙ SHA-256 ВІДБИТОК</div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-primary)', wordBreak: 'break-all' }}>{certificate.immutable_hash}</div>
               </div>
+              {certificate.evidence_package && (
+                <div style={{ background: 'var(--bg-void)', border: '1px solid var(--mint)', padding: '0.7rem 0.85rem', marginBottom: '0.9rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
+                    <FileCheck2 size={13} style={{ color: 'var(--mint)' }} />
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--mint)' }}>ПАКЕТ ДОКАЗОВОСТІ</span>
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginBottom: '0.5rem' }}>
+                    {certificate.evidence_package.legalStatus.note}
+                  </div>
+                  {certificate.blockchain_anchor && (
+                    certificate.blockchain_anchor.anchored ? (
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                        <span>✓ Зафіксовано в блокчейні (Polygon Amoy)</span>
+                        <a
+                          href={`https://amoy.polygonscan.com/tx/${certificate.blockchain_anchor.tx_hash}`}
+                          target="_blank" rel="noopener noreferrer"
+                          style={{ color: 'var(--cyan)', wordBreak: 'break-all' }}
+                        >
+                          {certificate.blockchain_anchor.tx_hash}
+                        </a>
+                      </div>
+                    ) : (
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                        Блокчейн-якір не встановлено: {certificate.blockchain_anchor.reason ?? 'не запитано'}
+                      </div>
+                    )
+                  )}
+                  <button
+                    onClick={() => setEvidenceJsonOpen(o => !o)}
+                    style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'none', border: 'none', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', cursor: 'pointer', padding: 0 }}
+                  >
+                    {evidenceJsonOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />} {evidenceJsonOpen ? 'СХОВАТИ' : 'ПОКАЗАТИ'} JSON-LD ПОВНІСТЮ
+                  </button>
+                  {evidenceJsonOpen && (
+                    <pre style={{ marginTop: '0.5rem', maxHeight: '260px', overflow: 'auto', fontSize: '0.55rem', color: 'var(--text-secondary)', background: 'var(--bg-panel)', padding: '0.6rem', border: '1px solid var(--border)' }}>
+                      {JSON.stringify(certificate.evidence_package, null, 2)}
+                    </pre>
+                  )}
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <button onClick={downloadCertificate} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: '1px solid var(--mint)', color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, padding: '0.5rem 1rem', cursor: 'pointer' }}>
                   <Download size={13} /> ЗАВАНТАЖИТИ JSON
