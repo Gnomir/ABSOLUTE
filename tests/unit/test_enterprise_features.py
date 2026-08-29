@@ -418,14 +418,14 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_file_exists(self):
         """Verify Grafana dashboard configuration file exists"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         assert dashboard_path.exists()
 
     def test_grafana_dashboard_valid_json(self):
         """Verify Grafana dashboard is valid JSON"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -434,7 +434,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_title(self):
         """Verify Grafana dashboard has title"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -444,7 +444,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_panels(self):
         """Verify Grafana dashboard has panels"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -454,7 +454,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_request_rate_panel(self):
         """Verify dashboard has HTTP request rate panel"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -465,7 +465,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_error_rate_panel(self):
         """Verify dashboard has error rate panel"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -476,7 +476,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_rls_violations_panel(self):
         """Verify dashboard has RLS violations panel"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -487,7 +487,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_engine_utilization_panel(self):
         """Verify dashboard has engine utilization panel"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -498,7 +498,7 @@ class TestMonitoringDashboard:
     def test_grafana_dashboard_has_refresh_interval(self):
         """Verify dashboard has auto-refresh interval"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             dashboard = json.load(f)
@@ -565,7 +565,7 @@ class TestGrafanaConfiguration:
     def dashboard(self):
         """Load Grafana dashboard"""
         dashboard_path = Path(
-            "web-platform/monitoring/grafana-dashboard.json"
+            "monitoring/grafana/dashboards/absolute_overview.json"
         )
         with open(dashboard_path) as f:
             return json.load(f)

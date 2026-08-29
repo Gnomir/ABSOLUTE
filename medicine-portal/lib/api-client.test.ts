@@ -9,6 +9,8 @@
 // clean test failure a developer would notice locally).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { extractApiError } from './api-client';
 
 test('extractApiError: manually-raised HTTPException (string detail)', () => {
@@ -58,4 +60,32 @@ test('extractApiError: completely unrecognized shape falls back to the fallback 
 test('extractApiError: validation array entries without a msg field stringify instead of crashing', () => {
   const err = { response: { data: { detail: ['plain string entry', 42] } } };
   assert.equal(extractApiError(err, 'fallback'), 'plain string entry; 42');
+});
+
+// Regression coverage for the _isRedirecting guard -- prevents concurrent
+// 401/403 responses (multiple in-flight requests failing at once, common
+// on pages that fire several apiClient calls in parallel) from each
+// independently redirecting to /login, which stacks navigations and can
+// loop. `_isRedirecting` is module-private (not exported) by design, so
+// this is a structural check on the source, not a behavioral one -- the
+// same lightweight rigor as the one-off script this replaces
+// (`test_redirect_loop_fix.py`, dated 2026-05-04, written for web-
+// platform/lib/api-client.ts before medicine-portal existed; superseded
+// here since medicine-portal is now the app that actually needs the
+// guard, and had zero test coverage for it, 2026-08-29). A real
+// behavioral test would need to mock axios interceptors + window.location
+// for two concurrent 401s -- out of scope for this pass; flag if a
+// regression here ever needs deeper coverage.
+test('api-client.ts: concurrent-redirect guard (_isRedirecting) is present on both the refresh-failure and no-refresh-token 401 paths', () => {
+  const here = fileURLToPath(import.meta.url);
+  const source = readFileSync(here.replace(/\.test\.ts$/, '.ts'), 'utf-8');
+
+  const guardDeclarations = source.match(/let _isRedirecting\s*=\s*false;/g) ?? [];
+  assert.equal(guardDeclarations.length, 1, 'expected exactly one _isRedirecting declaration');
+
+  const guardChecks = source.match(/if \(!_isRedirecting\)/g) ?? [];
+  assert.ok(
+    guardChecks.length >= 2,
+    `expected the guard to gate at least 2 redirect paths (401 refresh-failure + 403/no-token), found ${guardChecks.length}`,
+  );
 });
