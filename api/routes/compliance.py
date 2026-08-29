@@ -105,6 +105,20 @@ class CertifyRequest(BaseModel):
                             "platform cannot determine (GDPR applicability, "
                             "signature) are explicitly marked "
                             "requires_manufacturer_input, not fabricated.")
+    anchor_on_chain: bool = Field(
+        False, description="If True, anchor this certificate's reproducibility_"
+                            "receipt on Polygon (license_server/receipt_"
+                            "registry.py) after computing it -- same opt-in "
+                            "guarantee already offered by POST /pharma/"
+                            "discovery/screen, /pharma/cascade-screen, and "
+                            "/universal-cascade/screen (K-176, 2026-08-29: "
+                            "was the one build_evidence_package() caller "
+                            "missing it, despite being the flow this exists "
+                            "for -- pre-establishing dated, tamper-evident "
+                            "evidence for a client's own regulatory-"
+                            "commission submission). Never fails the request: "
+                            "any failure surfaces as a disclosed reason in "
+                            "blockchain_anchor instead.")
 
 
 class PipelineDriftScanRequest(BaseModel):
@@ -188,6 +202,7 @@ class CertifyResponse(BaseModel):
     checks_total: int
     evidence_package: Optional[Dict[str, Any]] = None
     declaration_template: Optional[Dict[str, Any]] = None
+    blockchain_anchor: Optional[Dict[str, Any]] = None
 
 
 class FullPackageRequest(AssessRequest):
@@ -197,6 +212,11 @@ class FullPackageRequest(AssessRequest):
                             "models (BBB/P-gp/hERG/DILI) to the evidence "
                             "package -- not meaningful outside domain="
                             "'pharma'. Same field as CertifyRequest's.")
+    anchor_on_chain: bool = Field(
+        False, description="Same opt-in Polygon anchor as CertifyRequest's "
+                            "field -- only applies when the assessment is "
+                            "compliant (a certificate/evidence_package is "
+                            "actually produced).")
 
 
 class FullPackageResponse(BaseModel):
@@ -212,6 +232,7 @@ class FullPackageResponse(BaseModel):
     certificate: Optional[Dict[str, Any]] = None
     evidence_package: Optional[Dict[str, Any]] = None
     declaration_template: Optional[Dict[str, Any]] = None
+    blockchain_anchor: Optional[Dict[str, Any]] = None
     certification_note: Optional[str] = None
 
 
@@ -700,6 +721,7 @@ async def article9_certify(req: CertifyRequest, request: Request):
         raise HTTPException(status_code=422, detail=str(e))
 
     evidence_package = None
+    blockchain_anchor = None
     if req.include_evidence_package:
         from core.reproducibility_receipt import compute_receipt
         evidence_receipt = compute_receipt(
@@ -708,10 +730,19 @@ async def article9_certify(req: CertifyRequest, request: Request):
             output={"certificate_id": cert.certificate_id,
                     "immutable_hash": cert.immutable_hash},
         )
+        # K-176 (2026-08-29): anchor_on_chain requires include_evidence_
+        # package=True -- the receipt it anchors is only computed in this
+        # branch. In practice a client asking for an on-chain anchor also
+        # wants the human/machine-readable evidence_package describing
+        # what was anchored, so this isn't a real restriction in use.
+        if req.anchor_on_chain:
+            from api.routes.pharma_discovery import _try_anchor_receipt
+            blockchain_anchor = await _try_anchor_receipt(evidence_receipt)
         evidence_package = build_evidence_package(
             certificate=cert,
             assessment=assessment,
             reproducibility_receipt=evidence_receipt,
+            blockchain_anchor=blockchain_anchor,
             include_ai_components=req.include_ai_components,
         )
 
@@ -740,6 +771,7 @@ async def article9_certify(req: CertifyRequest, request: Request):
         checks_total=cert.checks_total,
         evidence_package=evidence_package,
         declaration_template=declaration_template,
+        blockchain_anchor=blockchain_anchor,
     )
 
 
@@ -775,6 +807,7 @@ async def article9_full_package(req: FullPackageRequest, request: Request):
     evidence_package = None
     declaration_template = None
     certification_note = None
+    blockchain_anchor = None
 
     if assessment.compliant:
         cert = issue_certificate(
@@ -798,10 +831,15 @@ async def article9_full_package(req: FullPackageRequest, request: Request):
             output={"certificate_id": cert.certificate_id,
                     "immutable_hash": cert.immutable_hash},
         )
+        # K-176 (2026-08-29): same opt-in Polygon anchor as /certify.
+        if req.anchor_on_chain:
+            from api.routes.pharma_discovery import _try_anchor_receipt
+            blockchain_anchor = await _try_anchor_receipt(evidence_receipt)
         evidence_package = build_evidence_package(
             certificate=cert,
             assessment=assessment,
             reproducibility_receipt=evidence_receipt,
+            blockchain_anchor=blockchain_anchor,
             include_ai_components=req.include_ai_components,
         )
         declaration_template = generate_declaration_of_conformity_template(
@@ -829,6 +867,7 @@ async def article9_full_package(req: FullPackageRequest, request: Request):
         certificate=certificate_dict,
         evidence_package=evidence_package,
         declaration_template=declaration_template,
+        blockchain_anchor=blockchain_anchor,
         certification_note=certification_note,
     )
 

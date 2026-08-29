@@ -12,7 +12,7 @@ import json
 import hashlib
 import pytest
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, AsyncMock
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 os.environ["TEST_MODE"] = "true"
@@ -593,6 +593,95 @@ class TestComplianceEndpoints:
             assert c["componentId"]
             assert c["metadataSource"].startswith("core/ml_models/")
             assert 0.0 <= c["heldOutAccuracy"] <= 1.0
+
+    def test_certify_blockchain_anchor_off_by_default(self, client):
+        """K-176 (2026-08-29): /pharma/discovery/screen, /pharma/cascade-
+        screen and /universal-cascade/screen all already offered
+        anchor_on_chain (build_evidence_package's own blockchainAnchor
+        field existed for this) -- /compliance/article9/certify, the one
+        endpoint this actually exists for (pre-establishing dated,
+        tamper-evident evidence for a client's regulatory-commission
+        submission), was the one caller missing it."""
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "anchor-default-001", "domain": "finance", "qubits": 512,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "anchor-default-001", "assessment_id": assessment_id,
+            "include_evidence_package": True,
+        })
+        assert r2.status_code == 200
+        assert r2.json()["blockchain_anchor"] is None
+        assert r2.json()["evidence_package"]["blockchainAnchor"] is None
+
+    def test_certify_anchor_on_chain_true_calls_registry(self, client):
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "anchor-true-001", "domain": "finance", "qubits": 512,
+        })
+        assessment_id = r1.json()["assessment_id"]
+
+        mock_registry = AsyncMock()
+        mock_registry.anchor_receipt = AsyncMock(return_value="0x" + "b" * 64)
+        mock_registry.contract_address = "0x" + "2" * 40
+        with patch("api.routes.blockchain.get_receipt_registry", return_value=mock_registry):
+            r2 = client.post("/api/v1/compliance/article9/certify", json={
+                "system_id": "anchor-true-001", "assessment_id": assessment_id,
+                "include_evidence_package": True, "anchor_on_chain": True,
+            })
+
+        assert r2.status_code == 200
+        anchor = r2.json()["blockchain_anchor"]
+        assert anchor is not None
+        assert anchor["anchored"] is True
+        assert anchor["tx_hash"] == "0x" + "b" * 64
+        # The anchor result also flows into the evidence package itself,
+        # not just the top-level field -- the JSON-LD document a client
+        # actually submits/keeps needs to carry it.
+        assert r2.json()["evidence_package"]["blockchainAnchor"] == anchor
+
+    def test_certify_anchor_on_chain_requires_evidence_package(self, client):
+        """anchor_on_chain=True with include_evidence_package left False
+        (default) has no receipt to anchor -- must stay a harmless no-op,
+        not a 500."""
+        r1 = client.post("/api/v1/compliance/article9/assess", json={
+            "system_id": "anchor-noreceipt-001", "domain": "finance", "qubits": 512,
+        })
+        assessment_id = r1.json()["assessment_id"]
+        r2 = client.post("/api/v1/compliance/article9/certify", json={
+            "system_id": "anchor-noreceipt-001", "assessment_id": assessment_id,
+            "anchor_on_chain": True,
+        })
+        assert r2.status_code == 200
+        assert r2.json()["blockchain_anchor"] is None
+
+    def test_full_package_anchor_on_chain_true_calls_registry(self, client):
+        mock_registry = AsyncMock()
+        mock_registry.anchor_receipt = AsyncMock(return_value="0x" + "c" * 64)
+        mock_registry.contract_address = "0x" + "3" * 40
+        with patch("api.routes.blockchain.get_receipt_registry", return_value=mock_registry):
+            r = client.post("/api/v1/compliance/article9/full-package", json={
+                "system_id": "fp-anchor-001", "domain": "finance", "qubits": 512,
+                "anchor_on_chain": True,
+            })
+        assert r.status_code == 200
+        anchor = r.json()["blockchain_anchor"]
+        assert anchor is not None
+        assert anchor["tx_hash"] == "0x" + "c" * 64
+
+    def test_full_package_anchor_skipped_when_not_compliant(self, client):
+        """A non-compliant run produces no certificate/evidence_package at
+        all (same recipe as TestFullPackageEndpoint::
+        test_non_compliant_system_omits_certificate_but_returns_gap_
+        analysis) -- anchor_on_chain must not attempt to anchor a receipt
+        that was never computed."""
+        r = client.post("/api/v1/compliance/article9/full-package", json={
+            "system_id": "fp-anchor-noncompliant-001", "domain": "finance",
+            "qubits": 1, "has_logging": False, "has_human_oversight": False,
+            "energy_kwh": 10.0, "anchor_on_chain": True,
+        })
+        assert r.status_code == 200
+        assert r.json()["compliant"] is False
+        assert r.json()["blockchain_anchor"] is None
 
     def test_gap_analysis_unknown_assessment_returns_404(self, client):
         r = client.get("/api/v1/compliance/article9/gap-analysis/nonexistent-xyz")
