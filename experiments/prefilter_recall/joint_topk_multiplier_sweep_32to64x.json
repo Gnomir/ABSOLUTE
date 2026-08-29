@@ -1,0 +1,45 @@
+{
+  "note": "K-178 continued: pushes the joint top_k/multiplier sweep past 16x (82.2% combined) to 32x/48x/64x to find the true asymptote before finalizing a production default, per partner pushback that the 88-candidate 'reviewable shortlist' default undersold what's achievable for a pre-screening stage that feeds ADMET/VQE downstream.",
+  "grid": {
+    "top_k=1413,mult=16.0": {
+      "top_k": 1413,
+      "sample_multiplier": 16.0,
+      "curated_recall_pct": 97.7,
+      "random_recall_pct": 80.0,
+      "combined_recall_pct": 82.2,
+      "combined_hits": 290,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2377.3
+    },
+    "top_k=2825,mult=32.0": {
+      "top_k": 2825,
+      "sample_multiplier": 32.0,
+      "curated_recall_pct": 100.0,
+      "random_recall_pct": 85.8,
+      "combined_recall_pct": 87.5,
+      "combined_hits": 309,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2981.9
+    },
+    "top_k=4238,mult=48.0": {
+      "top_k": 4238,
+      "sample_multiplier": 48.0,
+      "curated_recall_pct": 100.0,
+      "random_recall_pct": 90.0,
+      "combined_recall_pct": 91.2,
+      "combined_hits": 322,
+      "combined_n": 353,
+      "avg_pipeline_ms": 3663.0
+    },
+    "top_k=5651,mult=64.0": {
+      "top_k": 5651,
+      "sample_multiplier": 64.0,
+      "curated_recall_pct": 100.0,
+      "random_recall_pct": 94.2,
+      "combined_recall_pct": 94.9,
+      "combined_hits": 335,
+      "combined_n": 353,
+      "avg_pipeline_ms": 4314.4
+    }
+  }
+}

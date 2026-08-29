@@ -45,8 +45,35 @@ CURATED_TARGETS = {
     "PIK3CA", "NTRK1", "CDK4", "AR", "ESR1", "TOP1", "DPP4", "PTGS2",
 }
 
-GRID_TOP_K = [30]
-GRID_MULTIPLIER = [1.0, 2.0, 3.0, 4.0]
+# K-177 follow-up (29.08.2026): K-170's multiplier-alone sweep held top_k
+# FIXED at 30 while raising sample_multiplier -- found ~0 improvement. But
+# K-177's rank diagnostic (miss_rank_distribution.json) found 37.8% of
+# missed actives sit within 1-4x n_sample of the cutoff, squarely in the
+# range K-170 tested. Contradiction resolved by re-reading K-170's own
+# mechanism: sample_multiplier only widens Stage 2's pool feeding INTO
+# Stage 3 -- top_k=30 (Stage 3's OUTPUT slice) stayed fixed, so a newly-
+# included near-miss active still has to out-rank hundreds of new
+# competitors for the same 30 final slots. This grid raises top_k WITH
+# the multiplier (top_k ~= n_sample, i.e. Stage 3 drops nobody, only
+# re-ranks for display) to test whether that -- not the pool size alone
+# -- was the missing half of the lever. Paired, not a cross-product:
+# each (top_k, multiplier) pair is tested together, not all combinations.
+# K-178 continued (29.08.2026): partner pushed back on settling for the
+# top_k~=88 "reviewable shortlist" default -- correctly: this is a
+# pre-screening stage feeding ADMET/VQE downstream, not a final synthesis
+# list, so a bigger candidate pool is strictly more valuable there, not
+# less. 8x->16x still gained +5.1pp with latency still under 3s. Pushing
+# further to find where the curve actually plateaus (K-177's rank
+# diagnostic put 43.6% of misses at 10x+ n_sample away from the ORIGINAL
+# n_sample=88 -- but that bucket was relative to the OLD baseline; a much
+# larger multiplier changes what counts as "reachable" too, so the real
+# asymptote is still unmeasured).
+GRID_PAIRS = [
+    (1413, 16.0),   # previous best -- reference point
+    (2825, 32.0),
+    (4238, 48.0),
+    (5651, 64.0),   # ~72% of a ~7800-compound library
+]
 
 
 def load_b3db_decoys(limit=8000):
@@ -166,11 +193,10 @@ async def main():
     recall_idx = build_recall_index()
     all_targets = sorted(set(actives_idx) & set(recall_idx))
 
-    # K-169 follow-up (multiplier sweep, 29.08.2026): top_k is now fixed at
-    # the already-chosen production default (30), so the grid is only 4 cells
-    # wide -- affordable to run against the FULL 111-target set (same rigor
-    # as K-169's before/after measurement), not the 15-random subsample used
-    # for the original 9-cell (3x3) grid exploration.
+    # K-177 follow-up (joint top_k x multiplier sweep, 29.08.2026): 4 paired
+    # cells, run against the FULL 111-target set -- same rigor as K-169's
+    # before/after measurement, not the 15-random subsample used for the
+    # original 9-cell (3x3) grid exploration.
     targets = sorted(all_targets)
     curated_present = [t for t in targets if t in CURATED_TARGETS]
     print(f"[INFO] {len(all_targets)} targets available; sweeping the full set "
@@ -181,7 +207,7 @@ async def main():
     decoys = load_b3db_decoys()
     print(f"[INFO] {len(decoys)} real decoys", flush=True)
 
-    grid_keys = [f"top_k={tk},mult={m}" for tk in GRID_TOP_K for m in GRID_MULTIPLIER]
+    grid_keys = [f"top_k={tk},mult={m}" for tk, m in GRID_PAIRS]
     accum = {k: {"curated_hits": 0, "curated_n": 0, "random_hits": 0, "random_n": 0, "total_ms": 0.0}
              for k in grid_keys}
 
@@ -199,22 +225,21 @@ async def main():
         print(f"[{i}/{len(targets)}] {target}: inserted {n_inserted} compounds in {ins_ms:.0f}ms, "
               f"running {len(grid_keys)} grid cells...", flush=True)
 
-        for top_k in GRID_TOP_K:
-            for multiplier in GRID_MULTIPLIER:
-                key = f"top_k={top_k},mult={multiplier}"
-                try:
-                    hits, n, ms = await run_one(target, library, actives_smiles, top_k, multiplier)
-                except Exception as e:
-                    print(f"    {key}: ERROR {e!r}", flush=True)
-                    continue
-                a = accum[key]
-                a["total_ms"] += ms
-                if target in CURATED_TARGETS:
-                    a["curated_hits"] += hits
-                    a["curated_n"] += n
-                else:
-                    a["random_hits"] += hits
-                    a["random_n"] += n
+        for top_k, multiplier in GRID_PAIRS:
+            key = f"top_k={top_k},mult={multiplier}"
+            try:
+                hits, n, ms = await run_one(target, library, actives_smiles, top_k, multiplier)
+            except Exception as e:
+                print(f"    {key}: ERROR {e!r}", flush=True)
+                continue
+            a = accum[key]
+            a["total_ms"] += ms
+            if target in CURATED_TARGETS:
+                a["curated_hits"] += hits
+                a["curated_n"] += n
+            else:
+                a["random_hits"] += hits
+                a["random_n"] += n
 
     grid_results = {}
     for key, a in accum.items():
@@ -239,13 +264,13 @@ async def main():
         print(f"{row['top_k']:>6} {row['sample_multiplier']:>5} {row['curated_recall_pct']:>9} "
               f"{row['random_recall_pct']:>8} {row['combined_recall_pct']:>10} {row['avg_pipeline_ms']:>8}")
 
-    out_path = BASE / "multiplier_sweep.json"
+    out_path = BASE / "joint_topk_multiplier_sweep_32to64x.json"
     out_path.write_text(json.dumps({
-        "note": "K-169 follow-up: top_k fixed at the current production default (30, post-fix "
-                "target_similarity-weighted Stage 3). mult=1.0 is today's actual default -- should "
-                "reproduce the 30.9% combined recall already recorded in production_config_sweep.json "
-                "as a sanity check. mult=2.0/3.0/4.0 show the recall/latency tradeoff of widening "
-                "Stage 2's Precognition sample beyond 1x sqrt(N).",
+        "note": "K-178 continued: pushes the joint top_k/multiplier sweep past 16x "
+                "(82.2% combined) to 32x/48x/64x to find the true asymptote before "
+                "finalizing a production default, per partner pushback that the "
+                "88-candidate 'reviewable shortlist' default undersold what's achievable "
+                "for a pre-screening stage that feeds ADMET/VQE downstream.",
         "grid": grid_results,
     }, indent=2), encoding="utf-8")
     print(f"\n[INFO] Written {out_path}")

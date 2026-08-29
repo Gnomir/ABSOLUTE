@@ -1,0 +1,45 @@
+{
+  "note": "K-177 follow-up: unlike K-170 (multiplier alone, top_k fixed at 30), this grid raises top_k WITH sample_multiplier so top_k ~= n_sample -- Stage 3 re-ranks but drops nobody, testing whether K-170's null result was because top_k=30 was still truncating away the near-miss actives that a wider Stage-2 pool had newly caught.",
+  "grid": {
+    "top_k=30,mult=1.0": {
+      "top_k": 30,
+      "sample_multiplier": 1.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 27.1,
+      "combined_recall_pct": 30.9,
+      "combined_hits": 109,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2090.3
+    },
+    "top_k=88,mult=1.0": {
+      "top_k": 88,
+      "sample_multiplier": 1.0,
+      "curated_recall_pct": 81.4,
+      "random_recall_pct": 47.1,
+      "combined_recall_pct": 51.3,
+      "combined_hits": 181,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2107.3
+    },
+    "top_k=176,mult=2.0": {
+      "top_k": 176,
+      "sample_multiplier": 2.0,
+      "curated_recall_pct": 86.0,
+      "random_recall_pct": 56.8,
+      "combined_recall_pct": 60.3,
+      "combined_hits": 213,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2147.0
+    },
+    "top_k=353,mult=4.0": {
+      "top_k": 353,
+      "sample_multiplier": 4.0,
+      "curated_recall_pct": 90.7,
+      "random_recall_pct": 66.8,
+      "combined_recall_pct": 69.7,
+      "combined_hits": 246,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2200.8
+    }
+  }
+}

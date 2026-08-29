@@ -178,6 +178,34 @@ class TestPipeline:
         assert all("admet" in c for c in r.lead_compounds)
         assert all("binding_affinity_kcal_mol" in c for c in r.lead_compounds)
 
+    async def test_top_k_none_returns_every_precognition_survivor_capped_at_100(self):
+        """K-178 (29.08.2026): top_k=None is the new default (was a fixed
+        30, K-169; 10 before that) -- both silently re-truncated Stage 2's
+        already-computed target-similarity ranking (K-177's rank
+        diagnostic: 37.8% of historically-missed actives HAD survived
+        Stage 2, just past the old fixed cutoff). None now means "return
+        everything Stage 2 judged relevant", capped at 100 only for
+        response size. n_compounds=10_000 -> n_precognition=100 (sqrt),
+        so the cap -- not a truncation below the Stage-2 pool -- is what
+        should bind here."""
+        r = await run_discovery_pipeline("EGFR", 10_000, 512, False, "test")  # top_k omitted
+        assert r.n_precognition == 100
+        assert len(r.lead_compounds) == 100
+
+    async def test_top_k_none_stays_under_100_for_a_smaller_pool(self):
+        """A library small enough that n_precognition < 100 -- confirms the
+        default is "all Stage 2 survivors", not always exactly 100."""
+        r = await run_discovery_pipeline("KRAS", 1_000, 512, False, "test")  # top_k omitted
+        assert r.n_precognition < 100
+        assert len(r.lead_compounds) == r.n_precognition
+
+    async def test_explicit_top_k_still_truncates_as_before(self):
+        """Backward compat: a caller that explicitly asks for a small
+        top_k (e.g. the pre-K-178 default of 30) still gets exactly that,
+        not the new "return everything" default."""
+        r = await run_discovery_pipeline("EGFR", 10_000, 512, False, "test", top_k=30)
+        assert len(r.lead_compounds) == 30
+
     async def test_synthetic_mode_sa_score_is_none(self):
         """2026-08-20: sa_score is present but None for synthetic-demo leads
         (no real SMILES to score) -- same honesty pattern as data_source."""
@@ -394,7 +422,10 @@ class TestRealLibraryMode:
         )
         assert r.data_source == "real_compound_library"
         assert r.n_screened == 20          # real COUNT(*), NOT the requested 999,999,999
-        assert r.n_precognition == 4       # floor(sqrt(20)) == 4
+        # K-181 (29.08.2026): _DEFAULT_SAMPLE_MULTIPLIER=8.0 now applies --
+        # floor(sqrt(20)*8)=35, naturally capped at the actual library size
+        # (20 rows exist, SQL LIMIT can't return more than that).
+        assert r.n_precognition == 20
         assert "your real compound_library" in r.breakthrough_note.lower() \
             or "real" in r.breakthrough_note.lower()
 
@@ -451,14 +482,22 @@ class TestRealLibraryMode:
         assert r.pareto_optimal_count is not None
 
     async def test_small_library_sample_has_no_anomaly_check(self):
-        # 20 real rows -> sqrt(20)=4 sampled, below MIN_SAMPLES_FOR_DETECTION
-        # (10) -- anomaly detection must not run (would be a fabricated
-        # verdict on too few points, same principle as compound_anomaly_
-        # sentinel.py's own insufficient_data guard).
-        r = await run_discovery_pipeline(
-            "EGFR", 999_999_999, 512, False, "test", top_k=5,
-            user_id="pytest-user", library_id="test-lib",
-        )
+        # 20 real rows -> sqrt(20)=4 sampled at mult=1x, below
+        # MIN_SAMPLES_FOR_DETECTION (10) -- anomaly detection must not run
+        # (would be a fabricated verdict on too few points, same principle
+        # as compound_anomaly_sentinel.py's own insufficient_data guard).
+        # K-181 (29.08.2026): _DEFAULT_SAMPLE_MULTIPLIER is now 8.0 (real
+        # recall-optimization default, unrelated to this guard's own
+        # logic) -- pin it back to 1.0 here so this test keeps exercising
+        # a genuinely small sample regardless of what the production
+        # default happens to be.
+        import api.routes.pharma_discovery as pd_mod
+        with patch.object(pd_mod, "_DEFAULT_SAMPLE_MULTIPLIER", 1.0):
+            r = await run_discovery_pipeline(
+                "EGFR", 999_999_999, 512, False, "test", top_k=5,
+                user_id="pytest-user", library_id="test-lib",
+            )
+        assert r.n_precognition == 4
         assert r.compound_anomalies is None
 
     async def test_no_library_raises_404(self):
@@ -517,20 +556,25 @@ class TestThetaScorePrecognitionRecall:
         await engine.dispose()
 
     async def test_all_good_compounds_survive_precognition_every_run(self):
-        # 100 rows -> sqrt(100) = 10 sampled: exactly enough room for the 5
-        # GOOD compounds to fit if (and only if) they're actually ranked
-        # above the 95 BAD ones, not drawn at random.
+        # 100 rows -> sqrt(100)*8 (K-181's _DEFAULT_SAMPLE_MULTIPLIER) = 80
+        # sampled: plenty of room for the 5 GOOD compounds to fit if (and
+        # only if) they're actually ranked above the 95 BAD ones, not
+        # drawn at random.
         for _ in range(3):  # repeat runs -- must be deterministic, not lucky
             r = await run_discovery_pipeline(
                 "EGFR", 999_999_999, 512, False, "test", top_k=5,
                 user_id=self._USER, library_id="mixed-lib",
             )
-            assert r.n_precognition == 10
-            # lead_compounds is only top_k=5 of the 10 sampled; re-fetch
-            # directly to inspect the full 10-compound sample and confirm
-            # ALL 5 GOOD_* are in it, not just whichever made top_k.
-            from api.routes.pharma_discovery import _fetch_real_library_sample
-            _, sample = await _fetch_real_library_sample(self._USER, "mixed-lib")
+            assert r.n_precognition == 80
+            # lead_compounds is only top_k=5 of the 80 sampled; re-fetch
+            # directly (same sample_multiplier the pipeline just used) to
+            # inspect the full 80-compound sample and confirm ALL 5
+            # GOOD_* are in it, not just whichever made top_k.
+            from api.routes.pharma_discovery import (
+                _fetch_real_library_sample, _DEFAULT_SAMPLE_MULTIPLIER,
+            )
+            _, sample = await _fetch_real_library_sample(
+                self._USER, "mixed-lib", sample_multiplier=_DEFAULT_SAMPLE_MULTIPLIER)
             sampled_names = {c["compound_id"] for c in sample}
             good_recovered = sum(1 for n in sampled_names if n.startswith("GOOD_"))
             assert good_recovered == 5, (
@@ -580,8 +624,9 @@ class TestRealLibraryAnomalyDetection:
         async with AsyncSessionLocal() as session:
             await session.execute(sql_text(
                 "DELETE FROM compound_library WHERE user_id = :uid"), {"uid": self._USER})
-            # 110 rows -> sqrt(110) = 10 (floor) sampled, exactly crossing
-            # MIN_SAMPLES_FOR_DETECTION (10) so the anomaly branch runs.
+            # 110 rows -> sqrt(110)*8 (K-181's _DEFAULT_SAMPLE_MULTIPLIER)
+            # = 83 sampled, comfortably past MIN_SAMPLES_FOR_DETECTION (10)
+            # so the anomaly branch runs.
             for i in range(110):
                 await session.execute(sql_text("""
                     INSERT INTO compound_library
@@ -598,9 +643,9 @@ class TestRealLibraryAnomalyDetection:
             "EGFR", 999_999_999, 512, False, "test", top_k=5,
             user_id=self._USER, library_id="big-lib",
         )
-        assert r.n_precognition == 10
+        assert r.n_precognition == 83
         assert r.compound_anomalies is not None
-        assert r.compound_anomalies["n_checked"] == 10
+        assert r.compound_anomalies["n_checked"] == 83
         assert "n_anomalous" in r.compound_anomalies
         assert "anomalous_compound_ids" in r.compound_anomalies
 
@@ -634,7 +679,7 @@ class TestRealLibraryAnomalyDetection:
         assert r.status_code == 200, r.text
         body = r.json()
         assert "compound_anomalies" in body
-        assert body["compound_anomalies"]["n_checked"] == 10
+        assert body["compound_anomalies"]["n_checked"] == 83
 
     async def test_synthetic_mode_never_runs_anomaly_check(self):
         # Deliberate scope boundary (see the Stage 2 comment in

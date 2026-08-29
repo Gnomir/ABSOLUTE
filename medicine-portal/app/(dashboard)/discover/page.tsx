@@ -186,11 +186,14 @@ export default function DiscoverPage() {
   const [target, setTarget] = useState('EGFR');
   const [useRealLibrary, setUseRealLibrary] = useState(false);
   const [nCompounds, setNCompounds] = useState(1_000_000);
-  // K-169 (29.08.2026): was 10 -- matches the backend default change
-  // (api/routes/pharma_discovery.py DiscoveryRequest.top_k). The UI form
-  // always sends this value explicitly, so a backend-only default change
-  // would never reach real portal users without this too.
-  const [topK, setTopK] = useState(30);
+  // K-178 (29.08.2026): was a fixed 30 (K-169's fix), before that 10 --
+  // both silently re-truncated Stage 2's own target-similarity ranking
+  // (live-measured: fixed top_k=30 -> 30.9% combined recall vs the new
+  // null/"auto" default's 51.3%, same latency). null = auto: omit top_k
+  // from the request entirely so the backend's own default applies
+  // (every candidate Stage 2 judged relevant, capped at 100) -- a
+  // number here is now an explicit override, not silently always sent.
+  const [topK, setTopK] = useState<number | null>(null);
   const [certify, setCertify] = useState(true);
   const [anchorOnChain, setAnchorOnChain] = useState(false);
   const [paretoSelect, setParetoSelect] = useState(false);
@@ -239,7 +242,7 @@ export default function DiscoverPage() {
         qubits: 1023,
         certify,
         system_id: `discover-${target.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-        top_k: topK,
+        ...(topK !== null ? { top_k: topK } : {}),
         use_real_library: useRealLibrary,
         anchor_on_chain: anchorOnChain,
         pareto_select: paretoSelect,
@@ -533,8 +536,8 @@ export default function DiscoverPage() {
                 </div>
               )}
               <div>
-                <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>TOP-K ЛІДЕРІВ</label>
-                <input type="number" min={1} max={100} value={topK} onChange={e => setTopK(Number(e.target.value))} style={inputStyle} />
+                <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }} title="Порожньо = автоматично: усі кандидати, які етап цільової схожості визнав релевантними (типово ~88 для бібліотеки ~7800 сполук), максимум 100. Live-виміряно: це вдвічі підвищує recall проти фіксованого числа, без додаткової затримки (K-178).">TOP-K ЛІДЕРІВ (ПОРОЖНЬО = АВТО)</label>
+                <input type="number" min={1} max={100} placeholder="авто" value={topK ?? ''} onChange={e => setTopK(e.target.value === '' ? null : Number(e.target.value))} style={inputStyle} />
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer', alignSelf: 'end', paddingBottom: '0.3rem' }}>
                 <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} />

@@ -1,0 +1,45 @@
+{
+  "note": "K-178: extends joint_topk_multiplier_sweep.json (30.9%->69.7% at top_k=353/mult=4.0) further -- top_k=706/mult=8.0 and top_k=1413/mult=16.0 -- to find where the recall curve actually plateaus or where latency starts to matter, before recommending a new production default.",
+  "grid": {
+    "top_k=30,mult=1.0": {
+      "top_k": 30,
+      "sample_multiplier": 1.0,
+      "curated_recall_pct": 58.1,
+      "random_recall_pct": 27.1,
+      "combined_recall_pct": 30.9,
+      "combined_hits": 109,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2114.9
+    },
+    "top_k=353,mult=4.0": {
+      "top_k": 353,
+      "sample_multiplier": 4.0,
+      "curated_recall_pct": 90.7,
+      "random_recall_pct": 66.8,
+      "combined_recall_pct": 69.7,
+      "combined_hits": 246,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2262.5
+    },
+    "top_k=706,mult=8.0": {
+      "top_k": 706,
+      "sample_multiplier": 8.0,
+      "curated_recall_pct": 95.3,
+      "random_recall_pct": 74.5,
+      "combined_recall_pct": 77.1,
+      "combined_hits": 272,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2386.1
+    },
+    "top_k=1413,mult=16.0": {
+      "top_k": 1413,
+      "sample_multiplier": 16.0,
+      "curated_recall_pct": 97.7,
+      "random_recall_pct": 80.0,
+      "combined_recall_pct": 82.2,
+      "combined_hits": 290,
+      "combined_n": 353,
+      "avg_pipeline_ms": 2781.9
+    }
+  }
+}
