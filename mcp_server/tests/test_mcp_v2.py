@@ -580,6 +580,60 @@ class TestPharmaScreenDispatch:
             run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
         assert calls[0]["target_protein"] == "ACE2"
 
+    def test_top_n_forwarded_as_top_hits(self):
+        """30.08.2026 (cross-ecosystem consistency audit): top_n was
+        documented in this tool's inputSchema ("Повернути top-N кандидатів")
+        but never actually reached /pharma/screen-smiles -- live dispatch
+        against a real container confirmed top_n=1 still returned 2 hits.
+        Fixed by forwarding it as the endpoint's own `top_hits` field."""
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append(body)
+            return {"hits": []}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("pharma_screen", {"smiles_list": ["CC"], "top_n": 3}))
+        assert calls[0]["top_hits"] == 3
+
+    def test_top_n_omitted_when_not_given(self):
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append(body)
+            return {"hits": []}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
+        assert "top_hits" not in calls[0]
+
+    def test_binding_threshold_kcal_not_forced_to_a_second_default(self):
+        """30.08.2026: binding_threshold_kcal was never in this tool's public
+        inputSchema (a caller could never actually set it) yet the handler
+        hardcoded a competing fallback of -8.0, silently diverging from
+        ScreenSmilesRequest's own server-side default of -7.0
+        (api/routes/pharma.py) -- the same default medicine-portal's screen
+        page relies on. Live-verified with a real container: the identical
+        5-compound batch against ACE2 returned 2 hits at -7.0 vs 1 hit at
+        -8.0 -- not cosmetic. Fixed by never inventing a second default here:
+        omit the key so the server's single source of truth applies."""
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append(body)
+            return {"hits": []}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
+        assert "binding_threshold_kcal" not in calls[0]
+
+    def test_binding_threshold_kcal_forwarded_when_explicitly_given(self):
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append(body)
+            return {"hits": []}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("pharma_screen", {"smiles_list": ["CC"], "binding_threshold_kcal": -9.5}))
+        assert calls[0]["binding_threshold_kcal"] == -9.5
+
 
 # ── 10. vqe_calculate dispatch ────────────────────────────────────────────────
 

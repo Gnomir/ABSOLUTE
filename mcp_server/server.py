@@ -690,11 +690,35 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
         # here made every compound in a batch score identically regardless of
         # its actual structure, since MW/logP/HBD/HBA/RotB all came from the
         # same hardcoded stand-in rather than the real SMILES.
-        result = await api.post("/pharma/screen-smiles", {
+        payload: dict = {
             "compounds": raw,
             "target_protein": args.get("target_protein", "ACE2"),
-            "binding_threshold_kcal": args.get("binding_threshold_kcal", -8.0),
-        })
+        }
+        # 30.08.2026 (cross-ecosystem consistency audit, live-verified two real
+        # bugs against a running container):
+        # 1. "top_n" is documented in this tool's own inputSchema ("Повернути
+        #    top-N кандидатів") but was never actually forwarded to the API at
+        #    all -- live dispatch test: top_n=1 requested against 10 real
+        #    approved-drug SMILES, 2 hits came back regardless. Fixed by
+        #    passing it through as the endpoint's own `top_hits` field.
+        # 2. binding_threshold_kcal was NOT in this tool's public inputSchema
+        #    (a caller can never actually set it) yet the handler hardcoded a
+        #    competing fallback of -8.0 here, silently diverging from
+        #    ScreenSmilesRequest.binding_threshold_kcal's own server-side
+        #    default of -7.0 (api/routes/pharma.py) -- which is exactly what
+        #    the medicine-portal UI's screen page also defaults to
+        #    (`useState('-7')`). Live-verified this is not cosmetic: the same
+        #    5-compound batch against ACE2 returns 2 hits at -7.0 vs 1 hit at
+        #    -8.0. Fixed by never inventing a second default here at all --
+        #    omit the key entirely unless a caller explicitly supplies one
+        #    (schema still doesn't expose it, so today that means every call
+        #    inherits the server's own single source of truth instead of a
+        #    silently-diverging MCP-only value).
+        if "top_n" in args:
+            payload["top_hits"] = args["top_n"]
+        if "binding_threshold_kcal" in args:
+            payload["binding_threshold_kcal"] = args["binding_threshold_kcal"]
+        result = await api.post("/pharma/screen-smiles", payload)
         # Expose Reality-Upgrade v2.0 fields if present (IC50/pIC50/QED/hERG)
         if isinstance(result.get("hits"), list):
             for hit in result["hits"]:
