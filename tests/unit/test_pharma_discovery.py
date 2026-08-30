@@ -178,6 +178,22 @@ class TestPipeline:
         assert all("admet" in c for c in r.lead_compounds)
         assert all("binding_affinity_kcal_mol" in c for c in r.lead_compounds)
 
+    async def test_controlled_substance_notice_flagged_for_dat_and_oprm1(self):
+        """30.08.2026 (K-185 follow-up, partner's compliance ask):
+        controlled-substance-class reference targets are flagged, not
+        excluded (audit/findings/K.md K-166/K-183 addenda,
+        PAPER_TARGET_TRIAGE_DOSSIER_2026.md §8.3 for the legal basis)."""
+        for target in ("DAT", "OPRM1"):
+            r = await run_discovery_pipeline(target, 1_000, 512, False, "test")
+            assert r.controlled_substance_notice is not None
+            assert r.controlled_substance_notice["flagged"] is True
+            assert "60/95-ВР" in r.controlled_substance_notice["legal_basis"]
+            assert r.controlled_substance_notice["target_class"]
+
+    async def test_controlled_substance_notice_none_for_uncontrolled_target(self):
+        r = await run_discovery_pipeline("EGFR", 1_000, 512, False, "test")
+        assert r.controlled_substance_notice is None
+
     async def test_top_k_none_returns_every_precognition_survivor_capped_at_100(self):
         """K-178 (29.08.2026): top_k=None is the new default (was a fixed
         30, K-169; 10 before that) -- both silently re-truncated Stage 2's

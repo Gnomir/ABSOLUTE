@@ -98,6 +98,59 @@ def _resolve_target_key(target_protein: str) -> Optional[str]:
     return None
 
 
+# 30.08.2026 (K-185 follow-up, partner's compliance ask): flag reference
+# targets whose curated ligand set belongs to a controlled-substance class,
+# rather than excluding them (audit/findings/K.md K-166/K-183 addenda,
+# PAPER_TARGET_TRIAGE_DOSSIER_2026.md §8.3 -- full legal citation, verified
+# via WebFetch against the actual statute text, not from memory). Scoped
+# deliberately to targets this project has ACTUALLY used as reference data
+# so far -- extend only when a new target is deliberately added, not by
+# guessing a broader pharmacology list.
+_CONTROLLED_SUBSTANCE_TARGET_CLASS: dict = {
+    "dat": "стимулятори амфетамінового класу",
+    "oprm1": "опіоїдні анальгетики",
+}
+
+_CONTROLLED_SUBSTANCE_LEGAL_BASIS = (
+    'Закон України №60/95-ВР "Про наркотичні засоби, психотропні речовини '
+    'і прекурсори" (15.02.1995), ст. 1 і 20'
+)
+
+_CONTROLLED_SUBSTANCE_EXPLANATION = (
+    'Довідкові ліганди цієї цілі належать до класу контрольованих речовин. '
+    'Ст. 1 закону визначає "обіг" вичерпним переліком фізичних операцій '
+    '(культивування, виробництво, зберігання, перевезення, використання, '
+    'збут тощо); ст. 20 покладає ліцензійну вимогу на юридичних осіб, що '
+    'здійснюють фізичне використання цих речовин у наукових/навчальних '
+    'цілях. Ця платформа виконує виключно комп\'ютерний, розрахунковий '
+    'аналіз хімічної структури (2D Tanimoto-подібність) на публічних '
+    'ChEMBL SMILES-записах уже затверджених препаратів -- жодного синтезу, '
+    'фізичного зберігання, придбання чи розповсюдження речовини не '
+    'здійснюється, тож ця діяльність не підпадає під визначення "обігу" '
+    'і ліцензійна вимога статті 20 на неї не поширюється.'
+)
+
+
+def controlled_substance_notice(target_key: Optional[str]) -> Optional[dict]:
+    """Returns a flagging dict when `target_key` (the canonical key from
+    _resolve_target_key, e.g. "dat"/"oprm1") is a controlled-substance-class
+    reference target, else None. Never guesses/classifies from the raw
+    input string -- only ever matches the explicit, deliberately curated
+    _CONTROLLED_SUBSTANCE_TARGET_CLASS mapping above."""
+    if not target_key:
+        return None
+    target_class = _CONTROLLED_SUBSTANCE_TARGET_CLASS.get(target_key)
+    if target_class is None:
+        return None
+    return {
+        "flagged": True,
+        "target_class": target_class,
+        "legal_basis": _CONTROLLED_SUBSTANCE_LEGAL_BASIS,
+        "explanation": _CONTROLLED_SUBSTANCE_EXPLANATION,
+        "reference": "docs/papers/PAPER_TARGET_TRIAGE_DOSSIER_2026.md §8.3",
+    }
+
+
 def _morgan_fp(mol) -> np.ndarray:
     from rdkit.Chem import rdFingerprintGenerator
     fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)

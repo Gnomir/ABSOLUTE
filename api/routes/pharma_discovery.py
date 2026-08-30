@@ -77,6 +77,7 @@ from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
 from core.target_reference_screening import (
     target_similarity_scores_batch as _target_similarity_scores_batch,
     _resolve_target_key as _resolve_curated_target_key,
+    controlled_substance_notice as _controlled_substance_notice,
 )
 from api.utils.eu_ai_act import (
     analyze_annex_iv_gap,
@@ -766,6 +767,14 @@ class DiscoveryResult:
     # like evidence_package/annex_iv_gap_analysis above), since it's a
     # fixed disclosure, not a per-request compliance artifact.
     methodology_disclosure: Optional[Dict] = None
+    # 30.08.2026 (K-185 follow-up, partner's compliance ask -- WORK_DISCIPLINE.md
+    # Principle 4, "дисклеймер -- частина реалізації, не додаток"): populated
+    # (never None) only when `target` resolves to a curated reference target
+    # whose ligand set is a controlled-substance class (see
+    # core/target_reference_screening.py::controlled_substance_notice and
+    # PAPER_TARGET_TRIAGE_DOSSIER_2026.md §8.3 for the legal basis). None for
+    # every other target -- this flags, it never excludes or degrades results.
+    controlled_substance_notice: Optional[Dict] = None
 
 
 async def run_discovery_pipeline(
@@ -1179,6 +1188,9 @@ async def run_discovery_pipeline(
         annex_iv_gap_analysis=gap_analysis_dict,
         declaration_of_conformity_template=declaration_template_dict,
         methodology_disclosure=_METHODOLOGY_DISCLOSURE,
+        controlled_substance_notice=_controlled_substance_notice(
+            _resolve_curated_target_key(target)
+        ),
     )
 
 
@@ -1375,6 +1387,7 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
         "annex_iv_gap_analysis": result.annex_iv_gap_analysis,
         "declaration_of_conformity_template": result.declaration_of_conformity_template,
         "methodology_disclosure": result.methodology_disclosure,
+        "controlled_substance_notice": result.controlled_substance_notice,
     }
 
 

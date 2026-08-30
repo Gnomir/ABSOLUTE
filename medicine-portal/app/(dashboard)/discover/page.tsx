@@ -102,6 +102,18 @@ interface DiscoveryResponse {
     disclaimer: string;
     reference: string;
   } | null;
+  // core/target_reference_screening.py::controlled_substance_notice (K-185
+  // follow-up, 30.08.2026) -- populated only when `target` resolves to a
+  // curated reference target whose ligand set is a controlled-substance
+  // class (see PAPER_TARGET_TRIAGE_DOSSIER_2026.md §8.3 for the legal
+  // basis). null for every other target -- flags, never excludes/degrades.
+  controlled_substance_notice: {
+    flagged: boolean;
+    target_class: string;
+    legal_basis: string;
+    explanation: string;
+    reference: string;
+  } | null;
 }
 
 interface BenchmarkResponse {
@@ -625,6 +637,23 @@ export default function DiscoverPage() {
                   </div>
                 )}
               </div>
+
+              {result.controlled_substance_notice?.flagged && (
+                <div style={{ ...panelStyle, borderLeft: '3px solid var(--amber)' }}>
+                  <div className="section-label" style={{ marginBottom: '0.6rem' }}>
+                    ⚠ ДОВІДКОВІ СПОЛУКИ — КЛАС КОНТРОЛЬОВАНИХ РЕЧОВИН
+                  </div>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-primary)', lineHeight: 1.6, margin: '0 0 0.5rem', fontWeight: 600 }}>
+                    {result.controlled_substance_notice.target_class}
+                  </p>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 0.5rem' }}>
+                    {result.controlled_substance_notice.explanation}
+                  </p>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+                    {result.controlled_substance_notice.legal_basis} · {result.controlled_substance_notice.reference}
+                  </p>
+                </div>
+              )}
 
               {result.methodology_disclosure && (
                 <div style={{ ...panelStyle, borderLeft: '3px solid var(--amber)' }}>
