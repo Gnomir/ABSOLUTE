@@ -181,6 +181,9 @@ _PRESETS: Dict[str, Dict[str, str]] = {
     # model choice, just routed through OpenRouter instead of api.openai.com.
     # Client picks a different model via SaveCredentialRequest.model_override.
     "openrouter": {"base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-5"},
+    # xAI's Grok API is OpenAI-compatible (same request/response shape) --
+    # added K-185 for the multi-LLM alt-signal probe (Claude/Gemini/GPT/Grok).
+    "grok": {"base_url": "https://api.x.ai/v1", "model": "grok-4"},
 }
 
 
@@ -251,13 +254,13 @@ def _parse_openai_response(response: Any) -> ProviderResponse:
 
 # ─── Factory ────────────────────────────────────────────────────────────────
 
-_OPENAI_COMPATIBLE_PRESETS = ("openai", "qwen", "kimi", "openrouter")
+_OPENAI_COMPATIBLE_PRESETS = ("openai", "qwen", "kimi", "openrouter", "grok")
 SUPPORTED_PROVIDERS = ("anthropic", "gemini") + _OPENAI_COMPATIBLE_PRESETS
 
 
 def get_provider(provider_name: str, api_key: str, model: Optional[str] = None,
                   base_url: Optional[str] = None, client: Any = None) -> LLMProvider:
-    """provider_name: 'anthropic' | 'gemini' | 'openai' | 'qwen' | 'kimi' | 'openrouter'."""
+    """provider_name: 'anthropic' | 'gemini' | 'openai' | 'qwen' | 'kimi' | 'openrouter' | 'grok'."""
     name = provider_name.lower()
     if name == "anthropic":
         kwargs: Dict[str, Any] = {"api_key": api_key, "client": client}

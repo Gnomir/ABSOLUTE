@@ -116,7 +116,9 @@ class TestLLMProviderFactory:
     def test_supported_providers_tuple(self):
         from api.utils.llm_providers import SUPPORTED_PROVIDERS
         assert set(SUPPORTED_PROVIDERS) == {
-            "anthropic", "gemini", "openai", "qwen", "kimi", "openrouter",
+            # "grok" added K-185 (xAI's OpenAI-compatible Grok API) for the
+            # multi-LLM alt-signal probe (Claude/Gemini/GPT/Grok).
+            "anthropic", "gemini", "openai", "qwen", "kimi", "openrouter", "grok",
         }
 
     def test_empty_choices_raises_empty_provider_response(self):

@@ -1,0 +1,1241 @@
+{
+  "note": "K-185 harness: multi-LLM (Claude/Gemini/GPT/Grok) qualitative plausibility scoring of the K-183/K-184 far-miss compounds. If demo_mode_run is true, EVERY score below is a deterministic mock from scripts/probe_llm_alt_signal.py's MockClient, not a real LLM judgment -- do not treat this file as an empirical K-185 result until re-run with real API keys.",
+  "demo_mode_run": false,
+  "providers": {
+    "anthropic": {
+      "demo_mode": true
+    },
+    "gemini": {
+      "demo_mode": true
+    },
+    "openai": {
+      "demo_mode": true
+    },
+    "grok": {
+      "demo_mode": true
+    },
+    "openrouter": {
+      "demo_mode": false
+    }
+  },
+  "n_far_misses_attempted": 75,
+  "n_scored": 32,
+  "rows": [
+    {
+      "target": "ACHE",
+      "compound": "BENZGALANTAMINE GLUCONATE",
+      "n_sample": 88,
+      "morgan_rank": 1306,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 32,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 32"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 62,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 62"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 62,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 62"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 62,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 62"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "ACHE",
+      "compound": "ECHOTHIOPHATE",
+      "n_sample": 88,
+      "morgan_rank": 6932,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 66,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 66"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 66,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 66"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 66,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 66"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "ACHE",
+      "compound": "ECHOTHIOPHATE IODIDE",
+      "n_sample": 88,
+      "morgan_rank": 7043,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 29,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 29"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 59,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 59"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 59,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 59"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 59,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 59"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "ACHE",
+      "compound": "GALANTAMINE HYDROBROMIDE",
+      "n_sample": 88,
+      "morgan_rank": 2486,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 77,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 77"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "ACHE",
+      "compound": "HEXAFLUORENIUM BROMIDE",
+      "n_sample": 88,
+      "morgan_rank": 1000,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 77,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 77"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 36,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 36"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "ACHE",
+      "compound": "ISOFLUROPHATE",
+      "n_sample": 88,
+      "morgan_rank": 6471,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 14,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 14"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 44,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 44"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 44,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 44"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 44,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 44"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "ACHE",
+      "compound": "PRALIDOXIME CHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 3304,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 27,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 27"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 57,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 57"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 57,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 57"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 57,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 57"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CFTR",
+      "compound": "DEUTIVACAFTOR",
+      "n_sample": 88,
+      "morgan_rank": 5176,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 80,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 80"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 39,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 39"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 39,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 39"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 39,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 39"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CFTR",
+      "compound": "ELEXACAFTOR",
+      "n_sample": 88,
+      "morgan_rank": 1308,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 31,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 31"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 61,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 61"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 61,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 61"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 61,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 61"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CFTR",
+      "compound": "IVACAFTOR",
+      "n_sample": 88,
+      "morgan_rank": 4971,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 35,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 35"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 65,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 65"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 65,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 65"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 65,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 65"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CFTR",
+      "compound": "TEZACAFTOR",
+      "n_sample": 88,
+      "morgan_rank": 4759,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 39,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 39"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 69,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 69"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 69,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 69"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 69,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 69"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CFTR",
+      "compound": "VANZACAFTOR",
+      "n_sample": 88,
+      "morgan_rank": 4758,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 10,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 10"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "compound": "CEVIMELINE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 3714,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 28,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 28"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 58,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 58"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 58,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 58"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 58,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 58"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "compound": "ETHOPROPAZINE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 3781,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 49,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 49"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 79,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 79"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 79,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 79"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 79,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 79"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "compound": "MINAPRINE",
+      "n_sample": 88,
+      "morgan_rank": 3614,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 21,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 21"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 51,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 51"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 51,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 51"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 51,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 51"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "compound": "MINAPRINE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 3838,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 37,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 37"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 67,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 67"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 67,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 67"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 67,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 67"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "compound": "PILOCARPINE",
+      "n_sample": 88,
+      "morgan_rank": 6148,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 73,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 73"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 32,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 32"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 32,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 32"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 32,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 32"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "CHRM1",
+      "compound": "PILOCARPINE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 6322,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 10,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 10"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "NotFoundError(\"Error code: 404 - {'error': {'message': 'Provider returned error', 'code': 404, 'metadata': {'raw': '', 'provider_name': 'Nvidia', 'is_byok': False}}, 'user_id': 'user_2sEkKYwRwOT7KqZ02aqMDgal4eG'}\")"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "AMPHETAMINE",
+      "n_sample": 88,
+      "morgan_rank": 1029,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 75,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 75"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 34,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 34"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 34,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 34"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 34,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 34"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "BUPROPION HYDROBROMIDE",
+      "n_sample": 88,
+      "morgan_rank": 2068,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 72,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 72"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 31,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 31"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 31,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 31"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 31,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 31"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "BUPROPION HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 2067,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 67,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 67"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 26,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 26"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 26,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 26"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 26,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 26"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "DEXTROAMPHETAMINE",
+      "n_sample": 88,
+      "morgan_rank": 1024,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 70,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 70"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 70,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 70"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 70,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 70"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 15,
+          "raw_text": "SCORE: 15"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "DIETHYLPROPION HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 2589,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 14,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 14"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 44,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 44"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 44,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 44"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 44,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 44"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 5,
+          "raw_text": "SCORE: 5"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "LISDEXAMFETAMINE DIMESYLATE",
+      "n_sample": 88,
+      "morgan_rank": 1629,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 13,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 13"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 43,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 43"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 43,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 43"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 43,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 43"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 5,
+          "raw_text": "SCORE: 5"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "PHENDIMETRAZINE TARTRATE",
+      "n_sample": 88,
+      "morgan_rank": 891,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 57,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 57"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 16,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 16"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 16,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 16"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 16,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 16"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 30,
+          "raw_text": "SCORE: 30"
+        }
+      ]
+    },
+    {
+      "target": "DAT",
+      "compound": "PHENMETRAZINE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 1134,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 29,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 29"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 59,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 59"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 59,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 59"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 59,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 59"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": null,
+          "error": "No completion choices in response (id=None, model=None)"
+        }
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "compound": "LEVOMETHADYL ACETATE",
+      "n_sample": 88,
+      "morgan_rank": 1702,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 40,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 40"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 70,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 70"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 70,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 70"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 70,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 70"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 10,
+          "raw_text": "SCORE: 10"
+        }
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "compound": "LEVOMETHADYL ACETATE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 1827,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 48,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 48"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 78,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 78"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 78,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 78"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 78,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 78"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 15,
+          "raw_text": "SCORE: 15"
+        }
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "compound": "OLICERIDINE",
+      "n_sample": 88,
+      "morgan_rank": 4364,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 15,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 15"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 45,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 45"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 45,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 45"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 45,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 45"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 15,
+          "raw_text": "SCORE: 15"
+        }
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "compound": "PROPOXYPHENE HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 1146,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 41,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 41"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 71,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 71"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 71,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 71"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 71,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 71"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 5,
+          "raw_text": "SCORE: 5"
+        }
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "compound": "PROPOXYPHENE NAPSYLATE",
+      "n_sample": 88,
+      "morgan_rank": 1946,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 79,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 79"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 38,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 38"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 38,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 38"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 38,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 38"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 10,
+          "raw_text": "SCORE: 10"
+        }
+      ]
+    },
+    {
+      "target": "OPRM1",
+      "compound": "TAPENTADOL HYDROCHLORIDE",
+      "n_sample": 88,
+      "morgan_rank": 2461,
+      "judgments": [
+        {
+          "provider": "anthropic",
+          "demo_mode": true,
+          "score": 46,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 46"
+        },
+        {
+          "provider": "gemini",
+          "demo_mode": true,
+          "score": 76,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 76"
+        },
+        {
+          "provider": "openai",
+          "demo_mode": true,
+          "score": 76,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 76"
+        },
+        {
+          "provider": "grok",
+          "demo_mode": true,
+          "score": 76,
+          "raw_text": "[DEMO MODE -- mocked, not a real judgment]\nSCORE: 76"
+        },
+        {
+          "provider": "openrouter",
+          "demo_mode": false,
+          "score": 10,
+          "raw_text": "SCORE: 10"
+        }
+      ]
+    }
+  ]
+}
