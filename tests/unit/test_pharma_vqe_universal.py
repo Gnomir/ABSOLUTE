@@ -36,7 +36,7 @@ def client(app):
 
 class TestCapabilities:
     def test_returns_200_and_discloses_difference_from_heuristic_vqe(self, client):
-        resp = client.get("/api/v1/pharma/vqe/universal/capabilities")
+        resp = client.get("/api/v1/pharma/ab-initio-vqe/capabilities")
         assert resp.status_code == 200
         body = resp.json()
         assert body["ansatz"] == "UCCSD_singlet"
@@ -50,7 +50,7 @@ class TestStartJob:
         with patch("api.routes.pharma_vqe_universal._check_domain_license_or_credit",
                    AsyncMock(return_value="unlimited")):
             resp = client.post(
-                "/api/v1/pharma/vqe/universal/jobs",
+                "/api/v1/pharma/ab-initio-vqe/jobs",
                 json={"smiles": "O", "basis_set": "not-a-real-basis"},
             )
         assert resp.status_code == 422
@@ -58,14 +58,14 @@ class TestStartJob:
     def test_request_validation_rejects_empty_smiles(self, client):
         with patch("api.routes.pharma_vqe_universal._check_domain_license_or_credit",
                    AsyncMock(return_value="unlimited")):
-            resp = client.post("/api/v1/pharma/vqe/universal/jobs", json={"smiles": ""})
+            resp = client.post("/api/v1/pharma/ab-initio-vqe/jobs", json={"smiles": ""})
         assert resp.status_code == 422
 
     def test_qubit_ceiling_above_hard_max_rejected(self, client):
         with patch("api.routes.pharma_vqe_universal._check_domain_license_or_credit",
                    AsyncMock(return_value="unlimited")):
             resp = client.post(
-                "/api/v1/pharma/vqe/universal/jobs",
+                "/api/v1/pharma/ab-initio-vqe/jobs",
                 json={"smiles": "O", "qubit_ceiling": 999},
             )
         assert resp.status_code == 422
@@ -77,7 +77,7 @@ class TestStartJob:
                        AsyncMock(return_value="vqe-job-abc")) as mock_create:
                 with patch("api.routes.pharma_vqe_universal.run_vqe_job", AsyncMock()):
                     resp = client.post(
-                        "/api/v1/pharma/vqe/universal/jobs",
+                        "/api/v1/pharma/ab-initio-vqe/jobs",
                         json={"smiles": "CCO", "basis_set": "sto-3g"},
                     )
         assert resp.status_code == 202
@@ -93,14 +93,14 @@ class TestStartJob:
 class TestGetJob:
     def test_not_found_returns_404(self, client):
         with patch("api.routes.pharma_vqe_universal.get_job", AsyncMock(return_value=None)):
-            resp = client.get("/api/v1/pharma/vqe/universal/jobs/missing")
+            resp = client.get("/api/v1/pharma/ab-initio-vqe/jobs/missing")
         assert resp.status_code == 404
 
     def test_other_account_job_returns_403(self, client):
         with patch("api.routes.pharma_vqe_universal.get_job", AsyncMock(return_value={
             "job_id": "job-1", "account_id": "someone_else@example.com", "status": "completed",
         })):
-            resp = client.get("/api/v1/pharma/vqe/universal/jobs/job-1")
+            resp = client.get("/api/v1/pharma/ab-initio-vqe/jobs/job-1")
         assert resp.status_code == 403
 
     def test_own_job_returns_200(self, client):
@@ -108,7 +108,7 @@ class TestGetJob:
             "job_id": "job-1", "account_id": _DEFAULT_TEST_USER, "status": "completed",
             "smiles": "O", "ground_state_energy_hartree": -74.96,
         })):
-            resp = client.get("/api/v1/pharma/vqe/universal/jobs/job-1")
+            resp = client.get("/api/v1/pharma/ab-initio-vqe/jobs/job-1")
         assert resp.status_code == 200
         assert resp.json()["smiles"] == "O"
 
@@ -119,8 +119,42 @@ class TestListJobs:
             {"job_id": "job-1", "status": "completed", "smiles": "O"},
             {"job_id": "job-2", "status": "queued", "smiles": "CCO"},
         ])):
-            resp = client.get("/api/v1/pharma/vqe/universal/jobs")
+            resp = client.get("/api/v1/pharma/ab-initio-vqe/jobs")
         assert resp.status_code == 200
         body = resp.json()
         assert body["count"] == 2
         assert body["jobs"][0]["job_id"] == "job-1"
+
+
+class TestLegacyPathBackwardCompat:
+    """K-188 (01.09.2026): moved the canonical path off /pharma/vqe/universal/*
+    (URL-level collision with the heuristic /pharma/vqe flagged in K-187's
+    terminology audit) onto /pharma/ab-initio-vqe/* -- non-breaking, the old
+    path must keep working for existing callers, just hidden from the
+    OpenAPI schema so it stops being the visible/discoverable surface."""
+
+    def test_legacy_capabilities_path_still_works(self, client):
+        resp = client.get("/api/v1/pharma/vqe/universal/capabilities")
+        assert resp.status_code == 200
+        assert resp.json()["ansatz"] == "UCCSD_singlet"
+
+    def test_legacy_jobs_post_path_still_works(self, client):
+        with patch("api.routes.pharma_vqe_universal._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")):
+            with patch("api.routes.pharma_vqe_universal.create_job",
+                       AsyncMock(return_value="vqe-job-legacy")):
+                with patch("api.routes.pharma_vqe_universal.run_vqe_job", AsyncMock()):
+                    resp = client.post(
+                        "/api/v1/pharma/vqe/universal/jobs",
+                        json={"smiles": "CCO", "basis_set": "sto-3g"},
+                    )
+        assert resp.status_code == 202
+        assert resp.json()["job_id"] == "vqe-job-legacy"
+
+    def test_legacy_paths_hidden_from_openapi_schema(self, app):
+        schema = app.openapi()
+        paths = schema["paths"]
+        assert "/api/v1/pharma/ab-initio-vqe/jobs" in paths
+        assert "/api/v1/pharma/ab-initio-vqe/capabilities" in paths
+        assert "/api/v1/pharma/vqe/universal/jobs" not in paths
+        assert "/api/v1/pharma/vqe/universal/capabilities" not in paths

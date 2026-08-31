@@ -343,7 +343,7 @@ function VqeTab() {
 }
 
 // ─── Universal VQE tab ──────────────────────────────────────────────────────
-// POST /pharma/vqe/universal/jobs -- a real ab-initio pipeline (SMILES ->
+// POST /pharma/ab-initio-vqe/jobs -- a real ab-initio pipeline (SMILES ->
 // RDKit 3D -> PySCF Hartree-Fock -> OpenFermion Jordan-Wigner -> UCCSD-VQE
 // + exact diagonalization ground truth), fully built and tested but with
 // zero UI anywhere in medicine-portal until now (found auditing this
@@ -420,7 +420,7 @@ function UniversalVqeTab() {
   // Live disclosure text from the endpoint itself, not hardcoded --
   // /capabilities is the source of truth for "how this differs from /pharma/vqe".
   useEffect(() => {
-    apiClient.get('/pharma/vqe/universal/capabilities')
+    apiClient.get('/pharma/ab-initio-vqe/capabilities')
       .then(r => setDiffersFrom(r.data?.differs_from?.how ?? null))
       .catch(() => { /* disclaimer is best-effort -- form still works without it */ });
     refreshHistory();
@@ -433,7 +433,7 @@ function UniversalVqeTab() {
     if (!job || job.status === 'completed' || job.status === 'failed') return;
     const id = setInterval(async () => {
       try {
-        const r = await apiClient.get(`/pharma/vqe/universal/jobs/${job.job_id}`);
+        const r = await apiClient.get(`/pharma/ab-initio-vqe/jobs/${job.job_id}`);
         setJob(r.data);
         if (r.data.status === 'completed' || r.data.status === 'failed') {
           refreshHistory();
@@ -447,7 +447,7 @@ function UniversalVqeTab() {
 
   async function refreshHistory() {
     try {
-      const r = await apiClient.get('/pharma/vqe/universal/jobs', { params: { limit: 10 } });
+      const r = await apiClient.get('/pharma/ab-initio-vqe/jobs', { params: { limit: 10 } });
       setHistory(r.data?.jobs ?? []);
     } catch {
       /* history panel is supplementary -- form still works without it */
@@ -459,7 +459,7 @@ function UniversalVqeTab() {
     if (!s) { setSubmitError('Введіть SMILES-рядок молекули'); return; }
     setSubmitting(true); setSubmitError(null); setJob(null);
     try {
-      const r = await apiClient.post('/pharma/vqe/universal/jobs', {
+      const r = await apiClient.post('/pharma/ab-initio-vqe/jobs', {
         smiles: s, basis_set: basisSet, qubit_ceiling: qubitCeiling, max_iterations: maxIterations,
       });
       setJob({
@@ -474,7 +474,7 @@ function UniversalVqeTab() {
 
   async function loadJob(jobId: string) {
     try {
-      const r = await apiClient.get(`/pharma/vqe/universal/jobs/${jobId}`);
+      const r = await apiClient.get(`/pharma/ab-initio-vqe/jobs/${jobId}`);
       setJob(r.data);
     } catch (err: unknown) {
       setSubmitError(extractApiError(err, 'Не вдалося завантажити завдання'));

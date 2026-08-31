@@ -1,11 +1,29 @@
 """
 Universal VQE — real ab initio ground-state energy for arbitrary SMILES.
 
-Endpoints:
-  POST /api/v1/pharma/vqe/universal/jobs        — start an async VQE job
-  GET  /api/v1/pharma/vqe/universal/jobs/{id}    — poll job status/result
-  GET  /api/v1/pharma/vqe/universal/jobs         — job history for the account
-  GET  /api/v1/pharma/vqe/universal/capabilities — what this is and isn't
+Canonical endpoints (K-188, 01.09.2026 -- see audit/findings/K.md and
+docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md):
+  POST /api/v1/pharma/ab-initio-vqe/jobs        — start an async VQE job
+  GET  /api/v1/pharma/ab-initio-vqe/jobs/{id}    — poll job status/result
+  GET  /api/v1/pharma/ab-initio-vqe/jobs         — job history for the account
+  GET  /api/v1/pharma/ab-initio-vqe/capabilities — what this is and isn't
+
+Legacy aliases, kept working, marked deprecated in the OpenAPI schema
+(non-breaking -- same handlers, same behavior, just also reachable under
+the old path for existing callers):
+  POST /api/v1/pharma/vqe/universal/jobs
+  GET  /api/v1/pharma/vqe/universal/jobs/{id}
+  GET  /api/v1/pharma/vqe/universal/jobs
+  GET  /api/v1/pharma/vqe/universal/capabilities
+
+Why the move: the old path shares the literal "/pharma/vqe" URL prefix
+with the honestly-disclosed HEURISTIC endpoint below (api/routes/pharma.py's
+POST /pharma/vqe) -- a real ab initio pipeline and an 8-row tabulated
+lookup sitting under the same URL root reads as more related than they
+are, and was flagged as a live confusion source in K-187's terminology
+audit. The new prefix ("ab-initio-vqe") removes that visual/URL-level
+collision entirely while keeping "VQE" itself -- accurate here, this
+endpoint genuinely runs one.
 
 Distinct, parallel path to the existing POST /pharma/vqe
 (api/routes/pharma.py) and engines/vita_engine.py::compute_vqe() — both of
@@ -91,7 +109,9 @@ class UniversalVQERequest(BaseModel):
         return v
 
 
-@router.post("/pharma/vqe/universal/jobs", status_code=202)
+@router.post("/pharma/ab-initio-vqe/jobs", status_code=202)
+@router.post("/pharma/vqe/universal/jobs", status_code=202, deprecated=True,
+             include_in_schema=False)
 async def start_universal_vqe_job(
     payload: UniversalVQERequest, request: Request, response: Response,
     background_tasks: BackgroundTasks,
@@ -102,7 +122,7 @@ async def start_universal_vqe_job(
     qubit_ceiling active space)."""
     account_id = await resolve_account_id(request)
     await _check_domain_license_or_credit(
-        request, payload.qubit_ceiling, endpoint="/pharma/vqe/universal/jobs"
+        request, payload.qubit_ceiling, endpoint="/pharma/ab-initio-vqe/jobs"
     )
 
     job_id = await create_job(account_id, payload)
@@ -112,7 +132,8 @@ async def start_universal_vqe_job(
     return {"status": "queued", "job_id": job_id}
 
 
-@router.get("/pharma/vqe/universal/jobs/{job_id}")
+@router.get("/pharma/ab-initio-vqe/jobs/{job_id}")
+@router.get("/pharma/vqe/universal/jobs/{job_id}", deprecated=True, include_in_schema=False)
 async def get_universal_vqe_job(job_id: str, request: Request):
     account_id = await resolve_account_id(request)
 
@@ -125,7 +146,8 @@ async def get_universal_vqe_job(job_id: str, request: Request):
     return {"status": "ok", **job}
 
 
-@router.get("/pharma/vqe/universal/jobs")
+@router.get("/pharma/ab-initio-vqe/jobs")
+@router.get("/pharma/vqe/universal/jobs", deprecated=True, include_in_schema=False)
 async def list_universal_vqe_jobs(
     request: Request, limit: int = 20, offset: int = 0,
 ):
@@ -134,13 +156,18 @@ async def list_universal_vqe_jobs(
     return {"status": "ok", "jobs": jobs, "count": len(jobs)}
 
 
-@router.get("/pharma/vqe/universal/capabilities")
+@router.get("/pharma/ab-initio-vqe/capabilities")
+@router.get("/pharma/vqe/universal/capabilities", deprecated=True, include_in_schema=False)
 async def universal_vqe_capabilities():
     """Honest disclosure of what this endpoint is and is not — distinct
-    from the heuristic /pharma/vqe, which POST /pharma/vqe/universal/jobs
-    should never be confused with."""
+    from the heuristic /pharma/vqe, which POST /pharma/ab-initio-vqe/jobs
+    should never be confused with (K-188: moved off the old
+    /pharma/vqe/universal/* path specifically to remove that URL-level
+    collision; old path kept alive, hidden from the schema)."""
     return {
         "status": "ok",
+        "canonical_endpoint_prefix": "/pharma/ab-initio-vqe",
+        "legacy_endpoint_prefix_deprecated": "/pharma/vqe/universal",
         "description": (
             "Real ab initio ground-state energy: SMILES -> RDKit 3D geometry "
             "-> PySCF Hartree-Fock -> OpenFermion Jordan-Wigner mapping -> "
