@@ -33,9 +33,12 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 _VALID_PROVIDERS = {"strateos", "emerald"}
+# Public alias -- api/routes/synthesis.py's BYOK credential endpoints
+# (K-197, 01.09.2026) validate against this rather than duplicating the set.
+SUPPORTED_SYNTHESIS_PROVIDERS = _VALID_PROVIDERS
 
 # No verified public API contract for either provider exists (see module
 # docstring) -- these env vars are honest hook points for a FUTURE real
@@ -90,34 +93,58 @@ def generate_worklist(candidates: List[Dict[str, Any]], provider: str) -> Dict[s
     }
 
 
-async def _try_submit_synthesis_order(provider: str, worklist_rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+async def _try_submit_synthesis_order(
+    provider: str,
+    worklist_rows: List[Dict[str, Any]],
+    byok_key: Optional[str] = None,
+) -> Dict[str, Any]:
     """Best-effort, always-safe attempt to hand a worklist to a real
     provider. Mirrors _try_anchor_receipt()'s contract: never raises, every
     outcome (not configured, provider unknown) is a disclosed dict.
 
+    K-197 (01.09.2026, audit/findings/K.md): `byok_key` is the caller's own
+    decrypted Strateos/Emerald credential (api/utils/synthesis_credentials.py),
+    looked up by api/routes/synthesis.py BEFORE this call -- this function
+    itself never touches the credential store or decryption, it only
+    receives an already-resolved plaintext key or None. Precedence: the
+    caller's own key first, then the platform-wide env var ("Якщо не має
+    то апі наше" -- partner, 01.09.2026), then not-configured.
+
     In this deployment there is no real Strateos/Emerald HTTP client to
-    call -- see module docstring -- so this always returns submitted=False.
-    The env-var check exists as an honest hook point: even if a key were
-    set, this build still has no client code to use it with, and says so.
+    call -- see module docstring -- so this ALWAYS returns submitted=False
+    regardless of credential_source, exactly as before this change. What's
+    new is which key (if any) is honestly named in `credential_source`, so
+    a caller who registered their own key sees that reflected, rather than
+    an identical message to someone with no credential configured at all.
     """
     if provider not in _VALID_PROVIDERS:
-        return {"submitted": False, "reason": f"unknown provider '{provider}'"}
+        return {"submitted": False, "reason": f"unknown provider '{provider}'",
+                "credential_source": None}
 
     env_var = _PROVIDER_ENV_VARS[provider]
-    if not os.environ.get(env_var):
+    if byok_key:
+        credential_source = "byok"
+    elif os.environ.get(env_var):
+        credential_source = "platform_default"
+    else:
         return {
             "submitted": False,
-            "reason": f"{provider} API not configured in this deployment "
-                      f"({env_var} not set; no real client implemented -- "
-                      f"see core/synthesis_executor.py module docstring)",
+            "reason": f"{provider} API not configured — no BYOK key registered "
+                      f"for this account (POST /pharma/synthesis/credentials) "
+                      f"and the platform default ({env_var}) is not set in "
+                      f"this deployment; no real client implemented -- see "
+                      f"core/synthesis_executor.py module docstring",
+            "credential_source": None,
         }
 
-    # A key is present, but no real client exists to use it with in this
-    # build (see module docstring: no verified public contract to target
-    # for either provider). Disclose that honestly rather than fabricate a
-    # submission.
+    # A key is present (the account's own, or the platform default), but no
+    # real client exists to use it with in this build (see module docstring:
+    # no verified public contract to target for either provider). Disclose
+    # that honestly rather than fabricate a submission.
     return {
         "submitted": False,
-        "reason": f"{env_var} is set, but no real {provider} API client is "
+        "reason": f"A {credential_source.replace('_', ' ')} {provider} API key "
+                  f"is configured, but no real {provider} API client is "
                   f"implemented in this deployment yet",
+        "credential_source": credential_source,
     }

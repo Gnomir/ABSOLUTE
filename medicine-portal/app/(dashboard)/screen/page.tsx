@@ -2136,9 +2136,19 @@ interface SynthesisSubmitResponse {
   provider: string;
   provider_configured: boolean;
   provider_note: string;
+  // K-197 (01.09.2026): "byok" | "platform_default" | null -- which
+  // credential (if any) this attempt actually used.
+  credential_source: string | null;
   n_entries: number;
   n_skipped_no_smiles: number;
   reproducibility_receipt: SynthesisReceipt;
+}
+
+interface SynthesisCredential {
+  provider: string;
+  key_last4: string;
+  is_active: boolean;
+  updated_at: string | null;
 }
 
 interface SynthesisJob {
@@ -2174,7 +2184,18 @@ function SynthesisTab() {
 
   const [history, setHistory] = useState<SynthesisJobHistoryEntry[]>([]);
 
-  useEffect(() => { refreshHistory(); }, []);
+  // K-197 (01.09.2026): BYOK provider credentials -- "API постачальника -
+  // це і є лабораторії в яких працюють науковці. Для них потрібно
+  // створити поле для апі. Якщо не має то апі наше" (партнер). Кожен
+  // акаунт може зареєструвати власний Strateos/Emerald ключ; якщо ні —
+  // POST /pharma/synthesis/worklist сам відкотиться до платформного
+  // дефолту (якщо налаштований) або чесно повідомить, що жодного немає.
+  const [credentials, setCredentials] = useState<SynthesisCredential[]>([]);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [savingKey, setSavingKey] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
+
+  useEffect(() => { refreshHistory(); refreshCredentials(); }, []);
 
   async function refreshHistory() {
     try {
@@ -2182,6 +2203,36 @@ function SynthesisTab() {
       setHistory(r.data?.jobs ?? []);
     } catch { /* history is supplementary */ }
   }
+
+  async function refreshCredentials() {
+    try {
+      const r = await apiClient.get('/pharma/synthesis/credentials');
+      setCredentials(r.data?.credentials ?? []);
+    } catch { /* credentials list is supplementary */ }
+  }
+
+  async function saveKey() {
+    if (apiKeyInput.trim().length < 8) { setKeyError('Ключ надто короткий (мінімум 8 символів)'); return; }
+    setSavingKey(true); setKeyError(null);
+    try {
+      await apiClient.post('/pharma/synthesis/credentials', { provider, api_key: apiKeyInput.trim() });
+      setApiKeyInput('');
+      refreshCredentials();
+    } catch (err: unknown) {
+      setKeyError(apiErrMsg(err, 'Не вдалося зберегти ключ'));
+    } finally { setSavingKey(false); }
+  }
+
+  async function deleteKey(p: string) {
+    try {
+      await apiClient.delete(`/pharma/synthesis/credentials/${p}`);
+      refreshCredentials();
+    } catch (err: unknown) {
+      setKeyError(apiErrMsg(err, 'Не вдалося видалити ключ'));
+    }
+  }
+
+  const credentialForProvider = credentials.find(c => c.provider === provider);
 
   async function submit() {
     const lines = candidatesText.split('\n').map(s => s.trim()).filter(Boolean);
@@ -2258,6 +2309,38 @@ function SynthesisTab() {
         </button>
       </div>
 
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.3rem' }}>ВЛАСНИЙ API-КЛЮЧ ЛАБОРАТОРІЇ ({provider}, опційно)</div>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', lineHeight: 1.5, margin: '0 0 0.6rem 0' }}>
+          Якщо ваша лабораторія має власний {provider}-акаунт — вкажіть тут її ключ; він шифрується (AES-256-GCM) і використовується лише для ваших запитів.
+          Якщо ключа немає — використовується платформний дефолт (за наявності) або чесно повідомляється, що жодного немає.
+        </p>
+        {credentialForProvider ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', padding: '0.5rem 0.7rem', background: 'var(--bg-void)', border: '1px solid var(--mint)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)' }}>
+              ✓ Ключ налаштовано (…{credentialForProvider.key_last4})
+            </span>
+            <button onClick={() => deleteKey(provider)} style={{ background: 'transparent', border: '1px solid var(--red)', color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, padding: '0.3rem 0.6rem', cursor: 'pointer' }}>
+              ВИДАЛИТИ
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: '0.4rem', maxWidth: '420px' }}>
+            <input
+              type="password"
+              value={apiKeyInput}
+              onChange={e => setApiKeyInput(e.target.value)}
+              placeholder={`${provider} API key`}
+              style={{ ...inputStyle, flex: 1 }}
+            />
+            <button onClick={saveKey} disabled={savingKey} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--cyan)', color: 'var(--cyan)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, cursor: savingKey ? 'not-allowed' : 'pointer', opacity: savingKey ? 0.6 : 1 }}>
+              {savingKey ? <Loader2 size={12} /> : 'ЗБЕРЕГТИ'}
+            </button>
+          </div>
+        )}
+        {keyError && <div style={{ marginTop: '0.4rem' }}><ErrBox msg={keyError} /></div>}
+      </div>
+
       {submitError && <ErrBox msg={submitError} />}
 
       {job && (
@@ -2280,6 +2363,11 @@ function SynthesisTab() {
               ? '✓ Замовлення реально відправлено постачальнику'
               : `⚠ Постачальник не підключений${'provider_note' in job && job.provider_note ? ' — ' + job.provider_note : ' — worklist сформовано, передайте CSV вручну'}`}
           </div>
+          {'credential_source' in job && job.credential_source && (
+            <div style={{ marginTop: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+              Джерело ключа: {job.credential_source === 'byok' ? 'ваш власний (BYOK)' : 'платформний дефолт'}
+            </div>
+          )}
           {job.reproducibility_receipt && (
             <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
               SHA-256: {job.reproducibility_receipt.receipt_hash.slice(0, 24)}…

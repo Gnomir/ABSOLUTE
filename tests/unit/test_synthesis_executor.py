@@ -100,3 +100,50 @@ class TestTrySubmitSynthesisOrder:
             result = await _try_submit_synthesis_order(provider, [{"smiles": "CCO"}])
             assert result["submitted"] is False
             assert isinstance(result["reason"], str) and result["reason"]
+
+
+class TestByokCredentialSource:
+    """K-197 (01.09.2026, audit/findings/K.md): each account can now
+    register its own Strateos/Emerald key (api/utils/synthesis_credentials.py)
+    -- these tests cover the credential_source disclosure this function
+    gained to reflect that, and confirm the honest-stub contract
+    (submitted always False) holds regardless of which key is used."""
+
+    @pytest.mark.asyncio
+    async def test_no_credential_source_none_when_nothing_configured(self, monkeypatch):
+        monkeypatch.delenv("STRATEOS_API_KEY", raising=False)
+        result = await _try_submit_synthesis_order("strateos", [{"smiles": "CCO"}])
+        assert result["submitted"] is False
+        assert result["credential_source"] is None
+
+    @pytest.mark.asyncio
+    async def test_platform_default_source_when_only_env_var_set(self, monkeypatch):
+        monkeypatch.setenv("STRATEOS_API_KEY", "platform_key_for_test")
+        result = await _try_submit_synthesis_order("strateos", [{"smiles": "CCO"}])
+        assert result["submitted"] is False
+        assert result["credential_source"] == "platform_default"
+
+    @pytest.mark.asyncio
+    async def test_byok_source_takes_precedence_over_platform_default(self, monkeypatch):
+        # Even with the platform env var ALSO set, an account's own key wins.
+        monkeypatch.setenv("STRATEOS_API_KEY", "platform_key_for_test")
+        result = await _try_submit_synthesis_order(
+            "strateos", [{"smiles": "CCO"}], byok_key="sk-account-own-key",
+        )
+        assert result["submitted"] is False
+        assert result["credential_source"] == "byok"
+        assert "byok" in result["reason"] or "byok" in result["reason"].replace("_", " ")
+
+    @pytest.mark.asyncio
+    async def test_byok_source_used_even_without_platform_default(self, monkeypatch):
+        monkeypatch.delenv("EMERALD_API_KEY", raising=False)
+        result = await _try_submit_synthesis_order(
+            "emerald", [{"smiles": "CCO"}], byok_key="sk-account-own-key",
+        )
+        assert result["submitted"] is False
+        assert result["credential_source"] == "byok"
+
+    @pytest.mark.asyncio
+    async def test_unknown_provider_reports_no_credential_source(self):
+        result = await _try_submit_synthesis_order("unknown_provider", [], byok_key="x")
+        assert result["credential_source"] is None

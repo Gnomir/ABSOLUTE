@@ -9348,4 +9348,83 @@ entangl` — **латиницею**, тож жодного разу не спі�
 
 ---
 
+## K-197 (01.09.2026) — Synthesis Executor: BYOK-поле для власного API-ключа лабораторії
+
+**Контекст:** партнер, раніше в цій сесії (перервано переходом на
+термінологічний аудит, K-187): "ВІД СКРИНІНГУ ДО ФІЗИЧНОГО СИНТЕЗУ чому
+цей інструмент досі не працює" → "API постачальника - це і є
+лабораторії в яких працють науковці. Для них потрібно створити поле для
+апі" → "Якщо не має то апі наше". Синтез-екзекутор
+(`core/synthesis_executor.py`) — свідома, чесна заглушка (K-16): жодного
+верифікованого публічного REST-контракту для масової відправки сполук
+не існує ні в Strateos (Autoprotocol), ні в Emerald (SLL), тож
+`_try_submit_synthesis_order()` завжди чесно повертає `submitted:
+False`. До цієї сесії єдиним джерелом ключа був один глобальний
+серверний env var (`STRATEOS_API_KEY`/`EMERALD_API_KEY`) — жоден
+окремий акаунт/лабораторія не міг підключити власний ключ.
+
+**Що зроблено:** повний BYOK-цикл, той самий шаблон, що вже існує для
+LLM-провайдерів Lab Assistant (`api/utils/credential_vault.py` +
+`POST/GET/DELETE /lab/credentials`, сесія 231):
+- Нова таблиця `synthesis_provider_credentials` (міграція
+  `synthesis_provider_credentials_001`, той самий shape що
+  `client_llm_credentials`, AES-256-GCM шифрування, `key_last4` для UI,
+  unique index на `(account_id, provider)`).
+- `api/utils/synthesis_credentials.py` — CRUD-шар (save/list/delete/
+  get_decrypted_key), raw SQL через `AsyncSessionLocal`, той самий
+  стиль що сусідній `synthesis_jobs.py`.
+- `core/synthesis_executor.py::_try_submit_synthesis_order()` тепер
+  приймає опціональний `byok_key` і повертає `credential_source`
+  (`"byok"`/`"platform_default"`/`None`) — **пріоритет: акаунтний ключ
+  → платформний env var → нічого**, точно як просив партнер. Чесність
+  заглушки НЕ порушена: `submitted` лишається `False` завжди в цьому
+  деплойменті незалежно від джерела ключа — змінюється лише яке саме
+  джерело чесно назване в `reason`.
+- 3 нові ендпоінти `api/routes/synthesis.py`: `POST/GET/DELETE
+  /pharma/synthesis/credentials` — ідентичний UX до `/lab/credentials`
+  (plaintext ніколи не логується/не повертається).
+- `submit_worklist()` тепер шукає акаунтний ключ ПЕРЕД викликом
+  `_try_submit_synthesis_order()` і повертає `credential_source` у
+  відповіді.
+- **UI:** нова панель "ВЛАСНИЙ API-КЛЮЧ ЛАБОРАТОРІЇ" у вкладці СИНТЕЗ
+  (`screen/page.tsx`) — саме там, де партнер поставив запитання "чому
+  не працює". Поле вводу ключа (password-type), кнопка ЗБЕРЕГТИ/
+  ВИДАЛИТИ, і рядок "Джерело ключа: ваш власний (BYOK) / платформний
+  дефолт" у результаті worklist-запиту.
+
+**4-рівнева жива верифікація (усі 4 рівні, вперше за кілька K-записів
+поспіль — Chrome MCP реконнектнувся цієї сесії):**
+1. **Ядро/тести** — новий `tests/unit/test_synthesis_credentials.py`
+   (12 тестів: storage-шар + 3 HTTP-ендпоінти) + 5 нових тестів у
+   `test_synthesis_executor.py` (`TestByokCredentialSource`) — усі
+   разом з існуючими `test_synthesis_jobs.py`/`test_lab_agent_byok.py`:
+   **76/76**.
+2. **API** — реальна alembic-міграція застосована до живого
+   Docker+Postgres (`vqe_jobs_001 → synthesis_provider_credentials_001`);
+   перебудований `absolute-api`; повний живий curl-цикл через реального
+   залогіненого admin-користувача (JWT httpOnly cookie + CSRF): збережено
+   ключ → підтверджено в списку (без plaintext) → worklist для strateos
+   показав `credential_source: "byok"` → worklist для emerald (без
+   жодного ключа) показав `credential_source: null` з чесним
+   поясненням → видалено ключ → повторний worklist для strateos
+   підтвердив відкат на `null` (платформний env var теж не
+   налаштований у цьому деплойменті — очікувана поведінка).
+3. **SDK/UI** — `npx tsc --noEmit` чисто; перебудований `absolute-web`.
+4. **Живий клік у браузері** — **вперше виконано в цьому ланцюжку
+   K-188-K-196** (Chrome MCP реконнектнувся): реальний логін
+   (admin/Admin123!) → вкладка СИНТЕЗ → введено тестовий ключ у реальне
+   поле → збережено (UI показав "✓ Ключ налаштовано (…9999)") →
+   сформовано worklist → UI реально відобразив "Джерело ключа: ваш
+   власний (BYOK)" → видалено ключ через реальний клік, форма
+   повернулась до пустого стану. Скріншоти зроблено на кожному кроці.
+
+**Файли:** `alembic/versions/synthesis_provider_credentials_001_add_table.py`
+(новий), `api/utils/synthesis_credentials.py` (новий),
+`core/synthesis_executor.py`, `api/routes/synthesis.py`,
+`medicine-portal/app/(dashboard)/screen/page.tsx`,
+`tests/unit/test_synthesis_executor.py`,
+`tests/unit/test_synthesis_credentials.py` (новий).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
