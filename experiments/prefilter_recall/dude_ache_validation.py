@@ -56,7 +56,17 @@ _TARGET = sys.argv[2] if len(sys.argv) > 2 else "ache"
 _DUDE_DIR = Path(_os.environ.get("TEMP", "/tmp")) / _DUDE_FOLDER
 _ACTIVES_FILE = _DUDE_DIR / "actives_final.ism"
 _DECOYS_FILE = _DUDE_DIR / "decoys_final.ism"
-_OUT_FILE = Path(__file__).resolve().parent / f"dude_{_TARGET}_validation_result.json"
+# K-205 (01.09.2026): a LIT-PCBA run against target "esr1" collided with
+# and silently overwrote the existing DUD-E "esr1" result file (same
+# _TARGET, different source benchmark) -- restored from git after the
+# fact. Keep the existing dude_{target}_... filename (backward compatible
+# with all committed DUD-E results) only when the source folder is
+# actually a dude_* one; any other benchmark folder (e.g. litpcba_*) gets
+# its own folder-prefixed filename so it can never collide again.
+if _DUDE_FOLDER.startswith("dude_"):
+    _OUT_FILE = Path(__file__).resolve().parent / f"dude_{_TARGET}_validation_result.json"
+else:
+    _OUT_FILE = Path(__file__).resolve().parent / f"{_DUDE_FOLDER}_{_TARGET}_validation_result.json"
 
 
 def _load_ism(path: Path, label: int) -> list:
