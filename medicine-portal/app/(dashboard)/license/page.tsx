@@ -23,9 +23,9 @@ function daysUntil(iso: string): number {
     return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
 }
 
-function InfoRow({ label, value, accent }: { label: string; value: string; accent?: string }) {
+function InfoRow({ label, value, accent, title }: { label: string; value: string; accent?: string; title?: string }) {
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }} title={title}>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>{label}</div>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: accent || 'var(--text-primary)' }}>{value}</div>
         </div>
@@ -139,7 +139,12 @@ export default function LicensePage() {
                     {info.license_key}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
-                    <InfoRow label="MAX QUBITS" value={TIER_QUBIT_LABEL[info.tier] || '—'} accent={tierAccent} />
+                    <InfoRow
+                        label="MAX QUBITS"
+                        value={TIER_QUBIT_LABEL[info.tier] || '—'}
+                        accent={tierAccent}
+                        title="Ліцензійна межа масштабу для A.B.S.O.L.U.T.E.'s O(1) амплітудної формули (K-187, 01.09.2026) — математичний параметр розмірності, не кількість фізичних кубітів."
+                    />
                     <InfoRow label="REQUESTS/MONTH" value={info.max_validations_per_month ? info.max_validations_per_month.toLocaleString() : '∞'} />
                     <InfoRow label="EXPIRES" value={formatDate(info.expires_at)} accent={daysLeft <= 30 ? 'var(--red)' : undefined} />
                     <InfoRow label="DAYS LEFT" value={`${daysLeft}d`} accent={daysLeft <= 60 ? 'var(--amber)' : 'var(--mint)'} />

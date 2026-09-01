@@ -206,12 +206,23 @@ LLM-викликач). **Дисертації/paper-документи (`docs/pa
      amplitude" → line 452 "Not a simulation" одразу поруч) — уже
      кошик D, зразок стилю K-190 і наслідувало.
 
-   **Ще не пройдено вручну:** medicine-portal UI-тексти (13 файлів,
-   переважно дрібні лічильники по 1-7 хітів кожен — найбільша
-   лишається `chem/page.tsx` 13), `pharma_cascade.py`,
+   **✅ medicine-portal UI-тексти пройдено (K-191/K-192, 01.09.2026):**
+   grep на буквально-видимі лейбли (не TS-поля) знайшов 6 місць
+   всього по всьому `medicine-portal` — усі 6 виправлено (hover-
+   tooltip, без зміни JSON-контракту): `chem/page.tsx` (2),
+   `license/page.tsx` (1), `compliance/page.tsx` (2), `reports/
+   page.tsx` (1). Свідомо не займано: `billing/credits/page.tsx`'s
+   "QUANTUM CREDITS" (established billing-SKU бренд, окреме рішення,
+   поза обсягом), і computation-footer рядки (`ask/page.tsx`,
+   `screen/page.tsx` та інші) — там рендериться ЗНАЧЕННЯ поля
+   (`"rust_native"` тощо), не слово "quantum", тож фіксувати нема що.
+
+   **Ще не перевірено вручну:** `pharma_cascade.py`,
    `pharma_chem_validate.py`, `pharma_library.py`, `pharma_sdf.py`,
    `pharma_formula_invariant_sentinel.py`, `synthesis.py`,
-   `ai_pipeline.py` — усі ≤3 хіти кожен, не перевірено цієї сесії.
+   `ai_pipeline.py` — усі ≤3 хіти кожен; за спостереженим патерном
+   (K-190) очікується, що це майже завжди кошик C/E, не B, але не
+   підтверджено.
 4. Для кожного підтвердженого B — виправити текст (додати короткий
    диклеймер чи перефразувати), тим самим 4-рівневим live-циклом, що
    решта пайплайну (`docs/WORK_DISCIPLINE.md`).

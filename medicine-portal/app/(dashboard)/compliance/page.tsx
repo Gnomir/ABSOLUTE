@@ -36,9 +36,16 @@ const DOMAINS = [
 ];
 const MODELS = ['bbb', 'pgp', 'herg', 'dili'] as const;
 
-function Section({ label }: { label: string }) {
-  return <div className="section-label" style={labelStyle}>{label}</div>;
+function Section({ label, title }: { label: string; title?: string }) {
+  return <div className="section-label" style={labelStyle} title={title}>{label}</div>;
 }
+
+// K-191 (01.09.2026, terminology-honesty audit): "кубітів" here is
+// A.B.S.O.L.U.T.E.'s O(1) amplitude-formula dimensionality parameter, not
+// physical/simulated quantum hardware -- see CLAUDE.md and docs/roadmaps/
+// ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md.
+const _QUBIT_SECTION_TOOLTIP =
+  "Математичний параметр розмірності O(1)-формули A.B.S.O.L.U.T.E., не фізичний кубіт.";
 
 function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} style={{ ...inputStyle, ...(props.style || {}) }} />;
@@ -222,7 +229,7 @@ function FullPackageCheck() {
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.7rem', marginBottom: '0.8rem' }}>
         <div><Section label="ID СИСТЕМИ / КАМПАНІЇ" /><TextInput value={systemId} onChange={e => setSystemId(e.target.value)} /></div>
         <div><Section label="ДОМЕН" /><Select value={domain} onChange={e => setDomain(e.target.value)}>{DOMAINS.map(d => <option key={d} value={d}>{d}</option>)}</Select></div>
-        <div><Section label="КУБІТІВ" /><TextInput type="number" value={qubits} onChange={e => setQubits(Number(e.target.value))} /></div>
+        <div><Section label="КУБІТІВ" title={_QUBIT_SECTION_TOOLTIP} /><TextInput type="number" value={qubits} onChange={e => setQubits(Number(e.target.value))} /></div>
       </div>
       <RunButton onClick={run} loading={loading} disabled={!systemId.trim()} label="СФОРМУВАТИ ПОВНИЙ ПАКЕТ" icon={Package} />
       {error && <ErrBox msg={error} />}
@@ -773,7 +780,7 @@ function EngineConsensusCheck() {
 
   return (
     <div style={panelStyle}>
-      <div style={{ marginBottom: '0.8rem', maxWidth: '260px' }}><Section label="МАСШТАБ ВАШОГО СКРИНІНГУ (КУБІТІВ)" /><TextInput type="number" value={nQubits} onChange={e => setNQubits(Number(e.target.value))} /></div>
+      <div style={{ marginBottom: '0.8rem', maxWidth: '260px' }}><Section label="МАСШТАБ ВАШОГО СКРИНІНГУ (КУБІТІВ)" title={_QUBIT_SECTION_TOOLTIP} /><TextInput type="number" value={nQubits} onChange={e => setNQubits(Number(e.target.value))} /></div>
       <RunButton onClick={run} loading={loading} label="ПЕРЕВІРИТИ КОНСЕНСУС РУШІЇВ" icon={ShieldCheck} />
       {error && <ErrBox msg={error} />}
       {result && (

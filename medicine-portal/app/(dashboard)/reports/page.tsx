@@ -345,7 +345,11 @@ function ComplianceTab() {
             <input value={systemId} onChange={e => setSystemId(e.target.value)} style={inputStyle} />
           </div>
           <div>
-            <div className="section-label" style={{ marginBottom: '0.4rem' }}>МАСШТАБ (КУБІТІВ)</div>
+            <div
+              className="section-label"
+              style={{ marginBottom: '0.4rem' }}
+              title="Математичний параметр розмірності O(1)-формули A.B.S.O.L.U.T.E. (K-187, 01.09.2026), не фізичний кубіт."
+            >МАСШТАБ (КУБІТІВ)</div>
             <input type="number" value={qubits} onChange={e => setQubits(Number(e.target.value))} style={inputStyle} />
           </div>
         </div>
