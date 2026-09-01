@@ -72,6 +72,7 @@ from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.dili_herg_predictor import predict as _predict_dili_herg
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
 from core.target_reference_screening import target_similarity_scores_batch as _target_similarity_scores_batch
+from core.target_prefilter_validation import get_validation_status as _target_validation_status
 from core.precognition_sampling import precognition_sample_size as _precognition_sample_size
 from core.precognition_sampling import phi_equidistant_indices as _phi_equidistant_indices
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
@@ -1086,6 +1087,16 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         binding_energies[i] = -(
             amp * 12.0 * sim_term * mw_term * flex_term
         )
+
+    # K-206 (01.09.2026, audit/findings/K.md): honest external-validation
+    # status alongside the raw similarity score -- packaged for site/MCP/
+    # agent consumers per partner's explicit request ("опис можливостей і
+    # рекомендації, для агентів"), not just documented in a paper an API
+    # caller will never read. See core/target_prefilter_validation.py and
+    # docs/papers/PAPER_PREFILTER_INVENTION_2026.md.
+    if target_match_info is not None:
+        target_match_info["validation"] = _target_validation_status(
+            target_match_info.get("target_key"))
 
     # Hit filtering (boolean masking)
     hit_mask = binding_energies <= body.binding_threshold_kcal
@@ -3602,7 +3613,64 @@ async def pharma_capabilities():
         },
         "mathematical_certification": _pharma_math_certification(),
         "engines": build_engine_info(),
-        "license_tiers": build_license_tiers()
+        "license_tiers": build_license_tiers(),
+        "target_prefilter_validation": _target_prefilter_validation_summary(),
+    }
+
+
+def _target_prefilter_validation_summary() -> Dict:
+    """K-206 (01.09.2026, audit/findings/K.md): honest, machine-readable
+    summary of core/target_prefilter_validation.py's external-validation
+    data for AI agents/API consumers deciding whether to trust a given
+    target_protein's similarity score -- see PAPER_PREFILTER_INVENTION_
+    2026.md for the full methodology and per-target numbers this
+    summarizes."""
+    from core.target_prefilter_validation import DUDE_VALIDATION, LITPCBA_VALIDATION
+    from core.target_reference_screening import known_targets as _known_curated_targets
+    n_curated = len(_known_curated_targets())
+    n_dude = len(DUDE_VALIDATION)
+    n_litpcba = len(LITPCBA_VALIDATION)
+    # >0.55 = a real, if modest, positive signal (idh1: 0.606); ~0.5 = no
+    # signal (esr1_ant: 0.522, statistically a coin flip); <0.5 = worse
+    # than random (mtor: 0.366). A 0.65 "strong" bar would have called
+    # idh1's genuine recovery "0 of 3 positive" -- technically true for
+    # "strong" but misleading about what idh1 actually showed (see the
+    # paper's own §5.4 framing: "скромний, але реальний позитив").
+    n_litpcba_positive = sum(1 for v in LITPCBA_VALIDATION.values() if v["auc_after_fix"] > 0.55)
+    return {
+        "status": "ok",
+        "summary": (
+            f"{n_dude} of {n_curated} curated targets externally validated "
+            f"against DUD-E; {n_litpcba} of those {n_dude} cross-validated "
+            f"against LIT-PCBA (a less-biased benchmark). Only {n_litpcba_positive} "
+            f"of {n_litpcba} retained even a modest real positive signal on "
+            "LIT-PCBA (the rest were at or below random) -- DUD-E's own "
+            "documented decoy-construction bias (Chen et al. 2019, PLoS ONE) "
+            "means a high DUD-E score alone should NOT be read as proof of "
+            "real screening quality for an untested target."
+        ),
+        "n_curated_targets": n_curated,
+        "n_dude_validated": n_dude,
+        "n_litpcba_cross_validated": n_litpcba,
+        "recommendation_for_agents": (
+            "Before relying on a target_match similarity score for ranking "
+            "decisions, check target_match.validation.externally_validated. "
+            "If true and 'LIT-PCBA' is in benchmarks_tested, treat it as a "
+            "real (if benchmark-dependent) signal. If true but only "
+            "'DUD-E' is in benchmarks_tested, treat the score as unverified "
+            "against realistic data -- DUD-E alone has repeatedly "
+            "overstated real quality in this project's own testing "
+            "(AUC 0.95 on DUD-E corresponded to 0.37-0.61 on LIT-PCBA for "
+            "the same 3 targets checked). If externally_validated is false, "
+            "the score is a real similarity computation but its ranking "
+            "quality is completely unverified -- use it only as one weak "
+            "signal among several, never as a sole gate for an expensive "
+            "downstream decision (synthesis, wet-lab assay spend)."
+        ),
+        "paper": "docs/papers/PAPER_PREFILTER_INVENTION_2026.md",
+        "agent_guide": "mcp_server/AGENT_GUIDE.md",
+        "dude_validated_targets": sorted(DUDE_VALIDATION.keys()),
+        "litpcba_cross_validated_targets": sorted(LITPCBA_VALIDATION.keys()),
     }
 
 

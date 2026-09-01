@@ -9843,4 +9843,71 @@ filename collision fix, підтверджено регресійним прог
 
 ---
 
+## K-206 (01.09.2026) — Пакування результату для сайту/MCP/агентів: `target_match.validation`, capabilities-зведення, `mcp_server/AGENT_GUIDE.md`
+
+**Контекст:** партнер: "ні [не продовжуй розширювати LIT-PCBA], підготуй
+інструмент для сайту, а також для мсп, опис можливостей і
+рекомендації, для агентів. Ми зробили що могли." Консолідація K-198–
+K-205: реальні DUD-E/LIT-PCBA числа тепер вживлені у сам живий продукт
+(API/UI/MCP), не лишаються лише в науковій роботі, яку жоден
+програмний викликач не прочитає.
+
+**Що зроблено:**
+1. **`core/target_prefilter_validation.py`** (новий) — статичні дані
+   з усіх 32 прогонів валідації (29 DUD-E + 3 LIT-PCBA,
+   `experiments/prefilter_recall/*.json`), функція
+   `get_validation_status(target_key)` — завжди повертає чесний
+   статус (навіть "не перевірено" замість мовчазного пропуску) з
+   людинозрозумілою нотаткою.
+2. **`api/routes/pharma.py`** — `target_match.validation` тепер
+   заповнюється на кожному виклику `/pharma/screen` з реальним
+   target-match. `GET /pharma/capabilities` отримав новий блок
+   `target_prefilter_validation` (зведення + список
+   validated-мішеней + `recommendation_for_agents` — текст-
+   інструкція для машинного читача).
+3. **`mcp_server/server.py`** — опис MCP-інструмента `pharma_screen`
+   переписано: тепер прямо каже AI-агенту перевіряти
+   `target_match.validation` перед довірою до ранжування, з
+   конкретним числом (0.95 DUD-E → 0.52 LIT-PCBA для тієї самої
+   мішені) і посиланням на новий довідник.
+4. **`mcp_server/AGENT_GUIDE.md`** (новий) — практичний довідник для
+   будь-якого агента: таблиця рішень (externally_validated=false /
+   лише DUD-E / DUD-E+LIT-PCBA → що робити), конкретні перевірені
+   факти, машинно-читані шляхи доступу до тих самих даних.
+5. **`medicine-portal/app/(dashboard)/screen/page.tsx`** — нова
+   панель під існуючим "Target-aware" блоком: зелена (LIT-PCBA
+   перехресно перевірено) чи амбер (лише DUD-E / зовсім не
+   перевірено), з повним текстом застереження в hover-tooltip.
+6. **`docs/reports/AI_AGENT_SCIENTIFIC_TECHNICAL_GUIDE_2026.md` §13**
+   — новий глосарний запис "Target Prefilter Validation Status" за
+   правилом проєкту (кожен новий значущий термін).
+
+**4-рівнева жива верифікація — усі 4 рівні:**
+1. **Ядро/тести** — 2 нових тести (`test_screen_target_match_carries_
+   honest_validation_status`, `test_screen_target_match_discloses_
+   untested_target_honestly`) + повний `test_pharma.py` (125/125) +
+   `mcp_server/tests/` (99/99) = 224/224.
+2. **API** — перебудований `absolute-api`, живий curl: EGFR (validated,
+   DUD-E-only) повертає коректний `validation`-блок; `GET /pharma/
+   capabilities`'s зведення показує "29 of 133... Only 1 of 3
+   retained even a modest real positive signal" (виправлено після
+   першого прогону — поріг "сильного сигналу" 0.65 хибно показував
+   "0 of 3", хоча idh1 дав реальний скромний позитив 0.606;
+   перероблено на поріг 0.55, перебудовано, підтверджено "1 of 3").
+3. **SDK/UI** — `npx tsc --noEmit` чисто; перебудований `absolute-web`.
+4. **Живий клік у браузері** — реальний логін (admin/Admin123!) →
+   вкладка ДОСЛІДИТИ → скринінг реального EGFR-інгібітора
+   (vandetanib) проти target_protein=EGFR → нова амбер-панель "⚠
+   Перевірено лише на DUD-E — не перехресно перевірено..." реально
+   відображена в браузері під зеленим Target-aware блоком.
+
+**Файли:** `core/target_prefilter_validation.py` (новий),
+`api/routes/pharma.py`, `mcp_server/server.py`,
+`mcp_server/AGENT_GUIDE.md` (новий),
+`medicine-portal/app/(dashboard)/screen/page.tsx`,
+`tests/unit/test_pharma.py`,
+`docs/reports/AI_AGENT_SCIENTIFIC_TECHNICAL_GUIDE_2026.md`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

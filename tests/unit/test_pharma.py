@@ -108,6 +108,53 @@ class TestVirtualScreening:
             f"drug when screened against EGFR: {by_id}")
         assert any("Tanimoto" in note for note in body["methodology_notes"])
 
+    def test_screen_target_match_carries_honest_validation_status(self, client):
+        """K-206 (01.09.2026, audit/findings/K.md): target_match must carry
+        a `validation` sub-dict (core/target_prefilter_validation.py) so
+        API/MCP/UI consumers see the real DUD-E/LIT-PCBA numbers from
+        docs/papers/PAPER_PREFILTER_INVENTION_2026.md, not just a bare
+        similarity score with no honest capability context."""
+        vandetanib = _make_compound(1, mw=475.4, logp=5.2, hbd=1, hba=5, rot_bonds=6)
+        vandetanib["smiles"] = "CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC"
+
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [vandetanib],
+            "target_protein": "EGFR",
+            "binding_threshold_kcal": 0.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        if body.get("target_match") is None:
+            pytest.skip("target_reference_ligands.joblib not present in this environment")
+        validation = body["target_match"]["validation"]
+        # EGFR was externally validated on both DUD-E and (indirectly via
+        # this test suite, not per-target) the paper's methodology.
+        assert validation["externally_validated"] is True
+        assert "DUD-E" in validation["benchmarks_tested"]
+        assert validation["dude"]["auc_after_fix"] == pytest.approx(0.943, abs=0.001)
+        assert "PAPER_PREFILTER_INVENTION_2026.md" in validation["note"]
+
+    def test_screen_target_match_discloses_untested_target_honestly(self, client):
+        """A curated target never run through the DUD-E/LIT-PCBA validation
+        (e.g. CHRM1) must explicitly say externally_validated=False, not
+        silently omit the field or imply the same confidence as EGFR."""
+        aspirin = _make_compound(1, mw=180.16, logp=1.19, hbd=1, hba=3, rot_bonds=2)
+        aspirin["smiles"] = "CC(=O)OC1=CC=CC=C1C(=O)O"
+
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [aspirin],
+            "target_protein": "CHRM1",
+            "binding_threshold_kcal": 0.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        if body.get("target_match") is None:
+            pytest.skip("target_reference_ligands.joblib not present in this environment")
+        validation = body["target_match"]["validation"]
+        assert validation["externally_validated"] is False
+        assert validation["benchmarks_tested"] == []
+        assert "NOT been independently validated" in validation["note"]
+
     def test_screen_target_matched_score_ignores_logp_and_lipinski(self, client):
         """K-198/K-199/K-200 (01.09.2026, audit/findings/K.md): externally
         validated against DUD-E (3 independent public-benchmark targets --

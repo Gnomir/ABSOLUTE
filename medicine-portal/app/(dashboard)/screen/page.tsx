@@ -43,6 +43,14 @@ interface TargetMatch {
   target_name: string;
   chembl_target_id: string;
   n_reference_compounds: number;
+  // K-206 (01.09.2026): honest external-validation status —
+  // core/target_prefilter_validation.py, docs/papers/
+  // PAPER_PREFILTER_INVENTION_2026.md.
+  validation: {
+    externally_validated: boolean;
+    benchmarks_tested: string[];
+    note: string;
+  };
 }
 
 interface ScreenResult {
@@ -987,7 +995,29 @@ function ScreeningTab() {
                 </strong>{' '}— binding_energy зважений на структурну (Tanimoto) подібність до {result.target_match.n_reference_compounds} реальних потужних активних сполук ChEMBL цієї мішені, не лише на MW/logP.
               </div>
             </div>
-          ) : result.methodology_notes?.length > 0 ? (
+          ) : null}
+
+          {result.target_match?.validation && (
+            <div
+              title={result.target_match.validation.note}
+              style={{
+                display: 'flex', alignItems: 'flex-start', gap: '0.5rem', marginTop: '0.4rem',
+                background: 'var(--bg-void)',
+                border: `1px solid ${result.target_match.validation.benchmarks_tested.includes('LIT-PCBA') ? 'var(--mint)' : 'var(--amber)'}`,
+                padding: '0.55rem 0.85rem', cursor: 'help',
+              }}
+            >
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: result.target_match.validation.benchmarks_tested.includes('LIT-PCBA') ? 'var(--mint)' : 'var(--amber)', lineHeight: 1.5 }}>
+                {result.target_match.validation.benchmarks_tested.includes('LIT-PCBA')
+                  ? `✓ Зовнішньо перевірено на DUD-E + LIT-PCBA (наведіть курсор для деталей)`
+                  : result.target_match.validation.externally_validated
+                    ? `⚠ Перевірено лише на DUD-E — не перехресно перевірено на менш упередженому бенчмарку. DUD-E може завищувати реальну якість (наведіть курсор для деталей)`
+                    : `○ Ця мішень НЕ перевірена зовнішньо — сирий сигнал подібності, якість ранжування не підтверджена (наведіть курсор для деталей)`}
+              </span>
+            </div>
+          )}
+
+          {result.methodology_notes?.length > 0 ? (
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--amber-dim)', border: '1px solid var(--amber)', padding: '0.6rem 0.85rem' }}>
               <AlertTriangle size={14} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: '0.1rem' }} />
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
