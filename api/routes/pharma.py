@@ -753,6 +753,12 @@ class ScreenResponse(BaseModel):
     quantum_engine: str
     compounds_screened: int
     qubits_used: int
+    # K-194 (01.09.2026, Phase 2 -- honest API aliases, non-breaking, see
+    # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): same
+    # values as quantum_engine/qubits_used above, under names that don't
+    # imply quantum hardware. Old fields stay populated unchanged.
+    compute_engine: Optional[str] = None
+    compute_dimensions_used: Optional[int] = None
     hits: List[ScreenHit]
     hit_rate_pct: float
     best_binding_energy: float
@@ -918,8 +924,10 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         return ScreenResponse(
             status="success",
             quantum_engine=eng,
+            compute_engine=eng,
             compounds_screened=0,
             qubits_used=0,
+            compute_dimensions_used=0,
             hits=[],
             hit_rate_pct=0.0,
             best_binding_energy=0.0,
@@ -1251,8 +1259,10 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     return ScreenResponse(
         status="success",
         quantum_engine=eng,
+        compute_engine=eng,
         compounds_screened=n,
         qubits_used=qubits,
+        compute_dimensions_used=qubits,
         hits=hits[:500],
         hit_rate_pct=hit_rate,
         best_binding_energy=best_e,
@@ -1317,6 +1327,11 @@ class SelectivityScreenRequest(BaseModel):
 class SelectivityScreenResponse(BaseModel):
     status: str
     quantum_engine: str
+    # K-194 (01.09.2026, Phase 2 -- honest API alias, non-breaking, see
+    # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): same
+    # value as quantum_engine above under a name that doesn't imply
+    # quantum hardware. quantum_engine stays populated unchanged.
+    compute_engine: Optional[str] = None
     targets: List[str]
     compounds_screened: int
     results: List[Dict]
@@ -1413,6 +1428,7 @@ async def selectivity_screening(request: Request, response: Response,
     return SelectivityScreenResponse(
         status="success",
         quantum_engine=eng,
+        compute_engine=eng,
         targets=targets,
         compounds_screened=n,
         results=results[:500],
@@ -1552,6 +1568,12 @@ class FoldResponse(BaseModel):
     quantum_engine: str
     sequence_length: int
     qubits_used: int
+    # K-194 (01.09.2026, Phase 2 -- honest API aliases, non-breaking, see
+    # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): same
+    # values as quantum_engine/qubits_used above, under names that don't
+    # imply quantum hardware. Old fields stay populated unchanged.
+    compute_engine: Optional[str] = None
+    compute_dimensions_used: Optional[int] = None
     conformational_states_per_residue: int
     backbone_resolution_deg: float
     minimum_energy_kcal_mol: float
@@ -1685,8 +1707,10 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
     return FoldResponse(
         status="success",
         quantum_engine=eng,
+        compute_engine=eng,
         sequence_length=n,
         qubits_used=qubits,
+        compute_dimensions_used=qubits,
         conformational_states_per_residue=64,
         backbone_resolution_deg=45.0,
         minimum_energy_kcal_mol=corrected_e,
@@ -1739,6 +1763,12 @@ class VQEResponse(BaseModel):
     molecule: str
     basis_set: str
     qubits_used: int
+    # K-194 (01.09.2026, Phase 2 -- honest API aliases, non-breaking, see
+    # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): same
+    # values as quantum_engine/qubits_used above, under names that don't
+    # imply quantum hardware. Old fields stay populated unchanged.
+    compute_engine: Optional[str] = None
+    compute_dimensions_used: Optional[int] = None
     ground_state_energy_hartree: float
     ground_state_energy_ev: float
     iterations_to_converge: int
@@ -1965,9 +1995,11 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     return VQEResponse(
         status="success",
         quantum_engine=eng,
+        compute_engine=eng,
         molecule=mol,
         basis_set=body.basis_set,
         qubits_used=qubits,
+        compute_dimensions_used=qubits,
         ground_state_energy_hartree=energy_hartree,
         ground_state_energy_ev=energy_ev,
         iterations_to_converge=iters,
@@ -2229,6 +2261,12 @@ class ADMETResponse(BaseModel):
     quantum_engine: str
     compounds_analyzed: int
     qubits_used: int
+    # K-194 (01.09.2026, Phase 2 -- honest API aliases, non-breaking, see
+    # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): same
+    # values as quantum_engine/qubits_used above, under names that don't
+    # imply quantum hardware. Old fields stay populated unchanged.
+    compute_engine: Optional[str] = None
+    compute_dimensions_used: Optional[int] = None
     results: List[Dict]
     computation_time_ms: float
     # Known methodology limitations — added 2026-08-03 after real-compound
@@ -2685,8 +2723,10 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
     return ADMETResponse(
         status="success",
         quantum_engine=eng,
+        compute_engine=eng,
         compounds_analyzed=n,
         qubits_used=qubits,
+        compute_dimensions_used=qubits,
         results=results[:1000],
         computation_time_ms=round(elapsed_ms, 3),
         methodology_notes=sampling_notes + bbb_notes + herg_dili_notes + [
@@ -3164,6 +3204,12 @@ class PhysChemResponse(BaseModel):
     quantum_engine: str
     compounds_analyzed: int
     qubits_used: int
+    # K-194 (01.09.2026, Phase 2 -- honest API aliases, non-breaking, see
+    # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): same
+    # values as quantum_engine/qubits_used above, under names that don't
+    # imply quantum hardware. Old fields stay populated unchanged.
+    compute_engine: Optional[str] = None
+    compute_dimensions_used: Optional[int] = None
     ph_target: float
     results: List[Dict]
     computation_time_ms: float
@@ -3276,8 +3322,10 @@ async def physicochemistry_profile(request: Request, body: PhysChemRequest):
     return PhysChemResponse(
         status="success",
         quantum_engine=eng,
+        compute_engine=eng,
         compounds_analyzed=n,
         qubits_used=qubits,
+        compute_dimensions_used=qubits,
         ph_target=ph,
         results=results,
         computation_time_ms=round(elapsed_ms, 3),

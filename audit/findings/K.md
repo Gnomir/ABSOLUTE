@@ -9216,4 +9216,55 @@ E (легітимна наука/атрибуція до paper'ів) або вж
 
 ---
 
+## K-194 (01.09.2026) — Фаза 2 розпочата: чесні API-аліаси `compute_engine`/`compute_dimensions_used` у `pharma.py`
+
+**Що зроблено:** перший зріз Фази 2 дорожньої карти. Додано 2 нових
+опціональних поля — `compute_engine: Optional[str]` (те саме значення,
+що `quantum_engine`) і `compute_dimensions_used: Optional[int]` (те
+саме значення, що `qubits_used`) — до 6 response-моделей `pharma.py`:
+`ScreenResponse`, `SelectivityScreenResponse` (лише `compute_engine`
+— класу бракує `qubits_used` взагалі), `FoldResponse`, `VQEResponse`,
+`ADMETResponse`, `PhysChemResponse`. Заповнено на всіх 7 місцях
+конструювання (включно з `ScreenResponse`'s окремою zero-compounds
+гілкою на рядку ~924, яку легко пропустити — саме тому додано окремий
+регресійний тест на неї). Старі поля (`quantum_engine`/`qubits_used`)
+лишаються без змін для існуючих викликачів — це чисто адитивний,
+неломкий фікс, підтверджено партнером у Plan Mode цієї сесії ("Додати
+чесні аліаси поруч із старими, без ломки").
+
+**MCP-сервер:** перевірено — `mcp_server/server.py` не хардкодить/не
+фільтрує ці поля десь у `pharma_screen`-подібних dispatch-хендлерах,
+JSON-відповідь API проходить наскрізь. Нові поля вже доступні LLM-
+викликачам через MCP без жодної додаткової зміни коду.
+
+**medicine-portal UI:** свідомо не перемикав на нові поля цієї сесії
+— hover-дисклеймер (K-191/K-192) уже покриває той самий UX-розрив на
+старих полях; перехід UI на нові поля — косметичне поліпшення, не
+критичне, лишається опціональним майбутнім кроком.
+
+**4-рівнева жива верифікація:**
+1. **Ядро/тести** — `tests/unit/test_pharma.py`: новий клас
+   `TestHonestAliasFields` (7 тестів, включно з окремим тестом на
+   zero-compounds гілку) + повний файл 122/122 (було 115, +7 нових).
+2. **API** — перебудований `absolute-api`, живий curl
+   `POST /api/v1/pharma/vqe {"molecule":"H2"}`: `compute_engine ==
+   quantum_engine == "rust_native"`, `compute_dimensions_used ==
+   qubits_used == 4`.
+3. **SDK/UI** — не застосовно окремо (medicine-portal свідомо не
+   перемкнуто, MCP прозорий — обидва підтверджено вище без потреби
+   в перебудові).
+4. **Живий клік у браузері** — не застосовно (без UI-змін цього разу).
+
+**Дорожню карту оновлено:** Фаза 2 позначена "розпочато" з деталями
+першого зрізу; решта кошика C (117 кандидатів, `pharma_chem.py`,
+`pharma_discovery.py`, `pharma_cascade.py`, `pharma_library.py`,
+`pharma_sdf.py`, `ai_pipeline.py`, `mcp_server/server.py`'s власні
+tool-схеми з полем `qubits` у JSON Schema) — залишається відкритим
+пунктом для наступної сесії.
+
+**Файли:** `api/routes/pharma.py`, `tests/unit/test_pharma.py`,
+`docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

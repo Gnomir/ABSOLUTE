@@ -239,12 +239,24 @@ LLM-викликач). **Дисертації/paper-документи (`docs/pa
    диклеймер чи перефразувати), тим самим 4-рівневим live-циклом, що
    решта пайплайну (`docs/WORK_DISCIPLINE.md`).
 
-### Фаза 2 — API-аліаси (кошик C, 117 кандидатів) — НАСТУПНА ФАЗА
+### Фаза 2 — API-аліаси (кошик C, 117 кандидатів) — РОЗПОЧАТА
 Додати чесні аліаси поруч зі старими полями, без ломки (підтверджено
 партнером):
-- `qubits` → напр. `compute_dimensions` (Pydantic `Field` з `alias`/
-  дублюючим полем, старе лишається, позначене deprecated в описі).
-- `quantum_engine` → напр. `compute_engine`.
+- `qubits_used` → `compute_dimensions_used`. ✅ **Зроблено для
+  `pharma.py`** (K-194, 01.09.2026): `ScreenResponse`, `FoldResponse`,
+  `VQEResponse`, `ADMETResponse`, `PhysChemResponse` — усі 5 нових
+  адитивних полів заповнені й живо перевірені. `SelectivityScreenResponse`
+  не має `qubits_used` взагалі (лише engine-аліас додано).
+- `quantum_engine` → `compute_engine`. ✅ **Зроблено для `pharma.py`**
+  (той самий коміт, усі 6 response-моделей включно з
+  `SelectivityScreenResponse`).
+- **Ще не зроблено:** `pharma_chem.py`, `pharma_discovery.py`,
+  `pharma_cascade.py`, `pharma_library.py`, `pharma_sdf.py`,
+  `ai_pipeline.py` — той самий патерн (2 нових Optional-поля +
+  заповнення на кожному construction-сайті), ще не застосовано.
+  `mcp_server/server.py`'s власні JSON Schema для tool-параметра
+  `qubits` (request-бік, не response) — окреме рішення: чи давати
+  такий самий алiас на вхід, чи лишити лише вихідні поля.
 - `n_qubits_used`/`qubit_ceiling` (VQE-контекст) — окремо оцінити:
   можливо, лишаються як є (кошик E, легітимний VQE-параметр), а не
   переносяться в цю фазу — перевірити разом з Фазою 1.

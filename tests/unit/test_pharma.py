@@ -1981,3 +1981,86 @@ class TestIntegration:
             "compounds": [_make_good_compound(1)],
         })
         assert "quantum_engine" in r4.json()
+
+
+class TestHonestAliasFields:
+    """K-194 (01.09.2026, Phase 2 of the terminology-honesty audit --
+    docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md): every
+    response that carries quantum_engine/qubits_used must also carry
+    compute_engine/compute_dimensions_used with the SAME value -- a
+    non-breaking, additive alias, not a replacement. Old fields must
+    stay populated unchanged for existing callers."""
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_screen_response_carries_matching_aliases(self, client):
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [_make_good_compound(1)],
+        })
+        body = r.json()
+        assert body["compute_engine"] == body["quantum_engine"]
+        assert body["compute_dimensions_used"] == body["qubits_used"]
+
+    def test_screen_zero_compounds_branch_still_carries_aliases(self, client):
+        # ScreenRequest.compounds allows min_length=0 -- the n==0 early-
+        # return builds ScreenResponse on a separate code path from the
+        # main one (api/routes/pharma.py ~line 924), so it must not be
+        # missed by the single alias fix applied to the main return.
+        r = client.post("/api/v1/pharma/screen", json={"compounds": []})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compounds_screened"] == 0
+        assert body["compute_engine"] == body["quantum_engine"]
+        assert body["compute_dimensions_used"] == body["qubits_used"] == 0
+
+    def test_selectivity_response_carries_matching_engine_alias(self, client):
+        r = client.post("/api/v1/pharma/screen/selectivity", json={
+            "compounds": [_make_good_compound(1)],
+            "targets": ["EGFR", "BRAF"],
+        })
+        body = r.json()
+        assert body["compute_engine"] == body["quantum_engine"]
+
+    def test_fold_response_carries_matching_aliases(self, client):
+        r = client.post("/api/v1/pharma/fold", json={"sequence": "MKWVTFISLL"})
+        body = r.json()
+        assert body["compute_engine"] == body["quantum_engine"]
+        assert body["compute_dimensions_used"] == body["qubits_used"]
+
+    def test_vqe_response_carries_matching_aliases(self, client):
+        r = client.post("/api/v1/pharma/vqe", json={"molecule": "H2"})
+        body = r.json()
+        assert body["compute_engine"] == body["quantum_engine"]
+        assert body["compute_dimensions_used"] == body["qubits_used"]
+
+    def test_admet_response_carries_matching_aliases(self, client):
+        r = client.post("/api/v1/pharma/admet", json={
+            "compounds": [_make_good_compound(1)],
+        })
+        body = r.json()
+        assert body["compute_engine"] == body["quantum_engine"]
+        assert body["compute_dimensions_used"] == body["qubits_used"]
+
+    def test_physicochemistry_response_carries_matching_aliases(self, client):
+        r = client.post("/api/v1/pharma/physicochemistry", json={
+            "compounds": [{"id": "C1", "molecular_weight": 300.0, "logp": 2.0,
+                           "hbd": 2, "hba": 4, "rotatable_bonds": 3}],
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["compute_engine"] == body["quantum_engine"]
+        assert body["compute_dimensions_used"] == body["qubits_used"]
