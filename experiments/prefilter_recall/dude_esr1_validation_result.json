@@ -1,0 +1,96 @@
+{
+  "target": "esr1 (DUD-E folder 'dude_esr1')",
+  "dude_source": "http://dude.docking.org/targets/esr1/",
+  "n_actives": 383,
+  "n_decoys": 20685,
+  "n_total_scored": 21068,
+  "n_unparseable_excluded": 0,
+  "reference_set_leakage_check": {
+    "method": "exact Morgan(radius=2,2048bit) fingerprint match, ref vs DUD-E actives",
+    "dude_actives_checked": 383,
+    "ref_set_size": 150,
+    "exact_fingerprint_matches": 67,
+    "pct_of_dude_actives_overlapping_ref_set": 17.49
+  },
+  "results": [
+    {
+      "name": "full_binding_energy_formula",
+      "ef_1pct": 40.9299988863178,
+      "ef_5pct": 11.074701400201835,
+      "ef_10pct": 5.900223177497363,
+      "roc_auc": 0.730811987092222
+    },
+    {
+      "name": "raw_tanimoto_similarity_only",
+      "ef_1pct": 55.007832898172325,
+      "ef_5pct": 18.440422614487016,
+      "ef_10pct": 9.37247841027236,
+      "roc_auc": 0.9572750779282171
+    },
+    {
+      "name": "random_shuffle_sanity_floor",
+      "ef_1pct": 0.0,
+      "ef_5pct": 0.6268698905774623,
+      "ef_10pct": 0.8093226482407887,
+      "roc_auc": 0.5
+    },
+    {
+      "name": "full_binding_energy_formula__leakage_excluded",
+      "ef_1pct": 32.596488848704034,
+      "ef_5pct": 9.430828812537673,
+      "ef_10pct": 5.158473477998794,
+      "roc_auc": 0.6773863834552648
+    },
+    {
+      "name": "raw_tanimoto_similarity_only__leakage_excluded",
+      "ef_1pct": 66.45886075949366,
+      "ef_5pct": 18.10212778782399,
+      "ef_10pct": 9.240946353224833,
+      "roc_auc": 0.9482576195677783
+    },
+    {
+      "name": "sim_x_lip_only",
+      "ef_1pct": 62.02827004219409,
+      "ef_5pct": 16.2033031946956,
+      "ef_10pct": 8.418122362869198,
+      "roc_auc": 0.899389271868871
+    },
+    {
+      "name": "sim_x_mw_only",
+      "ef_1pct": 66.14238999397227,
+      "ef_5pct": 17.78565702230259,
+      "ef_10pct": 9.146005123568415,
+      "roc_auc": 0.9456568234181805
+    },
+    {
+      "name": "sim_x_logp_only",
+      "ef_1pct": 47.78708559373116,
+      "ef_5pct": 11.77271247739602,
+      "ef_10pct": 6.2977682338758285,
+      "roc_auc": 0.770564342166861
+    },
+    {
+      "name": "sim_x_flex_only",
+      "ef_1pct": 66.45886075949366,
+      "ef_5pct": 17.405892103676912,
+      "ef_10pct": 9.019416817359854,
+      "roc_auc": 0.9562045816848875
+    },
+    {
+      "name": "sim_x_lip_x_flex",
+      "ef_1pct": 61.39532851115129,
+      "ef_5pct": 15.190596745027124,
+      "ef_10pct": 8.164945750452079,
+      "roc_auc": 0.9002131122962582
+    },
+    {
+      "name": "PROPOSED_sim_x_mw_x_flex",
+      "ef_1pct": 66.14238999397227,
+      "ef_5pct": 17.65906871609403,
+      "ef_10pct": 9.114358047016275,
+      "roc_auc": 0.9577119725355927
+    }
+  ],
+  "formula_source": "api/routes/pharma.py::virtual_screening() lines ~945-1064, reproduced exactly",
+  "note": "EF (enrichment factor) = how many more actives than random you find in the top X% of the ranked list. EF=1.0 is random; higher is better. ROC-AUC 0.5 = random, 1.0 = perfect."
+}

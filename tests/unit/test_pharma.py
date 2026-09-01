@@ -108,6 +108,46 @@ class TestVirtualScreening:
             f"drug when screened against EGFR: {by_id}")
         assert any("Tanimoto" in note for note in body["methodology_notes"])
 
+    def test_screen_target_matched_score_ignores_logp_and_lipinski(self, client):
+        """K-198/K-199/K-200 (01.09.2026, audit/findings/K.md): externally
+        validated against DUD-E (3 independent public-benchmark targets --
+        ache/egfr/esr1) that logp_term and lip_term actively DESTROY the
+        real similarity signal (dropping ROC-AUC from ~0.92-0.95 to
+        0.65-0.79) whenever a curated target_match exists, because
+        logp_term assumes one universal "optimal" logP=2.5 for every
+        target. Fixed: when target_match is present, binding_energy no
+        longer depends on the caller-declared logp/hbd/hba at all -- same
+        SMILES (= same similarity, the only thing that should matter once
+        we have real target-specific evidence) must score IDENTICALLY
+        regardless of wildly different declared logP/Lipinski-compliance,
+        as long as molecular_weight and rotatable_bonds (still used --
+        empirically harmless in the same DUD-E ablation) are held equal."""
+        smiles = "CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC"  # vandetanib
+        lipinski_compliant = _make_compound(1, mw=400.0, logp=2.5, hbd=1, hba=3, rot_bonds=4)
+        lipinski_compliant["smiles"] = smiles
+        lipinski_violator = _make_compound(2, mw=400.0, logp=20.0, hbd=12, hba=20, rot_bonds=4)
+        lipinski_violator["smiles"] = smiles
+
+        r = client.post("/api/v1/pharma/screen", json={
+            "compounds": [lipinski_compliant, lipinski_violator],
+            "target_protein": "EGFR",
+            "binding_threshold_kcal": 0.0,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        if body.get("target_match") is None:
+            pytest.skip("target_reference_ligands.joblib not present in this environment")
+        by_id = {h["id"]: h["binding_energy_kcal_mol"] for h in body["hits"]}
+        assert by_id["COMP_1"] == by_id["COMP_2"], (
+            f"same SMILES with identical MW/rotatable_bonds must score "
+            f"identically once target_match exists, regardless of declared "
+            f"logP/Lipinski-compliance: {by_id}")
+        # lipinski_compliant field itself must still honestly reflect each
+        # compound's real Ro5 status -- only the SCORE stopped using it.
+        by_id_lip = {h["id"]: h["lipinski_compliant"] for h in body["hits"]}
+        assert by_id_lip["COMP_1"] is True
+        assert by_id_lip["COMP_2"] is False
+
     def test_screen_unmapped_target_unchanged_behavior(self, client):
         """Compounds without real smiles / targets outside the curated set
         must produce byte-for-byte the same numbers as before this feature

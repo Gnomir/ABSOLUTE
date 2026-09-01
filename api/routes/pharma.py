@@ -1056,11 +1056,35 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         per_compound_similarity[i] = sim["similarity"]
         sim_term = 0.3 + 0.7 * sim["similarity"]              # [0.3, 1.0] — dominant term
         mw_term = float(mw_factor[i]) ** 0.3                  # dampened secondary term
-        logp_term = max(0.0, float(logp_factor[i])) ** 0.3    # dampened secondary term
-        lip_term = 1.0 - float(lipinski_penalty[i]) * 0.5
         flex_term = 1.0 - min(float(rb_array[i]) * 0.05, 0.3) * 0.5
+        # K-198/K-199/K-200 (01.09.2026, audit/findings/K.md): logp_term and
+        # lip_term used to multiply in here too. Externally validated
+        # against DUD-E (3 independent public-benchmark targets spanning
+        # different chemotypes -- ache/alkaloid, egfr/kinase, esr1/nuclear
+        # receptor): logp_term alone dropped ROC-AUC from ~0.92-0.95 (raw
+        # similarity) to 0.72-0.86, because it assumes a single universal
+        # "optimal" logP=2.5 for every target, which is simply wrong for
+        # most real target classes (AChE inhibitors in particular are
+        # alkaloid-like and skew well above 2.5). lip_term (the Lipinski
+        # Ro5 boolean penalty) independently cost another ~0.02-0.05 AUC.
+        # Combined, the two terms dragged the full formula down to
+        # AUC 0.65-0.79 on the same benchmarks -- i.e. this endpoint was
+        # measurably WORSE than its own raw similarity signal at finding
+        # real actives, specifically when a curated target_match exists
+        # (this branch only runs then). Dropping both and keeping only
+        # mw_term/flex_term (empirically harmless in the same ablation)
+        # recovered AUC 0.92-0.96 on all 3 targets -- matching or slightly
+        # exceeding raw similarity. See experiments/prefilter_recall/
+        # dude_{ache,egfr,esr1}_validation_result.json for the full numbers
+        # and docs/papers/PAPER_PREFILTER_INVENTION_2026.md for the writeup.
+        # logp_factor/lipinski_penalty remain computed above (unused in the
+        # score now) and lipinski_mask still populates the disclosed
+        # `lipinski_compliant` field on each hit below -- nothing about
+        # Lipinski compliance disclosure to the caller was removed, only
+        # its use as a ranking penalty when we already have real
+        # target-specific similarity to rank on instead.
         binding_energies[i] = -(
-            amp * 12.0 * sim_term * mw_term * logp_term * lip_term * flex_term
+            amp * 12.0 * sim_term * mw_term * flex_term
         )
 
     # Hit filtering (boolean masking)
