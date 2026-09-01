@@ -217,17 +217,29 @@ LLM-викликач). **Дисертації/paper-документи (`docs/pa
    `screen/page.tsx` та інші) — там рендериться ЗНАЧЕННЯ поля
    (`"rust_native"` тощо), не слово "quantum", тож фіксувати нема що.
 
-   **Ще не перевірено вручну:** `pharma_cascade.py`,
-   `pharma_chem_validate.py`, `pharma_library.py`, `pharma_sdf.py`,
-   `pharma_formula_invariant_sentinel.py`, `synthesis.py`,
-   `ai_pipeline.py` — усі ≤3 хіти кожен; за спостереженим патерном
-   (K-190) очікується, що це майже завжди кошик C/E, не B, але не
-   підтверджено.
+   **✅ Решта 7 файлів перевірено (K-193, 01.09.2026):**
+   `pharma_cascade.py` (поле вже має чесний опис "AQOE dimensionality
+   parameter" — зразок D), `pharma_chem_validate.py` (легітимна
+   цитата "Modern Quantum Chemistry" підручника — E), `pharma_
+   library.py`/`pharma_sdf.py` (лише поля — C), `pharma_formula_
+   invariant_sentinel.py` (атрибуція до PAPER_TWO_GROVER_
+   TECHNOLOGIES.md — A/E), `synthesis.py` (уже чесний коментар "No
+   qubit-based license gate... not an O(1) amplitude computation" —
+   D), `ai_pipeline.py` (приватна функція `_score_candidates()` з
+   "quantum-inspired" у лапках — не публічний Swagger-докстрінг,
+   нижчий пріоритет, залишено).
+
+   **Фаза 1 повністю пройдена (усі 34 файли класифіковано вручну,
+   01.09.2026).** Підсумок: з 345 початкових "сирих" хітів реальних
+   публічних оманливих місць, що потребували текстового фіксу,
+   виявилось лише ~10 (4 в `pharma.py`'s докстрінгах/capabilities +
+   6 UI-лейблів) — решта розпалась на кошик C (назви полів, Фаза 2),
+   E (легітимна наука/атрибуція) або вже мала дисклеймер (D).
 4. Для кожного підтвердженого B — виправити текст (додати короткий
    диклеймер чи перефразувати), тим самим 4-рівневим live-циклом, що
    решта пайплайну (`docs/WORK_DISCIPLINE.md`).
 
-### Фаза 2 — API-аліаси (кошик C, 117 кандидатів)
+### Фаза 2 — API-аліаси (кошик C, 117 кандидатів) — НАСТУПНА ФАЗА
 Додати чесні аліаси поруч зі старими полями, без ломки (підтверджено
 партнером):
 - `qubits` → напр. `compute_dimensions` (Pydantic `Field` з `alias`/

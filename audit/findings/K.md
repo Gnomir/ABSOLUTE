@@ -9170,4 +9170,50 @@ TS-інтерфейс називає поле `quantum_engine`, що вже ко
 
 ---
 
+## K-193 (01.09.2026) — Фаза 1 дорожньої карти завершена: усі 34 файли класифіковано вручну
+
+**Що зроблено:** останні 7 дрібних файлів (`pharma_cascade.py`,
+`pharma_chem_validate.py`, `pharma_library.py`, `pharma_sdf.py`,
+`pharma_formula_invariant_sentinel.py`, `synthesis.py`,
+`ai_pipeline.py`, ≤3 хіти кожен) прочитано з контекстом і
+класифіковано:
+- `pharma_cascade.py` — поле `qubits` вже з описом "AQOE
+  dimensionality parameter" (кошик D, зразок стилю).
+- `pharma_chem_validate.py` — "quantum chemistry properties",
+  цитата Szabo & Ostlund "Modern Quantum Chemistry" — легітимна
+  наукова термінологія (кошик E).
+- `pharma_library.py`, `pharma_sdf.py` — лише назви полів (кошик C).
+- `pharma_formula_invariant_sentinel.py` — атрибуція до
+  `PAPER_TWO_GROVER_TECHNOLOGIES.md` (кошик A/E).
+- `synthesis.py` — уже чесний коментар "No qubit-based license
+  gate... not an O(1) amplitude computation" (кошик D).
+- `ai_pipeline.py` — приватна функція `_score_candidates()` містить
+  "quantum-inspired" у лапках; не публічний Swagger-докстрінг (не
+  видно зовнішньому розробнику через `/docs`), нижчий пріоритет —
+  залишено без фіксу цієї сесії.
+
+**Підсумок Фази 1 (K-187→K-193, увесь ланцюжок 01.09.2026):** з
+початкових 345 "сирих" хітів по 34 файлах медичної екосистеми,
+реальних публічно-видимих оманливих місць виявилось ~10: 4 в
+`pharma.py` (докстрінги `/pharma/screen`, `/pharma/admet`,
+`/pharma/fold`, `/pharma/vqe` + `GET /pharma/capabilities`'s VQE-
+запис — K-189/K-190) + 6 UI-лейблів у medicine-portal (K-191/K-192).
+Решта розпалась на кошик C (117 кандидатів — назви полів, Фаза 2),
+E (легітимна наука/атрибуція до paper'ів) або вже мала дисклеймер
+поруч (D). **Фаза 1 позначена завершеною** в дорожній карті.
+
+**Верифікація:** увесь ланцюжок K-189→K-192 уже мав живу 3-рівневу
+перевірку (тести/живий API/скомпільований бандл); K-193 сам по собі
+— лише читання й класифікація, без правок коду, тому без окремого
+живого тесту.
+
+**Наступний крок (майбутня сесія):** Фаза 2 — чесні API-аліаси
+(`qubits`→..., `quantum_engine`→...) для кошика C, без ломки
+існуючих полів.
+
+**Файли:** `docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md`
+(лише документація, код не змінювався).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
