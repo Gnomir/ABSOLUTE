@@ -178,14 +178,40 @@ LLM-викликач). **Дисертації/paper-документи (`docs/pa
    (легітимна хімія, залишити) — файл за файлом з таблиці вище,
    починаючи з найбільших (`pharma.py` 56, `molecular_screening.py` 24,
    `molecular_screening_sentinel.py` 19).
-   **✅ Частково зроблено (K-190, 01.09.2026):** 4 найвидиміші
-   докстрінги в `pharma.py` (`/pharma/screen`, `/pharma/admet`,
-   `/pharma/fold`) + `GET /pharma/capabilities`'s `/pharma/vqe` запис
-   виправлено вручну (не автоматичною евристикою). Решта `pharma.py`
-   (переважно `qubits`/`quantum_engine` поля — уже кошик C, і
-   ENO-інтеграційні коментарі — уже кошик A/E) + `pharma_chem.py`,
-   `molecular_screening.py`, `molecular_screening_sentinel.py`,
-   medicine-portal UI-тексти, `mcp_server/server.py` — ще не пройдено.
+   **✅ Продовжено (K-190, 01.09.2026):** 4 найвидиміші докстрінги в
+   `pharma.py` (`/pharma/screen`, `/pharma/admet`, `/pharma/fold`) +
+   `GET /pharma/capabilities`'s `/pharma/vqe` запис виправлено вручну
+   (не автоматичною евристикою).
+
+   **Мануально перевірено й підтверджено ЧИСТИМИ (не потребують
+   фіксу), 01.09.2026:**
+   - `core/molecular_screening.py`, `core/molecular_screening_
+     sentinel.py` — кошик A/E: увесь модуль — точна атрибуція формул
+     до `PAPER_TWO_GROVER_TECHNOLOGIES.md`, немає жодної публічної
+     заяви про квантове залізо; внутрішній algorithm-код, не
+     докстрінг ендпоінта.
+   - `mcp_server/server.py` — залишок після виправлення нема: 4
+     "сирі B" виявились полем `qubits` (кошик C) + модульний заголовок
+     "AQOE — Analytical Quantum Oracle Emulator" (усталений
+     product-name на рівні всієї платформи, поза межами одноразового
+     докстрінг-фіксу; лишити як є).
+   - `api/routes/pharma_chem.py` — кошик C (поля) + вже чесний рядок
+     на 386 ("Heuristic estimate using amplitude oracle, not ab initio
+     quantum chemistry") + `pharma_chem.py:969` "quantum tunneling
+     correction" — реальний фізичний термін (тунелювання в кінетиці
+     реакцій), не бренд; кошик E.
+   - `api/routes/pharma_discovery.py` — 5 "сирих B" виявились або
+     внутрішніми коментарями (не публічний докстрінг), або вже мають
+     дисклеймер у тому ж/наступному рядку (line 451 "quantum
+     amplitude" → line 452 "Not a simulation" одразу поруч) — уже
+     кошик D, зразок стилю K-190 і наслідувало.
+
+   **Ще не пройдено вручну:** medicine-portal UI-тексти (13 файлів,
+   переважно дрібні лічильники по 1-7 хітів кожен — найбільша
+   лишається `chem/page.tsx` 13), `pharma_cascade.py`,
+   `pharma_chem_validate.py`, `pharma_library.py`, `pharma_sdf.py`,
+   `pharma_formula_invariant_sentinel.py`, `synthesis.py`,
+   `ai_pipeline.py` — усі ≤3 хіти кожен, не перевірено цієї сесії.
 4. Для кожного підтвердженого B — виправити текст (додати короткий
    диклеймер чи перефразувати), тим самим 4-рівневим live-циклом, що
    решта пайплайну (`docs/WORK_DISCIPLINE.md`).
