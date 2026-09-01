@@ -1204,7 +1204,14 @@ class TestVQE:
         # source; close enough for H2 not to matter, but N2 from that
         # same pipeline was off by ~5.3 eV (see K-97/K-98/K-99).
         assert body["reference_energy_hartree"] == pytest.approx(-1.117506)
-        assert body["methodology_notes"] == []
+        # K-187/K-188 (01.09.2026): a permanent "this is a heuristic proxy,
+        # not real VQE" disclosure is now always present, even for a
+        # tabulated molecule -- previously methodology_notes was empty
+        # here, giving a caller zero indication in the response itself.
+        assert len(body["methodology_notes"]) == 1
+        assert "heuristic reference-energy proxy" in body["methodology_notes"][0]
+        assert "NOT" in body["methodology_notes"][0]
+        assert "/pharma/ab-initio-vqe/jobs" in body["methodology_notes"][0]
 
     def test_vqe_unlisted_molecule_discloses_fallback(self, client):
         # A molecule genuinely outside the 8-entry _REFERENCE_ENERGIES table
@@ -1214,9 +1221,12 @@ class TestVQE:
         assert r.status_code == 200
         body = r.json()
         assert body["reference_energy_source"] == "unreferenced_linear_fallback"
-        assert len(body["methodology_notes"]) == 1
-        assert "not in the" in body["methodology_notes"][0]
-        assert "illustrative only" in body["methodology_notes"][0]
+        # K-187/K-188: the permanent heuristic-proxy disclosure (see above)
+        # plus this branch's own fallback-specific note -- 2 notes now.
+        assert len(body["methodology_notes"]) == 2
+        assert "heuristic reference-energy proxy" in body["methodology_notes"][0]
+        assert "not in the" in body["methodology_notes"][1]
+        assert "illustrative only" in body["methodology_notes"][1]
         # -electrons Hartree formula, matches the endpoint's own electron count
         assert body["reference_energy_hartree"] < 0
 

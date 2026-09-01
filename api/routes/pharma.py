@@ -1781,14 +1781,40 @@ _REFERENCE_ENERGIES["BEH2"] = -15.560312  # not independently re-verified (K-98)
 @router.post("/pharma/vqe", response_model=VQEResponse)
 async def variational_quantum_eigensolver(request: Request, response: Response, body: VQERequest):
     """
-    VQE simulation using A.B.S.O.L.U.T.E. amplitude amplification as
-    the quantum ansatz optimizer.
+    Heuristic reference-energy proxy, NOT a first-principles VQE
+    computation (K-187/K-188, 01.09.2026 terminology-honesty audit —
+    see docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md).
+    For a real Hartree-Fock + UCCSD ab initio pipeline on an arbitrary
+    SMILES string, use POST /pharma/ab-initio-vqe/jobs instead.
+
+    What this endpoint actually does, in order:
+    1. Looks up a tabulated STO-3G reference energy by molecular FORMULA
+       (8 molecules only: H2, LiH, H2O, CH4, NH3, CO, N2, BeH2) — for any
+       other formula, an unreferenced linear placeholder (-electrons
+       Hartree) is used instead, always disclosed via
+       reference_energy_source/methodology_notes below.
+    2. Applies a static per-basis-set correction factor (no basis-set
+       calculation is actually performed).
+    3. Nudges the result by up to ±5% using A.B.S.O.L.U.T.E.'s own O(1)
+       amplitude-amplification value — a mathematical artifact of this
+       system's Grover-derived engine, not a quantum-chemistry quantity.
+    4. Runs a real, tested gradient-descent loop
+       (core/gradient_branchless.py) toward A.B.S.O.L.U.T.E.'s own
+       analytical optimum (epsilon=0). This step genuinely optimizes
+       something — but A.B.S.O.L.U.T.E.'s own internal scalar parameter,
+       not a molecular VQE ansatz. No two-electron integrals, no
+       Hamiltonian, and no quantum circuit are built or optimized here.
+
+    Why "VQE" still appears in the name/response: this endpoint predates
+    the real ab initio pipeline above and remains a disclosure-focused
+    illustration of where A.B.S.O.L.U.T.E.'s O(1) analytical gradient
+    could plug into the classical-optimizer half of a real VQE loop
+    (Term 1 below) — it does not perform Term 2 (the classical
+    electronic-integral term) and never claims to. The derivation below
+    is mathematically accurate for what it describes; it is not a
+    description of what this endpoint computes end-to-end.
 
     GRADIENT COMPUTATION ANALYSIS (Mathematician-Critic Directive - May 2026):
-
-    A.B.S.O.L.U.T.E. does NOT replace quantum chemistry or directly
-    compute molecular ground states. Instead, it serves as an
-    **Ideal Loss Landscape Oracle** for quantum machine learning.
 
     VQE Gradient via Chain Rule:
     ∇_ω⃗ P_fail = (∂P_fail/∂ε) · (∇_ω⃗ ε)
@@ -1796,27 +1822,18 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     Term 1: ∂P_fail/∂ε — Computed by A.B.S.O.L.U.T.E. in O(1)
       - Analytical gradient from Taylor expansion
       - No quantum simulation needed
-      - This is what we solved
+      - This is what this endpoint actually runs (step 4 above)
 
     Term 2: ∇_ω⃗ ε — Classical electronic integrals O(M⁴)
       - Requires 2-electron integral tensor contractions
       - Scales as M⁴ where M = number of basis orbitals
       - This is the FERMIONIC BARRIER (unavoidable classically)
-      - Must be computed by classical quantum chemistry packages
+      - NOT computed here — see POST /pharma/ab-initio-vqe/jobs, which
+        does compute it (via PySCF/OpenFermion)
 
-    What We Solved: Quantum amplitude amplification O(2^N) → O(1)
-    What Remains: Classical electronic correlation O(M⁴)
-
-    In VQE, a classical optimizer iteratively adjusts circuit angles.
-    With A.B.S.O.L.U.T.E.'s analytical gradients, the neural network
-    can "slide" along the probability landscape in O(1) time, finding
-    optimal quantum circuit parameters BEFORE the circuit is physically run.
-
-    This radically accelerates the TRAINING of quantum chemistry algorithms,
-    not the chemistry computation itself.
-
-    Number of qubits = 2 × number of electrons (Jordan-Wigner mapping).
-    Amplitude amplification replaces the classical optimizer loop.
+    Number of qubits = 2 × number of electrons (Jordan-Wigner mapping) —
+    used only to size the amplitude-amplification lookup in step 3, not
+    to build an actual qubit register or circuit.
     """
     for k, v in _RES_HEADERS.items():
         response.headers[k] = v
@@ -1838,23 +1855,36 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     # can still return a number for molecules outside the 8-entry table.
     # Both cases are disclosed via reference_energy_source/methodology_notes
     # below (2026-08-03 fix — previously silent, see audit finding).
+    # K-187/K-188 (01.09.2026): this line used to only be non-empty for
+    # the unreferenced-fallback branch below -- a caller hitting a
+    # tabulated molecule got zero indication this isn't a real ab initio
+    # VQE computation. Always disclosed now, regardless of branch; see
+    # this endpoint's own docstring and docs/roadmaps/
+    # ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md.
+    vqe_methodology_notes: List[str] = [
+        "This is a heuristic reference-energy proxy (tabulated STO-3G "
+        "lookup + a small O(1) amplitude-amplification refinement), NOT "
+        "a first-principles VQE computation -- no electronic integrals, "
+        "no Hamiltonian, no quantum circuit is built here. For a real "
+        "Hartree-Fock + UCCSD ab initio pipeline, use "
+        "POST /pharma/ab-initio-vqe/jobs instead.",
+    ]
     ref_e_tabulated = _REFERENCE_ENERGIES.get(mol)
     if ref_e_tabulated is not None:
         ref_e = ref_e_tabulated
         ref_energy_source = "tabulated_sto3g"
-        vqe_methodology_notes: List[str] = []
     else:
         ref_e = -10.0 * (electrons / 10.0)
         ref_energy_source = "unreferenced_linear_fallback"
-        vqe_methodology_notes = [
+        vqe_methodology_notes.append(
             f"'{mol}' is not in the {len(_REFERENCE_ENERGIES)}-molecule tabulated "
             f"STO-3G reference set ({', '.join(sorted(_REFERENCE_ENERGIES))}) — "
             "reference_energy_hartree was computed as -electrons Hartree "
             "(a linear placeholder, not a real quantum-chemistry value), and "
             "every energy figure below is derived from it. Treat this result "
             "as illustrative only; do not compare it to literature ground-"
-            "state energies for this molecule.",
-        ]
+            "state energies for this molecule."
+        )
 
     # Basis set correction factors
     basis_corrections = {"sto-3g": 1.0, "6-31g": 0.985, "cc-pvdz": 0.978}
