@@ -9267,4 +9267,47 @@ tool-схеми з полем `qubits` у JSON Schema) — залишаєтьс�
 
 ---
 
+## K-195 (01.09.2026) — Фаза 2 продовжено (`pharma_chem.py`) + третій прояв K-189's оманливої заяви знайдено й виправлено
+
+**Що зроблено:** переносив K-194's `compute_engine`-патерн у
+`pharma_chem.py` (raw-dict відповіді, не Pydantic-моделі — простіше:
+просто новий ключ поруч зі старим). 3 місця: `POST /pharma-chem/
+analyze` (`profile.compute_engine` + `profile.vqe.compute_dimensions_
+used`), `POST /pharma-chem/compare` (`comparison.compute_engine`),
+`POST /pharma-chem/reaction` (`report.compute_engine`).
+
+**Побічна знахідка, важливіша за сам аліас:** під час читання
+`profile.vqe.heuristic_note` для `analyze`-ендпоінта виявилось, що
+текст (уже позначений мною в K-190 як "вже чесний" — **неправильно,
+не дочитав до кінця рядка**) продовжувався фразою "Accelerates VQE
+optimizer convergence via O(1) gradient oracle" — та сама оманлива
+заява, що K-189 вже виправив у `pharma.py`'s власному докстрінгу, і
+K-190 виправив у `GET /pharma/capabilities`. Це **третій незалежний
+прояв того самого твердження в трьох різних місцях коду** — жодне з
+них не посилалось на інші, тобто копіпаст без централізованого
+джерела істини. Переписано в тому самому стилі, що K-189/K-190
+(таблична евристика, не ab initio, посилання на `/pharma/
+ab-initio-vqe/jobs`).
+
+**Урок процесу:** K-190's мануальна перевірка `pharma_chem.py`
+прочитала лише перший рядок `heuristic_note` (побачила "not ab initio
+quantum chemistry" і зупинилась) — не прочитала продовження того ж
+багаторядкового рядка. Надалі при рев'ю подібних нотаток читати
+ВЕСЬ текст, не лише перше речення.
+
+**4-рівнева жива верифікація:**
+1. **Ядро/тести** — `test_pharma_chem.py`: 4 нових тести (2 на
+   `analyze` — aliases + no-more-overclaim, 1 на `compare`, 1 на
+   `reaction`) + повний файл 66/66.
+2. **API** — перебудований `absolute-api`, живий curl
+   `POST /api/v1/pharma-chem/analyze`: `compute_engine ==
+   quantum_engine`, `vqe.compute_dimensions_used == vqe.qubits_used`,
+   новий `heuristic_note` підтверджено в реальній відповіді.
+3-4. Не застосовно/не виконано (той самий Chrome MCP розрив для
+   рівня 4; рівень 3 — без UI-змін цього разу).
+
+**Файли:** `api/routes/pharma_chem.py`, `tests/unit/test_pharma_chem.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

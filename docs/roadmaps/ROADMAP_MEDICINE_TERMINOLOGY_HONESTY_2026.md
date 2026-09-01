@@ -250,13 +250,24 @@ LLM-викликач). **Дисертації/paper-документи (`docs/pa
 - `quantum_engine` → `compute_engine`. ✅ **Зроблено для `pharma.py`**
   (той самий коміт, усі 6 response-моделей включно з
   `SelectivityScreenResponse`).
-- **Ще не зроблено:** `pharma_chem.py`, `pharma_discovery.py`,
-  `pharma_cascade.py`, `pharma_library.py`, `pharma_sdf.py`,
-  `ai_pipeline.py` — той самий патерн (2 нових Optional-поля +
-  заповнення на кожному construction-сайті), ще не застосовано.
-  `mcp_server/server.py`'s власні JSON Schema для tool-параметра
-  `qubits` (request-бік, не response) — окреме рішення: чи давати
-  такий самий алiас на вхід, чи лишити лише вихідні поля.
+- ✅ **`pharma_chem.py` зроблено (K-195, 01.09.2026):** 3 raw-dict
+  відповіді (`analyze`/`compare`/`reaction`) отримали `compute_engine`
+  ключ поруч зі старим `quantum_engine`. **Побічно знайдено й
+  виправлено:** третій незалежний прояв K-189's "Accelerates VQE
+  optimizer convergence" оманливої заяви, у `heuristic_note` цього
+  файлу — K-190 пропустив його, прочитавши лише перший рядок
+  багаторядкового тексту.
+- **Перевірено й підтверджено, що НЕ потребують аліасу:**
+  `pharma_discovery.py`, `pharma_cascade.py`, `pharma_library.py`,
+  `ai_pipeline.py` — жодного response-поля з буквальною назвою
+  `quantum_engine`/`qubits_used` (лише request-поле `qubits`, уже з
+  чесним описом де перевірено). `pharma_sdf.py` — вже використовує
+  нейтральну назву `"engine"` (не `"quantum_engine"`) у власній
+  відповіді, лише ЧИТАЄ значення з upstream `quantum_engine`.
+- **Ще не вирішено:** `mcp_server/server.py`'s власні JSON Schema для
+  tool-параметра `qubits` (request-бік, не response) — окреме
+  рішення: чи давати такий самий алiас на вхід, чи лишити лише
+  вихідні поля.
 - `n_qubits_used`/`qubit_ceiling` (VQE-контекст) — окремо оцінити:
   можливо, лишаються як є (кошик E, легітимний VQE-параметр), а не
   переносяться в цю фазу — перевірити разом з Фазою 1.

@@ -369,6 +369,9 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
         "molecule": mol.formula,
         "basis_set": mol.basis_set or "sto-3g",
         "quantum_engine": vqe.get("quantum_engine", "A.B.S.O.L.U.T.E."),
+        # K-195 (01.09.2026, Phase 2 -- honest API alias, non-breaking, see
+        # docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md).
+        "compute_engine": vqe.get("quantum_engine", "A.B.S.O.L.U.T.E."),
         "vqe": {
             "ground_state_energy_hartree": vqe["ground_state_energy_hartree"],
             "ground_state_energy_ev": vqe["ground_state_energy_ev"],
@@ -379,13 +382,25 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
             "homo_lumo_gap_note": vqe.get("homo_lumo_gap_note"),
             "n_electrons": vqe["n_electrons"],
             "qubits_used": vqe["qubits_used"],
+            "compute_dimensions_used": vqe["qubits_used"],
             "iterations": vqe["iterations"],
             "converged": vqe["converged"],
             "method": "VQE (HEURISTIC)",
+            # K-195 (01.09.2026, terminology-honesty audit): this note used to
+            # claim "Accelerates VQE optimizer convergence via O(1) gradient
+            # oracle" -- the same overclaim K-189 already found and fixed in
+            # pharma.py's own /pharma/vqe docstring (that endpoint's real
+            # gradient descent optimizes A.B.S.O.L.U.T.E.'s own internal
+            # scalar parameter, not a molecular VQE ansatz; nothing here
+            # accelerates a real VQE optimizer). See docs/roadmaps/
+            # ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md.
             "heuristic_note": (
-                "Heuristic estimate using amplitude oracle, not ab initio quantum chemistry. "
-                "Accelerates VQE optimizer convergence via O(1) gradient oracle, "
-                "but does not replace electronic structure computation. "
+                "Heuristic estimate: tabulated reference energy + O(1) "
+                "amplitude-formula refinement, NOT ab initio quantum "
+                "chemistry -- no electronic integrals, no Hamiltonian, no "
+                "real optimization of molecular parameters. For a real "
+                "Hartree-Fock + UCCSD ab initio pipeline, use "
+                "POST /pharma/ab-initio-vqe/jobs instead. "
                 "See: pharma.py VQE endpoint documentation for full mathematical basis."
             ),
         },
@@ -475,6 +490,8 @@ async def compare_molecules(request: Request, body: CompareRequest):
         "molecule_a": fa,
         "molecule_b": fb,
         "quantum_engine": vqe_a.get("quantum_engine", "A.B.S.O.L.U.T.E."),
+        # K-195 (01.09.2026, Phase 2 -- honest API alias, non-breaking).
+        "compute_engine": vqe_a.get("quantum_engine", "A.B.S.O.L.U.T.E."),
         "comparison": {
             "ground_state_energy_hartree": {
                 "a": vqe_a["ground_state_energy_hartree"],
@@ -572,6 +589,8 @@ async def analyze_reaction(request: Request, body: ReactionRequest):
         "products": body.products,
         "temperature_k": body.temperature_k,
         "quantum_engine": enthalpy.get("quantum_engine", "A.B.S.O.L.U.T.E."),
+        # K-195 (01.09.2026, Phase 2 -- honest API alias, non-breaking).
+        "compute_engine": enthalpy.get("quantum_engine", "A.B.S.O.L.U.T.E."),
         "thermodynamics": {
             "delta_h_kcal": enthalpy["delta_h_kcal"],
             "delta_h_kj": enthalpy["delta_h_kj"],

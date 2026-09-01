@@ -264,6 +264,29 @@ class TestAnalyzeEndpoint:
         assert profile["vqe"]["n_electrons"] == 10
         assert profile["vqe"]["homo_lumo_gap_ev"] > 0
 
+    def test_honest_alias_fields_match_originals(self, client):
+        # K-195 (01.09.2026, Phase 2 -- honest API aliases, non-breaking):
+        # compute_engine/compute_dimensions_used must carry the exact
+        # same values as quantum_engine/qubits_used.
+        r = client.post("/api/v1/pharma-chem/analyze", json={
+            "molecule": {"formula": "H2O", "basis_set": "sto-3g"},
+        })
+        profile = r.json()["profile"]
+        assert profile["compute_engine"] == profile["quantum_engine"]
+        assert profile["vqe"]["compute_dimensions_used"] == profile["vqe"]["qubits_used"]
+
+    def test_heuristic_note_no_longer_overclaims_vqe_acceleration(self, client):
+        # K-195: the old text claimed "Accelerates VQE optimizer
+        # convergence via O(1) gradient oracle" -- the same overclaim
+        # K-189 fixed in pharma.py's own /pharma/vqe docstring.
+        r = client.post("/api/v1/pharma-chem/analyze", json={
+            "molecule": {"formula": "H2O", "basis_set": "sto-3g"},
+        })
+        note = r.json()["profile"]["vqe"]["heuristic_note"]
+        assert "Accelerates VQE optimizer convergence" not in note
+        assert "NOT ab initio quantum chemistry" in note
+        assert "/pharma/ab-initio-vqe/jobs" in note
+
     def test_homo_lumo_gap_saturation_disclosed(self, client):
         """2026-08-11: blind validation found the amplitude-driven gap
         heuristic saturates to a near-constant ~12.245 eV for any molecule
@@ -376,6 +399,8 @@ class TestCompareEndpoint:
         assert cmp["molecule_a"] == "H2O"
         assert cmp["molecule_b"] == "CO2"
         assert "comparison" in cmp
+        # K-195 (01.09.2026, Phase 2 -- honest API alias, non-breaking)
+        assert cmp["compute_engine"] == cmp["quantum_engine"]
 
     def test_homo_lumo_wider_gap(self, client):
         r = client.post("/api/v1/pharma-chem/compare", json={
@@ -436,6 +461,8 @@ class TestReactionEndpoint:
         report = data["report"]
         assert "thermodynamics" in report
         assert "kinetics" in report
+        # K-195 (01.09.2026, Phase 2 -- honest API alias, non-breaking)
+        assert report["compute_engine"] == report["quantum_engine"]
 
     def test_exothermic_delta_h(self, client):
         r = client.post("/api/v1/pharma-chem/reaction", json={
