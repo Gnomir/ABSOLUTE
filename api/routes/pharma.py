@@ -831,7 +831,14 @@ async def _persist_pharma_history(
 @router.post("/pharma/screen", response_model=ScreenResponse)
 async def virtual_screening(request: Request, response: Response, body: ScreenRequest):
     """
-    Virtual drug screening via quantum amplitude amplification.
+    Virtual drug screening via A.B.S.O.L.U.T.E.'s O(1) amplitude
+    amplification (Grover-derived closed-form math, no quantum hardware,
+    no simulator — see CLAUDE.md; K-187 terminology-honesty audit,
+    01.09.2026). "Qubits" below is this system's dimensionality
+    parameter for the amplitude formula, not a physical or simulated
+    qubit register — every compound really is scored by real,
+    reproducible closed-form arithmetic (see COMPLEXITY ANALYSIS below),
+    just not by anything resembling a quantum circuit.
 
     COMPLEXITY ANALYSIS (Mathematician-Critic Directive - May 2026):
 
@@ -1567,11 +1574,14 @@ class FoldResponse(BaseModel):
 @router.post("/pharma/fold", response_model=FoldResponse)
 async def fold_protein(request: Request, response: Response, body: FoldRequest):
     """
-    Enhanced protein folding with pH/temperature corrections.
+    Enhanced protein folding with pH/temperature corrections, driven by
+    A.B.S.O.L.U.T.E.'s O(1) amplitude formula (Grover-derived closed-form
+    math, no quantum hardware, no simulator — see CLAUDE.md; K-187
+    terminology-honesty audit, 01.09.2026).
 
     CORRECTED UNDERSTANDING (Geometer's Review - May 2026):
     This endpoint does NOT generate 3D atomic coordinates in O(1). Instead:
-    1. Computes quantum amplitude for conformational search space (O(1))
+    1. Computes the amplitude value for conformational search space (O(1))
     2. Generates topological energy funnel (attractor gradient field)
     3. VITAEngine provides amplitude-refined structural predictions
     4. The amplitude defines curvature of energy landscape, not specific coordinates
@@ -2240,10 +2250,14 @@ class ADMETResponse(BaseModel):
 async def predict_admet(request: Request, response: Response, body: ADMETRequest):
     """
     ADMET property prediction (Absorption, Distribution, Metabolism,
-    Excretion, Toxicity) via quantum amplitude scoring.
+    Excretion, Toxicity) via A.B.S.O.L.U.T.E.'s O(1) amplitude scoring
+    (Grover-derived closed-form math, no quantum hardware, no simulator
+    — see CLAUDE.md; K-187 terminology-honesty audit, 01.09.2026).
 
     Each property is scored 0–1 using molecular descriptors amplified
-    by the quantum engine.
+    by this closed-form engine — "quantum_engine" in the response names
+    which classical compute tier served the request (Rust/WASM/Python),
+    not a physical or simulated quantum processor.
     """
     for k, v in _RES_HEADERS.items():
         response.headers[k] = v
@@ -3422,9 +3436,15 @@ async def pharma_capabilities():
             },
             {
                 "endpoint": "POST /api/v1/pharma/vqe",
-                "name": "Variational Quantum Eigensolver",
-                "description": "O(1) gradient oracle for quantum chemistry — accelerates VQE optimizer convergence",
+                "name": "VQE Reference-Energy Proxy (heuristic, NOT ab initio)",
+                "description": "Tabulated STO-3G reference-energy lookup by molecular formula (8 molecules), refined by A.B.S.O.L.U.T.E.'s O(1) amplitude value -- no electronic integrals, no Hamiltonian, no quantum circuit. For a real Hartree-Fock + UCCSD ab initio pipeline on an arbitrary SMILES, use POST /pharma/ab-initio-vqe/jobs instead (K-187/K-188/K-189, see docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md).",
                 "molecules": ["H2", "LiH", "H2O", "BeH2", "NH3", "CO", "N2"],
+                "basis_sets": ["sto-3g", "6-31g", "cc-pvdz"]
+            },
+            {
+                "endpoint": "POST /api/v1/pharma/ab-initio-vqe/jobs",
+                "name": "Ab Initio Universal VQE (real Hartree-Fock + UCCSD)",
+                "description": "Real ab initio ground-state energy for an arbitrary SMILES: RDKit geometry -> PySCF Hartree-Fock -> OpenFermion Jordan-Wigner -> UCCSD-singlet VQE (classically simulated, no quantum hardware) + exact diagonalization reference. Async job -- seconds to minutes. See GET /pharma/ab-initio-vqe/capabilities.",
                 "basis_sets": ["sto-3g", "6-31g", "cc-pvdz"]
             },
             {

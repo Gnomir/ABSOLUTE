@@ -9018,4 +9018,70 @@ fallback-гілка додає свою примітку другим елеме
 
 ---
 
+## K-190 (01.09.2026) — Фаза 1 продовжено: 4 публічно видимих оманливих місця у `pharma.py` виправлено
+
+**Що зроблено (продовження K-187/K-189):**
+1. `core/entanglement_necessity_oracle.py` прочитано й класифіковано —
+   **кошик A/E, фікс не потрібен**. Модуль послідовно чесний за
+   конструкцією: вимірює "чи ця задача потребує квантового заліза" і
+   кожна класифікація прямо каже "No quantum computer needed"/"Quantum
+   NOT justified" тощо — слово "quantum" описує ПИТАННЯ, не бренд.
+2. `POST /pharma/screen` докстрінг — відкривався фразою "Virtual drug
+   screening via quantum amplitude amplification" без жодного
+   дисклеймера поруч + "Each compound is represented as a qubit state
+   in the binding energy Hilbert space" (буквально описує неіснуючий
+   квантовий стан). Додано короткий абзац одразу після заголовка:
+   Grover-похідна O(1) математика, без квантового заліза/симулятора,
+   "qubits" = параметр розмірності формули.
+3. `POST /pharma/admet` докстрінг — те саме: "via quantum amplitude
+   scoring... amplified by the quantum engine", нуль дисклеймера. Той
+   самий фікс-патерн застосовано + пояснення, що `quantum_engine` у
+   відповіді називає classical compute tier (Rust/WASM/Python), не
+   фізичний процесор.
+4. `POST /pharma/fold` докстрінг — "Computes quantum amplitude for
+   conformational search space" без дисклеймера (решта докстрінга вже
+   чесна — "CORRECTED UNDERSTANDING" явно каже, що 3D-координати НЕ
+   генеруються). Додано той самий короткий дисклеймер-абзац +
+   перефразовано "quantum amplitude" → "the amplitude value" в
+   нумерованому списку (сама фраза, не лише контекст, була джерелом
+   двозначності).
+5. **Другий реальний прояв тієї самої K-189-проблеми, інше місце:**
+   `GET /pharma/capabilities` (не Swagger-докстрінг — реальний JSON,
+   який бачить кожен програмний клієнт) досі описував `/pharma/vqe` як
+   `"name": "Variational Quantum Eigensolver"` / `"description": "O(1)
+   gradient oracle for quantum chemistry — accelerates VQE optimizer
+   convergence"` — та сама оманлива заява, що й у K-189, просто в
+   іншому місці коду (`_pharma_capabilities()`, а не сам ендпоінт).
+   Переписано чесно (`"VQE Reference-Energy Proxy (heuristic, NOT ab
+   initio)"`) + додано окремий запис для `/pharma/ab-initio-vqe/jobs`
+   (K-188), якого в capabilities-списку взагалі не було.
+
+**4-рівнева жива верифікація:**
+1. **Ядро/тести** — `test_pharma.py` (115/115), `test_pharma_vqe_
+   universal.py` (12/12), `test_pharma_discovery.py` (47/47) — разом
+   210/210, жодних нових/оновлених assertion-ів не знадобилось (тексти
+   докстрінгів/capabilities не покриті точним string-matching тестами,
+   лише `endpoint in endpoints` перевірки).
+2. **API** — перебудований `absolute-api`, живий
+   `GET /api/v1/pharma/capabilities`: обидва VQE-записи (heuristic +
+   ab-initio) повертають нові чесні описи.
+3. **SDK/UI** — не застосовно: жодних змін контракту полів, лише
+   текст docstring/capabilities-опису.
+4. **Живий клік у браузері** — не виконано (Chrome MCP той самий
+   розрив з'єднання, що й у K-188/K-189).
+
+**Свідомо не зроблено цієї сесії:** повний ручний розподіл "сирого
+кошика B" (191 хіт, 34 файли) на реальний B/E — це продовжено
+частково (найвищі за видимістю місця в `pharma.py` знайдено й
+виправлено вручну через грep+читання контексту, не через
+автоматичну евристику), решта (`pharma_chem.py`, `molecular_
+screening.py`, `molecular_screening_sentinel.py`, medicine-portal
+UI-тексти, `mcp_server/server.py` tool-описи) лишається відкритою —
+дорожня карта далі відстежує це як Фаза 1, пункт 3.
+
+**Файли:** `api/routes/pharma.py`,
+`docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

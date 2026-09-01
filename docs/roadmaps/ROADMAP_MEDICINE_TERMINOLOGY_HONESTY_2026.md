@@ -167,12 +167,25 @@ LLM-викликач). **Дисертації/paper-документи (`docs/pa
 
 ### Фаза 1 — найвищий пріоритет, найменший ризик
 1. ✅ Виправити докстрінг `/pharma/vqe` (K-189, 01.09.2026).
-2. Прочитати `core/entanglement_necessity_oracle.py` і класифікувати
-   (не зроблено цієї сесії).
+2. ✅ `core/entanglement_necessity_oracle.py` прочитано й класифіковано
+   (01.09.2026): **кошик A/E, фікс не потрібен.** Модуль послідовно
+   чесний за конструкцією — його мета саме "чи ця задача потребує
+   квантового заліза" (ENI-метрика), і кожна класифікація явно каже
+   "No quantum computer needed"/"Quantum NOT justified" тощо. Слова
+   quantum/entanglement тут описують ПИТАННЯ, на яке відповідає
+   модуль, не бренд самого A.B.S.O.L.U.T.E.
 3. Вручну розділити "сирий кошик B" на реальний B (виправити) і E
    (легітимна хімія, залишити) — файл за файлом з таблиці вище,
    починаючи з найбільших (`pharma.py` 56, `molecular_screening.py` 24,
    `molecular_screening_sentinel.py` 19).
+   **✅ Частково зроблено (K-190, 01.09.2026):** 4 найвидиміші
+   докстрінги в `pharma.py` (`/pharma/screen`, `/pharma/admet`,
+   `/pharma/fold`) + `GET /pharma/capabilities`'s `/pharma/vqe` запис
+   виправлено вручну (не автоматичною евристикою). Решта `pharma.py`
+   (переважно `qubits`/`quantum_engine` поля — уже кошик C, і
+   ENO-інтеграційні коментарі — уже кошик A/E) + `pharma_chem.py`,
+   `molecular_screening.py`, `molecular_screening_sentinel.py`,
+   medicine-portal UI-тексти, `mcp_server/server.py` — ще не пройдено.
 4. Для кожного підтвердженого B — виправити текст (додати короткий
    диклеймер чи перефразувати), тим самим 4-рівневим live-циклом, що
    решта пайплайну (`docs/WORK_DISCIPLINE.md`).
