@@ -126,14 +126,27 @@ function ErrBox({ msg }: { msg: string }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
+function Field({ label, value, title }: { label: string; value: React.ReactNode; title?: string }) {
   return (
-    <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }}>
+    <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.75rem' }} title={title}>
       <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{label}</div>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>{value ?? '—'}</div>
     </div>
   );
 }
+
+// K-191 (01.09.2026, terminology-honesty audit): shown on hover for any
+// Field whose label mentions "кубіт"/"двигун" (qubits_used/quantum_engine)
+// -- these are A.B.S.O.L.U.T.E.'s own O(1) amplitude-formula parameters,
+// not physical or simulated quantum hardware (see CLAUDE.md; docs/roadmaps/
+// ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md). JSON field names stay as-is
+// (Phase 2 -- adding honest aliases is a separate, larger, non-breaking pass).
+const _QUBIT_FIELD_TOOLTIP =
+  "Математичний параметр розмірності O(1)-формули A.B.S.O.L.U.T.E. " +
+  "(Grover-похідна аналітика), не фізичний і не симульований кубіт.";
+const _ENGINE_FIELD_TOOLTIP =
+  "Обчислювальний рівень, що обробив запит (Rust Native / WASM / Python) " +
+  "-- назва \"quantum_engine\" історична, апаратура класична.";
 
 // Renders exactly the three composition fractions api/routes/pharma.py's
 // fold_protein returns (result.structure.{alpha_helix,beta_sheet,random_coil}) --
@@ -335,7 +348,7 @@ function VqeTab() {
           <Field label="ІТЕРАЦІЙ ДО ЗБІЖНОСТІ" value={result.iterations_to_converge} />
           <Field label="ПОХИБКА ЕНЕРГІЇ" value={result.energy_error_hartree.toExponential(2)} />
           <Field label="ЗБІЖНІСТЬ" value={result.converged ? <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--mint)' }}><CheckCircle2 size={13} /> Так</span> : 'Ні'} />
-          <Field label="КУБІТІВ" value={result.qubits_used} />
+          <Field label="КУБІТІВ" value={result.qubits_used} title={_QUBIT_FIELD_TOOLTIP} />
         </div>
       )}
     </div>
@@ -993,7 +1006,7 @@ function MolPropertiesPanel() {
           <Field label="ЕНЕРГІЯ ОСН. СТАНУ" value={`${result.ground_state_energy_hartree} Ha`} />
           <Field label="ІНДЕКС ПОЛЯРНОСТІ" value={Number(result.polarity_index).toFixed(3)} />
           <Field label="ТИП ЗВ'ЯЗКУ" value={String(result.predicted_bond_type)} />
-          <Field label="ДВИГУН" value={String(result.quantum_engine)} />
+          <Field label="ДВИГУН" value={String(result.quantum_engine)} title={_ENGINE_FIELD_TOOLTIP} />
         </div>
       )}
       {result?.homo_lumo_gap_note && (
