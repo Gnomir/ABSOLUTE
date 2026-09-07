@@ -24,6 +24,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, Response, Upl
 from fastapi.responses import StreamingResponse
 
 from api.utils.org_manager import resolve_account_id
+from api.routes._engine_shared import _check_domain_license_or_credit
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -54,13 +55,25 @@ def _worst_admet_risk(hit: dict) -> str:
     return {0: "LOW", 1: "MEDIUM", 2: "HIGH"}[worst]
 
 
-async def _gate_free_tier(request: Request, endpoint: str) -> None:
+async def _gate_free_tier(
+    request: Request, endpoint: str, qubits: int = 10, tool: str = "screening"
+) -> None:
     """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
     were hard-401ing for every unlicensed user) — without this, the SDF
-    endpoints would become unlimited-free. Licensed callers (X-License-Key)
-    are unaffected. Mirrors
-    api/routes/_engine_shared.py::_check_domain_license_or_credit."""
+    endpoints would become unlimited-free.
+
+    K-245 follow-up (07.09.2026, audit/findings/K.md): the licensed branch
+    used to be a bare `return` — the exact same gap already found and fixed
+    in pharma_chem.py/pharma_discovery.py this session, missed here because
+    this file wasn't touched in that pass. A licensed caller (including an
+    unconfigured "contract" tier) got ZERO enforcement: no tool-allowlist,
+    no is_configured check, no qubit ceiling, no daily-call count. Now
+    delegates to the shared _check_domain_license_or_credit for that
+    branch, with a real molecule-count-derived `qubits` (not a flat
+    nominal value — these are batch endpoints, up to 100k molecules per
+    call, unlike pharma_chem.py's single-molecule lookups)."""
     if getattr(request.state, "license", None) is not None:
+        await _check_domain_license_or_credit(request, qubits, endpoint=endpoint, tool=tool)
         return
     try:
         uid = await resolve_account_id(request)
@@ -259,8 +272,18 @@ async def _score_molecules(request: Request, molecules: List[dict],
     result = await screen_smiles(request, Response(), req_body)
 
     # Build a smiles → score map from hits
+    # K-211 (02.09.2026, audit/findings/K.md): screen_smiles()'s "hits" list
+    # holds real ScreenHit Pydantic model instances (2026-08-22 comment on
+    # screen_smiles() itself says so explicitly), not dicts -- calling
+    # .get() on one raises AttributeError. Live-verified this crashed
+    # /pharma/screen/sdf with a 500 on the FIRST real hit in an uploaded
+    # SDF (a real EGFR-inhibitor-like compound against target "egfr"); an
+    # all-miss batch never hit this code path at all, so it went uncaught.
+    # .model_dump() once here keeps every downstream .get() (including
+    # _worst_admet_risk's) working unchanged.
     hits_map: dict = {}
     for hit in result.get("hits", []):
+        hit = hit.model_dump() if hasattr(hit, "model_dump") else hit
         smi = hit.get("smiles", "")
         if smi:
             hits_map[smi] = hit
@@ -343,7 +366,6 @@ async def screen_sdf(
     No SMILES conversion required — SMILES is extracted from SDF properties or
     computed via RDKit from the mol block.
     """
-    await _gate_free_tier(request, "/pharma/screen/sdf")
     t0 = time.perf_counter()
 
     raw = await file.read()
@@ -357,6 +379,13 @@ async def screen_sdf(
         raise HTTPException(422, "No molecules with valid SMILES found in SDF file. "
                                  "Ensure SMILES is stored as a property (> <SMILES>) "
                                  "or that mol blocks are V2000/V3000 parsable by RDKit.")
+
+    # Gated after parsing (K-245 follow-up) so the qubit ceiling reflects
+    # the real batch size, matching /pharma/screen's n_compounds x 5 --
+    # this is a batch endpoint (up to 100k molecules), not the flat
+    # nominal qubits=10 pharma_chem.py's single-molecule lookups use.
+    qubits = min(len(molecules) * 5, 1_000_000_000_000_000_000)
+    await _gate_free_tier(request, "/pharma/screen/sdf", qubits=qubits, tool="screening")
 
     scores = await _score_molecules(request, molecules, target_protein, top_hits)
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -402,7 +431,6 @@ async def admet_sdf(
     output_format: str = Form("sdf", description="Output format: sdf | csv | json"),
 ):
     """Compute ADMET properties for all molecules in an SDF file."""
-    await _gate_free_tier(request, "/pharma/admet/sdf")
     t0 = time.perf_counter()
 
     raw = await file.read()
@@ -414,6 +442,11 @@ async def admet_sdf(
 
     if not molecules:
         raise HTTPException(422, "No molecules with valid SMILES found in SDF file.")
+
+    # Gated after parsing (K-245 follow-up), matching /pharma/admet's
+    # n_compounds x 4 qubit formula.
+    qubits = min(len(molecules) * 4, 1_000_000_000_000_000_000)
+    await _gate_free_tier(request, "/pharma/admet/sdf", qubits=qubits, tool="admet")
 
     scores = await _admet_molecules(request, molecules)
     elapsed_ms = (time.perf_counter() - t0) * 1000

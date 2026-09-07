@@ -1532,7 +1532,7 @@ class BudgetSelectResponse(BaseModel):
 
 
 @router.post("/pharma/screen/select-budget", response_model=BudgetSelectResponse)
-async def select_budget(body: BudgetSelectRequest):
+async def select_budget(request: Request, body: BudgetSelectRequest):
     """Select exactly `k_select` hits out of `body.hits` maximizing combined
     desirability (binding energy + QED − hERG/CYP3A4 risk) while penalizing
     structural redundancy (cosine similarity over standardized descriptors).
@@ -1543,6 +1543,17 @@ async def select_budget(body: BudgetSelectRequest):
     core/cardinality_swap_solver.py, empirically matched OR-Tools CP-SAT on
     real portfolio-selection instances, session 221).
     """
+    # K-245 follow-up (07.09.2026, audit/findings/K.md): this handler took
+    # no `Request` param at all -- since "/api/v1/pharma" is in
+    # license_checker.py's _OPTIONAL_LICENSE_PATHS, it was reachable by
+    # literally anyone, licensed or fully anonymous, with zero metering,
+    # despite its own comment documenting up to ~31s of real CPU-bound
+    # simulated-annealing work per call at max hits length. qubits scale
+    # with len(hits) since that's the actual SA-search cost driver.
+    await _check_domain_license_or_credit(
+        request, min(len(body.hits) * 2, 1_000_000_000_000_000_000),
+        endpoint="/pharma/screen/select-budget", tool="screening",
+    )
     if body.k_select > len(body.hits):
         raise HTTPException(
             status_code=422,
@@ -2113,7 +2124,7 @@ class ToxicityPredictResponse(BaseModel):
 
 
 @router.post("/pharma/toxicity-predict", response_model=ToxicityPredictResponse)
-async def toxicity_predict(body: ToxicityPredictRequest):
+async def toxicity_predict(request: Request, body: ToxicityPredictRequest):
     """Predict all 12 Tox21 toxicity endpoints for a SMILES string using a
     REAL trained AQUA (GroverMultiHeadAttention) transformer classifier —
     distinct from every other prediction in this API, which is a closed-form
@@ -2125,6 +2136,15 @@ async def toxicity_predict(body: ToxicityPredictRequest):
     SMILES the model attended to most) — real model introspection, not a
     fabricated heatmap; see explanation_note for its honest scope.
     """
+    # K-245 follow-up (07.09.2026, audit/findings/K.md): this handler took
+    # no `Request` param at all -- reachable by anyone (licensed or fully
+    # anonymous, "/api/v1/pharma" is in _OPTIONAL_LICENSE_PATHS) with zero
+    # metering, despite running a real trained transformer forward pass
+    # per call (not the closed-form heuristic every other prediction in
+    # this file uses). tool="admet" -- toxicity is the T in ADMET.
+    await _check_domain_license_or_credit(
+        request, 10, endpoint="/pharma/toxicity-predict", tool="admet",
+    )
     t0 = time.perf_counter()
     try:
         predictor = _get_toxicity_predictor()

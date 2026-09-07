@@ -32,6 +32,24 @@ _app = FastAPI()
 _app.include_router(router)
 _client = TestClient(_app, raise_server_exceptions=True)
 
+# K-245 follow-up (07.09.2026, audit/findings/K.md): this isolated FastAPI
+# app has no license_checker middleware, so request.state.license is never
+# set and every call used to hit /universal-cascade/screen's now-real
+# license gate's unlicensed/free-tier branch, which denies any
+# body.qubits above DOMAIN_LICENSE_LIMITS["free"]=100 -- the field's own
+# default is 1000. These tests exercise the cascade SCIENCE logic
+# (templates, modes, calibration), not licensing enforcement (which has
+# its own dedicated coverage in TestLicenseGateWired below), so the gate
+# is stubbed permissive here -- same pattern as test_genomics_pipeline.py.
+import api.routes.universal_cascade as _universal_cascade_module
+
+
+async def _allow_all(request, qubits, endpoint="", tool=None):
+    return "unlimited"
+
+
+_universal_cascade_module._check_domain_license_or_credit = _allow_all
+
 
 @pytest.fixture(autouse=True)
 def _clear():
@@ -561,3 +579,29 @@ class TestAnchorOnChain:
         anchor = r.json()["job"]["blockchain_anchor"]
         assert anchor["anchored"] is False
         assert "reason" in anchor
+
+
+class TestLicenseGateWired:
+    """K-245 follow-up (07.09.2026, audit/findings/K.md): this endpoint had
+    ZERO gating before -- "/api/v1/universal-cascade" is in
+    license_checker.py's _OPTIONAL_LICENSE_PATHS (no auth required at all
+    to reach it) and the handler never called any gate. Fully free,
+    unlimited access for any caller, authenticated or not. The module-
+    level _allow_all stub above (needed so the other 63 tests can focus on
+    cascade science, not auth) makes that invisible to them -- this test
+    bypasses the stub to prove the real gate call happens with the right
+    qubits/tool."""
+
+    def test_screen_passes_body_qubits_and_screening_tool(self):
+        from unittest.mock import AsyncMock
+        spy = AsyncMock(return_value="unlimited")
+        with patch("api.routes.universal_cascade._check_domain_license_or_credit", spy):
+            r = _client.post("/universal-cascade/screen", json={
+                "mode": "STANDARD", "qubits": 7373,
+            })
+        assert r.status_code == 200, r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 7373  # body.qubits, not a flat nominal value
+        assert kwargs["endpoint"] == "/universal-cascade/screen"
+        assert kwargs["tool"] == "screening"

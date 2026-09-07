@@ -42,7 +42,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
+from api.routes._engine_shared import _amplitude, _dominant, _precision_proof, _check_domain_license_or_credit
 from api.utils.org_manager import resolve_account_id
 from api.routes.pharma_discovery import (
     _lipinski_score,
@@ -576,13 +576,23 @@ def _analyze_landscape_smoothness(top_candidates: List[dict]) -> Optional[dict]:
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
-async def _gate_free_tier(request: Request, endpoint: str) -> None:
+async def _gate_free_tier(
+    request: Request, endpoint: str, qubits: int = 1_000, tool: str = "screening"
+) -> None:
     """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
     were hard-401ing for every unlicensed user) — without this, the cascade
-    endpoints would become unlimited-free. Licensed callers (X-License-Key)
-    are unaffected. Mirrors
-    api/routes/_engine_shared.py::_check_domain_license_or_credit."""
+    endpoints would become unlimited-free.
+
+    K-245 follow-up (07.09.2026, audit/findings/K.md): the licensed branch
+    used to be a bare `return` -- the same gap already found and fixed in
+    pharma_chem.py/pharma_discovery.py/pharma_sdf.py this session, missed
+    here because this file wasn't touched in those passes. Now delegates
+    to the shared gate for that branch too, with the request's own
+    `qubits` (cascade_screen already accepts a client-supplied qubits
+    field for its amplitude computation) rather than a flat nominal
+    value."""
     if getattr(request.state, "license", None) is not None:
+        await _check_domain_license_or_credit(request, qubits, endpoint=endpoint, tool=tool)
         return
     try:
         uid = await resolve_account_id(request)
@@ -620,7 +630,7 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
       Stage 2 ADMET        : ~10% → ~2%  (full ADMET + binding affinity)
       Stage 3 VQE          : ~2%  → ~0.6% (composite VQE + QED proxy)
     """
-    await _gate_free_tier(request, "/pharma/cascade-screen")
+    await _gate_free_tier(request, "/pharma/cascade-screen", qubits=body.qubits, tool="screening")
     t_total = time.perf_counter()
     cascade_id = f"CAS_{uuid.uuid4().hex[:8].upper()}"
 
@@ -818,7 +828,7 @@ async def cascade_benchmark(request: Request):
     Benchmark cascade throughput for standard library sizes.
     Uses default 4-stage config (sector_prune → lipinski → admet → vqe).
     """
-    await _gate_free_tier(request, "/pharma/cascade-screen/benchmark")
+    await _gate_free_tier(request, "/pharma/cascade-screen/benchmark", qubits=1_000, tool="screening")
     results = []
     for n in [1_000, 10_000, 100_000]:
         t0 = time.perf_counter()

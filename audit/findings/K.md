@@ -12250,4 +12250,83 @@ fallback-режимі — без залежності від живого Redis)
 
 ---
 
+## K-246 — Синхронізація лімітів поза K-245: 7 ще ненайдених прогалин enforcement (07.09.2026)
+
+Партнер: "Докер працює, і потрібно доопрацювати сайт, та інші взаємодії,
+щоб усе працювало синхронно. Інструменти, пакети ліміти, як на сайті
+так і в додатках для лабораторій." Продовження K-245 — систематичний
+прохід по всіх `api/routes/pharma*.py`, `chemistry.py`,
+`universal_cascade.py`, `genomics_pipeline.py`, `compliance.py`:
+перевірено кожен `@router.post`, чи справді доходить до
+`_check_domain_license_or_credit`/`_gate_free_tier`.
+
+**Спершу перевірено, що НЕ прогалина** (щоб не гаяти час на хибні
+тривоги): усі 12 лабораторних інтеграцій (Schrödinger, KNIME,
+Dotmatics, LiveDesign, Spotfire, ChemDraw, StarDrop, CDD, Scilligence,
+Flare, GeneData, OpenBabel) — `grep` по реальному джерелу (не
+скомпільованих `.pyc`) підтвердив, що усі вони викликають лише
+`/pharma/screen-smiles` і `/pharma/admet-smiles`, які делегують
+виклик безпосередньо гейтованим `virtual_screening()`/`predict_admet()`
+— gating спрацьовує транзитивно. Так само `/pharma/screen/selectivity-smiles`
+і `/pharma/physicochemistry-smiles` — тонкі SMILES-обгортки над уже
+гейтованими функціями.
+
+**Знайдено 7 реальних прогалин, усі виправлено:**
+
+| # | Файл / ендпоінт | Було | Виправлено |
+|---|---|---|---|
+| 1 | `pharma_sdf.py::/pharma/screen/sdf`, `/pharma/admet/sdf` | Той самий "no-op для ліцензованого" патерн, що вже двічі знайдено в K-245 (pharma_chem.py/pharma_discovery.py) — пропущено в тому проході, бо файл не чіпали | Делегування до `_check_domain_license_or_credit`, gate ПІСЛЯ парсингу SDF (реальний `len(molecules)×5`/`×4`, не плоский nominal=10 — це батч-ендпоінти до 100k молекул) |
+| 2 | `chemistry.py::/chemistry` (VQE/protein_folding/bond_analysis/etc, 9 операцій) | Інлайн-код лише ЧИТАВ tier рядок для ліцензованого виклику — нуль перевірок (жодного якогось стелі/tool/daily-count); навіть безлічензійна гілка не мала стелі на qubits взагалі | Один виклик `_check_domain_license_or_credit(tool="chemistry")`; `len(sequence)×6` для protein_folding (та сама формула, що `/pharma/fold`), nominal=10 для решти single-molecule операцій |
+| 3 | `pharma_cascade.py::/pharma/cascade-screen`, `/benchmark` | Той самий "no-op для ліцензованого" патерн (третій випадок) | Делегування з `qubits=body.qubits` (клієнтське поле вже існувало) |
+| 4 | `universal_cascade.py::/universal-cascade/screen` | **НУЛЬОВИЙ gating взагалі** — `/api/v1/universal-cascade` у `_OPTIONAL_LICENSE_PATHS` (авторизація не обов'язкова), а хендлер не викликав жодної перевірки — повністю вільний необмежений доступ для БУДЬ-КОГО, включно з повністю анонімним викликом | Доданий прямий виклик gate з `qubits=body.qubits`, `tool="screening"` |
+| 5 | `pharma_vqe_universal.py::/pharma/ab-initio-vqe/jobs` | Викликав gate, але БЕЗ `tool=` — інструментний allowlist не діяв на флагманський Universal VQE (K-104) | Додано `tool="chemistry"` |
+| 6 | `pharma.py::/pharma/screen/select-budget` | Хендлер не приймав `Request` ВЗАГАЛІ — жодного способу перевірити ліцензію; власний коментар документує до ~31с CPU-часу на виклик (simulated annealing, до 10 000 хітів) | Додано `request: Request`, gate з `qubits=len(hits)×2`, `tool="screening"` |
+| 7 | `pharma.py::/pharma/toxicity-predict` | Так само без `Request` — реальний forward-pass навченого AQUA-трансформера (не евристична формула, як решта ADMET-полів), нуль enforcement | Додано `request: Request`, gate з nominal `qubits=10`, `tool="admet"` (T в ADMET) |
+
+**Жива перевірка (Docker):**
+- `/chemistry` protein_folding, без ліцензії, довга послідовність (330
+  а.к., 1980 "compute units") → **403** "Problem size requires 1,980
+  compute units but the free tier limit is 100" (до фіксу: 200, нуль
+  перевірок).
+- `/universal-cascade/screen`, повністю анонімний виклик (без JWT,
+  без X-License-Key) → **401** "Not authenticated" (до фіксу: 200,
+  доступ для будь-кого без жодної автентифікації).
+- `/pharma/toxicity-predict`, той самий анонімний виклик → **401** (до
+  фіксу: 200).
+- Обидва — з реальним admin JWT (тобто легітимний free-tier обліковий
+  запис) → **200**, повний реальний результат (12 Tox21-передбачень із
+  живої моделі; UCF job з реальним job_id).
+
+**Тести:** нові `TestLicenseGateWired`-класи (spy на
+`_check_domain_license_or_credit`, перевірка реальних `qubits`/`tool`,
+не лише "не впало") додані до `test_pharma_sdf.py` (+3),
+`test_chemistry.py` (+2), `test_pharma_cascade.py` (+2),
+`test_universal_cascade.py` (+1), `test_pharma.py` (+2, для
+select-budget і toxicity-predict). `test_universal_cascade.py` отримав
+module-level permissive-стаб (той самий патерн, що вже в
+`test_genomics_pipeline.py`) — ізольований `FastAPI()`-застосунок без
+`license_checker`-мідлвари інакше блокував усі 63 наявні тести на
+науку каскаду через реальний тепер-активний free-tier ліміт.
+Регресія: 523/523 у цільовому прогоні (усі 6 змінених файлів +
+суміжні), **повний прогін `tests/unit/`: 171 провал / 11071 пройдено**
+(було 172/11029 до цього проходу — той самий пре-існуючий набір
+непов'язаних провалів, нуль нових; grep підтвердив жоден провал не
+стосується жодного зміненого цим проходом файлу).
+
+**Не входить у цей прохід:** повний повторний прохід по `logistics.py`/
+`finance.py`/`government.py`/`climate.py` (31 виклик `_check_domain_license`,
+свідомо поза обсягом медичного напрямку — не торкались, `feedback_stay_in_scope`);
+CLI/MCP/19 aqoe-* SDK не тестовано окремо цим проходом (архітектурна
+гарантія спільного backend-шару вже підтверджена K-245, тут лише
+перевірено, ЩО саме лабораторні плагіни реально викликають).
+
+**Файли:** `api/routes/pharma_sdf.py`, `api/routes/chemistry.py`,
+`api/routes/pharma_cascade.py`, `api/routes/universal_cascade.py`,
+`api/routes/pharma_vqe_universal.py`, `api/routes/pharma.py`,
+`tests/unit/test_pharma_sdf.py`, `tests/unit/test_chemistry.py`,
+`tests/unit/test_pharma_cascade.py`, `tests/unit/test_universal_cascade.py`,
+`tests/unit/test_pharma.py`. Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

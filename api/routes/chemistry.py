@@ -35,6 +35,7 @@ from api.utils.regulatory import (
     build_metadata as _reg_meta,
     RESEARCH_HEADERS as _RES_HEADERS,
 )
+from api.routes._engine_shared import _check_domain_license_or_credit
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -175,26 +176,28 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
 
     t0 = time.perf_counter()
 
-    license_info = getattr(request.state, "license", None)
-    if license_info:
-        license_tier = license_info.get("tier", "starter")
-    else:
-        from api.utils.org_manager import resolve_account_id
-        from api.utils.credit_manager import deduct_credit
-
-        account_id = await resolve_account_id(request)
-        ok, _balance = await deduct_credit(account_id, endpoint="/chemistry")
-        if not ok:
-            raise HTTPException(
-                status_code=402,
-                detail=(
-                    "Free tier credit balance is 0. "
-                    "Add a license key, or top up credits at /billing/credits."
-                ),
-            )
-        license_tier = "free"
-
     op = body.operation
+
+    # K-245 follow-up (07.09.2026, audit/findings/K.md): a licensed caller
+    # used to just have its tier string read off request.state ("if
+    # license_info: license_tier = ...") -- no qubit ceiling, no
+    # tool-allowlist, no is_configured check for an unconfigured
+    # "contract" tier, no daily-call count. The unlicensed branch below it
+    # was hand-duplicated from _check_domain_license_or_credit's own
+    # free-tier fallback (same error text) but was missing even ITS qubit
+    # ceiling check. Delegating to the shared gate for both branches fixes
+    # both gaps identically. protein_folding/fold shares its qubit formula
+    # (len(sequence) x 6) with /pharma/fold — same VITAEngine operation,
+    # different endpoint; every other operation here is a single-molecule/
+    # single-reaction call (not a batch), so it uses the same flat nominal
+    # estimate pharma_chem.py's single-lookup endpoints use.
+    if op in ("protein_folding", "fold") and body.sequence:
+        _qubits_estimate = min(len(body.sequence) * 6, 1_000_000_000_000_000_000)
+    else:
+        _qubits_estimate = 10
+    license_tier = await _check_domain_license_or_credit(
+        request, _qubits_estimate, endpoint="/chemistry", tool="chemistry"
+    )
 
     engine = _get_vita_engine()
     result: Dict = {}

@@ -134,6 +134,24 @@ class TestVirtualScreening:
         assert validation["dude"]["auc_after_fix"] == pytest.approx(0.943, abs=0.001)
         assert "PAPER_PREFILTER_INVENTION_2026.md" in validation["note"]
 
+    def test_validation_status_lit_pcba_only_no_dude_does_not_crash(self):
+        """Live-audit finding (06.09.2026): get_validation_status() crashed
+        with TypeError('NoneType' object is not subscriptable) for 'idh1' --
+        LITPCBA_VALIDATION has an entry for it (auc_after_fix=0.606, below
+        the 0.65 threshold) but DUDE_VALIDATION does not. Both branches
+        inside `if lit is not None:` unconditionally read
+        dude['auc_after_fix'], assuming every LIT-PCBA-tested target also
+        has DUD-E data -- true for esr1/mtor but not idh1. Reproduced live:
+        POST /pharma/screen-smiles with target_protein='IDH1' returned a
+        real 500 the moment IDH1 was set as this endpoint's default target."""
+        from core.target_prefilter_validation import get_validation_status
+        status = get_validation_status("idh1")
+        assert status["externally_validated"] is True
+        assert status["benchmarks_tested"] == ["LIT-PCBA"]
+        assert "dude" not in status
+        assert status["litpcba"]["auc_after_fix"] == pytest.approx(0.606, abs=0.001)
+        assert "not cross-checked against DUD-E" in status["note"]
+
     def test_screen_target_match_discloses_untested_target_honestly(self, client):
         """A curated target never run through the DUD-E/LIT-PCBA validation
         (e.g. CHRM1) must explicitly say externally_validated=False, not
@@ -823,6 +841,26 @@ class TestBudgetSelection:
         assert len(body["selected_ids"]) == 4
         assert body["is_feasible"] is True
 
+    def test_license_gate_wired(self, client):
+        """K-245 follow-up (07.09.2026, audit/findings/K.md): this handler
+        took no `Request` param at all -- reachable by anyone (licensed or
+        fully anonymous) with zero metering despite documented ~31s CPU
+        cost per call at max hits length. Proves the gate call now
+        actually happens, scaled by len(hits)."""
+        from unittest.mock import AsyncMock, patch
+        hits = [self._hit(f"h{i}", -6.0 - i * 0.4, 0.4 + i * 0.03) for i in range(5)]
+        spy = AsyncMock(return_value="unlimited")
+        with patch("api.routes.pharma._check_domain_license_or_credit", spy):
+            r = client.post("/api/v1/pharma/screen/select-budget", json={
+                "hits": hits, "k_select": 2,
+            })
+        assert r.status_code == 200, r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 5 * 2
+        assert kwargs["endpoint"] == "/pharma/screen/select-budget"
+        assert kwargs["tool"] == "screening"
+
 
 class TestToxicityPredict:
     """POST /pharma/toxicity-predict (core/aqua_toxicity_predictor.py, 2026-08-01
@@ -905,6 +943,24 @@ class TestToxicityPredict:
         assert "not a formal causal attribution" in body["explanation_note"]
         assert "GroverMultiHeadAttention" in body["explanation_method"]
 
+    def test_license_gate_wired(self, client):
+        """K-245 follow-up (07.09.2026, audit/findings/K.md): this handler
+        took no `Request` param at all -- reachable by anyone with zero
+        metering despite running a real trained transformer forward pass
+        per call. tool="admet" -- toxicity is the T in ADMET."""
+        from unittest.mock import AsyncMock, patch
+        spy = AsyncMock(return_value="unlimited")
+        with patch("api.routes.pharma._check_domain_license_or_credit", spy):
+            r = client.post("/api/v1/pharma/toxicity-predict", json={"smiles": "CCO"})
+        # 503 (no checkpoint in this env) is fine -- the gate must still
+        # have run BEFORE that failure, which is what we're proving here.
+        assert r.status_code in (200, 503), r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 10
+        assert kwargs["endpoint"] == "/pharma/toxicity-predict"
+        assert kwargs["tool"] == "admet"
+
 
 class TestScreenSmiles:
     """POST /pharma/screen-smiles — SDK-facing SMILES-native variant of
@@ -940,6 +996,22 @@ class TestScreenSmiles:
         assert body["status"] == "success"
         assert body["compounds_screened"] == 1
         assert body["hits"][0]["smiles"] == "CC(=O)OC1=CC=CC=C1C(=O)O" if body["hits"] else True
+
+    def test_screen_smiles_forwards_precision_proof(self, client):
+        """K-238 audit finding: virtual_screening() always computes
+        precision_proof (Decimal-precision audit proof for best_binding_
+        energy), but screen_smiles()'s hand-built response dict dropped it
+        entirely -- not a UI gap, the field never reached ANY caller of
+        this endpoint, API or SDK included."""
+        r = client.post("/api/v1/pharma/screen-smiles", json={
+            "compounds": ["CC(=O)OC1=CC=CC=C1C(=O)O"],
+            "target_protein": "COX-2",
+        })
+        assert r.status_code == 200
+        proof = r.json()["precision_proof"]
+        assert proof is not None
+        assert proof["deterministic"] is True
+        assert "decimal_value" in proof and "proof_hash" in proof
 
     def test_screen_smiles_entanglement_analysis(self, client):
         """The underlying virtual_screening() call computes
@@ -980,6 +1052,52 @@ class TestScreenSmiles:
         body = r.json()
         assert body["compounds_screened"] == 1
         assert body["lipinski_prefiltered_count"] == 0
+
+    def test_screen_smiles_binding_model_hamiltonian_v1_forwarded(self, client):
+        """K-238 audit finding: rank_by/binding_model/ph existed on
+        ScreenRequest (the descriptor-based endpoint) but were never
+        declared on ScreenSmilesRequest nor passed through -- every real
+        SMILES-based caller (including medicine-portal) had no way to reach
+        H_bind/H_candidate regardless of what it sent. Default ('legacy')
+        must omit hamiltonian_breakdown; binding_model='hamiltonian_v1' must
+        add it to every hit."""
+        payload = {"compounds": ["CC(=O)OC1=CC=CC=C1C(=O)O"], "target_protein": "COX-2"}
+        r_legacy = client.post("/api/v1/pharma/screen-smiles", json=payload)
+        assert r_legacy.status_code == 200
+        legacy_hits = r_legacy.json()["hits"]
+        if legacy_hits:
+            assert legacy_hits[0]["hamiltonian_breakdown"] is None
+
+        r_ham = client.post("/api/v1/pharma/screen-smiles", json={
+            **payload, "binding_model": "hamiltonian_v1", "ph": 6.5,
+        })
+        assert r_ham.status_code == 200
+        ham_hits = r_ham.json()["hits"]
+        if ham_hits:
+            breakdown = ham_hits[0]["hamiltonian_breakdown"]
+            assert breakdown is not None
+            assert set(breakdown) >= {"core_kcal", "entropy_kcal", "env_correction_kcal", "ph"}
+            assert breakdown["ph"] == 6.5
+
+    def test_screen_smiles_rank_by_composite_forwarded(self, client):
+        """rank_by='composite' must actually change sort order (by
+        candidate_score, H_candidate) relative to the 'affinity' default —
+        confirms the parameter reaches virtual_screening(), not just that
+        it's accepted and silently ignored."""
+        payload = {
+            "compounds": [
+                "CC(=O)OC1=CC=CC=C1C(=O)O", "CCO", "c1ccccc1", "CC(C)Cc1ccc(cc1)C(C)C(=O)O",
+            ],
+            "target_protein": "COX-2",
+            "apply_lipinski_filter": False,
+        }
+        r_affinity = client.post("/api/v1/pharma/screen-smiles", json=payload)
+        r_composite = client.post("/api/v1/pharma/screen-smiles", json={**payload, "rank_by": "composite"})
+        assert r_affinity.status_code == 200 and r_composite.status_code == 200
+        composite_hits = r_composite.json()["hits"]
+        if len(composite_hits) > 1:
+            scores = [h["candidate_score"] for h in composite_hits]
+            assert scores == sorted(scores, reverse=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1111,6 +1229,24 @@ class TestProteinFolding:
         tm_k = body["thermal_stability_tm_k"]
         assert tm_k > 273.15  # Above freezing
         assert tm_k < 500.0   # Below extreme
+
+    def test_fold_melting_temperature_bounded_for_long_sequences(self, client):
+        """Live-audit finding (06.09.2026): thermal_stability_tm_k used to
+        scale with TOTAL (extensive) folding energy, which grows ~linearly
+        with sequence length -- a 300-residue sequence produced 947.65K
+        (674 C, hotter than molten glass), a 78-residue one 475.9K (202 C),
+        neither physically possible for a protein and neither disclosed.
+        Now normalized to per-residue energy and clamped to the widest
+        experimentally observed protein range (275-410K)."""
+        import random
+        rng = random.Random(1)
+        seq = "".join(rng.choice("ACDEFGHIKLMNPQRSTVWY") for _ in range(300))
+        r = client.post("/api/v1/pharma/fold", json={"sequence": seq})
+        assert r.status_code == 200
+        body = r.json()
+        assert 275.0 <= body["thermal_stability_tm_k"] <= 410.0
+        assert body["thermal_stability_tm_note"] is not None
+        assert "heuristic" in body["thermal_stability_tm_note"].lower()
 
     def test_fold_ph_stability_range(self, client):
         """pH stability range should be reasonable"""

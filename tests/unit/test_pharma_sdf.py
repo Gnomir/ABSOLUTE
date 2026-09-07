@@ -268,20 +268,42 @@ class TestScoreMolecules:
     hit["qed"], a key that never exists on a ScreenHit (the real field is
     qed_score), so QED silently reported 0.0 for every molecule, hit or not."""
 
+    @staticmethod
+    def _real_screen_hit(**overrides):
+        # K-211 (02.09.2026, audit/findings/K.md): a real ScreenHit Pydantic
+        # instance, NOT a plain dict -- the previous version of this test
+        # used a plain dict for fake_hit, which never exercises hit.get()
+        # on a real model and so never caught the actual production bug
+        # (screen_smiles()'s "hits" holds real ScreenHit instances; calling
+        # .get() on one raises AttributeError, live-verified as a 500 on
+        # /pharma/screen/sdf's first real hit). A mock that encodes the
+        # same wrong assumption as the bug proves nothing -- use the real
+        # type.
+        from api.routes.pharma import ScreenHit
+        fields = dict(
+            id="c0", smiles="CC(=O)Oc1ccccc1C(=O)O",
+            binding_energy_kcal_mol=-7.5, ic50_nm=42.0, pic50=7.38,
+            drug_potency_class="ACTIVE", qed_score=0.83,
+            lipinski_compliant=True, drug_size_class="LEAD_LIKE",
+            oral_bioavailability_class="CLASS_I_HIGH", selectivity_index=1.0,
+            herg_risk="LOW", cyp3a4_risk="LOW", tpsa_estimate_A2=60.0,
+            pains_alert={"type": "NONE", "count": 0, "details": []},
+            candidate_score=0.7,
+        )
+        fields.update(overrides)
+        return ScreenHit(**fields)
+
     @pytest.mark.asyncio
     async def test_hit_maps_qed_score_correctly(self):
         molecules = [{"name": "Aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O",
                       "properties": {}}]
-        fake_hit = {
-            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
-            "ic50_nm": 42.0, "qed_score": 0.83,
-        }
-        fake_result = {"hits": [fake_hit], "quantum_engine": "rust_native"}
+        fake_result = {"hits": [self._real_screen_hit()], "quantum_engine": "rust_native"}
         with patch("api.routes.pharma.screen_smiles", AsyncMock(return_value=fake_result)):
             scores = await _score_molecules(MagicMock(), molecules, "EGFR", 10)
         assert scores[0]["qed"] == 0.83
         assert scores[0]["ic50_nm"] == 42.0
         assert scores[0]["is_hit"] is True
+        assert scores[0]["admet_risk"] == "LOW"
 
     @pytest.mark.asyncio
     async def test_miss_reports_is_hit_false_not_silent_zero(self):
@@ -410,3 +432,111 @@ class TestAdmetSdfEndpoint:
         )
         assert r.status_code == 200, r.text
         assert "aqoe_admet_risk" in r.text
+
+
+class TestLicenseGateWired:
+    """K-245 follow-up (07.09.2026, audit/findings/K.md): _gate_free_tier's
+    licensed branch used to be a bare `return` -- the exact gap already
+    found and fixed in pharma_chem.py/pharma_discovery.py this session,
+    missed here at the time because this file wasn't touched in that pass.
+    `sdf_client` above runs with license_validator.enabled = False, so it
+    never exercises this branch at all -- these tests call _gate_free_tier
+    directly with a licensed request.state to prove the delegation and the
+    real (not flat-nominal) qubit estimate actually happen."""
+
+    def _licensed_request(self):
+        req = MagicMock()
+        req.state.license = {"tier": "professional", "valid": True, "source": "test"}
+        return req
+
+    @pytest.mark.asyncio
+    async def test_licensed_caller_delegates_to_shared_gate(self):
+        from api.routes.pharma_sdf import _gate_free_tier
+
+        spy = AsyncMock()
+        with patch("api.routes.pharma_sdf._check_domain_license_or_credit", spy):
+            await _gate_free_tier(
+                self._licensed_request(), "/pharma/screen/sdf",
+                qubits=500, tool="screening",
+            )
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 500
+        assert kwargs["endpoint"] == "/pharma/screen/sdf"
+        assert kwargs["tool"] == "screening"
+
+    @pytest.mark.asyncio
+    async def test_screen_sdf_endpoint_passes_real_molecule_count_as_qubits(self):
+        """5 qubits/molecule (matches /pharma/screen's n_compounds x 5),
+        not the flat qubits=10 pharma_chem.py uses for single lookups --
+        this is a batch endpoint (up to 100k molecules/call)."""
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        spy = AsyncMock()
+        try:
+            with patch("api.routes.pharma_sdf._check_domain_license_or_credit", spy):
+                client = TestClient(app, headers={
+                    "Origin": "http://localhost",
+                    "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+                })
+
+                async def _set_license(request, call_next):
+                    request.state.license = {"tier": "professional", "valid": True, "source": "test"}
+                    return await call_next(request)
+                app.middleware("http")(_set_license)
+
+                r = client.post(
+                    "/api/v1/pharma/screen/sdf",
+                    files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+                    data={"output_format": "json"},
+                )
+            assert r.status_code == 200, r.text
+        finally:
+            license_validator.enabled = original_enabled
+
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 2 * 5  # SDF_WITH_SMILES has 2 molecules
+        assert kwargs["tool"] == "screening"
+
+    @pytest.mark.asyncio
+    async def test_admet_sdf_endpoint_passes_real_molecule_count_as_qubits(self):
+        """4 qubits/molecule, matching /pharma/admet's n_compounds x 4."""
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        spy = AsyncMock()
+        try:
+            with patch("api.routes.pharma_sdf._check_domain_license_or_credit", spy):
+                client = TestClient(app, headers={
+                    "Origin": "http://localhost",
+                    "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+                })
+
+                async def _set_license(request, call_next):
+                    request.state.license = {"tier": "professional", "valid": True, "source": "test"}
+                    return await call_next(request)
+                app.middleware("http")(_set_license)
+
+                r = client.post(
+                    "/api/v1/pharma/admet/sdf",
+                    files={"file": ("test.sdf", SDF_WITH_SMILES, "chemical/x-mdl-sdfile")},
+                    data={"output_format": "json"},
+                )
+            assert r.status_code == 200, r.text
+        finally:
+            license_validator.enabled = original_enabled
+
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 2 * 4  # SDF_WITH_SMILES has 2 molecules
+        assert kwargs["tool"] == "admet"

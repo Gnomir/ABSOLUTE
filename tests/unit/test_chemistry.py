@@ -597,3 +597,68 @@ class TestOperationsListEndpoint:
         assert cert["math_invariant_sentinel"]["paper"] == 14
         assert cert["math_invariant_sentinel"]["all_passed"] is True
         assert cert["math_invariant_sentinel"]["n_probes"] == 7
+
+
+class TestLicenseGateWired:
+    """K-245 follow-up (07.09.2026, audit/findings/K.md): a licensed caller
+    to POST /chemistry used to just have its tier string read off
+    request.state ("if license_info: license_tier = license_info.get(...)")
+    -- no qubit ceiling, no tool-allowlist, no is_configured check for an
+    unconfigured "contract" tier, no daily-call count. The `client` fixture
+    above runs with license_validator.enabled = False, so it never
+    populates request.state.license and never exercised this branch at
+    all -- these tests inject a licensed state directly to prove the
+    delegation actually happens."""
+
+    @pytest.fixture
+    def licensed_client(self):
+        from unittest.mock import AsyncMock
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        spy = AsyncMock(return_value="professional")
+
+        async def _set_license(request, call_next):
+            request.state.license = {"tier": "professional", "valid": True, "source": "test"}
+            return await call_next(request)
+        app.middleware("http")(_set_license)
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("api.routes.chemistry._check_domain_license_or_credit", spy)
+            client = TestClient(app, headers={
+                "Origin": "http://localhost",
+                "X-License-Key": "UNLIMITED-TEST-KEY-DEV",
+            })
+            try:
+                yield client, spy
+            finally:
+                license_validator.enabled = original_enabled
+
+    def test_vqe_compute_gates_with_nominal_qubits_and_chemistry_tool(self, licensed_client):
+        client, spy = licensed_client
+        r = client.post("/api/v1/chemistry", json={
+            "operation": "vqe_compute", "molecule": "H2O", "basis_set": "sto-3g",
+        })
+        assert r.status_code == 200, r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 10  # nominal single-molecule estimate
+        assert kwargs["endpoint"] == "/chemistry"
+        assert kwargs["tool"] == "chemistry"
+
+    def test_protein_folding_gates_with_sequence_derived_qubits(self, licensed_client):
+        """Same len(sequence) x 6 formula as /pharma/fold — same VITAEngine
+        operation, different endpoint."""
+        client, spy = licensed_client
+        r = client.post("/api/v1/chemistry", json={
+            "operation": "protein_folding", "sequence": "MKTAYIAKQRQISFVKSHFSRQLEERLGLIEV",
+        })
+        assert r.status_code == 200, r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == len("MKTAYIAKQRQISFVKSHFSRQLEERLGLIEV") * 6
+        assert kwargs["tool"] == "chemistry"

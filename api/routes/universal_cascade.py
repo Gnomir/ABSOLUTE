@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from api.routes._engine_shared import _amplitude, _dominant
+from api.routes._engine_shared import _amplitude, _dominant, _check_domain_license_or_credit
 from api.routes.pharma_cascade import (
     _STAGE_SCORERS,
     _cascade_pipeline,
@@ -364,6 +364,20 @@ async def universal_screen(body: UCFRequest, request: Request):
     _generate_compound_library() — a closed-form synthetic demonstration —
     and the response's `data_source` field says so explicitly.
     """
+    # K-245 follow-up (07.09.2026, audit/findings/K.md): this endpoint had
+    # ZERO gating of any kind -- "/api/v1/universal-cascade" is listed in
+    # license_checker.py's _OPTIONAL_LICENSE_PATHS (no auth required to
+    # reach it at all), and the handler itself never called any gate or
+    # credit-deduction fallback. Unlike every sibling screening endpoint
+    # (pharma_cascade.py, pharma.py, pharma_sdf.py), this domain-agnostic
+    # cascade filter was fully free and unlimited for any caller,
+    # authenticated or not. tool="screening" since this is fundamentally
+    # a compound-library screen; qubits from the request's own field
+    # (same convention as pharma_cascade.py's cascade_screen).
+    await _check_domain_license_or_credit(
+        request, body.qubits, endpoint="/universal-cascade/screen", tool="screening"
+    )
+
     t_total = time.perf_counter()
     job_id = f"UCF_{uuid.uuid4().hex[:8].upper()}"
 

@@ -122,7 +122,7 @@ async def start_universal_vqe_job(
     qubit_ceiling active space)."""
     account_id = await resolve_account_id(request)
     await _check_domain_license_or_credit(
-        request, payload.qubit_ceiling, endpoint="/pharma/ab-initio-vqe/jobs"
+        request, payload.qubit_ceiling, endpoint="/pharma/ab-initio-vqe/jobs", tool="chemistry"
     )
 
     job_id = await create_job(account_id, payload)

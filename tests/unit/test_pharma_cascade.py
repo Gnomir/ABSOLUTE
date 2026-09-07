@@ -684,3 +684,39 @@ class TestAnchorOnChain:
         anchor = r.json()["blockchain_anchor"]
         assert anchor["anchored"] is False
         assert "reason" in anchor
+
+
+class TestLicenseGateWired:
+    """K-245 follow-up (07.09.2026, audit/findings/K.md): _gate_free_tier's
+    licensed branch used to be a bare `return` -- the same gap already
+    found and fixed in pharma_chem.py/pharma_discovery.py/pharma_sdf.py
+    this session, missed here because this file wasn't touched in those
+    passes. This module's own test app always fakes an "unlimited" tier
+    (see _fake_license above), which is why the other 73 tests kept
+    passing after the fix (unlimited grants everything) without ever
+    proving qubits/tool are threaded through correctly -- these do."""
+
+    def test_cascade_screen_passes_body_qubits_and_screening_tool(self):
+        from unittest.mock import AsyncMock
+        spy = AsyncMock(return_value="unlimited")
+        with patch("api.routes.pharma_cascade._check_domain_license_or_credit", spy):
+            r = _client.post("/pharma/cascade-screen", json={
+                "n_compounds": 1000, "qubits": 4242, "target": "EGFR_kinase",
+            })
+        assert r.status_code == 200, r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 4242  # body.qubits, not a flat nominal value
+        assert kwargs["endpoint"] == "/pharma/cascade-screen"
+        assert kwargs["tool"] == "screening"
+
+    def test_cascade_benchmark_gates_with_screening_tool(self):
+        from unittest.mock import AsyncMock
+        spy = AsyncMock(return_value="unlimited")
+        with patch("api.routes.pharma_cascade._check_domain_license_or_credit", spy):
+            r = _client.post("/pharma/cascade-screen/benchmark")
+        assert r.status_code == 200, r.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert kwargs["endpoint"] == "/pharma/cascade-screen/benchmark"
+        assert kwargs["tool"] == "screening"
