@@ -562,7 +562,22 @@ class TestSpecnazGuardAuditWiring(unittest.TestCase):
     """Verify that _dispatch_coalition calls the audit logger."""
 
     def test_dispatch_calls_log_threat_detected(self):
-        """_dispatch_coalition should call log_threat_detected on success."""
+        """_dispatch_coalition should call log_threat_detected on success,
+        and must NOT call log_coalition_activated / activate_guard_coalition.
+
+        K-247 (07.09.2026, audit/findings/K.md) -- this assertion was
+        inverted for 9 days: K-180 (29.08.2026, commit b5917cc) deliberately
+        removed _dispatch_coalition's call to activate_guard_coalition (a
+        real HTTP round-trip that computed a "certainty" score but took no
+        actual defensive action -- see the function's own docstring and
+        api/middleware/specnaz_guard.py's K-180 comment block). K-180's own
+        test file (test_specnaz_guard.py) was updated to match; this
+        duplicate/overlapping test in a different file was missed, so it
+        kept asserting the pre-K-180 behavior and has been failing ever
+        since (confirmed: still fails against a real Postgres-connected
+        collection run, not just a local-env skip artifact). Fixed to match
+        the intentional, live-verified current behavior instead of
+        reverting K-180."""
         spec_path = os.path.join(BASE, "api", "middleware", "specnaz_guard.py")
         spec = importlib.util.spec_from_file_location("specnaz_guard_test", spec_path)
         mod  = importlib.util.module_from_spec(spec)
@@ -593,7 +608,13 @@ class TestSpecnazGuardAuditWiring(unittest.TestCase):
         run(mod._dispatch_coalition(0.7, "/api/v1/optimize", "1.1.1.1"))
 
         assert called["log_threat"], "log_threat_detected was not called"
-        assert called["log_coalition"], "log_coalition_activated was not called"
+        assert not called["log_coalition"], (
+            "log_coalition_activated WAS called -- K-180 removed this "
+            "call intentionally (real HTTP round-trip, no actual "
+            "enforcement action); a real re-wiring of coalition dispatch "
+            "should update this assertion deliberately, not silently."
+        )
+        mock_client.activate_guard_coalition.assert_not_called()
 
     def test_dispatch_no_crash_on_logger_failure(self):
         """_dispatch_coalition must not propagate exceptions from logger."""
