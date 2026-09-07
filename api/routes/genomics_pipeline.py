@@ -11,11 +11,13 @@ import uuid
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 try:
-    from api.routes._engine_shared import _amplitude, _dominant
+    from api.routes._engine_shared import (
+        _amplitude, _dominant, _check_domain_license_or_credit,
+    )
 except ImportError:
     def _amplitude(qubits: int, target: float = 1.0):
         theta = math.pi / (2 * math.sqrt(max(qubits, 1)))
@@ -23,6 +25,9 @@ except ImportError:
 
     def _dominant(x: float, y: float) -> float:
         return max(abs(x), abs(y))
+
+    async def _check_domain_license_or_credit(request, qubits, endpoint="", tool=None):
+        return "starter"
 
 router = APIRouter()
 
@@ -418,7 +423,15 @@ class SequenceAnalysisRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 @router.post("/genomics/optimize-codon")
-async def optimize_codon(req: CodonOptRequest) -> dict:
+async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
+    # K-245 (06.09.2026, audit/findings/K.md): this endpoint had ZERO
+    # license/credit gating before -- req.qubits is caller-supplied and
+    # went straight into _amplitude() with no check at all. Now wired
+    # into the same shared gate as pharma's tools, tool="genomics" so a
+    # tier's allowed_tools list actually controls access to this domain.
+    await _check_domain_license_or_credit(
+        request, req.qubits, endpoint="/genomics/optimize-codon", tool="genomics"
+    )
     dna = req.sequence
     n_codons = len(dna) // 3
     if n_codons < 1:
@@ -460,7 +473,10 @@ async def optimize_codon(req: CodonOptRequest) -> dict:
 
 
 @router.post("/genomics/rna-fold")
-async def rna_fold(req: RNAFoldRequest) -> dict:
+async def rna_fold(req: RNAFoldRequest, request: Request) -> dict:
+    await _check_domain_license_or_credit(
+        request, req.qubits, endpoint="/genomics/rna-fold", tool="genomics"
+    )
     rna = _dna_to_rna(req.sequence)
     _, x, y, engine = _amplitude(req.qubits)
     amp = _dominant(x, y)
@@ -488,7 +504,10 @@ async def rna_fold(req: RNAFoldRequest) -> dict:
 
 
 @router.post("/genomics/crispr-screen")
-async def crispr_screen(req: CRISPRRequest) -> dict:
+async def crispr_screen(req: CRISPRRequest, request: Request) -> dict:
+    await _check_domain_license_or_credit(
+        request, req.qubits, endpoint="/genomics/crispr-screen", tool="genomics"
+    )
     seq = req.target_sequence
     pam_positions = _find_pam_sites(seq, req.pam)
     _, x, y, engine = _amplitude(req.qubits)
@@ -527,7 +546,10 @@ async def crispr_screen(req: CRISPRRequest) -> dict:
 
 
 @router.post("/genomics/analyze")
-async def analyze_sequence(req: SequenceAnalysisRequest) -> dict:
+async def analyze_sequence(req: SequenceAnalysisRequest, request: Request) -> dict:
+    await _check_domain_license_or_credit(
+        request, req.qubits, endpoint="/genomics/analyze", tool="genomics"
+    )
     seq = req.sequence.strip()
     seq_type = _detect_sequence_type(seq)
     _, x, y, engine = _amplitude(req.qubits)

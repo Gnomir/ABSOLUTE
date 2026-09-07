@@ -466,6 +466,90 @@ class RedisCacheManager:
             self._fallback_cache[key] = new_value
             return new_value
 
+    def set_counter(self, key: str, value: int, ttl: Optional[int] = None) -> bool:
+        """
+        Set a RAW integer counter (no JSON envelope) so a subsequent
+        native Redis DECRBY/INCRBY can operate on it directly.
+
+        K-245 (06.09.2026): callers in api/utils/license_v2.py
+        (verify/search/cert credit + chip-slot + daily-call quotas) used
+        to initialize their counters via the generic `.set()` above,
+        which JSON-encodes every value -- `set(key, "3")` stores the
+        3-character string `"3"` (with literal quote characters, per
+        `json.dumps`), not the bare integer `3`. Redis's native
+        DECRBY/INCRBY reject that value with "ERR value is not an
+        integer or out of range". Confirmed live via `redis-cli STRLEN`
+        on a real `dc:*` key (returned 3, not 1). Combined with decrby/
+        incrby being entirely absent below (see there), every quota
+        check in that module silently fail-opened on every single call
+        in production -- verified live: 4 consecutive calls against a
+        calls_per_day=3 contract all returned 200.
+        """
+        try:
+            if ttl is None:
+                ttl = self.default_ttl
+            if self._fallback_enabled:
+                fallback = self._get_fallback_cache("enterprise")
+                fallback[key] = value
+                return True
+            self.client.setex(key, ttl, str(int(value)))
+            return True
+        except redis.RedisError as e:
+            logger.warning(f"Redis SET_COUNTER error: {e}")
+            fallback = self._get_fallback_cache("enterprise")
+            fallback[key] = value
+            return False
+
+    def decrby(self, key: str, amount: int = 1) -> int:
+        """
+        Atomically decrement a raw integer counter key.
+
+        K-245 (06.09.2026): this method did not exist at all before --
+        api/utils/license_v2.py's check_and_consume_verify_credit/
+        _chip_slot/_search_credit/_cert_credit/_daily_call all called
+        `redis.decrby(key, 1)` on this class assuming it existed. Every
+        real call raised AttributeError, caught by that code's own
+        broad `except Exception` fail-open branch -- meaning NONE of
+        those quotas were ever actually enforced against a persisted
+        counter in production, despite looking correctly wired by
+        static reading. Mirrors increment()'s fallback-cache pattern.
+        """
+        try:
+            if self._fallback_enabled:
+                fallback = self._get_fallback_cache("enterprise")
+                new_value = fallback.get(key, 0) - amount
+                fallback[key] = new_value
+                return new_value
+            return int(self.client.decrby(key, amount))
+        except redis.RedisError as e:
+            logger.warning(f"Redis DECRBY error: {e}")
+            fallback = self._get_fallback_cache("enterprise")
+            new_value = fallback.get(key, 0) - amount
+            fallback[key] = new_value
+            return new_value
+
+    def incrby(self, key: str, amount: int = 1) -> int:
+        """Atomically increment a raw integer counter key -- the
+        restore-on-overdraw half of decrby()'s pattern (K-245). Same
+        fix/rationale as decrby() above; kept as a distinct method
+        (rather than reusing increment()) because increment() writes
+        through the JSON-encoding fallback-cache convention while this
+        must stay compatible with decrby()'s raw-integer fallback
+        entries."""
+        try:
+            if self._fallback_enabled:
+                fallback = self._get_fallback_cache("enterprise")
+                new_value = fallback.get(key, 0) + amount
+                fallback[key] = new_value
+                return new_value
+            return int(self.client.incrby(key, amount))
+        except redis.RedisError as e:
+            logger.warning(f"Redis INCRBY error: {e}")
+            fallback = self._get_fallback_cache("enterprise")
+            new_value = fallback.get(key, 0) + amount
+            fallback[key] = new_value
+            return new_value
+
     def health_check(self) -> dict:
         """
         Check Redis health

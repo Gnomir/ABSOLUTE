@@ -555,13 +555,40 @@ _MANTISSA_HORIZON: int = _poincare_MANTISSA_HORIZON_N
 # Domain-specific APIs (pharma, logistics, finance, government, defense,
 # energy_grid, military) compute qubits internally from problem size.
 # All tiers include Rust Native for ≤1023; higher tiers extend WASM range.
-DOMAIN_LICENSE_LIMITS = {
-    "free":         100,
-    "starter":      20_000,
-    "professional": 200_000,
-    "enterprise":   1_000_000,
-    "unlimited":    1_000_000_000_000_000_000,
-}
+#
+# K-245 (06.09.2026): values now read from api.utils.license_v2's
+# _TIER_DEFAULTS_V2 (the canonical tier-limits source) instead of yet
+# another independent literal -- K-244 found this exact dict, kernel/
+# types.py's LICENSE_LIMITS, and subscriptions.py's PLANS/_PLAN_MAX_QUBITS
+# all carrying their own copies of the same numbers. Kept as a plain
+# module-level dict (not a live import reference) so DOMAIN_LICENSE_LIMITS
+# stays a cheap `.get()` target for the many unrelated domains (logistics/
+# finance/government/climate) that still use the static per-tier
+# _check_domain_license() path unchanged; pharma's _check_domain_license_or_
+# credit() below additionally uses the per-ACCOUNT LicenseV2.max_qubits
+# (so an admin-configured "contract" override actually takes effect,
+# which a static per-tier dict can never express).
+def _build_domain_license_limits() -> dict:
+    try:
+        from api.utils.license_v2 import _TIER_DEFAULTS_V2
+        return {
+            "free":         100,
+            "starter":      _TIER_DEFAULTS_V2["starter"]["max_qubits"],
+            "professional": _TIER_DEFAULTS_V2["professional"]["max_qubits"],
+            "enterprise":   _TIER_DEFAULTS_V2["enterprise"]["max_qubits"],
+            "unlimited":    _TIER_DEFAULTS_V2["unlimited"]["max_qubits"],
+        }
+    except Exception:
+        return {
+            "free":         100,
+            "starter":      20_000,
+            "professional": 200_000,
+            "enterprise":   1_000_000,
+            "unlimited":    1_000_000_000_000_000_000,
+        }
+
+
+DOMAIN_LICENSE_LIMITS = _build_domain_license_limits()
 
 # Empirically verified throughput (April 2026, Windows 10 x86-64 AVX2)
 ENGINE_CAPABILITIES = {
@@ -1143,21 +1170,80 @@ def _check_domain_license(request: Request, qubits: int) -> str:
 
 
 async def _check_domain_license_or_credit(
-    request: Request, qubits: int, endpoint: str = ""
+    request: Request, qubits: int, endpoint: str = "", tool: Optional[str] = None,
 ) -> str:
     """Domain license check with a free/credit-tier fallback.
 
-    Licensed request → identical behavior to _check_domain_license (paid
-    tiers are untouched, no account resolution attempted — a pure
-    X-License-Key caller with no JWT session must keep working exactly as
-    before). No license → mirrors lab_assistant.py's free tier: gated by
+    Licensed request → three checks in order, all sourced from the
+    per-ACCOUNT LicenseV2 (api.utils.license_v2), not a static per-tier
+    dict (K-245, 06.09.2026 -- see audit/findings/K.md K-244/K-245 for
+    why this matters: an admin-configured "contract" tier's custom limits
+    were previously unreachable from this code path, and calls_per_day
+    was declared everywhere but enforced nowhere):
+      1. license.is_configured -- False for a "contract" tier an admin
+         hasn't filled in yet -- blocks everything with a clear 403.
+      2. check_tool_allowed(license, tool) when a caller passes `tool`
+         (pharma.py/genomics/compliance route handlers pass their own
+         tool name; logistics/finance/government/climate never pass one
+         and are unaffected).
+      3. qubits <= license.max_qubits (the account's own value, falling
+         back to its tier's default -- see LicenseV2.from_state).
+      4. check_and_consume_daily_call -- real, atomic, resets at UTC
+         midnight; calls_per_day was previously declared but read by no
+         code path at all.
+
+    No license → mirrors lab_assistant.py's free tier: gated by
     DOMAIN_LICENSE_LIMITS["free"] (=100, pre-existing but previously
     unused), account resolved from the JWT only in this branch, and
     1 credit deducted per call via api/utils/credit_manager.py::deduct_credit.
     """
     info = getattr(request.state, "license", None)
     if info:
-        return _check_domain_license(request, qubits)
+        from api.utils.license_v2 import (
+            LicenseV2, check_tool_allowed, check_and_consume_daily_call,
+            ToolNotAllowedError,
+        )
+
+        license = LicenseV2.from_state(info)
+
+        if license.tier == "contract" and not license.is_configured:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Контрактний пакет ще не налаштовано адміністратором. "
+                    "Зверніться до підтримки."
+                ),
+            )
+
+        if tool is not None:
+            try:
+                check_tool_allowed(license, tool)
+            except ToolNotAllowedError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+
+        limit = license.max_qubits if license.max_qubits is not None else DOMAIN_LICENSE_LIMITS.get(license.tier, 1_023)
+        if limit != -1 and qubits > limit:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"Problem size requires {qubits:,} compute units but "
+                    f"{license.tier} domain limit is {limit:,}. Upgrade your license."
+                ),
+            )
+
+        license_key = getattr(request.state, "license_key", "") or ""
+        ok, remaining = await check_and_consume_daily_call(license_key, license)
+        if not ok:
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    f"Досягнуто денний ліміт викликів для тарифу '{license.tier}' "
+                    f"({license.calls_per_day:,}/день). Спробуйте завтра або "
+                    "оновіть тариф."
+                ),
+            )
+
+        return license.tier
 
     limit = DOMAIN_LICENSE_LIMITS["free"]
     if qubits > limit:
@@ -1227,10 +1313,39 @@ def build_engine_info() -> dict:
 
 
 def build_license_tiers() -> dict:
-    """Standardised license tier info for capabilities endpoints."""
-    return {
-        "starter":      {"max_qubits": 20_000,      "engine": "rust_native+wasm", "price": "$1K/month"},
-        "professional": {"max_qubits": 200_000,     "engine": "rust_native+wasm", "price": "$5K/month"},
-        "enterprise":   {"max_qubits": 1_000_000,   "engine": "rust_native+wasm", "price": "$25K/month"},
-        "unlimited":    {"max_qubits": 1_000_000_000_000_000_000, "engine": "rust_native+wasm_unlimited", "price": "$100K/month"},
-    }
+    """Standardised license tier info for capabilities endpoints.
+
+    K-245 (06.09.2026): max_qubits now read from the canonical
+    api.utils.license_v2._TIER_DEFAULTS_V2 (see DOMAIN_LICENSE_LIMITS
+    above for the full history of why). Prices are read from
+    api.routes.subscriptions.PLANS -- this dict had drifted to "$500/
+    month" for starter after K-243's price change to $29/month, a live
+    example of exactly the duplication problem this canonicalization
+    fixes."""
+    try:
+        from api.utils.license_v2 import _TIER_DEFAULTS_V2
+        from api.routes.subscriptions import PLANS
+
+        def _price_str(tier: str) -> str:
+            cents = PLANS[tier]["price_monthly"]
+            return f"${cents / 100:.0f}/month"
+
+        return {
+            "starter":      {"max_qubits": _TIER_DEFAULTS_V2["starter"]["max_qubits"],
+                              "engine": "rust_native+wasm", "price": _price_str("starter")},
+            "professional": {"max_qubits": _TIER_DEFAULTS_V2["professional"]["max_qubits"],
+                              "engine": "rust_native+wasm", "price": _price_str("professional")},
+            "enterprise":   {"max_qubits": _TIER_DEFAULTS_V2["enterprise"]["max_qubits"],
+                              "engine": "rust_native+wasm", "price": _price_str("enterprise")},
+            "unlimited":    {"max_qubits": _TIER_DEFAULTS_V2["unlimited"]["max_qubits"],
+                              "engine": "rust_native+wasm_unlimited",
+                              "price": f"${PLANS['unlimited']['price_monthly'] / 100:,.0f}/month"},
+        }
+    except Exception:
+        logger.warning("build_license_tiers: canonical source unavailable, using static fallback")
+        return {
+            "starter":      {"max_qubits": 20_000,      "engine": "rust_native+wasm", "price": "$29/month"},
+            "professional": {"max_qubits": 200_000,     "engine": "rust_native+wasm", "price": "$49/month"},
+            "enterprise":   {"max_qubits": 1_000_000,   "engine": "rust_native+wasm", "price": "$79/month"},
+            "unlimited":    {"max_qubits": 1_000_000_000_000_000_000, "engine": "rust_native+wasm_unlimited", "price": "$50,000/month"},
+        }

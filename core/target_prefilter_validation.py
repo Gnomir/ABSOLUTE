@@ -130,7 +130,7 @@ def get_validation_status(target_key: Optional[str]) -> Optional[dict]:
             "n_actives": lit["n_actives"],
         }
 
-    if lit is not None:
+    if lit is not None and dude is not None:
         lit_auc = lit["auc_after_fix"]
         if lit_auc >= 0.65:
             result["note"] = (
@@ -149,6 +149,33 @@ def get_validation_status(target_key: Optional[str]) -> Optional[dict]:
                 "(Chen et al. 2019, PLoS ONE) likely explains most of the gap. "
                 f"Treat this target's similarity score as a WEAK signal at best -- "
                 f"do not rely on it alone. See {_PAPER_REF} §5.4/§7.2."
+            )
+    elif lit is not None:
+        # Live-audit finding (06.09.2026): both branches above unconditionally
+        # read dude['auc_after_fix'] -- a real TypeError ('NoneType' object is
+        # not subscriptable) for any target validated on LIT-PCBA but never on
+        # DUD-E (confirmed live: idh1 -- LITPCBA_VALIDATION has it,
+        # DUDE_VALIDATION does not -- crashed POST /pharma/screen-smiles with
+        # a 500 the moment idh1 was used as a real target_protein). This
+        # branch handles that combination honestly instead of assuming DUD-E
+        # data always exists alongside LIT-PCBA data.
+        lit_auc = lit["auc_after_fix"]
+        if lit_auc >= 0.65:
+            result["note"] = (
+                f"Validated on LIT-PCBA only (AUC={lit_auc:.3f}, real PubChem "
+                f"dose-response data, {lit['n_actives']} known actives) -- not "
+                f"cross-checked against DUD-E for this target. A real positive "
+                f"signal on the less-biased benchmark. See {_PAPER_REF} §5.4."
+            )
+        else:
+            result["note"] = (
+                f"Validated on LIT-PCBA only (AUC={lit_auc:.3f}, real PubChem "
+                f"dose-response data, {lit['n_actives']} known actives) -- not "
+                "cross-checked against DUD-E for this target. This AUC is "
+                "statistically indistinguishable from or worse than random on "
+                f"the less-biased benchmark. Treat this target's similarity "
+                f"score as a WEAK signal at best -- do not rely on it alone. "
+                f"See {_PAPER_REF} §5.4/§7.2."
             )
     else:
         result["note"] = (

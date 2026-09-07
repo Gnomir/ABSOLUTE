@@ -511,25 +511,42 @@ class TestScreenEndpoint:
             for i in range(n)
         ]
 
+    def _count_session(self, count):
+        # K-245 (06.09.2026): screen_library() now runs its own COUNT(*)
+        # query (api.routes.pharma_library.AsyncSessionLocal) before
+        # gating/executing -- a live audit found this synchronous endpoint
+        # (unlike its async /screen/jobs twin) had NO license/qubit/tool
+        # check at all. Mirrors TestScreenJobEndpoints._count_session.
+        result = MagicMock()
+        result.scalar.return_value = count
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+        return session
+
     def test_screen_returns_hits(self, client):
         comps = self._compounds(5)
         rows_mock = MagicMock()
         rows_mock.__iter__ = MagicMock(return_value=iter([
             MagicMock(_mapping=c) for c in comps
         ]))
-        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
-            session = AsyncMock()
-            session.execute = AsyncMock(return_value=rows_mock)
-            session.__aenter__ = AsyncMock(return_value=session)
-            session.__aexit__ = AsyncMock(return_value=False)
-            mock_ctx.return_value = session
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as count_ctx, \
+             patch("api.utils.credit_manager.deduct_credit", AsyncMock(return_value=(True, 19))):
+            count_ctx.return_value = self._count_session(5)
+            with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
+                session = AsyncMock()
+                session.execute = AsyncMock(return_value=rows_mock)
+                session.__aenter__ = AsyncMock(return_value=session)
+                session.__aexit__ = AsyncMock(return_value=False)
+                mock_ctx.return_value = session
 
-            with patch("api.routes._engine_shared._amplitude", return_value=(0.85, 0.2, 0.9, "rust_native")):
-                resp = client.post(
-                    "/api/v1/pharma/library/screen",
-                    json={"target_protein": "ACE2", "qubits": 512},
-                    headers={"X-License-Key": "test-key"},
-                )
+                with patch("api.routes._engine_shared._amplitude", return_value=(0.85, 0.2, 0.9, "rust_native")):
+                    resp = client.post(
+                        "/api/v1/pharma/library/screen",
+                        json={"target_protein": "ACE2", "qubits": 512},
+                        headers={"X-License-Key": "test-key"},
+                    )
         assert resp.status_code == 200
         data = resp.json()
         assert data["status"] == "ok"
@@ -543,19 +560,22 @@ class TestScreenEndpoint:
         rows_mock.__iter__ = MagicMock(return_value=iter([
             MagicMock(_mapping=c) for c in comps
         ]))
-        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
-            session = AsyncMock()
-            session.execute = AsyncMock(return_value=rows_mock)
-            session.__aenter__ = AsyncMock(return_value=session)
-            session.__aexit__ = AsyncMock(return_value=False)
-            mock_ctx.return_value = session
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as count_ctx, \
+             patch("api.utils.credit_manager.deduct_credit", AsyncMock(return_value=(True, 19))):
+            count_ctx.return_value = self._count_session(3)
+            with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
+                session = AsyncMock()
+                session.execute = AsyncMock(return_value=rows_mock)
+                session.__aenter__ = AsyncMock(return_value=session)
+                session.__aexit__ = AsyncMock(return_value=False)
+                mock_ctx.return_value = session
 
-            with patch("api.routes._engine_shared._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
-                resp = client.post(
-                    "/api/v1/pharma/library/screen",
-                    json={"target_protein": "ACE2", "qubits": 256},
-                    headers={"X-License-Key": "test-key"},
-                )
+                with patch("api.routes._engine_shared._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
+                    resp = client.post(
+                        "/api/v1/pharma/library/screen",
+                        json={"target_protein": "ACE2", "qubits": 256},
+                        headers={"X-License-Key": "test-key"},
+                    )
         hits = resp.json()["hits"]
         energies = [h["binding_energy_kcal_mol"] for h in hits]
         assert energies == sorted(energies)
@@ -563,18 +583,21 @@ class TestScreenEndpoint:
     def test_screen_empty_library(self, client):
         rows_mock = MagicMock()
         rows_mock.__iter__ = MagicMock(return_value=iter([]))
-        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
-            session = AsyncMock()
-            session.execute = AsyncMock(return_value=rows_mock)
-            session.__aenter__ = AsyncMock(return_value=session)
-            session.__aexit__ = AsyncMock(return_value=False)
-            mock_ctx.return_value = session
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as count_ctx, \
+             patch("api.utils.credit_manager.deduct_credit", AsyncMock(return_value=(True, 19))):
+            count_ctx.return_value = self._count_session(0)
+            with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
+                session = AsyncMock()
+                session.execute = AsyncMock(return_value=rows_mock)
+                session.__aenter__ = AsyncMock(return_value=session)
+                session.__aexit__ = AsyncMock(return_value=False)
+                mock_ctx.return_value = session
 
-            resp = client.post(
-                "/api/v1/pharma/library/screen",
-                json={"target_protein": "ACE2", "qubits": 256},
-                headers={"X-License-Key": "test-key"},
-            )
+                resp = client.post(
+                    "/api/v1/pharma/library/screen",
+                    json={"target_protein": "ACE2", "qubits": 256},
+                    headers={"X-License-Key": "test-key"},
+                )
         assert resp.status_code == 404
 
     def test_screen_lipinski_filter_applied(self, client):
@@ -584,19 +607,22 @@ class TestScreenEndpoint:
         ]
         rows_mock = MagicMock()
         rows_mock.__iter__ = MagicMock(return_value=iter([MagicMock(_mapping=c) for c in comps]))
-        with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
-            session = AsyncMock()
-            session.execute = AsyncMock(return_value=rows_mock)
-            session.__aenter__ = AsyncMock(return_value=session)
-            session.__aexit__ = AsyncMock(return_value=False)
-            mock_ctx.return_value = session
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as count_ctx, \
+             patch("api.utils.credit_manager.deduct_credit", AsyncMock(return_value=(True, 19))):
+            count_ctx.return_value = self._count_session(2)
+            with patch("api.utils.screening_jobs.AsyncSessionLocal") as mock_ctx:
+                session = AsyncMock()
+                session.execute = AsyncMock(return_value=rows_mock)
+                session.__aenter__ = AsyncMock(return_value=session)
+                session.__aexit__ = AsyncMock(return_value=False)
+                mock_ctx.return_value = session
 
-            with patch("api.routes._engine_shared._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
-                resp = client.post(
-                    "/api/v1/pharma/library/screen",
-                    json={"target_protein": "ACE2", "qubits": 256, "max_mw": 500},
-                    headers={"X-License-Key": "test-key"},
-                )
+                with patch("api.routes._engine_shared._amplitude", return_value=(0.8, 0.1, 0.85, "rust_native")):
+                    resp = client.post(
+                        "/api/v1/pharma/library/screen",
+                        json={"target_protein": "ACE2", "qubits": 256, "max_mw": 500},
+                        headers={"X-License-Key": "test-key"},
+                    )
         data = resp.json()
         assert data["after_lipinski_filter"] == 1
         assert data["hits"][0]["id"] == "Light"

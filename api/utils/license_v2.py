@@ -3,10 +3,30 @@ RealityForge License v2.0 — Unified 3-Layer Model (INT-04) + Marketplace (Phas
 ====================================================================================
 
 Extends the existing tier/max_qubits license with two new resource layers:
-  Layer 1 — COMPUTE (A.B.S.O.L.U.T.E.):  max_qubits, calls_per_day, search_credits
+  Layer 1 — COMPUTE (A.B.S.O.L.U.T.E.):  max_qubits, calls_per_day, search_credits,
+                                          requests_per_minute, allowed_tools
   Layer 2 — VERIFY  (holomisha):           verify_credits, max_n_elements, coalition_tier
   Layer 2.5 — CERTIFICATE:                cert_credits (EU AI Act certificates)
   Layer 3 — HARDWARE (Universal Programmer): chip_slots, tier_allowed, sovereign_mode
+
+CANONICAL SOURCE OF TRUTH (K-244/K-245, 06.09.2026): this module's
+_TIER_DEFAULTS_V2 is the single place tier limits are defined.
+api/middleware/rate_limiter.py, api/routes/subscriptions.py
+(PLANS/_PLAN_MAX_QUBITS), api/routes/_engine_shared.py
+(build_license_tiers/DOMAIN_LICENSE_LIMITS/LICENSE_LIMITS), and
+api/routes/marketplace.py all read from here instead of keeping their
+own copies -- a live audit (K-244) found 5 independently-hardcoded
+copies of the same numbers, disagreeing by up to 1000x (e.g. the
+public /billing page showed a 1,000,000,000-qubit enterprise ceiling
+while the license actually issued was capped at 1,000,000).
+
+CONTRACT TIER (K-245): "contract" is a real tier value but every
+limit defaults to None ("not configured"). It is never self-service
+(excluded from SubscribeRequest.validate_plan and PUBLIC_PLANS) --
+created and filled in only via POST/PATCH /admin/contracts by an
+admin, per a signed contract. LicenseV2.is_configured is False for
+any account missing a required field; _engine_shared.py's domain
+license check blocks all tool access until an admin fills it in.
 
 BACKWARD COMPAT:
   `request.state.license` already contains {tier, max_qubits, source, valid}.
@@ -36,12 +56,20 @@ logger = logging.getLogger(__name__)
 # ── Tier defaults ─────────────────────────────────────────────────────────────
 # -1 = unlimited; 0 = feature disabled
 
+#: Named tool categories a license's `allowed_tools` list can grant.
+#: api/routes/_engine_shared.py::check_tool_allowed() gates every pharma
+#: domain call against this set; the value is the tool name threaded
+#: through from each route's own _check_domain_license*(..., tool=...) call.
+ALL_TOOLS: List[str] = ["screening", "admet", "chemistry", "genomics", "compliance"]
+
 _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
     "starter": {
         # Layer 1 — COMPUTE
         "max_qubits":     20_000,
         "calls_per_day":  10_000,
+        "requests_per_minute": 60,
         "search_credits": 50,             # 50 O(1) NAS searches/month
+        "allowed_tools":  list(ALL_TOOLS),
         # Layer 2 — VERIFY
         "verify_credits": 100,            # 100 holomisha O(√N) verifications
         "max_n_elements": 1_000_000,
@@ -56,7 +84,9 @@ _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
     "professional": {
         "max_qubits":     200_000,
         "calls_per_day":  100_000,
+        "requests_per_minute": 100,
         "search_credits": 1_000,
+        "allowed_tools":  list(ALL_TOOLS),
         "verify_credits": 1_000,
         "max_n_elements": 100_000_000,
         "coalition_tier": "basic",
@@ -68,7 +98,9 @@ _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
     "enterprise": {
         "max_qubits":     1_000_000,
         "calls_per_day":  1_000_000,
+        "requests_per_minute": 500,
         "search_credits": 10_000,
+        "allowed_tools":  list(ALL_TOOLS),
         "verify_credits": 10_000,
         "max_n_elements": 1_000_000_000,
         "coalition_tier": "specnaz",
@@ -80,7 +112,9 @@ _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
     "unlimited": {
         "max_qubits":     1_000_000_000_000_000_000,
         "calls_per_day":  -1,
+        "requests_per_minute": 10_000,
         "search_credits": -1,             # unlimited
+        "allowed_tools":  list(ALL_TOOLS),
         "verify_credits": -1,
         "max_n_elements": -1,
         "coalition_tier": "specnaz",
@@ -89,9 +123,39 @@ _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
         "tier_allowed":   ["A", "B", "C"],
         "sovereign_mode": True,
     },
+    # K-245 (06.09.2026): admin-only tier for pharma companies, clinics,
+    # commercial enterprises, government bodies, universities, and other
+    # organizations needing custom terms -- never self-service (excluded
+    # from SubscribeRequest.validate_plan / PUBLIC_PLANS). Every limit is
+    # None ("not configured") until an admin fills it in via
+    # POST/PATCH /admin/contracts, based on a signed contract. See
+    # LicenseV2.is_configured and api/routes/admin_contracts.py.
+    "contract": {
+        "max_qubits":     None,
+        "calls_per_day":  None,
+        "requests_per_minute": None,
+        "search_credits": None,
+        "allowed_tools":  None,
+        "verify_credits": None,
+        "max_n_elements": None,
+        "coalition_tier": None,
+        "cert_credits":   None,
+        "chip_slots":     None,
+        "tier_allowed":   None,
+        "sovereign_mode": None,
+    },
 }
 
 _DEFAULT_TIER = "starter"
+
+#: Fields that MUST be non-None for a license to be usable. Deliberately
+#: excludes tier_allowed/sovereign_mode/coalition_tier (Layer 3 hardware
+#: fields not relevant to this site's tools) and coalition_tier (holomisha-
+#: specific) -- an unconfigured contract is "blocked" based on the fields
+#: that actually gate the medicine-portal tools in this pass.
+_REQUIRED_CONFIGURED_FIELDS: Tuple[str, ...] = (
+    "max_qubits", "calls_per_day", "requests_per_minute", "allowed_tools",
+)
 
 
 # ── LicenseV2 dataclass ───────────────────────────────────────────────────────
@@ -108,22 +172,38 @@ class LicenseV2:
     valid: bool
 
     # Layer 1 — COMPUTE
-    max_qubits:    int = 20_000
-    calls_per_day: int = 10_000
-    search_credits: int = 50          # O(1) NAS search credits
+    # Optional (K-245): a "contract" tier license can have any of these
+    # unset (None) until an admin fills it in -- see is_configured below.
+    max_qubits:    Optional[int] = 20_000
+    calls_per_day: Optional[int] = 10_000
+    requests_per_minute: Optional[int] = 60
+    search_credits: Optional[int] = 50          # O(1) NAS search credits
+    allowed_tools: Optional[List[str]] = None   # None = not configured (contract)
 
     # Layer 2 — VERIFY
-    verify_credits: int = 100         # O(√N) holomisha verifications
-    max_n_elements: int = 1_000_000
-    coalition_tier: str = "none"
+    verify_credits: Optional[int] = 100         # O(√N) holomisha verifications
+    max_n_elements: Optional[int] = 1_000_000
+    coalition_tier: Optional[str] = "none"
 
     # Layer 2.5 — CERTIFICATE
-    cert_credits: int = 1             # EU AI Act compliance certificates
+    cert_credits: Optional[int] = 1             # EU AI Act compliance certificates
 
     # Layer 3 — HARDWARE
-    chip_slots:     int = 0
-    tier_allowed:   List[str] = field(default_factory=list)
-    sovereign_mode: bool = False
+    chip_slots:     Optional[int] = 0
+    tier_allowed:   Optional[List[str]] = field(default_factory=list)
+    sovereign_mode: Optional[bool] = False
+
+    @property
+    def is_configured(self) -> bool:
+        """False for a 'contract' license an admin hasn't filled in yet.
+
+        Always True for the 4 standard tiers (their defaults never leave
+        a required field None). Checked by _engine_shared.py before any
+        tool/qubit/rate check -- an unconfigured contract account is
+        blocked outright, not silently given some fallback tier."""
+        return all(
+            getattr(self, f) is not None for f in _REQUIRED_CONFIGURED_FIELDS
+        )
 
     @classmethod
     def from_state(cls, license_info: Dict[str, Any]) -> "LicenseV2":
@@ -156,7 +236,9 @@ class LicenseV2:
             # Layer 1
             max_qubits     = _field("max_qubits"),
             calls_per_day  = _field("calls_per_day"),
+            requests_per_minute = _field("requests_per_minute"),
             search_credits = _field("search_credits"),
+            allowed_tools  = _field("allowed_tools"),
             # Layer 2
             verify_credits = _field("verify_credits"),
             max_n_elements = _field("max_n_elements"),
@@ -180,7 +262,10 @@ class LicenseV2:
             "valid":           self.valid,
             "max_qubits":      self.max_qubits,
             "calls_per_day":   self.calls_per_day,
+            "requests_per_minute": self.requests_per_minute,
             "search_credits":  self.search_credits,
+            "allowed_tools":   self.allowed_tools,
+            "is_configured":   self.is_configured,
             "verify_credits":  self.verify_credits,
             "max_n_elements":  self.max_n_elements,
             "coalition_tier":  self.coalition_tier,
@@ -197,7 +282,52 @@ _REDIS_VC_PREFIX = "vc:"    # verify credits
 _REDIS_SC_PREFIX = "sc:"    # search credits
 _REDIS_CC_PREFIX = "cc:"    # cert credits
 _REDIS_CS_PREFIX = "cs:"    # chip slots
+_REDIS_DC_PREFIX = "dc:"    # daily calls (K-245)
 _REDIS_TTL_SECS  = 3600     # 1 hour cache; background sync handles persistence
+_REDIS_DC_TTL_SECS = 172_800  # 2 days -- outlives the UTC day the key is keyed to
+
+
+# ── Tool access gating (K-245) ────────────────────────────────────────────────
+
+#: Maps each named tool category to the REST path prefixes it covers.
+#: api/routes/_engine_shared.py's route handlers pass the matching key as
+#: `tool=` to _check_domain_license()/_check_domain_license_or_credit();
+#: this table exists mainly as living documentation of that mapping (the
+#: call sites hardcode their own tool name, since each route already knows
+#: which tool it is -- this dict is what a human/admin reads to know what
+#: "screening" etc. actually covers).
+TOOL_REGISTRY: Dict[str, List[str]] = {
+    "screening":  ["/pharma/screen", "/pharma/screen-smiles",
+                   "/pharma/library/screen", "/pharma/discovery/screen"],
+    "admet":      ["/pharma/admet"],
+    "chemistry":  ["/pharma/vqe", "/pharma/fold", "/pharma/ab-initio-vqe",
+                   "/pharma-chem/"],
+    "genomics":   ["/genomics/"],
+    "compliance": ["/compliance/"],
+}
+
+
+class ToolNotAllowedError(Exception):
+    """Raised by check_tool_allowed() when a tier's allowed_tools does not
+    include the requested tool. Callers convert this to HTTP 403."""
+
+    def __init__(self, tool: str, tier: str):
+        self.tool = tool
+        self.tier = tier
+        super().__init__(
+            f"Інструмент '{tool}' не входить у ваш тарифний пакет ({tier})."
+        )
+
+
+def check_tool_allowed(license: "LicenseV2", tool: str) -> None:
+    """Raise ToolNotAllowedError unless `tool` is in license.allowed_tools.
+
+    A None allowed_tools (unconfigured contract) never allows anything --
+    callers should check license.is_configured first for a clearer error,
+    but this fails safe (deny) either way."""
+    allowed = license.allowed_tools
+    if not allowed or tool not in allowed:
+        raise ToolNotAllowedError(tool, license.tier)
 
 
 def _redis_key(prefix: str, license_key: str) -> str:
@@ -245,10 +375,10 @@ async def check_and_consume_verify_credit(
             if existing is None:
                 # Load from license object (already has DB value)
                 init_val = max(0, license.verify_credits)
-                if hasattr(redis.set, '__await__'):
-                    await redis.set(rkey, str(init_val), ttl=_REDIS_TTL_SECS)
+                if hasattr(redis.set_counter, '__await__'):
+                    await redis.set_counter(rkey, init_val, ttl=_REDIS_TTL_SECS)
                 else:
-                    redis.set(rkey, str(init_val), ttl=_REDIS_TTL_SECS)
+                    redis.set_counter(rkey, init_val, ttl=_REDIS_TTL_SECS)
 
             # Atomic DECRBY
             if hasattr(redis.decrby, '__await__'):
@@ -309,10 +439,10 @@ async def check_and_consume_chip_slot(
             existing = await redis.get(rkey) if hasattr(redis.get, '__await__') else redis.get(rkey)
             if existing is None:
                 init_val = max(0, license.chip_slots)
-                if hasattr(redis.set, '__await__'):
-                    await redis.set(rkey, str(init_val), ttl=_REDIS_TTL_SECS)
+                if hasattr(redis.set_counter, '__await__'):
+                    await redis.set_counter(rkey, init_val, ttl=_REDIS_TTL_SECS)
                 else:
-                    redis.set(rkey, str(init_val), ttl=_REDIS_TTL_SECS)
+                    redis.set_counter(rkey, init_val, ttl=_REDIS_TTL_SECS)
 
             if hasattr(redis.decrby, '__await__'):
                 remaining = int(await redis.decrby(rkey, 1))
@@ -333,6 +463,58 @@ async def check_and_consume_chip_slot(
             return True, max(0, license.chip_slots - 1), "redis_error_fail_open"
 
     return True, max(0, license.chip_slots - 1), "no_redis_fail_open"
+
+
+async def check_and_consume_daily_call(
+    license_key: str,
+    license: "LicenseV2",
+) -> Tuple[bool, int]:
+    """
+    Atomically check and consume one call against calls_per_day (K-245).
+
+    Same Redis atomic DECRBY pattern as check_and_consume_verify_credit,
+    except the key embeds today's UTC date (dc:{hash}:{YYYY-MM-DD}) so the
+    quota resets naturally at UTC midnight with no separate cron/reset job
+    -- a fresh key with no prior DECRBY simply starts from calls_per_day
+    again the first time it's touched on a new day.
+
+    Returns (allowed: bool, remaining: int). remaining=-1 means unlimited.
+    """
+    if license.calls_per_day is None:
+        return False, 0  # unconfigured contract -- fail closed
+    if license.calls_per_day == -1:
+        return True, -1
+    if license.calls_per_day == 0:
+        return False, 0
+
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    base_key = _redis_key(_REDIS_DC_PREFIX, license_key)
+    rkey = f"{base_key}:{today}"
+
+    redis = _get_redis()
+    if redis is not None:
+        try:
+            existing = redis.get(rkey)
+            if existing is None:
+                redis.set_counter(rkey, max(0, license.calls_per_day), ttl=_REDIS_DC_TTL_SECS)
+            remaining = int(redis.decrby(rkey, 1))
+            if remaining < 0:
+                redis.incrby(rkey, 1)
+                logger.warning(
+                    "daily_calls_exhausted: license_key=%s... date=%s",
+                    license_key[:8], today,
+                )
+                return False, 0
+            return True, remaining
+        except Exception as exc:
+            logger.warning(
+                "daily_call_redis_error (%s) — allowing (fail-open for dev)", exc
+            )
+            return True, max(0, license.calls_per_day - 1)
+
+    logger.debug("daily_call_no_redis: allowing without atomic decrement")
+    return True, max(0, license.calls_per_day - 1)
 
 
 # ── Quota query (for GET /license/verify-quota) ───────────────────────────────
@@ -398,7 +580,7 @@ async def check_and_consume_search_credit(
         try:
             existing = redis.get(rkey)
             if existing is None:
-                redis.set(rkey, str(max(0, license.search_credits)), ttl=_REDIS_TTL_SECS)
+                redis.set_counter(rkey, max(0, license.search_credits), ttl=_REDIS_TTL_SECS)
             remaining = int(redis.decrby(rkey, 1))
             if remaining < 0:
                 redis.incrby(rkey, 1)
@@ -431,7 +613,7 @@ async def check_and_consume_cert_credit(
         try:
             existing = redis.get(rkey)
             if existing is None:
-                redis.set(rkey, str(max(0, license.cert_credits)), ttl=_REDIS_TTL_SECS)
+                redis.set_counter(rkey, max(0, license.cert_credits), ttl=_REDIS_TTL_SECS)
             remaining = int(redis.decrby(rkey, 1))
             if remaining < 0:
                 redis.incrby(rkey, 1)

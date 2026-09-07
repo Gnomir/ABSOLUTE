@@ -545,7 +545,7 @@ async def _run_assessment(req: AssessRequest, request: Request, endpoint: str):
     can run the exact same assessment path instead of a second,
     independently-maintained copy that could silently drift from this one.
     """
-    await _check_domain_license_or_credit(request, req.qubits, endpoint=endpoint)
+    await _check_domain_license_or_credit(request, req.qubits, endpoint=endpoint, tool="compliance")
 
     # Get real amplitude proof from the O(1) engine
     try:
@@ -700,7 +700,7 @@ async def article9_certify(req: CertifyRequest, request: Request):
 
     await _check_domain_license_or_credit(
         request, cached.get("qubits", 1023),
-        endpoint="/compliance/article9/certify",
+        endpoint="/compliance/article9/certify", tool="compliance",
     )
 
     assessment = cached["assessment"]
@@ -892,7 +892,7 @@ async def data_provenance_check(req: DataProvenanceCheckRequest, request: Reques
     your data-governance practices.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/data-provenance/check"
+        request, qubits=1, endpoint="/compliance/data-provenance/check", tool="compliance"
     )
 
     text_fields = {
@@ -939,7 +939,7 @@ async def human_oversight_check(req: HumanOversightCheckRequest, request: Reques
     capability is undocumented.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/human-oversight/check"
+        request, qubits=1, endpoint="/compliance/human-oversight/check", tool="compliance"
     )
 
     text_fields = {
@@ -982,7 +982,7 @@ async def data_bias_check(req: DataBiasCheckRequest, request: Request):
     required by Article 10(2)(f), remains your own responsibility.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/data-bias/check"
+        request, qubits=1, endpoint="/compliance/data-bias/check", tool="compliance"
     )
     try:
         result = check_data_bias(req.smiles)
@@ -1038,7 +1038,7 @@ async def uncertainty_quantification_check(
     responsibility.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/uncertainty-quantification/check"
+        request, qubits=1, endpoint="/compliance/uncertainty-quantification/check", tool="compliance"
     )
     try:
         result = quantify(req.model, req.smiles)
@@ -1088,7 +1088,7 @@ async def audit_trail_check(req: AuditTrailCheckRequest, request: Request):
     require procedural/system-level review, not log-format inspection.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/audit-trail/check"
+        request, qubits=1, endpoint="/compliance/audit-trail/check", tool="compliance"
     )
     try:
         result = check_audit_trail_markers(req.sample_records)
@@ -1149,7 +1149,7 @@ async def genomic_sanitizer_check(req: GenomicSanitizerCheckRequest, request: Re
     -- that determination remains the provider's own responsibility.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/genomic-sanitizer/check"
+        request, qubits=1, endpoint="/compliance/genomic-sanitizer/check", tool="compliance"
     )
     try:
         result = check_genomic_data_sanitizer(req.text)
@@ -1211,7 +1211,7 @@ async def representation_robustness_check(
     responsibility.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/representation-robustness/check"
+        request, qubits=1, endpoint="/compliance/representation-robustness/check", tool="compliance"
     )
     try:
         result = check_representation_robustness(req.model, req.smiles, req.n_variants)
@@ -1276,7 +1276,7 @@ async def feature_attribution_check(req: FeatureAttributionRequest, request: Req
     responsibility.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/feature-attribution/check"
+        request, qubits=1, endpoint="/compliance/feature-attribution/check", tool="compliance"
     )
     try:
         result = check_feature_attribution(req.model, req.smiles, req.top_k)
@@ -1343,7 +1343,7 @@ async def engine_consensus_check(req: EngineConsensusCheckRequest, request: Requ
     remains the provider's own responsibility.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/engine-consensus/check"
+        request, qubits=1, endpoint="/compliance/engine-consensus/check", tool="compliance"
     )
     try:
         result = check_engine_consensus(req.n_qubits)
@@ -1473,7 +1473,7 @@ async def pipeline_drift_scan(req: PipelineDriftScanRequest, request: Request):
     imported, or evaluated.
     """
     await _check_domain_license_or_credit(
-        request, qubits=1, endpoint="/compliance/pipeline-drift/scan"
+        request, qubits=1, endpoint="/compliance/pipeline-drift/scan", tool="compliance"
     )
 
     try:

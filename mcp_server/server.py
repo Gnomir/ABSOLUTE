@@ -109,7 +109,12 @@ async def list_tools() -> list[types.Tool]:
                     },
                     "target_protein": {
                         "type": "string",
-                        "description": "Назва цільового білка (наприклад: ACE2, SARS-CoV-2_protease)",
+                        # Live-audit finding (06.09.2026): ACE2 and SARS-CoV-2_protease
+                        # are NOT in core/target_reference_screening.py's 133 curated
+                        # targets -- an agent following this example literally always
+                        # got the "did not match any curated target" fallback. EGFR is
+                        # curated and DUD-E-validated.
+                        "description": "Назва цільового білка (наприклад: EGFR, IDH1)",
                     },
                     "top_n": {
                         "type": "integer",
@@ -430,7 +435,7 @@ async def list_tools() -> list[types.Tool]:
                     },
                     "target_protein": {
                         "type": "string",
-                        "description": "Цільовий білок для binding score (optional, напр.: EGFR, ACE2)",
+                        "description": "Цільовий білок для binding score (optional, напр.: EGFR, IDH1)",
                         "default": "",
                     },
                     "sort_by": {
@@ -464,8 +469,8 @@ async def list_tools() -> list[types.Tool]:
                     },
                     "target_protein": {
                         "type": "string",
-                        "description": "Цільовий білок (напр.: EGFR, ACE2, SARS-CoV-2_protease)",
-                        "default": "ACE2",
+                        "description": "Цільовий білок (напр.: EGFR, IDH1)",
+                        "default": "EGFR",
                     },
                     "similarity_threshold": {
                         "type": "integer",
@@ -718,7 +723,10 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
         # same hardcoded stand-in rather than the real SMILES.
         payload: dict = {
             "compounds": raw,
-            "target_protein": args.get("target_protein", "ACE2"),
+            # Live-audit finding (06.09.2026): "ACE2" is not a curated target
+            # (core/target_reference_screening.py) -- switched fallback to
+            # EGFR, which is.
+            "target_protein": args.get("target_protein", "EGFR"),
         }
         # 30.08.2026 (cross-ecosystem consistency audit, live-verified two real
         # bugs against a running container):
@@ -1079,7 +1087,7 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
             raise ValueError("smiles_list must contain at least one SMILES")
         result = await api.post("/pharma/screen-smiles", {
             "compounds": raw,
-            "target_protein": args.get("target_protein", "ACE2") or "ACE2",
+            "target_protein": args.get("target_protein", "EGFR") or "EGFR",
             "binding_threshold_kcal": -1.0,
             "top_hits": len(raw),
         })
@@ -1114,7 +1122,7 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
     if name == "similarity_screen":
         threshold  = args.get("similarity_threshold", 80)
         top_n      = args.get("top_n", 10)
-        target     = args.get("target_protein", "ACE2") or "ACE2"
+        target     = args.get("target_protein", "EGFR") or "EGFR"
 
         similar_smiles = await pubchem.get_similar(
             args["smiles"],

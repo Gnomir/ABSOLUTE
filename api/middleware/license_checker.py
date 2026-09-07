@@ -608,6 +608,21 @@ class LicenseValidator:
                     "status":         lic.status,
                     "source":         "postgres",
                     "server_ip":      server_ip,
+                    # K-245 (06.09.2026): max_qubits/calls_per_day/etc. were
+                    # NEVER read from this DB row before -- every domain
+                    # license check (_check_domain_license in
+                    # api/routes/_engine_shared.py) enforced a static
+                    # per-tier dict instead, so an admin-set custom
+                    # max_qubits on a License row (AdminLicenseCreate
+                    # already accepted one) was silently ignored, and a
+                    # "contract" tier's admin-configured limits could never
+                    # be enforced at all. Now sourced from the actual row.
+                    "max_qubits":     lic.max_qubits,
+                    "calls_per_day":  getattr(lic, "calls_per_day", None),
+                    "requests_per_minute": getattr(lic, "requests_per_minute", None),
+                    "search_credits": getattr(lic, "search_credits", None),
+                    "cert_credits":   getattr(lic, "cert_credits", None),
+                    "allowed_tools":  getattr(lic, "allowed_tools", None),
                     "verify_credits": lic.verify_credits,
                     "max_n_elements": lic.max_n_elements,
                     "coalition_tier": lic.coalition_tier,
@@ -684,6 +699,12 @@ class LicenseValidator:
                 "valid":          True,
                 "tier":           pg_result["tier"],
                 "source":         "postgres",
+                "max_qubits":     pg_result.get("max_qubits"),
+                "calls_per_day":  pg_result.get("calls_per_day"),
+                "requests_per_minute": pg_result.get("requests_per_minute"),
+                "search_credits": pg_result.get("search_credits"),
+                "cert_credits":   pg_result.get("cert_credits"),
+                "allowed_tools":  pg_result.get("allowed_tools"),
                 "verify_credits": pg_result.get("verify_credits"),
                 "max_n_elements": pg_result.get("max_n_elements"),
                 "coalition_tier": pg_result.get("coalition_tier"),

@@ -385,6 +385,27 @@ async def screen_library(payload: ScreenLibraryRequest, request: Request):
     core (api/utils/screening_jobs.py::execute_library_screen).
     """
     account_id = await resolve_account_id(request)
+
+    # K-245 (06.09.2026, audit/findings/K.md): this endpoint had NO
+    # license/qubit/tool gate at all before -- the sibling async endpoint
+    # below (POST /pharma/library/screen/jobs) already had one; this,
+    # its synchronous twin (the one actually exercised during K-244's live
+    # audit demo), did not. Same count-then-gate pattern as the async job.
+    async with AsyncSessionLocal() as _session:
+        _conditions = ["user_id = :user_id"]
+        _params: dict = {"user_id": account_id}
+        if payload.library_id:
+            _conditions.append("library_id = :library_id")
+            _params["library_id"] = payload.library_id
+        _count_row = await _session.execute(text(f"""
+            SELECT COUNT(*) FROM compound_library WHERE {" AND ".join(_conditions)}
+        """), _params)
+        _row_count = _count_row.scalar() or 0
+    _qubits = min(_row_count * 5, 1_000_000_000_000_000_000)
+    await _check_domain_license_or_credit(
+        request, _qubits, endpoint="/pharma/library/screen", tool="screening"
+    )
+
     try:
         return await execute_library_screen(account_id, payload)
     except ValueError as e:
@@ -429,7 +450,7 @@ async def submit_screen_library_job(payload: ScreenLibraryJobRequest,
 
     qubits = min(row_count * 5, 1_000_000_000_000_000_000)
     await _check_domain_license_or_credit(
-        request, qubits, endpoint="/pharma/library/screen/jobs"
+        request, qubits, endpoint="/pharma/library/screen/jobs", tool="screening"
     )
 
     job_id = await create_job(account_id, payload, payload.callback_url)

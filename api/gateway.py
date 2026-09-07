@@ -81,7 +81,7 @@ from api.routes import ai_training, synergy, compliance, marketplace, credits
 from api.routes import roi
 from api.routes import license as license_routes
 from api.routes import publication_pack as publication_pack_routes
-from api.routes import auth, compute, subscriptions, admin
+from api.routes import auth, compute, subscriptions, admin, admin_contracts
 from api.routes import logistics, finance, pharma, government
 from api.routes import kernel_route, demo
 from api.routes import optimize, chemistry, benchmark, batch, blockchain
@@ -114,6 +114,7 @@ from api.routes import sovereign as sovereign_routes
 from api.routes import crypto as crypto_routes
 from api.routes import dialogue as dialogue_routes
 from api.routes import architecture_monitor as architecture_monitor_routes
+from api.routes import support as support_routes
 # NEW: Hybrid Pipeline API
 from api.routes import hybrid_pipeline as hybrid_pipeline_routes
 from api.db.param_schema_loader import seed_parameter_schemas
@@ -534,6 +535,9 @@ def create_app() -> FastAPI:
         admin.router, prefix="/api/v1", tags=["admin"]
     )
     app.include_router(
+        admin_contracts.router, prefix="/api/v1", tags=["admin", "contracts"]
+    )
+    app.include_router(
         license_routes.router, prefix="/api/v1", tags=["license"]
     )
     app.include_router(
@@ -693,6 +697,9 @@ def create_app() -> FastAPI:
     app.include_router(
         architecture_monitor_routes.router, prefix="/api/v1",
         tags=["architecture-monitor"],
+    )
+    app.include_router(
+        support_routes.router, prefix="/api/v1", tags=["support"],
     )
 
     # Prometheus metrics endpoint

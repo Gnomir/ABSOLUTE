@@ -73,7 +73,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text as _sql_text
 
-from api.routes._engine_shared import _amplitude, _dominant, _precision_proof
+from api.routes._engine_shared import (
+    _amplitude, _dominant, _precision_proof, _check_domain_license_or_credit,
+)
 from core.target_reference_screening import (
     target_similarity_scores_batch as _target_similarity_scores_batch,
     _resolve_target_key as _resolve_curated_target_key,
@@ -145,13 +147,19 @@ async def _try_anchor_receipt(receipt: Dict) -> Dict:
         return {"anchored": False, "reason": f"unexpected error: {e}"}
 
 
-async def _gate_free_tier(request: Request, endpoint: str) -> None:
+async def _gate_free_tier(request: Request, endpoint: str, tool: str = "screening") -> None:
     """2026-08-08: /api/v1/pharma is in _OPTIONAL_LICENSE_PATHS (site tools
     were hard-401ing for every unlicensed user) — without this, the
-    discovery endpoints would become unlimited-free. Licensed callers
-    (X-License-Key) are unaffected. Mirrors
-    api/routes/_engine_shared.py::_check_domain_license_or_credit."""
+    discovery endpoints would become unlimited-free.
+
+    K-245 (06.09.2026, audit/findings/K.md): the licensed branch used to
+    be a bare `return` -- zero enforcement (no tool-allowlist, no
+    is_configured check, no qubit ceiling, no daily-call count) for any
+    licensed caller. Delegates to the shared
+    api.routes._engine_shared.py::_check_domain_license_or_credit for
+    that branch now."""
     if getattr(request.state, "license", None) is not None:
+        await _check_domain_license_or_credit(request, 10, endpoint=endpoint, tool=tool)
         return
     try:
         uid = await resolve_account_id(request)

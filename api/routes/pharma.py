@@ -904,7 +904,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     t0 = time.perf_counter()
     n = len(body.compounds)
     qubits = min(n * 5, 1_000_000_000_000_000_000)
-    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/screen")
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/screen", tool="screening")
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -1400,7 +1400,7 @@ async def selectivity_screening(request: Request, response: Response,
 
     qubits = min(n * len(targets) * 5, 1_000_000_000_000_000_000)
     await _check_domain_license_or_credit(
-        request, qubits, endpoint="/pharma/screen/selectivity"
+        request, qubits, endpoint="/pharma/screen/selectivity", tool="screening"
     )
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -1616,6 +1616,7 @@ class FoldResponse(BaseModel):
     ramachandran_score: float
     solvent_accessibility: float
     thermal_stability_tm_k: float
+    thermal_stability_tm_note: Optional[str] = None
     ph_stability: Dict
     ph_stability_sequence_sensitive: bool = True
     ph_stability_note: Optional[str] = None
@@ -1657,7 +1658,7 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
     t0 = time.perf_counter()
     n = len(body.sequence)
     qubits = min(n * 6, 1_000_000_000_000_000_000)
-    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/fold")
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/fold", tool="chemistry")
 
     # Phase 1 O(1): quantum amplitude first — defines search space context
     # Amplitude modulates confidence of environmental corrections (pH, Tm)
@@ -1688,7 +1689,26 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
 
     # Melting temperature: amplitude tightens the thermal stability estimate
     # Higher amplitude = higher confidence in Tm prediction
-    tm_k = round(310.15 + abs(corrected_e) * 2.5 * (0.9 + amp * 0.1), 2)
+    #
+    # Live-audit finding (06.09.2026): this used to scale with abs(corrected_e)
+    # -- the TOTAL (extensive) folding energy -- not a per-residue (intensive)
+    # quantity. corrected_e grows ~linearly with sequence length (confirmed
+    # live: -66.3 kcal/mol at n=78, -255.0 kcal/mol at n=300, both ~-0.85
+    # kcal/mol/residue), so the old formula gave physically impossible melting
+    # points that grew unboundedly with protein length: 475.9K (202 C) for an
+    # ordinary 78-residue test sequence, 947.65K (674 C, hotter than molten
+    # glass) for a 300-residue one -- neither disclosed via any note, unlike
+    # the sibling ph_stability_note/confidence_note fields below. Normalized
+    # to per-residue energy (an intensive quantity, consistent with real Tm
+    # not scaling with chain length for a given fold-stability class) and
+    # clamped to the widest experimentally observed protein Tm range
+    # (psychrophile ~275K floor to hyperthermophile-record ~410K ceiling) so
+    # a heuristic proxy can no longer report a thermodynamically impossible
+    # value; thermal_stability_tm_note (added below) discloses this is still
+    # a heuristic, not a per-sequence ab initio thermal stability calculation.
+    tm_k_raw = 310.15 + abs(corrected_e / max(n, 1)) * 25.0 * (0.9 + amp * 0.1)
+    tm_k = round(min(max(tm_k_raw, 275.0), 410.0), 2)
+    tm_k_clamped = tm_k_raw < 275.0 or tm_k_raw > 410.0
 
     alpha = fold["structure"]["alpha_helix"]
     beta = fold["structure"]["beta_sheet"]
@@ -1753,6 +1773,13 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
         ramachandran_score=rama,
         solvent_accessibility=saa,
         thermal_stability_tm_k=tm_k,
+        thermal_stability_tm_note=(
+            "Heuristic proxy from per-residue amplitude-modulated folding energy, "
+            "NOT a per-sequence ab initio or empirical thermal-stability calculation "
+            "-- no disulfide bonds, salt bridges, or hydrophobic-core packing are "
+            "modeled. Clamped to the widest experimentally observed protein range "
+            "(275-410K)" + (" -- this sequence hit that clamp." if tm_k_clamped else ".")
+        ),
         ph_stability=ph_stability,
         ph_stability_sequence_sensitive=not ph_saturated,
         ph_stability_note=(
@@ -1919,7 +1946,7 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
     mol = body.molecule.upper().replace(" ", "")
     electrons = _count_electrons(mol)
     qubits = min(electrons * 2, 1_023)  # Jordan-Wigner: 2 qubits per electron
-    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/vqe")
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/vqe", tool="chemistry")
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -2233,7 +2260,21 @@ def _descriptors_from_smiles(smiles: str) -> dict:
                  n_S * 0.30 + n_I * 1.20 + n_P * (-0.30), 2)
 
     # HBD: explicit donors from brackets + unbracketed [OH] / phenol pattern
+    # + K-210 (02.09.2026, audit/findings/K.md): plain (unbracketed)
+    # terminal -OH, the standard way PubChem/most tools write carboxylic
+    # acids and alcohols (e.g. ibuprofen "C(=O)O", not "C(=O)[OH]") --
+    # live-verified this was previously missed entirely (explicit_hbd=0,
+    # no bracket regex match), so ibuprofen/aspirin/naproxen classified
+    # as NEUTRAL with no pKa in /pharma/physicochemistry-smiles despite
+    # being textbook weak acids. A trailing/branch-terminal unbracketed
+    # 'O' not preceded by '=' (i.e. not a C=O carbonyl) and not followed
+    # by another atom/ring-bond (i.e. not an ether -O- or ring oxygen
+    # with a further explicit bond) has, by SMILES valence rules, an
+    # implicit H -- it IS a real -OH. Verified against ibuprofen/aspirin/
+    # naproxen/methanol (all correctly +1) and methyl acetate/ethers
+    # (correctly +0, no false positive on the ester/ether oxygen).
     hbd = explicit_hbd + len(re.findall(r'\[OH\]|\[NH\]|\[nH\]', smiles))
+    hbd += len(re.findall(r'(?<!=)O(?![A-Za-z(0-9%])', nb))
     hbd = min(max(hbd, 0), n_O + n_N)
 
     # HBA: all N and O atoms
@@ -2338,7 +2379,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
     t0 = time.perf_counter()
     n = len(body.compounds)
     qubits = min(n * 4, 1_000_000_000_000_000_000)
-    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/admet")
+    await _check_domain_license_or_credit(request, qubits, endpoint="/pharma/admet", tool="admet")
 
     prob, x, y, eng = _amplitude(qubits)
     amp = _dom(x, y)
@@ -2880,6 +2921,18 @@ class ScreenSmilesRequest(BaseModel):
         False, description="Issue an EU AI Act certificate — see ScreenRequest.certify")
     beyond_ro5_mode: bool = Field(
         False, description="See ScreenRequest.beyond_ro5_mode")
+    # K-238 audit finding: rank_by/binding_model/ph existed on ScreenRequest
+    # (the descriptor-based endpoint) but were never declared here nor passed
+    # through below -- the SMILES-based endpoint every real client (including
+    # medicine-portal) actually calls had no way to reach H_candidate/H_bind
+    # at all, regardless of what the caller sent.
+    rank_by: Literal["affinity", "composite"] = Field(
+        "affinity", description="See ScreenRequest.rank_by")
+    binding_model: Literal["legacy", "hamiltonian_v1"] = Field(
+        "legacy", description="See ScreenRequest.binding_model")
+    ph: float = Field(
+        7.4, ge=0.0, le=14.0,
+        description="See ScreenRequest.ph (used only when binding_model='hamiltonian_v1')")
 
 
 @router.post("/pharma/screen-smiles")
@@ -2934,6 +2987,9 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         pareto_select=body.pareto_select,
         certify=body.certify,
         beyond_ro5_mode=body.beyond_ro5_mode,
+        rank_by=body.rank_by,
+        binding_model=body.binding_model,
+        ph=body.ph,
     )
     screen_resp = await virtual_screening(request, response, screen_body)
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -2962,6 +3018,11 @@ async def screen_smiles(request: Request, response: Response, body: ScreenSmiles
         "potent_hits_count": screen_resp.potent_hits_count,
         "anomalous_hits_count": screen_resp.anomalous_hits_count,
         "pareto_optimal_hits_count": screen_resp.pareto_optimal_hits_count,
+        # K-238 audit finding: dropped from this hand-built response dict
+        # even though virtual_screening() always computes it -- every
+        # SMILES-based caller (the only variant medicine-portal calls) lost
+        # this field regardless of the UI.
+        "precision_proof": screen_resp.precision_proof,
         "computation_time_ms": round(elapsed_ms, 3),
         "target_protein": body.target_protein,
         "entanglement_analysis": screen_resp.entanglement_analysis,
@@ -3266,7 +3327,7 @@ async def physicochemistry_profile(request: Request, body: PhysChemRequest):
     n = len(body.compounds)
     qubits = min(n * 3, 1_000_000_000_000_000_000)
     await _check_domain_license_or_credit(
-        request, qubits, endpoint="/pharma/physicochemistry"
+        request, qubits, endpoint="/pharma/physicochemistry", tool="screening"
     )
 
     prob, x, y, eng = _amplitude(qubits)

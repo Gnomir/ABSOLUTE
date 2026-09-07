@@ -103,6 +103,13 @@ class PlanType(str, enum.Enum):
     PROFESSIONAL = "professional"
     ENTERPRISE = "enterprise"
     UNLIMITED = "unlimited"
+    # K-245 (06.09.2026): admin-only tier for organizations with a signed
+    # custom agreement (pharma companies, clinics, universities, government
+    # bodies). Never selectable via Stripe checkout -- created/configured
+    # only through api/routes/admin_contracts.py. Every limit column on a
+    # fresh contract row is NULL ("not configured") until an admin fills
+    # it in; see LicenseV2.is_configured in api/utils/license_v2.py.
+    CONTRACT = "contract"
 
 
 class SubscriptionStatus(str, enum.Enum):
@@ -206,7 +213,21 @@ class License(Base):
         default=PlanType.FREE
     )
     status = Column(String(20), nullable=False, default="active")
-    max_qubits = Column(BigInteger, nullable=False, default=1023)
+    # K-245 (06.09.2026): made nullable -- a fresh "contract" license row
+    # needs max_qubits to start as NULL ("not configured") so
+    # LicenseV2.is_configured is False until an admin fills it in.
+    # Standard tiers still always get a real value (set at creation time
+    # from api.utils.license_v2._TIER_DEFAULTS_V2). No `default=` here:
+    # SQLAlchemy fires a Column-level scalar default whenever the
+    # resolved value is None -- including an *explicit* max_qubits=None
+    # (it cannot distinguish that from "omitted") -- so a `default=1023`
+    # silently overwrote every contract's intentional NULL with 1023,
+    # unblocking access before any admin configuration. Found live
+    # (K-245 verification: a freshly created, unconfigured contract's
+    # GET showed max_qubits=1023 instead of null). Every real INSERT
+    # path (api/routes/admin.py, api/routes/admin_contracts.py) already
+    # passes max_qubits explicitly, so no code relies on this default.
+    max_qubits = Column(BigInteger, nullable=True)
     max_jobs_per_day = Column(Integer, nullable=False, default=10)
     created_at = Column(
         DateTime(timezone=True),
@@ -223,6 +244,20 @@ class License(Base):
     tier_allowed = Column(JSON, default=list)
     sovereign_mode = Column(Boolean, default=False,
                             nullable=False, server_default="false")
+
+    # K-245 (06.09.2026): Layer 1 fields that api.utils.license_v2 has
+    # always declared but that, before this, were never persisted per
+    # account nor read back by api/middleware/license_checker.py -- every
+    # account of a given tier silently shared one hardcoded static value.
+    # All nullable=True: NULL means "use this tier's default"
+    # (api.utils.license_v2.LicenseV2.from_state) for starter/professional/
+    # enterprise/unlimited, and "not yet configured" (blocks all tool
+    # access) for a fresh "contract" row.
+    calls_per_day = Column(Integer, nullable=True)
+    requests_per_minute = Column(Integer, nullable=True)
+    search_credits = Column(Integer, nullable=True)
+    cert_credits = Column(Integer, nullable=True)
+    allowed_tools = Column(JSON, nullable=True)
 
     __table_args__ = (
         Index("idx_licenses_user_id", "user_id"),
@@ -1569,4 +1604,41 @@ class SecurityAuditLog(Base):
         Index("ix_audit_log_created_at",  "created_at"),
         Index("ix_audit_log_severity",    "severity"),
         Index("ix_audit_log_entry_hash",  "entry_hash"),
+    )
+
+
+class ClientErrorReport(Base):
+    """Browser-side JS error report from medicine-portal (K-227, 02.09.2026).
+
+    Partner: users hitting a non-obvious bug (wrong browser, missing
+    extension, environment quirk) should be able to report it the moment
+    it happens, with real context attached, instead of it going
+    unnoticed. A global window.onerror/unhandledrejection catcher in the
+    portal shows a modal offering to send this report OR open the AI
+    assistant with the same context pre-filled (same /assistant?q=
+    mechanism as K-226's help-page FAQ) -- deliberately NOT an "AI fixes
+    it instantly" promise (no such live-patching pipeline exists here);
+    this is a real, durable report queue an admin can review.
+    """
+    __tablename__ = "client_error_reports"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String(128), nullable=False, index=True)
+    page_url = Column(String(500), nullable=True)
+    error_message = Column(Text, nullable=False)
+    error_stack = Column(Text, nullable=True)
+    user_agent = Column(String(500), nullable=True)
+    viewport = Column(String(32), nullable=True)
+    user_note = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="new", server_default="new")
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        Index("idx_error_reports_user", "user_id"),
+        Index("idx_error_reports_created", "created_at"),
+        Index("idx_error_reports_status", "status"),
     )

@@ -146,13 +146,41 @@ class RateLimiter:
       - In-memory fallback (single-worker safety net)
     """
 
-    _TIER_DEFAULTS = {
-        "free":         20,
-        "starter":      60,
-        "professional": 100,
-        "enterprise":   500,
-        "unlimited":    10_000,
-    }
+    # K-245 (06.09.2026): starter/professional/enterprise/unlimited now
+    # read from api.utils.license_v2._TIER_DEFAULTS_V2 -- the canonical
+    # tier-limits source (a live audit, K-244, found this dict, PLANS in
+    # subscriptions.py, and _engine_shared.py's build_license_tiers() had
+    # independently drifted). "free" stays local: it's the JWT-session
+    # credit-gated tier (api/utils/credit_manager.py), never a License row,
+    # so it has no entry in _TIER_DEFAULTS_V2. An unrecognized tier (e.g. an
+    # unconfigured "contract" license) falls back to 10 rpm via
+    # tier_limits.get(tier, 10) below -- no explicit entry needed here.
+    #
+    # Import is lazy + fail-soft (not a top-level `from api.utils.license_v2
+    # import ...`): tests/unit/test_rate_limit_hardening.py deliberately
+    # loads this file via importlib.util.spec_from_file_location with
+    # sys.modules["api"] stubbed to a bare MagicMock (to avoid pulling in
+    # the full app for an isolated unit test) -- a top-level absolute
+    # import broke that isolation with "No module named 'api.utils'; 'api'
+    # is not a package". The hardcoded values below are the fallback used
+    # in exactly that situation; production always has a real `api` package.
+    try:
+        from api.utils.license_v2 import _TIER_DEFAULTS_V2 as _license_tiers
+        _TIER_DEFAULTS = {
+            "free":         20,
+            **{
+                tier: _license_tiers[tier]["requests_per_minute"]
+                for tier in ("starter", "professional", "enterprise", "unlimited")
+            },
+        }
+    except Exception:
+        _TIER_DEFAULTS = {
+            "free":         20,
+            "starter":      60,
+            "professional": 100,
+            "enterprise":   500,
+            "unlimited":    10_000,
+        }
 
     def __init__(self):
         if os.getenv("TEST_MODE") == "true":

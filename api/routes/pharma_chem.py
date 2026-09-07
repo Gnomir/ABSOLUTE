@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, func as sa_func
 
 from engines.vita_engine import VITAEngine, _VQE_MOLECULES
-from api.routes._engine_shared import _precision_proof
+from api.routes._engine_shared import _precision_proof, _check_domain_license_or_credit
 from api.routes.pharma import _fraction_ionized_hh
 from api.db.database import AsyncSessionLocal
 from api.db.models import ModuleResult
@@ -145,16 +145,25 @@ async def _user_id(request: Request) -> Optional[str]:
         return None
 
 
-async def _gate_free_tier(request: Request, endpoint: str) -> None:
+async def _gate_free_tier(request: Request, endpoint: str, tool: str = "chemistry") -> None:
     """2026-08-08: /api/v1/pharma-chem is now in _OPTIONAL_LICENSE_PATHS
     (medicine-portal site tools were hard-401ing for every unlicensed
     user) — without this, every route in this file would become
-    unlimited-free. Licensed callers (X-License-Key) are unaffected.
-    Unlicensed callers need a resolvable identity (JWT) to be
-    credit-metered — a fully anonymous caller gets 401, not a free ride.
-    Mirrors api/routes/_engine_shared.py::_check_domain_license_or_credit.
+    unlimited-free. Unlicensed callers need a resolvable identity (JWT)
+    to be credit-metered — a fully anonymous caller gets 401, not a free
+    ride.
+
+    K-245 (06.09.2026, audit/findings/K.md): the licensed branch used to
+    be a bare `return` -- a licensed caller got ZERO enforcement from
+    this endpoint family at all (no tool-allowlist, no is_configured
+    check for a "contract" tier, no qubit ceiling, no daily-call count).
+    Delegates to the shared api.routes._engine_shared.py::
+    _check_domain_license_or_credit for that branch now; a nominal
+    qubits=10 is used since pharma-chem operations are single-molecule
+    lookups, not batch screens with a natural per-item qubit cost.
     """
     if getattr(request.state, "license", None) is not None:
+        await _check_domain_license_or_credit(request, 10, endpoint=endpoint, tool=tool)
         return
     uid = await _user_id(request)
     if uid is None:
@@ -736,7 +745,7 @@ async def lookup_molecule(request: Request, body: LookupRequest):
     except (ValueError, RuntimeError) as exc:
         # VITAEngine не знає цю молекулу — повертаємо те що є з PubChem
         logger.debug("vita_engine fallback for %s: %s", formula, exc)
-        vqe = {"ground_state_energy": None,
+        vqe = {"ground_state_energy_hartree": None,
                "amplitude": 0.95, "qubits_used": 0}
         electro = {}
         ionize = {}
@@ -775,7 +784,7 @@ async def lookup_molecule(request: Request, body: LookupRequest):
             "amplitude": amplitude,
             "engine": vqe.get("quantum_engine", "A.B.S.O.L.U.T.E."),
             "qubits": vqe.get("qubits_used", 0),
-            "ground_state_energy_hartree": vqe.get("ground_state_energy"),
+            "ground_state_energy_hartree": vqe.get("ground_state_energy_hartree"),
             "homo_lumo_gap_ev": vqe.get("homo_lumo_gap_ev"),
             "homo_lumo_gap_note": vqe.get("homo_lumo_gap_note"),
         },
@@ -871,7 +880,14 @@ async def protein_lookup(request: Request, body: ProteinLookupRequest):
     await _gate_free_tier(request, "/pharma-chem/protein")
     t0 = time.perf_counter()
 
-    info = await _fetch_protein(body.protein, body.organism)
+    # K-208 (02.09.2026): default to human when the caller doesn't specify
+    # an organism -- live-verified an unfiltered "EGFR" query returns the
+    # Apis mellifera ortholog, not the human oncology target a medical-
+    # research user expects. _search_uniprot still bypasses this for a
+    # direct UniProt accession ID (e.g. "P0CY46"), so an explicit non-human
+    # ID lookup is unaffected.
+    organism = body.organism or "human"
+    info = await _fetch_protein(body.protein, organism)
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
     if not info.ok:
@@ -895,7 +911,7 @@ async def protein_lookup(request: Request, body: ProteinLookupRequest):
     uid = await _user_id(request)
     await _persist(
         user_id=uid, operation="protein_lookup", label=info.protein_name or body.protein,
-        params={"query": body.protein, "organism": body.organism},
+        params={"query": body.protein, "organism": organism},
         result=result,
         amplitude=None, engine=None, qubits=None, compute_ms=elapsed_ms,
     )
@@ -911,7 +927,7 @@ async def protein_batch(request: Request, body: ProteinBatchRequest):
     """
     await _gate_free_tier(request, "/pharma-chem/protein-batch")
     t0 = time.perf_counter()
-    infos = await _fetch_proteins_batch(body.proteins, body.organism)
+    infos = await _fetch_proteins_batch(body.proteins, body.organism or "human")  # K-208
     elapsed_ms = (time.perf_counter() - t0) * 1000
 
     results = []

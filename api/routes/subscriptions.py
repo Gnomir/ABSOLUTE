@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
 from api.db.async_repo import AsyncComputeRepository
+from api.utils.license_v2 import _TIER_DEFAULTS_V2
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,16 @@ repo = AsyncComputeRepository()
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
 
-# Plan definitions (aligned with license tiers)
+# Plan definitions (aligned with license tiers).
+#
+# K-245 (06.09.2026): qubit_limit/wasm_limit now READ from
+# api.utils.license_v2._TIER_DEFAULTS_V2 (the canonical tier-limits
+# source) instead of an independent literal here. K-244 found this dict
+# showing 50,000/500,000/1,000,000,000 to customers on /billing while the
+# license actually issued (_PLAN_MAX_QUBITS below) was capped at
+# 20,000/200,000/1,000,000 -- a paying enterprise customer was promised
+# 1000x more qubits than they'd ever receive. Both numbers are now the
+# same value by construction, not just by coincidence.
 PLANS = {
     "starter": {
         "stripe_price_id_monthly": os.getenv(
@@ -46,13 +56,18 @@ PLANS = {
         "stripe_price_id_annual": os.getenv(
             "STRIPE_PRICE_STARTER_ANNUAL", ""
         ),
-        "qubit_limit": 50_000,           # WASM ceiling for this plan
+        "qubit_limit": _TIER_DEFAULTS_V2["starter"]["max_qubits"],
         "rust_native_limit": 1_023,      # always 1023 — hardware max
-        "wasm_limit": 50_000,
+        "wasm_limit": _TIER_DEFAULTS_V2["starter"]["max_qubits"],
         "session_limit": 1,
         "module_limit": 1,
-        "price_monthly": 100000,  # $1,000.00 in cents
-        "price_annual": 1000000,  # $10,000.00 in cents
+        # K-243 (06.09.2026, partner directive): re-priced from $500/mo to
+        # $29/mo -- goal is to make this affordable for under-funded
+        # academic labs, small startups, and clinics that need the
+        # technology but cannot afford supercomputers or quantum hardware
+        # access, not just enterprise buyers. See audit/findings/K.md.
+        "price_monthly": 2900,   # $29.00 in cents
+        "price_annual": 29000,   # $290.00 in cents
     },
     "professional": {
         "stripe_price_id_monthly": os.getenv(
@@ -61,13 +76,15 @@ PLANS = {
         "stripe_price_id_annual": os.getenv(
             "STRIPE_PRICE_PROFESSIONAL_ANNUAL", ""
         ),
-        "qubit_limit": 500_000,
+        "qubit_limit": _TIER_DEFAULTS_V2["professional"]["max_qubits"],
         "rust_native_limit": 1_023,
-        "wasm_limit": 500_000,
+        "wasm_limit": _TIER_DEFAULTS_V2["professional"]["max_qubits"],
         "session_limit": 3,
         "module_limit": 2,
-        "price_monthly": 500000,  # $5,000.00 in cents
-        "price_annual": 5000000,  # $50,000.00 in cents
+        # K-243 (06.09.2026, partner directive): re-priced from $2,500/mo
+        # to $49/mo -- see starter tier comment above for rationale.
+        "price_monthly": 4900,   # $49.00 in cents
+        "price_annual": 49000,   # $490.00 in cents
     },
     "enterprise": {
         "stripe_price_id_monthly": os.getenv(
@@ -76,13 +93,15 @@ PLANS = {
         "stripe_price_id_annual": os.getenv(
             "STRIPE_PRICE_ENTERPRISE_ANNUAL", ""
         ),
-        "qubit_limit": 1_000_000_000,
+        "qubit_limit": _TIER_DEFAULTS_V2["enterprise"]["max_qubits"],
         "rust_native_limit": 1_023,
-        "wasm_limit": 1_000_000_000,
+        "wasm_limit": _TIER_DEFAULTS_V2["enterprise"]["max_qubits"],
         "session_limit": 10,
         "module_limit": 999,
-        "price_monthly": 2500000,  # $25,000.00 in cents
-        "price_annual": 25000000,  # $250,000.00 in cents
+        # K-243 (06.09.2026, partner directive): re-priced from $12,500/mo
+        # to $79/mo -- see starter tier comment above for rationale.
+        "price_monthly": 7900,   # $79.00 in cents
+        "price_annual": 79000,   # $790.00 in cents
     },
     # Unlimited is a private contract — NOT exposed via public API
     "unlimited": {
@@ -97,9 +116,15 @@ PLANS = {
         "wasm_limit": 5_000_000_000,
         "session_limit": 999,
         "module_limit": 999,
-        "price_monthly": 10000000,  # $100,000.00 in cents
-        "price_annual": 100000000,  # $1,000,000.00 in cents
+        "price_monthly": 5000000,  # $50,000.00 in cents (K-229 03.09.2026: halved)
+        "price_annual": 50000000,  # $500,000.00 in cents
     },
+    # K-245: contract is admin-only (api/routes/admin_contracts.py) --
+    # deliberately absent from PUBLIC_PLANS below and from
+    # SubscribeRequest/AdminGrantSubscriptionRequest's valid-plan lists,
+    # so it can never be selected through Stripe checkout. No price: a
+    # contract is invoiced per its signed agreement, not billed through
+    # this self-service price table.
 }
 
 
@@ -121,11 +146,19 @@ _PLAN_VALIDITY_DAYS = {
     "unlimited":    3650,
 }
 
+# K-245: starter/professional/enterprise now read max_qubits from the same
+# canonical _TIER_DEFAULTS_V2 as PLANS above -- this was the ONE place that
+# already had the right numbers (K-244 found PLANS disagreeing with this
+# dict); now there's only one number per tier, not two that happen to match.
+# "free" and "unlimited" stay as their own historical values here: "free"
+# has no _TIER_DEFAULTS_V2 entry (it's the JWT-session credit-gated tier,
+# never a License row), and license_server.db's "unlimited" ceiling
+# (5B) predates and is independent of license_v2's newer 1e18 sentinel.
 _PLAN_MAX_QUBITS = {
     "free":         100,
-    "starter":      20_000,
-    "professional": 200_000,
-    "enterprise":   1_000_000,
+    "starter":      _TIER_DEFAULTS_V2["starter"]["max_qubits"],
+    "professional": _TIER_DEFAULTS_V2["professional"]["max_qubits"],
+    "enterprise":   _TIER_DEFAULTS_V2["enterprise"]["max_qubits"],
     "unlimited":    5_000_000_000,
 }
 
@@ -230,7 +263,15 @@ class SubscribeRequest(BaseModel):
     @field_validator("plan")
     @classmethod
     def validate_plan(cls, v):
-        valid_plans = ["starter", "professional", "enterprise", "unlimited"]
+        # K-245 (06.09.2026): "unlimited" removed from this self-service
+        # Stripe checkout path -- PLANS["unlimited"]'s own comment already
+        # said "private contract — NOT exposed via public API", but this
+        # validator contradicted that by accepting it here anyway (found
+        # during the same audit that added "contract", which is likewise
+        # deliberately excluded). Both are grantable only by an admin:
+        # unlimited via POST /billing/admin/grant, contract via the
+        # dedicated api/routes/admin_contracts.py.
+        valid_plans = ["starter", "professional", "enterprise"]
         if v not in valid_plans:
             raise ValueError(
                 f"Invalid plan: {v}. Must be one of {valid_plans}"
@@ -388,7 +429,7 @@ async def subscribe(
     try:
         # Get current user
         current_user = await get_current_user(request)
-        user_id = current_user.get("user_id")
+        user_id = current_user.get("user_id") or current_user.get("sub")
         user_email = current_user.get("email")
 
         # Check if user already has active subscription
@@ -502,7 +543,7 @@ async def upgrade_subscription(
     try:
         # Get current user
         current_user = await get_current_user(request)
-        user_id = current_user.get("user_id")
+        user_id = current_user.get("user_id") or current_user.get("sub")
 
         # Get current subscription
         current_sub = _get_user_subscription(user_id)
@@ -609,7 +650,7 @@ async def cancel_subscription(request: Request):
     try:
         # Get current user
         current_user = await get_current_user(request)
-        user_id = current_user.get("user_id")
+        user_id = current_user.get("user_id") or current_user.get("sub")
 
         # Get current subscription
         current_sub = _get_user_subscription(user_id)
@@ -766,7 +807,7 @@ async def get_invoices(request: Request):
     try:
         # Get current user
         current_user = await get_current_user(request)
-        user_id = current_user.get("user_id")
+        user_id = current_user.get("user_id") or current_user.get("sub")
 
         # Get subscription to find customer ID (async)
         subscription = await repo.get_subscription(user_id)

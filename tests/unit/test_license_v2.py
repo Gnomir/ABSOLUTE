@@ -184,7 +184,7 @@ class TestCheckAndConsumeVerifyCredit:
 
         mock_redis = MagicMock()
         mock_redis.get.return_value = None  # key missing
-        mock_redis.set.return_value = True
+        mock_redis.set_counter.return_value = True
         mock_redis.decrby.return_value = 49
 
         with patch("api.utils.license_v2._get_redis", return_value=mock_redis):
@@ -192,7 +192,10 @@ class TestCheckAndConsumeVerifyCredit:
             allowed, remaining = await check_and_consume_verify_credit("key-init", lic)
 
         assert allowed is True
-        mock_redis.set.assert_called_once()  # initialized
+        # K-245: counters must initialize via set_counter() (raw integer,
+        # no JSON envelope) -- not the generic JSON-encoding set(), whose
+        # quoted output a real Redis DECRBY/INCRBY would reject outright.
+        mock_redis.set_counter.assert_called_once()
 
 
 # ── check_and_consume_chip_slot ───────────────────────────────────────────────
@@ -245,6 +248,152 @@ class TestCheckAndConsumeChipSlot:
 
         assert allowed is True
         assert remaining == 4
+
+
+# ── is_configured / check_tool_allowed / check_and_consume_daily_call (K-245) ──
+
+class TestIsConfigured:
+    def test_standard_tiers_always_configured(self):
+        from api.utils.license_v2 import LicenseV2
+        for tier in ("starter", "professional", "enterprise", "unlimited"):
+            lic = LicenseV2.from_state({"tier": tier, "valid": True, "source": "x"})
+            assert lic.is_configured is True, f"{tier} should always be configured"
+
+    def test_fresh_contract_is_unconfigured(self):
+        from api.utils.license_v2 import LicenseV2
+        lic = LicenseV2.from_state({"tier": "contract", "valid": True, "source": "x"})
+        assert lic.is_configured is False
+
+    def test_contract_configured_once_required_fields_set(self):
+        from api.utils.license_v2 import LicenseV2
+        lic = LicenseV2.from_state({
+            "tier": "contract", "valid": True, "source": "x",
+            "max_qubits": 100_000, "calls_per_day": 5_000,
+            "requests_per_minute": 30, "allowed_tools": ["screening"],
+        })
+        assert lic.is_configured is True
+
+    def test_contract_partially_filled_still_unconfigured(self):
+        from api.utils.license_v2 import LicenseV2
+        lic = LicenseV2.from_state({
+            "tier": "contract", "valid": True, "source": "x",
+            "max_qubits": 100_000, "allowed_tools": ["screening"],
+            # calls_per_day / requests_per_minute still missing
+        })
+        assert lic.is_configured is False
+
+
+class TestCheckToolAllowed:
+    def test_allowed_tool_passes(self):
+        from api.utils.license_v2 import LicenseV2, check_tool_allowed
+        lic = LicenseV2.from_state({"tier": "starter", "valid": True, "source": "x"})
+        check_tool_allowed(lic, "screening")  # should not raise
+
+    def test_disallowed_tool_raises(self):
+        from api.utils.license_v2 import LicenseV2, check_tool_allowed, ToolNotAllowedError
+        lic = LicenseV2.from_state({
+            "tier": "contract", "valid": True, "source": "x",
+            "allowed_tools": ["screening"],
+        })
+        with pytest.raises(ToolNotAllowedError):
+            check_tool_allowed(lic, "genomics")
+
+    def test_none_allowed_tools_denies_everything(self):
+        """Unconfigured contract: allowed_tools is None -- fails safe (deny)."""
+        from api.utils.license_v2 import LicenseV2, check_tool_allowed, ToolNotAllowedError
+        lic = LicenseV2.from_state({"tier": "contract", "valid": True, "source": "x"})
+        with pytest.raises(ToolNotAllowedError):
+            check_tool_allowed(lic, "screening")
+
+
+class TestCheckAndConsumeDailyCall:
+    def _make_lic(self, tier="starter", calls_per_day=100):
+        from api.utils.license_v2 import LicenseV2
+        return LicenseV2.from_state({"tier": tier, "valid": True, "source": "test",
+                                     "calls_per_day": calls_per_day})
+
+    @pytest.mark.asyncio
+    async def test_unconfigured_contract_fails_closed(self):
+        """None (unconfigured) must DENY, unlike other -1-style unlimited
+        sentinels -- an admin who hasn't set calls_per_day yet should never
+        accidentally grant unlimited daily calls."""
+        from api.utils.license_v2 import check_and_consume_daily_call
+        lic = self._make_lic("contract", calls_per_day=None)
+        allowed, remaining = await check_and_consume_daily_call("key-c", lic)
+        assert allowed is False
+        assert remaining == 0
+
+    @pytest.mark.asyncio
+    async def test_unlimited_tier_always_allowed(self):
+        from api.utils.license_v2 import check_and_consume_daily_call
+        lic = self._make_lic("unlimited", calls_per_day=-1)
+        allowed, remaining = await check_and_consume_daily_call("key-u", lic)
+        assert allowed is True
+        assert remaining == -1
+
+    @pytest.mark.asyncio
+    async def test_zero_calls_denied(self):
+        from api.utils.license_v2 import check_and_consume_daily_call
+        lic = self._make_lic(calls_per_day=0)
+        allowed, remaining = await check_and_consume_daily_call("key-zero", lic)
+        assert allowed is False
+        assert remaining == 0
+
+    @pytest.mark.asyncio
+    async def test_redis_decrement_success(self):
+        from api.utils.license_v2 import check_and_consume_daily_call
+        mock_redis = MagicMock()
+        mock_redis.get.return_value = "10"
+        mock_redis.decrby.return_value = 9
+
+        with patch("api.utils.license_v2._get_redis", return_value=mock_redis):
+            lic = self._make_lic(calls_per_day=10)
+            allowed, remaining = await check_and_consume_daily_call("key-r", lic)
+
+        assert allowed is True
+        assert remaining == 9
+
+    @pytest.mark.asyncio
+    async def test_redis_decrement_goes_negative_denied_and_restored(self):
+        from api.utils.license_v2 import check_and_consume_daily_call
+        mock_redis = MagicMock()
+        mock_redis.get.return_value = "1"
+        mock_redis.decrby.return_value = -1
+        mock_redis.incrby.return_value = 0
+
+        with patch("api.utils.license_v2._get_redis", return_value=mock_redis):
+            lic = self._make_lic(calls_per_day=1)
+            allowed, remaining = await check_and_consume_daily_call("key-neg", lic)
+
+        assert allowed is False
+        assert remaining == 0
+        mock_redis.incrby.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_redis_key_embeds_utc_date(self):
+        """The key must be date-scoped so the quota resets naturally at
+        UTC midnight with no separate reset job."""
+        from datetime import datetime, timezone
+        from api.utils.license_v2 import check_and_consume_daily_call
+        mock_redis = MagicMock()
+        mock_redis.get.return_value = None
+        mock_redis.decrby.return_value = 4
+
+        with patch("api.utils.license_v2._get_redis", return_value=mock_redis):
+            lic = self._make_lic(calls_per_day=5)
+            await check_and_consume_daily_call("key-date", lic)
+
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        called_key = mock_redis.get.call_args[0][0]
+        assert called_key.endswith(f":{today}")
+
+    @pytest.mark.asyncio
+    async def test_no_redis_fallback_allows(self):
+        from api.utils.license_v2 import check_and_consume_daily_call
+        with patch("api.utils.license_v2._get_redis", return_value=None):
+            lic = self._make_lic(calls_per_day=5)
+            allowed, remaining = await check_and_consume_daily_call("key-nored", lic)
+        assert allowed is True
 
 
 # ── get_verify_quota ──────────────────────────────────────────────────────────

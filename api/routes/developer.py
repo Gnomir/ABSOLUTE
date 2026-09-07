@@ -53,10 +53,12 @@ router = APIRouter()
 # ── Tier definitions ──────────────────────────────────────────────────────────
 
 _TIER_CONFIG = {
+    # K-229 (03.09.2026): price_mo halved for market fit vs comparable
+    # cheminformatics APIs — see audit/findings/K.md.
     "free":       {"rpm": 10,    "daily": 1_000,    "price_mo": 0},
-    "developer":  {"rpm": 100,   "daily": 10_000,   "price_mo": 49},
-    "startup":    {"rpm": 1_000, "daily": 100_000,  "price_mo": 299},
-    "scale":      {"rpm": 10_000,"daily": 0,        "price_mo": 999},
+    "developer":  {"rpm": 100,   "daily": 10_000,   "price_mo": 25},
+    "startup":    {"rpm": 1_000, "daily": 100_000,  "price_mo": 149},
+    "scale":      {"rpm": 10_000,"daily": 0,        "price_mo": 499},
     "enterprise": {"rpm": 10_000,"daily": 0,        "price_mo": -1},
 }
 
@@ -780,7 +782,14 @@ _MARKETPLACE_ITEMS = [
     {"id": "lab-cdd",       "name": "CDD Vault",                "category": "Lab Integration", "description": "Register AQOE hits in CDD Vault + post binding scores as run data.",             "install_cmd": "python run_aqoe_cdd.py --vault-id 12345",    "status": "stable", "tests_count": 21, "tags": ["cdd", "vault", "collaborative-drug-discovery"]},
     {"id": "lab-scilligence","name": "Scilligence ELN",         "category": "Lab Integration", "description": "Register compounds + create ELN entries with AQOE binding scores.",              "install_cmd": "python run_aqoe_scilligence.py --notebook-id NB-1", "status": "stable", "tests_count": 22, "tags": ["scilligence", "eln", "notebook"]},
     {"id": "lab-flare",     "name": "Cresset Flare",            "category": "Lab Integration", "description": "Load AQOE top hits into a Flare project for LeadFinder docking.",                "install_cmd": "python run_aqoe_flare.py --project-name AQOE_Screen", "status": "stable", "tests_count": 23, "tags": ["flare", "cresset", "docking"]},
-    {"id": "lab-mcp",       "name": "MCP Server v2",            "category": "Lab Integration", "description": "Claude Desktop / Claude Code — 15 tools via natural language.",                   "install_cmd": "# Claude → Settings → MCP → add aqoe-mcp-server", "status": "stable", "tests_count": 49, "tags": ["mcp", "claude", "ai", "llm"]},
+    {"id": "lab-mcp",       "name": "MCP Server v2",            "category": "Lab Integration", "description": "Claude Desktop / Claude Code — 19 tools via natural language.",                   "install_cmd": "# Claude → Settings → MCP → add aqoe-mcp-server", "status": "stable", "tests_count": 95, "tags": ["mcp", "claude", "ai", "llm"]},
+    # Live-audit finding (06.09.2026): these 3 packages exist with real,
+    # passing test suites (mcp_server/../aqoe-galaxy/aqoe-jupyter/aqoe-labview
+    # -- 76 tests combined, live pytest run) but had no catalog entry at all,
+    # so /integrations and /developer never listed them for a real user.
+    {"id": "lab-galaxy",    "name": "Galaxy Toolshed",          "category": "Lab Integration", "description": "Galaxy XML tool wrappers — AQOE Compute + Pharma Screen as workflow steps.",       "install_cmd": "# Admin → Tool Shed → search AQOE",          "status": "stable", "tests_count": 24, "tags": ["galaxy", "workflow", "bioinformatics"]},
+    {"id": "lab-jupyter",   "name": "Jupyter Magic + Kernel",   "category": "Lab Integration", "description": "%aqoe_screen IPython magic + ipywidgets result viewer for notebooks.",             "install_cmd": "pip install aqoe-jupyter",                   "status": "stable", "tests_count": 26, "tags": ["jupyter", "ipython", "notebook"]},
+    {"id": "lab-labview",   "name": "LabVIEW HTTP Bridge",      "category": "Lab Integration", "description": "VI-callable HTTP bridge script — screen/ADMET/compute from a LabVIEW block diagram.", "install_cmd": "python run_aqoe_labview.py --preset screen", "status": "stable", "tests_count": 26, "tags": ["labview", "ni", "instrumentation"]},
     # ── Tools ─────────────────────────────────────────────────────────────────
     {"id": "tool-cli",      "name": "AQOE CLI",               "category": "Tool", "description": "Command-line interface — `aqoe screen`, `aqoe keys`, `aqoe benchmark`.",   "install_cmd": "pip install aqoe-cli",               "status": "stable", "tests_count": 29, "tags": ["cli", "terminal"]},
     {"id": "tool-postman",  "name": "Postman Collection",      "category": "Tool", "description": "42-request Postman collection — all endpoints, pre-request scripts.",      "install_cmd": "# Import aqoe-postman-collection.json", "status": "stable", "tests_count": 42, "tags": ["postman", "api-testing", "rest"]},

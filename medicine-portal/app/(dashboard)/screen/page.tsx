@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
   Coins, Crosshair, Download, Droplets, Eye, FlaskConical, Gauge, Layers, Loader2, Search, Shield, ShieldCheck, Sparkles, Target, Upload, X,
@@ -9,6 +10,8 @@ import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 
 // ─── Types (matching api/routes/pharma.py response shapes exactly) ───────────
 
@@ -33,8 +36,13 @@ interface ScreenHit {
   pains_alert: PainsAlert;
   is_anomalous?: boolean;
   anomaly_score?: number;
+  anomaly_contributing_features?: string[] | null;
   is_pareto_optimal?: boolean;
+  drug_size_class: string;
   target_similarity: number | null; // set only when this compound matched a curated target (see ScreenResult.target_match)
+  candidate_score: number; // H_candidate — always present, only the sort order changes with rank_by
+  // Set only when binding_model='hamiltonian_v1' (K-238 audit finding).
+  hamiltonian_breakdown: { core_kcal: number; entropy_kcal: number; env_correction_kcal: number; ph: number } | null;
 }
 
 interface TargetMatch {
@@ -68,6 +76,9 @@ interface ScreenResult {
   computation_time_ms: number;
   target_match: TargetMatch | null;
   methodology_notes: string[];
+  // K-238 audit finding: always computed, never rendered.
+  entanglement_analysis: { eni: number; domain: string; feynman_boundary_crossed: boolean; recommendation: string; source: string } | null;
+  precision_proof: { decimal_value: string; proof_hash: string; precision: string; deterministic: boolean } | null;
   eu_ai_act_cert: { certificate_id: string; issued_at: string; risk_level: string; overall_score: number; immutable_hash: string } | null;
   reproducibility_receipt: ReproducibilityReceipt | null;
 }
@@ -713,6 +724,20 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
         <MoleculeStructure smiles={hit.smiles} size={48} title={hit.id} />
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-primary)', minWidth: '55px' }}>{hit.id}</span>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--mint)', fontWeight: 700 }}>{hit.binding_energy_kcal_mol.toFixed(2)} ккал/моль</span>
+        {hit.hamiltonian_breakdown && (
+          <span
+            title={`H_bind (hamiltonian_v1): core ${hit.hamiltonian_breakdown.core_kcal.toFixed(2)} + ентропія ${hit.hamiltonian_breakdown.entropy_kcal.toFixed(2)} + pH-корекція (${hit.hamiltonian_breakdown.ph}) ${hit.hamiltonian_breakdown.env_correction_kcal.toFixed(2)} ккал/моль`}
+            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', border: '1px solid var(--border)', borderRadius: '3px', padding: '0.05rem 0.3rem', cursor: 'help' }}
+          >
+            H_bind
+          </span>
+        )}
+        <span
+          title="H_candidate: багатоцільовий бал (ефективність+QED+селективність−токсичність), рахується завжди незалежно від того, чи сортування ним керується"
+          style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', cursor: 'help' }}
+        >
+          H_cand {hit.candidate_score.toFixed(2)}
+        </span>
         {hit.target_similarity != null && (
           <span
             title="Структурна (Tanimoto) подібність до реальних активних сполук цієї мішені — не докінг"
@@ -746,10 +771,21 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
           </span>
         )}
         {hit.is_anomalous && (
-          <span title="Статистичний викид у цій партії" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.55rem' }}>
+          <span
+            title={hit.anomaly_contributing_features?.length
+              ? `Статистичний викид у цій партії — причина:\n${hit.anomaly_contributing_features.join('\n')}`
+              : 'Статистичний викид у цій партії'}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', cursor: 'help' }}
+          >
             <Sparkles size={11} /> АНОМАЛІЯ
           </span>
         )}
+        <span
+          title="Клас розміру за молекулярною масою (Congreve 2003 / Oprea 2001 / Lipinski 1997)"
+          style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', cursor: 'help' }}
+        >
+          {hit.drug_size_class.replace('_', ' ')}
+        </span>
         {budgetSelected && (
           <span title="Обрано в бюджетний набір" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', color: 'var(--mint)', fontFamily: 'var(--font-mono)', fontSize: '0.55rem' }}>
             <Coins size={11} /> БЮДЖЕТ
@@ -797,19 +833,41 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
 // ─── Tab 1: Screening (SMILES/name-based, single target) ─────────────────────
 
 function ScreeningTab() {
-  const [target, setTarget] = useState('ACE2');
-  const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
+  // K-222 (02.09.2026): deep-link from /help "СПРОБУВАТИ З ЦИМ ПРИКЛАДОМ" --
+  // ?target=&compounds=&threshold= pre-fill this tab instead of always
+  // landing on a demo default.
+  // Live-audit finding (06.09.2026): the demo default used to be 'ACE2',
+  // which is NOT in core/target_reference_screening.py's 133 curated
+  // targets -- every fresh visitor to this page's primary tool immediately
+  // hit the "did not match any curated target" warning banner with zero
+  // real target-specific signal. IDH1 is curated AND one of only 3 targets
+  // cross-validated on LIT-PCBA (see mcp_server/AGENT_GUIDE.md) with a real,
+  // if modest, positive signal (AUC=0.606) -- a fresh visitor's first result
+  // now demonstrates the honest validation-tier system instead of its
+  // absence.
+  const searchParams = useSearchParams();
+  const [target, setTarget] = useState(searchParams.get('target') ?? 'IDH1');
+  const [compoundsText, setCompoundsText] = useState(
+    searchParams.get('compounds') ?? DEFAULT_COMPOUNDS
+  );
   // Kept as a raw string (not number) -- a controlled number input whose value is
   // force-parsed through Number() on every keystroke snaps back to "0" the instant
   // the user types a lone "-" (Chrome reports e.target.value="" for that invalid
   // intermediate state), permanently losing the minus sign mid-type. Parse only at
   // submit time in runScreen() instead. Found 2026-08-04 via live browser testing:
   // triple-click-select + type "-3" silently produced threshold=+3, not -3.
-  const [threshold, setThreshold] = useState('-7');
+  const [threshold, setThreshold] = useState(searchParams.get('threshold') ?? '-7');
   const [paretoSelect, setParetoSelect] = useState(false);
   const [detectAnomalies, setDetectAnomalies] = useState(false);
   const [beyondRo5Mode, setBeyondRo5Mode] = useState(false);
   const [screenCertify, setScreenCertify] = useState(false);
+  // K-238 audit finding: two alternative, formally-validated scoring
+  // models exist on the backend (core/pharma_formula_invariant_sentinel.py,
+  // probes P6-P13) but had no UI path at all -- reachable only via direct
+  // API/SDK calls.
+  const [rankByComposite, setRankByComposite] = useState(false);
+  const [bindingModel, setBindingModel] = useState<'legacy' | 'hamiltonian_v1'>('legacy');
+  const [bindingPh, setBindingPh] = useState('7.4');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -860,6 +918,9 @@ function ScreeningTab() {
         pareto_select: paretoSelect,
         certify: screenCertify,
         beyond_ro5_mode: beyondRo5Mode,
+        rank_by: rankByComposite ? 'composite' : 'affinity',
+        binding_model: bindingModel,
+        ph: Number(bindingPh),
       });
       setResult(screenResp.data);
     } catch (err: unknown) {
@@ -956,6 +1017,37 @@ function ScreeningTab() {
             <input type="checkbox" checked={beyondRo5Mode} onChange={e => setBeyondRo5Mode(e.target.checked)} />
             BEYOND-RO5 РЕЖИМ (PROTAC/макроцикли)
           </label>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            title="H_candidate: бал ранжування хітів — комбінація ефективності (pIC50), QED, селективності й hERG/CYP3A4-ризику замість самого лише binding energy. candidate_score рахується завжди; тут лише змінюється порядок сортування."
+          >
+            <input type="checkbox" checked={rankByComposite} onChange={e => setRankByComposite(e.target.checked)} />
+            COMPOSITE-РАНЖУВАННЯ (H_candidate)
+          </label>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)' }}>
+            ФОРМУЛА ЗВ&apos;ЯЗУВАННЯ
+            <select
+              value={bindingModel}
+              onChange={e => setBindingModel(e.target.value as 'legacy' | 'hamiltonian_v1')}
+              style={{ ...inputStyle, width: 'auto', padding: '0.3rem 0.5rem' }}
+              title="hamiltonian_v1 (H_bind): адитивний штраф ентропії обертових зв'язків (Andrews et al. 1984) + pH-залежна корекція іонізації замість мультиплікативного legacy-штрафу. Кожен хіт отримує розбивку hamiltonian_breakdown."
+            >
+              <option value="legacy">LEGACY (за замовчуванням)</option>
+              <option value="hamiltonian_v1">HAMILTONIAN_V1 (H_bind)</option>
+            </select>
+          </label>
+          {bindingModel === 'hamiltonian_v1' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-secondary)' }}>
+              pH СЕРЕДОВИЩА
+              <input
+                type="number" step="0.1" min={0} max={14}
+                value={bindingPh} onChange={e => setBindingPh(e.target.value)}
+                style={{ ...inputStyle, width: '70px' }}
+              />
+            </label>
+          )}
         </div>
         <button onClick={runScreen} disabled={loading} style={primaryBtnStyle(loading)}>
           {loading ? <Loader2 size={14} /> : <Target size={14} />} ЗАПУСТИТИ СКРИНІНГ
@@ -1047,6 +1139,27 @@ function ScreeningTab() {
 
           <ReceiptBadge receipt={result.reproducibility_receipt} />
 
+          {result.precision_proof && (
+            <div
+              title={`Незалежний Decimal-доказ детермінованості найкращого зв'язування: ${result.precision_proof.decimal_value} (${result.precision_proof.precision})`}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', cursor: 'help' }}
+            >
+              Precision proof: {result.precision_proof.proof_hash.slice(0, 24)}…
+            </div>
+          )}
+
+          {result.entanglement_analysis && (
+            <div
+              title={result.entanglement_analysis.source}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', cursor: 'help' }}
+            >
+              <span>ENI (Entanglement Necessity Index): {result.entanglement_analysis.eni.toFixed(3)}</span>
+              <span style={{ color: result.entanglement_analysis.feynman_boundary_crossed ? 'var(--amber)' : 'var(--mint)' }}>
+                {result.entanglement_analysis.feynman_boundary_crossed ? 'Feynman-межу перетнуто' : 'квантове залізо не потрібне'}
+              </span>
+            </div>
+          )}
+
           {result.hits.length > 0 && (
             <div style={panelStyle}>
               <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
@@ -1114,6 +1227,12 @@ function ScreeningTab() {
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
             Обчислено за {result.computation_time_ms.toFixed(1)} мс · {result.quantum_engine}
           </div>
+          <NextStepsPanel
+            helpAnchor="screen-run"
+            items={[
+              { text: 'Дослідити один із хітів детальніше — структуру, ADMET, порівняння з іншою сполукою', href: '/ask' },
+            ]}
+          />
         </>
       )}
     </div>
@@ -1124,7 +1243,10 @@ function ScreeningTab() {
 
 function SelectivityTab() {
   const [compoundsText, setCompoundsText] = useState(DEFAULT_COMPOUNDS);
-  const [targetsText, setTargetsText] = useState('ACE2\nEGFR\nKRAS_G12C');
+  // Live-audit finding (06.09.2026): 'ACE2' and 'KRAS_G12C' are not in the
+  // 133 curated targets -- 2 of 3 demo rows always showed the non-curated
+  // warning. All three below are curated (core/target_reference_screening.py).
+  const [targetsText, setTargetsText] = useState('IDH1\nEGFR\nESR1');
   const [threshold, setThreshold] = useState('-7');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1197,6 +1319,14 @@ function SelectivityTab() {
           <div className="section-label" style={{ marginBottom: '0.6rem' }}>
             РЕЗУЛЬТАТИ ({result.compounds_screened} сполук × {result.targets.length} мішені)
           </div>
+          <div style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', background: 'var(--amber-dim, rgba(245,158,11,0.08))', border: '1px solid var(--amber)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            ⚠ Ця вкладка навмисно використовує інший, легший метод, ніж
+            СКРИНІНГ — детерміновану математичну проксі-модель мішені
+            (з хеша назви), НЕ реальну Tanimoto-схожість проти курованих
+            ChEMBL-сполук. Придатно для швидкого відносного порівняння
+            мішеней; для зовнішньо-перевіреної оцінки однієї мішені —
+            використовуйте СКРИНІНГ. Детальніше — <HelpLink anchor="screen-selectivity" label="довідка" />.
+          </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
               <thead>
@@ -1233,6 +1363,12 @@ function SelectivityTab() {
           <div style={{ marginTop: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
             Обчислено за {result.computation_time_ms.toFixed(1)} мс · {result.quantum_engine} · &gt;100× високоселективна · 10–100× селективна · &lt;10× неселективна
           </div>
+          <NextStepsPanel
+            helpAnchor="screen-selectivity"
+            items={[
+              { text: 'Перевірити найкращу мішень окремо, з повним ADMET та зовнішньою валідацією', href: '/screen' },
+            ]}
+          />
         </div>
       )}
     </div>
@@ -1469,6 +1605,13 @@ function CascadeTab() {
           />
 
           <ReceiptBadge receipt={result.reproducibility_receipt} />
+
+          <NextStepsPanel
+            helpAnchor="screen-cascade"
+            items={[
+              { text: 'Перевірити фінальних кандидатів проти цієї ж мішені окремо, з повним ADMET', href: '/screen' },
+            ]}
+          />
         </div>
       )}
     </div>
@@ -1761,6 +1904,8 @@ function UniversalCascadeTab() {
           />
 
           <ReceiptBadge receipt={result.reproducibility_receipt} />
+
+          <NextStepsPanel helpAnchor="screen-ucf" items={[]} />
         </div>
       )}
     </div>
@@ -1857,6 +2002,8 @@ function CascadeBenchmarkTab() {
               ))}
             </div>
           </div>
+
+          <NextStepsPanel helpAnchor="screen-cascade-bench" items={[]} />
         </div>
       )}
     </div>
@@ -1971,6 +2118,12 @@ function PhysChemTab() {
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
             Обчислено за {result.computation_time_ms.toFixed(1)} мс · {result.quantum_engine}
           </div>
+          <NextStepsPanel
+            helpAnchor="screen-physchem"
+            items={[
+              { text: 'Перевірити цю ж сполуку на зв\'язування з конкретною мішенню', href: '/screen' },
+            ]}
+          />
         </div>
       )}
     </div>
@@ -1985,7 +2138,9 @@ type SdfFormat = 'sdf' | 'csv' | 'json';
 function SdfTab() {
   const [mode, setMode] = useState<SdfMode>('screen');
   const [file, setFile] = useState<File | null>(null);
-  const [targetProtein, setTargetProtein] = useState('ACE2');
+  // Live-audit finding (06.09.2026): 'ACE2' is not a curated target -- see
+  // the same fix in ScreeningTab above.
+  const [targetProtein, setTargetProtein] = useState('IDH1');
   const [topHits, setTopHits] = useState(50);
   const [format, setFormat] = useState<SdfFormat>('json');
   const [loading, setLoading] = useState(false);
@@ -2138,6 +2293,7 @@ function SdfTab() {
               Показано перші 200 з {jsonResult.results.length} — для повного набору оберіть формат CSV або SDF
             </div>
           )}
+          <NextStepsPanel helpAnchor="screen-sdf" items={[]} />
         </div>
       )}
     </div>
@@ -2430,6 +2586,8 @@ function SynthesisTab() {
           </div>
         </div>
       )}
+
+      <NextStepsPanel helpAnchor="screen-synthesis" items={[]} />
     </div>
   );
 }
@@ -2439,7 +2597,18 @@ function SynthesisTab() {
 type TabId = 'screen' | 'selectivity' | 'physchem' | 'sdf' | 'cascade' | 'ucf' | 'cascade_bench' | 'synthesis';
 
 export default function ScreenPage() {
-  const [tab, setTab] = useState<TabId>('screen');
+  // K-222 (02.09.2026): ?tab= lands the deep-link on the specific sub-tool
+  // (screen/selectivity/physchem/sdf/cascade/ucf/cascade_bench/synthesis)
+  // /help's "СПРОБУВАТИ" link points to, not always the default screen tab.
+  const searchParams = useSearchParams();
+  const validTabs: TabId[] = ['screen', 'selectivity', 'physchem', 'sdf', 'cascade', 'ucf', 'cascade_bench', 'synthesis'];
+  const tabParam = searchParams.get('tab') as TabId | null;
+  const [tab, setTab] = useState<TabId>(tabParam && validTabs.includes(tabParam) ? tabParam : 'screen');
+  const HELP_ANCHOR_BY_TAB: Record<TabId, string> = {
+    screen: 'screen-run', selectivity: 'screen-selectivity', physchem: 'screen-physchem',
+    sdf: 'screen-sdf', cascade: 'screen-cascade', ucf: 'screen-ucf',
+    cascade_bench: 'screen-cascade-bench', synthesis: 'screen-synthesis',
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -2447,6 +2616,9 @@ export default function ScreenPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <Target size={16} style={{ color: 'var(--mint)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ДОСЛІДИТИ</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor={HELP_ANCHOR_BY_TAB[tab]} />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Скринінг сполук проти білка-мішені, порівняння селективності між мішенями, фізико-хімічний/ADME профіль та пряме завантаження SDF-файлів з лабораторного обладнання.

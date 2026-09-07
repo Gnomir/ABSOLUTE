@@ -32,6 +32,24 @@ _app = FastAPI()
 _app.include_router(router, prefix="/api/v1")
 _client = TestClient(_app, raise_server_exceptions=True)
 
+# K-245 (06.09.2026): this file's minimal app mounts only the genomics
+# router, with none of the real app's middleware stack (no license_checker
+# ever runs, so request.state.license is never set). Since these tests
+# exercise genomics SCIENCE (codon tables, CAI scoring, RNA folding, CRISPR
+# guide scoring) -- not license/credit enforcement, which has its own
+# coverage in test_engine_shared.py and test_license_v2.py -- the shared
+# gate api.routes.genomics_pipeline._check_domain_license_or_credit() is
+# stubbed permissive here, the same way a real caller with a valid license
+# would sail through it.
+import api.routes.genomics_pipeline as _genomics_pipeline_module
+
+
+async def _allow_all(request, qubits, endpoint="", tool=None):
+    return "unlimited"
+
+
+_genomics_pipeline_module._check_domain_license_or_credit = _allow_all
+
 _BASE = "/api/v1/genomics"
 _ECOLI = _CODON_TABLES["ecoli"]
 _HUMAN = _CODON_TABLES["human"]
@@ -474,3 +492,49 @@ class TestJobEndpoint:
         r2 = _client.get(f"{_BASE}/job/{jid}")
         assert r2.status_code == 200
         assert r2.json()["job"]["endpoint"] == "crispr_screen"
+
+
+class TestLicenseGateWired:
+    """K-245 (06.09.2026): before this fix, none of the 4 domain endpoints
+    in genomics_pipeline.py called any license/credit check at all --
+    req.qubits was a caller-supplied field fed straight into _amplitude()
+    with zero gating. These tests assert the shared gate is actually
+    invoked (with tool="genomics"), not just that it exists somewhere in
+    the codebase -- the permissive _allow_all stub above proves the call
+    site is wired in, and a call that RAISES proves each of the 4 routes
+    genuinely calls it before doing any work, not after."""
+
+    def _deny_all(self, *args, **kwargs):
+        raise Exception("gate_called")
+
+    def test_optimize_codon_calls_gate(self, monkeypatch):
+        monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", self._deny_all)
+        with pytest.raises(Exception, match="gate_called"):
+            _client.post(f"{_BASE}/optimize-codon", json={"sequence": _ATG_STOP, "organism": "ecoli"})
+
+    def test_rna_fold_calls_gate(self, monkeypatch):
+        monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", self._deny_all)
+        with pytest.raises(Exception, match="gate_called"):
+            _client.post(f"{_BASE}/rna-fold", json={"sequence": "AUGAAAGUUACC"})
+
+    def test_crispr_screen_calls_gate(self, monkeypatch):
+        monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", self._deny_all)
+        target = ("ATCGATCGATCGATCGATCG" + "A" * 20 + "TGG")
+        with pytest.raises(Exception, match="gate_called"):
+            _client.post(f"{_BASE}/crispr-screen", json={"target_sequence": target})
+
+    def test_analyze_calls_gate(self, monkeypatch):
+        monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", self._deny_all)
+        with pytest.raises(Exception, match="gate_called"):
+            _client.post(f"{_BASE}/analyze", json={"sequence": _ATG_STOP})
+
+    def test_gate_called_with_genomics_tool(self, monkeypatch):
+        calls = []
+
+        async def _spy(request, qubits, endpoint="", tool=None):
+            calls.append(tool)
+            return "unlimited"
+
+        monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", _spy)
+        _client.post(f"{_BASE}/optimize-codon", json={"sequence": _ATG_STOP, "organism": "ecoli"})
+        assert calls == ["genomics"]

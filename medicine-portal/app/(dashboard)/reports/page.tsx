@@ -6,6 +6,8 @@ import {
   FlaskConical, Loader2, Search, ShieldCheck, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 
 // ─── Types (matching api/routes/compliance.py response shapes exactly) ───────
@@ -172,7 +174,10 @@ const PROPERTY_LABELS: Record<string, string> = {
 };
 
 const SUBSET_OPTIONS = [
-  { id: null as string | null, label: 'УСІ 40' },
+  // Live-audit finding (06.09.2026): stale "40" label -- the reference
+  // dataset was expanded to 48 molecules (api/routes/pharma_chem_validate.py:922),
+  // but this "all" quick-filter button was never updated to match.
+  { id: null as string | null, label: 'УСІ 48' },
   { id: 'A_small', label: 'A: МАЛІ' },
   { id: 'B_organic', label: 'B: ОРГАНІЧНІ' },
   { id: 'C_hetero', label: 'C: ГЕТЕРО' },
@@ -541,6 +546,8 @@ function ComplianceTab() {
               </div>
             </div>
           )}
+
+          <NextStepsPanel helpAnchor="reports-compliance" items={[]} />
         </>
       )}
     </div>
@@ -786,6 +793,8 @@ function ValidationTab() {
               ))}
             </div>
           </div>
+
+          <NextStepsPanel helpAnchor="reports-validation" items={[]} />
         </>
       )}
     </div>
@@ -803,6 +812,9 @@ export default function ReportsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <Award size={16} style={{ color: 'var(--mint)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ЗВІТИ ТА СЕРТИФІКАТИ</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor={`reports-${tab}`} />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Оцініть свою дослідницьку кампанію за EU AI Act Article 9 та отримайте сертифікат з незмінним SHA-256 підписом,

@@ -1,0 +1,295 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import {
+    AlertTriangle, Check, FileText, Loader2, Lock, PlusCircle, Save, Search, ShieldAlert, Unlock,
+} from 'lucide-react';
+import { useAuth } from '@/lib/context/auth-context';
+import apiClient, { extractApiError } from '@/lib/api-client';
+
+// K-245 (06.09.2026, партнерське прохання): "Контрактні пакети не
+// відображаються на сайті та не доступні для самостійного оформлення
+// користувачами. Вони створюються і налаштовуються виключно
+// адміністратором через адмінпанель на підставі офіційного договору."
+// Бекенд: api/routes/admin_contracts.py. Форма дзеркалить ту саму
+// структуру полів, що й стандартні тарифи (api/utils/license_v2.py::
+// _TIER_DEFAULTS_V2), але всі поля порожні до заповнення адміністратором.
+
+const ALL_TOOLS = ['screening', 'admet', 'chemistry', 'genomics', 'compliance'] as const;
+const TOOL_LABEL: Record<string, string> = {
+    screening: 'СКРИНІНГ',
+    admet: 'ADMET',
+    chemistry: 'ХІМІЯ / VQE',
+    genomics: 'ГЕНОМІКА',
+    compliance: 'КОМПЛАЄНС (EU AI Act)',
+};
+
+interface ContractState {
+    license_key: string;
+    user_id: string;
+    tier: string;
+    status: string;
+    expires_at: string | null;
+    max_qubits: number | null;
+    calls_per_day: number | null;
+    requests_per_minute: number | null;
+    search_credits: number | null;
+    verify_credits: number | null;
+    cert_credits: number | null;
+    chip_slots: number | null;
+    allowed_tools: string[] | null;
+    coalition_tier: string | null;
+    sovereign_mode: boolean | null;
+    is_configured: boolean;
+    missing_fields: string[];
+}
+
+const inputStyle: React.CSSProperties = {
+    background: 'var(--bg-input, var(--bg-panel))', border: '1px solid var(--border)',
+    color: 'var(--text-primary)', padding: '0.5rem 0.6rem', fontFamily: 'var(--font-mono)',
+    fontSize: '0.72rem', width: '100%',
+};
+const labelStyle: React.CSSProperties = {
+    fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)',
+    letterSpacing: '0.05em', marginBottom: '0.3rem', display: 'block', textTransform: 'uppercase',
+};
+const panelStyle: React.CSSProperties = {
+    background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '1rem',
+};
+
+export default function AdminContractsPage() {
+    const { user, isLoading: authLoading } = useAuth();
+
+    const [userId, setUserId] = useState('');
+    const [notes, setNotes] = useState('');
+    const [contract, setContract] = useState<ContractState | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [info, setInfo] = useState<string | null>(null);
+
+    // Draft values for the PATCH form -- empty strings, not 0/false, so a
+    // field an admin hasn't touched is never mistaken for "set to zero".
+    const [draft, setDraft] = useState<Record<string, string>>({
+        max_qubits: '', calls_per_day: '', requests_per_minute: '',
+        search_credits: '', verify_credits: '', cert_credits: '',
+        chip_slots: '', coalition_tier: '',
+    });
+    const [draftTools, setDraftTools] = useState<Set<string>>(new Set());
+    const [saving, setSaving] = useState(false);
+
+    const syncDraftFromContract = useCallback((c: ContractState) => {
+        setDraft({
+            max_qubits: c.max_qubits?.toString() ?? '',
+            calls_per_day: c.calls_per_day?.toString() ?? '',
+            requests_per_minute: c.requests_per_minute?.toString() ?? '',
+            search_credits: c.search_credits?.toString() ?? '',
+            verify_credits: c.verify_credits?.toString() ?? '',
+            cert_credits: c.cert_credits?.toString() ?? '',
+            chip_slots: c.chip_slots?.toString() ?? '',
+            coalition_tier: c.coalition_tier ?? '',
+        });
+        setDraftTools(new Set(c.allowed_tools ?? []));
+    }, []);
+
+    async function loadContract() {
+        if (!userId.trim()) return;
+        setLoading(true);
+        setError(null);
+        setInfo(null);
+        try {
+            const r = await apiClient.get<ContractState>(`/admin/contracts/${encodeURIComponent(userId.trim())}`);
+            setContract(r.data);
+            syncDraftFromContract(r.data);
+        } catch (err: unknown) {
+            setContract(null);
+            setError(extractApiError(err, 'Контракт не знайдено для цього user_id'));
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function createContract() {
+        if (!userId.trim()) return;
+        setLoading(true);
+        setError(null);
+        setInfo(null);
+        try {
+            await apiClient.post('/admin/contracts', { user_id: userId.trim(), notes: notes.trim() || undefined });
+            setInfo('Контрактний пакет створено — усі ліміти НЕ налаштовано. Заповніть форму нижче.');
+            await loadContract();
+        } catch (err: unknown) {
+            setError(extractApiError(err, 'Не вдалося створити контрактний пакет'));
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function toggleTool(tool: string) {
+        setDraftTools(prev => {
+            const next = new Set(prev);
+            if (next.has(tool)) next.delete(tool); else next.add(tool);
+            return next;
+        });
+    }
+
+    async function saveDraft() {
+        if (!contract) return;
+        setSaving(true);
+        setError(null);
+        setInfo(null);
+        try {
+            const body: Record<string, unknown> = { allowed_tools: Array.from(draftTools) };
+            const numeric: [string, keyof typeof draft][] = [
+                ['max_qubits', 'max_qubits'], ['calls_per_day', 'calls_per_day'],
+                ['requests_per_minute', 'requests_per_minute'], ['search_credits', 'search_credits'],
+                ['verify_credits', 'verify_credits'], ['cert_credits', 'cert_credits'],
+                ['chip_slots', 'chip_slots'],
+            ];
+            for (const [field, draftKey] of numeric) {
+                const v = draft[draftKey];
+                if (v.trim() !== '') body[field] = Number(v);
+            }
+            if (draft.coalition_tier.trim() !== '') body.coalition_tier = draft.coalition_tier.trim();
+
+            const r = await apiClient.patch<ContractState>(
+                `/admin/contracts/${encodeURIComponent(contract.user_id)}`, body
+            );
+            setContract(r.data);
+            syncDraftFromContract(r.data);
+            setInfo(r.data.is_configured
+                ? 'Збережено. Пакет повністю налаштовано — доступ до інструментів розблоковано.'
+                : 'Збережено частково. Ще не заповнено: ' + r.data.missing_fields.join(', '));
+        } catch (err: unknown) {
+            setError(extractApiError(err, 'Не вдалося зберегти зміни'));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    if (authLoading) {
+        return (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem' }}>
+                <Loader2 size={16} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
+            </div>
+        );
+    }
+
+    if (user?.role !== 'admin') {
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', gap: '0.75rem' }}>
+                <ShieldAlert size={48} style={{ color: 'var(--red)' }} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)' }}>
+                    ADMIN ACCESS REQUIRED
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxWidth: '760px' }}>
+            <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderLeft: '3px solid var(--cyan)', padding: '0.875rem 1.125rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <FileText size={14} style={{ color: 'var(--cyan)' }} />
+                    <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>
+                        КОНТРАКТНІ ПАКЕТИ
+                    </h1>
+                </div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>
+                    Індивідуальні умови для фармкомпаній, клінік, університетів, держустанов — на підставі офіційного договору. Не відображається на /billing, не оформлюється самостійно.
+                </p>
+            </div>
+
+            <div style={panelStyle}>
+                <label style={labelStyle}>USER_ID (EMAIL ПРЕДСТАВНИКА ОРГАНІЗАЦІЇ)</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input style={inputStyle} value={userId} onChange={e => setUserId(e.target.value)}
+                        placeholder="contact@university.edu" />
+                    <button onClick={loadContract} disabled={loading || !userId.trim()}
+                        style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '0.5rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', cursor: 'pointer' }}>
+                        <Search size={12} /> ЗНАЙТИ
+                    </button>
+                    <button onClick={createContract} disabled={loading || !userId.trim()}
+                        style={{ background: 'var(--cyan)', border: 'none', color: 'var(--bg-void)', padding: '0.5rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer' }}>
+                        <PlusCircle size={12} /> СТВОРИТИ / ПЕРЕВЕСТИ У КОНТРАКТ
+                    </button>
+                </div>
+                <input style={{ ...inputStyle, marginTop: '0.5rem' }} value={notes} onChange={e => setNotes(e.target.value)}
+                    placeholder="Примітка: № договору, дата, обсяг (лише для створення)" />
+            </div>
+
+            {error && (
+                <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--red)', color: 'var(--red)', padding: '0.7rem', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
+                    <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '0.1rem' }} /> {error}
+                </div>
+            )}
+            {info && (
+                <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--mint)', color: 'var(--mint)', padding: '0.7rem', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
+                    <Check size={14} style={{ flexShrink: 0, marginTop: '0.1rem' }} /> {info}
+                </div>
+            )}
+
+            {contract && (
+                <>
+                    <div style={{
+                        background: 'var(--bg-panel)', padding: '0.7rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem',
+                        border: `1px solid ${contract.is_configured ? 'var(--mint)' : 'var(--red)'}`,
+                    }}>
+                        {contract.is_configured
+                            ? <Unlock size={14} style={{ color: 'var(--mint)' }} />
+                            : <Lock size={14} style={{ color: 'var(--red)' }} />}
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: contract.is_configured ? 'var(--mint)' : 'var(--red)' }}>
+                            {contract.is_configured
+                                ? 'НАЛАШТОВАНО — доступ до інструментів розблоковано'
+                                : `НЕ НАЛАШТОВАНО — доступ заблоковано (бракує: ${contract.missing_fields.join(', ') || '—'})`}
+                        </span>
+                        <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                            {contract.license_key}
+                        </span>
+                    </div>
+
+                    <div style={panelStyle}>
+                        <label style={labelStyle}>ДОСТУПНІ ІНСТРУМЕНТИ</label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                            {ALL_TOOLS.map(tool => (
+                                <label key={tool} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                                    <input type="checkbox" checked={draftTools.has(tool)} onChange={() => toggleTool(tool)} />
+                                    {TOOL_LABEL[tool]}
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div style={{ ...panelStyle, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                        {([
+                            ['max_qubits', 'MAX QUBITS (на виклик)'],
+                            ['requests_per_minute', 'ЗАПИТІВ/ХВИЛИНУ'],
+                            ['calls_per_day', 'ВИКЛИКІВ/ДЕНЬ'],
+                            ['search_credits', 'SEARCH CREDITS/МІС'],
+                            ['verify_credits', 'VERIFY CREDITS/МІС'],
+                            ['cert_credits', 'CERT CREDITS/МІС'],
+                            ['chip_slots', 'CHIP SLOTS'],
+                            ['coalition_tier', 'COALITION TIER'],
+                        ] as [keyof typeof draft, string][]).map(([field, label]) => (
+                            <div key={field}>
+                                <label style={labelStyle}>{label}</label>
+                                <input
+                                    style={inputStyle}
+                                    value={draft[field]}
+                                    onChange={e => setDraft(prev => ({ ...prev, [field]: e.target.value }))}
+                                    placeholder="не встановлено"
+                                    type={field === 'coalition_tier' ? 'text' : 'number'}
+                                />
+                            </div>
+                        ))}
+                    </div>
+
+                    <button onClick={saveDraft} disabled={saving}
+                        style={{ background: 'var(--mint)', border: 'none', color: 'var(--bg-void)', padding: '0.6rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', width: 'fit-content' }}>
+                        {saving ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={13} />}
+                        ЗБЕРЕГТИ ЗМІНИ
+                    </button>
+                </>
+            )}
+        </div>
+    );
+}
