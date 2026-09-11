@@ -28,16 +28,29 @@ auth.register_user('admin', 'NewPassword123!', role='admin')
 
 ## Testing (Current State)
 
-> **⚠️ CRITICAL — Python path:** Always use the **full Python 3.11 path**, never bare `python` (hermes venv has no numpy/sqlalchemy/redis):
+> **⚠️ CRITICAL — Python interpreter:** Always use the project venv,
+> never bare `python` (a bare `python`/`hermes venv` on PATH has no
+> numpy/sqlalchemy/redis):
 > ```bash
-> PYTHON="/c/Users/Lenovo/AppData/Local/Programs/Python/Python311/python.exe"
+> PYTHON=".venv/Scripts/python.exe"
 > ```
+> This superseded an earlier version of this note that pointed at the
+> raw `C:\...\Python311\python.exe` install directly — that install has
+> independently drifted its own site-packages over 3 years of sessions
+> (confirmed live 07.09.2026: 143 packages there vs 160 in `.venv`, only
+> partially overlapping — e.g. `pyotp`/`qrcode`, declared dependencies
+> for `/auth/2fa/*`, were present in the raw install but missing from
+> `.venv` until fixed that day). `.venv` is the one kept in sync with
+> `requirements.txt`/`requirements.docker.txt` and also carries the
+> compiled native extension (`omega_core_native`) and WASM bridge — use
+> it exclusively, matching `docs/ENVIRONMENT.md` and
+> `docs/AGENT_ONBOARDING_PIPELINE.md` (Етап 0).
 
-**Verified test suite (сесія 170): 7011+ unit passed. 140 файлів у `tests/unit/` + `tests/performance/test_speed.py`. Додатково: 267 up-cli + 47 holomisha. Audit suite `tests/audit/` — CA-001..005 очікувано падають (backlog). `tests/integration/` потребує живий сервер.**
+**Verified test suite: 7011+ unit passed. 140 файлів у `tests/unit/` + `tests/performance/test_speed.py`. Додатково: 267 up-cli + 47 holomisha. Audit suite `tests/audit/` — CA-001..005 очікувано падають (backlog). `tests/integration/` потребує живий сервер.**
 
 ```bash
 # Full unit smoke run (всі 140 файлів):
-PYTHON="/c/Users/Lenovo/AppData/Local/Programs/Python/Python311/python.exe"
+PYTHON=".venv/Scripts/python.exe"
 TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest tests/unit/ tests/performance/test_speed.py \
   --ignore=tests/unit/test_quantum_autograd.py \
   --ignore=tests/unit/test_aqinn.py \
@@ -93,13 +106,9 @@ TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest \
 | `test_chief_architect_audit.py` | ~30 | JWT lifecycle (401 authentication vs 403 authorization), BoundedDict, circuit breaker |
 | `test_quantum_autograd.py` | ~15 | PyTorch hybrid quantum-classical model |
 
-**Сесія 13 — виправлені неузгодження (5 травня 2026):**
-- `lancedb_integration.py` SyntaxError — виправлена IndentationError у `try/except` для LanceDB import
-- JWT: `ExpiredSignatureError` / `InvalidTokenError` → 403 змінено на **401** (RFC 7235: authentication failure ≠ authorization denial)
-- `verify_quantum_state_integrity()` — усунена циклічна залежність: `passport_hash` виключено з власного хешу
-- `test_performance_characteristics` — замінено нестабільний `time.sleep(1µs)` на семантичну перевірку zero-copy (ctypes pointer identity)
+**JWT lifecycle:** `ExpiredSignatureError`/`InvalidTokenError` → **401** (RFC 7235: authentication failure ≠ authorization denial, який лишається **403**).
 
-**Audit suite (`tests/audit/`):** містить тести CA-001..CA-005 що документують відомі відкриті баги — вони очікувано падають і є backlog для наступних сесій.
+**Audit suite (`tests/audit/`):** містить тести CA-001..CA-005 що документують відомі відкриті баги — вони очікувано падають і є backlog.
 
 **Flaky tests:** `test_scaling_is_constant_time`, `test_single_target_min_throughput`, `test_batch_1k_min_throughput` — CPU-load dependent, stable in isolation.
 
