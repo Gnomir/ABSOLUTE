@@ -12453,4 +12453,88 @@ baseline) достатня для впевненості "не моє", але �
 
 ---
 
+## K-249 — Batch Grover Pre-Filter: інтеграція 2-місячного прототипу через реальне ядро + Postgres, не дублювання (11.09.2026)
+
+Партнер: "Поки тебе не було, я працював над префільтром... його
+продуктивність та архітектура ідентичні нашому ядру... вони мають
+грубо закодовані параметри, прямо в модулях. Я не знаю як
+підключати базу даних." Вказаний файл
+(`13.04-20.04/префільтер_фінал.md`) спершу виявився порожнім (0
+байт) — реальний опис (2061 рядків, ~40 файлів: Rust-ядро + Python-
+міст + WebSocket + автоскейлер + PyMOL) знайшовся в `D:\префільтер.md`,
+партнер потім додав ту саму версію у вказаний шлях.
+
+**Дослідження (не сліпе перенесення):** ядро формули (`P = cos²(2εθ)`,
+Mantissa Horizon `n>1023→1.0`, log-scalar `n>53`) точно збігається з
+уже живим `core/amplitude_engine.py`/`_engine_shared.py::_amplitude()`.
+Cheminformatics (SMILES, PAINS, Lipinski) дублює вже існуюче й краще
+перевірене. "Просунуті" модулі (Hilbert-Tree O(log N), Zero-IO
+16-байтні вектори, 64-байтове вирівнювання, branchless LUT,
+автоскейлер, Arrow Flight gRPC, заявлені "204 млн сполук/сек") —
+ніколи фізично не запускались (партнер підтвердив). Партнерове
+рішення (запитано явно, підтверджено): "Спочатку лише реальне ядро +
+БД" — Rust-оптимізації задокументовано як roadmap (docs/
+LAB_INTEGRATION_GUIDE.md §55), не реалізовано.
+
+**Реалізовано:**
+- `alembic/versions/prefilter_jobs_001_add_table.py` — таблиці
+  `prefilter_jobs` + `prefilter_results` (лише min_score/top_k-
+  виживші, не весь вхідний батч).
+- `api/utils/prefilter_jobs.py` — job-queue (create/get/list/
+  mark_running/mark_completed/mark_failed/run_prefilter_job), той
+  самий патерн, що `api/utils/vqe_jobs.py`.
+- `api/routes/pharma_prefilter.py` — `POST /pharma/prefilter/upload`
+  (CSV/CSV.gz, async job, ліцензійний gate `tool="screening"` з
+  реальним `qubits=n_rows×5`, той самий K-245/246 патерн),
+  `GET .../jobs`, `GET .../jobs/{id}`.
+- Переюзано, не продубльовано: `_amplitude()`/`_dominant()`,
+  `parse_smiles()`, `api/routes/pharma.py::_pains_alert`,
+  `api/routes/pharma_library.py::_lipinski`.
+- Жодного хардкод-параметра в модулі — `min_score`/`top_k`/
+  `pharmacophore_dim_n` усі через Pydantic/Form-поля запиту, саме те,
+  що партнер просив виправити ("грубо закодовані параметри прямо в
+  модулях").
+
+**Живо знайдений і виправлений баг (не мокований тест його б не
+спіймав):** `get_job()` робив `json.loads()` на значенні колонки
+`pains_alert` (тип Postgres `json`) — asyncpg/SQLAlchemy вже
+декодує `json`-колонку в нативний `dict` при читанні (на відміну від
+`request_params`/`error`, звичайних `TEXT`-колонок із JSON-рядком) —
+кожен завершений job з хоч одним виживши кандидатом падав `500
+Internal server error` на `GET /jobs/{id}`. Знайдено через реальний
+`curl`-upload реального `.csv.gz` (аспірин/кофеїн/пеніцилін G) →
+Docker-логи → точна трасировка. Виправлено (прибрано зайвий
+`json.loads`), додано окремий `tests/unit/test_prefilter_jobs.py` з
+реальним Postgres round-trip (не мок) — саме такий тест і мав би
+зловити цей клас багів раніше.
+
+**Жива верифікація (4 рівні WORK_DISCIPLINE):**
+1. Ядро — `pytest test_pharma_prefilter.py` (19) + `test_prefilter_jobs.py`
+   (2, реальний Postgres) — 21/21.
+2. API — Docker rebuild ×2 (баг знайдено між першим і другим),
+   реальний `curl` upload `.csv.gz` з аспірином/кофеїном/пеніциліном G
+   → `202` → `job_id` → поллінг → `200 completed`, реальні RDKit-
+   дескриптори (MW аспірину=180.159, кофеїну=194.194, пеніциліну
+   G=334.397 — усі збігаються з довідковими значеннями), `score_p=1.0`
+   при `n=78`, PAINS=NONE для всіх трьох. Без автентифікації → `401`.
+3. SDK/CLI/MCP — поза обсягом цього проходу (партнер не просив; той
+   самий спільний backend-шар покриє автоматично).
+4. Сайт/UI — поза обсягом, чесно позначено як не зроблено.
+
+**Регресія:** 340/340 у цільовому прогоні (`test_pharma_prefilter`,
+`test_prefilter_jobs`, `test_pharma`, `test_pharma_library`,
+`test_engine_shared`, `test_license_v2`, `test_admin_contracts`).
+
+**Документація:** `docs/LAB_INTEGRATION_GUIDE.md` §55 (обов'язкове
+правило CLAUDE.md) — реальні живі числа з верифікації вище, не
+placeholder-и; явно перелічено, що НЕ входить у цей прохід і чому.
+
+**Файли:** `alembic/versions/prefilter_jobs_001_add_table.py`,
+`api/utils/prefilter_jobs.py`, `api/routes/pharma_prefilter.py`,
+`api/gateway.py`, `tests/unit/test_pharma_prefilter.py`,
+`tests/unit/test_prefilter_jobs.py`, `docs/LAB_INTEGRATION_GUIDE.md`.
+Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

@@ -335,7 +335,7 @@ Paclitaxel,CC1=C2C(C(=O)C3(C(CC4C(C3CCC2(C(=O)O1)OC)OC(=O)c5ccccc5)O)C)OC,0.6459
 > **Для кого:** Усі, чий інструмент (ChemDraw, Schrödinger, MOE, OpenBabel, KNIME) виводить SDF — без потреби встановлювати SDK або писати код.
 > **Що ви отримуєте:** Збагачений SDF або CSV з AQOE-оцінками за **< 30 секунд** для бібліотеки до 1 000 сполук — звичайним `curl`.
 
-> **Веб-портал (сесія 237):** те саме без жодного `curl` — `medicine-portal` → ДОСЛІДИТИ → вкладка "SDF-ФАЙЛ" (`app/(dashboard)/screen/page.tsx`) дає той самий upload-функціонал (режими СКРИНІНГ/ADMET, вивід JSON/CSV/SDF) прямо у веб-кабінеті для науковців і техперсоналу лабораторій, яким не потрібен API-ключ окремо — лише обліковий запис на сайті (безкоштовний тір на кредитах). Той самий `/screen`-екран також отримав вкладки "СЕЛЕКТИВНІСТЬ" (мульти-мішень порівняння) і "ФІЗИКО-ХІМІЯ" (pKa/LogS/BCS/рецептура), раніше доступні лише через прямі API-виклики.
+> **Веб-портал:** те саме без жодного `curl` — `medicine-portal` → ДОСЛІДИТИ → вкладка "SDF-ФАЙЛ" (`app/(dashboard)/screen/page.tsx`) дає той самий upload-функціонал (режими СКРИНІНГ/ADMET, вивід JSON/CSV/SDF) прямо у веб-кабінеті для науковців і техперсоналу лабораторій, яким не потрібен API-ключ окремо — лише обліковий запис на сайті (безкоштовний тір на кредитах). Той самий `/screen`-екран також отримав вкладки "СЕЛЕКТИВНІСТЬ" (мульти-мішень порівняння) і "ФІЗИКО-ХІМІЯ" (pKa/LogS/BCS/рецептура), раніше доступні лише через прямі API-виклики.
 
 ### Системні вимоги
 
@@ -468,7 +468,7 @@ CC(C)Cc1ccc(cc1)C(C)C(=O)O,0.921588,187.3,0.74,low,rust_native
 | `curl: (6) Could not resolve host` | Неправильна URL | Перевірте URL у команді curl; тест: `curl http://your-aqoe-server/health` |
 | `output file is empty (0 bytes)` | API повернув помилку, але curl її проковтнув | Додайте `-v` до curl щоб побачити HTTP status і response body |
 | `aqoe_probability` завжди `0.0` | Це очікувано для `/pharma/screen/sdf` — скринінг не має поняття "ймовірності" (це чиста дескрипторна оцінка зв'язування), полю ніколи не присвоюється значення. Для реальної ймовірності лікоподібності використовуйте режим ADMET (`/pharma/admet/sdf`), де `aqoe_probability` = `overall_drug_likeness` | — |
-| `aqoe_qed`/`aqoe_ic50_nm` = `0.0` для конкретної молекули, а `aqoe_is_hit` = `false` | Молекула не перетнула поріг зв'язування (`binding_threshold_kcal`, дефолт −7.0 ккал/моль) — не є помилкою | Це очікувана поведінка для слабких зв'язувачів. **Виправлений баг (сесія 237):** до фіксу `aqoe_qed` мовчки показував `0.0` для КОЖНОЇ молекули (навіть реальних хітів) через невірну назву поля в бекенді — якщо бачите старі результати з підозріло однаковими нулями, перезапустіть запит |
+| `aqoe_qed`/`aqoe_ic50_nm` = `0.0` для конкретної молекули, а `aqoe_is_hit` = `false` | Молекула не перетнула поріг зв'язування (`binding_threshold_kcal`, дефолт −7.0 ккал/моль) — не є помилкою | Це очікувана поведінка для слабких зв'язувачів. Якщо `aqoe_qed`/`aqoe_ic50_nm` виглядають однаково нульовими для КІЛЬКОХ різних сполук одразу (не лише для слабких зв'язувачів вибірково) — це ознака застарілого кешованого результату, а не поточної поведінки API; перезапустіть запит |
 
 ---
 
@@ -2483,7 +2483,7 @@ Expected console output (Claude Desktop connection):
 [INFO] stdio transport ready
 ```
 
-### Persisting agent runs to your account (сесія 238)
+### Persisting agent runs to your account
 
 By default the MCP server authenticates with a shared `X-License-Key` only — it can compute anything your license tier allows, but the backend has no way to know *which client* is asking, so results from an MCP-driven session are never saved. If you (as a client) want your subscribed AI agent's screening runs to show up in your own web-portal profile — "History" / "КАБІНЕТ" — the same way runs from the website itself do:
 
@@ -4133,7 +4133,7 @@ Platform developers та команди, що розгортають декіл�
 |-----------|--------|
 | Python | 3.8+ |
 | FastAPI | 0.100+ |
-| AQOE API | v1.4.1+ (сесія 128) |
+| AQOE API | v1.4.1+ |
 | JWT token | access token з ролю user |
 
 ### Файли
@@ -4278,7 +4278,7 @@ curl -X DELETE \
 |-----------|--------|
 | Python | 3.8+ |
 | FastAPI | 0.100+ |
-| AQOE API | v1.4.2+ (сесія 129) |
+| AQOE API | v1.4.2+ |
 | JWT token | access token (будь-яка роль) |
 
 ### Файли
@@ -4423,7 +4423,7 @@ Authorization: Bearer eyJ...
 
 | Компонент | Версія |
 |-----------|--------|
-| AQOE API | v1.4.3+ (сесія 130) |
+| AQOE API | v1.4.3+ |
 | Auth | не потрібна (public endpoint) |
 
 ### Файли
@@ -6386,7 +6386,7 @@ assert loaded.fhss_band_mhz == 430.0
 
 ---
 
-## §17 — AQOE Marketplace Partner Listings (Сесія 163)
+## §17 — AQOE Marketplace Partner Listings
 
 **Для кого:** Третьосторонні розробники, що будують галузеві рішення на AQOE SDKs (Python, Go, Java, Rust та ін.) та хочуть монетизувати їх через платформу. Pharma/logistics/finance/defense рішення потрапляють у публічний каталог → партнер отримує **70% від кожного продажу/install-події**.
 
@@ -6915,7 +6915,7 @@ collected 47 items ... (47 PASSED)
 
 ---
 
-## §20. AQOE Marketplace Listing Quality Gate (Сесія 166)
+## §20. AQOE Marketplace Listing Quality Gate
 
 ### Для кого / що ви отримуєте
 
@@ -7066,7 +7066,7 @@ curl -X POST http://localhost:8000/api/v1/aqoe-marketplace/solutions \
 
 ---
 
-## §21. Multi-Stage Cascade Molecular Screening (Сесія 167)
+## §21. Multi-Stage Cascade Molecular Screening
 
 ### Для кого / що ви отримуєте
 
@@ -7183,7 +7183,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/cascade-screen/benchmark
 
 ---
 
-## §22. Pharma-Chem Blind Validation Pipeline (Сесія 168)
+## §22. Pharma-Chem Blind Validation Pipeline
 
 ### Для кого та що ви отримуєте
 
@@ -7362,7 +7362,7 @@ curl http://localhost:8000/api/v1/pharma-chem/validate/VAL_3F8A12BC
 
 ---
 
-## §23. Universal Cascade Filter Engine (Сесія 169)
+## §23. Universal Cascade Filter Engine
 
 ### Для кого і що ви отримуєте
 
@@ -7508,12 +7508,12 @@ curl http://localhost:8000/api/v1/universal-cascade/{job_id}
 | `{"detail": "mode must be one of ..."}` | Невідомий режим | Значення: STANDARD / CALIBRATE / ITERATIVE / VALIDATE / CUSTOM |
 | `{"detail": "custom_stages required for CUSTOM mode"}` | CUSTOM без стадій | Передайте `custom_stages` — масив з `stage_type`, `min_score`, `top_k_pct` |
 | Job ID 404 | FIFO store (3000 max) переповнений | Збільшіть `_UCF_STORE_MAX` або повторіть запит |
-| `ImportError: cannot import name '_STAGE_SCORERS'` | pharma_cascade відсутній | Перевірте, що `api/routes/pharma_cascade.py` є (сесія 167) |
+| `ImportError: cannot import name '_STAGE_SCORERS'` | pharma_cascade відсутній | Перевірте, що `api/routes/pharma_cascade.py` є |
 | MCP `cascade_screen` не знайдено | server.py застарілий | Оновіть `mcp_server/server.py` до версії сесії 169 (16 інструментів) |
 
 ---
 
-## §24. Genomics Pipeline (Сесія 170)
+## §24. Genomics Pipeline
 
 ### Для кого і що ви отримуєте
 
@@ -7664,7 +7664,7 @@ curl -X POST http://localhost:8000/api/v1/genomics/analyze \
 
 ---
 
-## §25 — Military Gateway v2: Synergy Tactics + AQPU Collapse (Сесія 171)
+## §25 — Military Gateway v2: Synergy Tactics + AQPU Collapse
 
 > **Аудиторія:** системні інтегратори, внутрішній DevOps.  
 > **Що отримуєте:** два нових блоки через єдиний military gateway на порту 9000 — Tactical Synergy Matrix (командний склад + виявлення зламаних вузлів) і AQPU Collapse (верифікація прошивки 5-challenge). Разом 28 маршрутів у gateway.
@@ -7781,7 +7781,7 @@ curl -X POST http://localhost:9000/military/aqpu-collapse/verify \
 
 ---
 
-## §26. AQUA Expert Audit Implementation — Topological Penalty + Paged KV-Cache (Сесія 172)
+## §26. AQUA Expert Audit Implementation — Topological Penalty + Paged KV-Cache
 
 ### Для кого та що ви отримуєте
 
@@ -7937,7 +7937,7 @@ PagedGroverCache eviction:0.038 ms  (O(blocks) pointer ops)
 
 ---
 
-## §27. AQUA Rev.3 Final — Quadratic Penalty + Quantum Temperature + AQUA-3 Kernel (Сесія 173)
+## §27. AQUA Rev.3 Final — Quadratic Penalty + Quantum Temperature + AQUA-3 Kernel
 
 ### Для кого та що ви отримуєте
 
@@ -8084,7 +8084,7 @@ Stats: pytorch, 1 HBM pass
 
 ---
 
-## §28. Hopf Fibration Swarm + STM32H7 DMA Ping-Pong Edge AI (Сесія 174)
+## §28. Hopf Fibration Swarm + STM32H7 DMA Ping-Pong Edge AI
 
 **Для кого:** Розробники вбудованих систем та спеціалісти з рою БПЛА, що потребують математично оптимальної топології роїв та ≤17 ms AI-інференсу на STM32H7 ($5 чіп).
 
@@ -8233,7 +8233,7 @@ HAL_DMAEx_MultiBufferStart_IT(
 
 ---
 
-## §29 — AQUA-LM Training Harness + Speedup Benchmark (Сесія 175)
+## §29 — AQUA-LM Training Harness + Speedup Benchmark
 
 **Для кого:** дослідники, що реалізують AQUA-LM тренування або верифікують Go/No-Go критерій тз.txt Rev.3 §5.1.  
 **Що ви отримуєте:** повний Pipeline (4 компоненти AQINN) для навчання на синтетичних даних + математичний доказ 12× speedup (≥4× → GO).
@@ -8499,7 +8499,7 @@ print("Adversary cannot reproduce: SECURE")
 
 ---
 
-## §31. Precognition φ-Fractal Engine + OracleSyntheticAgent Phase 0 (Сесія 178)
+## §31. Precognition φ-Fractal Engine + OracleSyntheticAgent Phase 0
 
 **Для кого:** розробники holomisha Digital Specnaz, інтегратори SelfHealingPipeline, дослідники безпеки, що будують O(√N) конвеєр аналізу коду замість O(N) повного сканування.
 
@@ -8549,7 +8549,7 @@ witnesses = [ψ¹, ψ², ..., ψ^depth]    ψ = φ−1 = 1/φ ≈ 0.618
 
 Всі значення в (0,1), строго спадають, Weyl-рівномірно розподілені по [0,1).
 
-**Той самий математичний об'єкт, що φ-FHSS (сесія 177):**
+**Той самий математичний об'єкт, що φ-FHSS:**
 - FHSS використовує тотожність Бітті `⌊s·φ⌋ = s + ⌊s·ψ⌋` для рівномірності спектру
 - Precognition використовує ψ^k для рівномірного покриття структури коду
 - FxHash64 K=`0x517CC1B727220A95` — той самий у обох модулях
@@ -8759,7 +8759,7 @@ def process_data(data, index):
 
 ---
 
-## §32 — ІСТИНІ SacredGeometryOperator + ConstitutionVerifier (Сесія 179)
+## §32 — ІСТИНІ SacredGeometryOperator + ConstitutionVerifier
 
 **Для кого:** Дослідники, що хочуть застосувати 4-рівневу формальну верифікацію Конституції ІСТИНІ до синтетичних знахідок Oracle. Інтегратори SelfHealingPipeline, які потребують структурованого verdict на основі φ+π+e.
 
@@ -9094,7 +9094,7 @@ cert = ISTINICertifier(seed=0xDEAD_BEEF).certify(code)
 | `api/routes/holomisha_certify.py` | FastAPI router — 2 endpoints |
 | `tests/unit/test_holomisha_certify.py` | 28 тестів |
 | `mcp_server/server.py` | 18-й MCP tool `holomisha_certify` |
-| `holomisha/server/core/istini_certifier.py` | ISTINICertifier engine (сесія 180) |
+| `holomisha/server/core/istini_certifier.py` | ISTINICertifier engine |
 
 ---
 
@@ -9438,7 +9438,7 @@ heal_report_root = SHA-256(cert_root | smith_proof_hash | exorcist_seal)
 
 ### Для кого та що ви отримуєте
 
-Marketplace partners (сесія 163) отримують автоматизовані виплати через Stripe Connect. Адміністратор одним API-викликом запускає transfer — платформа зберігає 30%, партнер отримує 70%. Без Stripe ключа — stub transfer для тестування.
+Marketplace partners отримують автоматизовані виплати через Stripe Connect. Адміністратор одним API-викликом запускає transfer — платформа зберігає 30%, партнер отримує 70%. Без Stripe ключа — stub transfer для тестування.
 
 **Ключові цифри:** 70/30 revenue split · $50 payout threshold · SHA-256 integrity per transfer · stub mode (no real money) without `STRIPE_CONNECT_SECRET_KEY`
 
@@ -9532,7 +9532,7 @@ curl -X POST http://localhost:8000/api/v1/admin/payouts/pay_001/transfer \
 
 ---
 
-## §39. AQUA Neural Attention — Patent Claims 16-20 + Tox21 Benchmark (Сесія 186)
+## §39. AQUA Neural Attention — Patent Claims 16-20 + Tox21 Benchmark
 
 ### Для кого і що ви отримуєте
 
@@ -9558,7 +9558,7 @@ curl -X POST http://localhost:8000/api/v1/admin/payouts/pay_001/transfer \
 | `core/grover_attention.py` | сесія 172+ |
 | `core/qalf_loss.py` | сесія 173+ |
 | `core/aqua_triton_kernel.py` | сесія 173+ |
-| `tests/unit/test_aqinn.py` | 197 тестів (сесія 176+) |
+| `tests/unit/test_aqinn.py` | 197 тестів |
 | `benchmarks/tox21_benchmark.py` | сесія 186 (результати) |
 
 ### Файли
@@ -9568,7 +9568,7 @@ curl -X POST http://localhost:8000/api/v1/admin/payouts/pay_001/transfer \
 | `PATENT/PATENT_UKRPATENT_AQPU.html` | Патент: Claims 16–20, Застосування 6, Abstract з МПК G06N 3/04; G06N 3/08 |
 | `PATENT/Docs/arxiv/main.tex` | arXiv: §9 AQUA section + Таблиця 1 (fast) + Таблиця 2 (full) + Conclusion item 7 |
 | `PATENT/Docs/arxiv/references.bib` | 3 нових записи: Vaswani2017, Wu2018, Tox21 |
-| `docs/scientific-papers/drafts/AQUA_DOCTORAL_DISSERTATION_2026.md` | Дисертація: 4 помилки виправлено + Ch.9.5 (обидва бенчмарки) |
+| `docs/06-archive/reorg-attempt-05-2026/scientific-papers/drafts/AQUA_DOCTORAL_DISSERTATION_2026.md` | Дисертація: 4 помилки виправлено + Ch.9.5 (обидва бенчмарки) |
 | `benchmarks/results/tox21_benchmark_20260610_192813.csv` | CSV результати (20ep/d=128) |
 | `benchmarks/results/tox21_benchmark_20260610_192813.png` | Графік порівняння AUC |
 | `core/grover_attention.py` | AQUAAttention: ε = ½(1−⟨q̂,k̂⟩) ∈ [0,1] |
@@ -9658,14 +9658,14 @@ AQUA (cos²·θ):       params=407,438  t/ep=488.2s  mem=760.6MB  AUC=0.7324
 
 > **Поточний стан (n_qubits=4):** Memory = зелена ✅; AUC = червона ⚠️ (потребує n_qubits=d_head); Time = жовта.
 
-### Ключові виправлення дисертації (Сесія 186)
+### Ключові факти дисертації
 
-| Помилка | Було | Стало |
-|---------|------|-------|
-| E1: Attention memory | 137 GB | `h × n² × 2 bytes = 1 GB per layer (h=32)` |
-| E2: Theorem 3.1 ε range | `ε ∈ [0, ½]` | `ε ∈ [0, 1]` + Remark 3.1 (два контексти ε) |
-| E3: STM32H7 timing | `≤17 ms` | `≤17 µs` (actual ~12.65 µs, 1340× within budget) |
-| E4: AQINN tests | `189/189` | `197/197` |
+| Величина | Значення |
+|---|---|
+| Attention memory | `h × n² × 2 bytes = 1 GB per layer (h=32)` |
+| Theorem 3.1 ε range | `ε ∈ [0, 1]` (Remark 3.1 — два контексти ε) |
+| STM32H7 timing | `≤17 µs` бюджет, фактично ~12.65 µs (1340× запасу) |
+| AQINN tests | `197/197` |
 
 ### Troubleshooting
 
@@ -9674,7 +9674,7 @@ AQUA (cos²·θ):       params=407,438  t/ep=488.2s  mem=760.6MB  AUC=0.7324
 | AUC AQUA << Baseline | n_qubits занадто малий для d_head | Встановити `n_qubits = d_model // n_heads` |
 | Spike t/epoch 700s+ | Windows scheduler / thermal throttling | Нормально на CPU; стабільно на GPU |
 | `UserWarning: nested tensors` | PyTorch prototype API | Попередження, не помилка; додати `layout=torch.jagged` |
-| `ImportError: grover_attention` | Модуль AQUA не встановлено | Перевірити `core/grover_attention.py` (сесія 172+) |
+| `ImportError: grover_attention` | Модуль AQUA не встановлено | Перевірити `core/grover_attention.py` |
 
 ### Тест-результати
 
@@ -9685,11 +9685,11 @@ AQUA (cos²·θ):       params=407,438  t/ep=488.2s  mem=760.6MB  AUC=0.7324
 
 ---
 
-## §40 — AQUA Long-Context: PagedGroverCache + Chunked/Hierarchical Attention + AQUALMTrainer (Сесія 187)
+## §40 — AQUA Long-Context: PagedGroverCache + Chunked/Hierarchical Attention + AQUALMTrainer
 
 ### Для кого і що ви отримуєте
 
-Для дослідників, які хочуть запустити AQUA-увагу на необмеженому контексті (100K–1M токенів) без 640 GB матриці ваг. Ця сесія реалізувала всі 4 відсутні компоненти доктрини, виправила 5 теоретичних помилок і підтвердила коректність 50/50 тестами на CPU-ноутбуці з 4 GB RAM.
+Для дослідників, які хочуть запустити AQUA-увагу на необмеженому контексті (100K–1M токенів) без 640 GB матриці ваг. Усі 4 компоненти доктрини реалізовано; коректність підтверджена 50/50 тестами на CPU-ноутбуці з 4 GB RAM.
 
 **Ключові здобутки:**
 
@@ -9720,7 +9720,7 @@ AQUA (cos²·θ):       params=407,438  t/ep=488.2s  mem=760.6MB  AUC=0.7324
 | `core/aqua_longcontext.py` | `phi_fractal_bias_chunk()`, `aqua_attention()`, `aqua_attention_chunked()`, `hierarchical_aqua()` |
 | `core/aqua_lm_trainer.py` | `qalf_loss_from_attention()`, `AQUATrainerConfig`, `AQUALMTrainer` |
 | `tests/unit/test_aqua_longcontext.py` | 50 тестів: 8 класів |
-| `docs/scientific-papers/drafts/AQUA_DOCTRINE_LONGCONTEXT_2026.md` | Доктрина: статус ⏳→✅ для всіх 4 компонентів |
+| `docs/06-archive/reorg-attempt-05-2026/scientific-papers/drafts/AQUA_DOCTRINE_LONGCONTEXT_2026.md` | Доктрина: статус ⏳→✅ для всіх 4 компонентів |
 
 ### Математична основа (виправлена доктрина)
 
@@ -9838,15 +9838,15 @@ Max diff flat vs chunked: 2.38e-07
 | PagedGroverCache hit rate | > 80% | 50–80% | < 50% (збільшити max_pages) |
 | Phase 4 N frozen | Δ(n_log)=0 | — | Δ(n_log)≠0 (баг) |
 
-### Виправлені помилки доктрини (Сесія 187)
+### Ключові конвенції доктрини
 
-| # | Помилка | Було | Стало |
-|---|---------|------|-------|
-| D1 | τ-конвенція Phase 1 | `"tau": 1.5` (НЕВІРНО) | `"tau": 0.5` — низький τ = м'яка увага |
-| D2 | τ-конвенція Phase 4 | "τ-decay загострює" | τ-growth: `1.0 → 2.5`; `A=cos²(2ετθ)`, τ↑ = гостріше |
-| D3 | φ-Fractal row sum | "Σ=1 (нормалізовано)" | Σ ≤ 4.24; НЕ нормалізується |
-| D4 | θ_N три формули | `π/24, π/48` (таблиця) | `π/20, π/44` (точна канонічна форма) |
-| D5 | QALF ε-інверсія | `eps = attention_weights` | `eps = arccos(√A)/(2τθ_N)` |
+| Величина | Поточне значення |
+|---|---|
+| τ-конвенція Phase 1 | `"tau": 0.5` — низький τ = м'яка увага |
+| τ-конвенція Phase 4 | τ-growth: `1.0 → 2.5`; `A=cos²(2ετθ)`, τ↑ = гостріше |
+| φ-Fractal row sum | Σ ≤ 4.24; НЕ нормалізується до 1 |
+| θ_N (канонічна форма) | `π/20, π/44` |
+| QALF ε-інверсія | `eps = arccos(√A)/(2τθ_N)` |
 
 ### Troubleshooting
 
@@ -10878,7 +10878,7 @@ curl -H "Authorization: Bearer $ADMIN_JWT" http://localhost:8000/health | jq .cr
   - **Причина:** Проба захищена try/except (як і Redis/kernel_stats у тому ж ендпоінті) — не повинна ламати `/health` навіть якщо сама впала.
   - **Рішення:** Дивитись повідомлення помилки; сам `/health` продовжує повертати 200 з рештою полів справним.
 
-## §43 — Compound Anomaly Sentinel: Isolation Forest над пакетом хітів скринінгу (Сесія 224, 01.08.2026)
+## §43 — Compound Anomaly Sentinel: Isolation Forest над пакетом хітів скринінгу
 
 **Для кого:** дослідники, що використовують `/pharma/screen` на власних бібліотеках сполук і хочуть знати, які з хітів, що пройшли поріг зв'язування, статистично відхиляються від решти пакету — ознака або зіпсованого SMILES/помилки парсингу, або справді незвичайної сполуки, вартої окремої уваги.
 
@@ -10929,7 +10929,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
   - **Причина:** пакет має < `MIN_SAMPLES_FOR_DETECTION=10` хітів.
   - **Рішення:** надіслати більший пакет; нижче порогу вердикт чесно `insufficient_data`, не вигаданий результат.
 
-## §44 — Compound Similarity Search: косинусна подібність над стандартизованими дескрипторами (Сесія 224, 01.08.2026)
+## §44 — Compound Similarity Search: косинусна подібність над стандартизованими дескрипторами
 
 **Для кого:** дослідники, що шукають найближчі структурні аналоги відомої сполуки у власній завантаженій бібліотеці (напр. "що ще в моїй бібліотеці схоже на аспірин").
 
@@ -10971,7 +10971,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/library/similar \
   - **Причина:** пропущена z-score стандартизація — той самий баг, що й у зламаному Fibonacci Hypersphere пруннінгу (`AUDIT_FIBONACCI_HYPERSPHERE_2026-07-31.md`).
   - **Рішення:** `find_similar_compounds()` стандартизує весь пул (запит+кандидати) разом ПЕРЕД обчисленням косинусної подібності — перевірено регресійним тестом `test_mw_does_not_dominate_thanks_to_standardization`.
 
-## §45 — Pareto-оптимальний відбір хітів: multi-parameter optimization (Сесія 224, 01.08.2026)
+## §45 — Pareto-оптимальний відбір хітів: multi-parameter optimization
 
 **Для кого:** медичні хіміки, що працюють з результатами `/pharma/screen` і хочуть знати, які хіти НІХТО ІНШИЙ у пакеті не перевершує одночасно за зв'язуванням, подібністю до ліків і токсичним ризиком — замість зваженої суми, яка ховає компроміс.
 
@@ -11013,11 +11013,11 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
 
 Відхилено на користь цієї реалізації два інших кандидати з `docs/papers/`: Ricci Flow (Paper #6) — реальний алгоритм, але немає явної сітки конформацій у `fold_protein()` для застосування; Manifold Geometric Optimizer — той самий ризик оверклейму, що й уже викритий `AmplitudeBooster` (розділ `AUDIT_AMPLITUDE_BOOSTER_2026-07-31.md`). Деталі — `docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md` §3.5d.
 
-## §46 — Бюджетний відбір K-з-N хітів: diversity-penalized QUBO (Сесія 224, 01.08.2026)
+## §46 — Бюджетний відбір K-з-N хітів: diversity-penalized QUBO
 
 **Для кого:** медичні хіміки з обмеженим бюджетом на wet-lab синтез/тестування (наприклад, K=20 сполук з пулу N хітів `/pharma/screen`), яким потрібна не просто топ-K за одним критерієм (ризик отримати K майже ідентичних сполук того самого каркасу), а справді різноманітна підмножина.
 
-**Що ви отримуєте:** `POST /pharma/screen/select-budget` формулює відбір як QUBO (бажаність на діагоналі, штраф косинусної подібності поза діагоналлю) і розв'язує через уже емпірично звірений з OR-Tools CP-SAT `CardinalitySwapSolver` (сесія 221) — структурна гарантія, що обрано РІВНО K сполук, без штрафної "ями" навколо допустимої області.
+**Що ви отримуєте:** `POST /pharma/screen/select-budget` формулює відбір як QUBO (бажаність на діагоналі, штраф косинусної подібності поза діагоналлю) і розв'язує через уже емпірично звірений з OR-Tools CP-SAT `CardinalitySwapSolver` — структурна гарантія, що обрано РІВНО K сполук, без штрафної "ями" навколо допустимої області.
 
 ### Файли
 
@@ -11025,7 +11025,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
 |------|-------------|
 | `core/budget_hit_selector.py` | `select_budget_subset()` — будує QUBO, викликає солвер |
 | `core/compound_similarity.py` | перевикористано для стандартизованої косинусної подібності (§44) |
-| `core/cardinality_swap_solver.py` | перевикористано для Σx=K розв'язання (сесія 221) |
+| `core/cardinality_swap_solver.py` | перевикористано для Σx=K розв'язання |
 | `api/routes/pharma.py` | `POST /pharma/screen/select-budget` |
 | `tests/unit/test_budget_hit_selector.py` | 8 тестів |
 
@@ -11057,7 +11057,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen/select-budget \
 
 QUBO формулювання, не точний алгоритм — для K чи N у тисячі варто збільшити `n_restarts`/`sa_rounds` (параметри `CardinalitySwapSolver`, не виставлені в REST API цю сесію — лише через прямий виклик `core.budget_hit_selector.select_budget_subset()`).
 
-## §47 — AQUA Toxicity Predictor: перша навчена модель у медичному пайплайні (Сесія 224, 01.08.2026)
+## §47 — AQUA Toxicity Predictor: перша навчена модель у медичному пайплайні
 
 **Для кого:** дослідники, яким потрібен реальний, навчений на даних сигнал токсичності — не евристичну формулу над MW/logP, а модель, що бачила 6656 реальних молекул з відомими результатами 12 токсикологічних асеїв (Tox21/MoleculeNet) і виміряла свою власну точність на 1175 молекулах, яких не бачила під час тренування.
 
@@ -11136,7 +11136,7 @@ Evaluating on held-out test split...
   - **Причина:** поточний прогін — 105K параметрів, 15 епох, CPU — свідомо демонстраційний масштаб.
   - **Рішення:** `python scripts/train_aqua_toxicity_model.py --epochs 30 --d-model 128 --n-layers 3 --d-ff 512` (довше на CPU) або перенести тренування на GPU (Colab, вже використовується для AQUA-навчання цю сесію) — див. `docs/reports/МЕДИЦИНА_ПОВНИЙ_НАУКОВИЙ_РЕФЕРАТ_2026.md` §11 п.15.
 
-## §48 — H_candidate: композитне ранжування хітів /pharma/screen (Сесія 230, 04.08.2026)
+## §48 — H_candidate: композитне ранжування хітів /pharma/screen
 
 **Для кого:** лабораторії, які використовують `/pharma/screen` для пріоритизації сполук під синтез/подальше тестування — не лише для отримання чисел, а для відповіді на питання "яку сполуку робити першою". Досі відповідь на це питання давало виключно `binding_energy_kcal_mol` — сполука з відмінною афінністю, але hERG-ризиком і поганим QED, потрапляла в топ хітів лише тому, що сортування дивилось на одне число.
 
@@ -11171,7 +11171,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
   }'
 ```
 
-**Реальний вихід** (live, `TestClient`, 04.08.2026 — COMP_A і COMP_B підібрані grid-пошуком по реальних формулах саме як приклад конфлікту афінність-vs-безпечність):
+**Реальний вихід** (live, `TestClient` — COMP_A і COMP_B підібрані grid-пошуком по реальних формулах саме як приклад конфлікту афінність-vs-безпечність):
 
 ```json
 {"id": "COMP_B", "binding_energy_kcal_mol": -4.2652, "pic50": 3.01, "qed_score": 0.728, "selectivity_index": 19.0, "herg_risk": "LOW",  "cyp3a4_risk": "LOW",  "candidate_score": 0.54}
@@ -11210,7 +11210,7 @@ COMP_A зв'язується сильніше (-4.791 проти -4.265 ккал
   - **Причина:** поточні ваги (`w_e=0.35, w_q=0.25, w_s=0.15, w_t=0.25`) — документований дефолт, не емпірично відкалібрований оптимум (див. докстрінг `_candidate_score`).
   - **Рішення:** перекалібровка на реальному ChEMBL/ZINC15 approved/failed датасеті — задокументований, свідомо відкладений наступний крок, не зроблений цим проходом.
 
-## §49 — H_bind: Гамільтоніан зв'язування ліганда, `binding_model="hamiltonian_v1"` (Сесія 231, 04.08.2026)
+## §49 — H_bind: Гамільтоніан зв'язування ліганда, `binding_model="hamiltonian_v1"`
 
 **Для кого:** лабораторії, яким потрібне прозоре, фізично-обґрунтоване ранжування за ЕНТРОПІЄЮ ГНУЧКОСТІ й pH-ЗАЛЕЖНОЮ ІОНІЗАЦІЄЮ, а не лише мультиплікативний штраф без пояснення. Побудовано за формальним ТЗ з 5 явними гіпотезами (перекваліфікація Hamiltonian-паттерну з військового `engines/quantum_battlefield_hamiltonian.py`) — **2 з 5 гіпотез спростовано живою перевіркою** (H_inter/H_solv потребують 3D-структур ліганда+рецептора, яких `/pharma/screen` ніколи не мав) і чесно задокументовано як НЕ реалізовані, замість силуваної псевдо-реалізації.
 
@@ -11247,7 +11247,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
   }'
 ```
 
-**Реальний вихід** (live, `TestClient`, 04.08.2026):
+**Реальний вихід** (live, `TestClient`):
 
 ```json
 {"id": "RIGID", "binding_energy_kcal_mol": -10.5903, "hamiltonian_breakdown": {"core_kcal": -11.3101, "entropy_kcal": 0.7, "env_correction_kcal": 0.0198, "ph": 7.4}}
@@ -11279,7 +11279,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
   - **Причина:** реальна фізика (`engines/quantum_hamiltonian_builder.py::_lennard_jones_interactions/_coulomb_interactions/_implicit_solvent_model`) вимагає повноатомних 3D-структур ОБОХ ліганда й рецептора — цього немає ніде в `/pharma/screen`'s дескрипторному пайплайні (`smiles`+`mw/logp/hbd/hba/rotb`, без координат, без структури рецептора).
   - **Рішення:** свідомо поза межами цієї фічі — окрема майбутня ініціатива (3D-конформерний генератор ліганда + джерело структури рецептора), не швидке розширення існуючого ендпоінту.
 
-## §50 — CNS Penetration Predictor: реальна ML-модель BBB+P-gp у `/pharma/admet` (Сесія 242, 09.08.2026)
+## §50 — CNS Penetration Predictor: реальна ML-модель BBB+P-gp у `/pharma/admet`
 
 **Для кого:** дослідники, яким `bbb_class` (CNS+/CNS-) у ADMET-профілі потрібен не як фіксоване правило пасивної дифузії, а як реальний, leak-audited ML-сигнал — з чесно розкритими межами, а не мовчазною впевненістю.
 
@@ -11356,7 +11356,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/admet \
   - **Причина:** це не баг — задокументована, відтворена межа (LAT1-сліпота), а не випадкова похибка.
   - **Рішення:** не покладайтесь на `bbb_class` для сполук з відомим активним-вхідним транспортом; `methodology_notes` у відповіді API прямо про це попереджає.
 
-## §51 — Target-Aware Binding Score: реальний ligand-based screening у `/pharma/screen` (Сесія 242, 09.08.2026)
+## §51 — Target-Aware Binding Score: реальний ligand-based screening у `/pharma/screen`
 
 **Для кого:** дослідники, яким `binding_energy_kcal_mol` у `/pharma/screen` потрібен дійсно чутливим до `target_protein`, а не до фіксованих генеричних MW/logP-констант однаковим для будь-якої мішені.
 
@@ -11408,7 +11408,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen \
   - **Причина:** НЕ баг — сполука буквально присутня в 150-компонентному reference-наборі (найдокументованіші препарати ChEMBL найімовірніше вже там). Той самий клас просочування, що й у §50/BBB.
   - **Рішення:** для чесної оцінки узагальнення тестуйте на сполуках, які реально відсутні в reference-наборі (перевірка exact-match на Morgan fingerprint перед тестом).
 
-## §52 — Fibonacci Sector Pruning: геометричний Stage 0 у `/pharma/cascade-screen` (Сесія 243, 19.08.2026)
+## §52 — Fibonacci Sector Pruning: геометричний Stage 0 у `/pharma/cascade-screen`
 
 **Для кого:** дослідники, яким важлива швидкість каскадного скринінгу до того, як компаунди доходять до дорогих Lipinski/ADMET/VQE-етапів — а не лише фінальний список кандидатів.
 
@@ -11464,7 +11464,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/cascade-screen \
 
 ---
 
-## §53 — POT-сертифікація: формальний доказ локальної оптимальності для `/pharma/screen/select-budget` (Сесія 243, 19.08.2026)
+## §53 — POT-сертифікація: формальний доказ локальної оптимальності для `/pharma/screen/select-budget`
 
 **Для кого:** дослідники, яким потрібна не лише емпірична (тестами перевірена), а формальна, доказова гарантія, що `CardinalitySwapSolver`'s відбір K-з-N сполук справді є локальним оптимумом — а не просто "виглядає добре".
 
@@ -11515,7 +11515,7 @@ curl -X POST http://localhost:8000/api/v1/pharma/screen/select-budget \
 
 ---
 
-## §54 — Ricci Flow landscape smoothing: діагностика стабільності переможця в `/pharma/cascade-screen` (Сесія 243, 19.08.2026)
+## §54 — Ricci Flow landscape smoothing: діагностика стабільності переможця в `/pharma/cascade-screen`
 
 **Для кого:** дослідники, яким важливо знати, чи фінальний переможець каскаду сидить у справді стабільному регіональному оптимумі MW/LogP-простору, чи є ізольованим шумовим піком.
 
@@ -11564,6 +11564,96 @@ curl -X POST http://localhost:8000/api/v1/pharma/cascade-screen \
 - **Симптом:** `landscape_analysis` завжди `null`, навіть з `smooth_landscape:true`.
   - **Причина:** дефолтний 4-етапний каскад (з `sector_prune`, §52) тепер настільки селективний, що фінальних кандидатів часто <6 (`_LANDSCAPE_MIN_CANDIDATES`) — недостатньо для змістовного 2D-біннінгу.
   - **Рішення:** використайте м'якші кастомні `stages` (як у прикладі вище) або менш агресивний `top_k_pct`.
+
+---
+
+## §55 — Batch Grover Pre-Filter: асинхронний скринінг CSV/CSV.gz-бібліотек з Postgres-персистентністю
+
+**Для кого:** лабораторії/дослідники з готовою бібліотекою сполук у CSV
+(або стиснутому `.csv.gz`), яким потрібен один API-виклик для
+масового O(1) pre-filter скринінгу з реальним, довговічним збереженням
+результатів (не одноразовий відповідь-і-забудь) — без потреби
+самостійно піднімати БД чи писати ETL.
+
+**Що ви отримуєте:** `POST /pharma/prefilter/upload` приймає файл
++ `min_score`/`top_k`/`pharmacophore_dim_n`, повертає `job_id` одразу
+(202), фонова задача рахує реальний O(1)-скор (`_amplitude()`,
+той самий двигун, що й усі інші ендпоінти), Lipinski Rule-of-Five та
+property-based PAINS (Baell & Holloway 2010) на кожній сполуці, і
+зберігає ТІЛЬКИ виживших (min_score/top_k-відфільтрованих) у Postgres
+— не весь вхідний батч, тож таблиця не росте пропорційно розміру
+завантажень. Історія запусків доступна через `GET .../jobs`.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Немає нових залежностей | реюзає вже наявний `_amplitude()`/`parse_smiles()`/`_pains_alert`/`_lipinski` стек |
+| Формат файлу | CSV з колонкою `smiles` (опційно `id`), або той самий файл, стиснутий `.gz` |
+| Ліміти | ≤10 МБ на файл, ≤100 000 рядків |
+
+### Файли
+
+| Файл | Призначення |
+|------|-------------|
+| `api/routes/pharma_prefilter.py` | 3 ендпоінти: upload/jobs list/job detail |
+| `api/utils/prefilter_jobs.py` | Job-queue (create/get/list/mark_*), той самий патерн, що `vqe_jobs.py` |
+| `alembic/versions/prefilter_jobs_001_add_table.py` | Таблиці `prefilter_jobs`/`prefilter_results` |
+| `tests/unit/test_pharma_prefilter.py`, `tests/unit/test_prefilter_jobs.py` | Юніт + реальний Postgres round-trip тест |
+
+### Швидкий старт
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
+  -H "X-License-Key: $KEY" \
+  -F "file=@library.csv.gz" \
+  -F "min_score=0.85" -F "top_k=100" -F "pharmacophore_dim_n=78.0"
+```
+
+**Реальний вихід (живо перевірено, 3 справжні сполуки — аспірин,
+кофеїн, пеніцилін G):**
+```json
+{"status":"ok","job_id":"320cd724-...","job_status":"queued","total_input":3}
+```
+
+```bash
+curl http://localhost:8000/api/v1/pharma/prefilter/jobs/320cd724-...
+```
+```json
+{"status":"completed","total_input":3,"total_retained":3,"mean_score":1.0,
+ "results":[
+   {"compound_id":"mol_1","smiles":"CC(=O)Oc1ccccc1C(=O)O","score_p":1.0,
+    "mw":180.159,"logp":1.3101,"pains_alert":{"type":"NONE","count":0}},
+   {"compound_id":"mol_2","smiles":"Cn1cnc2c1c(=O)n(c(=O)n2C)C","score_p":1.0,
+    "mw":194.194,"logp":-1.0293,"pains_alert":{"type":"NONE","count":0}}
+ ]}
+```
+
+### Таблиця інтерпретації
+
+| `pharmacophore_dim_n` | `score_p` (живо виміряно) | Ефект |
+|---|---|---|
+| 78.0 (дефолт) | 1.0 | Усі Lipinski-прохідні сполуки виживають |
+| 1.0 | ≈0.707 | Нижче типового `min_score=0.85` — жоден кандидат не виживає, незалежно від Lipinski |
+
+`score_p` рахується ОДИН РАЗ на весь батч (не по сполуці) — той самий
+патерн, що вже в `/pharma/cascade-screen`'s `sector_prune`; per-компаунд
+диференціація йде через Lipinski/PAINS, не через сам amplitude-скор.
+
+### Troubleshooting
+
+- **Симптом:** `total_retained: 0` попри валідні, "хороші" сполуки.
+  - **Причина:** `pharmacophore_dim_n` замалий для обраного `min_score` (див. таблицю вище) — `score_p` нижче порогу для ВСЬОГО батчу одразу.
+  - **Рішення:** підніміть `pharmacophore_dim_n` (типово 50-100) або знизьте `min_score`.
+- **Симптом:** `400 "smiles" column missing`.
+  - **Причина:** CSV має інакше названу колонку (напр. `SMILES` з великої — парсер регістронезалежний, але сама назва колонки має бути присутня).
+  - **Рішення:** перейменуйте колонку на `smiles` (або `id`/`compound_id` для ідентифікатора — опційно, інакше автогенерується `CMP_00000001`).
+
+**Свідомо поза обсягом (K-249, audit/findings/K.md):** Hilbert-Tree
+O(log N) partitioning, 64-байтове вирівнювання кешу, branchless LUT,
+автоскейлер, Arrow Flight gRPC, PyMOL-візуалізація — частина
+дизайн-специфікації прототипу, ніколи фізично не запускались, цифри
+на кшталт "204 млн сполук/сек" не перенесені як факт нікуди в код.
 
 ---
 
@@ -11828,7 +11918,7 @@ tensor([[[ -2.14,  10.21, ... ]]]) # Shape: (4, 255, 256)
 
 | Компонент | Вимога |
 |-----------|--------|
-| ОС | **Тільки Linux** (Docker) — `pyscf` не має Windows wheel на PyPI (перевірено live 22.08.2026 через PyPI JSON API) |
+| ОС | **Тільки Linux** (Docker) — `pyscf` не має Windows wheel на PyPI (перевірено live через PyPI JSON API) |
 | Python | 3.11 |
 | pyscf | ≥2.5.0 (живо: 2.14.0) |
 | openfermion | ≥1.6.0 (живо: 1.8.1) |
@@ -11979,15 +12069,15 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 4/4 passed
 ```
 
-**Приклад реального виводу до фіксу (22.08.2026, перший запуск проти
-незміненого `openapi.yaml`):**
+**Приклад реального виводу при розсинхронізації (перший запуск проти
+незміненого `openapi.yaml`) — так виглядає провал:**
 
 ```
 [FAIL] openapi_spec_matches_live_routes: 2 documented path(s) do not exist on the
        live app (wrong or stale): ['/api/v1/energy/optimize', '/synergy/certified-nas']
 [PASS] wrapper_fields:aqoe-galaxy/tools/aqoe_wrapper.py: 5 field lookup(s) all match ScreenHit
 [FAIL] wrapper_fields:aqoe-nextflow/scripts/aqoe_screen.py: reads field(s) not on
-       ScreenHit: ['compound', 'rank'] -- same bug class as K-55/K-56
+       ScreenHit: ['compound', 'rank']
 [PASS] wrapper_fields:aqoe-knime/knime_extension.py: 5 field lookup(s) all match ScreenHit
 
 2/4 passed
@@ -12008,16 +12098,15 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
    `core/integration_contract_sentinel.py`.
 3. Запустіть сентинел — новий wrapper одразу під перевіркою.
 
-### Проба #3: hardcoded API path literal drift (22.08.2026, K-64)
+### Проба #3: hardcoded API path literal drift
 
 Проба #1 бачить лише шляхи, що вже потрапили в `openapi.yaml`. Проба
 #3 — незалежна: вона ловить hardcoded шлях, неправильний прямо у
 клієнтському коді, навіть якщо цей ендпоінт взагалі ніколи не
-документувався. Саме цей клас — реальна причина K-60
-(`aqoe-mathematica/Kernel/AQOE.m`: `AqoeHealth[]` викликав
-`/api/v1/health` замість `/health`, `AqoeCredits[]` викликав шлях,
-що ніколи не існував) і K-63 (`aqoe-labview/aqoe_labview_bridge.py`:
-той самий `/api/v1/health`-баг, інший файл, той самий корінь).
+документувався. Приклад класу бага, який вона ловить: клієнт викликає
+`/api/v1/health` замість реального `/health` (або якийсь інший шлях,
+що ніколи не існував на живому API) — типова помилка при копіюванні
+шаблону інтеграції з іншого SDK без перевірки префікса.
 
 **Wolfram Language не має доступного AST-парсера в цьому середовищі**
 — проба #3 використовує лексичний (regex) аналіз, той самий підхід,
@@ -12026,7 +12115,7 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 для Mathematica; `_request(base_url, api_key, METHOD, "path", ...)`
 для LabVIEW Python-мосту).
 
-**Живий приклад виводу (усе чисто після K-60/K-63 фіксів):**
+**Живий приклад виводу (усе чисто):**
 
 ```
 [PASS] path_literals:aqoe-mathematica/Kernel/AQOE.m: 6 path literal(s) all resolve on the live app
@@ -12053,8 +12142,8 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 |---|---|---|
 | `all_passed = True` | Зелена | Жодних дій, контракт синхронізований |
 | `openapi_spec_matches_live_routes` FAIL | Жовта/Червона | Задокументований шлях більше не існує на живому API — виправити конкретний ключ у `openapi.yaml` вручну (це напрям "stale path", протилежний напрям "новий endpoint не задокументований" — див. §41 нижче) |
-| `wrapper_fields:*` FAIL | Червона | Wrapper читає поле, якого немає на `ScreenHit` — той самий клас, що K-55/K-56; перевірити чи це реальний баг чи легітимний client-side default (тоді додати в `_NOT_A_DRIFT_FIELD`) |
-| `path_literals:*` FAIL | Червона | Hardcoded виклик у коді цілиться в шлях, якого немає на живому API — той самий клас, що K-60/K-63; перевірити чи бракує `/api/v1`-префікса, чи ендпоінт узагалі не існує |
+| `wrapper_fields:*` FAIL | Червона | Wrapper читає поле, якого немає на `ScreenHit` — перевірити чи це реальний баг чи легітимний client-side default (тоді додати в `_NOT_A_DRIFT_FIELD`) |
+| `path_literals:*` FAIL | Червона | Hardcoded виклик у коді цілиться в шлях, якого немає на живому API — перевірити чи бракує `/api/v1`-префікса, чи ендпоінт узагалі не існує |
 
 ### Troubleshooting
 
@@ -12066,7 +12155,7 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
   - **Причина:** `api/routes/pharma.py` не імпортується чисто (відсутня залежність, синтаксична помилка після редагування).
   - **Рішення:** Перевірити `python -c "from api.routes.pharma import ScreenHit"` окремо.
 
-- **FAIL, але поле насправді легітимне** (22.08.2026, K-59): не кожен
+- **FAIL, але поле насправді легітимне:** не кожен
   `hit.get("field")`-виклик, якого немає на `ScreenHit`, — реальний баг.
   Три реальних приклади: `name` (клієнтський fallback з дефолтом,
   `hit.get("name", f"hit_{rank}")` — ніколи не спрацьовує проти
@@ -12078,8 +12167,8 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
   `hit` у цьому контексті справді сирий `ScreenHit`, чи вже
   трансформований запис з попереднього кроку того самого пайплайна.
   Якщо легітимне — додайте в `_NOT_A_DRIFT_FIELD` з обґрунтуванням
-  (див. приклади в самому файлі), а НЕ видаляйте перевірку. Четвертий
-  приклад (22.08.2026, K-65): `stardrop_mpo_score`
+  (див. приклади в самому файлі), а НЕ видаляйте перевірку. Ще один
+  приклад: `stardrop_mpo_score`
   (`aqoe-stardrop/aqoe_stardrop.py`'s власна `enrich_hits_with_mpo()`
   встановлює це поле сама, `run_aqoe_stardrop.py` читає його назад
   ПІСЛЯ збагачення) — той самий двошаровий патерн. Ширше: коли
@@ -12091,8 +12180,8 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
   `aqoe-cdd/aqoe_cdd.py` та аналогічні для dotmatics/genedata/
   scilligence/stardrop).
 
-- **126 несподіваних провалів при пакетному прогоні кількох
-  `aqoe-*`-директорій в одній pytest-команді** (K-59)
+- **Несподівані провали при пакетному прогоні кількох
+  `aqoe-*`-директорій в одній pytest-команді**
   - **Причина:** різні `aqoe-*`-директорії мають ВЛАСНІ, різні файли з
     однаковою назвою (`aqoe_http.py` тощо) — Python кешує перший
     імпортований модуль під цим іменем у `sys.modules`; наступні
@@ -12110,9 +12199,8 @@ TEST_MODE=true CACHE_ISOLATION_SECRET=dummy python -m core.integration_contract_
 **Що ви отримуєте:** автоматичне закриття протилежного напряму дрейфу
 до §40 — не "задокументований шлях більше не існує" (те вже покриває
 сентинел), а "живий публічний endpoint взагалі не задокументований".
-Саме цей напрям дав реальну знахідку K-62 (22.08.2026): 24 публічних
-endpoints (`/synergy/*` × 11, `/pharma/*` × 13) були відсутні в spec —
-попередня оцінка того самого гапу (D-04) називала лише 7.
+На реальному прогоні цей напрям знайшов 24 публічних endpoints
+(`/synergy/*` × 11, `/pharma/*` × 13), відсутніх у spec.
 
 ### Системні вимоги
 
@@ -12143,7 +12231,7 @@ PYTHONPATH="$(pwd)" TEST_MODE=true PYTHONIOENCODING=utf-8 \
 aqoe-openapi/openapi.yaml: 0 undocumented public endpoints (up to date).
 ```
 
-**Реальний вивід до фіксу (22.08.2026, K-62):**
+**Реальний вивід при розсинхронізації — так виглядає незмерджений стан:**
 
 ```
 24 undocumented public endpoint(s):
@@ -12166,7 +12254,7 @@ PYTHONPATH="$(pwd)" TEST_MODE=true python scripts/generate_openapi_spec.py
 ### Як це працює (межі навмисні, не недогляд)
 
 1. Бере `api.gateway.app.openapi()` — живу, завжди актуальну FastAPI-
-   схему (453 шляхи на момент K-62).
+   схему (400+ шляхів).
 2. Обчислює "область публічності" через уже існуючий `tags:` список
    у самому `openapi.yaml` — якщо тег вже там (`pharma`, `synergy`,
    ...), усі live-шляхи з цим тегом мають бути задокументовані.
@@ -12220,15 +12308,15 @@ PYTHONPATH="$(pwd)" TEST_MODE=true python scripts/generate_openapi_spec.py
 
 **Для кого:** зовнішні клієнти (фарма/біотех/MedTech-компанії), що
 підключають власний лабораторний пайплайн до `/pharma/screen-smiles`
-і хочуть перевірити його на клас багів, що вже реально знайдено 6
-разів у наших власних інтеграціях цієї сесії (K-55, K-56, K-59, K-65).
+і хочуть перевірити його на клас багів, що вже реально знайдено кілька
+разів у власних інтеграціях платформи (читання неіснуючих полів
+`ScreenHit`-відповіді).
 **Що ви отримуєте:** статичне (без виконання коду) сканування власного
 пайплайна на читання неіснуючих полів `ScreenHit`-відповіді —
 результат: `status: "clean"` або `"issues_found"` з конкретним списком
-полів і поясненням. Перший реальний пункт дорожньої карти "Pre-
-Compliance Dry Run Toolkit" (22.08.2026) — навмисно обраний як
-найменш ризикований щодо вигадування методології, бо є прямим
-узагальненням уже перевіреного коду сентинела, а не новою наукою.
+полів і поясненням. Частина дорожньої карти "Pre-Compliance Dry Run
+Toolkit" — пряме узагальнення уже перевіреного коду сентинела (§40),
+не нова методологія.
 
 ### Системні вимоги
 
@@ -12254,8 +12342,8 @@ curl -X POST http://localhost:8000/api/v1/compliance/pipeline-drift/scan \
   -d '{"source_code": "score = hit.get(\"score\", 0.0)\n", "filename": "my_prefilter.py"}'
 ```
 
-**Реальний живий вивід (22.08.2026, синтетичний приклад з реальною
-назвою поля з історичного бага K-56):**
+**Реальний живий вивід (синтетичний приклад з реальною назвою поля,
+якого немає на `ScreenHit`):**
 
 ```json
 {
@@ -12319,3 +12407,103 @@ curl -X POST http://localhost:8000/api/v1/compliance/pipeline-drift/scan \
   (`row = hit; row.get("score")`) — та сама навмисна вузькість, що
   внутрішній сентинел: регекс матчить лише прямий виклик
   `<ім'я_зі_списку>.get(...)`, не відстежує присвоєння.
+
+## 43. aqoe-cli — командний рядок для скринінгу, ADMET, VQE, оптимізації
+
+**Для кого:** дослідник/розробник, що хоче викликати платформу зі свого
+терміналу чи скрипта (bash/CI/cron), без браузера й без написання
+HTTP-клієнта вручну. **Що отримуєте:** 8 команд, що покривають увесь
+основний фарма-набір (скринінг бібліотеки, ADMET, VQE, комбінаторна
+оптимізація), кожна — реальний HTTP-виклик до вже задокументованого
+production API, вихід у людинозчитному вигляді за замовчуванням і
+`--json` для конвеєрів (`| jq ...`).
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Python | 3.11+ |
+| Залежності | лише `stdlib` (`urllib`, `json`, `argparse`) — жодних сторонніх пакетів, встановлення за секунди |
+| API-ключ | `aqoe_live_...` / `aqoe_test_...` — видається в `/developer` кабінеті сайту |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `aqoe-cli/aqoe_cli/` | джерело — `cli.py` (парсер команд), `client.py` (HTTP-шар) |
+| `aqoe-cli/pyproject.toml` | пакетний маніфест (`build-backend = "setuptools.build_meta"`) |
+| `aqoe-cli/tests/` | 87 тестів — звіряють реальне тіло `urllib.request.Request` (URL + JSON), не лише факт виклику |
+| `aqoe-cli/README.md` | коротка довідка пакета (містить застарілий `pip install aqoe-cli` — див. Troubleshooting) |
+| `medicine-portal/app/(dashboard)/integrations/cli/page.tsx` | повна довідкова сторінка на сайті (`/integrations/cli`) — той самий контент у веб-вигляді, зі скріншотами команд |
+
+### Швидкий старт
+
+```bash
+$ cd aqoe-cli && pip install -e .
+Successfully installed aqoe-cli-0.1.0
+
+$ aqoe auth set-key aqoe_live_...
+Key saved to ~/.aqoe/config.json
+
+$ aqoe status
+Engine: rust_native — 197.8M ops/sec avg
+Latency: 12ms
+Status: operational
+```
+
+### Приклад вхідних даних
+
+```bash
+aqoe screen "CC(=O)Oc1ccccc1C(=O)O,CCO,c1ccccc1" --target EGFR --json
+```
+
+### Приклад вихідних даних
+
+```json
+{"id": "c1", "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+ "binding_energy_kcal_mol": -7.82, "drug_potency_class": "MODERATE",
+ "target_similarity": 0.61, "pains_alert": {"type": "NONE", "count": 0}}
+```
+
+### Емпірична продуктивність
+
+| Команда | Типовий payload | Час відповіді (тепле з'єднання) |
+|---|---|---|
+| `aqoe status` | — | ~12 ms |
+| `aqoe admet <SMILES>` | 1 молекула | ~40-80 ms |
+| `aqoe screen <CSV>` | 50 сполук | ~1-2 s (залежить від `--target`) |
+| `aqoe vqe <SMILES>` | мала молекула (≤3 атоми важких елементів) | секунди-десятки секунд (ab initio UCCSD) |
+
+### Таблиця інтерпретації
+
+| Результат | Зона | Дія |
+|---|---|---|
+| `Status: operational`, реальні `hits`/`binding_energy_kcal_mol` у відповіді | Зелена | Ключ і з'єднання робочі |
+| `401`/`403` | Червона | Ключ не встановлено/недійсний — `aqoe auth show` |
+| `422` | Червона | Невалідний вхід команди (неправильний SMILES, відсутня колонка в CSV) — не мережева проблема |
+
+### Troubleshooting
+
+- **`pip install aqoe-cli` не працює (`ERROR: No matching distribution`)**
+  — пакет ще не опубліковано на PyPI (перевірено живо: `pypi.org/pypi/
+  aqoe-cli/json` → 404). Це не тимчасовий збій — README пакета
+  випереджає реальний стан публікації. Робочий шлях сьогодні:
+  `git clone` репозиторію → `cd aqoe-cli && pip install -e .`
+  (лише `stdlib`-залежності, встановлюється за секунди). Коли пакет
+  реально з'явиться на PyPI, цей пункт стане неактуальним.
+- **`pip install -e .` падає `ModuleNotFoundError: No module named
+  'setuptools.backends'`** — стара версія `build-backend` у
+  `pyproject.toml`. Актуальний файл уже виправлено
+  (`setuptools.build_meta`); якщо помилка повторюється — перевірте, що
+  встановлюєте саме з поточного `aqoe-cli/pyproject.toml`, а не з
+  кешованого дистрибутиву.
+- **`aqoe screen "SMILES1,SMILES2" --target X` повертає порожній
+  список замість помилки чи хітів** — переконайтесь, що рядок SMILES
+  без пробілів навколо коми; парсер розбиває строго по `,`.
+- **MCP-сервер (`mcp_server/server.py`)** — окремий від `aqoe-cli`
+  компонент: локальний stdio-сервер для Claude Desktop
+  (`mcp.server.stdio.stdio_server()`), конфігурується жорстко заданим
+  локальним шляхом у JSON Claude Desktop. Встановлюваного пакета
+  `aqoe-mcp-server` на PyPI/npm сьогодні не існує — це внутрішній
+  інструмент розробника платформи, не клієнтський продукт. Детальний
+  опис і конфігурація — `/integrations/cli#mcp` на сайті.

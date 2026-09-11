@@ -107,6 +107,7 @@ from api.routes import pharma_library as pharma_library_routes
 from api.routes import pharma_vqe_universal as pharma_vqe_universal_routes
 from api.routes import synthesis as synthesis_routes
 from api.routes import pharma_sdf as pharma_sdf_routes
+from api.routes import pharma_prefilter as pharma_prefilter_routes
 from api.routes import security as security_routes
 from api.routes import admin_ecosystem as admin_ecosystem_routes
 from api.routes import module_config as module_config_routes
@@ -658,6 +659,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         pharma_sdf_routes.router, prefix="/api/v1", tags=["pharma-sdf"]
+    )
+    app.include_router(
+        pharma_prefilter_routes.router, prefix="/api/v1", tags=["pharma-prefilter"]
     )
     app.include_router(
         security_routes.router, prefix="/api/v1", tags=["security_audit"]
