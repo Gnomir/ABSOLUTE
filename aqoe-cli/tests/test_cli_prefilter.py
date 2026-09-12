@@ -315,5 +315,65 @@ class TestPrefilterTargetAwareFlags(unittest.TestCase):
         self.assertIn("target_similarity", captured.getvalue())
 
 
+class TestPrefilterK260K262K265Flags(unittest.TestCase):
+    """K-260 (curated_target)/K-262 (detailed_rejection_log)/K-265
+    (structural_filter/gate_on_structural_filter/cascade_depth) -- these
+    were added to the API in earlier rounds this session but never wired
+    into the CLI's argparse flags (a real, confirmed gap: unlike MCP,
+    which forwards the whole results dict transparently, the CLI builds
+    upload_fields from explicit --flag values, so a new API param needs
+    its own flag here to actually be reachable from the CLI)."""
+
+    def setUp(self):
+        self.parser = build_parser()
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".csv", delete=False, mode="w")
+        self.tmp.write("id,smiles\nmol_1,CC(=O)Oc1ccccc1C(=O)O\n")
+        self.tmp.close()
+        self.addCleanup(lambda: os.unlink(self.tmp.name))
+
+    def _upload(self, extra_args):
+        args = self.parser.parse_args(
+            ["prefilter", "upload", self.tmp.name, "--no-wait", "--quiet"] + extra_args,
+        )
+        with patch("aqoe_cli.main._api_call_multipart",
+                   return_value={"job_id": "job-abc", "job_status": "queued"}) as mock_upload, \
+             patch("sys.stdout", io.StringIO()):
+            cmd_prefilter(args)
+        return mock_upload.call_args[0][3]
+
+    def test_curated_target_forwarded(self):
+        fields = self._upload(["--curated-target", "egfr"])
+        self.assertEqual(fields["curated_target"], "egfr")
+        self.assertEqual(fields["target_similarity_weight"], 0.5)
+
+    def test_detailed_rejection_log_forwarded_only_when_set(self):
+        fields_off = self._upload([])
+        self.assertNotIn("detailed_rejection_log", fields_off)
+        fields_on = self._upload(["--detailed-rejection-log"])
+        self.assertEqual(fields_on["detailed_rejection_log"], "true")
+
+    def test_structural_filter_defaults_to_pains(self):
+        fields = self._upload([])
+        self.assertEqual(fields["structural_filter"], "PAINS")
+        self.assertNotIn("gate_on_structural_filter", fields)
+
+    def test_structural_filter_and_gate_forwarded(self):
+        fields = self._upload(["--structural-filter", "BRENK", "--gate-on-structural-filter"])
+        self.assertEqual(fields["structural_filter"], "BRENK")
+        self.assertEqual(fields["gate_on_structural_filter"], "true")
+
+    def test_cascade_depth_defaults_to_full_and_forwarded(self):
+        fields = self._upload([])
+        self.assertEqual(fields["cascade_depth"], "full")
+        fields2 = self._upload(["--cascade-depth", "stage0_only"])
+        self.assertEqual(fields2["cascade_depth"], "stage0_only")
+
+    def test_invalid_cascade_depth_rejected_by_argparse(self):
+        with self.assertRaises(SystemExit):
+            self.parser.parse_args([
+                "prefilter", "upload", self.tmp.name, "--cascade-depth", "not_a_real_depth",
+            ])
+
+
 if __name__ == "__main__":
     unittest.main()

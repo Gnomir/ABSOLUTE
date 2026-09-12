@@ -37,8 +37,17 @@ interface PrefilterResult {
     available: boolean; type: string | null; description: string | null; error: string | null;
     matched_atom_indices?: number[];
   } | null;
+  structural_filter_alert: {
+    available: boolean; type: string | null; description: string | null; error: string | null;
+    matched_atom_indices?: number[];
+  } | null;
   delta_g_kcal_mol: number | null;
   target_similarity: number | null;
+}
+
+interface FilterCatalog {
+  key: string;
+  description: string;
 }
 
 interface RejectionLogEntry {
@@ -141,6 +150,14 @@ export default function PrefilterPage() {
   const [detailedRejectionLog, setDetailedRejectionLog] = useState(false);
   const [showRejectionLog, setShowRejectionLog] = useState(false);
 
+  // K-265: screening profile (which cascade stages run) + structural
+  // filter catalog choice (real RDKit FilterCatalogs, PAINS/BRENK/NIH/
+  // ZINC/ChEMBL-*).
+  const [cascadeDepth, setCascadeDepth] = useState<'stage0_only' | 'stage0_1' | 'full'>('full');
+  const [structuralFilter, setStructuralFilter] = useState('PAINS');
+  const [gateOnStructuralFilter, setGateOnStructuralFilter] = useState(false);
+  const [filterCatalogs, setFilterCatalogs] = useState<FilterCatalog[] | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -172,6 +189,12 @@ export default function PrefilterPage() {
       .then(r => setCuratedTargets(r.data.targets ?? []))
       .catch(() => setCuratedTargets([]));
   }, [useTargetAware, targetMode, curatedTargets]);
+
+  useEffect(() => {
+    apiClient.get('/pharma/prefilter/filter-catalogs')
+      .then(r => setFilterCatalogs(r.data.catalogs ?? []))
+      .catch(() => setFilterCatalogs([]));
+  }, []);
 
   function stopPolling() {
     if (pollIntervalRef.current) { clearInterval(pollIntervalRef.current); pollIntervalRef.current = null; }
@@ -233,6 +256,11 @@ export default function PrefilterPage() {
     }
     if (detailedRejectionLog) {
       formData.append('detailed_rejection_log', 'true');
+    }
+    formData.append('cascade_depth', cascadeDepth);
+    formData.append('structural_filter', structuralFilter);
+    if (gateOnStructuralFilter) {
+      formData.append('gate_on_structural_filter', 'true');
     }
     try {
       const r = await apiClient.post('/pharma/prefilter/upload', formData, {
@@ -296,6 +324,69 @@ export default function PrefilterPage() {
             style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-secondary)' }}
           />
         </div>
+
+        {/* K-265: screening profile -- researcher chooses which cascade
+            stages to run (speed vs ranking granularity trade-off, always
+            explicit, never silently applied). */}
+        <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.4rem' }}>
+          ПРОФІЛЬ СКРИНІНГУ
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem', marginBottom: '0.9rem' }}>
+          {([
+            { key: 'stage0_only', title: 'ШВИДКИЙ', desc: 'Лише Stage 0 (структурний гейт). Без числового ранжування — score_p=1.0 для всіх виживших. Найшвидший, для дуже великих бібліотек.' },
+            { key: 'stage0_1', title: 'СТАНДАРТНИЙ', desc: 'Stage 0 → Stage 1 (Hilbert-Tree). Реальний амплітудний score, без 3D-уточнення/ΔG.' },
+            { key: 'full', title: 'ПОВНИЙ', desc: 'Stage 0 → 1 → 2 (Entropic Tensor) (+ Stage 3, якщо увімкнено Target-Aware). Повне ранжування з ΔG.' },
+          ] as const).map(p => (
+            <label
+              key={p.key}
+              title={p.desc}
+              style={{
+                display: 'block', cursor: 'pointer', padding: '0.6rem 0.75rem',
+                border: `1px solid ${cascadeDepth === p.key ? 'var(--mint)' : 'var(--border)'}`,
+                background: cascadeDepth === p.key ? 'var(--bg-void)' : 'transparent',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
+                <input type="radio" name="cascade-depth" checked={cascadeDepth === p.key}
+                       onChange={() => setCascadeDepth(p.key)} disabled={submitting || !!pollingJobId} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>{p.title}</span>
+              </div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', lineHeight: 1.5 }}>{p.desc}</div>
+            </label>
+          ))}
+        </div>
+
+        {/* K-265: structural filter catalog choice -- real, named RDKit
+            FilterCatalogs, informational by default. */}
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+          <div style={{ minWidth: '260px' }}>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>СТРУКТУРНИЙ ФІЛЬТР</div>
+            <select
+              value={structuralFilter}
+              onChange={e => setStructuralFilter(e.target.value)}
+              disabled={submitting || !!pollingJobId || !filterCatalogs}
+              style={inputStyle}
+              title={filterCatalogs?.find(c => c.key === structuralFilter)?.description}
+            >
+              {(filterCatalogs ?? [{ key: 'PAINS', description: '' }]).map(c => (
+                <option key={c.key} value={c.key}>{c.key}</option>
+              ))}
+            </select>
+          </div>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', paddingBottom: '0.5rem' }}
+            title="За замовчуванням фільтр лише інформаційний (показується для кожної виживши сполуки). Увімкніть, щоб Stage 0 РЕАЛЬНО відсіював сполуки зі збігом у цьому каталозі."
+          >
+            <input type="checkbox" checked={gateOnStructuralFilter} onChange={e => setGateOnStructuralFilter(e.target.checked)} disabled={submitting || !!pollingJobId} />
+            Використати як реальний гейт (не лише інформаційно)
+          </label>
+        </div>
+        {filterCatalogs && (
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', marginBottom: '0.9rem', marginTop: '-0.5rem' }}>
+            {filterCatalogs.find(c => c.key === structuralFilter)?.description}
+          </div>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.6rem', marginBottom: '0.75rem' }}>
           <div>
             <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MIN_SCORE (0-1)</div>
@@ -449,7 +540,7 @@ export default function PrefilterPage() {
         </div>
         {error && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{error}</div>}
         <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
-          Обов&apos;язкові колонки: smiles. Опційно: id (інакше автогенерується), n/pharmacophore_dim_n (перевизначає PHARMACOPHORE_DIM_N для конкретного рядка). До 10 000 рядків, ≤10 МБ.
+          Обов&apos;язкові колонки: smiles. Опційно: id (інакше автогенерується), n/pharmacophore_dim_n (перевизначає PHARMACOPHORE_DIM_N для конкретного рядка). До 5 000 000 рядків, ≤500 МБ — обробка потокова (K-264), пам&apos;ять не залежить від розміру файлу.
         </div>
         <a
           href="/prefilter_template.csv"
@@ -498,7 +589,10 @@ export default function PrefilterPage() {
 
           {job.results && job.results.length > 0 ? (() => {
             const showTargetSim = !!job.request_params?.reference_active_count || !!job.request_params?.curated_target;
+            const chosenFilter = (job.request_params as { structural_filter?: string } | null)?.structural_filter;
+            const showStructuralFilterCol = !!chosenFilter && chosenFilter !== 'PAINS';
             const headers = ['', 'ID', 'SCORE_P', 'MW', 'LOGP', 'ROT.BONDS', 'ΔG (KCAL/MOL)', 'PAINS (ВЛАСТИВОСТІ)', 'PAINS (SMARTS)'];
+            if (showStructuralFilterCol) headers.push(chosenFilter!.toUpperCase());
             if (showTargetSim) headers.push('TARGET SIM');
             return (
             <div style={{ overflowX: 'auto' }}>
@@ -521,7 +615,9 @@ export default function PrefilterPage() {
                           highlightAtoms={
                             r.pains_smarts_alert?.type === 'PAINS_SMARTS_MATCH'
                               ? r.pains_smarts_alert.matched_atom_indices
-                              : undefined
+                              : r.structural_filter_alert?.type?.endsWith('_MATCH')
+                                ? r.structural_filter_alert.matched_atom_indices
+                                : undefined
                           }
                         />
                       </td>
@@ -560,6 +656,31 @@ export default function PrefilterPage() {
                               ? 'MATCH'
                               : 'NONE'}
                       </td>
+                      {showStructuralFilterCol && (
+                        <td
+                          title={
+                            r.structural_filter_alert?.description
+                              ? `Реальний SMARTS-збіг (RDKit FilterCatalog "${chosenFilter}"): ${r.structural_filter_alert.description}`
+                              : r.structural_filter_alert?.available === false
+                                ? 'RDKit недоступний — перевірку не виконано'
+                                : `Реальна підструктурна перевірка (RDKit FilterCatalog "${chosenFilter}") — жодного збігу`
+                          }
+                          style={{
+                            padding: '0.4rem 0.5rem',
+                            color: !r.structural_filter_alert || r.structural_filter_alert.available === false
+                              ? 'var(--text-dim)'
+                              : PAINS_COLOR(r.structural_filter_alert.type?.endsWith('_MATCH') ? 'MATCH' : 'NONE'),
+                          }}
+                        >
+                          {!r.structural_filter_alert
+                            ? '—'
+                            : r.structural_filter_alert.available === false
+                              ? 'н/д'
+                              : r.structural_filter_alert.type?.endsWith('_MATCH')
+                                ? 'MATCH'
+                                : 'NONE'}
+                        </td>
+                      )}
                       {showTargetSim && (
                         <td style={{ padding: '0.4rem 0.5rem', color: 'var(--cyan)', fontWeight: 600 }}>
                           {r.target_similarity != null ? r.target_similarity.toFixed(4) : '—'}

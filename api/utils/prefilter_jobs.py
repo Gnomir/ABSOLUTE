@@ -92,11 +92,11 @@ async def mark_completed(
                 INSERT INTO prefilter_results
                   (job_id, compound_id, smiles, score_p, mw, logp, hbd, hba,
                    rotatable_bonds, pains_alert, pains_smarts_alert,
-                   delta_g_kcal_mol, target_similarity)
+                   structural_filter_alert, delta_g_kcal_mol, target_similarity)
                 VALUES
                   (:job_id, :compound_id, :smiles, :score_p, :mw, :logp, :hbd, :hba,
                    :rotatable_bonds, :pains_alert, :pains_smarts_alert,
-                   :delta_g_kcal_mol, :target_similarity)
+                   :structural_filter_alert, :delta_g_kcal_mol, :target_similarity)
             """), [
                 {
                     "job_id": job_id,
@@ -110,6 +110,7 @@ async def mark_completed(
                     "rotatable_bonds": r.get("rotatable_bonds"),
                     "pains_alert": json.dumps(r.get("pains_alert")) if r.get("pains_alert") is not None else None,
                     "pains_smarts_alert": json.dumps(r.get("pains_smarts_alert")) if r.get("pains_smarts_alert") is not None else None,
+                    "structural_filter_alert": json.dumps(r.get("structural_filter_alert")) if r.get("structural_filter_alert") is not None else None,
                     "delta_g_kcal_mol": r.get("delta_g_kcal_mol"),
                     "target_similarity": r.get("target_similarity"),
                 }
@@ -171,7 +172,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         results_rows = await session.execute(text("""
             SELECT compound_id, smiles, score_p, mw, logp, hbd, hba,
                    rotatable_bonds, pains_alert, pains_smarts_alert,
-                   delta_g_kcal_mol, target_similarity
+                   structural_filter_alert, delta_g_kcal_mol, target_similarity
             FROM prefilter_results
             WHERE job_id = :job_id
             ORDER BY score_p DESC, id ASC
@@ -224,6 +225,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                 # upload (K-249 verification).
                 "pains_alert": r._mapping["pains_alert"],
                 "pains_smarts_alert": r._mapping["pains_smarts_alert"],
+                "structural_filter_alert": r._mapping["structural_filter_alert"],
                 "delta_g_kcal_mol": r._mapping["delta_g_kcal_mol"],
                 "target_similarity": r._mapping["target_similarity"],
             }
@@ -316,6 +318,28 @@ def _compute_audit_hash(
 
 _REJECTION_LOG_CAP = 500
 
+# K-264 (12.09.2026, audit/findings/K.md): fixed-size chunking so peak
+# memory (numpy arrays + descriptor_cache, the dominant cost per K-256's
+# dissertation) scales with CHUNK_SIZE, not with the full input -- a
+# researcher can upload a library of realistically any size (the API-
+# layer byte/row ceiling is now a generous, not a memory-driven, cap; see
+# api/routes/pharma_prefilter.py). Survivors across chunks are merged via
+# a bounded min-heap of size effective_top_k, matching the map-reduce
+# top-k pattern from 13.04-20.04/filter/ЖУРНАЛ АУДИТУ.md §4/§5
+# (streaming_prefilter/merge_hpc_results) -- adapted to this cascade's
+# own real stages, not a port of that prototype code.
+#
+# Honest, documented trade-off: per-chunk Hilbert-Tree branch-and-bound
+# (Stage 1) prunes against min_score/target_n WITHIN each chunk, not one
+# global tree over every Stage-0 survivor -- a candidate in a chunk with
+# many strong competitors can be locally excluded from that chunk's own
+# top-k merge step the same way it would from a single global ranking
+# once top_k is applied at the end, so overall recall for the same top_k
+# is equivalent; only the tree's internal pruning statistics are computed
+# per chunk, not the accept/reject decision against min_score itself.
+_CHUNK_SIZE = 50_000
+_UNBOUNDED_TOP_K_MEMORY_CAP = 100_000  # bound memory even when top_k is None
+
 
 async def run_prefilter_job(
     job_id: str,
@@ -328,6 +352,9 @@ async def run_prefilter_job(
     target_similarity_weight: float = 0.5,
     curated_target: Optional[str] = None,
     detailed_rejection_log: bool = False,
+    structural_filter: str = "PAINS",
+    gate_on_structural_filter: bool = False,
+    cascade_depth: str = "full",
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
@@ -394,270 +421,379 @@ async def run_prefilter_job(
     accept/reject decisions, only a legible reason when a researcher wants
     to debug why their whole library got filtered out.
 
+    structural_filter/gate_on_structural_filter (K-265): structural_filter
+    picks one of api.utils.cheminformatics.FILTER_CATALOGS's 11 real,
+    named RDKit FilterCatalogs (default "PAINS", same as K-259's
+    pains_smarts_alert). By default this is purely informational (shown
+    as structural_filter_alert on every Stage-2 survivor, same "additional
+    signal, never gates" philosophy as pains_smarts_alert). Only when
+    gate_on_structural_filter=True does Stage 0's bitmask ACTUALLY require
+    a clean verdict from the chosen catalog (a new, additive bit --
+    core/zero_io_prefilter.py::GATE_STRUCTURAL_FILTER_BIT -- the existing
+    4 required bits are untouched).
+
+    cascade_depth (K-265): "stage0_only" stops right after the structural
+    gate (score_p is a 1.0 sentinel -- Stage 0 has no numeric score of its
+    own, honestly disclosed, not a fabricated ranking); "stage0_1" stops
+    after Hilbert-Tree amplitude scoring (score_p is the real O(1)
+    amplitude score, no 3D refinement/ΔG); "full" (default) is the
+    unchanged 3(+1)-stage cascade. A researcher trades ranking
+    granularity for speed on very large libraries, an explicit choice,
+    never silently applied.
+
+    K-264 (chunked/streaming): candidates are processed in fixed-size
+    chunks (_CHUNK_SIZE) with survivors merged into a bounded top-k
+    min-heap across chunks, so peak memory no longer scales with the full
+    input size -- see the module-level docstring above _CHUNK_SIZE for
+    the honest per-chunk-pruning trade-off this implies.
+
     Every stage calls the same real, already-routed engine -- none of this
     reimplements core/CORE_FREEZE_CERTIFICATE.md's frozen formula."""
     await mark_running(job_id)
 
     try:
+        import asyncio
+        import heapq
+
         import numpy as np
 
         from api.routes.pharma import _pains_alert
         from api.routes.pharma_library import _LIPINSKI_MW, _lipinski
         from api.utils.cheminformatics import (
+            compute_filter_catalog_alert,
             compute_ring_descriptors,
-            compute_smarts_pains_alert,
             parse_smiles,
         )
         from core.cheap_smiles_proxy import provably_exceeds_lipinski_mw, smiles_syntax_error
         from core.entropic_tensor_prefilter import calculate_3d_score, delta_g_kcal_mol
         from core.hilbert_tree_prefilter import build_tree, search_tree
-        from core.zero_io_prefilter import is_valid_mask, pack_records, unpack_records
+        from core.zero_io_prefilter import (
+            GATE_STRUCTURAL_FILTER_BIT,
+            REQUIRED_MASK,
+            is_valid_mask,
+            pack_records,
+            unpack_records,
+        )
 
         total_input = len(candidates)
-
-        # ── Descriptor pre-computation + Stage 0 bitmask construction ────────
-        id_lookup: List[str] = []
-        smiles_lookup: List[str] = []
-        descriptor_cache: Dict[int, Dict[str, Any]] = {}
-        positional_ids = np.arange(total_input, dtype=np.uint64)
-        dims = np.zeros(total_input, dtype=np.float32)
-        flags = np.zeros(total_input, dtype=np.uint32)
+        required_mask = REQUIRED_MASK | (GATE_STRUCTURAL_FILTER_BIT if gate_on_structural_filter else 0)
+        effective_top_k = top_k if top_k is not None else _UNBOUNDED_TOP_K_MEMORY_CAP
 
         rejection_log: List[Dict[str, Any]] = [] if detailed_rejection_log else None  # type: ignore[assignment]
+        stage0_survivors_total = 0
+        stage1_survivors_total = 0
+        stage_minus1_skipped_total = 0
+        result_heap: List[Tuple[float, int, Dict[str, Any]]] = []  # min-heap by score_p
+        seq_counter = 0
 
-        def _log_rejection(idx: int, stage: str, reason: str) -> None:
-            if rejection_log is not None and len(rejection_log) < _REJECTION_LOG_CAP:
-                rejection_log.append({
-                    "compound_id": id_lookup[idx], "smiles": smiles_lookup[idx],
-                    "stage": stage, "reason": reason,
-                })
-
-        stage_minus1_skipped = 0
-        for i, (compound_id, smiles, dim_n) in enumerate(candidates):
-            id_lookup.append(compound_id)
-            smiles_lookup.append(smiles)
-            dims[i] = dim_n
-
-            # K-262: cheap, RDKit-free syntax classification -- purely a
-            # legible REASON for the rejection log, never an accept/reject
-            # decision on its own (a syntactically broken SMILES fails
-            # parse_smiles() below regardless of this check).
-            if detailed_rejection_log:
-                syntax_err = smiles_syntax_error(smiles)
-                if syntax_err:
-                    _log_rejection(i, "syntax", syntax_err)
-
-            # Stage -1 (K-258): a real, provable lower bound on molecular
-            # weight computed from the raw SMILES string ALONE (no RDKit
-            # call at all) -- if this bound already exceeds the real
-            # Lipinski MW cutoff, the true MW (which only gets heavier
-            # once hydrogens are added) is guaranteed to exceed it too, so
-            # bit1 below would end up 0 regardless. Skipping parse_smiles()/
-            # compute_ring_descriptors() for such candidates reproduces the
-            # exact same Stage 0 outcome (flags[i] stays 0 -> excluded by
-            # REQUIRED_MASK) without paying RDKit's cost, which K-256's
-            # dissertation measured as >99% of this job's wall-clock time.
-            if provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
-                stage_minus1_skipped += 1
-                _log_rejection(i, "stage_-1", "Доведена нижня межа маси (лише важкі атоми з "
-                                               f"сирого SMILES) перевищує ліміт Lipinski MW={_LIPINSKI_MW}")
-                continue  # flags[i] stays 0 -- same fate as a real Lipinski-MW failure
-
-            desc = parse_smiles(smiles)
-            if desc.get("error"):
-                _log_rejection(i, "stage_0", f"RDKit не зміг розпарсити SMILES: {desc.get('error')}")
-                continue  # flags[i] stays 0 -- fails Stage 0 bitmask entirely
-
-            bit_flags = 0b0001  # bit0: valid parse
-            mw, logp = desc.get("mw"), desc.get("logp")
-            hbd, hba = desc.get("hbd"), desc.get("hba")
-            rot_bonds = desc.get("rot_bonds")
-
-            lipinski_pass = _lipinski(mw, logp, hbd, hba)
-            if lipinski_pass is not False:
-                bit_flags |= 0b0010  # bit1: Lipinski pass (None=unknown treated permissively)
-
-            pains = (
-                _pains_alert(mw, logp, hbd, hba, rot_bonds)
-                if None not in (mw, logp, hbd, hba, rot_bonds)
-                else {"type": "NONE", "count": 0, "details": []}
-            )
-            if pains.get("type") == "NONE":
-                bit_flags |= 0b0100  # bit2: no PAINS alert
-
-            ring_desc = compute_ring_descriptors(smiles)
-            if not ring_desc.get("error"):
-                bit_flags |= 0b1000  # bit3: 3D descriptors available
-
-            flags[i] = bit_flags
-            descriptor_cache[i] = {
-                "mw": mw, "logp": logp, "hbd": hbd, "hba": hba, "rot_bonds": rot_bonds,
-                "pains": pains, "ring_desc": ring_desc,
-            }
-
-            if detailed_rejection_log and bit_flags != 0b1111:
-                failed_checks = []
-                if not (bit_flags & 0b0010):
-                    failed_checks.append("не пройшов Lipinski Rule-of-Five")
-                if not (bit_flags & 0b0100):
-                    failed_checks.append(f"PAINS-збіг (властивості): {pains.get('type')}")
-                if not (bit_flags & 0b1000):
-                    failed_checks.append(f"не вдалось обчислити кільцеві дескриптори: {ring_desc.get('error')}")
-                _log_rejection(i, "stage_0", "; ".join(failed_checks))
-
-        if stage_minus1_skipped:
-            logger.info(
-                "Prefilter job %s: Stage -1 cheap MW pre-screen skipped RDKit "
-                "for %d/%d candidates (provably over the Lipinski MW cutoff "
-                "from the raw SMILES alone)", job_id, stage_minus1_skipped, total_input,
-            )
-
-        # ── Stage 0: Zero-IO structural gate ──────────────────────────────────
-        buffer = pack_records(positional_ids, dims, flags)
-        records = unpack_records(buffer)
-        stage0_mask = is_valid_mask(records["topo_flags"])
-        stage0_indices = np.where(stage0_mask)[0]
-        stage0_survivors = int(len(stage0_indices))
-
-        if stage0_survivors == 0:
-            audit_hash = _compute_audit_hash(
-                min_score, top_k, pharmacophore_dim_n,
-                target_pocket_volume_angstrom3, curated_target, total_input, 0, [],
-            )
-            await mark_completed(job_id, {
-                "total_input": total_input, "total_retained": 0,
-                "stage0_survivors": 0, "stage1_survivors": 0,
-                "mean_score": 0.0, "p50_score": 0.0, "p90_score": 0.0, "p99_score": 0.0,
-                "audit_hash": audit_hash, "rejection_log": rejection_log,
-            }, [])
-            return
-
-        # ── Stage 1: Hilbert-Tree O(log N) score-bound pruning ────────────────
-        s0_ids = positional_ids[stage0_indices]
-        s0_dims = dims[stage0_indices]
-        s0_flags = flags[stage0_indices]
-
-        tree = build_tree(s0_ids, s0_dims, s0_flags, leaf_size=1024)
-        hilbert_hits, _hilbert_stats = search_tree(tree, min_score=min_score, target_n=pharmacophore_dim_n)
-        stage1_survivors = int(len(hilbert_hits))
-
-        if detailed_rejection_log:
-            hilbert_survivor_ids = {int(numeric_id) for numeric_id, _ in hilbert_hits}
-            for idx in s0_ids.tolist():
-                if idx not in hilbert_survivor_ids:
-                    _log_rejection(idx, "stage_1", "Amplitude score (Hilbert-Tree) нижче min_score "
-                                                    f"для pharmacophore_dim_n={pharmacophore_dim_n}")
-
-        if stage1_survivors == 0:
-            audit_hash = _compute_audit_hash(
-                min_score, top_k, pharmacophore_dim_n,
-                target_pocket_volume_angstrom3, curated_target, total_input, 0, [],
-            )
-            await mark_completed(job_id, {
-                "total_input": total_input, "total_retained": 0,
-                "stage0_survivors": stage0_survivors, "stage1_survivors": 0,
-                "mean_score": 0.0, "p50_score": 0.0, "p90_score": 0.0, "p99_score": 0.0,
-                "audit_hash": audit_hash, "rejection_log": rejection_log,
-            }, [])
-            return
-
-        # ── Stage 2: 3D Entropic Tensor refinement ─────────────────────────────
-        final_results: List[Dict[str, Any]] = []
-        for numeric_id, hilbert_score in hilbert_hits:
-            i = int(numeric_id)
-            d = descriptor_cache[i]
-            ring = d["ring_desc"]
-
-            if ring.get("error") or ring.get("ring_heavy_atoms") is None:
-                # Defensive fallback only -- Stage 0's bit3 already excludes
-                # this case in practice, kept in case that invariant ever
-                # changes, per fail-open (use the Stage-1 score, don't drop
-                # a candidate that already survived two real gates).
-                score_3d = float(hilbert_score)
-                dg = None
+        valid_refs = [s for s in (reference_active_smiles or []) if s and s.strip()]
+        run_stage3 = bool(valid_refs or curated_target)
+        weight = max(0.0, min(1.0, target_similarity_weight))
+        if run_stage3:
+            if curated_target:
+                from core.target_reference_screening import target_similarity_scores_batch
             else:
-                score_3d = float(calculate_3d_score(
-                    base_p=hilbert_score,
-                    rotatable_bonds=d["rot_bonds"] or 0,
-                    ring_heavy_atoms=ring["ring_heavy_atoms"],
-                    total_heavy_atoms=ring["total_heavy_atoms"],
-                    molecular_volume_angstrom3=ring["molecular_volume_angstrom3"],
-                    target_pocket_volume_angstrom3=target_pocket_volume_angstrom3,
-                ))
-                dg = float(delta_g_kcal_mol(score_3d))
+                from core.target_reference_screening import custom_reference_similarity_scores_batch
 
-            if score_3d < min_score:
-                _log_rejection(i, "stage_2", f"3D score {score_3d:.4f} < min_score {min_score} "
-                                              "після стеричного/ентропійного штрафу")
+        for chunk_start in range(0, total_input, _CHUNK_SIZE):
+            chunk = candidates[chunk_start:chunk_start + _CHUNK_SIZE]
+            chunk_len = len(chunk)
+
+            # ── Descriptor pre-computation + Stage 0 bitmask construction ────
+            id_lookup: List[str] = []
+            smiles_lookup: List[str] = []
+            descriptor_cache: Dict[int, Dict[str, Any]] = {}
+            positional_ids = np.arange(chunk_len, dtype=np.uint64)
+            dims = np.zeros(chunk_len, dtype=np.float32)
+            flags = np.zeros(chunk_len, dtype=np.uint32)
+
+            def _log_rejection(idx: int, stage: str, reason: str) -> None:
+                if rejection_log is not None and len(rejection_log) < _REJECTION_LOG_CAP:
+                    rejection_log.append({
+                        "compound_id": id_lookup[idx], "smiles": smiles_lookup[idx],
+                        "stage": stage, "reason": reason,
+                    })
+
+            for i, (compound_id, smiles, dim_n) in enumerate(chunk):
+                id_lookup.append(compound_id)
+                smiles_lookup.append(smiles)
+                dims[i] = dim_n
+
+                # K-262: cheap, RDKit-free syntax classification -- purely a
+                # legible REASON for the rejection log, never an accept/
+                # reject decision on its own (a syntactically broken SMILES
+                # fails parse_smiles() below regardless of this check).
+                if detailed_rejection_log:
+                    syntax_err = smiles_syntax_error(smiles)
+                    if syntax_err:
+                        _log_rejection(i, "syntax", syntax_err)
+
+                # Stage -1 (K-258): a real, provable lower bound on molecular
+                # weight computed from the raw SMILES string ALONE (no RDKit
+                # call at all) -- if this bound already exceeds the real
+                # Lipinski MW cutoff, the true MW (which only gets heavier
+                # once hydrogens are added) is guaranteed to exceed it too,
+                # so bit1 below would end up 0 regardless. Skipping
+                # parse_smiles()/compute_ring_descriptors() for such
+                # candidates reproduces the exact same Stage 0 outcome
+                # (flags[i] stays 0 -> excluded by required_mask) without
+                # paying RDKit's cost, which K-256's dissertation measured
+                # as >99% of this job's wall-clock time.
+                if provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
+                    stage_minus1_skipped_total += 1
+                    _log_rejection(i, "stage_-1", "Доведена нижня межа маси (лише важкі атоми з "
+                                                   f"сирого SMILES) перевищує ліміт Lipinski MW={_LIPINSKI_MW}")
+                    continue  # flags[i] stays 0 -- same fate as a real Lipinski-MW failure
+
+                desc = parse_smiles(smiles)
+                if desc.get("error"):
+                    _log_rejection(i, "stage_0", f"RDKit не зміг розпарсити SMILES: {desc.get('error')}")
+                    continue  # flags[i] stays 0 -- fails Stage 0 bitmask entirely
+
+                bit_flags = 0b0001  # bit0: valid parse
+                mw, logp = desc.get("mw"), desc.get("logp")
+                hbd, hba = desc.get("hbd"), desc.get("hba")
+                rot_bonds = desc.get("rot_bonds")
+
+                lipinski_pass = _lipinski(mw, logp, hbd, hba)
+                if lipinski_pass is not False:
+                    bit_flags |= 0b0010  # bit1: Lipinski pass (None=unknown treated permissively)
+
+                pains = (
+                    _pains_alert(mw, logp, hbd, hba, rot_bonds)
+                    if None not in (mw, logp, hbd, hba, rot_bonds)
+                    else {"type": "NONE", "count": 0, "details": []}
+                )
+                if pains.get("type") == "NONE":
+                    bit_flags |= 0b0100  # bit2: no PAINS alert
+
+                ring_desc = compute_ring_descriptors(smiles)
+                if not ring_desc.get("error"):
+                    bit_flags |= 0b1000  # bit3: 3D descriptors available
+
+                # K-265: only paid for when a researcher opts into gating on
+                # a structural filter catalog -- cached here so Stage 2's
+                # informational structural_filter_alert reuses this same
+                # verdict instead of recomputing it for the same molecule.
+                structural_alert = None
+                if gate_on_structural_filter:
+                    structural_alert = compute_filter_catalog_alert(smiles, structural_filter)
+                    if structural_alert.get("type") == "NONE":
+                        bit_flags |= GATE_STRUCTURAL_FILTER_BIT  # bit4: clean per chosen catalog
+
+                flags[i] = bit_flags
+                descriptor_cache[i] = {
+                    "mw": mw, "logp": logp, "hbd": hbd, "hba": hba, "rot_bonds": rot_bonds,
+                    "pains": pains, "ring_desc": ring_desc, "structural_alert": structural_alert,
+                }
+
+                if detailed_rejection_log and (bit_flags & required_mask) != required_mask:
+                    failed_checks = []
+                    if not (bit_flags & 0b0010):
+                        failed_checks.append("не пройшов Lipinski Rule-of-Five")
+                    if not (bit_flags & 0b0100):
+                        failed_checks.append(f"PAINS-збіг (властивості): {pains.get('type')}")
+                    if not (bit_flags & 0b1000):
+                        failed_checks.append(f"не вдалось обчислити кільцеві дескриптори: {ring_desc.get('error')}")
+                    if gate_on_structural_filter and not (bit_flags & GATE_STRUCTURAL_FILTER_BIT):
+                        failed_checks.append(f"{structural_filter}-збіг: "
+                                              f"{(structural_alert or {}).get('description')}")
+                    _log_rejection(i, "stage_0", "; ".join(failed_checks))
+
+            # ── Stage 0: Zero-IO structural gate (this chunk) ─────────────────
+            buffer = pack_records(positional_ids, dims, flags)
+            records = unpack_records(buffer)
+            stage0_mask = is_valid_mask(records["topo_flags"], required_mask)
+            stage0_indices = np.where(stage0_mask)[0]
+            stage0_survivors_total += int(len(stage0_indices))
+
+            if len(stage0_indices) == 0:
+                await asyncio.sleep(0)
                 continue
 
-            final_results.append({
-                "compound_id": id_lookup[i],
-                "smiles": smiles_lookup[i],
-                "score_p": score_3d,
-                "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
-                "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
+            if cascade_depth == "stage0_only":
+                # Stage 0 is a binary structural gate -- it has no numeric
+                # score of its own. score_p=1.0 is an honest sentinel
+                # ("passed the structural gate"), not a fabricated ranking;
+                # disclosed in the docstring above and the UI.
+                for idx in stage0_indices.tolist():
+                    d = descriptor_cache[idx]
+                    seq_counter += 1
+                    result = {
+                        "compound_id": id_lookup[idx], "smiles": smiles_lookup[idx], "score_p": 1.0,
+                        "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
+                        "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
+                        "pains_smarts_alert": None, "structural_filter_alert": d["structural_alert"],
+                        "delta_g_kcal_mol": None, "target_similarity": None,
+                    }
+                    if len(result_heap) < effective_top_k:
+                        heapq.heappush(result_heap, (result["score_p"], seq_counter, result))
+                    elif result["score_p"] > result_heap[0][0]:
+                        heapq.heapreplace(result_heap, (result["score_p"], seq_counter, result))
+                await asyncio.sleep(0)
+                continue
+
+            # ── Stage 1: Hilbert-Tree O(log N) score-bound pruning (chunk) ────
+            s0_ids = positional_ids[stage0_indices]
+            s0_dims = dims[stage0_indices]
+            s0_flags = flags[stage0_indices]
+
+            tree = build_tree(s0_ids, s0_dims, s0_flags, leaf_size=1024)
+            hilbert_hits, _hilbert_stats = search_tree(tree, min_score=min_score, target_n=pharmacophore_dim_n)
+            stage1_survivors_total += int(len(hilbert_hits))
+
+            if detailed_rejection_log:
+                hilbert_survivor_ids = {int(numeric_id) for numeric_id, _ in hilbert_hits}
+                for idx in s0_ids.tolist():
+                    if idx not in hilbert_survivor_ids:
+                        _log_rejection(idx, "stage_1", "Amplitude score (Hilbert-Tree) нижче min_score "
+                                                        f"для pharmacophore_dim_n={pharmacophore_dim_n}")
+
+            if len(hilbert_hits) == 0:
+                await asyncio.sleep(0)
+                continue
+
+            if cascade_depth == "stage0_1":
+                for numeric_id, hilbert_score in hilbert_hits:
+                    idx = int(numeric_id)
+                    d = descriptor_cache[idx]
+                    seq_counter += 1
+                    result = {
+                        "compound_id": id_lookup[idx], "smiles": smiles_lookup[idx],
+                        "score_p": float(hilbert_score),
+                        "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
+                        "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
+                        "pains_smarts_alert": None, "structural_filter_alert": d["structural_alert"],
+                        "delta_g_kcal_mol": None, "target_similarity": None,
+                    }
+                    if len(result_heap) < effective_top_k:
+                        heapq.heappush(result_heap, (result["score_p"], seq_counter, result))
+                    elif result["score_p"] > result_heap[0][0]:
+                        heapq.heapreplace(result_heap, (result["score_p"], seq_counter, result))
+                await asyncio.sleep(0)
+                continue
+
+            # ── Stage 2: 3D Entropic Tensor refinement (chunk) ────────────────
+            chunk_final_results: List[Dict[str, Any]] = []
+            for numeric_id, hilbert_score in hilbert_hits:
+                idx = int(numeric_id)
+                d = descriptor_cache[idx]
+                ring = d["ring_desc"]
+
+                if ring.get("error") or ring.get("ring_heavy_atoms") is None:
+                    # Defensive fallback only -- Stage 0's bit3 already
+                    # excludes this case in practice, kept in case that
+                    # invariant ever changes, per fail-open (use the
+                    # Stage-1 score, don't drop a candidate that already
+                    # survived two real gates).
+                    score_3d = float(hilbert_score)
+                    dg = None
+                else:
+                    score_3d = float(calculate_3d_score(
+                        base_p=hilbert_score,
+                        rotatable_bonds=d["rot_bonds"] or 0,
+                        ring_heavy_atoms=ring["ring_heavy_atoms"],
+                        total_heavy_atoms=ring["total_heavy_atoms"],
+                        molecular_volume_angstrom3=ring["molecular_volume_angstrom3"],
+                        target_pocket_volume_angstrom3=target_pocket_volume_angstrom3,
+                    ))
+                    dg = float(delta_g_kcal_mol(score_3d))
+
+                if score_3d < min_score:
+                    _log_rejection(idx, "stage_2", f"3D score {score_3d:.4f} < min_score {min_score} "
+                                                    "після стеричного/ентропійного штрафу")
+                    continue
+
+                smiles_i = smiles_lookup[idx]
                 # K-259: real RDKit FilterCatalog SMARTS PAINS check, an
                 # ADDITIONAL signal alongside the property-based pains_alert
                 # above -- computed only for Stage-2 survivors (bounded by
-                # top_k), not the raw input batch, since 480-pattern
-                # substructure matching is real RDKit work, unlike the cheap
-                # property bands used for the Stage 0 gate.
-                "pains_smarts_alert": compute_smarts_pains_alert(smiles_lookup[i]),
-                "delta_g_kcal_mol": dg,
-                "target_similarity": None,
-            })
+                # top_k), not the raw input batch. K-265: also exposes
+                # whichever structural_filter catalog the researcher chose
+                # (reusing the Stage 0 verdict when gating was on, computing
+                # it fresh here otherwise -- same "informational, bounded to
+                # survivors" cost discipline as pains_smarts_alert always had).
+                structural_alert = d["structural_alert"]
+                if structural_alert is None:
+                    structural_alert = compute_filter_catalog_alert(smiles_i, structural_filter)
+                pains_smarts = (
+                    structural_alert if structural_filter == "PAINS"
+                    else compute_filter_catalog_alert(smiles_i, "PAINS")
+                )
+                if pains_smarts.get("type") == "PAINS_MATCH":
+                    pains_smarts = {**pains_smarts, "type": "PAINS_SMARTS_MATCH"}
 
-        # ── Stage 3 (optional): Target-Aware Tanimoto boost ────────────────────
-        # K-260: curated_target (a real, already-curated ChEMBL target) is an
-        # alternative to a researcher-supplied reference_active_smiles list --
-        # mutually exclusive at the API layer (pharma_prefilter.py rejects
-        # both being set), so at most one of these branches ever runs.
-        valid_refs = [s for s in (reference_active_smiles or []) if s and s.strip()]
-        run_stage3 = (valid_refs or curated_target) and final_results
-        if run_stage3:
-            weight = max(0.0, min(1.0, target_similarity_weight))
-            query_smiles = [r["smiles"] for r in final_results]
+                chunk_final_results.append({
+                    "compound_id": id_lookup[idx],
+                    "smiles": smiles_i,
+                    "score_p": score_3d,
+                    "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
+                    "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
+                    "pains_smarts_alert": pains_smarts,
+                    "structural_filter_alert": structural_alert,
+                    "delta_g_kcal_mol": dg,
+                    "target_similarity": None,
+                })
 
-            if curated_target:
-                from core.target_reference_screening import target_similarity_scores_batch
-                similarities = [
-                    (m or {}).get("similarity") if isinstance(m, dict) else m
-                    for m in target_similarity_scores_batch(query_smiles, curated_target)
-                ]
-            else:
-                from core.target_reference_screening import custom_reference_similarity_scores_batch
-                similarities = custom_reference_similarity_scores_batch(query_smiles, valid_refs)
+            # ── Stage 3 (optional): Target-Aware Tanimoto boost (chunk) ──────
+            # K-260: curated_target (a real, already-curated ChEMBL target) is
+            # an alternative to a researcher-supplied reference_active_smiles
+            # list -- mutually exclusive at the API layer (pharma_prefilter.py
+            # rejects both being set), so at most one branch ever runs.
+            if run_stage3 and chunk_final_results:
+                query_smiles = [r["smiles"] for r in chunk_final_results]
+                if curated_target:
+                    similarities = [
+                        (m or {}).get("similarity") if isinstance(m, dict) else m
+                        for m in target_similarity_scores_batch(query_smiles, curated_target)
+                    ]
+                else:
+                    similarities = custom_reference_similarity_scores_batch(query_smiles, valid_refs)
 
-            boosted: List[Dict[str, Any]] = []
-            for r, sim in zip(final_results, similarities):
-                if sim is None:
-                    # Unparseable query SMILES for fingerprinting (already
-                    # passed Stage 0's real parse_smiles() gate in practice) --
-                    # fail-open: keep the pre-boost score rather than drop a
-                    # candidate that survived three real gates already.
+                boosted: List[Dict[str, Any]] = []
+                for r, sim in zip(chunk_final_results, similarities):
+                    if sim is None:
+                        # Unparseable query SMILES for fingerprinting (already
+                        # passed Stage 0's real parse_smiles() gate in
+                        # practice) -- fail-open: keep the pre-boost score
+                        # rather than drop a candidate that survived three
+                        # real gates already.
+                        boosted.append(r)
+                        continue
+                    blended = weight * sim + (1.0 - weight) * r["score_p"]
+                    if blended < min_score:
+                        if rejection_log is not None and len(rejection_log) < _REJECTION_LOG_CAP:
+                            rejection_log.append({
+                                "compound_id": r["compound_id"], "smiles": r["smiles"],
+                                "stage": "stage_3",
+                                "reason": f"Змішаний score {blended:.4f} < min_score {min_score} "
+                                          "після Target-Aware Tanimoto",
+                            })
+                        continue
+                    r = dict(r)
+                    r["score_p"] = blended
+                    r["target_similarity"] = round(float(sim), 4)
                     boosted.append(r)
-                    continue
-                blended = weight * sim + (1.0 - weight) * r["score_p"]
-                if blended < min_score:
-                    if rejection_log is not None and len(rejection_log) < _REJECTION_LOG_CAP:
-                        rejection_log.append({
-                            "compound_id": r["compound_id"], "smiles": r["smiles"],
-                            "stage": "stage_3",
-                            "reason": f"Змішаний score {blended:.4f} < min_score {min_score} "
-                                      "після Target-Aware Tanimoto",
-                        })
-                    continue
-                r = dict(r)
-                r["score_p"] = blended
-                r["target_similarity"] = round(float(sim), 4)
-                boosted.append(r)
-            final_results = boosted
+                chunk_final_results = boosted
 
-        # Stable score-descending sort (ties broken by input order).
-        final_results.sort(key=lambda c: c["score_p"], reverse=True)
-        if top_k is not None:
-            final_results = final_results[:top_k]
+            for r in chunk_final_results:
+                seq_counter += 1
+                if len(result_heap) < effective_top_k:
+                    heapq.heappush(result_heap, (r["score_p"], seq_counter, r))
+                elif r["score_p"] > result_heap[0][0]:
+                    heapq.heapreplace(result_heap, (r["score_p"], seq_counter, r))
+
+            await asyncio.sleep(0)  # yield control between chunks
+
+        if stage_minus1_skipped_total:
+            logger.info(
+                "Prefilter job %s: Stage -1 cheap MW pre-screen skipped RDKit "
+                "for %d/%d candidates (provably over the Lipinski MW cutoff "
+                "from the raw SMILES alone)", job_id, stage_minus1_skipped_total, total_input,
+            )
+
+        # Stable score-descending sort (ties broken by insertion order via seq).
+        final_results = [item[2] for item in sorted(result_heap, key=lambda x: (-x[0], x[1]))]
 
         scores = sorted(c["score_p"] for c in final_results)
         audit_hash = _compute_audit_hash(
@@ -668,8 +804,8 @@ async def run_prefilter_job(
         stats = {
             "total_input": total_input,
             "total_retained": len(final_results),
-            "stage0_survivors": stage0_survivors,
-            "stage1_survivors": stage1_survivors,
+            "stage0_survivors": stage0_survivors_total,
+            "stage1_survivors": stage1_survivors_total,
             "mean_score": (sum(scores) / len(scores)) if scores else 0.0,
             "p50_score": _percentile(scores, 0.50),
             "p90_score": _percentile(scores, 0.90),

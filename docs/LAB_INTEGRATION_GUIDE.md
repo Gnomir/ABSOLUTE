@@ -11634,9 +11634,13 @@ Stage 2 (Entropic Tensor) — 3D конформаційна ентропія (р
 | `api/utils/cheminformatics.py::render_structure_2d()` | K-263: `highlight_atoms` для підсвітки PAINS-збігу на 2D-депікції |
 | `api/routes/pharma_library.py::preview_structure_get` | K-263: `highlight_atoms` query-параметр (GET-ендпоінт, який реально використовує `MoleculeStructure.tsx`) |
 | `core/target_reference_screening.py`, `core/target_prefilter_validation.py` | K-260: `known_targets()`/`get_manifest()`/`get_validation_status()` для `GET .../curated-targets` |
-| `alembic/versions/prefilter_jobs_001_add_table.py`, `prefilter_cascade_001_add_columns.py`, `prefilter_target_aware_001_add_column.py`, `prefilter_smarts_pains_001_add_column.py`, `prefilter_run_introspection_001_add_columns.py` | Таблиці `prefilter_jobs`/`prefilter_results` + воронка/ΔG/target_similarity/pains_smarts_alert/audit_hash/rejection_log колонки |
+| `alembic/versions/prefilter_jobs_001_add_table.py`, `prefilter_cascade_001_add_columns.py`, `prefilter_target_aware_001_add_column.py`, `prefilter_smarts_pains_001_add_column.py`, `prefilter_run_introspection_001_add_columns.py`, `prefilter_structural_filter_001_add_column.py` | Таблиці `prefilter_jobs`/`prefilter_results` + воронка/ΔG/target_similarity/pains_smarts_alert/audit_hash/rejection_log/structural_filter_alert колонки |
 | `medicine-portal/components/MoleculeStructure.tsx` | K-263: `highlightAtoms` проп |
-| `tests/unit/test_pharma_prefilter.py`, `test_prefilter_jobs.py`, `test_zero_io_prefilter.py`, `test_hilbert_tree_prefilter.py`, `test_entropic_tensor_prefilter.py`, `test_cheap_smiles_proxy.py`, `test_cheminformatics.py`, `test_pharma_library.py` | Юніт (усі етапи + повний каскад + Stage -1/-2 + SMARTS PAINS + курировані мішені + audit hash + rejection log + highlight) + реальний Postgres round-trip тест |
+| `core/zero_io_prefilter.py::GATE_STRUCTURAL_FILTER_BIT` | K-265: опційний 5-й біт `topo_flags` для реального гейту за обраним каталогом |
+| `nginx/nginx.conf` | K-264: `client_max_body_size` 10m→500m + окремий `location`-блок для upload-ендпоінта (довший таймаут) |
+| `experiments/prefilter_chunked_streaming/benchmark_memory_scaling.py` | K-264: реальний бенчмарк пам'яті (tracemalloc, Tox21 × 10) |
+| `aqoe-cli/aqoe_cli/main.py` | K-260/K-262/K-265: `--curated-target`/`--detailed-rejection-log`/`--structural-filter`/`--gate-on-structural-filter`/`--cascade-depth` |
+| `tests/unit/test_pharma_prefilter.py`, `test_prefilter_jobs.py`, `test_zero_io_prefilter.py`, `test_hilbert_tree_prefilter.py`, `test_entropic_tensor_prefilter.py`, `test_cheap_smiles_proxy.py`, `test_cheminformatics.py`, `test_pharma_library.py`, `aqoe-cli/tests/test_cli_prefilter.py` | Юніт (усі етапи + повний каскад + Stage -1/-2 + SMARTS PAINS + курировані мішені + audit hash + rejection log + highlight + чанкова обробка + filter catalogs + cascade depth + CLI-прапорці) + реальний Postgres round-trip тест |
 
 ### Швидкий старт
 
@@ -11876,6 +11880,57 @@ curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
 мовчки ігноруються, ніколи 400) і підсвічує ці атоми на 2D-депікції —
 дослідник бачить САМЕ той фрагмент, що спричинив PAINS-збіг, а не лише
 текстовий лейбл.
+
+### Масштаб бібліотеки "без обмежень" (K-264)
+
+Ліміти підняті з 10МБ/100 000 рядків до **500МБ/5 000 000 рядків** —
+`run_prefilter_job()` тепер обробляє чанками (50 000 рядків/чанк) з
+об'єднанням виживших через обмежений top-k min-heap, тож пікова пам'ять
+НЕ масштабується з розміром вхідного файлу (живий бенчмарк: вхід ×10 →
+пам'ять ×1.21, `experiments/prefilter_chunked_streaming/
+benchmark_memory_scaling.py`). Для дійсно мільярдо-масштабних
+бібліотек (ZINC22/Enamine REAL Space) — окремий продукт з власною
+хмарною попередньо проіндексованою копією, поза обсягом цієї платформи.
+
+### Вибір методу відсіву — реальні Filter Catalogs (K-265)
+
+```bash
+curl http://localhost:8000/api/v1/pharma/prefilter/filter-catalogs
+```
+```json
+{"catalogs": [
+  {"key": "PAINS", "description": "Pan-Assay Interference Compounds (Baell & Holloway 2010, 480 патернів)..."},
+  {"key": "BRENK", "description": "Brenk et al. 2008 -- структурні алерти \"unwanted functionality\"..."},
+  {"key": "NIH", "description": "..."}, {"key": "ZINC", "description": "..."},
+  {"key": "CHEMBL_Glaxo", "description": "..."}, "...(11 усього)"
+]}
+```
+
+11 реальних, іменованих RDKit FilterCatalogs (не власна таксономія) —
+`structural_filter` вибирає, який показати на кожному Stage-2 виживши
+(за замовч. `PAINS`, лише інформаційно). `gate_on_structural_filter=true`
+робить обраний каталог РЕАЛЬНИМ гейтом Stage 0 (новий 5-й біт
+`topo_flags`), не лише інформаційним сигналом:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
+  -F "file=@library.csv" -F "min_score=0.0" \
+  -F "structural_filter=BRENK" -F "gate_on_structural_filter=true"
+```
+Живо перевірено: деканаль (реальний альдегід, BRENK-алерт) коректно
+виключений, кофеїн (BRENK-чистий) пройшов.
+
+### Профілі каскаду — `cascade_depth` (K-265)
+
+| `cascade_depth` | Що запускається | `score_p` |
+|---|---|---|
+| `stage0_only` ("Швидкий") | Лише Stage 0 (структурний гейт) | `1.0` — чесний sentinel, БЕЗ числового ранжування |
+| `stage0_1` ("Стандартний") | Stage 0 → 1 (Hilbert-Tree) | Реальний O(1) amplitude score, без 3D/ΔG |
+| `full` (за замовч., "Повний") | Stage 0 → 1 → 2 (+ 3) | Як і раніше — повне ранжування з ΔG |
+
+На сайті — 3 картки профілю над параметрами каскаду. CLI:
+`aqoe prefilter upload lib.csv --cascade-depth stage0_only
+--structural-filter BRENK --gate-on-structural-filter`.
 
 **Свідомо поза обсягом (K-249/K-253, audit/findings/K.md):**
 64-байтне вирівнювання кешу, branchless LUT, епізодична пам'ять,

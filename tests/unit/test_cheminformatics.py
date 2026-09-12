@@ -15,6 +15,7 @@ os.environ.setdefault("TEST_MODE", "true")
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
 _ASPIRIN = "CC(=O)Oc1ccccc1C(O)=O"
+_CAFFEINE = "Cn1cnc2c1c(=O)n(c(=O)n2C)C"
 
 
 class TestRenderStructure2D:
@@ -205,6 +206,91 @@ class TestComputeSmartsPainsAlert:
         from api.utils.cheminformatics import compute_smarts_pains_alert
         result = compute_smarts_pains_alert("NOT_A_REAL_SMILES_!!!")
         assert result["matched_atom_indices"] == []
+
+
+class TestComputeFilterCatalogAlert:
+    """K-265 (12.09.2026, audit/findings/K.md): compute_filter_catalog_alert()
+    generalizes K-259's PAINS-only check to any of RDKit's 11 real, named
+    FilterCatalogs (FILTER_CATALOGS). Direct unit coverage -- the cascade-
+    level behavior (gating/informational display) is covered separately in
+    tests/unit/test_pharma_prefilter.py::TestStructuralFilterChoice."""
+
+    # Decanal -- real aliphatic aldehyde, live-verified real BRENK match
+    # ("aldehyde") and PAINS-clean.
+    _DECANAL = "CCCCCCCCCC=O"
+
+    def test_all_11_real_catalogs_are_registered(self):
+        from api.utils.cheminformatics import FILTER_CATALOGS
+        assert set(FILTER_CATALOGS.keys()) == {
+            "PAINS", "BRENK", "NIH", "ZINC", "CHEMBL_Glaxo", "CHEMBL_Dundee",
+            "CHEMBL_BMS", "CHEMBL_Inpharmatica", "CHEMBL_LINT", "CHEMBL_MLSMR",
+            "CHEMBL_SureChEMBL",
+        }
+
+    def test_default_catalog_is_pains(self):
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        result = compute_filter_catalog_alert(_ASPIRIN)
+        assert result["available"] is True  # no catalog_name passed -> PAINS
+
+    def test_brenk_flags_real_aldehyde(self):
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        result = compute_filter_catalog_alert(self._DECANAL, "BRENK")
+        assert result["available"] is True
+        assert result["type"] == "BRENK_MATCH"
+        assert result["description"] == "aldehyde"
+        assert result["matched_atom_indices"]
+
+    def test_brenk_clean_on_caffeine(self):
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        result = compute_filter_catalog_alert(_CAFFEINE, "BRENK")
+        assert result["type"] == "NONE"
+        assert result["matched_atom_indices"] == []
+
+    def test_pains_still_flags_egcg_via_generic_function(self):
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        egcg = "Oc1cc(O)c2c(c1)OC(c1cc(O)c(O)c(O)c1)C(OC(=O)c1cc(O)c(O)c(O)c1)C2"
+        result = compute_filter_catalog_alert(egcg, "PAINS")
+        assert result["type"] == "PAINS_MATCH"  # generic naming, not the back-compat "_SMARTS_MATCH"
+
+    def test_unknown_catalog_returns_honest_error_not_raise(self):
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        result = compute_filter_catalog_alert(_ASPIRIN, "NOT_A_REAL_CATALOG")
+        assert result["available"] is True
+        assert result["error"] is not None
+        assert result["type"] is None
+
+    def test_invalid_smiles_returns_error_not_raise(self):
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        result = compute_filter_catalog_alert("NOT_A_REAL_SMILES_!!!", "BRENK")
+        assert result["available"] is True
+        assert result["error"] is not None
+        assert result["matched_atom_indices"] == []
+
+    def test_rdkit_unavailable_returns_honest_unavailable_status(self, monkeypatch):
+        import builtins
+        real_import = builtins.__import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == "rdkit":
+                raise ImportError("simulated: rdkit not installed")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+
+        from api.utils.cheminformatics import compute_filter_catalog_alert
+        result = compute_filter_catalog_alert(_ASPIRIN, "BRENK")
+        assert result["available"] is False
+        assert result["error"] is not None
+
+    def test_smarts_pains_alert_wrapper_still_returns_backcompat_type_name(self):
+        """compute_smarts_pains_alert() must keep returning the original
+        'PAINS_SMARTS_MATCH' type string (not the generic 'PAINS_MATCH'
+        compute_filter_catalog_alert() would produce), for existing
+        callers/tests written before K-265's generalization."""
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        egcg = "Oc1cc(O)c2c(c1)OC(c1cc(O)c(O)c(O)c1)C(OC(=O)c1cc(O)c(O)c(O)c1)C2"
+        result = compute_smarts_pains_alert(egcg)
+        assert result["type"] == "PAINS_SMARTS_MATCH"
 
 
 class TestRenderStructure2DHighlight:

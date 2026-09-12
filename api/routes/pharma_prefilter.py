@@ -61,11 +61,19 @@ from api.utils.prefilter_jobs import (
 )
 from core.target_reference_screening import get_manifest, known_targets
 from core.target_prefilter_validation import get_validation_status
+from api.utils.cheminformatics import FILTER_CATALOGS
 
 router = APIRouter()
 
-_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB, same cap as pharma_library.py
-_MAX_ROWS_PER_UPLOAD = 100_000
+# K-264 (12.09.2026, audit/findings/K.md): raised from the original 10MB/
+# 100k-row caps now that run_prefilter_job processes candidates in fixed-
+# size chunks with a bounded top-k heap (api/utils/prefilter_jobs.py::
+# _CHUNK_SIZE) instead of holding the whole cascade's working set in
+# memory -- these numbers are now a generous practical ceiling on what a
+# researcher would realistically upload in one HTTP request, not a
+# memory-safety limit. nginx.conf's client_max_body_size must match.
+_MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
+_MAX_ROWS_PER_UPLOAD = 5_000_000
 
 
 def _parse_prefilter_csv(
@@ -171,6 +179,19 @@ async def list_curated_targets():
     return {"status": "ok", "targets": targets, "count": len(targets)}
 
 
+@router.get("/pharma/prefilter/filter-catalogs")
+async def list_filter_catalogs():
+    """K-265 (12.09.2026, audit/findings/K.md): the real, named RDKit
+    FilterCatalogs a researcher can choose as structural_filter (and
+    optionally gate_on_structural_filter on) -- not our own taxonomy, this
+    is exactly what api.utils.cheminformatics.FILTER_CATALOGS already
+    ships (live-verified real entry counts: PAINS 480, BRENK 105, NIH 180,
+    ZINC 50, ChEMBL-derived 55-180)."""
+    return {"status": "ok", "catalogs": [
+        {"key": key, "description": desc} for key, desc in FILTER_CATALOGS.items()
+    ]}
+
+
 @router.post("/pharma/prefilter/upload", status_code=202, response_model=PrefilterUploadResponse)
 async def upload_prefilter_batch(
     request: Request,
@@ -229,6 +250,32 @@ async def upload_prefilter_batch(
                      "funnel counts. Off by default — adds bookkeeping "
                      "overhead per candidate.",
     ),
+    structural_filter: str = Form(
+        "PAINS",
+        description="OPTIONAL (K-265): which real, named RDKit FilterCatalog "
+                     "to report on each Stage-2 survivor — see GET "
+                     ".../filter-catalogs for the full list "
+                     "(PAINS/BRENK/NIH/ZINC/CHEMBL_*). Informational by "
+                     "default (see gate_on_structural_filter).",
+    ),
+    gate_on_structural_filter: bool = Form(
+        False,
+        description="OPTIONAL (K-265): when true, Stage 0's structural gate "
+                     "ALSO requires a clean verdict from structural_filter "
+                     "(not just informational) — a candidate with a real "
+                     "match in that catalog is excluded at Stage 0, same as "
+                     "a Lipinski or property-based PAINS failure today.",
+    ),
+    cascade_depth: str = Form(
+        "full",
+        pattern="^(stage0_only|stage0_1|full)$",
+        description="OPTIONAL (K-265): 'stage0_only' stops after the "
+                     "structural gate (score_p=1.0 sentinel — no numeric "
+                     "ranking, fastest, for very large libraries); "
+                     "'stage0_1' stops after Hilbert-Tree amplitude scoring "
+                     "(real score, no 3D/ΔG refinement); 'full' (default) "
+                     "runs the complete cascade.",
+    ),
 ):
     """Submit a batch of compounds for the 3-stage cascade pre-filter
     (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
@@ -267,6 +314,9 @@ async def upload_prefilter_batch(
     if curated_target and curated_target not in known_targets():
         raise HTTPException(400, f"Невідома курована мішень: '{curated_target}'. "
                                   f"Див. GET /pharma/prefilter/curated-targets.")
+    if structural_filter not in FILTER_CATALOGS:
+        raise HTTPException(400, f"Невідомий структурний фільтр: '{structural_filter}'. "
+                                  f"Див. GET /pharma/prefilter/filter-catalogs.")
 
     job_id = await create_job(
         account_id=account_id,
@@ -282,6 +332,9 @@ async def upload_prefilter_batch(
             "target_similarity_weight": target_similarity_weight if (ref_actives or curated_target) else None,
             "curated_target": curated_target,
             "detailed_rejection_log": detailed_rejection_log,
+            "structural_filter": structural_filter,
+            "gate_on_structural_filter": gate_on_structural_filter,
+            "cascade_depth": cascade_depth,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
@@ -291,6 +344,7 @@ async def upload_prefilter_batch(
         pharmacophore_dim_n, target_pocket_volume_angstrom3,
         ref_actives, target_similarity_weight,
         curated_target, detailed_rejection_log,
+        structural_filter, gate_on_structural_filter, cascade_depth,
     )
 
     return PrefilterUploadResponse(

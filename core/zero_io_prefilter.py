@@ -80,10 +80,19 @@ def unpack_records(buffer: bytes) -> np.ndarray:
     return np.frombuffer(buffer, dtype=RECORD_DTYPE)
 
 
-def is_valid_mask(topo_flags: np.ndarray) -> np.ndarray:
+# K-265 (12.09.2026, audit/findings/K.md): optional 5th bit for a
+# researcher-chosen structural filter catalog (BRENK/NIH/ZINC/ChEMBL-*,
+# api/utils/cheminformatics.py::FILTER_CATALOGS) to ACTUALLY gate Stage 0,
+# not just inform. Off by default -- REQUIRED_MASK's existing 4 bits
+# (Lipinski/PAINS/Brenk-property/charset) are untouched; a caller opts in
+# by passing GATE_STRUCTURAL_FILTER_BIT | REQUIRED_MASK as required_mask.
+GATE_STRUCTURAL_FILTER_BIT = 0b10000
+
+
+def is_valid_mask(topo_flags: np.ndarray, required_mask: int = REQUIRED_MASK) -> np.ndarray:
     """Vectorized bitmask validity check -- one array-wide AND+compare,
     not a per-record Python branch."""
-    return (topo_flags & REQUIRED_MASK) == REQUIRED_MASK
+    return (topo_flags & required_mask) == required_mask
 
 
 def scan_binary_slice(buffer: bytes, min_score: float, score_p: float) -> np.ndarray:

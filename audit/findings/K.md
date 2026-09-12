@@ -13344,4 +13344,104 @@ prefilter_run_introspection_001_add_columns.py` (новий),
 
 ---
 
+## K-264/K-265 — Batch Grover Pre-Filter: масштаб бібліотеки "без обмежень" + вибір методу відсіву (Filter Catalog) (12.09.2026)
+
+Партнер: "Інтегруй їх в сайт, щоб була змога науковцям завантажити базу
+будь-якого масштабу, та обрати потрібний їм метод відсіву, підготовка до
+дорогого докінгу." На уточнення про архітектурну ціну "без обмежень" і
+форму вибору методу партнер попросив дослідити реальних конкурентів
+(ChemAxon Instant JChem, Mcule.com, AdaptiveFlow/Enamine REAL Space
+69B — `academic.oup.com/bib/article/27/2/bbag128`) — висновок: для
+продукту без власної хмарної mega-бібліотеки чесний "без обмежень" —
+пам'яттю-обмежена потокова обробка (не мільярди рядків одним upload), а
+"метод відсіву" найточніше відповідає РЕАЛЬНИМ, іменованим RDKit
+FilterCatalogs (PAINS/BRENK/NIH/ZINC/ChEMBL-*), не вигаданій таксономії.
+
+**K-264 — Чанкова/потокова обробка каскаду.** `run_prefilter_job()`
+переписано на обробку фіксованими чанками (`_CHUNK_SIZE=50000`) з
+об'єднанням виживших через обмежений top-k min-heap між чанками (адаптація
+журналового `streaming_prefilter`/`merge_hpc_results`, §4/§5 —
+переосмислена під наш реальний каскад, не порт прототипного коду).
+Пікова пам'ять більше НЕ масштабується з розміром вхідного файлу.
+Ліміти підняті: `_MAX_UPLOAD_BYTES` 10МБ→500МБ, `_MAX_ROWS_PER_UPLOAD`
+100k→5M; `nginx.conf`'s `client_max_body_size` синхронізовано (10m→500m)
++ окремий `location`-блок з довшим таймаутом (300s) для upload-ендпоінта
+(CSV-парсинг мільйонів рядків усе ще синхронний у request-шляху, потрібен
+для чесного `total_input` у 202-відповіді). Чесно задокументований
+компроміс: per-chunk Hilbert-Tree pruning — не один глобальний перегляд
+усіх Stage-0-виживших, але фінальний top-k результат еквівалентний.
+
+**Живий бенчмарк пам'яті** (`experiments/prefilter_chunked_streaming/
+benchmark_memory_scaling.py`, реальний Tox21, репліковано до 78 320
+рядків): вхід зріс у **10×** (7832→78320), пікова пам'ять (tracemalloc,
+після прогріву) зросла лише в **1.21×** (7.42→8.96 MiB) — по суті
+плоска крива, підтверджує заявку емпірично, не на слово.
+
+**K-265 — Вибір методу відсіву: реальні Filter Catalogs + профілі
+каскаду.** Новий `GET /pharma/prefilter/filter-catalogs` — 11 реальних,
+іменованих RDKit FilterCatalogs (живо перевірено: PAINS 480/BRENK
+105/NIH 180/ZINC 50/ChEMBL_Glaxo 55/ChEMBL_Dundee 105/ChEMBL_BMS 180/
+ChEMBL_Inpharmatica 91/ChEMBL_LINT 57/ChEMBL_MLSMR 116/ChEMBL_SureChEMBL
+166 патернів). Нова `api/utils/cheminformatics.py::compute_filter_catalog_alert()`
+узагальнює K-259's `compute_smarts_pains_alert()` (тепер тонка обгортка
+для зворотної сумісності) на будь-який з 11 каталогів. Нові Form-поля:
+`structural_filter` (за замовч. PAINS, лише інформаційний),
+`gate_on_structural_filter` (опційно РЕАЛЬНО гейтує Stage 0 — новий
+5-й біт `topo_flags`, `core/zero_io_prefilter.py::GATE_STRUCTURAL_FILTER_BIT`,
+наявні 4 біти незмінні), `cascade_depth` (`stage0_only`/`stage0_1`/`full`) —
+"профіль скринінгу" на сайті: Швидкий (лише структурний гейт, score_p=1.0
+чесний sentinel)/Стандартний (+ Hilbert-Tree, без 3D)/Повний (як раніше).
+
+**Живо перевірено проти реального Docker-контейнера:**
+- `curl` upload з `structural_filter=BRENK`+`gate_on_structural_filter=true`
+  на кофеїн (BRENK-чистий) + деканаль (реальний альдегідний BRENK-алерт):
+  `stage0_survivors=1, total_retained=1` — деканаль коректно виключено,
+  кофеїн пройшов.
+- `cascade_depth=stage0_only` на тих самих двох сполуках:
+  `stage1_survivors=0`, обидва `score_p=1.0`, `delta_g_kcal_mol=None`.
+- Живий клік у браузері: 3 картки профілю, `<select>` з 11 реальних
+  каталогів (з описом що оновлюється), чекбокс гейту, нова колонка
+  "BRENK" у таблиці результатів — усі значення збіглися з curl-тестом
+  того самого входу.
+
+**Знахідка під час SDK/CLI-перевірки (Рівень 3): попереднє твердження
+в K-260/K-262 про "спільний backend-шар пропускає нові поля прозоро"
+було НЕТОЧНИМ для CLI.** MCP (`mcp_server/server.py`) справді передає
+весь `results`-словник як є — там твердження правильне. Але
+`aqoe-cli/aqoe_cli/main.py` будує `upload_fields` з явних `argparse`
+прапорців, тож `curated_target` (K-260) і `detailed_rejection_log`
+(K-262) НІКОЛИ не були доступні з CLI, попри задокументоване "поза
+обсягом, бо прозоро передається". Виправлено в межах цього проходу:
+додано `--curated-target`/`--detailed-rejection-log` (закриває
+задавнений гап K-260/K-262) + нові `--structural-filter`/
+`--gate-on-structural-filter`/`--cascade-depth` для K-265. 6 нових
+тестів (`TestPrefilterK260K262K265Flags`), живо перевірено через
+`aqoe prefilter upload --help`.
+
+**Регресія:** `test_pharma_prefilter.py` 63/63, `test_cheminformatics.py`
+23/23, `test_zero_io_prefilter.py` 12/12, ширший прогін (+pharma/
+pharma_library/target_reference_screening) 392/392, `aqoe-cli`
+`test_cli_prefilter.py` 34/34. `npx tsc --noEmit` чисто. `nginx -t`
+(throwaway контейнер) підтвердив синтаксис.
+
+**Свідомо поза обсягом:** resumable/tus-style chunked HTTP upload,
+мільярдо-масштабні хмарні каталоги (Enamine REAL/ZINC22 — окремий
+продукт), довільна user-defined SMARTS-побудова власного каталогу,
+одночасне застосування кількох каталогів як гейтів, нові CLI-підкоманди
+`filter-catalogs`/`curated-targets` для листингу (доступно напряму через
+API/`--help`-текст).
+
+**Файли:** `api/utils/prefilter_jobs.py` (масштабний рефактор),
+`api/routes/pharma_prefilter.py`, `api/utils/cheminformatics.py`,
+`core/zero_io_prefilter.py`, `nginx/nginx.conf` (модифіковано),
+`alembic/versions/prefilter_structural_filter_001_add_column.py`
+(новий), `aqoe-cli/aqoe_cli/main.py`,
+`medicine-portal/app/(dashboard)/prefilter/page.tsx` (модифіковано),
+`experiments/prefilter_chunked_streaming/benchmark_memory_scaling.py`
+(новий), `tests/unit/test_pharma_prefilter.py`,
+`aqoe-cli/tests/test_cli_prefilter.py` (модифіковано). Коміт ще не
+зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

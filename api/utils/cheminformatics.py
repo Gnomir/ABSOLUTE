@@ -692,41 +692,60 @@ def compute_ring_descriptors(smiles: str) -> Dict[str, Any]:
         }
 
 
-_smarts_pains_catalog = None  # lazy singleton -- 480 real SMARTS patterns, compile once
+# K-265 (12.09.2026, audit/findings/K.md): the real, named, industry-
+# recognized RDKit FilterCatalogs -- not our own invention. Each is a
+# real, literature-backed structural-alert set already bundled with
+# RDKit (rdkit.Chem.FilterCatalog.FilterCatalogParams.FilterCatalogs),
+# live-verified in this session to carry real entry counts and to match
+# real test compounds (e.g. BRENK correctly flags a plain aliphatic
+# aldehyde). Exposed as a researcher choice instead of only PAINS so a
+# "яку саме методику відсіву застосувати" question has a real, honest
+# answer grounded in what RDKit itself ships, not a fabricated taxonomy.
+FILTER_CATALOGS: Dict[str, str] = {
+    "PAINS": "Pan-Assay Interference Compounds (Baell & Holloway 2010, 480 патернів) -- вже реалізовано в K-259/K-263.",
+    "BRENK": "Brenk et al. 2008 -- структурні алерти \"unwanted functionality\" (реактивні/токсичні групи), 105 патернів.",
+    "NIH": "NIH-бібліотечні фільтри реактивних/небажаних груп, 180 патернів.",
+    "ZINC": "Власний druglikeness-фільтр бази ZINC, 50 патернів.",
+    "CHEMBL_Glaxo": "Історичний фільтр GlaxoSmithKline, зведений у ChEMBL, 55 патернів.",
+    "CHEMBL_Dundee": "Історичний фільтр University of Dundee, зведений у ChEMBL, 105 патернів.",
+    "CHEMBL_BMS": "Історичний фільтр Bristol-Myers Squibb, зведений у ChEMBL, 180 патернів.",
+    "CHEMBL_Inpharmatica": "Історичний фільтр Inpharmatica, зведений у ChEMBL, 91 патерн.",
+    "CHEMBL_LINT": "Історичний фільтр LINT, зведений у ChEMBL, 57 патернів.",
+    "CHEMBL_MLSMR": "NIH Molecular Libraries Small Molecule Repository, зведений у ChEMBL, 116 патернів.",
+    "CHEMBL_SureChEMBL": "Патентно-орієнтований фільтр SureChEMBL, зведений у ChEMBL, 166 патернів.",
+}
+
+_filter_catalog_cache: Dict[str, Any] = {}  # lazy singleton per catalog name -- compile once each
 
 
-def _get_smarts_pains_catalog():
-    global _smarts_pains_catalog
-    if _smarts_pains_catalog is None:
+def _get_filter_catalog(catalog_name: str):
+    if catalog_name not in _filter_catalog_cache:
         from rdkit.Chem import FilterCatalog
         params = FilterCatalog.FilterCatalogParams()
-        params.AddCatalog(FilterCatalog.FilterCatalogParams.FilterCatalogs.PAINS)
-        _smarts_pains_catalog = FilterCatalog.FilterCatalog(params)
-    return _smarts_pains_catalog
+        cat_enum = getattr(FilterCatalog.FilterCatalogParams.FilterCatalogs, catalog_name)
+        params.AddCatalog(cat_enum)
+        _filter_catalog_cache[catalog_name] = FilterCatalog.FilterCatalog(params)
+    return _filter_catalog_cache[catalog_name]
 
 
-def compute_smarts_pains_alert(smiles: str) -> Dict[str, Any]:
+def compute_filter_catalog_alert(smiles: str, catalog_name: str = "PAINS") -> Dict[str, Any]:
     """
-    Real SMARTS-substructure PAINS check (K-259, 12.09.2026, audit/findings/
-    K.md) -- RDKit's built-in FilterCatalog with the real, curated 480-
-    pattern PAINS_A/B/C SMARTS set from Baell & Holloway, J. Med. Chem.
-    2010, 53, 2719-2740 (the actual paper the property-based
-    api/routes/pharma.py::_pains_alert() only APPROXIMATES via physical-
-    property bands, disclosed there as "~30-50% false-positive rate").
+    Real SMARTS-substructure structural-alert check (K-259/K-265,
+    audit/findings/K.md) against any of RDKit's real, named FilterCatalogs
+    (see FILTER_CATALOGS above for the full list and provenance) -- RDKit's
+    built-in FilterCatalog engine, the same one used for PAINS since K-259.
 
-    This is a SEPARATE, ADDITIONAL signal -- it does not replace or modify
-    _pains_alert()'s existing behavior anywhere it's already used (pharma
-    screening, the prefilter cascade's Stage 0 gate). It exists to give a
-    researcher the real substructure-match verdict ALONGSIDE the cheaper
-    property-based one, so they can judge for themselves when the two
-    disagree, exactly the case found in K-254/K-256: gefitinib (real,
-    approved EGFR inhibitor) trips the property-based REACTIVE_ELECTROPHILE
-    band but is SMARTS-clean (live-verified against this exact function
-    before writing this docstring) -- a concrete, named false positive of
-    the cheaper method, not a hypothetical one.
+    This is a SEPARATE, ADDITIONAL signal by default -- it does not replace
+    or modify api/routes/pharma.py::_pains_alert()'s existing property-based
+    behavior anywhere it's already used (pharma screening, the prefilter
+    cascade's Stage 0 gate). It exists to give a researcher the real
+    substructure-match verdict ALONGSIDE the cheaper property-based one, so
+    they can judge for themselves when the two disagree, exactly the case
+    found in K-254/K-256: gefitinib (real, approved EGFR inhibitor) trips
+    the property-based REACTIVE_ELECTROPHILE band but is PAINS-SMARTS-clean.
 
     Unlike parse_smiles()/compute_ring_descriptors(), there is no pure-
-    Python fallback here -- matching 480 real literature SMARTS patterns
+    Python fallback here -- matching real literature SMARTS patterns
     without RDKit's substructure-matching engine would mean reimplementing
     a subgraph isomorphism matcher from scratch, which is exactly the kind
     of "looks like real chemistry, isn't" trap already found and flagged
@@ -735,15 +754,18 @@ def compute_smarts_pains_alert(smiles: str) -> Dict[str, Any]:
     "SMARTS" matching). When RDKit is unavailable, this returns an honest
     "unavailable" status, never a fabricated verdict.
 
-    K-263 (12.09.2026, audit/findings/K.md): also returns
-    `matched_atom_indices` -- the real molecule-atom indices (RDKit's own
-    FilterCatalogEntry.GetFilterMatches()) that make up the matched
-    substructure, so a caller can highlight exactly where the PAINS motif
-    sits on the 2D depiction (see render_structure_2d()'s highlight_atoms
-    param) instead of only showing a text label. Empty list when
-    type != "PAINS_SMARTS_MATCH". Live-verified on EGCG: [10, 11, 12, 13,
-    14, 15, 16, 18] for its "catechol_A(92)" match.
+    Also returns `matched_atom_indices` (K-263) -- the real molecule-atom
+    indices (RDKit's own FilterCatalogEntry.GetFilterMatches()) that make
+    up the matched substructure, so a caller can highlight exactly where
+    the alert motif sits on the 2D depiction (see render_structure_2d()'s
+    highlight_atoms param) instead of only showing a text label. Empty
+    list when type != "<CATALOG>_MATCH". Live-verified on EGCG against
+    PAINS: [10, 11, 12, 13, 14, 15, 16, 18] for its "catechol_A(92)" match.
     """
+    if catalog_name not in FILTER_CATALOGS:
+        return {"available": True, "type": None, "description": None,
+                "error": f"Unknown filter catalog: '{catalog_name}'", "matched_atom_indices": []}
+
     try:
         from rdkit import Chem
     except ImportError:
@@ -756,19 +778,31 @@ def compute_smarts_pains_alert(smiles: str) -> Dict[str, Any]:
         if mol is None:
             return {"available": True, "type": None, "description": None,
                     "error": f"Invalid SMILES (RDKit): '{smiles}'", "matched_atom_indices": []}
-        catalog = _get_smarts_pains_catalog()
+        catalog = _get_filter_catalog(catalog_name)
         entry = catalog.GetFirstMatch(mol)
         if entry is None:
             return {"available": True, "type": "NONE", "description": None, "error": None,
                     "matched_atom_indices": []}
         atom_indices = sorted({pair[1] for match in entry.GetFilterMatches(mol) for pair in match.atomPairs})
-        return {"available": True, "type": "PAINS_SMARTS_MATCH",
+        return {"available": True, "type": f"{catalog_name}_MATCH",
                 "description": entry.GetDescription(), "error": None,
                 "matched_atom_indices": atom_indices}
     except Exception as exc:
-        logger.error("compute_smarts_pains_alert failed for '%s': %s", smiles, exc)
+        logger.error("compute_filter_catalog_alert(%s) failed for '%s': %s", catalog_name, smiles, exc)
         return {"available": True, "type": None, "description": None,
                 "error": f"Internal error: {exc}", "matched_atom_indices": []}
+
+
+def compute_smarts_pains_alert(smiles: str) -> Dict[str, Any]:
+    """K-259/K-263: real SMARTS-substructure PAINS check -- thin wrapper
+    over compute_filter_catalog_alert(smiles, "PAINS") kept for backward
+    compatibility (existing callers/tests expect type == "PAINS_SMARTS_MATCH",
+    not the generic "PAINS_MATCH" the K-265 generalization would otherwise
+    produce)."""
+    result = compute_filter_catalog_alert(smiles, "PAINS")
+    if result.get("type") == "PAINS_MATCH":
+        result = {**result, "type": "PAINS_SMARTS_MATCH"}
+    return result
 
 
 # ─────────────────────────────────────────────────────────────────────────────

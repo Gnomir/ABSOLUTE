@@ -483,6 +483,19 @@ def _cmd_prefilter_upload(args) -> None:
         if refs:
             upload_fields["reference_active_smiles"] = "\n".join(refs)
             upload_fields["target_similarity_weight"] = args.target_similarity_weight
+    # K-260: alternative to --reference-actives -- a real, already-curated target.
+    if getattr(args, "curated_target", None):
+        upload_fields["curated_target"] = args.curated_target
+        upload_fields["target_similarity_weight"] = args.target_similarity_weight
+    # K-262: opt-in detailed per-compound rejection log.
+    if getattr(args, "detailed_rejection_log", False):
+        upload_fields["detailed_rejection_log"] = "true"
+    # K-265: structural filter catalog choice + optional Stage 0 gating,
+    # and how many cascade stages to run.
+    upload_fields["structural_filter"] = getattr(args, "structural_filter", "PAINS")
+    if getattr(args, "gate_on_structural_filter", False):
+        upload_fields["gate_on_structural_filter"] = "true"
+    upload_fields["cascade_depth"] = getattr(args, "cascade_depth", "full")
 
     result = _api_call_multipart("/pharma/prefilter/upload", p.name, file_bytes, upload_fields)
     job_id = result.get("job_id")
@@ -960,10 +973,29 @@ Get your API key: https://app.realityforge.io/developer
     pu.add_argument("--reference-actives", nargs="+", default=None,
                      help="OPTIONAL (K-257): known real active-compound SMILES for YOUR target -- "
                           "re-ranks Stage-2 survivors by real Tanimoto similarity. Off unless passed. "
-                          "The platform does not verify these are genuinely active -- your decision.")
+                          "The platform does not verify these are genuinely active -- your decision. "
+                          "Mutually exclusive with --curated-target.")
     pu.add_argument("--target-similarity-weight", type=float, default=0.5,
                      help="Weight of Target-Aware Tanimoto similarity in the blended score (default: 0.5). "
-                          "Only used with --reference-actives.")
+                          "Only used with --reference-actives or --curated-target.")
+    pu.add_argument("--curated-target", default=None,
+                     help="OPTIONAL (K-260): alternative to --reference-actives -- pick one of the "
+                          "already-curated targets from GET /pharma/prefilter/curated-targets (real "
+                          "ChEMBL potent actives) instead of supplying your own reference SMILES.")
+    pu.add_argument("--detailed-rejection-log", action="store_true",
+                     help="OPTIONAL (K-262): record WHY each excluded candidate was dropped (up to 500 "
+                          "entries) instead of only the aggregate funnel counts. Off by default.")
+    pu.add_argument("--structural-filter", default="PAINS",
+                     help="OPTIONAL (K-265): which real, named RDKit FilterCatalog to report on each "
+                          "Stage-2 survivor (PAINS/BRENK/NIH/ZINC/CHEMBL_*, default: PAINS). "
+                          "Informational unless --gate-on-structural-filter is also passed.")
+    pu.add_argument("--gate-on-structural-filter", action="store_true",
+                     help="OPTIONAL (K-265): make Stage 0 ACTUALLY exclude candidates with a real match "
+                          "in --structural-filter, not just annotate them.")
+    pu.add_argument("--cascade-depth", choices=["stage0_only", "stage0_1", "full"], default="full",
+                     help="OPTIONAL (K-265): 'stage0_only' stops after the structural gate (fastest, no "
+                          "numeric ranking); 'stage0_1' stops after Hilbert-Tree scoring (no 3D/ΔG); "
+                          "'full' (default) runs the complete cascade.")
     pu.add_argument("--no-wait", action="store_true", help="Print job_id immediately instead of polling for completion")
     pu.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
     pu.add_argument("--json", "-j", action="store_true")

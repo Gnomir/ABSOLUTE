@@ -122,7 +122,9 @@ class TestParsePrefilterCsv:
 async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
                         pharmacophore_dim_n=78.0, target_pocket_volume=DEFAULT_POCKET_VOLUME,
                         reference_active_smiles=None, target_similarity_weight=0.5,
-                        curated_target=None, detailed_rejection_log=False):
+                        curated_target=None, detailed_rejection_log=False,
+                        structural_filter="PAINS", gate_on_structural_filter=False,
+                        cascade_depth="full"):
     """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
     (module-level, not a base-class method, so the latter doesn't re-run the
     former's test methods via inheritance)."""
@@ -144,6 +146,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
             job_id, candidates, min_score, top_k, pharmacophore_dim_n, target_pocket_volume,
             reference_active_smiles, target_similarity_weight,
             curated_target, detailed_rejection_log,
+            structural_filter, gate_on_structural_filter, cascade_depth,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"
     return completed
@@ -656,3 +659,200 @@ class TestDetailedRejectionLog:
             "job-rej-4", bad_candidates, detailed_rejection_log=True,
         )
         assert len(completed["stats"]["rejection_log"]) == 500
+
+
+# ── K-264: chunked/streaming processing ─────────────────────────────────────
+
+class TestChunkedProcessing:
+    """K-264 (12.09.2026, audit/findings/K.md): candidates are processed in
+    fixed-size chunks (api.utils.prefilter_jobs._CHUNK_SIZE) with survivors
+    merged into a bounded top-k heap -- these tests force multiple chunks
+    with a tiny chunk size (via monkeypatch) and confirm the result is
+    IDENTICAL to what a single-chunk run produces, i.e. chunking is a pure
+    memory-scaling change, not a behavior change."""
+
+    @pytest.mark.asyncio
+    async def test_multi_chunk_result_matches_single_chunk(self):
+        from unittest.mock import patch as _patch
+        candidates = [
+            ("aspirin", ASPIRIN, 78.0), ("caffeine", CAFFEINE, 78.0),
+            ("salicylic_acid", SALICYLIC_ACID, 78.0),
+        ]
+        # Real chunk size (all 3 candidates fit in one chunk).
+        baseline = await _run_cascade("job-chunk-baseline", candidates, min_score=0.0)
+        # Force 3 separate chunks (chunk size 1) via monkeypatch.
+        with _patch("api.utils.prefilter_jobs._CHUNK_SIZE", 1):
+            chunked = await _run_cascade("job-chunk-forced", candidates, min_score=0.0)
+
+        baseline_by_id = {r["compound_id"]: round(r["score_p"], 6) for r in baseline["results"]}
+        chunked_by_id = {r["compound_id"]: round(r["score_p"], 6) for r in chunked["results"]}
+        assert baseline_by_id == chunked_by_id
+        assert baseline["stats"]["stage0_survivors"] == chunked["stats"]["stage0_survivors"]
+        assert baseline["stats"]["stage1_survivors"] == chunked["stats"]["stage1_survivors"]
+        assert baseline["stats"]["total_retained"] == chunked["stats"]["total_retained"]
+
+    @pytest.mark.asyncio
+    async def test_top_k_respected_across_chunks(self):
+        """A bounded top-k heap merged across chunks must still enforce
+        top_k globally, not per chunk."""
+        from unittest.mock import patch as _patch
+        candidates = [("aspirin", ASPIRIN, 78.0), ("caffeine", CAFFEINE, 78.0),
+                      ("salicylic_acid", SALICYLIC_ACID, 78.0)]
+        with _patch("api.utils.prefilter_jobs._CHUNK_SIZE", 1):
+            completed = await _run_cascade("job-chunk-topk", candidates, min_score=0.0, top_k=1)
+        assert completed["stats"]["total_retained"] == 1
+
+    @pytest.mark.asyncio
+    async def test_rejection_log_populated_correctly_across_chunks(self):
+        from unittest.mock import patch as _patch
+        candidates = [("aspirin", ASPIRIN, 78.0), ("bad1", "CC(=O)Oc1ccccc1C(O)=O)", 78.0)]
+        with _patch("api.utils.prefilter_jobs._CHUNK_SIZE", 1):
+            completed = await _run_cascade(
+                "job-chunk-rej", candidates, min_score=0.0, detailed_rejection_log=True,
+            )
+        log = completed["stats"]["rejection_log"]
+        assert any(e["compound_id"] == "bad1" and e["stage"] == "syntax" for e in log)
+
+
+# ── K-265: structural filter catalog choice + gating ────────────────────────
+
+class TestFilterCatalogsEndpoint:
+    def test_returns_all_11_real_catalogs(self, client):
+        resp = client.get("/api/v1/pharma/prefilter/filter-catalogs")
+        assert resp.status_code == 200
+        body = resp.json()
+        keys = {c["key"] for c in body["catalogs"]}
+        assert keys == {
+            "PAINS", "BRENK", "NIH", "ZINC", "CHEMBL_Glaxo", "CHEMBL_Dundee",
+            "CHEMBL_BMS", "CHEMBL_Inpharmatica", "CHEMBL_LINT", "CHEMBL_MLSMR",
+            "CHEMBL_SureChEMBL",
+        }
+
+
+# Real aldehyde -- decanal (MW~156, no PAINS match, real BRENK "aldehyde"
+# match, live-verified) -- small/simple enough to pass Lipinski and reach
+# Stage 2 on its own, so it can test both the informational
+# structural_filter_alert AND the real Stage-0 gate.
+DECANAL = "CCCCCCCCCC=O"
+
+
+class TestStructuralFilterChoice:
+    @pytest.mark.asyncio
+    async def test_default_pains_filter_informational_not_gating(self):
+        """Off by default (gate_on_structural_filter=False) -- a real BRENK
+        alert must NOT exclude the candidate, only annotate it."""
+        completed = await _run_cascade(
+            "job-sf-1", [("decanal", DECANAL, 78.0)], min_score=0.0,
+            structural_filter="BRENK",
+        )
+        assert completed["stats"]["total_retained"] == 1
+        r = completed["results"][0]
+        assert r["structural_filter_alert"]["type"] == "BRENK_MATCH"
+        assert r["structural_filter_alert"]["description"] == "aldehyde"
+
+    @pytest.mark.asyncio
+    async def test_gate_on_structural_filter_excludes_real_match(self):
+        completed = await _run_cascade(
+            "job-sf-2", [("decanal", DECANAL, 78.0)], min_score=0.0,
+            structural_filter="BRENK", gate_on_structural_filter=True,
+        )
+        assert completed["stats"]["total_retained"] == 0
+        assert completed["stats"]["stage0_survivors"] == 0
+
+    @pytest.mark.asyncio
+    async def test_gate_on_structural_filter_rejection_reason_recorded(self):
+        completed = await _run_cascade(
+            "job-sf-3", [("decanal", DECANAL, 78.0)], min_score=0.0,
+            structural_filter="BRENK", gate_on_structural_filter=True,
+            detailed_rejection_log=True,
+        )
+        log = completed["stats"]["rejection_log"]
+        entries = [e for e in log if e["compound_id"] == "decanal"]
+        assert entries
+        assert "BRENK" in entries[0]["reason"]
+
+    @pytest.mark.asyncio
+    async def test_clean_compound_passes_brenk_gate(self):
+        # Caffeine is real, live-verified BRENK-clean (aspirin is NOT --
+        # BRENK correctly flags its real phenol_ester functionality).
+        completed = await _run_cascade(
+            "job-sf-4", [("caffeine", CAFFEINE, 78.0)], min_score=0.0,
+            structural_filter="BRENK", gate_on_structural_filter=True,
+        )
+        assert completed["stats"]["total_retained"] == 1
+
+
+class TestUploadEndpointStructuralFilter:
+    def _upload(self, client, content, filename="batch.csv", **form):
+        return client.post(
+            "/api/v1/pharma/prefilter/upload",
+            files={"file": (filename, content, "text/csv")},
+            data=form,
+        )
+
+    def test_unknown_structural_filter_rejected_400(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")):
+            resp = self._upload(content=content, client=client, structural_filter="NOT_REAL")
+        assert resp.status_code == 400
+
+    def test_structural_filter_params_forwarded(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")), \
+             patch("api.routes.pharma_prefilter.create_job",
+                   AsyncMock(return_value="job-sf")) as mock_create, \
+             patch("api.routes.pharma_prefilter.run_prefilter_job", AsyncMock()) as mock_run:
+            resp = self._upload(
+                content=content, client=client, structural_filter="BRENK",
+                gate_on_structural_filter="true", cascade_depth="stage0_only",
+            )
+        assert resp.status_code == 202, resp.text
+        run_args = mock_run.call_args[0]
+        assert run_args[10] == "BRENK"
+        assert run_args[11] is True
+        assert run_args[12] == "stage0_only"
+        _, kwargs = mock_create.call_args
+        assert kwargs["request_params"]["structural_filter"] == "BRENK"
+        assert kwargs["request_params"]["cascade_depth"] == "stage0_only"
+
+    def test_invalid_cascade_depth_rejected_422(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")):
+            resp = self._upload(content=content, client=client, cascade_depth="not_a_real_depth")
+        assert resp.status_code == 422
+
+
+class TestCascadeDepth:
+    @pytest.mark.asyncio
+    async def test_stage0_only_stops_before_stage1(self):
+        completed = await _run_cascade(
+            "job-cd-1", [("aspirin", ASPIRIN, 78.0), ("caffeine", CAFFEINE, 78.0)],
+            min_score=0.0, cascade_depth="stage0_only",
+        )
+        assert completed["stats"]["stage1_survivors"] == 0
+        assert completed["stats"]["total_retained"] == 2
+        for r in completed["results"]:
+            assert r["score_p"] == 1.0  # honest sentinel, no numeric ranking at this depth
+            assert r["delta_g_kcal_mol"] is None
+
+    @pytest.mark.asyncio
+    async def test_stage0_1_stops_before_stage2(self):
+        completed = await _run_cascade(
+            "job-cd-2", [("aspirin", ASPIRIN, 78.0)],
+            min_score=0.0, cascade_depth="stage0_1",
+        )
+        assert completed["stats"]["total_retained"] == 1
+        r = completed["results"][0]
+        assert r["delta_g_kcal_mol"] is None  # no Stage 2 3D refinement
+        assert 0.0 <= r["score_p"] <= 1.0
+
+    @pytest.mark.asyncio
+    async def test_full_depth_unchanged_default(self):
+        completed = await _run_cascade(
+            "job-cd-3", [("aspirin", ASPIRIN, 78.0)], min_score=0.0,
+        )
+        r = completed["results"][0]
+        assert r["delta_g_kcal_mol"] is not None
