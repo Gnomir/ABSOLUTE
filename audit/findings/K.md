@@ -13439,7 +13439,73 @@ API/`--help`-текст).
 `medicine-portal/app/(dashboard)/prefilter/page.tsx` (модифіковано),
 `experiments/prefilter_chunked_streaming/benchmark_memory_scaling.py`
 (новий), `tests/unit/test_pharma_prefilter.py`,
-`aqoe-cli/tests/test_cli_prefilter.py` (модифіковано). Коміт ще не
+`aqoe-cli/tests/test_cli_prefilter.py` (модифіковано). Комічено як
+`4db619d`.
+
+---
+
+## K-266 — "Кнопка завантаження бази не активна": непристилізований `<input type="file">` на /prefilter, /library, /screen (12.09.2026)
+
+**Скарга партнера:** "Кнопка для завантаження бази молекул не активна",
+підтверджено в Edge і Chrome після жорсткого очищення кешу й фіксу
+ліцензійного ключа — тобто не кеш і не ліцензія.
+
+**Жива репродукція (Рівень 4, WORK_DISCIPLINE):** `localStorage.clear()`
+(без ліцензійного ключа, точно як у партнера) → `/prefilter` → файл
+через прямий `file_upload` на `<input>` реально приймався і повний
+каскад (`repro_test.csv`, aspirin+caffeine) доходив до
+`completed 2/2 виживших` через curl-еквівалент дії. **Функціонально
+кнопка працювала завжди** — баг не в бекенді й не в ліцензії.
+
+**Корінна причина — суто візуальна.** `<input type="file">` на
+`/prefilter`, `/library` ("ЗАВАНТАЖИТИ CSV/TSV") і `/screen`→SDF-ФАЙЛ
+мав ЛИШЕ шрифтові CSS-властивості (`fontFamily`/`fontSize`/`color`) —
+жодного фону, рамки, padding, `cursor: pointer`. Це рендериться
+браузером як нативний OS-контрол ("Вибрати файл"/"Choose File") —
+дрібний сірий текст без жодної кнопкової афордансу, на тлі решти
+сторінки, де КОЖЕН інший елемент (радіо-картки, `<select>`, зелена
+кнопка "ЗАПУСТИТИ ПРЕФІЛЬТР") явно стилізований. Партнер сприйняв цей
+контраст як "кнопка не активна" — цілком обґрунтовано, це справжня
+UX-вада, не помилка сприйняття.
+
+**Фікс:** стандартний патерн hidden-input + styled-label-button у всіх
+трьох файлах — `<input type="file" style={{display:'none'}}>` +
+видима `<button onClick={() => ref.current?.click()}>` з іконкою
+`Upload`, кольорами `var(--bg-panel)`/`var(--border)`/
+`var(--text-secondary)` (ті самі токени, що вже вживані на сторінці) +
+явний текстовий індикатор обраного файлу (`{selectedFile.name} ·
+{size} КБ` / "Файл не обрано") — на `/prefilter` й `/screen` такого
+індикатора не було взагалі.
+
+**Верифікація (усі 4 рівні):**
+- Рівень 1/2 (без змін, підтверджено побічно): бекенд і раніше приймав
+  запит коректно — сам баг ніколи не був backend-side.
+- Рівень 3 (SDK/CLI): не зачеплено цим фіксом (чисто frontend).
+- Рівень 4 (UI, живо): `npx tsc --noEmit` чисто на кожному з 3 файлів;
+  `docker compose build web && docker compose up -d web`
+  (production-образ, не dev-сервер — `NODE_ENV=production`, без
+  volume-мапінгу, тому правки НЕ підхоплювались без ребілду — сам факт
+  цього викрив ще один момент, чому партнер міг бачити стару версію
+  довше очікуваного); живий клік на новій кнопці на `/prefilter`
+  → `file_upload` на прихований `<input>` → "ЗАПУСТИТИ ПРЕФІЛЬТР"
+  реально активувався (з сірого 0.5-opacity в зелений) → реальний
+  прогін `repro_test.csv` завершився `completed`, таблиця результатів
+  з aspirin/caffeine відрендерилась; консоль без помилок. `/library` і
+  `/screen`→SDF-ФАЙЛ перевірені візуально (скріншот) — та сама
+  стилізована кнопка на місці.
+
+**Побічна знахідка:** production `web`-контейнер (`docker-compose.yml`,
+`NODE_ENV=production`, білд-контекст `./medicine-portal`) не має
+hot-reload — будь-яка frontend-правка вимагає explicit
+`docker compose build web && docker compose up -d web`, інакше
+браузер продовжує показувати стару зібрану версію попри збережені
+файли. Це не задокументовано в `ENVIRONMENT.md`/`ARCHITECTURE.md` —
+варто додати окремим пунктом, щоб наступна сесія не повторила ту саму
+плутанину "код виправлено, але сайт не змінився".
+
+**Файли:** `medicine-portal/app/(dashboard)/prefilter/page.tsx`,
+`medicine-portal/app/(dashboard)/library/page.tsx`,
+`medicine-portal/app/(dashboard)/screen/page.tsx`. Коміт ще не
 зроблено.
 
 ---

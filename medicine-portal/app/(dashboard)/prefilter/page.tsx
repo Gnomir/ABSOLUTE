@@ -314,15 +314,32 @@ export default function PrefilterPage() {
       {/* Upload + parameters */}
       <div style={panelStyle}>
         <div className="section-label" style={{ marginBottom: '0.6rem' }}>ЗАВАНТАЖИТИ БІБЛІОТЕКУ</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
           <input
             ref={fileInputRef}
             type="file"
             accept=".csv,.csv.gz,.gz,.txt"
             onChange={e => setSelectedFile(e.target.files?.[0] ?? null)}
             disabled={submitting || !!pollingJobId}
-            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-secondary)' }}
+            style={{ display: 'none' }}
           />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={submitting || !!pollingJobId}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem',
+              background: 'var(--bg-panel)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600,
+              cursor: (submitting || !!pollingJobId) ? 'default' : 'pointer',
+              opacity: (submitting || !!pollingJobId) ? 0.5 : 1,
+            }}
+          >
+            <Upload size={13} /> ОБРАТИ ФАЙЛ
+          </button>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: selectedFile ? 'var(--text-secondary)' : 'var(--text-dim)' }}>
+            {selectedFile ? `${selectedFile.name} · ${(selectedFile.size / 1024).toFixed(1)} КБ` : 'Файл не обрано'}
+          </span>
         </div>
 
         {/* K-265: screening profile -- researcher chooses which cascade

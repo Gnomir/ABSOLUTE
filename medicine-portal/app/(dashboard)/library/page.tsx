@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Award, CheckCircle2, Clock, Columns3, Download, FlaskConical, ImageDown, Loader2, Search, Sparkles, Trash2, X,
+  Award, CheckCircle2, Clock, Columns3, Download, FlaskConical, ImageDown, Loader2, Search, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
@@ -540,8 +540,21 @@ export default function LibraryPage() {
             accept=".csv,.tsv,.txt"
             onChange={e => { const f = e.target.files?.[0]; if (f) handleUpload(f); }}
             disabled={uploading}
-            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-secondary)' }}
+            style={{ display: 'none' }}
           />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem',
+              background: 'var(--bg-panel)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600,
+              cursor: uploading ? 'default' : 'pointer', opacity: uploading ? 0.5 : 1,
+            }}
+          >
+            <Upload size={13} /> ОБРАТИ ФАЙЛ
+          </button>
           {uploading && <Loader2 size={14} style={{ color: 'var(--cyan)' }} />}
         </div>
         {uploadMsg && (

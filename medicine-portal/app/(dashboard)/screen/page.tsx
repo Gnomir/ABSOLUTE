@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle, AlertTriangle, Award, Beaker, CheckCircle2, ChevronDown, ChevronUp,
@@ -2138,6 +2138,7 @@ type SdfFormat = 'sdf' | 'csv' | 'json';
 function SdfTab() {
   const [mode, setMode] = useState<SdfMode>('screen');
   const [file, setFile] = useState<File | null>(null);
+  const sdfFileInputRef = useRef<HTMLInputElement>(null);
   // Live-audit finding (06.09.2026): 'ACE2' is not a curated target -- see
   // the same fix in ScreeningTab above.
   const [targetProtein, setTargetProtein] = useState('IDH1');
@@ -2216,11 +2217,23 @@ function SdfTab() {
         <div style={{ marginBottom: '0.9rem' }}>
           <div className="section-label" style={{ marginBottom: '0.4rem' }}>SDF-ФАЙЛ</div>
           <input
+            ref={sdfFileInputRef}
             type="file"
             accept=".sdf,.sd"
             onChange={e => setFile(e.target.files?.[0] ?? null)}
-            style={{ ...inputStyle, padding: '0.4rem' }}
+            style={{ display: 'none' }}
           />
+          <button
+            type="button"
+            onClick={() => sdfFileInputRef.current?.click()}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem',
+              background: 'var(--bg-panel)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            <Upload size={13} /> ОБРАТИ ФАЙЛ
+          </button>
           {file && (
             <div style={{ marginTop: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
               {file.name} · {(file.size / 1024).toFixed(1)} КБ
