@@ -11629,8 +11629,14 @@ Stage 2 (Entropic Tensor) — 3D конформаційна ентропія (р
 | `core/hilbert_tree_prefilter.py` | Stage 1: O(log N) branch-and-bound дерево |
 | `core/entropic_tensor_prefilter.py` | Stage 2: 3D ентропія/жорсткість/стерика → ΔG |
 | `api/utils/cheminformatics.py::compute_ring_descriptors()` | Кільцеві дескриптори для Stage 2 (RDKit + pure-Python двоядерний) |
-| `alembic/versions/prefilter_jobs_001_add_table.py`, `prefilter_cascade_001_add_columns.py` | Таблиці `prefilter_jobs`/`prefilter_results` + воронка/ΔG колонки |
-| `tests/unit/test_pharma_prefilter.py`, `test_prefilter_jobs.py`, `test_zero_io_prefilter.py`, `test_hilbert_tree_prefilter.py`, `test_entropic_tensor_prefilter.py` | Юніт (усі 3 етапи + повний каскад) + реальний Postgres round-trip тест |
+| `core/cheap_smiles_proxy.py` | Stage -1 (K-258): доведена нижня межа MW із сирого SMILES; K-262: `smiles_syntax_error()` |
+| `api/utils/cheminformatics.py::compute_smarts_pains_alert()` | K-259/K-263: реальний SMARTS-підструктурний PAINS-сигнал + `matched_atom_indices` |
+| `api/utils/cheminformatics.py::render_structure_2d()` | K-263: `highlight_atoms` для підсвітки PAINS-збігу на 2D-депікції |
+| `api/routes/pharma_library.py::preview_structure_get` | K-263: `highlight_atoms` query-параметр (GET-ендпоінт, який реально використовує `MoleculeStructure.tsx`) |
+| `core/target_reference_screening.py`, `core/target_prefilter_validation.py` | K-260: `known_targets()`/`get_manifest()`/`get_validation_status()` для `GET .../curated-targets` |
+| `alembic/versions/prefilter_jobs_001_add_table.py`, `prefilter_cascade_001_add_columns.py`, `prefilter_target_aware_001_add_column.py`, `prefilter_smarts_pains_001_add_column.py`, `prefilter_run_introspection_001_add_columns.py` | Таблиці `prefilter_jobs`/`prefilter_results` + воронка/ΔG/target_similarity/pains_smarts_alert/audit_hash/rejection_log колонки |
+| `medicine-portal/components/MoleculeStructure.tsx` | K-263: `highlightAtoms` проп |
+| `tests/unit/test_pharma_prefilter.py`, `test_prefilter_jobs.py`, `test_zero_io_prefilter.py`, `test_hilbert_tree_prefilter.py`, `test_entropic_tensor_prefilter.py`, `test_cheap_smiles_proxy.py`, `test_cheminformatics.py`, `test_pharma_library.py` | Юніт (усі етапи + повний каскад + Stage -1/-2 + SMARTS PAINS + курировані мішені + audit hash + rejection log + highlight) + реальний Postgres round-trip тест |
 
 ### Швидкий старт
 
@@ -11731,6 +11737,145 @@ curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
 справді активні проти вашої мішені — якість результату повністю
 залежить від якості вашого вибору. Вимкнено за замовчуванням; рішення
 про застосування і вагу — завжди дослідника.
+
+### Stage -1 — дешевий пре-RDKit MW-фільтр (K-258, завжди увімкнено, прозорий)
+
+Перед тим, як будь-яка сполука взагалі потрапляє в RDKit/`parse_smiles()`,
+`core/cheap_smiles_proxy.py::provably_exceeds_lipinski_mw()` рахує суму
+мас лише важких атомів прямо з рядка SMILES (без парсингу структури,
+без Н). Це — математично доведена нижня межа реальної молекулярної
+маси (водень лише додає масу, ніколи не забирає): якщо ця нижня межа
+вже перевищує поріг Lipinski (500 Da), реальна MW теж його перевищить,
+і сполуку можна безпечно виключити ще до виклику RDKit, з тим самим
+результатом, що дав би повний Stage 0. Не є окремим параметром запиту
+— працює завжди, прозоро, як пришвидшення, що не змінює жоден фінальний
+результат каскаду (лише економить час на завідомо занадто важких
+рядках).
+
+**Реальний вимір** (`experiments/prefilter_stage_minus1/
+benchmark_cheap_mw_prescreen.py`, повний Tox21, 7831 сполука):
+ловить 444/7831 (5.67%) сполук, дає **1.122×** прискорення (10.87%
+економії часу дескрипторного циклу) — чесний, помірний ефект на
+переважно малих drug-like сполуках цього датасету, не роздутий.
+
+**Свідомо поза обсягом (K-258):** LogP/HBD/HBA-осі НЕ отримали такого
+самого дешевого фільтра — на відміну від MW, вони не мають безпечної
+нижньої/верхньої межі без реального RDKit-парсингу (RDKit-визначення
+HBA/HBD не збігається з простим підрахунком N/O-атомів), тож додавання
+такого фільтра ризикувало б хибним відхиленням реально прохідної
+сполуки. Лишається лише MW-вісь, доки не з'явиться так само строге
+математичне обґрунтування для інших осей.
+
+### Опційний додатковий сигнал — реальний SMARTS PAINS (K-259)
+
+Кожен виживший Stage 2 отримує ДРУГИЙ, окремий PAINS-вердикт поруч з
+уже наявним `pains_alert` (наближення за фізичними властивостями,
+`api/routes/pharma.py::_pains_alert()`, ~30-50% хибнопозитивних,
+задокументовано ще з K-254): нове поле `pains_smarts_alert` —
+результат реальної підструктурної перевірки через RDKit's
+`Chem.FilterCatalog` з куратованим набором 480 SMARTS-патернів
+PAINS_A/B/C (Baell & Holloway, J. Med. Chem. 2010, 53, 2719-2740).
+Обчислюється БЕЗ параметрів запиту, автоматично, лише для Stage-2
+виживших (не для всього вхідного батчу — реальний 480-патернний
+субграф-матчинг є значно дорожчою RDKit-операцією, ніж дешеві
+property-band перевірки Stage 0 гейта).
+
+```json
+"pains_smarts_alert": {"available": true, "type": "NONE", "description": null, "error": null}
+```
+
+При реальному збігу (`type: "PAINS_SMARTS_MATCH"`) поле `description`
+несе саме ім'я знайденого паттерну (наприклад "catechol_A(92)" для
+EGCG). **Живо підтверджена розбіжність двох сигналів**: гефітиніб
+(реальний, схвалений EGFR-інгібітор) — `pains_alert.type ==
+"REACTIVE_ELECTROPHILE"` (хибний позитив property-based методу), але
+`pains_smarts_alert.type == "NONE"` (SMARTS-чистий). Дослідник бачить
+обидва вердикти і сам вирішує, якому довіряти при розбіжності — новий
+сигнал НІКОЛИ не рятує кандидата, відхиленого попередніми стадіями
+(гефітиніб у прикладі вище й далі не пройде Stage 0, якщо
+`pains_alert` вже його виключив там), і не бере участі в жодному
+фільтруванні/ранжуванні сам по собі.
+
+При недоступному RDKit — чесний `{"available": false, "error": "..."}`,
+ніколи не сфабрикований вердикт.
+
+**Свідомо поза обсягом (K-259):** цей сигнал завжди додатковий і
+"read-only" — не додано жодного параметра запиту, що дозволив би
+гейтувати/фільтрувати каскад за ним (на відміну від `pains_alert`,
+який уже бере участь у Stage 0 бітмасці). Якщо з'явиться реальний
+запит на це — окремий, явно розглянутий крок.
+
+### Курировані референсні мішені (K-260, альтернатива власному списку)
+
+Замість самостійного пошуку референсних SMILES — оберіть одну з 137 вже
+курованих мішеней (реальні ChEMBL IC50/Ki≤100нМ активні, той самий
+`core/target_reference_screening.py`, що й `/pharma/screen`):
+
+```bash
+curl http://localhost:8000/api/v1/pharma/prefilter/curated-targets
+```
+```json
+{"count": 133, "targets": [
+  {"key": "egfr", "target_name": "Epidermal growth factor receptor",
+   "chembl_target_id": "CHEMBL203", "n_compounds": 150,
+   "externally_validated": true, "benchmarks_tested": ["DUD-E"],
+   "auc_after_fix": 0.943}
+]}
+```
+
+`externally_validated`/`auc_after_fix` — чесний DUD-E/LIT-PCBA-статус
+(`core/target_prefilter_validation.py`), лише 32/137 незалежно
+перевірені; решта 105 позначені `false` — сирий сигнал подібності без
+підтвердженої якості ранжування. Ужиток:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
+  -H "X-License-Key: $KEY" -F "file=@library.csv" \
+  -F "min_score=0.0" -F "curated_target=egfr" -F "target_similarity_weight=0.5"
+```
+
+`curated_target` і `reference_active_smiles` — взаємовиключні (400 при
+обох одразу). На сайті — перемикач "КУРИОВАНА МІШЕНЬ"/"ВЛАСНИЙ СПИСОК"
+у панелі Target-Aware Tanimoto, з тим самим ✓/⚠/○ бейджем валідації, що
+вже усталений на `/screen`.
+
+### SHA-256 аудит-хеш запуску (K-261)
+
+Кожен завершений job повертає `audit_hash` — реальний reproducibility-
+хеш параметрів каскаду + перших 50 виживших. **Той самий вхід + ті самі
+параметри → той самий хеш**, незалежно від того, коли/яким job_id
+запущено (живо підтверджено: два незалежні запуски того самого входу
+дали ідентичний хеш). Не сертифікат і не гарантія регуляторної
+відповідності — лише підтвердження відтворюваності конкретного
+результату, корисне для аудиторського сліду/публікації.
+
+### Детальний журнал відхилень (K-262, опційний)
+
+За замовчуванням каскад повертає лише агреговану воронку
+(`stage0_survivors` тощо). З `detailed_rejection_log=true` — до 500
+записів `{compound_id, smiles, stage, reason}` з конкретною причиною
+кожного відхилення, включно з дешевою pre-RDKit перевіркою синтаксису
+(`core/cheap_smiles_proxy.py::smiles_syntax_error()` — баланс дужок +
+парність цифр закриття циклів):
+
+```json
+{"compound_id": "bad1", "stage": "syntax", "reason": "Незбалансована дужка ')'"}
+{"compound_id": "egcg", "stage": "stage_0", "reason": "не пройшов Lipinski Rule-of-Five"}
+```
+
+Вимикається за замовчуванням (додає накладні витрати на трекінг). На
+сайті — чекбокс + розгортна таблиця + експорт CSV.
+
+### Візуалізація SMARTS PAINS-збігу на структурі (K-263, розширює K-259)
+
+`pains_smarts_alert` тепер несе `matched_atom_indices` — реальні індекси
+атомів молекули з RDKit `FilterCatalogEntry.GetFilterMatches()` (живо
+перевірено на EGCG: `[10, 11, 12, 13, 14, 15, 16, 18]` для
+"catechol_A(92)"). `GET /pharma/library/structure/preview` приймає
+`highlight_atoms=1,2,3` (comma-separated, невалідні/поза межами індекси
+мовчки ігноруються, ніколи 400) і підсвічує ці атоми на 2D-депікції —
+дослідник бачить САМЕ той фрагмент, що спричинив PAINS-збіг, а не лише
+текстовий лейбл.
 
 **Свідомо поза обсягом (K-249/K-253, audit/findings/K.md):**
 64-байтне вирівнювання кешу, branchless LUT, епізодична пам'ять,

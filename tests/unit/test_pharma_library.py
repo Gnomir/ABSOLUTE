@@ -1266,3 +1266,20 @@ class TestStructurePreviewGetEndpoint:
     def test_missing_smiles_returns_422(self, client):
         resp = client.get("/api/v1/pharma/library/structure/preview")
         assert resp.status_code == 422
+
+    def test_highlight_atoms_renders_successfully(self, client):
+        """K-263: highlight_atoms is what MoleculeStructure.tsx passes
+        through for a real PAINS SMARTS match's matched_atom_indices."""
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}&highlight_atoms=0,1,2",
+        )
+        assert resp.status_code == 200
+        assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_non_numeric_highlight_atoms_ignored_not_400(self, client):
+        # A pure visual aid -- a malformed/stale index must never fail the
+        # whole image request.
+        resp = client.get(
+            f"/api/v1/pharma/library/structure/preview?smiles={_ASPIRIN_SMILES}&highlight_atoms=abc,9999,-1",
+        )
+        assert resp.status_code == 200

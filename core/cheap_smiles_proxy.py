@@ -27,7 +27,7 @@ here -- see the docstring of run_prefilter_job()'s call site for why.
 from __future__ import annotations
 
 import re
-from typing import Dict
+from typing import Dict, Optional
 
 # Real IUPAC standard atomic weights -- same values already used
 # elsewhere in this codebase (api/utils/cheminformatics.py's pure-Python
@@ -81,3 +81,74 @@ def provably_exceeds_lipinski_mw(smiles: str, mw_limit: float) -> bool:
     computation entirely and treat this candidate as Lipinski-MW-failing
     without ever having called parse_smiles()."""
     return heavy_atom_mass_lower_bound(smiles) > mw_limit
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# SMILES syntax pre-check (K-262, 12.09.2026, audit/findings/K.md) --
+# adapted from 13.04-20.04/filter/ЖУРНАЛ АУДИТУ.md §3
+# (відсів-салоєд.md::prefilter_descriptors_v2.py::validate_smiles_syntax).
+#
+# This does NOT change any Stage 0 accept/reject decision -- a syntactically
+# broken SMILES already fails RDKit's own parse (or the pure-Python
+# fallback) and gets excluded exactly as before. Its only job is to give a
+# SPECIFIC, human-readable reason ("unbalanced parenthesis", "unmatched
+# ring-closure digit '5'") for run_prefilter_job()'s optional detailed
+# rejection log, instead of a generic "invalid SMILES" -- called only when
+# a researcher opts into that log (detailed_rejection_log=True), never on
+# the hot path otherwise.
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def smiles_syntax_error(smiles: str) -> Optional[str]:
+    """Cheap, RDKit-free structural syntax check: bracket/parenthesis
+    balance and ring-closure-digit parity (including two-digit '%nn'
+    notation). Returns a specific human-readable reason string if the
+    SMILES is syntactically malformed, or None if this check finds no
+    problem (a None result is NOT a validity guarantee -- RDKit's own
+    parse is still the real authority; this only classifies the most
+    common, mechanically detectable syntax errors)."""
+    if not smiles or not isinstance(smiles, str):
+        return "Порожній або невалідний рядок SMILES"
+
+    paren_depth = 0
+    in_bracket = False
+    for char in smiles:
+        if char == "(":
+            paren_depth += 1
+        elif char == ")":
+            paren_depth -= 1
+            if paren_depth < 0:
+                return "Незбалансована дужка ')'"
+        elif char == "[":
+            if in_bracket:
+                return "Вкладена дужка '[' всередині вже відкритої"
+            in_bracket = True
+        elif char == "]":
+            if not in_bracket:
+                return "Незбалансована закриваюча дужка ']'"
+            in_bracket = False
+    if paren_depth != 0:
+        return "Незакрита дужка '('"
+    if in_bracket:
+        return "Незакрита дужка '['"
+
+    ring_digits: Dict[str, int] = {}
+    i = 0
+    n = len(smiles)
+    while i < n:
+        if smiles[i] == "%":
+            if i + 2 < n and smiles[i + 1:i + 3].isdigit():
+                r_num = smiles[i + 1:i + 3]
+                ring_digits[r_num] = ring_digits.get(r_num, 0) + 1
+                i += 3
+                continue
+            return "Некоректна нотація закриття циклу '%'"
+        elif smiles[i].isdigit() and (i == 0 or smiles[i - 1] != "%"):
+            r_num = smiles[i]
+            ring_digits[r_num] = ring_digits.get(r_num, 0) + 1
+        i += 1
+    for r_num, count in ring_digits.items():
+        if count % 2 != 0:
+            return f"Непарна кількість закриттів циклу '{r_num}'"
+
+    return None

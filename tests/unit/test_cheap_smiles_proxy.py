@@ -16,6 +16,7 @@ import pytest
 from core.cheap_smiles_proxy import (
     heavy_atom_mass_lower_bound,
     provably_exceeds_lipinski_mw,
+    smiles_syntax_error,
 )
 
 rdkit = pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
@@ -105,3 +106,44 @@ class TestProvablyExceedsLipinskiMw:
             flagged = provably_exceeds_lipinski_mw(smiles, mw_limit=500.0)
             if real_mw <= 500.0:
                 assert not flagged, f"{name}: real MW {real_mw} <= 500 but was falsely flagged as exceeding it"
+
+
+class TestSmilesSyntaxError:
+    """K-262 (12.09.2026, audit/findings/K.md): adapted from 13.04-20.04/
+    filter/ЖУРНАЛ АУДИТУ.md §3 (відсів-салоєд.md::validate_smiles_syntax).
+    Gives a specific reason for the prefilter cascade's optional detailed
+    rejection log -- never itself a Stage 0 accept/reject decision."""
+
+    @pytest.mark.parametrize("name,smiles", list(REAL_MOLECULES.items()))
+    def test_all_real_molecules_pass_clean(self, name, smiles):
+        assert smiles_syntax_error(smiles) is None, f"{name}: real, valid SMILES flagged as broken"
+
+    def test_valid_two_digit_ring_closure(self):
+        assert smiles_syntax_error("C%12CCCCC%12") is None
+
+    def test_empty_string_flagged(self):
+        assert smiles_syntax_error("") is not None
+
+    def test_unbalanced_open_paren(self):
+        err = smiles_syntax_error("CC(=O)Oc1ccccc1C(O)=O(")
+        assert err is not None and "дужк" in err
+
+    def test_unbalanced_close_paren(self):
+        err = smiles_syntax_error("CC(=O)Oc1ccccc1C(O)=O)")
+        assert err is not None and "дужк" in err
+
+    def test_unmatched_ring_closure_digit(self):
+        err = smiles_syntax_error("c1ccccc")  # opens ring '1', never closes it
+        assert err is not None and "цикл" in err
+
+    def test_nested_bracket_flagged(self):
+        err = smiles_syntax_error("C[N[C]]")
+        assert err is not None and "[" in err
+
+    def test_unmatched_closing_bracket_flagged(self):
+        err = smiles_syntax_error("C]C")
+        assert err is not None
+
+    def test_malformed_percent_ring_notation(self):
+        err = smiles_syntax_error("C%1CCCCC1")  # '%' needs exactly 2 digits
+        assert err is not None and "%" in err

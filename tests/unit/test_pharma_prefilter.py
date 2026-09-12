@@ -121,7 +121,8 @@ class TestParsePrefilterCsv:
 
 async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
                         pharmacophore_dim_n=78.0, target_pocket_volume=DEFAULT_POCKET_VOLUME,
-                        reference_active_smiles=None, target_similarity_weight=0.5):
+                        reference_active_smiles=None, target_similarity_weight=0.5,
+                        curated_target=None, detailed_rejection_log=False):
     """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
     (module-level, not a base-class method, so the latter doesn't re-run the
     former's test methods via inheritance)."""
@@ -142,6 +143,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
         await run_prefilter_job(
             job_id, candidates, min_score, top_k, pharmacophore_dim_n, target_pocket_volume,
             reference_active_smiles, target_similarity_weight,
+            curated_target, detailed_rejection_log,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"
     return completed
@@ -486,3 +488,171 @@ class TestGetJob:
             resp = client.get("/api/v1/pharma/prefilter/jobs/job-1")
         assert resp.status_code == 200
         assert resp.json()["total_retained"] == 5
+
+
+# ── K-260: curated reference targets for Stage 3 ────────────────────────────
+
+class TestCuratedTargetsEndpoint:
+    def test_returns_real_curated_targets_with_validation_status(self, client):
+        resp = client.get("/api/v1/pharma/prefilter/curated-targets")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "ok"
+        assert body["count"] > 100  # real database, 137 at time of writing
+        by_key = {t["key"]: t for t in body["targets"]}
+        assert "egfr" in by_key
+        egfr = by_key["egfr"]
+        assert egfr["target_name"]
+        assert egfr["n_compounds"] > 0
+        # egfr is one of the DUD-E-validated targets (core/target_prefilter_validation.py)
+        assert egfr["externally_validated"] is True
+        assert "DUD-E" in egfr["benchmarks_tested"]
+        assert egfr["auc_after_fix"] is not None
+
+    def test_untested_target_disclosed_honestly(self, client):
+        resp = client.get("/api/v1/pharma/prefilter/curated-targets")
+        body = resp.json()
+        by_key = {t["key"]: t for t in body["targets"]}
+        untested = [t for t in by_key.values() if not t["externally_validated"]]
+        assert untested, "expected at least one of the 105 untested targets"
+        assert untested[0]["benchmarks_tested"] == []
+        assert untested[0]["auc_after_fix"] is None
+
+
+class TestCuratedTargetStage3Cascade:
+    """K-260: run_prefilter_job's curated_target branch, exercised through
+    the real cascade (Stage 0/1/2 unmocked) -- reuses the same real,
+    already-verified core/target_reference_screening.py::
+    target_similarity_scores_batch() that /pharma/screen already calls."""
+
+    @pytest.mark.asyncio
+    async def test_curated_target_populates_target_similarity(self):
+        completed = await _run_cascade(
+            "job-curated-1", [("mol_1", ASPIRIN, 78.0)],
+            min_score=0.0, curated_target="egfr",
+        )
+        r = completed["results"][0]
+        assert r["target_similarity"] is not None
+        assert 0.0 <= r["target_similarity"] <= 1.0
+
+    @pytest.mark.asyncio
+    async def test_unknown_curated_target_falls_back_to_no_boost(self):
+        """core/target_reference_screening.py's own real functions already
+        return None for an unresolvable target -- the cascade must not
+        crash, just skip the boost (same fail-open rule as an invalid
+        custom reference SMILES)."""
+        completed = await _run_cascade(
+            "job-curated-2", [("mol_1", ASPIRIN, 78.0)],
+            min_score=0.0, curated_target="not_a_real_target_key",
+        )
+        assert completed["results"][0]["target_similarity"] is None
+
+
+class TestUploadEndpointCuratedTarget:
+    def _upload(self, client, content, filename="batch.csv", **form):
+        return client.post(
+            "/api/v1/pharma/prefilter/upload",
+            files={"file": (filename, content, "text/csv")},
+            data=form,
+        )
+
+    def test_curated_target_forwarded_to_job(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")), \
+             patch("api.routes.pharma_prefilter.create_job",
+                   AsyncMock(return_value="job-ct")) as mock_create, \
+             patch("api.routes.pharma_prefilter.run_prefilter_job", AsyncMock()) as mock_run:
+            resp = self._upload(content=content, client=client, curated_target="EGFR")
+
+        assert resp.status_code == 202, resp.text
+        run_args = mock_run.call_args[0]
+        assert run_args[8] == "egfr"  # lower-cased
+        _, kwargs = mock_create.call_args
+        assert kwargs["request_params"]["curated_target"] == "egfr"
+
+    def test_unknown_curated_target_rejected_400(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")):
+            resp = self._upload(content=content, client=client, curated_target="not_a_real_target")
+        assert resp.status_code == 400
+
+    def test_curated_target_and_reference_smiles_mutually_exclusive(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")):
+            resp = self._upload(
+                content=content, client=client,
+                curated_target="egfr", reference_active_smiles=ASPIRIN,
+            )
+        assert resp.status_code == 400
+
+
+# ── K-261: SHA-256 reproducibility audit hash ───────────────────────────────
+
+class TestAuditHash:
+    @pytest.mark.asyncio
+    async def test_identical_input_and_params_give_identical_hash(self):
+        c1 = await _run_cascade("job-hash-1", [("mol_1", ASPIRIN, 78.0)], min_score=0.0)
+        c2 = await _run_cascade("job-hash-2", [("mol_1", ASPIRIN, 78.0)], min_score=0.0)
+        assert c1["stats"]["audit_hash"] == c2["stats"]["audit_hash"]
+        assert len(c1["stats"]["audit_hash"]) == 64  # real sha256 hex digest length
+
+    @pytest.mark.asyncio
+    async def test_different_params_give_different_hash(self):
+        c1 = await _run_cascade("job-hash-3", [("mol_1", ASPIRIN, 78.0)], min_score=0.0)
+        c2 = await _run_cascade("job-hash-4", [("mol_1", ASPIRIN, 78.0)], min_score=0.0, top_k=1)
+        assert c1["stats"]["audit_hash"] != c2["stats"]["audit_hash"]
+
+    @pytest.mark.asyncio
+    async def test_zero_survivors_still_gets_a_hash(self):
+        completed = await _run_cascade("job-hash-5", [("mol_1", "not_a_real_smiles", 78.0)])
+        assert completed["stats"]["audit_hash"]
+        assert len(completed["stats"]["audit_hash"]) == 64
+
+
+# ── K-262: detailed rejection log ────────────────────────────────────────────
+
+class TestDetailedRejectionLog:
+    @pytest.mark.asyncio
+    async def test_off_by_default_no_log_recorded(self):
+        completed = await _run_cascade(
+            "job-rej-1", [("mol_1", "CC(=O)Oc1ccccc1C(O)=O)", 78.0)],  # unbalanced paren
+        )
+        assert completed["stats"]["rejection_log"] is None
+
+    @pytest.mark.asyncio
+    async def test_syntax_error_reason_recorded(self):
+        completed = await _run_cascade(
+            "job-rej-2", [("bad_1", "CC(=O)Oc1ccccc1C(O)=O)", 78.0)],
+            detailed_rejection_log=True,
+        )
+        log = completed["stats"]["rejection_log"]
+        assert log
+        syntax_entries = [e for e in log if e["stage"] == "syntax"]
+        assert syntax_entries
+        assert "дужка" in syntax_entries[0]["reason"]
+
+    @pytest.mark.asyncio
+    async def test_property_based_pains_rejection_reason_recorded(self):
+        """Gefitinib trips the property-based PAINS approximation at Stage 0
+        (K-254/K-256's documented false positive) -- the rejection log must
+        say exactly why, not just that it was excluded."""
+        gefitinib = "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1"
+        completed = await _run_cascade(
+            "job-rej-3", [("gefitinib", gefitinib, 78.0)],
+            detailed_rejection_log=True,
+        )
+        log = completed["stats"]["rejection_log"]
+        stage0_entries = [e for e in log if e["compound_id"] == "gefitinib" and e["stage"] == "stage_0"]
+        assert stage0_entries
+        assert "PAINS" in stage0_entries[0]["reason"]
+
+    @pytest.mark.asyncio
+    async def test_capped_at_500_entries(self):
+        bad_candidates = [(f"bad_{i}", "not_a_real_smiles", 78.0) for i in range(600)]
+        completed = await _run_cascade(
+            "job-rej-4", bad_candidates, detailed_rejection_log=True,
+        )
+        assert len(completed["stats"]["rejection_log"]) == 500

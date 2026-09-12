@@ -33,8 +33,19 @@ interface PrefilterResult {
   hba: number | null;
   rotatable_bonds: number | null;
   pains_alert: { type: string; count: number; details: string[] } | null;
+  pains_smarts_alert: {
+    available: boolean; type: string | null; description: string | null; error: string | null;
+    matched_atom_indices?: number[];
+  } | null;
   delta_g_kcal_mol: number | null;
   target_similarity: number | null;
+}
+
+interface RejectionLogEntry {
+  compound_id: string;
+  smiles: string;
+  stage: string;
+  reason: string;
 }
 
 interface PrefilterJob {
@@ -53,10 +64,25 @@ interface PrefilterJob {
   p50_score?: number | null;
   p90_score?: number | null;
   p99_score?: number | null;
+  audit_hash?: string | null;
+  rejection_log?: RejectionLogEntry[] | null;
   error?: string | null;
   created_at?: string | null;
-  request_params?: { reference_active_count?: number; target_similarity_weight?: number | null } | null;
+  request_params?: {
+    reference_active_count?: number; target_similarity_weight?: number | null;
+    curated_target?: string | null;
+  } | null;
   results?: PrefilterResult[];
+}
+
+interface CuratedTarget {
+  key: string;
+  target_name: string;
+  chembl_target_id: string | null;
+  n_compounds: number | null;
+  externally_validated: boolean;
+  benchmarks_tested: string[];
+  auc_after_fix: number | null;
 }
 
 interface PrefilterJobHistoryEntry {
@@ -104,6 +130,17 @@ export default function PrefilterPage() {
   const [refActiveSmiles, setRefActiveSmiles] = useState('');
   const [targetWeight, setTargetWeight] = useState('0.5');
 
+  // K-260: choice between a curated (already-real) reference target and a
+  // researcher's own reference SMILES list -- mutually exclusive.
+  const [targetMode, setTargetMode] = useState<'curated' | 'custom'>('curated');
+  const [curatedTargets, setCuratedTargets] = useState<CuratedTarget[] | null>(null);
+  const [curatedTargetKey, setCuratedTargetKey] = useState('');
+  const [curatedSearch, setCuratedSearch] = useState('');
+
+  // K-262: detailed per-compound rejection log -- opt-in, off by default.
+  const [detailedRejectionLog, setDetailedRejectionLog] = useState(false);
+  const [showRejectionLog, setShowRejectionLog] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,6 +165,13 @@ export default function PrefilterPage() {
   }, []);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
+
+  useEffect(() => {
+    if (!useTargetAware || targetMode !== 'curated' || curatedTargets) return;
+    apiClient.get('/pharma/prefilter/curated-targets')
+      .then(r => setCuratedTargets(r.data.targets ?? []))
+      .catch(() => setCuratedTargets([]));
+  }, [useTargetAware, targetMode, curatedTargets]);
 
   function stopPolling() {
     if (pollIntervalRef.current) { clearInterval(pollIntervalRef.current); pollIntervalRef.current = null; }
@@ -173,15 +217,22 @@ export default function PrefilterPage() {
     setSubmitting(true);
     setError(null);
     setJob(null);
+    setShowRejectionLog(false);
     const formData = new FormData();
     formData.append('file', selectedFile);
     formData.append('min_score', minScore);
     formData.append('top_k', topK);
     formData.append('pharmacophore_dim_n', dimN);
     formData.append('target_pocket_volume_angstrom3', pocketVolume);
-    if (useTargetAware && refActiveSmiles.trim()) {
+    if (useTargetAware && targetMode === 'curated' && curatedTargetKey) {
+      formData.append('curated_target', curatedTargetKey);
+      formData.append('target_similarity_weight', targetWeight);
+    } else if (useTargetAware && targetMode === 'custom' && refActiveSmiles.trim()) {
       formData.append('reference_active_smiles', refActiveSmiles);
       formData.append('target_similarity_weight', targetWeight);
+    }
+    if (detailedRejectionLog) {
+      formData.append('detailed_rejection_log', 'true');
     }
     try {
       const r = await apiClient.post('/pharma/prefilter/upload', formData, {
@@ -271,40 +322,111 @@ export default function PrefilterPage() {
             TARGET-AWARE TANIMOTO (опційно)
           </label>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: '0.5rem 0' }}>
-            Якщо ви вже знаєте реальні активні сполуки для ВАШОЇ мішені (не обов&apos;язково з нашого куратованого списку — будь-яка мішень), вкажіть їхні SMILES нижче.
+            Оберіть реальні активні сполуки для ВАШОЇ мішені — або зі списку вже курованих мішеней (K-260), або власним списком SMILES.
             Після Stage 2 кожен виживший кандидат порівнюється реальною 2D Tanimoto-подібністю (RDKit Morgan fingerprints) з найближчою референсною сполукою,
             і фінальний бал змішується: <code>score = вага·similarity + (1-вага)·score_stage2</code>. Кандидат може бути відхилений і на цьому кроці, якщо після змішування впаде нижче MIN_SCORE.
           </p>
           <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'flex-start', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', background: 'var(--bg-void)', border: '1px solid var(--amber)', padding: '0.5rem' }}>
             <span>⚠</span>
             <span>
-              Платформа НЕ перевіряє, чи ваші референсні сполуки справді активні проти вашої мішені — якість результату повністю залежить від якості вашого вибору.
-              Висока вага (&gt;0.7) може суттєво переупорядкувати результати на користь структурної схожості з вашими референсами, аж до придушення сигналу Stage 0-2.
+              Навіть для курованих мішеней платформа не гарантує ранжування — лише 32/137 незалежно перевірені на DUD-E/LIT-PCBA (бейдж нижче).
+              Для власного списку платформа НЕ перевіряє, чи ваші референсні сполуки справді активні — якість результату повністю залежить від вашого вибору.
+              Висока вага (&gt;0.7) може суттєво переупорядкувати результати на користь структурної схожості з референсами, аж до придушення сигналу Stage 0-2.
               Рішення про застосування і вагу приймаєте ви самі.
             </span>
           </div>
           {useTargetAware && (
             <>
-              <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>SMILES ВІДОМИХ АКТИВНИХ СПОЛУК (по одному в рядку або через кому)</div>
-              <textarea
-                value={refActiveSmiles}
-                onChange={e => setRefActiveSmiles(e.target.value)}
-                placeholder={'CC(=O)Oc1ccccc1C(=O)O\nOC(=O)c1ccccc1O'}
-                rows={3}
-                disabled={submitting || !!pollingJobId}
-                style={{ ...inputStyle, fontFamily: 'var(--font-mono)', resize: 'vertical', marginBottom: '0.6rem' }}
-              />
+              <div style={{ display: 'flex', gap: '1rem', marginBottom: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}>
+                  <input type="radio" name="target-mode" checked={targetMode === 'curated'} onChange={() => setTargetMode('curated')} disabled={submitting || !!pollingJobId} />
+                  КУРИОВАНА МІШЕНЬ
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}>
+                  <input type="radio" name="target-mode" checked={targetMode === 'custom'} onChange={() => setTargetMode('custom')} disabled={submitting || !!pollingJobId} />
+                  ВЛАСНИЙ СПИСОК
+                </label>
+              </div>
+
+              {targetMode === 'curated' ? (
+                <>
+                  <input
+                    type="text"
+                    placeholder="Пошук мішені (напр. egfr, kinase, receptor)…"
+                    value={curatedSearch}
+                    onChange={e => setCuratedSearch(e.target.value)}
+                    disabled={submitting || !!pollingJobId}
+                    style={{ ...inputStyle, marginBottom: '0.4rem' }}
+                  />
+                  <select
+                    value={curatedTargetKey}
+                    onChange={e => setCuratedTargetKey(e.target.value)}
+                    disabled={submitting || !!pollingJobId || !curatedTargets}
+                    style={{ ...inputStyle, marginBottom: '0.5rem' }}
+                    size={6}
+                  >
+                    <option value="">{curatedTargets ? '— оберіть мішень —' : 'Завантаження списку…'}</option>
+                    {(curatedTargets ?? [])
+                      .filter(t => !curatedSearch.trim()
+                        || t.key.includes(curatedSearch.trim().toLowerCase())
+                        || t.target_name.toLowerCase().includes(curatedSearch.trim().toLowerCase()))
+                      .map(t => (
+                        <option key={t.key} value={t.key}>
+                          {t.externally_validated ? '✓' : '○'} {t.key.toUpperCase()} — {t.target_name} ({t.n_compounds} реф. сполук)
+                        </option>
+                      ))}
+                  </select>
+                  {curatedTargetKey && curatedTargets && (() => {
+                    const t = curatedTargets.find(x => x.key === curatedTargetKey);
+                    if (!t) return null;
+                    const litpcba = t.benchmarks_tested.includes('LIT-PCBA');
+                    const color = litpcba ? 'var(--mint)' : t.externally_validated ? 'var(--amber)' : 'var(--text-dim)';
+                    const label = litpcba
+                      ? `✓ Зовнішньо перевірено на DUD-E + LIT-PCBA (AUC=${t.auc_after_fix?.toFixed(3)})`
+                      : t.externally_validated
+                        ? `⚠ Перевірено лише на DUD-E (AUC=${t.auc_after_fix?.toFixed(3)}) — не перехресно перевірено на менш упередженому бенчмарку`
+                        : '○ Ця мішень НЕ перевірена зовнішньо — сирий сигнал подібності, якість ранжування не підтверджена';
+                    return (
+                      <div style={{ background: 'var(--bg-void)', border: `1px solid ${color}`, padding: '0.5rem 0.75rem', marginBottom: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color }}>
+                        {label}
+                      </div>
+                    );
+                  })()}
+                </>
+              ) : (
+                <>
+                  <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>SMILES ВІДОМИХ АКТИВНИХ СПОЛУК (по одному в рядку або через кому)</div>
+                  <textarea
+                    value={refActiveSmiles}
+                    onChange={e => setRefActiveSmiles(e.target.value)}
+                    placeholder={'CC(=O)Oc1ccccc1C(=O)O\nOC(=O)c1ccccc1O'}
+                    rows={3}
+                    disabled={submitting || !!pollingJobId}
+                    style={{ ...inputStyle, fontFamily: 'var(--font-mono)', resize: 'vertical', marginBottom: '0.6rem' }}
+                  />
+                  <div style={{ marginBottom: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
+                    Приклад: якщо ви досліджуєте аналоги саліцилової кислоти, вкажіть саліцилову кислоту (<code>OC(=O)c1ccccc1O</code>) як референс — сполуки, структурно
+                    близькі до неї (напр. аспірин), отримають вищий бал, ніж структурно непов&apos;язані (напр. кофеїн).
+                  </div>
+                </>
+              )}
+
               <div style={{ maxWidth: '220px' }}>
                 <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>ВАГА СХОЖОСТІ (0-1, за замовч. 0.5)</div>
                 <input type="number" step="0.05" min="0" max="1" value={targetWeight} onChange={e => setTargetWeight(e.target.value)} style={inputStyle} disabled={submitting || !!pollingJobId} />
               </div>
-              <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
-                Приклад: якщо ви досліджуєте аналоги саліцилової кислоти, вкажіть саліцилову кислоту (<code>OC(=O)c1ccccc1O</code>) як референс — сполуки, структурно
-                близькі до неї (напр. аспірин), отримають вищий бал, ніж структурно непов&apos;язані (напр. кофеїн).
-              </div>
             </>
           )}
         </div>
+
+        {/* K-262: opt-in detailed rejection log */}
+        <label
+          style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}
+          title="Замість лише агрегованої воронки — конкретна причина відхилення для кожної сполуки (до 500 записів). Сповільнює обробку."
+        >
+          <input type="checkbox" checked={detailedRejectionLog} onChange={e => setDetailedRejectionLog(e.target.checked)} disabled={submitting || !!pollingJobId} />
+          ДЕТАЛЬНИЙ ЖУРНАЛ ВІДХИЛЕНЬ (сповільнює обробку)
+        </label>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
@@ -354,9 +476,29 @@ export default function PrefilterPage() {
             ))}
           </div>
 
+          {job.audit_hash && (
+            <div
+              title="Той самий job з тими самими вхідними даними завжди дає той самий хеш — це підтвердження відтворюваності ЦЬОГО запуску, НЕ сертифікат і не гарантія регуляторної відповідності."
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem',
+                background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.5rem 0.75rem',
+                fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', cursor: 'help',
+              }}
+            >
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>AUDIT HASH</span>
+              <span style={{ wordBreak: 'break-all' }}>{job.audit_hash}</span>
+              <button
+                onClick={() => navigator.clipboard?.writeText(job.audit_hash ?? '')}
+                style={{ marginLeft: 'auto', background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', padding: '0.2rem 0.4rem' }}
+              >
+                КОПІЮВАТИ
+              </button>
+            </div>
+          )}
+
           {job.results && job.results.length > 0 ? (() => {
-            const showTargetSim = !!job.request_params?.reference_active_count;
-            const headers = ['', 'ID', 'SCORE_P', 'MW', 'LOGP', 'ROT.BONDS', 'ΔG (KCAL/MOL)', 'PAINS'];
+            const showTargetSim = !!job.request_params?.reference_active_count || !!job.request_params?.curated_target;
+            const headers = ['', 'ID', 'SCORE_P', 'MW', 'LOGP', 'ROT.BONDS', 'ΔG (KCAL/MOL)', 'PAINS (ВЛАСТИВОСТІ)', 'PAINS (SMARTS)'];
             if (showTargetSim) headers.push('TARGET SIM');
             return (
             <div style={{ overflowX: 'auto' }}>
@@ -371,15 +513,52 @@ export default function PrefilterPage() {
                 <tbody>
                   {job.results.map(r => (
                     <tr key={r.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '0.3rem 0.5rem' }}><MoleculeStructure smiles={r.smiles} size={36} title={r.compound_id} /></td>
+                      <td style={{ padding: '0.3rem 0.5rem' }}>
+                        <MoleculeStructure
+                          smiles={r.smiles}
+                          size={36}
+                          title={r.compound_id}
+                          highlightAtoms={
+                            r.pains_smarts_alert?.type === 'PAINS_SMARTS_MATCH'
+                              ? r.pains_smarts_alert.matched_atom_indices
+                              : undefined
+                          }
+                        />
+                      </td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)', fontWeight: 600 }}>{r.compound_id}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{r.score_p.toFixed(4)}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{r.mw ?? '—'}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{r.logp ?? '—'}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{r.rotatable_bonds ?? '—'}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)' }}>{r.delta_g_kcal_mol != null ? r.delta_g_kcal_mol.toFixed(4) : '—'}</td>
-                      <td style={{ padding: '0.4rem 0.5rem', color: r.pains_alert ? PAINS_COLOR(r.pains_alert.type) : 'var(--text-dim)' }}>
+                      <td
+                        title="Наближення за фізичними властивостями (MW/LogP/HBD/HBA/rot.bonds) — ~30-50% хибно-позитивних (K-254)"
+                        style={{ padding: '0.4rem 0.5rem', color: r.pains_alert ? PAINS_COLOR(r.pains_alert.type) : 'var(--text-dim)' }}
+                      >
                         {r.pains_alert?.type ?? '—'}
+                      </td>
+                      <td
+                        title={
+                          r.pains_smarts_alert?.description
+                            ? `Реальний SMARTS-збіг (RDKit FilterCatalog, 480 патернів Baell & Holloway 2010): ${r.pains_smarts_alert.description}`
+                            : r.pains_smarts_alert?.available === false
+                              ? 'RDKit недоступний — перевірку не виконано'
+                              : 'Реальна підструктурна перевірка (RDKit FilterCatalog) — жодного збігу'
+                        }
+                        style={{
+                          padding: '0.4rem 0.5rem',
+                          color: !r.pains_smarts_alert || r.pains_smarts_alert.available === false
+                            ? 'var(--text-dim)'
+                            : PAINS_COLOR(r.pains_smarts_alert.type === 'PAINS_SMARTS_MATCH' ? 'MATCH' : 'NONE'),
+                        }}
+                      >
+                        {!r.pains_smarts_alert
+                          ? '—'
+                          : r.pains_smarts_alert.available === false
+                            ? 'н/д'
+                            : r.pains_smarts_alert.type === 'PAINS_SMARTS_MATCH'
+                              ? 'MATCH'
+                              : 'NONE'}
                       </td>
                       {showTargetSim && (
                         <td style={{ padding: '0.4rem 0.5rem', color: 'var(--cyan)', fontWeight: 600 }}>
@@ -395,6 +574,57 @@ export default function PrefilterPage() {
           })() : (
             <div style={{ padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
               Жодна сполука не пройшла весь каскад — див. воронку вище, на якому етапі відсіялось (спробуйте підняти PHARMACOPHORE_DIM_N або знизити MIN_SCORE).
+            </div>
+          )}
+
+          {job.rejection_log && job.rejection_log.length > 0 && (
+            <div style={{ marginTop: '0.9rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
+                <button
+                  onClick={() => setShowRejectionLog(v => !v)}
+                  style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', padding: '0.3rem 0.6rem' }}
+                >
+                  {showRejectionLog ? '▾' : '▸'} ЖУРНАЛ ВІДХИЛЕНЬ ({job.rejection_log.length}{job.rejection_log.length >= 500 ? '+, обмежено 500' : ''})
+                </button>
+                <button
+                  onClick={() => {
+                    const rows = [['compound_id', 'smiles', 'stage', 'reason'],
+                      ...(job.rejection_log ?? []).map(e => [e.compound_id, e.smiles, e.stage, e.reason])];
+                    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = `rejection_log_${job.job_id.slice(0, 8)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'none', border: '1px solid var(--border)', color: 'var(--cyan)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', padding: '0.3rem 0.6rem' }}
+                >
+                  <Download size={11} /> ЗАВАНТАЖИТИ CSV
+                </button>
+              </div>
+              {showRejectionLog && (
+                <div style={{ overflowX: 'auto', maxHeight: '360px', overflowY: 'auto', border: '1px solid var(--border)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.58rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg-panel)' }}>
+                        <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem', color: 'var(--text-dim)' }}>ID</th>
+                        <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem', color: 'var(--text-dim)' }}>STAGE</th>
+                        <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem', color: 'var(--text-dim)' }}>ПРИЧИНА</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {job.rejection_log.map((e, i) => (
+                        <tr key={`${e.compound_id}-${e.stage}-${i}`} style={{ borderBottom: '1px solid var(--border)' }}>
+                          <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-primary)' }}>{e.compound_id}</td>
+                          <td style={{ padding: '0.3rem 0.5rem', color: 'var(--amber)' }}>{e.stage}</td>
+                          <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-secondary)' }}>{e.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 

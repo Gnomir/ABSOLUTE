@@ -13181,4 +13181,167 @@ MW. Схема БД не змінена (це чиста оптимізація 
 
 ---
 
+## K-259 — Batch Grover Pre-Filter: реальний SMARTS-підструктурний PAINS-сигнал (Рівні 1-4) (12.09.2026)
+
+Партнер: "Продовжуємо" (без уточнення) — обрано конкретне, низькоризикове,
+цінне продовження, безпосередньо виведене з власних знахідок K-254/K-256
+цієї сесії: гефітиніб (реальний, схвалений EGFR-інгібітор) хибно
+позначається наявним property-based `_pains_alert()` як
+`REACTIVE_ELECTROPHILE`, хоча реальна підструктурна SMARTS-перевірка
+RDKit його НЕ фіксує — конкретний, іменований хибнопозитивний випадок,
+а не гіпотетичний.
+
+**Реалізація, `api/utils/cheminformatics.py::compute_smarts_pains_alert()`:**
+RDKit `Chem.FilterCatalog` з `FilterCatalogParams.FilterCatalogs.PAINS`
+— реальний, індустріально-стандартний, курований набір 480 SMARTS-
+патернів PAINS_A/B/C (Baell & Holloway, J. Med. Chem. 2010, 53,
+2719-2740), скомпільований один раз через lazy module-level singleton
+(`_get_smarts_pains_catalog()`), а не при кожному виклику. **Додатковий
+сигнал, не заміна** — не змінює поведінку існуючого `_pains_alert()` ні
+на Stage 0 гейті каскаду, ні деінде у фармаскринінгу. На відміну від
+`parse_smiles()`/`compute_ring_descriptors()`, тут НЕМАЄ pure-Python
+fallback — це свідоме рішення: підмінити реальний субграф-ізоморфізм
+480 патернів наївним рядковим/regex "SMARTS"-матчером означало б
+повторити саме ту "виглядає як хімія, але не є нею" пастку, яку цей
+самий журнал аудиту (`13.04-20.04/filter/ЖУРНАЛ АУДИТУ.md` §2, §4) уже
+задокументував у чужих чернетках. При недоступному RDKit — чесний
+статус `available: False`, ніколи не сфабрикований вердикт.
+
+**Верифікація (WORK_DISCIPLINE, усі 4 рівні):**
+1. **Ядро** — `tests/unit/test_cheminformatics.py::TestComputeSmartsPainsAlert`
+   (5 нових тестів, 16/16 у файлі): аспірин чистий; EGCG (реальний
+   катехол-клас, textbook PAINS) реально зловлений
+   (`PAINS_SMARTS_MATCH`); **гефітиніб — SMARTS-чистий
+   (`type == "NONE"`), тоді як `_pains_alert()` того ж гефітиніба
+   позначає `REACTIVE_ELECTROPHILE`** — живо підтверджена розбіжність,
+   не припущення; невалідний SMILES → чесна помилка, не виняток;
+   симуляція відсутності RDKit → чесний `available: False`.
+2. **API/БД** — нова колонка `prefilter_results.pains_smarts_alert JSON`
+   (`alembic/versions/prefilter_smarts_pains_001_add_column.py`,
+   `down_revision=prefilter_target_aware_001`, застосована живо до
+   реального Postgres). Обчислюється лише для Stage-2 виживших
+   (обмежено top_k, не для всього вхідного батчу — 480-патернний
+   SMARTS-матчинг є реальною RDKit-роботою, на відміну від дешевих
+   property-band перевірок Stage 0 гейта) — `api/utils/prefilter_jobs.py`.
+   Живий наскрізний прогін проти реального Postgres (гефітиніб + аспірин
+   + EGCG): аспірин коректно пройшов увесь каскад і `pains_smarts_alert`
+   персистувався/зчитався коректно
+   (`{'available': True, 'type': 'NONE', ...}`); гефітиніб і EGCG
+   очікувано відсіялись на Stage 0 через property-based PAINS-гейт —
+   саме та поведінка, яку K-259 лише РОЗКРИВАЄ дослідникові, а не
+   виправляє (новий сигнал ніколи не рятує відхилення попередніх
+   стадій, за дизайном).
+3. **SDK/CLI/MCP** — паритет досягнуто без жодної зміни коду: MCP
+   (`mcp_server/server.py`) передає весь `results`-словник як є;
+   CLI (`aqoe-cli/aqoe_cli/main.py`) експортує CSV через
+   `results[0].keys()` — обидва автоматично несуть нове поле. Термінальна
+   таблиця CLI не показує жодного PAINS-поля й раніше (не порушено
+   консистентності). Регресія: 14 MCP + 28 CLI тестів passed.
+4. **Сайт/UI** — `medicine-portal/app/(dashboard)/prefilter/page.tsx`:
+   нова колонка "PAINS (SMARTS)" поруч з існуючою "PAINS (ВЛАСТИВОСТІ)",
+   з title-тултипами, що чесно розкривають різницю (наближення за
+   властивостями, ~30-50% хибнопозитивних, K-254 — проти реальної
+   RDKit-підструктурної перевірки з описом конкретного знайденого
+   патерну). `npx tsc --noEmit` — чисто.
+
+**Повна регресія:** `test_cheminformatics.py` 16/16,
+`test_pharma_prefilter.py` 35/35, MCP 14/14, CLI 28/28.
+
+**Файли:** `api/utils/cheminformatics.py` (модифіковано —
+`compute_smarts_pains_alert`/`_get_smarts_pains_catalog`),
+`tests/unit/test_cheminformatics.py` (модифіковано),
+`api/utils/prefilter_jobs.py` (модифіковано),
+`alembic/versions/prefilter_smarts_pains_001_add_column.py` (новий),
+`medicine-portal/app/(dashboard)/prefilter/page.tsx` (модифіковано).
+Коміт ще не зроблено.
+
+---
+
+## K-260...K-263 — Batch Grover Pre-Filter: інтеграція найкращих практик з журналу аудиту (12.09.2026)
+
+Партнер: "в цьому файлі [ЖУРНАЛ АУДИТУ.md] ти витягнув цінні [практики].
+Їх потрібно інтегрувати до існуючої системи. Розшири пре-фільтр на
+сайті. Дати змогу науковцям обирати той скринінг, який їм підходить
+найбільше." Реалізовано через Plan Mode (партнер підтвердив "усі 4 за
+один прохід"), 4 незалежні фічі з §8 таблиці журналу аудиту — кожна
+переюзає вже реальний, вже перевірений код, жодна не дублює й не
+фабрикує нову науку.
+
+**K-260 — Курировані референсні мішені для Stage 3.** Замість вигаданих
+MW/LogP-профілів прототипу (`відсів-салоєд.md`, не мапляться на нашу
+амплітудну архітектуру) — новий `GET /pharma/prefilter/curated-targets`,
+чиста композиція вже реального: `core/target_reference_screening.py::
+known_targets()`/`get_manifest()` (137 курированих мішеней, реальні
+ChEMBL IC50/Ki≤100нМ активні) + `core/target_prefilter_validation.py::
+get_validation_status()` (чесний DUD-E/LIT-PCBA-статус, лише 32/137
+зовнішньо перевірені). Новий Form-параметр `curated_target` на upload
+(mutually exclusive з `reference_active_smiles`, 400 при обох одразу),
+Stage 3 маршрутизується через уже реальний `target_similarity_scores_batch()`
+(той самий, що `/pharma/screen`), замість `custom_reference_similarity_scores_batch()`.
+
+**K-261 — SHA-256 аудит-хеш запуску.** `_compute_audit_hash()` (адаптовано
+з журналового `prefilter_engine_v2.py::_generate_run_id`) — sha256 від
+параметрів каскаду + перших 50 виживших (compound_id+score_p),
+**свідомо без job_id** (перша версія його включала — виправлено одразу
+після живого тесту, коли виявилось, що це ламає крос-run
+відтворюваність: два різні job_id того самого входу мали б різні хеші).
+Живо підтверджено: два незалежні запуски з ідентичним входом дають
+ідентичний хеш (`af18462756dca55e79b667fb9408c03dde7d6565984f00a35f94730992da0f96`
+в обох). Нова колонка `prefilter_jobs.audit_hash TEXT`.
+
+**K-262 — Детальний журнал відхилень.** Опційний Form-параметр
+`detailed_rejection_log`, off за замовчуванням (нуль накладних витрат у
+дефолтному режимі). Нова функція `core/cheap_smiles_proxy.py::
+smiles_syntax_error()` (перенесена з журналового `validate_smiles_syntax()`,
+§3) — баланс дужок + парність цифр закриття циклів, дає конкретну
+причину ("Незбалансована дужка ')'") замість загального "invalid
+SMILES". Причини трекуються на кожній точці відсіву (Stage -1/синтаксис/
+RDKit-parse/Stage 0 бітмаска/Stage 1 Hilbert-Tree/Stage 2/Stage 3),
+обмежено 500 записами. Нова колонка `prefilter_jobs.rejection_log JSON`.
+
+**K-263 — Візуалізація SMARTS PAINS-збігу на структурі.** Розширює
+K-259: `compute_smarts_pains_alert()` тепер повертає
+`matched_atom_indices` (реальні індекси атомів молекули з RDKit
+`FilterCatalogEntry.GetFilterMatches()`, живо перевірено на EGCG: `[10,
+11, 12, 13, 14, 15, 16, 18]`). `render_structure_2d()` отримав
+`highlight_atoms`, GET `/pharma/library/structure/preview` — query-
+параметр того ж імені (невалідні/поза межами індекси мовчки
+відкидаються, ніколи 400 — це лише візуальна допомога).
+`MoleculeStructure.tsx` — новий проп `highlightAtoms`.
+
+**Верифікація (WORK_DISCIPLINE, усі 4 рівні):**
+1. **Ядро** — нові тести: `test_pharma_prefilter.py` (+14, разом 49/49),
+   `test_cheap_smiles_proxy.py` (+9, разом 35/35), `test_cheminformatics.py`
+   (+7, разом 23/23), `test_pharma_library.py` (+2, разом 80/80). Ширша
+   регресія (`test_pharma.py`+`test_target_reference_screening.py`+
+   `test_target_aware_custom_reference.py`+усі вище): 336/336.
+2. **API/БД** — нова міграція `prefilter_run_introspection_001_add_columns.py`
+   (застосована живо). Живий curl проти реального Docker-контейнера
+   (aspirin/bad1/egcg, `curated_target=egfr`, `detailed_rejection_log=true`):
+   `audit_hash` повернувся, `rejection_log` містив 3 конкретні причини
+   (syntax/stage_0×2), `target_similarity=0.1772` для аспірину проти
+   EGFR — точно збіглося з прямим викликом `target_similarity_scores_batch`.
+3. **SDK/CLI/MCP** — свідомо поза обсягом (партнер не просив; той самий
+   спільний backend-шар пропускає нові поля прозоро, без жодної зміни
+   коду MCP/CLI — перевірено, що обидва вже передають результат "як є").
+4. **Сайт/UI** — Docker rebuild `api`+`web`, `npx tsc --noEmit` чисто.
+   Живий клік у браузері: перемикач "КУРИОВАНА МІШЕНЬ"/"ВЛАСНИЙ СПИСОК",
+   пошук+вибір EGFR з реального списку 133 мішеней, бейдж валідації
+   ("⚠ Перевірено лише на DUD-E (AUC=0.943)..."), реальний upload з
+   увімкненим детальним журналом, AUDIT HASH-поле з кнопкою копіювання
+   (хеш ідентичний тому, що дав curl-тест того самого входу), розгорнута
+   таблиця журналу відхилень з трьома реальними причинами.
+
+**Файли:** `api/routes/pharma_prefilter.py`, `api/utils/prefilter_jobs.py`,
+`core/cheap_smiles_proxy.py`, `api/utils/cheminformatics.py`,
+`api/routes/pharma_library.py` (модифіковано), `alembic/versions/
+prefilter_run_introspection_001_add_columns.py` (новий),
+`medicine-portal/app/(dashboard)/prefilter/page.tsx`,
+`medicine-portal/components/MoleculeStructure.tsx` (модифіковано),
+`tests/unit/test_pharma_prefilter.py`, `tests/unit/test_cheap_smiles_proxy.py`,
+`tests/unit/test_cheminformatics.py`, `tests/unit/test_pharma_library.py`
+(модифіковано). Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

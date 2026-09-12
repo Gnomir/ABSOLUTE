@@ -26,13 +26,30 @@ interface MoleculeStructureProps {
   smiles?: string | null;
   size?: number;
   title?: string;
+  /** K-263: real molecule-atom indices to highlight (e.g. a PAINS SMARTS
+   * match's matched_atom_indices) -- highlights the matched substructure
+   * directly on the 2D depiction instead of only a text label. */
+  highlightAtoms?: number[];
 }
 
-export function MoleculeStructure({ smiles, size = 96, title }: MoleculeStructureProps) {
+export function MoleculeStructure({ smiles, size = 96, title, highlightAtoms }: MoleculeStructureProps) {
   const [failed, setFailed] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
+  const imgRef = React.useRef<HTMLImageElement>(null);
 
   React.useEffect(() => { setFailed(false); setLoaded(false); }, [smiles]);
+
+  // Browser-cached images (e.g. after a parent re-render remounts this
+  // component with the same src) decode synchronously during DOM insertion,
+  // before React's onLoad listener is attached -- the 'load' event never
+  // fires, so `loaded` gets stuck at false and the <img> stays opacity:0
+  // forever even though it rendered correctly. Runs after every render (no
+  // deps) to catch that already-complete case; a no-op once `loaded` is true.
+  React.useEffect(() => {
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  });
 
   const boxStyle: React.CSSProperties = {
     width: size, height: size, flexShrink: 0,
@@ -53,8 +70,11 @@ export function MoleculeStructure({ smiles, size = 96, title }: MoleculeStructur
   // size*2 (retina) drops below that for any thumbnail under 50px and the
   // request 422s — confirmed live (48px row thumbnail -> 96px -> rejected).
   const renderSize = Math.max(100, size * 2);
-  const src = `/api/v1/pharma/library/structure/preview?smiles=${encodeURIComponent(smiles)}`
+  let src = `/api/v1/pharma/library/structure/preview?smiles=${encodeURIComponent(smiles)}`
     + `&format=png&width=${renderSize}&height=${renderSize}`;
+  if (highlightAtoms && highlightAtoms.length > 0) {
+    src += `&highlight_atoms=${highlightAtoms.join(',')}`;
+  }
 
   return (
     <div style={boxStyle}>
@@ -63,6 +83,7 @@ export function MoleculeStructure({ smiles, size = 96, title }: MoleculeStructur
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- backend-rendered PNG, not a Next.js static asset */}
       <img
+        ref={imgRef}
         src={src}
         alt={title ?? smiles}
         width={size}

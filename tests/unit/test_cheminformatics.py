@@ -115,3 +115,120 @@ class TestComputeRingDescriptors:
         assert result["engine"] == "pure_python"
         assert result["ring_heavy_atoms"] == 6
         assert result["total_heavy_atoms"] == 13
+
+
+class TestComputeSmartsPainsAlert:
+    """K-259 (12.09.2026, audit/findings/K.md): real RDKit FilterCatalog
+    PAINS check (480 real Baell & Holloway 2010 SMARTS patterns), as a
+    separate signal alongside api/routes/pharma.py::_pains_alert()'s
+    cheaper property-based approximation. Fixture values are real,
+    live-verified RDKit FilterCatalog results, not assumed."""
+
+    # Epigallocatechin gallate (EGCG) -- real, well-known compound, a
+    # textbook example of a genuine catechol-class PAINS/frequent-hitter.
+    _EGCG = "Oc1cc(O)c2c(c1)OC(c1cc(O)c(O)c(O)c1)C(OC(=O)c1cc(O)c(O)c(O)c1)C2"
+
+    def test_aspirin_clean(self):
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert(_ASPIRIN)
+        assert result["available"] is True
+        assert result["type"] == "NONE"
+        assert result["error"] is None
+
+    def test_real_pains_positive_compound_detected(self):
+        """EGCG must be flagged by the REAL SMARTS catalog -- proves this
+        function does genuine substructure matching, not a no-op."""
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert(self._EGCG)
+        assert result["available"] is True
+        assert result["type"] == "PAINS_SMARTS_MATCH"
+        assert result["description"] is not None
+
+    def test_gefitinib_is_smarts_clean_unlike_property_based_flag(self):
+        """The concrete, named false-positive case from K-254/K-256: real
+        RDKit SMARTS says gefitinib is PAINS-clean, even though the
+        cheaper property-based _pains_alert() flags it as
+        REACTIVE_ELECTROPHILE. This is the exact disagreement this
+        function exists to surface to the researcher."""
+        from api.routes.pharma import _pains_alert
+        from api.utils.cheminformatics import compute_smarts_pains_alert, parse_smiles
+
+        gefitinib = "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1"
+        smarts_result = compute_smarts_pains_alert(gefitinib)
+        assert smarts_result["type"] == "NONE"
+
+        d = parse_smiles(gefitinib)
+        property_result = _pains_alert(d["mw"], d["logp"], d["hbd"], d["hba"], d["rot_bonds"])
+        assert property_result["type"] == "REACTIVE_ELECTROPHILE"
+
+    def test_invalid_smiles_returns_error_not_raise(self):
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert("NOT_A_REAL_SMILES_!!!")
+        assert result["available"] is True
+        assert result["error"] is not None
+        assert result["type"] is None
+
+    def test_rdkit_unavailable_returns_honest_unavailable_status(self, monkeypatch):
+        import builtins
+        real_import = builtins.__import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == "rdkit":
+                raise ImportError("simulated: rdkit not installed")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert(_ASPIRIN)
+        assert result["available"] is False
+        assert result["error"] is not None
+
+    def test_match_returns_real_matched_atom_indices(self):
+        """K-263: matched_atom_indices must be real molecule-atom indices
+        (RDKit's own FilterCatalogEntry.GetFilterMatches()), usable to
+        highlight the exact PAINS motif on the 2D depiction -- live-
+        verified once against EGCG before writing this test."""
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert(self._EGCG)
+        indices = result["matched_atom_indices"]
+        assert indices == sorted(indices)
+        assert len(indices) > 0
+        assert all(isinstance(i, int) and i >= 0 for i in indices)
+
+    def test_clean_compound_has_empty_matched_atom_indices(self):
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert(_ASPIRIN)
+        assert result["matched_atom_indices"] == []
+
+    def test_invalid_smiles_has_empty_matched_atom_indices(self):
+        from api.utils.cheminformatics import compute_smarts_pains_alert
+        result = compute_smarts_pains_alert("NOT_A_REAL_SMILES_!!!")
+        assert result["matched_atom_indices"] == []
+
+
+class TestRenderStructure2DHighlight:
+    """K-263 (12.09.2026, audit/findings/K.md): highlight_atoms lets a
+    caller mark specific real atom indices on the depiction (e.g. a PAINS
+    SMARTS match's matched_atom_indices)."""
+
+    def test_valid_highlight_atoms_renders_successfully(self):
+        from api.utils.cheminformatics import render_structure_2d
+        png = render_structure_2d(_ASPIRIN, fmt="png", highlight_atoms=[0, 1, 2])
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_out_of_range_highlight_atoms_silently_dropped_not_raised(self):
+        from api.utils.cheminformatics import render_structure_2d
+        # aspirin has 13 heavy atoms -- indices 9999/-5 are out of range
+        png = render_structure_2d(_ASPIRIN, fmt="png", highlight_atoms=[9999, -5, 1])
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_svg_with_highlight_atoms(self):
+        from api.utils.cheminformatics import render_structure_2d
+        svg = render_structure_2d(_ASPIRIN, fmt="svg", highlight_atoms=[0, 1])
+        assert b"<svg" in svg[:200]
+
+    def test_no_highlight_atoms_unchanged_behavior(self):
+        from api.utils.cheminformatics import render_structure_2d
+        png = render_structure_2d(_ASPIRIN, fmt="png")
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"

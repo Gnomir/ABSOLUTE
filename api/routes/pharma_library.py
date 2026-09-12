@@ -778,6 +778,15 @@ async def preview_structure_get(
     format: str = Query("png", pattern="^(png|svg)$"),
     width: int = Query(400, ge=100, le=1000),
     height: int = Query(400, ge=100, le=1000),
+    highlight_atoms: Optional[str] = Query(
+        None, max_length=1000,
+        description="K-263: comma-separated real molecule-atom indices to "
+                     "highlight (e.g. a PAINS SMARTS match's "
+                     "matched_atom_indices). Non-integer or out-of-range "
+                     "entries are silently ignored, never a 400 — this is a "
+                     "pure visual aid, never worth failing the image "
+                     "request over a stale index.",
+    ),
 ):
     """Same as the POST version above, but a plain GET so it can be used
     directly as an <img src="..."> — no fetch()+blob:-URL indirection needed
@@ -786,8 +795,17 @@ async def preview_structure_get(
     which shows up as a bare, unshareable "blob:http://..." address in
     DevTools/right-click. This endpoint is stateless and unauthenticated by
     design (same as the POST version), so a plain image request is safe."""
+    parsed_highlights: Optional[List[int]] = None
+    if highlight_atoms:
+        parsed_highlights = []
+        for tok in highlight_atoms.split(",")[:200]:
+            tok = tok.strip()
+            if tok.isdigit():
+                parsed_highlights.append(int(tok))
+
     try:
-        image_bytes = render_structure_2d(smiles, fmt=format, width=width, height=height)
+        image_bytes = render_structure_2d(
+            smiles, fmt=format, width=width, height=height, highlight_atoms=parsed_highlights)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except RuntimeError as e:

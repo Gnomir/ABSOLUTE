@@ -692,14 +692,101 @@ def compute_ring_descriptors(smiles: str) -> Dict[str, Any]:
         }
 
 
+_smarts_pains_catalog = None  # lazy singleton -- 480 real SMARTS patterns, compile once
+
+
+def _get_smarts_pains_catalog():
+    global _smarts_pains_catalog
+    if _smarts_pains_catalog is None:
+        from rdkit.Chem import FilterCatalog
+        params = FilterCatalog.FilterCatalogParams()
+        params.AddCatalog(FilterCatalog.FilterCatalogParams.FilterCatalogs.PAINS)
+        _smarts_pains_catalog = FilterCatalog.FilterCatalog(params)
+    return _smarts_pains_catalog
+
+
+def compute_smarts_pains_alert(smiles: str) -> Dict[str, Any]:
+    """
+    Real SMARTS-substructure PAINS check (K-259, 12.09.2026, audit/findings/
+    K.md) -- RDKit's built-in FilterCatalog with the real, curated 480-
+    pattern PAINS_A/B/C SMARTS set from Baell & Holloway, J. Med. Chem.
+    2010, 53, 2719-2740 (the actual paper the property-based
+    api/routes/pharma.py::_pains_alert() only APPROXIMATES via physical-
+    property bands, disclosed there as "~30-50% false-positive rate").
+
+    This is a SEPARATE, ADDITIONAL signal -- it does not replace or modify
+    _pains_alert()'s existing behavior anywhere it's already used (pharma
+    screening, the prefilter cascade's Stage 0 gate). It exists to give a
+    researcher the real substructure-match verdict ALONGSIDE the cheaper
+    property-based one, so they can judge for themselves when the two
+    disagree, exactly the case found in K-254/K-256: gefitinib (real,
+    approved EGFR inhibitor) trips the property-based REACTIVE_ELECTROPHILE
+    band but is SMARTS-clean (live-verified against this exact function
+    before writing this docstring) -- a concrete, named false positive of
+    the cheaper method, not a hypothetical one.
+
+    Unlike parse_smiles()/compute_ring_descriptors(), there is no pure-
+    Python fallback here -- matching 480 real literature SMARTS patterns
+    without RDKit's substructure-matching engine would mean reimplementing
+    a subgraph isomorphism matcher from scratch, which is exactly the kind
+    of "looks like real chemistry, isn't" trap already found and flagged
+    in independent audits of this project's own draft materials (see
+    13.04-20.04/filter/ЖУРНАЛ АУДИТУ.md §2, §4 -- naive substring/regex
+    "SMARTS" matching). When RDKit is unavailable, this returns an honest
+    "unavailable" status, never a fabricated verdict.
+
+    K-263 (12.09.2026, audit/findings/K.md): also returns
+    `matched_atom_indices` -- the real molecule-atom indices (RDKit's own
+    FilterCatalogEntry.GetFilterMatches()) that make up the matched
+    substructure, so a caller can highlight exactly where the PAINS motif
+    sits on the 2D depiction (see render_structure_2d()'s highlight_atoms
+    param) instead of only showing a text label. Empty list when
+    type != "PAINS_SMARTS_MATCH". Live-verified on EGCG: [10, 11, 12, 13,
+    14, 15, 16, 18] for its "catechol_A(92)" match.
+    """
+    try:
+        from rdkit import Chem
+    except ImportError:
+        return {"available": False, "type": None, "description": None,
+                "error": "RDKit not installed -- no pure-Python SMARTS matcher exists for this check",
+                "matched_atom_indices": []}
+
+    try:
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            return {"available": True, "type": None, "description": None,
+                    "error": f"Invalid SMILES (RDKit): '{smiles}'", "matched_atom_indices": []}
+        catalog = _get_smarts_pains_catalog()
+        entry = catalog.GetFirstMatch(mol)
+        if entry is None:
+            return {"available": True, "type": "NONE", "description": None, "error": None,
+                    "matched_atom_indices": []}
+        atom_indices = sorted({pair[1] for match in entry.GetFilterMatches(mol) for pair in match.atomPairs})
+        return {"available": True, "type": "PAINS_SMARTS_MATCH",
+                "description": entry.GetDescription(), "error": None,
+                "matched_atom_indices": atom_indices}
+    except Exception as exc:
+        logger.error("compute_smarts_pains_alert failed for '%s': %s", smiles, exc)
+        return {"available": True, "type": None, "description": None,
+                "error": f"Internal error: {exc}", "matched_atom_indices": []}
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 2D structure rendering (RDKit only — no pure-Python equivalent exists for
 # molecular layout/depiction, unlike the descriptor dual-core above)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def render_structure_2d(smiles: str, fmt: str = "png",
-                         width: int = 400, height: int = 400) -> bytes:
+                         width: int = 400, height: int = 400,
+                         highlight_atoms: Optional[List[int]] = None) -> bytes:
     """Render a 2D depiction of a molecule.
+
+    highlight_atoms (K-263, 12.09.2026, audit/findings/K.md): optional
+    real molecule-atom indices to highlight -- e.g. the
+    matched_atom_indices returned by compute_smarts_pains_alert() for a
+    real PAINS substructure match. Out-of-range indices are silently
+    dropped (never raises) rather than letting RDKit throw on a caller's
+    stale index against a since-changed molecule.
 
     Raises:
         RuntimeError: RDKit is not installed.
@@ -721,15 +808,26 @@ def render_structure_2d(smiles: str, fmt: str = "png",
     if mol is None or mol.GetNumAtoms() == 0:
         raise ValueError(f"Invalid SMILES: '{smiles}'")
 
+    n_atoms = mol.GetNumAtoms()
+    valid_highlights = (
+        [i for i in highlight_atoms if 0 <= i < n_atoms] if highlight_atoms else None
+    )
+
     if fmt == "svg":
         from rdkit.Chem.Draw import rdMolDraw2D
         drawer = rdMolDraw2D.MolDraw2DSVG(width, height)
-        drawer.DrawMolecule(mol)
+        if valid_highlights:
+            drawer.DrawMolecule(mol, highlightAtoms=valid_highlights)
+        else:
+            drawer.DrawMolecule(mol)
         drawer.FinishDrawing()
         return drawer.GetDrawingText().encode("utf-8")
 
     import io
-    img = Draw.MolToImage(mol, size=(width, height))
+    if valid_highlights:
+        img = Draw.MolToImage(mol, size=(width, height), highlightAtoms=valid_highlights)
+    else:
+        img = Draw.MolToImage(mol, size=(width, height))
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()

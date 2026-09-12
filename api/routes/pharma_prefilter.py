@@ -59,6 +59,8 @@ from api.utils.prefilter_jobs import (
     list_jobs,
     run_prefilter_job,
 )
+from core.target_reference_screening import get_manifest, known_targets
+from core.target_prefilter_validation import get_validation_status
 
 router = APIRouter()
 
@@ -139,6 +141,36 @@ class PrefilterUploadResponse(BaseModel):
     total_input: int
 
 
+@router.get("/pharma/prefilter/curated-targets")
+async def list_curated_targets():
+    """K-260 (12.09.2026, audit/findings/K.md): lets a researcher pick a
+    real, already-curated reference-active target for Stage 3 (Target-
+    Aware Tanimoto) instead of having to source their own reference SMILES.
+    Pure composition of already-real, already-live data -- no new science:
+    core/target_reference_screening.py's 137 curated targets (real ChEMBL
+    IC50/Ki<=100nM potent actives, the same database /pharma/screen uses)
+    + core/target_prefilter_validation.py's honest DUD-E/LIT-PCBA external-
+    validation status (only 32/137 have been externally validated -- the
+    other 105 are disclosed as "untested", never silently treated the same
+    as a validated target)."""
+    manifest = get_manifest() or {}
+    targets_meta = manifest.get("targets", {})
+    targets = []
+    for key in known_targets():
+        meta = targets_meta.get(key, {})
+        validation = get_validation_status(key) or {"externally_validated": False, "benchmarks_tested": []}
+        targets.append({
+            "key": key,
+            "target_name": meta.get("target_name", key),
+            "chembl_target_id": meta.get("chembl_target_id"),
+            "n_compounds": meta.get("n_compounds"),
+            "externally_validated": validation.get("externally_validated", False),
+            "benchmarks_tested": validation.get("benchmarks_tested", []),
+            "auc_after_fix": (validation.get("litpcba") or validation.get("dude") or {}).get("auc_after_fix"),
+        })
+    return {"status": "ok", "targets": targets, "count": len(targets)}
+
+
 @router.post("/pharma/prefilter/upload", status_code=202, response_model=PrefilterUploadResponse)
 async def upload_prefilter_batch(
     request: Request,
@@ -181,6 +213,22 @@ async def upload_prefilter_batch(
                      "your references — verify your reference set's own "
                      "quality before trusting a high weight.",
     ),
+    curated_target: Optional[str] = Form(
+        None,
+        description="OPTIONAL (K-260): alternative to reference_active_smiles "
+                     "— pick one of the already-curated targets from GET "
+                     ".../curated-targets (real ChEMBL potent actives) "
+                     "instead of supplying your own reference SMILES. "
+                     "Mutually exclusive with reference_active_smiles.",
+    ),
+    detailed_rejection_log: bool = Form(
+        False,
+        description="OPTIONAL (K-262): when true, records WHY each excluded "
+                     "candidate was dropped (which stage, which check), "
+                     "capped at 500 entries, instead of only the aggregate "
+                     "funnel counts. Off by default — adds bookkeeping "
+                     "overhead per candidate.",
+    ),
 ):
     """Submit a batch of compounds for the 3-stage cascade pre-filter
     (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
@@ -209,6 +257,16 @@ async def upload_prefilter_batch(
     )
 
     ref_actives = _parse_reference_smiles(reference_active_smiles)
+    curated_target = curated_target.strip().lower() if curated_target and curated_target.strip() else None
+
+    if curated_target and ref_actives:
+        raise HTTPException(
+            400, "Оберіть один режим Target-Aware Tanimoto: 'curated_target' АБО "
+                 "'reference_active_smiles', не обидва одночасно.",
+        )
+    if curated_target and curated_target not in known_targets():
+        raise HTTPException(400, f"Невідома курована мішень: '{curated_target}'. "
+                                  f"Див. GET /pharma/prefilter/curated-targets.")
 
     job_id = await create_job(
         account_id=account_id,
@@ -221,7 +279,9 @@ async def upload_prefilter_batch(
             "pharmacophore_dim_n": pharmacophore_dim_n,
             "target_pocket_volume_angstrom3": target_pocket_volume_angstrom3,
             "reference_active_count": len(ref_actives),
-            "target_similarity_weight": target_similarity_weight if ref_actives else None,
+            "target_similarity_weight": target_similarity_weight if (ref_actives or curated_target) else None,
+            "curated_target": curated_target,
+            "detailed_rejection_log": detailed_rejection_log,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
@@ -230,6 +290,7 @@ async def upload_prefilter_batch(
         run_prefilter_job, job_id, candidates, min_score, top_k,
         pharmacophore_dim_n, target_pocket_volume_angstrom3,
         ref_actives, target_similarity_weight,
+        curated_target, detailed_rejection_log,
     )
 
     return PrefilterUploadResponse(

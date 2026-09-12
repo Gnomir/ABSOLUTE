@@ -91,10 +91,12 @@ async def mark_completed(
             await session.execute(text("""
                 INSERT INTO prefilter_results
                   (job_id, compound_id, smiles, score_p, mw, logp, hbd, hba,
-                   rotatable_bonds, pains_alert, delta_g_kcal_mol, target_similarity)
+                   rotatable_bonds, pains_alert, pains_smarts_alert,
+                   delta_g_kcal_mol, target_similarity)
                 VALUES
                   (:job_id, :compound_id, :smiles, :score_p, :mw, :logp, :hbd, :hba,
-                   :rotatable_bonds, :pains_alert, :delta_g_kcal_mol, :target_similarity)
+                   :rotatable_bonds, :pains_alert, :pains_smarts_alert,
+                   :delta_g_kcal_mol, :target_similarity)
             """), [
                 {
                     "job_id": job_id,
@@ -107,6 +109,7 @@ async def mark_completed(
                     "hba": r.get("hba"),
                     "rotatable_bonds": r.get("rotatable_bonds"),
                     "pains_alert": json.dumps(r.get("pains_alert")) if r.get("pains_alert") is not None else None,
+                    "pains_smarts_alert": json.dumps(r.get("pains_smarts_alert")) if r.get("pains_smarts_alert") is not None else None,
                     "delta_g_kcal_mol": r.get("delta_g_kcal_mol"),
                     "target_similarity": r.get("target_similarity"),
                 }
@@ -119,7 +122,8 @@ async def mark_completed(
                 total_input = :total_input, total_retained = :total_retained,
                 stage0_survivors = :stage0_survivors, stage1_survivors = :stage1_survivors,
                 mean_score = :mean_score, p50_score = :p50_score,
-                p90_score = :p90_score, p99_score = :p99_score
+                p90_score = :p90_score, p99_score = :p99_score,
+                audit_hash = :audit_hash, rejection_log = :rejection_log
             WHERE id = :id
         """), {
             "id": job_id,
@@ -131,6 +135,8 @@ async def mark_completed(
             "p50_score": stats.get("p50_score"),
             "p90_score": stats.get("p90_score"),
             "p99_score": stats.get("p99_score"),
+            "audit_hash": stats.get("audit_hash"),
+            "rejection_log": json.dumps(stats["rejection_log"]) if stats.get("rejection_log") is not None else None,
         })
         await session.commit()
 
@@ -154,6 +160,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                    pharmacophore_dim_n, total_input, total_retained,
                    stage0_survivors, stage1_survivors,
                    mean_score, p50_score, p90_score, p99_score,
+                   audit_hash, rejection_log,
                    request_params, error, created_at, started_at, completed_at
             FROM prefilter_jobs WHERE id = :id
         """), {"id": job_id})
@@ -163,7 +170,8 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
 
         results_rows = await session.execute(text("""
             SELECT compound_id, smiles, score_p, mw, logp, hbd, hba,
-                   rotatable_bonds, pains_alert, delta_g_kcal_mol, target_similarity
+                   rotatable_bonds, pains_alert, pains_smarts_alert,
+                   delta_g_kcal_mol, target_similarity
             FROM prefilter_results
             WHERE job_id = :job_id
             ORDER BY score_p DESC, id ASC
@@ -188,6 +196,11 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         "p50_score": m["p50_score"],
         "p90_score": m["p90_score"],
         "p99_score": m["p99_score"],
+        "audit_hash": m["audit_hash"],
+        # rejection_log is a `json`-typed column -- already a native
+        # list/None on read, same auto-decode behavior noted below for
+        # pains_alert/pains_smarts_alert.
+        "rejection_log": m["rejection_log"],
         "request_params": json.loads(m["request_params"]) if m["request_params"] else None,
         "error": m["error"],
         "created_at": _isoformat(m["created_at"]),
@@ -210,6 +223,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                 # on any completed job with results, caught live via a real
                 # upload (K-249 verification).
                 "pains_alert": r._mapping["pains_alert"],
+                "pains_smarts_alert": r._mapping["pains_smarts_alert"],
                 "delta_g_kcal_mol": r._mapping["delta_g_kcal_mol"],
                 "target_similarity": r._mapping["target_similarity"],
             }
@@ -265,6 +279,44 @@ def _percentile(sorted_scores: List[float], pct: float) -> float:
     return sorted_scores[idx]
 
 
+def _compute_audit_hash(
+    min_score: float, top_k: Optional[int], pharmacophore_dim_n: float,
+    target_pocket_volume_angstrom3: float, curated_target: Optional[str],
+    total_input: int, total_retained: int, final_results: List[Dict[str, Any]],
+) -> str:
+    """K-261 (12.09.2026, audit/findings/K.md): a reproducibility hash for
+    this run -- adapted from 13.04-20.04/filter/ЖУРНАЛ АУДИТУ.md §3
+    (відсів-салоєд.md::prefilter_engine_v2.py::_generate_run_id).
+    Deliberately excludes job_id (a random UUID per submission) -- the
+    point of a reproducibility hash is that two DIFFERENT job submissions
+    of the SAME input library with the SAME cascade parameters produce the
+    SAME hash, so a researcher (or auditor) can verify a re-run matches a
+    prior one. This is a reproducibility fingerprint, NOT a certificate and
+    NOT a regulatory-compliance claim -- callers must not present it as
+    either."""
+    import hashlib
+
+    top = [
+        {"compound_id": r["compound_id"], "score_p": round(float(r["score_p"]), 6)}
+        for r in sorted(final_results, key=lambda c: c["score_p"], reverse=True)[:50]
+    ]
+    payload = {
+        "params": {
+            "min_score": min_score, "top_k": top_k,
+            "pharmacophore_dim_n": pharmacophore_dim_n,
+            "target_pocket_volume_angstrom3": target_pocket_volume_angstrom3,
+            "curated_target": curated_target,
+        },
+        "total_input": total_input, "total_retained": total_retained,
+        "top": top,
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+_REJECTION_LOG_CAP = 500
+
+
 async def run_prefilter_job(
     job_id: str,
     candidates: List[Tuple[str, str, float]],  # (compound_id, smiles, pharmacophore_dim_n)
@@ -274,6 +326,8 @@ async def run_prefilter_job(
     target_pocket_volume_angstrom3: float,
     reference_active_smiles: Optional[List[str]] = None,
     target_similarity_weight: float = 0.5,
+    curated_target: Optional[str] = None,
+    detailed_rejection_log: bool = False,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
@@ -299,7 +353,14 @@ async def run_prefilter_job(
       ring/heavy-atom/volume descriptors -- a candidate that barely passed
       Stage 1 can still be rejected here if min_score is not met again
       after the 3D penalty, same progressive-narrowing pattern as
-      api/routes/pharma_cascade.py's own multi-stage design.
+      api/routes/pharma_cascade.py's own multi-stage design. Each Stage-2
+      survivor also gets a real SMARTS-substructure PAINS check (K-259,
+      api/utils/cheminformatics.py::compute_smarts_pains_alert -- RDKit's
+      480-pattern FilterCatalog), stored as pains_smarts_alert ALONGSIDE
+      the existing property-based pains_alert -- an additional disclosure
+      signal, never used to filter or re-rank (a candidate is never
+      rejected here for a SMARTS match the researcher hasn't asked to
+      gate on).
 
       Stage 3 (Target-Aware Tanimoto, OPTIONAL, off by default): only runs
       when the researcher explicitly supplies reference_active_smiles --
@@ -317,6 +378,22 @@ async def run_prefilter_job(
       progressive-narrowing rule as every other stage; it is never used to
       resurrect a Stage-0/1/2 rejection.
 
+    curated_target (K-260, alternative to reference_active_smiles): picks
+    one of core/target_reference_screening.py's 137 already-curated real
+    ChEMBL-active targets instead of requiring the researcher to source
+    their own reference SMILES -- routes Stage 3 through
+    target_similarity_scores_batch() instead of
+    custom_reference_similarity_scores_batch(), same blending formula.
+
+    detailed_rejection_log (K-262, off by default): when true, records a
+    bounded (500-entry) {compound_id, smiles, stage, reason} list of WHY
+    each excluded candidate was dropped -- including a real, RDKit-free
+    SMILES syntax check (core/cheap_smiles_proxy.py::smiles_syntax_error,
+    balanced brackets + ring-closure-digit parity) for a specific reason
+    instead of a generic "invalid SMILES". Adds no behavior change to
+    accept/reject decisions, only a legible reason when a researcher wants
+    to debug why their whole library got filtered out.
+
     Every stage calls the same real, already-routed engine -- none of this
     reimplements core/CORE_FREEZE_CERTIFICATE.md's frozen formula."""
     await mark_running(job_id)
@@ -326,8 +403,12 @@ async def run_prefilter_job(
 
         from api.routes.pharma import _pains_alert
         from api.routes.pharma_library import _LIPINSKI_MW, _lipinski
-        from api.utils.cheminformatics import compute_ring_descriptors, parse_smiles
-        from core.cheap_smiles_proxy import provably_exceeds_lipinski_mw
+        from api.utils.cheminformatics import (
+            compute_ring_descriptors,
+            compute_smarts_pains_alert,
+            parse_smiles,
+        )
+        from core.cheap_smiles_proxy import provably_exceeds_lipinski_mw, smiles_syntax_error
         from core.entropic_tensor_prefilter import calculate_3d_score, delta_g_kcal_mol
         from core.hilbert_tree_prefilter import build_tree, search_tree
         from core.zero_io_prefilter import is_valid_mask, pack_records, unpack_records
@@ -342,11 +423,29 @@ async def run_prefilter_job(
         dims = np.zeros(total_input, dtype=np.float32)
         flags = np.zeros(total_input, dtype=np.uint32)
 
+        rejection_log: List[Dict[str, Any]] = [] if detailed_rejection_log else None  # type: ignore[assignment]
+
+        def _log_rejection(idx: int, stage: str, reason: str) -> None:
+            if rejection_log is not None and len(rejection_log) < _REJECTION_LOG_CAP:
+                rejection_log.append({
+                    "compound_id": id_lookup[idx], "smiles": smiles_lookup[idx],
+                    "stage": stage, "reason": reason,
+                })
+
         stage_minus1_skipped = 0
         for i, (compound_id, smiles, dim_n) in enumerate(candidates):
             id_lookup.append(compound_id)
             smiles_lookup.append(smiles)
             dims[i] = dim_n
+
+            # K-262: cheap, RDKit-free syntax classification -- purely a
+            # legible REASON for the rejection log, never an accept/reject
+            # decision on its own (a syntactically broken SMILES fails
+            # parse_smiles() below regardless of this check).
+            if detailed_rejection_log:
+                syntax_err = smiles_syntax_error(smiles)
+                if syntax_err:
+                    _log_rejection(i, "syntax", syntax_err)
 
             # Stage -1 (K-258): a real, provable lower bound on molecular
             # weight computed from the raw SMILES string ALONE (no RDKit
@@ -360,10 +459,13 @@ async def run_prefilter_job(
             # dissertation measured as >99% of this job's wall-clock time.
             if provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
                 stage_minus1_skipped += 1
+                _log_rejection(i, "stage_-1", "Доведена нижня межа маси (лише важкі атоми з "
+                                               f"сирого SMILES) перевищує ліміт Lipinski MW={_LIPINSKI_MW}")
                 continue  # flags[i] stays 0 -- same fate as a real Lipinski-MW failure
 
             desc = parse_smiles(smiles)
             if desc.get("error"):
+                _log_rejection(i, "stage_0", f"RDKit не зміг розпарсити SMILES: {desc.get('error')}")
                 continue  # flags[i] stays 0 -- fails Stage 0 bitmask entirely
 
             bit_flags = 0b0001  # bit0: valid parse
@@ -393,6 +495,16 @@ async def run_prefilter_job(
                 "pains": pains, "ring_desc": ring_desc,
             }
 
+            if detailed_rejection_log and bit_flags != 0b1111:
+                failed_checks = []
+                if not (bit_flags & 0b0010):
+                    failed_checks.append("не пройшов Lipinski Rule-of-Five")
+                if not (bit_flags & 0b0100):
+                    failed_checks.append(f"PAINS-збіг (властивості): {pains.get('type')}")
+                if not (bit_flags & 0b1000):
+                    failed_checks.append(f"не вдалось обчислити кільцеві дескриптори: {ring_desc.get('error')}")
+                _log_rejection(i, "stage_0", "; ".join(failed_checks))
+
         if stage_minus1_skipped:
             logger.info(
                 "Prefilter job %s: Stage -1 cheap MW pre-screen skipped RDKit "
@@ -408,10 +520,15 @@ async def run_prefilter_job(
         stage0_survivors = int(len(stage0_indices))
 
         if stage0_survivors == 0:
+            audit_hash = _compute_audit_hash(
+                min_score, top_k, pharmacophore_dim_n,
+                target_pocket_volume_angstrom3, curated_target, total_input, 0, [],
+            )
             await mark_completed(job_id, {
                 "total_input": total_input, "total_retained": 0,
                 "stage0_survivors": 0, "stage1_survivors": 0,
                 "mean_score": 0.0, "p50_score": 0.0, "p90_score": 0.0, "p99_score": 0.0,
+                "audit_hash": audit_hash, "rejection_log": rejection_log,
             }, [])
             return
 
@@ -424,11 +541,23 @@ async def run_prefilter_job(
         hilbert_hits, _hilbert_stats = search_tree(tree, min_score=min_score, target_n=pharmacophore_dim_n)
         stage1_survivors = int(len(hilbert_hits))
 
+        if detailed_rejection_log:
+            hilbert_survivor_ids = {int(numeric_id) for numeric_id, _ in hilbert_hits}
+            for idx in s0_ids.tolist():
+                if idx not in hilbert_survivor_ids:
+                    _log_rejection(idx, "stage_1", "Amplitude score (Hilbert-Tree) нижче min_score "
+                                                    f"для pharmacophore_dim_n={pharmacophore_dim_n}")
+
         if stage1_survivors == 0:
+            audit_hash = _compute_audit_hash(
+                min_score, top_k, pharmacophore_dim_n,
+                target_pocket_volume_angstrom3, curated_target, total_input, 0, [],
+            )
             await mark_completed(job_id, {
                 "total_input": total_input, "total_retained": 0,
                 "stage0_survivors": stage0_survivors, "stage1_survivors": 0,
                 "mean_score": 0.0, "p50_score": 0.0, "p90_score": 0.0, "p99_score": 0.0,
+                "audit_hash": audit_hash, "rejection_log": rejection_log,
             }, [])
             return
 
@@ -458,6 +587,8 @@ async def run_prefilter_job(
                 dg = float(delta_g_kcal_mol(score_3d))
 
             if score_3d < min_score:
+                _log_rejection(i, "stage_2", f"3D score {score_3d:.4f} < min_score {min_score} "
+                                              "після стеричного/ентропійного штрафу")
                 continue
 
             final_results.append({
@@ -466,18 +597,37 @@ async def run_prefilter_job(
                 "score_p": score_3d,
                 "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
                 "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
+                # K-259: real RDKit FilterCatalog SMARTS PAINS check, an
+                # ADDITIONAL signal alongside the property-based pains_alert
+                # above -- computed only for Stage-2 survivors (bounded by
+                # top_k), not the raw input batch, since 480-pattern
+                # substructure matching is real RDKit work, unlike the cheap
+                # property bands used for the Stage 0 gate.
+                "pains_smarts_alert": compute_smarts_pains_alert(smiles_lookup[i]),
                 "delta_g_kcal_mol": dg,
                 "target_similarity": None,
             })
 
         # ── Stage 3 (optional): Target-Aware Tanimoto boost ────────────────────
+        # K-260: curated_target (a real, already-curated ChEMBL target) is an
+        # alternative to a researcher-supplied reference_active_smiles list --
+        # mutually exclusive at the API layer (pharma_prefilter.py rejects
+        # both being set), so at most one of these branches ever runs.
         valid_refs = [s for s in (reference_active_smiles or []) if s and s.strip()]
-        if valid_refs and final_results:
-            from core.target_reference_screening import custom_reference_similarity_scores_batch
-
+        run_stage3 = (valid_refs or curated_target) and final_results
+        if run_stage3:
             weight = max(0.0, min(1.0, target_similarity_weight))
             query_smiles = [r["smiles"] for r in final_results]
-            similarities = custom_reference_similarity_scores_batch(query_smiles, valid_refs)
+
+            if curated_target:
+                from core.target_reference_screening import target_similarity_scores_batch
+                similarities = [
+                    (m or {}).get("similarity") if isinstance(m, dict) else m
+                    for m in target_similarity_scores_batch(query_smiles, curated_target)
+                ]
+            else:
+                from core.target_reference_screening import custom_reference_similarity_scores_batch
+                similarities = custom_reference_similarity_scores_batch(query_smiles, valid_refs)
 
             boosted: List[Dict[str, Any]] = []
             for r, sim in zip(final_results, similarities):
@@ -490,6 +640,13 @@ async def run_prefilter_job(
                     continue
                 blended = weight * sim + (1.0 - weight) * r["score_p"]
                 if blended < min_score:
+                    if rejection_log is not None and len(rejection_log) < _REJECTION_LOG_CAP:
+                        rejection_log.append({
+                            "compound_id": r["compound_id"], "smiles": r["smiles"],
+                            "stage": "stage_3",
+                            "reason": f"Змішаний score {blended:.4f} < min_score {min_score} "
+                                      "після Target-Aware Tanimoto",
+                        })
                     continue
                 r = dict(r)
                 r["score_p"] = blended
@@ -503,6 +660,11 @@ async def run_prefilter_job(
             final_results = final_results[:top_k]
 
         scores = sorted(c["score_p"] for c in final_results)
+        audit_hash = _compute_audit_hash(
+            min_score, top_k, pharmacophore_dim_n,
+            target_pocket_volume_angstrom3, curated_target,
+            total_input, len(final_results), final_results,
+        )
         stats = {
             "total_input": total_input,
             "total_retained": len(final_results),
@@ -512,6 +674,8 @@ async def run_prefilter_job(
             "p50_score": _percentile(scores, 0.50),
             "p90_score": _percentile(scores, 0.90),
             "p99_score": _percentile(scores, 0.99),
+            "audit_hash": audit_hash,
+            "rejection_log": rejection_log,
         }
 
         await mark_completed(job_id, stats, final_results)
