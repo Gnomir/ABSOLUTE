@@ -3,9 +3,10 @@
 import SettingsLayout from '@/components/SettingsLayout';
 import TabNavigation from '@/components/TabNavigation';
 import apiClient, { extractApiError } from '@/lib/api-client';
-import { Bell, Cpu, Database, Key, Loader2, Moon, Shield, Zap } from 'lucide-react';
+import { Bell, Cpu, Database, Key, Loader2, Moon, Plus, Shield, Trash2, Users, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { OrgService, OrgSummary, OrgDetail } from '@/lib/services/org-service';
 
 interface Profile { email: string; full_name: string; phone: string; company: string; }
 
@@ -15,6 +16,7 @@ const tabs = [
     { id: 'api',             label: 'API & Keys',       description: 'License & tokens' },
     { id: 'security',        label: 'Security',         description: 'Password & 2FA' },
     { id: 'compute-engine',  label: 'Compute Engine',   description: 'Engine selection' },
+    { id: 'team',            label: 'Team',             description: 'Shared org account' },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -51,6 +53,7 @@ export default function UserSettingsPage() {
                     {activeTab === 'api'            && <ApiTab />}
                     {activeTab === 'security'       && <SecurityTab />}
                     {activeTab === 'compute-engine' && <ComputeEngineTab />}
+                    {activeTab === 'team'           && <TeamTab />}
                 </div>
             </div>
         </SettingsLayout>
@@ -602,6 +605,191 @@ function ComputeEngineTab() {
             <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid var(--amber)', padding: '0.5rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--amber)', lineHeight: 1.5 }}>
                 NOTE: ENGINE OVERRIDE APPLIES TO ALL COMPUTE ENDPOINTS. RUST NATIVE CAPS AT 1023 QUBITS. CHANGES TAKE EFFECT IMMEDIATELY (REDIS TTL: 1 HOUR).
             </div>
+
+            {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: msgType === 'error' ? 'var(--red)' : 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
+        </div>
+    );
+}
+
+// ── Team ─────────────────────────────────────────────────────────────────────
+// K-227 (02.09.2026): backend (api/routes/organizations.py + org_manager.py)
+// existed with 28 passing tests and zero UI in either frontend until now.
+// Shared credits + shared compound library for teams (e.g. university labs)
+// -- an org is just another account under the org:{id} convention, reusing
+// the existing credit/library systems as-is.
+
+function TeamTab() {
+    const [orgs, setOrgs] = useState<OrgSummary[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [detail, setDetail] = useState<OrgDetail | null>(null);
+    const [credits, setCredits] = useState<number | null>(null);
+    const [newOrgName, setNewOrgName] = useState('');
+    const [newMemberEmail, setNewMemberEmail] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [msg, setMsg] = useState('');
+    const [msgType, setMsgType] = useState<'ok' | 'error'>('ok');
+
+    function flash(text: string, type: 'ok' | 'error' = 'ok') {
+        setMsg(text); setMsgType(type); setTimeout(() => setMsg(''), 4000);
+    }
+
+    async function loadOrgs() {
+        setLoading(true);
+        try {
+            const list = await OrgService.listMine();
+            setOrgs(list);
+            if (!selectedId && list.length > 0) setSelectedId(list[0].id);
+        } catch (err) {
+            flash(extractApiError(err, 'НЕ ВДАЛОСЯ ЗАВАНТАЖИТИ ОРГАНІЗАЦІЇ'), 'error');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    useEffect(() => { loadOrgs(); }, []);
+
+    useEffect(() => {
+        if (!selectedId) { setDetail(null); setCredits(null); return; }
+        OrgService.getDetail(selectedId).then(setDetail).catch(() => setDetail(null));
+        OrgService.getCredits(selectedId).then(setCredits).catch(() => setCredits(null));
+    }, [selectedId]);
+
+    async function handleCreate(e: React.FormEvent) {
+        e.preventDefault();
+        if (!newOrgName.trim()) return;
+        setBusy(true);
+        try {
+            const org = await OrgService.create(newOrgName.trim());
+            setNewOrgName('');
+            await loadOrgs();
+            setSelectedId(org.id);
+            flash('✓ ОРГАНІЗАЦІЮ СТВОРЕНО');
+        } catch (err) {
+            flash(extractApiError(err, 'НЕ ВДАЛОСЯ СТВОРИТИ'), 'error');
+        } finally { setBusy(false); }
+    }
+
+    async function handleAddMember(e: React.FormEvent) {
+        e.preventDefault();
+        if (!selectedId || !newMemberEmail.trim()) return;
+        setBusy(true);
+        try {
+            await OrgService.addMember(selectedId, newMemberEmail.trim());
+            setNewMemberEmail('');
+            const d = await OrgService.getDetail(selectedId);
+            setDetail(d);
+            flash('✓ УЧАСНИКА ДОДАНО');
+        } catch (err) {
+            flash(extractApiError(err, 'НЕ ВДАЛОСЯ ДОДАТИ УЧАСНИКА'), 'error');
+        } finally { setBusy(false); }
+    }
+
+    async function handleRemoveMember(email: string) {
+        if (!selectedId) return;
+        setBusy(true);
+        try {
+            await OrgService.removeMember(selectedId, email);
+            const d = await OrgService.getDetail(selectedId);
+            setDetail(d);
+            flash('✓ УЧАСНИКА ВИДАЛЕНО');
+        } catch (err) {
+            flash(extractApiError(err, 'НЕ ВДАЛОСЯ ВИДАЛИТИ'), 'error');
+        } finally { setBusy(false); }
+    }
+
+    if (loading) return <div style={{ textAlign: 'center', padding: '2rem' }}><Loader2 size={16} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} /></div>;
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
+                Командний обліковий запис для лабораторії — спільний баланс кредитів і спільна бібліотека сполук
+                (<code>БІБЛІОТЕКА</code>) для всіх учасників. Власник керує складом; ролі: <b>owner</b> / <b>member</b>.
+            </div>
+
+            {orgs.length === 0 ? (
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', padding: '1rem 0' }}>
+                    У вас ще немає жодної організації.
+                </div>
+            ) : (
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    {orgs.map(o => (
+                        <button
+                            key={o.id}
+                            onClick={() => setSelectedId(o.id)}
+                            style={{
+                                padding: '0.4rem 0.7rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700,
+                                background: selectedId === o.id ? 'var(--bg-void)' : 'transparent',
+                                border: `1px solid ${selectedId === o.id ? 'var(--cyan)' : 'var(--border)'}`,
+                                color: selectedId === o.id ? 'var(--cyan)' : 'var(--text-secondary)', cursor: 'pointer',
+                            }}
+                        >
+                            {o.name} <span style={{ color: 'var(--text-dim)' }}>· {o.role}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {detail && (
+                <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.75rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <Users size={14} style={{ color: 'var(--cyan)' }} />
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>{detail.name}</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>ВАША РОЛЬ: {detail.your_role.toUpperCase()}</span>
+                        {credits !== null && (
+                            <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', fontWeight: 700 }}>
+                                СПІЛЬНИЙ БАЛАНС: {credits} КРЕДИТІВ
+                            </span>
+                        )}
+                    </div>
+
+                    <div>
+                        <div style={labelStyle}>УЧАСНИКИ ({detail.members.length})</div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                            {detail.members.map(m => (
+                                <div key={m.user_id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 0.5rem', background: 'var(--bg-panel)', border: '1px solid var(--border)' }}>
+                                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-primary)', flex: 1 }}>{m.user_id}</span>
+                                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{m.role.toUpperCase()}</span>
+                                    {detail.your_role === 'owner' && m.role !== 'owner' && (
+                                        <button
+                                            onClick={() => handleRemoveMember(m.user_id)}
+                                            disabled={busy}
+                                            style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', padding: '0.1rem' }}
+                                            aria-label="Видалити учасника"
+                                        >
+                                            <Trash2 size={11} />
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {detail.your_role === 'owner' && (
+                        <form onSubmit={handleAddMember} style={{ display: 'flex', gap: '0.4rem' }}>
+                            <input
+                                type="email" required placeholder="email учасника"
+                                value={newMemberEmail} onChange={e => setNewMemberEmail(e.target.value)}
+                                style={{ ...inputStyle, flex: 1 }}
+                            />
+                            <button type="submit" disabled={busy} style={{ ...btnSecondary, opacity: busy ? 0.5 : 1 }}>
+                                <Plus size={12} /> ДОДАТИ
+                            </button>
+                        </form>
+                    )}
+                </div>
+            )}
+
+            <form onSubmit={handleCreate} style={{ display: 'flex', gap: '0.4rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
+                <input
+                    type="text" placeholder="Назва нової організації (напр. Лабораторія X)"
+                    value={newOrgName} onChange={e => setNewOrgName(e.target.value)}
+                    style={{ ...inputStyle, flex: 1 }}
+                />
+                <button type="submit" disabled={busy || !newOrgName.trim()} style={{ ...btnPrimary, opacity: (busy || !newOrgName.trim()) ? 0.5 : 1 }}>
+                    <Plus size={12} /> СТВОРИТИ ОРГАНІЗАЦІЮ
+                </button>
+            </form>
 
             {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: msgType === 'error' ? 'var(--red)' : 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
         </div>

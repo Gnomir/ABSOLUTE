@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle, Clock, Cpu, Loader2, RefreshCw, ShieldAlert, XCircle, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, Bug, CheckCircle, Clock, Cpu, Loader2, RefreshCw, ShieldAlert, XCircle, Zap } from 'lucide-react';
 import { useAuth } from '@/lib/context/auth-context';
 import { MonitoringService, ArchStatus, ArchEvent } from '@/lib/services/monitoring-service';
+import { SupportService, ErrorReportItem } from '@/lib/services/support-service';
 
 // Universal architecture monitoring service (28.08.2026, partner request:
 // "інтегруєш цю статистику в веб сайт, тільки для адмінів, в мій
@@ -53,6 +54,12 @@ export default function AdminMonitoringPage() {
     const [error, setError] = useState('');
     const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
 
+    // K-227 (02.09.2026): browser-side error reports from the new global
+    // error-catcher widget -- surfaced here so a report actually reaches
+    // a reader, not a write-only queue.
+    const [reports, setReports] = useState<ErrorReportItem[]>([]);
+    const [reportsError, setReportsError] = useState('');
+
     const load = useCallback(async () => {
         setRefreshing(true);
         try {
@@ -70,7 +77,24 @@ export default function AdminMonitoringPage() {
             setLoading(false);
             setRefreshing(false);
         }
+
+        try {
+            const rep = await SupportService.listErrorReports({ limit: 50 });
+            setReports(rep);
+            setReportsError('');
+        } catch (e: any) {
+            setReportsError(e?.response?.data?.detail || 'FAILED TO LOAD ERROR REPORTS');
+        }
     }, []);
+
+    async function markReviewed(id: number) {
+        try {
+            await SupportService.updateErrorReportStatus(id, 'reviewed');
+            setReports(prev => prev.map(r => r.id === id ? { ...r, status: 'reviewed' } : r));
+        } catch {
+            // Non-fatal -- the list simply keeps the old status; user can retry.
+        }
+    }
 
     useEffect(() => {
         if (authLoading || user?.role !== 'admin') return;
@@ -212,6 +236,52 @@ export default function AdminMonitoringPage() {
                                         </div>
                                     );
                                 })}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* K-227: Client Error Reports */}
+                    <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border)' }}>
+                            <Bug size={12} style={{ color: 'var(--red)' }} />
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-primary)' }}>
+                                ЗВІТИ ПРО ПОМИЛКИ ВІД КОРИСТУВАЧІВ
+                            </span>
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>({reports.length})</span>
+                        </div>
+                        {reportsError ? (
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{reportsError}</div>
+                        ) : reports.length === 0 ? (
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', textAlign: 'center', padding: '1.5rem 0' }}>
+                                ЗВІТІВ ЩЕ НЕ НАДІЙШЛО
+                            </div>
+                        ) : (
+                            <div style={{ maxHeight: '420px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                {reports.map(r => (
+                                    <div key={r.id} style={{ padding: '0.5rem 0.6rem', borderLeft: `2px solid ${r.status === 'new' ? 'var(--red)' : 'var(--text-dim)'}`, background: 'var(--bg-elevated)' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{new Date(r.created_at).toLocaleString('uk-UA', { hour12: false })}</span>
+                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', fontWeight: 700, color: r.status === 'new' ? 'var(--red)' : 'var(--mint)' }}>{r.status.toUpperCase()}</span>
+                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{r.user_id}</span>
+                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{r.page_url}</span>
+                                            {r.status === 'new' && (
+                                                <button
+                                                    onClick={() => markReviewed(r.id)}
+                                                    style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: '0.5rem', fontWeight: 700, color: 'var(--mint)', background: 'transparent', border: '1px solid var(--mint)', padding: '0.15rem 0.4rem', cursor: 'pointer' }}
+                                                >
+                                                    ПОЗНАЧИТИ ОПРАЦЬОВАНИМ
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-primary)', marginTop: '0.15rem', wordBreak: 'break-word' }}>{r.error_message}</div>
+                                        {r.user_note && (
+                                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-secondary)', marginTop: '0.2rem', fontStyle: 'italic' }}>&ldquo;{r.user_note}&rdquo;</div>
+                                        )}
+                                        {r.user_agent && (
+                                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>{r.user_agent} · {r.viewport}</div>
+                                        )}
+                                    </div>
+                                ))}
                             </div>
                         )}
                     </div>

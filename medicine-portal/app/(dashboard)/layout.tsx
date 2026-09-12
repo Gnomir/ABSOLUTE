@@ -2,6 +2,7 @@
 
 import Sidebar from '@/components/Sidebar';
 import { LicenseBanner } from '@/components/LicenseBanner';
+import { ErrorReportWidget } from '@/components/ErrorReportWidget';
 import { useAuth } from '@/lib/context/auth-context';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -19,11 +20,13 @@ const PAGE_META: Record<string, { title: string; module: string }> = {
     '/reports':         { title: 'СЕРТИФІКАТИ',    module: 'EU AI ACT ARTICLE 9 · ОЦІНКА ТА СЕРТИФІКАЦІЯ' },
     '/history':         { title: 'ІСТОРІЯ ДІЙ',    module: 'УСІ ОБЧИСЛЕННЯ — З САЙТУ ТА ВІД AI-АГЕНТІВ' },
     '/integrations':    { title: 'ІНТЕГРАЦІЇ',     module: 'SDK · ЛАБОРАТОРНІ ПЛАГІНИ · ІНСТРУМЕНТИ' },
+    '/integrations/cli': { title: 'CLI ТА АГЕНТИ', module: 'AQOE CLI · ЛАБОРАТОРНІ ІНТЕГРАЦІЇ · MCP' },
     '/developer':        { title: 'РОЗРОБНИКАМ',    module: 'API-КЛЮЧІ · ПАРТНЕРСЬКА ПРОГРАМА' },
     '/assistant':       { title: 'AI-ПОМІЧНИК',   module: 'ЗАПИТАЙТЕ ПРОСТОЮ МОВОЮ' },
     '/billing':         { title: 'ПАКЕТИ',        module: 'ЗАМОВЛЕННЯ ТА ІСТОРІЯ ОПЛАТ' },
     '/license':         { title: 'ЛІЦЕНЗІЯ',      module: 'ВАШ ДОСТУП' },
     '/settings':        { title: 'НАЛАШТУВАННЯ',  module: 'ОБЛІКОВИЙ ЗАПИС' },
+    '/help':            { title: 'ДОВІДКА',       module: 'ІНСТРУКЦІЇ ТА ПРИКЛАДИ ДЛЯ КОЖНОГО ІНСТРУМЕНТУ' },
 };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -99,6 +102,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     {children}
                 </div>
             </main>
+
+            <ErrorReportWidget />
         </div>
     );
 }
