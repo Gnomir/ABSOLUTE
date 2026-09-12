@@ -8,6 +8,8 @@ import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 
 // ─── Types (matching api/routes/pharma_library.py response shapes exactly) ───
 
@@ -219,24 +221,40 @@ export default function LibraryPage() {
   const [jobHistory, setJobHistory] = useState<ScreenJobHistoryEntry[] | null>(null);
   const [jobHistoryLoading, setJobHistoryLoading] = useState(false);
 
+  // Background (async) screening -- POST /pharma/library/screen/jobs +
+  // GET .../jobs/{job_id} polling. Built on the backend specifically for
+  // libraries too large for a single synchronous request/response round
+  // trip (see api/utils/screening_jobs.py), but had zero frontend caller:
+  // this page only ever used the synchronous /pharma/library/screen, so an
+  // account with an enterprise-size library had no working path to screen
+  // it at all (audit/findings/K.md K-238).
+  const [screenAsyncSubmitting, setScreenAsyncSubmitting] = useState(false);
+  const [screenPollingJobId, setScreenPollingJobId] = useState<string | null>(null);
+  const [screenPollingStatus, setScreenPollingStatus] = useState<string | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function buildScreenPayload() {
+    return {
+      library_id: screenLibraryId || undefined,
+      qubits: 512,
+      max_mw: Number(screenMaxMw),
+      max_logp: Number(screenMaxLogp),
+      max_hbd: Number(screenMaxHbd),
+      max_hba: Number(screenMaxHba),
+      lipinski_only: screenLipinskiOnly,
+      binding_threshold_kcal: Number(screenBindingThreshold),
+      certify: screenCertify,
+      include_evidence_package: screenComplianceArtifacts,
+      include_ai_components: screenComplianceArtifacts,
+      include_gap_analysis: screenComplianceArtifacts,
+      include_declaration_template: screenComplianceArtifacts,
+    };
+  }
+
   async function runLibraryScreen() {
     setScreenLoading(true); setScreenError(null); setScreenResult(null);
     try {
-      const r = await apiClient.post<LibraryScreenResponse>('/pharma/library/screen', {
-        library_id: screenLibraryId || undefined,
-        qubits: 512,
-        max_mw: Number(screenMaxMw),
-        max_logp: Number(screenMaxLogp),
-        max_hbd: Number(screenMaxHbd),
-        max_hba: Number(screenMaxHba),
-        lipinski_only: screenLipinskiOnly,
-        binding_threshold_kcal: Number(screenBindingThreshold),
-        certify: screenCertify,
-        include_evidence_package: screenComplianceArtifacts,
-        include_ai_components: screenComplianceArtifacts,
-        include_gap_analysis: screenComplianceArtifacts,
-        include_declaration_template: screenComplianceArtifacts,
-      });
+      const r = await apiClient.post<LibraryScreenResponse>('/pharma/library/screen', buildScreenPayload());
       setScreenResult(r.data);
       loadJobHistory();
     } catch (err: unknown) {
@@ -245,6 +263,51 @@ export default function LibraryPage() {
       setScreenLoading(false);
     }
   }
+
+  function stopPolling() {
+    if (pollIntervalRef.current) { clearInterval(pollIntervalRef.current); pollIntervalRef.current = null; }
+  }
+
+  async function pollScreenJob(jobId: string) {
+    try {
+      const r = await apiClient.get(`/pharma/library/screen/jobs/${jobId}`);
+      setScreenPollingStatus(r.data.status);
+      if (r.data.status === 'completed') {
+        stopPolling();
+        setScreenResult(r.data.result as LibraryScreenResponse);
+        setScreenPollingJobId(null);
+        loadJobHistory();
+      } else if (r.data.status === 'failed') {
+        stopPolling();
+        setScreenError(r.data.error ? String(r.data.error) : 'Фоновий скринінг завершився помилкою');
+        setScreenPollingJobId(null);
+        loadJobHistory();
+      }
+    } catch (err: unknown) {
+      stopPolling();
+      setScreenError(extractApiError(err, 'Не вдалось перевірити статус фонового завдання'));
+      setScreenPollingJobId(null);
+    }
+  }
+
+  async function runLibraryScreenInBackground() {
+    setScreenAsyncSubmitting(true); setScreenError(null); setScreenResult(null);
+    try {
+      const r = await apiClient.post('/pharma/library/screen/jobs', buildScreenPayload());
+      const jobId = r.data.job_id as string;
+      setScreenPollingJobId(jobId);
+      setScreenPollingStatus(r.data.job_status ?? 'queued');
+      loadJobHistory();
+      stopPolling();
+      pollIntervalRef.current = setInterval(() => { pollScreenJob(jobId); }, 2500);
+    } catch (err: unknown) {
+      setScreenError(extractApiError(err, 'Не вдалось запустити фоновий скринінг'));
+    } finally {
+      setScreenAsyncSubmitting(false);
+    }
+  }
+
+  useEffect(() => () => stopPolling(), []);
 
   const loadJobHistory = useCallback(async () => {
     setJobHistoryLoading(true);
@@ -257,6 +320,25 @@ export default function LibraryPage() {
       setJobHistoryLoading(false);
     }
   }, []);
+
+  async function loadJobResult(jobId: string) {
+    setScreenError(null);
+    try {
+      const r = await apiClient.get(`/pharma/library/screen/jobs/${jobId}`);
+      if (r.data.status === 'completed' && r.data.result) {
+        setScreenResult(r.data.result as LibraryScreenResponse);
+      } else if (r.data.status === 'failed') {
+        setScreenError(r.data.error ? String(r.data.error) : 'Це завдання завершилось помилкою');
+      } else {
+        setScreenPollingJobId(jobId);
+        setScreenPollingStatus(r.data.status);
+        stopPolling();
+        pollIntervalRef.current = setInterval(() => { pollScreenJob(jobId); }, 2500);
+      }
+    } catch (err: unknown) {
+      setScreenError(extractApiError(err, 'Не вдалось завантажити результат завдання'));
+    }
+  }
 
   useEffect(() => { loadJobHistory(); }, [loadJobHistory]);
 
@@ -463,9 +545,14 @@ export default function LibraryPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, marginBottom: '0.4rem' }}>
-          МОЯ БІБЛІОТЕКА
-        </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+            МОЯ БІБЛІОТЕКА
+          </h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor="library-screen" />
+          </span>
+        </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Завантажте власний набір сполук (CSV/TSV, колонки <code>name</code> та <code>smiles</code> обов&apos;язкові) —
           і повертайтесь до нього між сесіями: шукайте, фільтруйте, знаходьте схожі.
@@ -638,18 +725,38 @@ export default function LibraryPage() {
           <input type="checkbox" checked={screenComplianceArtifacts} disabled={!screenCertify} onChange={e => setScreenComplianceArtifacts(e.target.checked)} />
           ПАКЕТ ДОКАЗОВОСТІ (ANNEX IV/V)
         </label>
-        <button
-          onClick={runLibraryScreen}
-          disabled={screenLoading}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem',
-            background: 'var(--mint)', border: 'none', color: 'var(--bg-void)',
-            fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
-            cursor: 'pointer', opacity: screenLoading ? 0.5 : 1,
-          }}
-        >
-          {screenLoading ? <Loader2 size={13} /> : <FlaskConical size={13} />} ЗАПУСТИТИ СКРИНІНГ
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={runLibraryScreen}
+            disabled={screenLoading || !!screenPollingJobId}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem',
+              background: 'var(--mint)', border: 'none', color: 'var(--bg-void)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
+              cursor: 'pointer', opacity: (screenLoading || !!screenPollingJobId) ? 0.5 : 1,
+            }}
+          >
+            {screenLoading ? <Loader2 size={13} /> : <FlaskConical size={13} />} ЗАПУСТИТИ СКРИНІНГ
+          </button>
+          <button
+            onClick={runLibraryScreenInBackground}
+            disabled={screenAsyncSubmitting || screenLoading || !!screenPollingJobId}
+            title="Для великих бібліотек: завдання ставиться в чергу й виконується у фоні — не обмежене одним HTTP-запитом"
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem',
+              background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)',
+              fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
+              cursor: 'pointer', opacity: (screenAsyncSubmitting || screenLoading || !!screenPollingJobId) ? 0.5 : 1,
+            }}
+          >
+            {screenAsyncSubmitting ? <Loader2 size={13} /> : <Clock size={13} />} У ФОНОВОМУ РЕЖИМІ
+          </button>
+          {screenPollingJobId && (
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)' }}>
+              <Loader2 size={11} /> {screenPollingStatus ?? 'queued'} — {screenPollingJobId.slice(0, 8)}…
+            </span>
+          )}
+        </div>
         {screenError && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{screenError}</div>}
 
         {screenResult && (
@@ -721,6 +828,13 @@ export default function LibraryPage() {
                 SHA-256: {screenResult.reproducibility_receipt.receipt_hash.slice(0, 24)}…
               </div>
             )}
+
+            <NextStepsPanel
+              helpAnchor="library-screen"
+              items={[
+                { text: 'Перевірити хіт проти конкретної білка-мішені (справжній target-скринінг)', href: '/screen' },
+              ]}
+            />
           </div>
         )}
 
@@ -733,7 +847,15 @@ export default function LibraryPage() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
               {jobHistory.map(j => (
-                <div key={j.job_id} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                <div
+                  key={j.job_id}
+                  onClick={() => (j.status === 'completed' || j.status === 'failed') && loadJobResult(j.job_id)}
+                  title={j.status === 'completed' ? 'Показати результат цього завдання' : undefined}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                    cursor: (j.status === 'completed' || j.status === 'failed') ? 'pointer' : 'default',
+                  }}
+                >
                   <span style={{
                     color: j.status === 'completed' ? 'var(--mint)' : j.status === 'failed' ? 'var(--red)' : 'var(--amber)',
                     border: `1px solid ${j.status === 'completed' ? 'var(--mint)' : j.status === 'failed' ? 'var(--red)' : 'var(--amber)'}`,
