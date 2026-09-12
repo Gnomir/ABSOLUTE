@@ -600,9 +600,23 @@ class JWTAuthManager:
             # Mark as used
             self.refresh_tokens[refresh_token]["used"] = True
 
-        # Generate new access token
+        # Generate new access token.
+        #
+        # K-227 (02.09.2026) live-diagnosed via GET /auth/me returning
+        # role:"" for a real, long-lived browser session: the original
+        # login-issued access token carries "role" as an extra_claim
+        # (api/routes/auth.py's login endpoint), but this refresh path
+        # called generate_access_token(user_id) with NO extra_claims --
+        # every refreshed token silently lost "role" forever (until a
+        # full logout/login), quietly breaking every role-gated page
+        # (e.g. /admin/monitoring) with no error the user could see.
+        # get_user_role() is the same DB-backed lookup the login
+        # endpoint itself uses, so this also picks up a role change
+        # made between refreshes -- more correct than caching the
+        # original login's role indefinitely.
         user_id = payload["sub"]
-        return self.generate_access_token(user_id)
+        role = self.get_user_role(user_id)
+        return self.generate_access_token(user_id, {"role": role})
 
     def generate_api_key(self, user_id: str, name: str = "default") -> str:
         """

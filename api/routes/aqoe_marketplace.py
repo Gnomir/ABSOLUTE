@@ -471,7 +471,7 @@ def submit_solution(
     current_user: dict = Depends(get_current_user),
 ):
     """Submit a new solution listing. Quality score ≥80 triggers instant auto-approval."""
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     solution_id = f"sol_{uuid.uuid4().hex[:16]}"
     now = _now_iso()
 
@@ -534,7 +534,7 @@ def update_solution(
     sol = _solutions.get(solution_id)
     if not sol:
         raise HTTPException(status_code=404, detail={"error": "SOLUTION_NOT_FOUND"})
-    if sol["partner_id"] != current_user["user_id"]:
+    if sol["partner_id"] != (current_user.get("user_id") or current_user["sub"]):
         raise HTTPException(status_code=403, detail={"error": "NOT_YOUR_SOLUTION"})
     if sol["status"] == "rejected":
         raise HTTPException(
@@ -564,7 +564,7 @@ def withdraw_solution(
     sol = _solutions.get(solution_id)
     if not sol:
         raise HTTPException(status_code=404, detail={"error": "SOLUTION_NOT_FOUND"})
-    if sol["partner_id"] != current_user["user_id"]:
+    if sol["partner_id"] != (current_user.get("user_id") or current_user["sub"]):
         raise HTTPException(status_code=403, detail={"error": "NOT_YOUR_SOLUTION"})
     if sol["status"] == "featured":
         raise HTTPException(
@@ -589,7 +589,7 @@ def record_install(
     sol = _solutions.get(solution_id)
     if not sol or sol["status"] not in ("approved", "featured"):
         raise HTTPException(status_code=404, detail={"error": "SOLUTION_NOT_AVAILABLE"})
-    if sol["partner_id"] == current_user["user_id"]:
+    if sol["partner_id"] == (current_user.get("user_id") or current_user["sub"]):
         raise HTTPException(
             status_code=403,
             detail={"error": "SELF_INSTALL_FORBIDDEN",
@@ -605,7 +605,7 @@ def record_install(
         "event_id": event_id,
         "solution_id": solution_id,
         "partner_id": sol["partner_id"],
-        "buyer_id": current_user["user_id"],
+        "buyer_id": (current_user.get("user_id") or current_user["sub"]),
         "amount_usd": body.amount_usd,
         "partner_share_usd": partner_share,
         "platform_share_usd": platform_share,
@@ -636,11 +636,11 @@ def record_install(
 @router.get("/aqoe-marketplace/partners/dashboard")
 def partner_dashboard(current_user: dict = Depends(get_current_user)):
     """Revenue summary for the authenticated partner."""
-    stats = _partner_stats(current_user["user_id"])
+    stats = _partner_stats((current_user.get("user_id") or current_user["sub"]))
     my_solutions = [
         _solution_public_view(s)
         for s in _solutions.values()
-        if s["partner_id"] == current_user["user_id"]
+        if s["partner_id"] == (current_user.get("user_id") or current_user["sub"])
     ]
     return {**stats, "solutions": my_solutions}
 
@@ -648,7 +648,7 @@ def partner_dashboard(current_user: dict = Depends(get_current_user)):
 @router.get("/aqoe-marketplace/partners/analytics")
 def partner_analytics(current_user: dict = Depends(get_current_user)):
     """Per-solution install and revenue breakdown."""
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     sol_ids = {
         s["solution_id"]: s["name"]
         for s in _solutions.values()
@@ -672,7 +672,7 @@ def partner_analytics(current_user: dict = Depends(get_current_user)):
 @router.get("/aqoe-marketplace/partners/solutions")
 def partner_solutions(current_user: dict = Depends(get_current_user)):
     """Full solution objects for the authenticated partner — all statuses."""
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     sols = [s for s in _solutions.values() if s["partner_id"] == partner_id]
     sols.sort(key=lambda s: s["created_at"], reverse=True)
     return {"solutions": sols, "count": len(sols)}
@@ -683,7 +683,7 @@ def request_payout(
     body: PayoutRequest,
     current_user: dict = Depends(get_current_user),
 ):
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     stats = _partner_stats(partner_id)
     available = stats["pending_payout_usd"]
 
@@ -781,7 +781,7 @@ def admin_review(
     return {
         "solution_id": solution_id,
         "new_status": sol["status"],
-        "reviewed_by": current_user["user_id"],
+        "reviewed_by": (current_user.get("user_id") or current_user["sub"]),
         "reason": body.reason,
         "updated_at": sol["updated_at"],
     }

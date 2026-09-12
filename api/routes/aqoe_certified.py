@@ -296,7 +296,7 @@ def exam_info():
 
 @router.post("/aqoe-certified/start")
 def start_exam(current_user: dict = Depends(get_current_user)):
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     attempts = _get_attempts(partner_id)
     if attempts["remaining"] < 1:
         raise HTTPException(status_code=402, detail={
@@ -335,7 +335,7 @@ def start_exam(current_user: dict = Depends(get_current_user)):
 
 @router.post("/aqoe-certified/submit")
 def submit_exam(body: ExamSubmitRequest, current_user: dict = Depends(get_current_user)):
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     session = _exam_sessions.get(body.session_id)
     if not session:
         raise HTTPException(status_code=404, detail={"code": "SESSION_NOT_FOUND"})
@@ -423,7 +423,7 @@ def certified_directory(offset: int = 0, limit: int = 20):
 
 @router.get("/aqoe-certified/my-status")
 def my_status(current_user: dict = Depends(get_current_user)):
-    partner_id = current_user["user_id"]
+    partner_id = (current_user.get("user_id") or current_user["sub"])
     attempts = _get_attempts(partner_id)
     # Find newest valid cert for this partner
     now = datetime.utcnow()
@@ -461,7 +461,7 @@ def admin_grant_attempt(body: GrantAttemptRequest, current_user: dict = Depends(
         "granted": body.attempts,
         "remaining_after": attempts["remaining"],
         "reason": body.reason,
-        "granted_by": current_user["user_id"],
+        "granted_by": (current_user.get("user_id") or current_user["sub"]),
     }
 
 

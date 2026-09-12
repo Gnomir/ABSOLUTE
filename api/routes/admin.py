@@ -1690,7 +1690,7 @@ async def admin_grant_credits(
 
     new_balance = await add_credits(
         user_id, amount, operation_type="admin_grant",
-        metadata={"reason": reason, "granted_by": current_user.get("user_id")},
+        metadata={"reason": reason, "granted_by": current_user.get("user_id") or current_user.get("sub")},
     )
     return {
         "user_id": user_id,

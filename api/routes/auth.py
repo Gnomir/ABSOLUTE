@@ -365,8 +365,20 @@ async def refresh(body: RefreshRequest, request: Request, response: Response) ->
         samesite="strict",
         max_age=86400,
     )
+    # K-227 (02.09.2026) live-diagnosed: verify_token(token, "refresh")
+    # passed a second positional arg the method never accepted
+    # (JWTAuthManager.verify_token(self, token) is single-arg) --
+    # TypeError every single call, silently swallowed by the bare except
+    # below, so _user_id was ALWAYS "". The csrf_token minted just below
+    # was therefore ALWAYS bound to session_id "" and could never match
+    # any real user's session on the next request's HMAC check -- api-
+    # client.ts's CSRF-403-retry-once logic (2026-08-11) looked like it
+    # worked (this endpoint returns 200) but its retry silently 403'd
+    # again, every time, for every user, since the day it was written.
+    # The only real recovery was a full logout/login (which mints its
+    # CSRF token from the LOGIN endpoint instead, unaffected by this).
     try:
-        _user_id = auth.verify_token(token_value, "refresh").get("sub", "")
+        _user_id = auth.verify_token(token_value).get("sub", "")
     except Exception:
         _user_id = ""
     csrf_token = generate_csrf_token(_user_id)
