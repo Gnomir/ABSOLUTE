@@ -13844,4 +13844,30 @@ bridge.py` (новий), `tests/unit/test_pharma_prefilter.py`,
 
 ---
 
+## K-271 — AlphaFold-пошук білка (POST /pharma-chem/protein-batch) мав 0% присутність у MCP (13.09.2026)
+
+**Партнер:** попросив перевірити AlphaFold у MCP-сервері.
+
+**Знахідка:** `POST /pharma-chem/protein`/`protein-batch` (реальний
+AlphaFold DB 200М структур + UniProt, вже живий на сайті — `/ask`,
+вкладка "білок") — **0 згадок** у `mcp_server/server.py` (`grep`,
+підтверджено). Той самий клас прогалини, що вже неодноразово
+закривався для інших інтерфейсів цієї сесії (K-238/K-239, K-270).
+
+**Виправлено:** новий MCP-інструмент `alphafold_protein_lookup`
+(`{proteins: [...], organism: "human"}` → `POST /pharma-chem/
+protein-batch`, той самий дефолт-на-human, що вже виправлений K-208).
+12 нових тестів (`mcp_server/tests/test_mcp_prefilter.py`) — реєстрація
++ форвардинг organism + обрізання до 50 + чесна обробка помилки.
+Живо перевірено проти реального контейнера: `insulin`→`P01308`
+(pLDDT 52.91), `BRCA1`→`P38398` (pLDDT 41.59) — реальні UniProt ID й
+AlphaFold-впевненість, не заглушка.
+
+**Регресія:** `mcp_server/tests/` — 125/125.
+
+**Файли:** `mcp_server/server.py`, `mcp_server/tests/
+test_mcp_prefilter.py`. Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

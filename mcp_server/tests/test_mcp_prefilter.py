@@ -98,3 +98,44 @@ class TestPrefilterDockingExportDispatch:
         with patch.object(server.api, "get_raw", AsyncMock(return_value=(b"...", headers))):
             result = run(server.call_tool("prefilter_docking_export", {"job_id": "job-1"}))
         assert "garbage" in result[0].text
+
+
+class TestAlphafoldProteinLookup:
+    """K-271: /pharma-chem/protein-batch (real AlphaFold DB + UniProt) had
+    zero MCP exposure despite being live on the site's /ask protein tab."""
+
+    def test_tool_is_registered(self):
+        server = _load_mcp_server()
+        names = [t.name for t in run(server.list_tools())]
+        assert "alphafold_protein_lookup" in names
+
+    def test_empty_proteins_returns_error_text(self):
+        """call_tool's own outer try/except converts a raised ValueError into
+        an error TextContent (same convention as every other tool here) --
+        it never propagates out of call_tool itself."""
+        server = _load_mcp_server()
+        result = run(server.call_tool("alphafold_protein_lookup", {"proteins": []}))
+        assert "Помилка" in result[0].text
+
+    def test_calls_batch_endpoint_with_default_organism(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post", AsyncMock(return_value={"status": "success"})) as mock_post:
+            run(server.call_tool("alphafold_protein_lookup", {"proteins": ["insulin"]}))
+        mock_post.assert_awaited_once_with(
+            "/pharma-chem/protein-batch", {"proteins": ["insulin"], "organism": "human"},
+        )
+
+    def test_organism_forwarded_when_given(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post", AsyncMock(return_value={"status": "success"})) as mock_post:
+            run(server.call_tool("alphafold_protein_lookup", {"proteins": ["EGFR"], "organism": "mouse"}))
+        _, kwargs_or_body = mock_post.await_args
+        body = mock_post.await_args[0][1]
+        assert body["organism"] == "mouse"
+
+    def test_proteins_list_capped_at_50(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post", AsyncMock(return_value={"status": "success"})) as mock_post:
+            run(server.call_tool("alphafold_protein_lookup", {"proteins": [f"p{i}" for i in range(60)]}))
+        body = mock_post.await_args[0][1]
+        assert len(body["proteins"]) == 50

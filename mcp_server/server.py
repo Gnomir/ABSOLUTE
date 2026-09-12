@@ -722,6 +722,39 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
+            name="alphafold_protein_lookup",
+            description=(
+                "K-271 — real protein structure lookup via AlphaFold DB (200M+ "
+                "structures) + UniProt, by protein/gene name or UniProt accession "
+                "ID. Already live on the medicine-portal site (/ask, protein tab) "
+                "via POST /pharma-chem/protein[-batch] — this tool was the only "
+                "one of the platform's 3 client interfaces (site/CLI/MCP) missing "
+                "it. Returns, per protein: uniprot_id, sequence_length, "
+                "plddt_score (AlphaFold confidence), confidence_tier, "
+                "has_structure. Defaults to the human ortholog when organism is "
+                "not specified -- an unfiltered 'EGFR' query is known to return "
+                "the Apis mellifera (honeybee) ortholog otherwise (K-208)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "proteins": {
+                        "type": "array",
+                        "description": "1-50 protein/gene names or UniProt accession IDs, e.g. ['insulin', 'BRCA1', 'P01308']",
+                        "items": {"type": "string"},
+                        "minItems": 1,
+                        "maxItems": 50,
+                    },
+                    "organism": {
+                        "type": "string",
+                        "description": "Species filter (default: 'human'). Ignored for a direct UniProt accession ID query.",
+                        "default": "human",
+                    },
+                },
+                "required": ["proteins"],
+            },
+        ),
+        types.Tool(
             name="holomisha_certify",
             description=(
                 "ІСТИНІ Zakartovanist 8-Level Code Certification. "
@@ -1549,6 +1582,16 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
                 "before docking (Vina/Gnina/Schrodinger Glide)."
             ),
         }
+
+    # ── alphafold_protein_lookup — real AlphaFold DB + UniProt lookup (K-271) ───
+    if name == "alphafold_protein_lookup":
+        proteins = args.get("proteins", [])
+        if not proteins:
+            raise ValueError("proteins must contain at least one name or UniProt id")
+        return await api.post("/pharma-chem/protein-batch", {
+            "proteins": proteins[:50],
+            "organism": args.get("organism") or "human",
+        })
 
     # ── holomisha_certify — ІСТИНІ Zakartovanist 8-Level Code Certification ─────
     if name == "holomisha_certify":
