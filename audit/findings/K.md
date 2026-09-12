@@ -13505,8 +13505,52 @@ hot-reload — будь-яка frontend-правка вимагає explicit
 
 **Файли:** `medicine-portal/app/(dashboard)/prefilter/page.tsx`,
 `medicine-portal/app/(dashboard)/library/page.tsx`,
-`medicine-portal/app/(dashboard)/screen/page.tsx`. Коміт ще не
-зроблено.
+`medicine-portal/app/(dashboard)/screen/page.tsx`. Комічено як
+`c37c980`.
+
+---
+
+## Комітування задавненого бекогу K-208...K-241 (12.09.2026)
+
+Під час K-266 виявлено, що величезний масив уже задокументованої,
+живо перевіреної роботи (K-208...K-241 — уся довідкова система сайту,
+async-скринінг бібліотеки, K-227 auth-баги + Team/Org UI, K-228 CLI-
+довідка) фізично лежав лише в робочому дереві тижнями (02-06.09.2026)
+і ніколи не потрапляв у git. Партнер підтвердив: "перевірити й
+закомітити все". Перед кожним комітом — перевірка узгодженості з
+бекендом (`grep` реальних ендпоінтів/полів, не довіра докстрінгам),
+`npx tsc --noEmit`, вибіркові живі тести в браузері на щойно
+пересобраному production-контейнері.
+
+**Знайдено й закрито попутно:** `api/gateway.py` вже імпортував
+`from api.routes import support as support_routes` в раніше
+закомiченому стані, тоді як `api/routes/support.py` (і його alembic-
+міграція) досі не існували в git — фактичний HEAD до цього моменту
+не піднявся б на чистому клоні (`ModuleNotFoundError`). Виправлено в
+межах того самого коміту, що приносить сам `support.py`.
+
+**Коміти:**
+- `a357656` — K-208/K-239: HelpLink+NextStepsPanel + async-скринінг `/library`.
+- `7779367` — K-227 (бекенд): 3 реальні auth-баги (KeyError на `user_id`,
+  зламаний CSRF-рефреш, втрата ролі при рефреші) + новий `support.py` +
+  міграція.
+- `485e59b` — K-227 (фронтенд): `ErrorReportWidget` + Team/Org UI в `/settings`.
+- `1ec0a0b` — K-228: зламаний `setuptools.backends.legacy:build` у 3
+  `pyproject.toml` + нова сторінка `/integrations/cli`.
+- `4db7675` — K-209...K-236: довідкова система на решті 14 сторінок +
+  мобільна адаптація сайдбару (K-224) + скріншоти довідки + шаблон CSV.
+
+**Регресія:** `test_auth_endpoints.py` 93/93, `test_aqoe_certified.py`+
+`test_aqoe_marketplace.py`+`test_admin_module.py`+`test_billing_phase5.py`+
+`test_organizations_endpoints.py`+`test_org_manager.py` 169/169, `npx tsc
+--noEmit` чисто на кожному кроці. Живо перевірено в браузері після
+ребілду `web`-контейнера: `/compliance`'s новий довідник (реальні дані
+з `/compliance/standards`), `/library`'s фонове сканування (реальна
+відповідь бекенду), `/prefilter` повний цикл.
+
+**Відомий gap, не закритий у цьому проході:** `api/routes/support.py`
+не має власного тестового файлу (немає regression-тестів на
+`POST/GET /support/error-report(s)`).
 
 ---
 
