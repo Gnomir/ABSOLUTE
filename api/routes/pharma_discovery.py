@@ -918,8 +918,18 @@ async def run_discovery_pipeline(
     t0 = time.perf_counter()
     best_score, best_idx = sorted_pairs[0]
     best_cpd = compounds[best_idx]
+    # K-268 (12.09.2026, audit/findings/K.md): live reproducibility test
+    # (3x identical requests) found proof_hash DIFFERED every run despite
+    # n_evaluated/best_compound/score all being byte-identical -- pipeline_id
+    # (a fresh random id per request, see its own generation above) was part
+    # of the hashed label, so a schema field documented as "deterministic":
+    # True never actually reproduced across runs. Dropped pipeline_id from
+    # the label; run-level provenance already lives in the separate
+    # `pipeline_id`/`certificate`/`reproducibility_receipt` response fields,
+    # which are not meant to be reproducible across runs the way this
+    # decimal-value proof is.
     proof = _precision_proof(
-        best_score, f"drug_discovery:{target}:{pipeline_id}")
+        best_score, f"drug_discovery:{target}")
     certainty = 1.0 if proof["precision"] == "1e-12_decimal" else 0.999
     stage_times["holomisha_ms"] = round((time.perf_counter() - t0) * 1000, 3)
 
