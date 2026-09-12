@@ -11139,7 +11139,7 @@ Sources: [sustainableatlas.org](https://sustainableatlas.org/post/cost-ai-for-sc
 
 **Знайдено:** попереднє K-230 перенесення (за LastWriteTime у діапазоні
 24.07-03.09.2026) розкололо repowiki — 66 з 67 файлів лишились на
-місці, 1 файл (`Chemistry Simulation.md`) поїхав у `docs/ІСТИНА/` через
+місці, 1 файл (`Chemistry Simulation.md`) поїхав у `docs/` через
 випадковий збіг дати редагування. `en/meta/repowiki-metadata.json`
 підтверджує: весь каталог — незмінений експорт стороннього генератора
 документації з коду, `gmt_create: 2026-04-24` — тобто знімок кодової
@@ -11153,10 +11153,10 @@ Started.md`) + новий `docs/repowiki/README.md` з поясненням і
 посиланнями на актуальні джерела (CLAUDE.md/ARCHITECTURE.md/
 ENVIRONMENT.md/реферат/K.md). Сам вміст 67 файлів не редагувався й не
 перевірявся на коректність — лише позначено. Увесь каталог (68 файлів
-із новим README) перенесено в `docs/ІСТИНА/repowiki/` тим самим
+із новим README) перенесено в `docs/repowiki/` тим самим
 принципом K-230.
 
-**Файли:** `docs/ІСТИНА/repowiki/` (весь каталог), нові/змінені:
+**Файли:** `docs/repowiki/` (весь каталог), нові/змінені:
 `README.md`, `en/content/Project Overview.md`, `en/content/Getting Started.md`.
 
 ---
@@ -11184,7 +11184,7 @@ ENVIRONMENT.md/реферат/K.md). Сам вміст 67 файлів не ре
    викликів деінде в репо.
 
 Частина цього матеріалу (ті самі 2 нумеровані схеми) вже потрапила в
-`docs/ІСТИНА/` під час K-230 (дата останньої правки, а не зміст, була
+`docs/` під час K-230 (дата останньої правки, а не зміст, була
 критерієм того переносу) — тепер об'єднано з рештою в одному місці,
 оскільки семантично це "технічний борг", не "перевірена документація".
 
@@ -11210,7 +11210,7 @@ archive/` тепер 238 файлів сумарно.
 архіву усі що не відповідають поточному стану системи."
 
 **Метод (46 файлів у docs/papers/ на момент старту — 44 після K-230's
-дат-переносу вже в `docs/ІСТИНА/papers/`):** повний ручний перечит усіх
+дат-переносу вже в `docs/papers/`):** повний ручний перечит усіх
 46 у прод не влазив бюджетно, тож — (1) знайшов готовий, вже існуючий
 claim-by-claim audit registry на живому `docs-site/` (`docs-site/docs/
 Перевірені/AUDIT_BATCH1..10_REPORT.md`, датовано 15.07.2026, реальні
@@ -11257,7 +11257,7 @@ TWO_GROVER_TECHNOLOGIES`, `PAPER_FIBONACCI_HYPERSPHERE`) не проходили
 розробки або допомагають застерегти від наявних пасток, а не
 перелічувати те, що вже виправлено чи пройдено."
 
-**Обсяг:** технічна документація (`docs/ІСТИНА/papers/
+**Обсяг:** технічна документація (`docs/papers/
 PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md`) + практична
 (`docs/LAB_INTEGRATION_GUIDE.md`), уточнено з партнером — обидві
 переглянуто в цьому проході.
@@ -11305,7 +11305,7 @@ PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md`) + практична
 і `DD.MM.2026` у `LAB_INTEGRATION_GUIDE.md` — 0 залишків (крім "E. coli
 K-12", біологічний штам, не номер знахідки). Комітів не робилось.
 
-**Файли:** `docs/ІСТИНА/papers/PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md`,
+**Файли:** `docs/papers/PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md`,
 `docs/LAB_INTEGRATION_GUIDE.md`.
 
 ---
@@ -11368,7 +11368,7 @@ INDEPENDENCE_SENTINEL.md`, `PAPER_26_AMPLITUDE_MANIFOLD_GEOMETRY_v3.md`,
 `AMPLITUDE_BOOSTER.md`.
 
 **Свідомо не чіпалось (структурно є журналом/аудитом, не помилково
-розміщений наратив):** `docs/ІСТИНА/reports/THEORETICAL_PARADIGMS_
+розміщений наратив):** `docs/reports/THEORETICAL_PARADIGMS_
 AUDIT_2026-08-24.md`, `REFERENCE_DATA_INTEGRITY_AUDIT_2026-08-24.md`,
 `AQUA_TRAINING_JOURNAL.md`, `ISSUES_JOURNAL.md`,
 `SESSION_212_IMPROVEMENTS_REPORT.md`, `PLAN_AUTONOMOUS_2026-08-26.md`,
@@ -11384,7 +11384,7 @@ JOURNAL/STUDY у самій назві файлу, той самий клас д
 дата верифікації, юридичні дедлайни регламенту, дати патентів) або
 навмисно виключені журнали/аудити вище. Комітів не робилось.
 
-**Файли:** ~30 файлів у `docs/ІСТИНА/`, `docs/roadmaps/`,
+**Файли:** ~30 файлів у `docs/`, `docs/roadmaps/`,
 `docs/strategic/`, `docs/`.
 
 ---
@@ -11419,7 +11419,7 @@ CONVERGENCE_FIX_2026-08-19.md`, 2 ETAP-SPIKE документи) — усі
 підтверджено НЕ чіпати.
 
 **Один документ, помилково класифікований у K-235 як "журнал", насправді
-не є ним — виправлено цим проходом:** `docs/ІСТИНА/papers/
+не є ним — виправлено цим проходом:** `docs/papers/
 AUDIT_PROGRESS.md` — це завершений ("ЗАВЕРШЕНО") одноразовий чекліст-
 верифікація 68 наукових праць проти коду (не continuous journal,
 радше довідник поточних вердиктів), тому прибрано процесний наратив
@@ -11432,7 +11432,7 @@ AUDIT_PROGRESS.md` — це завершений ("ЗАВЕРШЕНО") одно
 — дата прибрана із заголовка секції "Стан середовища" (той самий
 патерн, що інші "поточний стан"-секції з K-235).
 
-**Файли:** `audit/findings/K.md` (цей запис), `docs/ІСТИНА/papers/
+**Файли:** `audit/findings/K.md` (цей запис), `docs/papers/
 AUDIT_PROGRESS.md`, `docs/ПРОТОКОЛ_ЕКОНОМІЇ_КРЕДИТІВ.md`. Комітів не
 робилось.
 
@@ -11517,7 +11517,7 @@ compliance,synthesis}.py` (86 шляхів) звірено грепом реал
 2. **Дві альтернативні формули скорингу хітів `/pharma/screen`**, обидві
    з формальним ТЗ, live-пробами-сентинелами (`core/
    pharma_formula_invariant_sentinel.py`, P6-P13) і записом у глосарії
-   (`docs/ІСТИНА/reports/AI_AGENT_SCIENTIFIC_TECHNICAL_GUIDE_2026.md`):
+   (`docs/reports/AI_AGENT_SCIENTIFIC_TECHNICAL_GUIDE_2026.md`):
    - `binding_model="hamiltonian_v1"` (H_bind) — повертає
      `hamiltonian_breakdown` (`core_kcal`/`entropy_kcal`/
      `env_correction_kcal`/`ph`) у кожному хіті.
@@ -11834,7 +11834,7 @@ not None:` (стара логіка) і новий `elif lit is not None:` (LIT-
 **6. Дисертація `PAPER_DEMOCRATIZATION_COMPUTATIONAL_SCREENING_2026.md`
 цитувала застарілі тарифи.** Розділ 6.4 і порівняльна таблиця розділу 8
 стверджували "$29/$149/$799/custom на місяць" з
-`docs/ІСТИНА/pilot/PILOT_AGREEMENT_TEMPLATE.md`. Пряма звірка з живим
+`docs/pilot/PILOT_AGREEMENT_TEMPLATE.md`. Пряма звірка з живим
 білінг-кодом (`api/routes/subscriptions.py`, оновлено K-229,
 03.09.2026 — лише 3 дні тому) і живою сторінкою `/billing` показує
 чинні тарифи **$500/$2 500/$12 500 на місяць** — на порядок вищі.
@@ -11903,7 +11903,7 @@ tests/unit/test_developer_sandbox.py`), так і в комбінованому 
 `api/routes/developer.py`, `tests/unit/test_pharma_lookup.py`,
 `tests/unit/test_pharma.py`, `tests/unit/test_mcp_server.py`,
 `mcp_server/tests/test_mcp_v2.py`,
-`docs/ІСТИНА/papers/PAPER_DEMOCRATIZATION_COMPUTATIONAL_SCREENING_2026.md`.
+`docs/papers/PAPER_DEMOCRATIZATION_COMPUTATIONAL_SCREENING_2026.md`.
 Комітів не робилось.
 
 ---
@@ -11943,14 +11943,14 @@ SCREENING_2026.md` розділ 6.4 і порівняльна таблиця р�
 "нерівномірна демократизація" на задокументований приклад того, як
 аудит спричинив реальну зміну ціни того самого дня.
 
-**Не чіпалось:** `docs/ІСТИНА/pilot/PILOT_AGREEMENT_TEMPLATE.md`
+**Не чіпалось:** `docs/pilot/PILOT_AGREEMENT_TEMPLATE.md`
 (легальний шаблон з `[ЮРИСТ: ...]`-плейсхолдерами, і так уже
 розсинхронізований, окреме рішення партнера) і `api/routes/
 marketplace.py`'s окрема кредитна система (search/verify/cert credits) —
 жодна з них не була предметом цього прохання.
 
 **Файли:** `api/routes/subscriptions.py`,
-`docs/ІСТИНА/papers/PAPER_DEMOCRATIZATION_COMPUTATIONAL_SCREENING_2026.md`.
+`docs/papers/PAPER_DEMOCRATIZATION_COMPUTATIONAL_SCREENING_2026.md`.
 Комітів не робилось.
 
 ---
@@ -12997,7 +12997,7 @@ benchmark_e2e_and_load.py` — проти РЕАЛЬНОГО контейнер�
 задокументована в дисертації (Розділ 6.3), не виправлена мовчки в
 самому модулі цим проходом (поза вузьким обсягом прохання).
 
-**Написано** `docs/ІСТИНА/papers/
+**Написано** `docs/papers/
 DISSERTATION_BATCH_GROVER_PREFILTER_CASCADE_2026.md` — повна
 дисертаційна праця (9 розділів + анотація UK/EN + джерела): вступ/
 актуальність, огляд суміжних підходів, математичний апарат (точні
@@ -13018,7 +13018,7 @@ WORK_DISCIPLINE), систематизовані емпіричні таблиц
 **Файли:** `experiments/prefilter_cascade_e2e/
 benchmark_e2e_and_load.py` (новий), `experiments/
 prefilter_cascade_e2e/RESULTS.json` (новий, машиночитаний вивід),
-`docs/ІСТИНА/papers/
+`docs/papers/
 DISSERTATION_BATCH_GROVER_PREFILTER_CASCADE_2026.md` (новий). Коміт
 ще не зроблено.
 

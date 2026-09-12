@@ -22,27 +22,25 @@ All six industry modules (logistics, finance, defense, pharma, government, plus 
 
 | Engine | Qubit Range | Throughput (batch 10k, warm) | Peak | Complexity | Usage |
 |--------|------------|------------------------------|------|------------|-------|
-| Rust Native (OmegaNativeEngine) | ≤ 1,023 | **1.25B ops/sec** avg (2026-07-30, new hardware) | **1.35B ops/sec** peak | **O(1)** | Starter tier |
-| WASM SIMD128 | ≤ 5,000,000,000 | **135M ops/sec** avg (2026-07-30, new hardware) | **150M ops/sec** peak | O(1) | Professional tier |
+| Rust Native (OmegaNativeEngine) | ≤ 1,023 | **1.25B ops/sec** avg | **1.35B ops/sec** peak | **O(1)** | Starter tier |
+| WASM SIMD128 | ≤ 5,000,000,000 | **135M ops/sec** avg | **150M ops/sec** peak | O(1) | Professional tier |
 | WASM Unlimited Sovereign | > 5B | ~4.0M ops/sec @ 5B qubits | scales with batch | O(1) | Enterprise/Unlimited |
-| Python fallback | Any | **22.8M ops/sec** avg (2026-07-30, new hardware) | **23.5M ops/sec** peak | O(1) | Emergency only |
+| Python fallback | Any | **22.8M ops/sec** avg | **23.5M ops/sec** peak | O(1) | Emergency only |
 
-> **Benchmark 2026-07-30 (сесія 222, `benchmark_native_vs_wasm.py`)** — batch=10 000, qubits=1 000, iterations=200, 10 warmup runs. Hardware: consumer laptop, **8 cores, 16 GB RAM, no GPU**. Native Rust avg **1.25B**, peak **1.35B** ops/sec (162% of the 834M historical target). WASM avg **135M**, peak **150M** ops/sec (17.6× the previous 8.51M measurement). Python fallback avg **22.8M**, peak **23.5M** ops/sec. Speedup: Native vs Python **54.7×**, Native vs WASM **9.2×**.
+> **Benchmark hardware:** consumer laptop, **8 cores, 16 GB RAM, no GPU**; `benchmark_native_vs_wasm.py`, batch=10 000, qubits=1 000, iterations=200, 10 warmup runs. Speedup: Native vs Python **54.7×**, Native vs WASM **9.2×**.
 >
-> **Important — this is a single-core speed gain, NOT a core-count gain.** `process_amplification_batch()` in `core/native_extension/src/lib.rs` deliberately runs single-threaded — an internal comment records an empirical 2026-05-12 test showing 8 Rayon threads were 30% *slower* than 1 thread for this exact workload (thread-pool overhead + false sharing dominate when per-item work is sub-microsecond). The 197.8M→1.25B jump (6.3×) reflects a faster single core (higher clock, newer microarchitecture) on the new machine, not its extra cores. Adding more cores/nodes does not multiply this specific single-batch number; it helps three *different* things instead: (1) serving many concurrent customer requests in parallel (horizontal scaling), (2) running many more parallel multi-start restarts for the NP-hard solvers (genuine solution-quality gain, not raw ops/sec), and (3) unlocking GPU-only paths (e.g. the AQUA Triton attention kernel in `core/aqua_triton_kernel.py`, which only activates when `x.is_cuda`).
+> **Important — this is a single-core speed gain, NOT a core-count gain.** `process_amplification_batch()` in `core/native_extension/src/lib.rs` deliberately runs single-threaded — 8 Rayon threads measure 30% *slower* than 1 thread for this exact workload (thread-pool overhead + false sharing dominate when per-item work is sub-microsecond). Adding more cores/nodes does not multiply this specific single-batch number; it helps three *different* things instead: (1) serving many concurrent customer requests in parallel (horizontal scaling), (2) running many more parallel multi-start restarts for the NP-hard solvers (genuine solution-quality gain, not raw ops/sec), and (3) unlocking GPU-only paths (e.g. the AQUA Triton attention kernel in `core/aqua_triton_kernel.py`, which only activates when `x.is_cuda`).
 >
-> **UPDATE 2026-08-22 — the Triton kernel WAS tested, on a real GPU, in an earlier session; the "untested" line above was stale.** Found live on the user's Google Colab account (`ABSOLUTE_COLAB_V21.zip`, `benchmarks/profile_triton_attention.py`, `full_execution_log.txt`, Tesla T4, real measured numbers, never merged back into this repo's docs). Two honest results, neither of which supports treating the Triton path as a clear win yet:
-> 1. **Memory scaling is real:** at context length 16384/32768, vanilla Softmax attention (with Flash Attention) crashes with CUDA OOM on a T4; both AQUA PyTorch and AQUA Triton complete successfully (e.g. 32768: AQUA Triton 3215.71ms / 970.62MB, Softmax OOM). This is the one claim these numbers actually support.
-> 2. **Wall-clock speed does NOT support "12x acceleration"** (a claim in the Colab log's own cell header, contradicted by its own final table). AQUA is 3-9× *slower* than Softmax at every context length that Softmax can complete (e.g. 8192: Softmax 70.42ms vs AQUA Triton 197.64ms). The Triton JIT kernel only beats plain AQUA PyTorch at short contexts (~1.7-2× at 1024-2048) and is statistically indistinguishable from it at long contexts (16384: 786.13ms PyTorch vs 796.74ms Triton).
-> 3. **A separate fidelity test in the same log is a genuine open problem, not yet resolved anywhere in this repo:** cosine similarity between AQUA's attention output and real Softmax attention output measured only ≈0.63 (n_qubits=32 and 64, both raw and row-normalized) — i.e. AQUA's output is not a close numerical match to standard attention, by this metric. The log's own conclusion: "Normalization did not help fidelity here; the gap is elsewhere (theta_N scaling / tau / learned params)." This has not been investigated further in this codebase.
+> **AQUA Triton attention kernel (`core/aqua_triton_kernel.py`) — current status, GPU-only (Tesla T4):**
+> 1. **Memory scaling is real:** at context length 16384/32768, vanilla Softmax attention (with Flash Attention) crashes with CUDA OOM; both AQUA PyTorch and AQUA Triton complete successfully.
+> 2. **Wall-clock speed:** AQUA is 3-9× *slower* than Softmax at every context length Softmax can complete. The Triton JIT kernel beats plain AQUA PyTorch only at short contexts (~1.7-2× at 1024-2048) and is statistically indistinguishable from it at long contexts.
+> 3. **Open limitation:** cosine similarity between AQUA's attention output and real Softmax attention output measures only ≈0.63 (n_qubits=32/64, raw and row-normalized) — AQUA's output is not a close numerical match to standard attention by this metric; the gap is not localized to normalization (theta_N scaling / tau / learned params remain candidate causes, unresolved).
 >
-> One adjacent result from the same Colab account IS a genuine, reproducible positive: a real Tox21 NR-AR classification run (7265 real molecules) found the `aqua_rms` attention variant slightly *beating* Softmax on validation AUC (0.8105 vs 0.8087), reproduced identically across 3 separate runs — see `docs/roadmaps/` for follow-up status if this gets promoted into `core/`.
+> A separate, reproducible positive result: on a real Tox21 NR-AR classification task (7265 molecules), the `aqua_rms` attention variant slightly beats Softmax on validation AUC (0.8105 vs 0.8087).
 >
-> **Prediction vs. reality:** the 2026-05-10 note projected "on server hardware (8+ cores), 1.5B+ ops/sec is expected." Measured result on 2026-07-30 (8-core consumer laptop): 1.35B ops/sec peak — 90% of that projection, in the right order of magnitude. Всі результати автоматично зберігаються в PostgreSQL через `GET /benchmark/history`.
->
-> **Docker CPU target flag was dead code until 2026-08-09 — real ~7-9× win for the qubits≤53 regime, ~0× for qubits>53.** `core/native_extension/.cargo/config.toml` set `target-cpu=native` for the two Windows dev-machine targets only; the Linux target Docker actually builds for (`x86_64-unknown-linux-gnu`) had no entry, AND the file itself was never `COPY`'d into either Dockerfile's `rust-builder` stage at all — confirmed via `rustc --print cfg`, which showed only `sse/sse2/fxsr` baseline features reaching the compiler before the fix, `avx2/fma/bmi2` after. Fixed both Dockerfiles + added `[target.x86_64-unknown-linux-gnu] rustflags = ["-C", "target-cpu=x86-64-v3"]` (a portable AVX2+FMA+BMI2 baseline — deliberately not `target-cpu=native`, since a Docker image built once may run on different hardware than it was built on, and `native` risks SIGILL on an older host CPU; `x86-64-v3` is supported by effectively every x86-64 CPU since 2013). Clean isolated A/B build (identical container, only the compiler flag differs): **qubits≤53 regime (`process_amplification_native`'s per-element Horner-polynomial loop, the code's own comments already predicted "LLVM auto-vectorizes via AVX2 VFMADD256" — that was true in principle but never actually reachable in the shipped Docker image) — 21.3M → ~163M ops/sec, a ~7.6× real, reproducible speedup.** The standard `/benchmark/quick` endpoint (`qubits=1000`) shows ~0 change from this fix — that regime (`qubits>53`) is a different code path: theta is computed once (O(1)) and the batch is filled via `slice::fill()`, which was already memory-bandwidth-saturated at the SSE2 baseline, not compute-bound, so wider vector registers don't help there. Practical impact: this speeds up realistic small-batch interactive screens (a researcher testing 5-20 named compounds through the web UI, `qubits = n_compounds × 4or5` ≤ 53 for small batches) far more than the large-N synthetic benchmark number suggests.
+> **`target-cpu` build flag:** the Linux Docker build target (`x86_64-unknown-linux-gnu`) compiles with `[target.x86_64-unknown-linux-gnu] rustflags = ["-C", "target-cpu=x86-64-v3"]` (`core/native_extension/.cargo/config.toml`) — a portable AVX2+FMA+BMI2 baseline, deliberately not `target-cpu=native` (a Docker image built once may run on different hardware than it was built on, and `native` risks SIGILL on an older host CPU; `x86-64-v3` is supported by effectively every x86-64 CPU since 2013). This gives LLVM auto-vectorization (AVX2 VFMADD256) for the **qubits≤53 regime** (`process_amplification_native`'s per-element Horner-polynomial loop): ~163M ops/sec. The **qubits>53 regime** is unaffected by this flag — theta is computed once (O(1)) and the batch filled via `slice::fill()`, which is memory-bandwidth-bound, not compute-bound, so wider vector registers don't help there. Practical impact: this speeds up realistic small-batch interactive screens (a researcher testing 5-20 named compounds through the web UI, `qubits = n_compounds × 4or5` ≤ 53) far more than the large-N synthetic benchmark number suggests.
 
-**WASM throughput is batch-dependent** (empirically verified 2026-05-03, warm engine):
+**WASM throughput is batch-dependent:**
 
 | Batch size (targets/call) | WASM throughput | Rust Native (qubits=1000) |
 |--------------------------|----------------|--------------------------|
@@ -58,29 +56,22 @@ Root cause: wasmtime-py bridge overhead (~0.75ms/call) is fixed per-call regardl
 
 **Amplitude components (x, y):** For large qubits (>100), optimal Grover iterations place amplitude in y-component: `y = cos(2εθ) ≈ 1`, `x = -sin(2εθ) ≈ 0`. Always use: `dominant_amp = max(abs(x), abs(y))` (NOT just x).
 
-**Log-scalar failure-probability theorem — the actual solution to the large-N precision problem — verified π-free, 0% error at 100-digit precision.** For N large enough that `P` itself saturates to `1.0` (float64 can't represent `1 - P_fail` for tiny `P_fail`), the platform tracks `log₂(P_fail)` directly instead: `log₂(P_fail) = 2 + 2·log₂|ε| + log₂(M) − N`. This formula contains **no π** — π only ever appears in the optimal iteration count `k_opt = π/(4θ)`, never in `θ = arcsin(√(M/2^N)) ≈ √(M/2^N)` itself, so it drops out of the `P_fail = sin²(2εθ) ≈ (2εθ)²` derivation entirely. Verified twice: (1) at N=100, the π-free formula gives `P_fail ≈ 7.89×10⁻³¹`; incorrectly injecting a π² factor would give `≈1.94×10⁻²⁹` — a 24.6× overestimate. (2) Cross-checked against a 100-digit `Decimal` exact computation: the π-free formula's ratio to the exact value is `1.0000000000000000...` (0% error), vs. `2.4674011002723396...` (~147% error) for the π-injected version. Full derivation: `docs/03-scientific-papers/mathematical-foundation/MATEMATYCHNYI_PARADYGMALNYI_ZSUV_ANALIZ.md` (lines 2084–2209). Live in production: `core/grover_approx.py::_fast_log2_pfail_py()` — the `N > _LOG2_PFAIL_EXACT_LIMIT` branch returns exactly `-n_qubits` (i.e. `log₂(P_fail) ≤ −N`, the same π-free worst-case bound), confirmed 22.08.2026.
+**Log-scalar failure-probability theorem — the actual solution to the large-N precision problem — verified π-free, 0% error at 100-digit precision.** For N large enough that `P` itself saturates to `1.0` (float64 can't represent `1 - P_fail` for tiny `P_fail`), the platform tracks `log₂(P_fail)` directly instead: `log₂(P_fail) = 2 + 2·log₂|ε| + log₂(M) − N`. This formula contains **no π** — π only ever appears in the optimal iteration count `k_opt = π/(4θ)`, never in `θ = arcsin(√(M/2^N)) ≈ √(M/2^N)` itself, so it drops out of the `P_fail = sin²(2εθ) ≈ (2εθ)²` derivation entirely. Verified twice: (1) at N=100, the π-free formula gives `P_fail ≈ 7.89×10⁻³¹`; incorrectly injecting a π² factor would give `≈1.94×10⁻²⁹` — a 24.6× overestimate. (2) Cross-checked against a 100-digit `Decimal` exact computation: the π-free formula's ratio to the exact value is `1.0000000000000000...` (0% error), vs. `2.4674011002723396...` (~147% error) for the π-injected version. Full derivation: `docs/ІСТИНА/03-scientific-papers/mathematical-foundation/MATEMATYCHNYI_PARADYGMALNYI_ZSUV_ANALIZ.md` (lines 2084–2209). Live in production: `core/grover_approx.py::_fast_log2_pfail_py()` — the `N > _LOG2_PFAIL_EXACT_LIMIT` branch returns exactly `-n_qubits` (i.e. `log₂(P_fail) ≤ −N`, the same π-free worst-case bound).
 
 ### Multi-Worker WASM Singleton
 
-**2026-08-22 REVERTED — `--preload` removed from `Dockerfile.prod`.** The
-scheme below (shared WASM JIT via copy-on-write) was the design intent and
-worked for a long time by luck, but is not actually fork-safe: live-
-diagnosed as a reproducible post-fork deadlock (`/proc/<pid>/wchan` on the
-stuck worker showed `futex_do_wait` with an open fd to
-`/memfd:wasm-memory-image` — a lock/thread inherited from the master at
-fork() time, never released in the child). Confirmed empirically: the
-identical image with only `--preload` removed served `/health` in <0.4s at
-worker counts 1–4; with `--preload`, every worker hung on its first request
-and was SIGKILLed on gunicorn's own timeout, in an endless crash loop. Each
-of the 4 workers now performs its own independent WASM engine init — RAM
-cost measured at ~1.85GB total for 4 workers at idle (comfortably under the
-container's 4GB limit), vs. the ~300-400MB saved by the old scheme described
-below, which is no longer in effect.
+Each of the 4 gunicorn workers (`Dockerfile.prod`) performs its own
+independent WASM engine init (no `--preload`) — RAM cost measured at
+~1.85GB total for 4 workers at idle, comfortably under the container's
+4GB limit.
 
-Production ran gunicorn with `--preload` (`Dockerfile.prod`) until
-2026-08-22. WASM JIT was initialized in the master process before `fork()`
-— all 4 workers inherited it via copy-on-write, saving ~300–400MB RAM vs 4×
-independent inits. This is now historical — see the note above.
+> **Пастка на майбутнє:** не вмикати `gunicorn --preload` для цього
+> образу. A shared WASM JIT via copy-on-write fork is not fork-safe —
+> it produces a reproducible post-fork deadlock (`futex_do_wait` on an
+> fd inherited from the master at `fork()` time, never released in the
+> child): every worker hangs on its first request and is SIGKILLed on
+> gunicorn's own timeout, in an endless crash loop. Without `--preload`
+> — `/health` responds in <0.4s at worker counts 1–4.
 
 `api/routes/_engine_shared.py` calls `_warm_wasm_engine()` at module import. This is guarded:
 ```python
@@ -151,7 +142,7 @@ api/
 │   ├── subscriptions.py          # Stripe billing
 │   ├── license.py                # License info/usage/compliance/audit
 │   ├── roi.py                    # Public ROI calculator (no auth required)
-│   ├── architecture_monitor.py   # Universal architecture monitoring service (28.08.2026):
+│   ├── architecture_monitor.py   # Universal architecture monitoring service:
 │   │                              #   GET /monitoring/architecture/{status,events} — engine
 │   │                              #   online/offline + circuit breaker state + event history
 │   └── [batch, demo, blockchain, telemetry, kernel_route]

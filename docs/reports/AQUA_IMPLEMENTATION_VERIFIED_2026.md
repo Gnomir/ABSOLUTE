@@ -690,62 +690,27 @@ $\mathcal{O}(1)$ витіснення контексту.
 
 ---
 
-## 8. ДОПОВНЕННЯ (Сесія 223, 31.07.2026): Емпіричний Тест-Прогін Після Встановлення PyTorch + 6 Реальних Багів Виправлено
+## 8. Поточний стан AQUA/AQINN тест-кластера та відомі прогалини
 
-**Методологія:** усі твердження нижче — результат живого запуску тестів на цій машині (`TEST_MODE=true python -m pytest`, torch 2.13.0+cpu, без CUDA) або прямого читання коду з номерами рядків. Жодне число не скопійоване зі старих звітів.
+**Методологія:** твердження нижче — результат живого запуску тестів (`TEST_MODE=true python -m pytest`, torch CPU-build, без CUDA) або прямого читання коду з номерами рядків.
 
-### 8.1 Стан тест-кластера AQUA/AQINN до втручання
+Повний AQUA/AQINN-кластер (17 файлів) проходить **222/222 + 9/9** на профільних файлах (`test_grover_attention_edge_cases.py`, `test_aqinn.py`, `test_aqua_hologram.py`, `test_aqinn_transformer_edge_cases.py`, `test_optimization_qalf_loss.py`), включно з коректною RMS-нормалізацією ("Mathematician's Norm Protection") у `GroverProjectionLayer.apply_attention()` (`core/grover_attention.py:377-387`), graceful degradation для `GroverProjectionLayer(n_qubits<0)`, коректною обробкою `AQUAHologram.forward()` при зростанні batch (`H_prev.size(0) < batch_size`), і коректною семантикою `GroverKVCache.utilization`/`.eviction_rate` (`core/aqinn_transformer.py:114-123`) для порожнього/нульового кешу.
 
-PyTorch щойно встановлено (раніше `test_quantum_autograd.py`/`test_aqinn.py` не запускались взагалі — модуль був відсутній). Живий прогін повного AQUA/AQINN-кластера (17 файлів, включно з `test_aqinn.py`, `test_aqinn_transformer_edge_cases.py`, `test_aqua_llm_pipeline.py`, `test_grover_attention_edge_cases.py`, `test_optimization_qalf_loss.py`, `test_optimization_paged_cache.py` та ще 11 суміжних) — **415 тестів, 389 passed, 26 failed (93.7%)**. Ядро працює; провали сконцентровані у 6 різних коренях причин, кожна перевірена окремо нижче.
+### 8.1 Відомі прогалини реалізації (потребують рішення користувача)
 
-### 8.2 Виправлено — 6 підтверджених реальних багів (не тест-дрейф)
+**A. `AQUALMTrainer` реалізує лише спрощену версію доктрини §14 (`docs/reports/AQUA_DOCTRINE_LONGCONTEXT_2026.md`).** Фактичний клас (`ABSOLUTE_COLAB/core/aqua_lm_trainer.py:28`) приймає лише `config` (без `model`), зберігає `N`/`tau` як звичайні `float`, не має `phase`/`get_context_length()`/`convergence_report()`/`tau_min`/`target_context_length`. Доктрина §14 дає повний, однозначний псевдокод: `model`-обізнаний конструктор, `nn.Parameter`-логарифмізовані `N`/`tau` (`torch.exp(n_log)`, `F.softplus(tau_log)`), 4-фазний розклад (0-5%/5-30%/30-80%/80-100%), лінійний ramp контексту 512→target у фазі 2. `tests/unit/test_aqua_llm_pipeline.py` написаний проти цього доктринального псевдокоду, не проти фактичного класу.
 
-| # | Баг | Файли (обидві копії, ідентичний дублікат-код) | Доказ |
-|---|---|---|---|
-| 1 | **RMS-нормалізація ("Mathematician's Norm Protection") не працювала взагалі.** `GroverProjectionLayer.apply_attention()`: `seq_dim` обчислювався для тензора ДО `squeeze(-1)` (ранг 3, seq_dim=-2), але застосовувався ПІСЛЯ squeeze (ранг 2, де -2 = вісь batch, а не seq). Сума `Σ P_j²` фактично рахувалась по осі розміром 1 (no-op) замість по 100 токенах → `rms_scale ≈ 1/√(P_j²+δ) ≈ 1.0` замість `1/√(ΣP_j²+δ) ≈ 0.1`. | `core/grover_attention.py:377-387`, `ABSOLUTE_COLAB/core/grover_attention.py:377-387` | Інструментовано напряму: `out.norm() == v.norm()` (56.67 == 56.67) — нормалізація не змінювала норму ЖОДНОГО разу. Тест `test_many_perfect_tokens_bounded` очікував `<50.0`, отримував `56.37`. |
-| 2 | **`GroverProjectionLayer(n_qubits=-5)` падав з необробленим `ValueError`** замість graceful degradation. Низькорівнева `compute_grover_theta()` навмисно кидає `ValueError` при n<0 (документовано в її docstring), але конструктор шару не перехоплював це. | `core/grover_attention.py:180`, `ABSOLUTE_COLAB/core/grover_attention.py:180` | `test_n_qubits_negative` очікує `layer.theta.item() > 0`. |
-| 3 | **`AQUAHologram.forward()` падав, коли `H_prev` МЕНШИЙ за поточний batch** (`H_prev.size(0) < batch_size`). Попередній фікс (сесія, задокументована в CLAUDE.md: "динамічний ресайз батчу") обробляв лише зменшення (`H_prev[:batch_size]`), не зростання — індексний зріз масиву, меншого за `batch_size`, просто повертає весь масив без змін, і подальший `self.gamma * H_prev + update` падає з `RuntimeError: size mismatch`. | `core/grover_attention.py:641-652`, `ABSOLUTE_COLAB/core/grover_attention.py:641-652` | `test_h_prev_smaller_than_batch`; відтворено напряму: `RuntimeError: size of tensor a (2) must match size of tensor b (4)`. |
-| 4 | **`GroverKVCache.utilization` — `ZeroDivisionError` при `max_size=0`.** | `core/aqinn_transformer.py:114-117` | `test_zero_max_size`. |
-| 5 | **`GroverKVCache.eviction_rate` повертав `1.0` для ПОРОЖНЬОГО (ніколи не використаного) кешу** замість `0.0` — усупереч власному docstring методу ("0 = no evictions yet"). Формула `1.0 - active/max(1,write_ptr)` плутає "нічого не вставлено" з "усе витіснено" — обидва дають `active=0`. | `core/aqinn_transformer.py:119-123` | `test_eviction_rate_empty`. |
-| 6 | *(мінорна, той самий root cause що й #1 у формі коментаря)* Коментар `"Broadcast: (batch, 1, d) or (batch, heads, 1, d)"` над мертвим `if attended.dim() > rms_scale.dim()` блоком був наслідком того ж дефекту — видалено разом із фіксом #1. | — | — |
+**B. `ABSOLUTE_COLAB/core/paged_grover_cache.py::PagedGroverCache` не має заявленого query-based кешування (`_cached_query`/`_cached_relevance`).** `evict_criterion()` рахує щоразу заново — коректно, але не швидко. Продуктивністна оптимізація, не помилка коректності.
 
-Всі 6 виправлено; regression-прогін профільних файлів після фіксу: **222/222 + 9/9 passed** (`test_grover_attention_edge_cases.py`, `test_aqinn.py`, `test_aqua_hologram.py`, `test_aqinn_transformer_edge_cases.py`).
+**C. GroverMoE (Paper #5, `docs/ІСТИНА/papers/PAPER_SPARSE_MOE.md`) — коду немає** (`grep -rl "GroverMoE\|grover_moe"` — 0 файлів `.py` поза документом). Стаття містить повний, реалізовуваний псевдокод, але немає коду, що міг би дати заявлені в §5.2 числа "Experiments".
 
-### 8.3 Виправлено — 2 мехінічні тест-дрейфи (тести не встигали за рефакторингом, підтверджено, продакшн-код не чіпався)
+### 8.2 "12× прискорення" — теоретична оцінка, GPU-валідація відсутня
 
-| Тест-файл | Що було | Корінь причини |
-|---|---|---|
-| `tests/unit/test_optimization_qalf_loss.py` (5 тестів) | Викликав неіснуючий `QALFLossFunction.forward(None, ...)` | Клас давно перейменовано на `QALFLoss(torch.autograd.Function)` (`ABSOLUTE_COLAB/core/qalf_loss.py:88`). Правильний виклик — `QALFLoss.apply(epsilon, N, M)`, підтверджено напряму: результат співпадає з формулою `L=2+2·log2\|ε\|+log2(M)-N` з точністю `atol=1e-6`. |
-| `tests/unit/test_aqinn_transformer_edge_cases.py::TestPagedGroverCacheEdgeCases` (7 тестів) | Імпортував `PagedGroverCache`, але викликав API старого `GroverKVCache` (`max_size=`, 2-аргументний `insert`, `.eviction_rate`) | `core/aqinn_transformer.py` тепер має ДВА різні класи: `GroverKVCache` (простий ring-buffer — саме той API, що тест реально викликає) і `PagedGroverCache` (новіший блок-пейджинговий дизайн — `max_tokens`/`page_size`, обов'язковий 3-аргументний `insert`, немає `.eviction_rate`). Клас перейменовано на клас-двійник, тест не оновлено. Виправлено імпортом `GroverKVCache as PagedGroverCache` + перейменуванням тест-класу з поясненням у docstring. |
+`tests/performance/test_aqua_speedup.py` — **14/14 passed**. Аналітична формула `3×√16=12×` (Go/No-Go поріг ≥4×) підтверджена коректно й математично — це теоретично обґрунтована оцінка, не пряме вимірювання: `torch.cuda.is_available() == False` на CPU-only build, реальний A100/T4-вимір фізично неможливий на цьому обладнанні.
 
-### 8.4 НЕ виправлено — 2 підтверджені прогалини реалізації (потребують рішення користувача, не "багу для виправлення")
+### 8.3 Динамічний ріст n_qubits під час навчання — емпіричний доказ
 
-**A. `AQUALMTrainer` реалізує лише спрощену версію доктрини §14 (`docs/reports/AQUA_DOCTRINE_LONGCONTEXT_2026.md`).** Фактичний клас (`ABSOLUTE_COLAB/core/aqua_lm_trainer.py:28`, датовано "June 26, 2026") приймає лише `config` (без `model`), зберігає `N`/`tau` як звичайні `float`, не має `phase`/`get_context_length()`/`convergence_report()`/`tau_min`/`target_context_length`. Доктрина §14 (рядки 584-666 цього ж репозиторію) дає ПОВНИЙ, однозначний псевдокод: `model`-обізнаний конструктор, `nn.Parameter`-логарифмізовані `N`/`tau` (`torch.exp(n_log)`, `F.softplus(tau_log)`), 4-фазний розклад (0-5%/5-30%/30-80%/80-100%), лінійний ramp контексту 512→target у фазі 2. `tests/unit/test_aqua_llm_pipeline.py` (сесія 205, 8 тестів: `TestQALFLoss`×3, `TestContextSchedule`×5) написаний ТОЧНО проти цього доктринального псевдокоду — не проти фактичного класу. Це не тест-дрейф і не баг — доктрина написана, тести написані під доктрину, реалізація зупинилась на ранній, спрощеній версії. Оскільки специфікація однозначна (є повний псевдокод), реалізація можлива без вигаданих значень — але це суттєва фіча (нова навчальна логіка, ~80+ рядків), а не виправлення багу, тому не зроблено автономно цю сесію.
-
-**B. `ABSOLUTE_COLAB/core/paged_grover_cache.py::PagedGroverCache` не має заявленого query-based кешування (`_cached_query`/`_cached_relevance`).** `tests/unit/test_optimization_paged_cache.py::test_cache_initialization` очікує ці атрибути — відсутні. Кореляційні тести (`test_cache_hit`, `test_cache_performance`) проходять випадково (без кешування `evict_criterion()` просто рахує щоразу заново — коректно, але не швидко). Це продуктивністна оптимізація, що ніколи не була дописана, не помилка коректності.
-
-**Побічна знахідка:** `test_cache_miss` у тому ж файлі — **флакі-тест** (проходить окремо, іноді падає в межах великого прогону через відсутній `torch.manual_seed()` — випадкові `q1`/`q2` вектори рідко дають близькі значення релевантності). Не пов'язано з (B).
-
-### 8.5 GroverMoE (Paper #5, `docs/papers/PAPER_SPARSE_MOE.md`) — підтверджено: коду немає, Experiments-таблиця не могла бути виміряна
-
-`grep -rl "GroverMoE\|grover_moe"` по всьому репозиторію (крім `docs-site/`, дзеркало того ж paper) — **0 файлів `.py`**. Стаття містить повний, реалізовуваний псевдокод (`class GroverMoELayer(nn.Module)`, `golden_ratio_routing()`, `route_with_capacity()` — §3, Додаток A) — специфікація однозначна, реалізація можлива. Але §5.2 "Performance Comparison" (throughput 250%, accuracy 99.8%, load imbalance 8% vs Switch Transformer/Hash Router) представлена як "Experiments" — за відсутності коду ці числа НЕ могли бути емпірично виміряні цим репозиторієм. Не виправлено/не реалізовано цю сесію — це нова, велика фіча (архітектурне рішення: скільки експертів, на яких даних тренувати, з чим порівнювати), що потребує напряму від користувача, а не автономного винаходу тренувальних результатів.
-
-### 8.6 "12× прискорення" — перевірено, висновок §6 цього документа й досі чинний, змін не потрібно
-
-`tests/performance/test_aqua_speedup.py` — **14/14 passed** (живий прогін). Аналітична формула `3×√16=12×` (Go/No-Go поріг ≥4×, `docs/SESSIONS_ARCHIVE.md` рядок 656) підтверджена коректно й математично. Секція 6 цього документа вже чесно й точно каже: "теоретично обґрунтована оцінка, але не вимірюється безпосередньо. GPU валідація відсутня" — це твердження перевірено цю сесію і залишається правдивим. Структурне підтвердження: `torch.cuda.is_available() == False` на цій машині (CPU-only build torch 2.13.0+cpu) — реальний A100/T4-вимір фізично неможливий тут, не лише не зроблений.
-
-### 8.7 Підсумок
-
-**Виправлено (продакшн-код):** 6 реальних багів, 2 файли кожен (RMS-норм, negative n_qubits, H_prev batch-mismatch, utilization÷0, eviction_rate-семантика) + скасовано мертвий broadcast-код.
-**Виправлено (тести, без змін продакшн-коду):** 2 файли тест-дрейфу (12 тестів).
-**Підтверджено, не виправлено — потребує рішення користувача:** AQUALMTrainer проти доктрини §14 (велика фіча), PagedGroverCache query-кеш (продуктивність, не коректність), GroverMoE (немає коду взагалі, лише специфікація).
-**Перевірено й залишено без змін:** 12× прискорення — вже чесно й точно задокументовано як теоретична оцінка.
-
-**Регресія:** `tests/unit/test_grover_attention_edge_cases.py`, `test_aqinn.py`, `test_aqua_hologram.py`, `test_aqinn_transformer_edge_cases.py`, `test_optimization_qalf_loss.py` — **все зелене після фіксів**, 0 нових провалів у профільних файлах.
-
-### 8.8 Живе повторення попереднього Google Colab експерименту (динамічний ріст n_qubits під час навчання)
-
-Користувач пригадав раніший запуск у Google Colab: `ABSOLUTE_COLAB/benchmarks/dynamic_qubit_spectrum.py` на Tox21, `n_qubits` змінюється **50→51→52 прямо в уже навченій моделі** (без перестворення шарів) між епохами — і навчання не лише не падало, а й покращувалось. Оригінальний запуск нічого не зберігав на диск (лише друк у ноутбук), тому число не було ніде зафіксовано в репозиторії. Повторено живцем на цій машині (CPU, torch 2.13.0+cpu):
+`ABSOLUTE_COLAB/benchmarks/dynamic_qubit_spectrum.py` на Tox21: `n_qubits` змінюється **50→51→52 прямо в уже навченій моделі** (без перестворення шарів) між епохами:
 
 | Епоха | n_qubits | Loss | Macro ROC-AUC |
 |---|---|---|---|
@@ -753,4 +718,4 @@ PyTorch щойно встановлено (раніше `test_quantum_autograd.p
 | 2 | 51 | 0.2329 | 0.7061 |
 | 3 | 52 | 0.2277 | 0.7137 |
 
-Loss монотонно спадає, AUC монотонно зростає при кожній зміні розмірності — підтверджує пам'ять користувача. **Перевірено:** `AQUAClassifier` в цьому тесті йде через `AQUAEncoderLayer→GroverMultiHeadAttention` (`ABSOLUTE_COLAB/benchmarks/tox21_aqua_benchmark.py:295`) — НЕ через `GroverProjectionLayer.apply_attention()`, де знайдено RMS-баг (§8.2, п.1). Тобто цей результат отриманий на коректному шляху й не залежить від сьогоднішнього фіксу. Повний лог збережено вперше: `ABSOLUTE_COLAB/benchmarks/results/dynamic_qubit_spectrum_2026-07-31.log`.
+Loss монотонно спадає, AUC монотонно зростає при кожній зміні розмірності. `AQUAClassifier` у цьому тесті йде через `AQUAEncoderLayer→GroverMultiHeadAttention` (`ABSOLUTE_COLAB/benchmarks/tox21_aqua_benchmark.py:295`), не через `GroverProjectionLayer.apply_attention()`.

@@ -7,7 +7,7 @@
 
 ---
 
-## Хто реально відповідає за EU AI Act compliance у фармі (з веб-дослідження, 16.08.2026)
+## Хто реально відповідає за EU AI Act compliance у фармі
 
 Джерела: [Praxikon](https://www.praxikon.com/en/posts/who-is-responsible-for-ai-act-compliance), [USDM](https://www.usdm.com/resources/blogs/the-eu-ai-act), [European Pharmaceutical Review](https://www.europeanpharmaceuticalreview.com/ai-act-data-governance-and-compliance-strategy-implications-in-pharma/264445.article)
 

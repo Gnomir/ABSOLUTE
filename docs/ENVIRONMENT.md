@@ -23,9 +23,9 @@ export PYTHONIOENCODING=utf-8
 
 Then prefix ALL Python commands with this setting.
 
-**Rust build environment (Windows, MSVC):**
-
-**Оновлено 19.08.2026:** MSVC Build Tools 2022 (VC.Tools.x86.x64) тепер встановлено — GNU/MinGW-workaround нижче більше не потрібен і сам MinGW/LLVM на цій машині вже відсутні (перевірено `rustup target list --installed` — лише `wasm32-unknown-unknown` + `x86_64-pc-windows-msvc`). Використовуйте MSVC:
+**Rust build environment (Windows, MSVC):** MSVC Build Tools 2022
+(VC.Tools.x86.x64), targets `wasm32-unknown-unknown` +
+`x86_64-pc-windows-msvc`.
 
 ```bash
 # Перекомпілювати WASM (host-тулчейн не важливий для wasm32-unknown-unknown):
@@ -41,25 +41,6 @@ VIRTUAL_ENV="D:\A.B.S.O.L.U.T.E\.venv" "D:\A.B.S.O.L.U.T.E\.venv\Scripts\python.
 # але імпорт резолвиться на кореневий omega_core_native.pyd (sys.path пріоритет), тож скопіюйте:
 cp .venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.pyd \
    omega_core_native.pyd
-```
-
-Живо перевірено (сесія 19.08.2026, `audit/findings/J.md` J-19): чиста збірка обома шляхами, 0 помилок (лише warnings), 10604/10774 тестів зелено після перебудови (170 провалів — вже задокументований непов'язаний бэклог, 0 перетинів із wasm/native/amplitude).
-
-**Застаріла інформація нижче (GNU/MinGW) — залишено для довідки, якщо MSVC Build Tools колись видалять:**
-
-```bash
-# MinGW встановлювався через Chocolatey (choco install mingw -y), PATH: C:\ProgramData\mingw64\mingw64\bin
-export PATH="/c/ProgramData/mingw64/mingw64/bin:$PATH"
-ln -sf "/c/Program Files/LLVM/bin/llvm-dlltool.exe" /usr/bin/dlltool.exe  # dlltool symlink, одноразово
-
-cd core/omega_core_src
-cargo +stable-x86_64-pc-windows-gnu build --target wasm32-unknown-unknown --release
-cp target/wasm32-unknown-unknown/release/omega_core.wasm ../omega_core.wasm
-
-cd core/native_extension
-VIRTUAL_ENV="$(pwd)/.venv" maturin develop --release --target x86_64-pc-windows-gnu
-cp .venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.pyd \
-   ../../omega_core_native/omega_core_native.cp311-win_amd64.pyd
 ```
 
 ---
@@ -127,7 +108,7 @@ docker rmi absolute-web-new:latest
 #   Optimize-VHD -Path "D:\Users\Lenovo\AppData\Local\Docker\wsl\disk\docker_data.vhdx" -Mode Full
 # Step 3 — restart:
 #   Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
-# Result achieved 2026-05-09: 54.5 GB → 6.88 GB (freed ~47.6 GB)
+# Typical result: multi-GB reduction (e.g. 54.5 GB -> 6.88 GB)
 # Note: diskpart approach (attach vdisk readonly + compact vdisk) also works but
 #   requires WslService stopped first; Optimize-VHD is more reliable.
 

@@ -105,7 +105,7 @@
 
 ### 🚀 ФАЗА 4 — АКТИВНА (Q2 2026): Sovereign Security Kit — промислова стійкість
 
-> **Civilian split (2026-07-30):** військовий напрям (`military/` — IFF, FreqHop, SafeRoute, Swarm, BDA, ECM; `api/routes/military.py`, `defense.py`, `defense_demo.py`; `docs/SOVEREIGN_KIT_V1_SPEC.md`/`NATO_STANAG_COMPATIBILITY.md`; ЗСУ/NATO CCDCOE пілот-бэклог) відокремлено в окремий приватний репозиторій — рішення Інвентора. Нижче лишається тільки те, що фізично живе в цьому (цивільному) репозиторії.
+> **Civilian split (2026-07-30):** військовий напрям (`military/` — IFF, FreqHop, SafeRoute, Swarm, BDA, ECM; `api/routes/military.py`, `defense.py`, `defense_demo.py`; `docs/ІСТИНА/SOVEREIGN_KIT_V1_SPEC.md`/`NATO_STANAG_COMPATIBILITY.md`; ЗСУ/NATO CCDCOE пілот-бэклог) відокремлено в окремий приватний репозиторій — рішення Інвентора. Нижче лишається тільки те, що фізично живе в цьому (цивільному) репозиторії.
 
 | Пункт | Статус | Примітки |
 |-------|--------|---------|
@@ -113,7 +113,7 @@
 | Pharma Drug Discovery Pipeline | ✅ | `api/routes/pharma_discovery.py`: 1M compounds→42ms; 100M→490ms; amplitude_scan=0.027ms (O(1)); Lipinski/Veber/ADMET; binding=-11.45 kcal/mol; certainty=1.0; EU AI Act cert auto; /screen + /benchmark + /targets; 28 тестів `test_pharma_discovery.py` |
 | Energy Grid Optimization | ✅ | `api/routes/energy_grid.py`: 10M nodes→80ms; amplitude=0.016ms (O(1)); renewable 84.7%, carbon 13.4 gCO₂/kWh; fault detection; freq monitoring; EU AI Act cert; /optimize + /benchmark; embedded STM32 capable; 27 тестів `test_energy_grid.py` |
 | Coalition Orchestrator API | ✅ | `api/routes/coalition.py`: 15 Digital Specnaz агентів, 7 альянсів; /alliance/execute + /custom/execute + /alliances + /agents; SHA-256 chain seal; zero role overlap; dissolves after mission; certainty=0.96+; 10ms execution |
-| AQPU Reference Design (RISC-V + AQPU extension) | ✅ | `up-cli/src/aqpu_refdesign/`: isa_v2.py, riscv_encoding.py, reference_chip.py, hal.py; `up-cli/aqpu_kernel/src/lib.rs` v2.0 (dac16_out, matrix_mul_2x2, puf_ring_osc, kyber_kdf); overflow fix theta→0; 54 Python + 28 Rust = 82 тести; `docs/AQPU_REFERENCE_DESIGN_V1.md` |
+| AQPU Reference Design (RISC-V + AQPU extension) | ✅ | `up-cli/src/aqpu_refdesign/`: isa_v2.py, riscv_encoding.py, reference_chip.py, hal.py; `up-cli/aqpu_kernel/src/lib.rs` v2.0 (dac16_out, matrix_mul_2x2, puf_ring_osc, kyber_kdf); overflow fix theta→0; 54 Python + 28 Rust = 82 тести; `docs/ІСТИНА/AQPU_REFERENCE_DESIGN_V1.md` |
 | FPGA prototype (Lattice iCE40) | ✅ | `up-cli/src/aqpu_refdesign/fpga/`: RTL (aqpu_top/decoder/cordic/fma/logred/ice40_wrapper.v); sim (aqpu_tb.v); syn (synth.ys + ice40hx8k.pcf); Makefile; gen_collapse_rom.py; 30 тестів `test_aqpu_fpga.py` |
 | Hardware PUF factory initialization process | ⬜ | Фізичний процес |
 

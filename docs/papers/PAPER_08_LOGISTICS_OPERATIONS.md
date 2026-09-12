@@ -9,11 +9,8 @@
 **Target Journals:** European Journal of Operational Research (EJOR) · Transportation Research Part B · Computers & Operations Research · Operations Research · Transportation Science  
 **Keywords:** vehicle routing problem · supply chain · quantum-inspired optimisation · amplitude amplification · NP-hard · real-time logistics · humanitarian logistics · last-mile delivery
 
-> **КОРЕКЦІЯ (24.08.2026,
-> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`):
-> заявлений алгоритм не відповідає реальному коду.** Живо
-> перепідтверджено (`api/routes/logistics.py`, той самий стан, що й в
-> оригінальному аудиті 25.07.2026): вибір маршруту НЕ керується
+> **Відома методологічна вада: заявлений алгоритм не відповідає
+> реальному коду.** `api/routes/logistics.py`: вибір маршруту НЕ керується
 > амплітудою — це реалізовано й задокументовано у власному коді як
 > "Amplitude-Coherent Morton Z-Order Pipeline" — Morton Z-order
 > просторово-заповнююча крива (Golden Ratio межі) визначає весь

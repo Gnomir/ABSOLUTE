@@ -1,320 +1,137 @@
-# Дорожня карта: AI Act Evidence Compliance Layer
+# AI Act Evidence Compliance Layer
 
-**Дата:** 20 серпня 2026
-**Тригер:** партнер вказав на юридично точну відмінність — `certify()`
-генерує compliance evidence, не офіційний EU AI Act сертифікат (це
-право виключно Notified Bodies за маршрутом Module B/D, стаття 43 +
-Annex VII). Одразу після цього партнер запропонував повний
-JSON-LD `ai_act_evidence_schema v0.1` зі структурою TechDoc/QMS/
-TestReport/PostMarket — і запитав, з чого починати.
-**Рішення (підтверджено партнером через явний вибір):** починати з
-grounded, живого, коду-рівня прикладу — реальні компоненти нашої
-системи, загорнуті в evidence-структуру — а не з репозиторію/SDK/
-контакту з реальними Notified Bodies. Приклад payload, який
-запропонував партнер, містив вигадані компоненти (GFlowNet +
-Equivariant Diffusion, ChemBERTa-2-77M, AWS p4d.24xlarge/8×A100,
-Strateos wet-lab) — жодного з них немає в реальному коді. Повторення
-цього на рівні "офіційного прикладу схеми" відтворило б точно ту саму
-помилку, яку партнер щойно виправив.
+**Юридична межа:** `certify()` генерує compliance evidence, не
+офіційний EU AI Act сертифікат — це право виключно Notified Bodies за
+маршрутом Module B/D, стаття 43 + Annex VII.
 
----
-
-## Принцип, що керує кожним етапом
-
-**Технічний рівень (я можу зробити сам, зараз, кодом):** структура,
-що пакує РЕАЛЬНИЙ вихід наших РЕАЛЬНИХ інструментів (RandomForest
-ADMET, AQUA Tox21, Isolation Forest, Pareto-домінування, Polygon
-reproducibility receipt) у JSON-LD-подібний evidence-документ.
+**Технічний рівень (реалізовано кодом):** структура, що пакує РЕАЛЬНИЙ
+вихід реальних інструментів платформи (RandomForest ADMET, AQUA Tox21,
+Isolation Forest, Pareto-домінування, Polygon reproducibility receipt)
+у JSON-LD-подібний evidence-документ.
 
 **Бізнес/юридичний рівень (потребує партнера, не лише коду):**
-публікація репозиторію/пакета (публічна дія — потребує явного дозволу
-за правилами цієї сесії), контакт із реальними Notified Bodies (TÜV,
-BSI, Kiwa) — це реальні компанії, я не можу ініціювати з ними контакт
-від імені платформи.
-
-Кожен етап нижче явно позначений, до якого рівня належить.
+публікація репозиторію/пакета як відкритого стандарту, контакт із
+реальними Notified Bodies (TÜV, BSI, Kiwa, DEKRA) — реальні компанії,
+платформа не ініціює контакт з ними автономно.
 
 ---
 
-## Етап 0 — Термінологічна коректність (зроблено 20.08.2026)
+## `EvidencePackage` — структура доказовості
 
-| Задача | Статус |
-|---|---|
-| Виправити формулювання "сертифікат"/"сертифікація" на "артефакт доказовості відповідності" у `docs/papers/PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md` (§5.4, §6.3, §7.3 + заголовки списку) | **Готово** |
-| Додати явне юридичне уточнення (Notified Body vs self-assessment vs наш `certify()`) як окремий абзац у §5.4 | **Готово** |
+`certify()` (`api/utils/eu_ai_act.py`) має опційний вихідний формат —
+структурований evidence-документ, що описує реальні компоненти
+системи, які фактично брали участь у конкретному прогоні:
 
----
-
-## Етап 1 — Реальний `EvidencePackage v0.1` у коді (технічний рівень)
-
-Мета: `certify()` (`api/utils/eu_ai_act.py`) отримує новий опційний
-вихідний формат — структурований evidence-документ, що описує РЕАЛЬНІ
-компоненти системи, які фактично брали участь у конкретному прогоні.
-
-| Крок | Що саме | Джерело реальних даних |
+| Секція | Зміст | Джерело реальних даних |
 |---|---|---|
-| 1.1 | `EvidencePackage`-структура: `@context` (власний `@vocab`, без претензії на офіційний W3C/EU реєстр), `riskClass`, `conformsTo` (лише реально пройдені перевірки — 12 Article 9 checks, вже реалізовані) | `assess_article9()`, вже існує |
-| 1.2 | `AIComponent`-список — РЕАЛЬНІ компоненти, не вигадані: RandomForest BBB/P-gp/hERG/DILI (з реальними held-out метриками з чекпойнтів), AQUA Tox21 transformer, `core/compound_anomaly_sentinel.py` (Isolation Forest), `core/pareto_hit_selector.py`, амплітудний оракул `cos²(2εθ)` | `core/*.py`, чекпойнти моделей |
-| 1.3 | `ReproducibilityReceipt`-секція — пряме включення вже реального `compute_receipt()`-виходу (SHA-256, не вигаданий `sha256:...`-плейсхолдер) | `core/reproducibility_receipt.py`, вже існує |
-| 1.4 | `BlockchainAnchor`-секція (опційно) — реальний `tx_hash`/`contract_address`, коли `anchor_on_chain=true` викликався в тому ж прогоні | `_try_anchor_receipt()`, вже існує (K-03…K-15) |
-| 1.5 | **Чесна відсутність секцій, яких немає:** без `QMSDocumentation`/SOP-колекції (платформа не має формальних SOP-документів як текстових артефактів), без `WetLabTestSuite` (немає реального мокрого лабораторного циклу), без `PersonnelQualification` (не для SaaS-платформи) — не заповнювати плейсхолдерами |
-| 1.6 | Нові тести: структура валідна, всі посилання на реальні дані (не `sha256:...`-заглушки), regression-тест на "жодне поле не містить вигаданого імені моделі" | — |
-| 1.7 | Живе підтвердження: реальний виклик `/pharma/discovery/screen` з `certify=true`+`anchor_on_chain=true` → реальний EvidencePackage з реальним `receipt_hash` + реальним `tx_hash` на Polygon Amoy | Docker-контейнер, як увесь цей захід |
+| `@context`/`riskClass`/`conformsTo` | Лише реально пройдені перевірки — 12 Article 9 checks | `assess_article9()` |
+| `AIComponent` | Реальні компоненти: RandomForest BBB/P-gp/hERG/DILI (held-out метрики з чекпойнтів), AQUA Tox21 transformer, `core/compound_anomaly_sentinel.py` (Isolation Forest), `core/pareto_hit_selector.py`, амплітудний оракул `cos²(2εθ)` | `core/*.py`, чекпойнти моделей |
+| `ReproducibilityReceipt` | Пряме включення реального `compute_receipt()`-виходу (SHA-256) | `core/reproducibility_receipt.py` |
+| `BlockchainAnchor` (опційно) | Реальний `tx_hash`/`contract_address`, коли `anchor_on_chain=true` | `_try_anchor_receipt()` |
 
-**Definition of Done Етапу 1:** новий формат живе в коді, покритий
-тестами, живо перевірений на розгорнутому контейнері — точно той самий
-стандарт доказовості, що й усі 15 фіксів K-01…K-15 цієї сесії.
+**Свідомо відсутні секції:** без `QMSDocumentation`/SOP-колекції
+(платформа не має формальних SOP-документів як текстових артефактів),
+без `WetLabTestSuite` (немає реального мокрого лабораторного циклу),
+без `PersonnelQualification` (не для SaaS-платформи) — не заповнюються
+плейсхолдерами.
+
+Живий виклик `/pharma/discovery/screen` з `certify=true`+
+`anchor_on_chain=true` дає реальний `EvidencePackage` з реальним
+`receipt_hash` + реальним `tx_hash` на Polygon Amoy.
 
 ---
 
-## Етап 2 — `gap_analyzer` (технічний рівень, після Етапу 1)
+## `gap_analyzer` — Annex IV gap-аналіз
 
-**Виправлення номера Annex (20.08.2026, до початку роботи над цим
-етапом):** початкове формулювання нижче помилково називало ціль
-gap-аналізу "Annex VII" — перевірено проти реального тексту регламенту
-(Regulation (EU) 2024/1689): **Annex VII — це процедура оцінки
-відповідності на основі системи управління якістю + оцінки технічної
-документації (маршрут Notified Body, той самий, що вже коректно
-цитується в `legalStatus.note`)**, а НЕ чек-лист вмісту документації.
-Реальний чек-лист "що має містити технічна документація" (Article 11(1))
-— це **Annex IV**, 9 секцій (опис системи/призначення, елементи розробки,
-моніторинг/функціонування/контроль, оцінка ризиків, зміни протягом
-життєвого циклу, стандарти застосовані, декларація відповідності, план
+**Регуляторна межа (важливо не плутати):** Annex VII — процедура
+оцінки відповідності на основі системи управління якістю + оцінки
+технічної документації (маршрут Notified Body). Чек-лист "що має
+містити технічна документація" (Article 11(1)) — це **Annex IV**, 9
+секцій (опис системи/призначення, елементи розробки, моніторинг/
+функціонування/контроль, оцінка ризиків, зміни протягом життєвого
+циклу, стандарти застосовані, декларація відповідності, план
 пост-маркетингового моніторингу, за потреби — інформація про GPAI-
-компоненти). Той самий клас помилки, що й Etap 0 — виправлено тим самим
-принципом: звірка з реальним джерелом перед кодом, не з пам'яттю чи з
-переказу партнера.
+компоненти).
 
-Мета: чек-лист "що є / чого бракує" проти **Annex IV** (реальний зміст
-технічної документації), побудований на РЕАЛЬНІЙ інвентаризації коду
-(не на вигаданому переліку компонентів).
-
-| Крок | Що саме | Статус |
-|---|---|---|
-| 2.1 | Автоматичний скан реальних `AIComponent`/перевірок Article 9 проти 9 секцій Annex IV | **Готово** |
-| 2.2 | Для кожної секції Annex IV — чесний статус `"covered"`/`"partial"`/`"requires_manufacturer_input"` з конкретним `evidence`/`gap`, не мовчазне пропущення (жодна секція не позначена цілком "not_applicable" — сам текст Annex IV вже кваліфікує фізичні пункти "за потреби", тому пропуск цілої секції спотворив би її зміст) | **Готово** |
-| 2.3 | Ендпоінт `GET /compliance/article9/gap-analysis/{assessment_id}` — реальний звіт по конкретній системі | **Готово** |
-
-**Definition of Done Етапу 2 (виконано 20.08.2026):** живо перевірено на
-реальному pharma-прогоні — 4/9 секцій `covered`, 4/9 `partial`, 1/9
-(секція 8, декларація відповідності) `requires_manufacturer_input`. 5
-нових тестів, 51/51 `test_compliance.py`. Коміт `c10b1f7`.
+`GET /compliance/article9/gap-analysis/{assessment_id}` дає чек-лист
+"що є / чого бракує" проти Annex IV на реальній інвентаризації коду —
+для кожної секції статус `"covered"`/`"partial"`/
+`"requires_manufacturer_input"` з конкретним `evidence`/`gap` (жодна
+секція не позначається "not_applicable" мовчки).
 
 ---
 
-## Етап 3 — `self_assessment_autopilot` ✅ ГОТОВО (20.08.2026)
+## `self_assessment_autopilot` — шаблон Декларації відповідності
 
-Мета: генератор шаблону Декларації відповідності (Declaration of
-Conformity, **Annex V**, видається за маршрутом внутрішнього контролю —
-**Annex VI**, self-assessment route — НЕ Annex VII, який належить
-винятково Notified Body-маршруту) — заповнений реальними даними, з
-явними полями "заповнити виробнику" там, де рішення юридично належить
-виробнику (не платформі).
+**Регуляторна межа:** Декларація відповідності (Declaration of
+Conformity, Annex V) видається за маршрутом внутрішнього контролю
+(Annex VI, self-assessment route) — НЕ Annex VII, який належить
+винятково Notified Body-маршруту.
 
-**Реалізація:** `generate_declaration_of_conformity_template()` в
-`eu_ai_act.py` — усі 8 реальних пунктів Annex V (звірено з реальним
-текстом регламенту, не з пам'яті), реальні поля заповнені (system_id,
-provider identity, статус відповідності з живого assessment, стандарти
-з живого сертифіката), поля юридичного характеру (responsibility
-statement, GDPR-застосовність, підпис) чесно `null` з тегом
+`generate_declaration_of_conformity_template()` (`eu_ai_act.py`)
+заповнює усі 8 пунктів Annex V реальними даними (system_id, provider
+identity, статус відповідності з живого assessment, стандарти з живого
+сертифіката); поля юридичного характеру (responsibility statement,
+GDPR-застосовність, підпис) — чесно `null` з тегом
 `requires_manufacturer_input`. Підключено як опційне поле
-`include_declaration_template` на `POST /compliance/article9/certify`
-(той самий перевірений патерн, що й `include_evidence_package`, а не
-новий ендпоінт з окремим кешем сертифікатів, якого не існує).
-**Definition of Done:** 2 нових тести, 53/53 `test_compliance.py`. Живо
-curl на редеплойнутому контейнері — усі 8 пунктів коректно
-заповнені/чесно порожні. Коміт `c5772fb`.
+`include_declaration_template` на `POST /compliance/article9/certify`.
 
 ---
 
-## Етап 4 — Публікація схеми як відкритого стандарту (бізнес-рівень, потребує явного дозволу)
+## Публікація як відкритого стандарту та контакт з Notified Bodies
 
-**Не розпочинається без окремого явного запиту партнера** — публікація
-репозиторію чи пакета це дія "видима іншим", яка вимагає підтвердження
-за правилами цієї сесії, а не автоматичне продовження технічної роботи.
+Обидва — бізнес/юридичний рівень, не автоматичне продовження технічної
+роботи:
 
-| Крок | Дія | Хто ініціює |
+- Публічний GitHub-репозиторій + PyPI-пакет `aqoe-evidence` — потребує
+  окремого підтвердження партнера.
+- Документація "як Notified Body приймає наш формат" — може писатись
+  технічно, але без підтвердженого факту прийняття жодним реальним NB
+  лишається позначена як пропозиція, не факт.
+- Контакт із TÜV SÜD/BSI/Kiwa/DEKRA — рішення й дія партнера (юридичний
+  представник, ділові перемовини).
+
+**Свідомо поза межами:** жодного посилання на вигадані моделі
+(`GFlowNet`, `ChemBERTa-2-77M`, `AWS p4d.24xlarge`) як на реальні
+компоненти платформи; жодного твердження "наш evidence-формат
+прийнятий NB X" без реального підтвердженого факту.
+
+---
+
+## Pre-Compliance Dry Run Toolkit — допоміжні сервіси для фарма/біотех/MedTech
+
+Допоміжні (не сертифікаційні) сервіси за EU AI Act/GxP/GDPR:
+
+| Сервіс | Мета | Реалізація |
 |---|---|---|
-| 4.1 | Публічний GitHub-репозиторій зі схемою (лише після Етапів 1–3 доведені до реального, не гіпотетичного стану) | Партнер підтверджує публікацію |
-| 4.2 | PyPI-пакет `aqoe-evidence` | Партнер підтверджує публікацію |
-| 4.3 | Документація "як Notified Body приймає наш формат" | Може писатись технічно, але без підтвердженого факту прийняття жодним реальним NB — чесно позначена як пропозиція, не як факт |
+| Pipeline Drift & Contract Audit | Статичний скан клієнтського пайплайна на дрейф контракту | `POST /compliance/pipeline-drift/scan` — узагальнення `core/integration_contract_sentinel.py` |
+| "Повний пакет" ендпоінт | Один виклик `assess → gap-analysis → evidence package → declaration template` замість чотирьох окремих | `POST /compliance/article9/full-package` |
+| Data Provenance Check | Структурований чек-лист на тексті Article 10(2)-(4) (10 пунктів) | `assess_data_governance()` + `POST /compliance/data-provenance/check` — структурна самоатестація, без ML |
+| Human-in-the-Loop Readiness | Чек-лист на тексті Article 14(4)-(5) (6 пунктів) — "Sign-off Gates" | `assess_human_oversight()` + `POST /compliance/human-oversight/check` |
+| Data Bias / Structural Imbalance Pre-Check | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest) + Bemis-Murcko scaffold через RDKit — `POST /compliance/data-bias/check` |
+| Uncertainty Quantification | Per-prediction невизначеність через дисперсію `estimators_` ансамблю + `tree_vote_agreement_pct`/`confidence_band` | `POST /compliance/uncertainty-quantification/check` |
+| ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський семпл лог-формату → перевірка 4 структурно-верифіковних ALCOA+ маркерів (attributable/timestamp/action/append-only), без виконання коду | `POST /compliance/audit-trail/check` |
+| GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на 6 обґрунтованих regex-патернів відомих залишкових ідентифікаторів (MRN/ім'я — лише з явною міткою) | `POST /compliance/genomic-sanitizer/check` — явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" |
+| Representation-Invariance Robustness Check | RDKit SMILES enumeration (Bjerrum 2017) — НЕ повноцінна adversarial-атака (bioisosteric-заміни + search лишаються окремим незакритим напрямом) | Explicit "NOT an adversarial attack test" disclaimer |
+| Global-Importance Atom Highlighting | RDKit `GetBitInfoMap` + `feature_importances_`, без нових залежностей (справжній SHAP лишається окремим незакритим напрямом) | Чесне розкриття fingerprint hash-колізій/descriptor-залишку |
 
 ---
 
-## Етап 5 — Контакт із реальними Notified Bodies (бізнес-рівень, не код)
+## SDK-доступність `/compliance/*`
 
-**Я не можу і не буду ініціювати цей етап.** TÜV SÜD, BSI, Kiwa, DEKRA —
-реальні організації; будь-який контакт від імені платформи — рішення й
-дія партнера (юридичний представник, ділові перемовини), поза межами
-того, що я можу чи повинен робити автономно.
+Усі 17 реальних ендпоінтів `/compliance/*` доступні через
+`ComplianceModule` — 1:1 з реальними Pydantic-моделями
+`api/routes/compliance.py`:
 
----
+- `sdk-python/absolute_sdk/modules.py`
+- `sdk-js` + усі 20 `aqoe-sdk-*` (ts/rs/bash/ps/go/ruby/php/lua/r/
+  julia/c/cpp/dart/dotnet/java/kotlin/scala/swift/matlab) — 17 методів
+  кожен, з живим mock-transport покриттям.
 
-## Що не увійде в жоден етап (навмисно)
+**Відома неконсистентність:** `human-oversight/check`/
+`data-provenance/check` повертають camelCase-поля
+(`articleReference`), решта `/compliance/*` — snake_case.
 
-- Жодного посилання на вигадані моделі (`GFlowNet`, `ChemBERTa-2-77M`,
-  `AWS p4d.24xlarge`) як на реальні компоненти платформи.
-- Жодного твердження "наш evidence-формат прийнятий NB X" без реального
-  підтвердженого факту.
-- Жодної публікації поза Docker/тестовим середовищем без явного дозволу
-  партнера (Етап 4+).
-
----
-
-## Етап 6 — Pre-Compliance Dry Run Toolkit, Секція 2 (22.08.2026)
-
-Партнер запропонував ширшу дорожню карту "Pre-Compliance Dry Run
-Toolkit" — допоміжних (не сертифікаційних) сервісів для фарма/біотех/
-MedTech-клієнтів за EU AI Act/GxP/GDPR. З її Секції 1 обрано й побудовано
-**Pipeline Drift & Contract Audit** (`POST /compliance/pipeline-drift/
-scan`) — пряме узагальнення вже перевіреного `core/integration_
-contract_sentinel.py`, деталі й live-верифікація в `audit/findings/
-K.md` K-69.
-
-**Ключова знахідка:** два пункти Секції 2 — "Model FactSheet Builder"
-і "Annex IV Packager" — вже реально побудовані під іншою назвою в
-Етапах 1–3 вище (`build_evidence_package()`, `analyze_annex_iv_gap()`,
-`generate_declaration_of_conformity_template()`). Правильне
-продовження для них — не нова розробка, а саме той "повний пакет"
-ендпоінт, що вже запропонований у попередній версії цього розділу
-(див. 6.1 нижче).
-
-Залишкові 9 пунктів упорядковано за ризиком вигадування методології
-(не за номером статті регламенту) — Tier 1 виконується першим.
-
-### Tier 1 — низький ризик, переважно перевикористання реального коду
-
-| # | Пункт | Мета | Реалізація | Статус |
-|---|---|---|---|---|
-| 6.1 | "Повний пакет" ендпоінт (Model FactSheet Builder + Annex IV Packager) | Один виклик `assess → gap-analysis → evidence package → declaration template` замість трьох окремих | Новий `POST /compliance/article9/full-package` в `api/routes/compliance.py`, композиція вже реальних `assess_article9()`/`analyze_annex_iv_gap()`/`build_evidence_package()`/`generate_declaration_of_conformity_template()` (`api/utils/eu_ai_act.py`) — 0 нової методології | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-70) |
-| 6.2 | Data Provenance Check | Структурований чек-лист на реальному тексті Article 10(2)-(4) (10 пунктів, здобутих через WebFetch, не з пам'яті) | `assess_data_governance()` (`api/utils/eu_ai_act.py`) + `POST /compliance/data-provenance/check` — чисто структурна самоатестація, без ML, без юридичного аналізу | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-71) |
-| 6.3 | Human-in-the-Loop Readiness (Article 14) — "Sign-off Gates" | Реальний чек-лист на тексті Article 14(4)-(5) (6 пунктів, здобутих через веб-пошук) | `assess_human_oversight()` (`api/utils/eu_ai_act.py`) + `POST /compliance/human-oversight/check` — окремий ендпоінт, `has_human_oversight: bool` в `AssessRequest` свідомо не чіпали (breaking change для вже протестованого пайплайна) | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-72) |
-
-### Tier 2 — середній ризик, є реальний фундамент для перевикористання
-
-| # | Пункт | Мета | Реальний фундамент | Перед кодом | Статус |
-|---|---|---|---|---|---|
-| 6.4 | Data Bias / Structural Imbalance Pre-Check (Article 10) | Клієнтський SMILES-список → розподіл дескрипторів + scaffold-дублікати/концентрація, кількісний звіт, не вердикт | `core/compound_anomaly_sentinel.py` (Isolation Forest, stateless per-request); RDKit підтверджено доступний (`api/utils/cheminformatics.py`, `api/routes/pharma_sdf.py`) | Підтвердити `MurckoScaffold.GetScaffoldForMol` прямим викликом у venv | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-73) |
-| 6.5 | Uncertainty Quantification (Article 15) | Per-prediction невизначеність (не лише агрегатна метрика моделі) через дисперсію `estimators_` ансамблю | `core/ml_models/*.joblib` (bbb/dili/herg/pgp_substrate RandomForest, held-out метрики вже підключені через `_load_real_ai_components()`) | Прямий `joblib.load(...).estimators_` виклик у venv — підтвердити форму даних і латентність завантаження | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-74) |
-| 6.6 | ALCOA+ Audit Trail Pre-Check (GxP / 21 CFR Part 11) | Клієнтський СЕМПЛ лог-формату → перевірка ALCOA+ маркерів (timestamp/user_id/дія/append-only) структурним патерн-матчингом | Той самий static-scan патерн, що K-69 (`core/pipeline_drift_scanner.py`) — без виконання коду, чесний disclaimer | Звірити конкретний перелік маркерів з реальним текстом 21 CFR Part 11 §11.10, не з пам'яті | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-75) |
-| 6.7 | GDPR Article 9 — Genomic/Clinical Data Sanitizer | Клієнтський текст (FASTA header/CSV) → скан на відомі патерни залишкових ідентифікаторів | Той самий static-scan патерн, що 6.6/K-69 | Кожен regex — з обґрунтуванням; явний, неодноразовий disclaimer "known-pattern-only, не гарантія деідентифікації" | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-77) |
-
-### Tier 3 — найвищий ризик, спершу дослідницький spike без коду
-
-| # | Пункт | Чому Tier 3 | Перший крок | Статус |
-|---|---|---|---|---|
-| 6.8 | ~~Adversarial Robustness Test~~ → Representation-Invariance Robustness Check (Article 15) | Обсяг чесно звужено після spike'у (справжня adversarial-атака вимагає bioisosteric-замін+search, яких немає — окремий незакритий напрям) | Дослідницький spike: `docs/roadmaps/ETAP_6_8_ADVERSARIAL_ROBUSTNESS_SPIKE_2026-08-22.md` — RDKit SMILES enumeration (Bjerrum 2017), реальна опублікована методологія | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-78) |
-| 6.9 | ~~XAI Feature Attribution (SHAP)~~ → Global-Importance Atom Highlighting | Обсяг чесно звужено після spike'у (shap не встановлено; справжній SHAP лишається окремим незакритим напрямом) | Дослідницький spike: `docs/roadmaps/ETAP_6_9_XAI_FEATURE_ATTRIBUTION_SPIKE_2026-08-22.md` — RDKit GetBitInfoMap + вже готовий feature_importances_ | ✅ ГОТОВО (22.08.2026, `audit/findings/K.md` K-79) |
-
-**Кожен пункт 6.1–6.9 виконується тим самим циклом, що Етапи 1–3 і
-весь K-серія цієї сесії:** реалізація → живий тест → rebuild+redeploy
-контейнера → живий curl → тести → коміт → `audit/findings/K.md` запис
-→ позначка "✅ ГОТОВО" в таблиці вище.
-
----
-
-## Наступна дія
-
-Етапи 1, 2 і 3 — готово (комміти `5e948a0`, `c10b1f7`, `c5772fb`). Етапи
-4–5 — бізнес/юридичний рівень, явно заблоковані без окремого дозволу
-партнера (див. секції вище). Етап 6.1 — готово (22.08.2026, коміт
-`4894876`, K-70). Етап 6.2 — готово (22.08.2026, коміт `aee7c31`,
-K-71). Етап 6.3 — готово (22.08.2026, коміт `3897963`, K-72). **Tier 1
-повністю закрито.** Етап 6.4 — готово (22.08.2026, коміт `9669c3c`,
-K-73): `POST /compliance/data-bias/check` — реальний Bemis-Murcko
-scaffold через RDKit (API підтверджено прямим викликом у venv перед
-кодом, включно з тимчасовим DLL-блокером, задокументованим у
-`core/data_bias_pre_check.py`) + перевикористаний, не модифікований
-Isolation Forest з `core/compound_anomaly_sentinel.py`. Живо
-перевірено на реальному сервері, включно з підтвердженням, що RDKit
-працює всередині Docker-контейнера. Етап 6.5 — готово (22.08.2026,
-коміт `199fdd8`, K-74): `POST /compliance/uncertainty-quantification
-/check` — знахідка "вже існує під іншою назвою" (ensemble std-dev
-уже живе в `/pharma/admet-smiles`), додано лише реально відсутнє:
-`tree_vote_agreement_pct` + калібрований `confidence_band`. Живо
-перевірено на реальному сервері (4 моделі, невалідний SMILES,
-невідома модель). Етап 6.6 — готово (22.08.2026, коміт `bec4fbc`,
-K-75): `POST /compliance/audit-trail/check` — реальний текст 21 CFR
-§11.10(e) підтверджено через `law.cornell.edu` перед кодом; той самий
-static-scan патерн, що K-69, звужений до 4 структурно-верифіковних
-маркерів (attributable/timestamp/action/append-only signal) з
-чесним обсягом (не перевіряє решту ALCOA+ принципів чи інші
-підпункти §11.10). Живо перевірено на реальному сервері (4 сценарії). Етап 6.7 — готово
-(22.08.2026, коміт `a37e058`, K-77): `POST /compliance/genomic-
-sanitizer/check` — реальний текст GDPR Article 9 підтверджено через
-`gdpr-info.eu` перед кодом; той самий static-scan патерн, що 6.6/K-69,
-6 обґрунтованих regex-патернів (email/SSN/дати/labeled MRN/labeled
-name), урок K-75 про false positives застосовано напряму (MRN і ім'я
-матчаться лише з явною міткою). Найважливіший disclaimer дорожньої
-карти — "known-pattern-only, не гарантія деідентифікації" —
-повторений і в модулі, і у відповіді API. Живо перевірено на
-реальному сервері (email+MRN знайдені, чистий FASTA — 0 знахідок,
-порожній текст відхилений). **Tier 2 Етапу 6 повністю закрито.**
-Етап 6.8 — готово (22.08.2026, коміт `dbb038f`, K-78): спершу
-дослідницький spike (`docs/roadmaps/ETAP_6_8_ADVERSARIAL_ROBUSTNESS_
-SPIKE_2026-08-22.md`) знайшов, що "Adversarial Robustness Test" ховає
-дві різні задачі — реалізовано ЛИШЕ representation-invariance
-(реальна опублікована методологія, Bjerrum 2017 SMILES enumeration),
-чесно перейменовано, з явним "NOT an adversarial attack test"
-disclaimer. Справжня adversarial-атака (bioisosteric-заміни +
-search-процедура) лишається окремим, НЕ закритим напрямом — партнер
-обрав це прямо через `AskUserQuestion`. Живо перевірено на реальному
-сервері: 4 моделі дають розкид рівно 0.0 на реальних SMILES-варіантах.
-Етап 6.9 — готово (22.08.2026, коміт `825ccfb`, K-79): дослідницький
-spike знайшов, що `shap` не встановлено у venv, і що встановлення —
-окреме інфраструктурне рішення; замість цього реалізовано Global-
-Importance Atom Highlighting без нових залежностей (RDKit
-`GetBitInfoMap` + вже готовий `feature_importances_`), з чесним
-розкриттям хеш-колізій і descriptor-залишку (fingerprint-біти дають
-79.8%/100%/100%/89.8% важливості для bbb/pgp/herg/dili відповідно).
-Живо підтверджено на реальному сервері, включно з реальною
-hash-колізією, спійманою живо. Справжній SHAP лишається окремим,
-не закритим майбутнім покращенням.
-
-**Цим Tier 3 і весь Етап 6 дорожньої карти (9 пунктів, 6.1–6.9,
-K-70 через K-79) ПОВНІСТЮ ЗАКРИТІ.**
-
----
-
-## Етап 7 — SDK-доступність усього `/compliance/*` (22.08.2026)
-
-Побудова 17 живих ендпоінтів (Етапи 1–6) не мала жодного клієнтського
-шляху доступу — партнер попросив перевірити, і виявилось: **0/22 SDK**
-(`sdk-python`, `sdk-js`, усі 20 `aqoe-sdk-*`) мали жодного посилання на
-`/compliance/*`, включно зі старим `article9/assess`/`certify` ще з
-Фази 3. Через `AskUserQuestion` партнер обрав обсяг: **`sdk-python`
-лише, усі 17 реальних ендпоінтів** (не лише 11 найновіших).
-
-| Пункт | Реалізація | Статус |
-|---|---|---|
-| 7.1 | `ComplianceModule` у `sdk-python/absolute_sdk/modules.py` — 17 методів, 1:1 з реальними Pydantic-моделями `api/routes/compliance.py` | ✅ ГОТОВО (22.08.2026, коміт `d430bdc`, `audit/findings/K.md` K-87) |
-| 7.2 | Розширення на решту 21 SDK: `sdk-js`, `aqoe-sdk-ts/rs/bash/ps/go/ruby/php/lua/r/julia/c/cpp/dart/dotnet/java/kotlin/scala/swift/matlab` — 17 методів кожен | ✅ ГОТОВО (22–23.08.2026, `audit/findings/K.md` K-88) |
-
-Під час build'у знайдено й виправлено до відправки: перша версія
-`data_provenance_check()`/`human_oversight_check()` пропускала
-обов'язкове поле `domain` і мала вигадані назви полів — виправлено
-читанням реальних Pydantic-моделей. Живо перевірено всі 17/17 методів
-проти реального сервера. 148/148 sdk-python тестів (19 нових).
-Побічна знахідка (не виправлена, задокументована): `human-oversight/
-check`/`data-provenance/check` повертають camelCase-поля
-(`articleReference`), решта Etap 6.x — snake_case.
-
-**Партнер попросив розширити на решту 21 SDK (22.08.2026) — тепер
-паритет із sdk-python скрізь.** Кожен порт: 17/17 методів, вільнотекстові
-поля екрановані через мовний JSON-механізм чи власний escape-хелпер
-(не наївну інтерполяцію), живі тести (mock-transport) через local
-toolchain де був (`node`/`cargo`/`bash`/`pwsh`) або Docker-контейнер
-офіційного образу мови інакше — 105 нових тестів, 0 провалів по 20/21
-SDK. Дві реальні побічні знахідки: (1) `aqoe-sdk-c`'s `aqoe_certify()`
-ніколи не компілювався (`r.ok` — неіснуюче поле структури, hard C
-compile error) — виправлено; (2) `aqoe-sdk-cpp` default-аргумент з
-вкладеною структурою не компілювався (g++ 13) — структури підняті на
-namespace scope. MATLAB (21-й SDK) верифікований частково — той самий
-задокументований (K-66) ліміт Octave (немає типу `string`, вже
-використаного конструктором базового класу) блокує runtime-виконання;
-підтверджено інакше (чистий парсинг усього файлу + окремо перевірені
-`jsonencode`/`jsondecode`). Повні деталі — `audit/findings/K.md` K-88.
-
-**Етап 7 повністю закритий.** Наступний крок: питання партнеру — новий
-напрям у межах Pre-Compliance Dry Run Toolkit, чи перехід до іншого
-пріоритету медичної платформи.
+**MATLAB:** обмежений відомим лімітом Octave (немає типу `string`, вже
+використаного конструктором базового класу), що блокує runtime-виконання
+— парсинг усього файлу та `jsonencode`/`jsondecode` перевірені окремо.

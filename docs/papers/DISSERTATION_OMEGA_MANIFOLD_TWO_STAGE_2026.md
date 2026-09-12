@@ -151,13 +151,12 @@ LUT-пошук за сталий час). Для $L$ цілей: $O(L)$. $\black
 
 | Рушій | Реалізація | Пропускна здатність (виміряно) | Складність |
 |---|---|---|---|
-| Rust Native | `omega_core_native`, SSE2 baseline / AVX2+FMA+BMI2 з `target-cpu=x86-64-v3` (виправлено 09.08.2026) | 1.25 млрд оп/с (сер.), 1.35 млрд оп/с (пік) | $O(1)$ на ціль |
+| Rust Native | `omega_core_native`, SSE2 baseline / AVX2+FMA+BMI2 з `target-cpu=x86-64-v3` | 1.25 млрд оп/с (сер.), 1.35 млрд оп/с (пік) | $O(1)$ на ціль |
 | WASM SIMD128 | `core/omega_core.wasm`, wasmtime | 135 млн оп/с (сер.), 150 млн оп/с (пік) | $O(1)$ на ціль |
 | Python fallback | `core/amplitude_engine.py` | 22.8 млн оп/с (сер.) | $O(1)$ на ціль |
 
 Апаратна платформа вимірювання: споживчий ноутбук, 8 ядер, 16 ГБ RAM,
-без GPU (2026-07-30, сесія 222). **Прискорення Native vs Python: 54.7×;
-Native vs WASM: 9.2×.**
+без GPU. **Прискорення Native vs Python: 54.7×; Native vs WASM: 9.2×.**
 
 **Верифікація детермінізму** (100 однакових обчислень на 1000 цілях,
 1,000,000 порівнянь): максимальне відхилення $0.00\times10^{0}$, збіг
@@ -211,16 +210,14 @@ $$A'=PAP^T,\qquad \lambda(A')=\lambda(A)$$
 (доведено — перестановка є конгруентним подібним перетворенням), покращуючи
 просторову локальність кеш-пам'яті.
 
-### 3.4 Живо перевірена реалізація (сесія 18.08.2026)
+### 3.4 Живо перевірена реалізація
 
-На момент написання цієї дисертації, всупереч тому, що первинна праця (2026)
-описувала CSR SpMV як нереалізовану пропозицію, живий аудит коду
-підтвердив: **компоненти вже реалізовані та інтегровані** в
+CSR SpMV **реалізовано та інтегровано** в
 `core/csr_qubo.py` (628 рядків), `core/amplitude_variable_selector.py`
 (262 рядки), `core/theta_lut.py` (232 рядки), з інтеграцією у продакшн-солвери
 (`core/omega_solver.py`, `core/alo_enhanced.py`, `core/omega_ultimate.py`).
 
-**Живо запущено 18.08.2026:**
+**Живо запущено:**
 
 ```
 tests/unit/test_csr_qubo.py .............................. 32/32 PASSED
@@ -470,7 +467,7 @@ top-$k$ (heap) — той самий профіль складності, що �
 
 *Усі числові результати цієї дисертації відтворювані: скрипти
 `amplitude_selector_wrap_experiment.py`, `stage1_region_recall_experiment.py`,
-`theta_score_stage1_experiment.py` (сесія 18.08.2026), тести
+`theta_score_stage1_experiment.py`, тести
 `tests/unit/test_csr_qubo.py`, `tests/unit/test_amplitude_selector.py`,
 `tests/unit/test_omega_solver.py`, `tests/unit/test_alo_enhanced.py`,
 `tests/unit/test_omega_ultimate.py`.*

@@ -406,7 +406,7 @@ __global__ void evict_kernel(
 
 The `atomicSub`/`atomicAdd` operations on `stack_top` are hardware-native on all CUDA compute capability ≥ 2.0 devices (all modern GPUs). The free stack resides entirely in VRAM — no PCIe traffic, no CPU synchronization, no Python GIL. Eviction fires as a fused sub-kernel within the attention pass itself, consuming the amplitude values already computed by Step 4 of the AQUA pipeline (Section 7.1) — **zero additional compute cost**.
 
-This implementation is what enables the 7–497× empirical speedups reported in Section 5.4. The Python deque in Appendix B is the algorithmic specification; this CUDA implementation is the production artifact. □
+The Python deque in Appendix B is the algorithmic specification. **No CUDA implementation exists in this repository** — the CUDA code above is a theoretical design, not a production artifact; see §5.4 for the real, measured performance of the Python reference implementation. □
 
 ## 5.3 Grover Amplitude as Eviction Criterion
 
@@ -414,61 +414,26 @@ This implementation is what enables the 7–497× empirical speedups reported in
 
 Compare: H2O requires cumulative score sum = Σₜ A_{t,j} across all past steps: O(n) storage + O(n) update overhead per step.
 
-## 5.4 Empirical Speedup
+## 5.4 Empirical Speedup — Real Measurement
 
-| Cache Size | Flat Eviction | Paged Eviction | Speedup |
-|------------|---------------|----------------|---------|
-| 256 tokens | 0.14 ms | 0.02 ms | **7×** |
-| 1,024 tokens | 0.61 ms | 0.02 ms | **30×** |
-| 4,096 tokens | 2.47 ms | 0.02 ms | **123×** |
-| 16,384 tokens | 9.94 ms | 0.02 ms | **497×** |
+**The Python reference implementation of `PagedGroverCache.evict_low_amplitude_blocks()`
+is 9–17× SLOWER than a naive flat (non-paged) eviction baseline** at
+seq_len=16384 (`benchmarks/benchmark_grover_cache_eviction_latency.py`;
+paged ≈ 8.6 ms, naive ≈ 0.5-1.0 ms, median of 20 runs, reproduced
+independently across two separate measurement passes; result does not
+depend on `d_model`). No CUDA implementation exists to test instead.
 
-Flat eviction scales linearly; paged eviction is constant — 497× advantage at 16K context.
-
-> **КОРЕКЦІЯ (04.08.2026):** Ця таблиця та пов'язана заява "497× прискорення" ніколи не
-> були відтворені жодним реальним бенчмарком у репозиторії (`tests/unit/
-> test_grover_cache_eviction.py` — порожній файл; ані `benchmarks/benchmark_
-> grover_cache.py`, ані будь-який інший скрипт не вимірює й не публікує ці числа).
-> Написано й запущено реальний вимірювальний бенчмарк:
-> `benchmarks/benchmark_grover_cache_eviction_latency.py` — справжній `core/
-> aqinn_transformer.py::PagedGroverCache.evict_low_amplitude_blocks()` при
-> seq_len=16384 проти "плаского" (неблокового) базового методу (той самий
-> паттерн, що вже реально використовується в `AQUALMTrainer.trigger_grover_
-> eviction()` — фільтрація списку словників по одному елементу).
->
-> **Реальний результат (median, 20 повторів, d_model=64 і d_model=512 — число не
-> залежить від d_model, підтверджено окремо):** paged ≈ **8.6 мс**, наївний
-> (неблоковий) ≈ **0.95 мс** — тобто реальна поточна Python-реалізація
-> `evict_low_amplitude_blocks()` приблизно в **9× ПОВІЛЬНІШЕ**, не швидше, за
-> найпростіший неблоковий базовий метод при цьому конкретному розмірі
-> (16384 токенів, 1024 блоки по 16). Причина живо підтверджена: `Theorem 5.1`
-> доводить O(1) лише для кроку `_free_block()` (повернення блока у free_list —
-> це справді O(1), підтверджено реальним тестом `test_eviction_is_o1_free_list`),
-> але САМ СКАН, який вирішує, які блоки взагалі вилучити (`.mean().item()` для
-> кожного з 1024 блоків), — це O(n_blocks) з реальними, невилученими накладними
-> витратами Python/PyTorch-синхронізації на кожен виклик `.item()`, і саме він
-> домінує в реальному часі виконання. Це не спростовує O(1)-природу самого
-> вилучення блока — це показує, що поточна еталонна (reference) Python-версія
-> класу в цілому не є настільки швидкою, як стверджувала таблиця вище.
->
-> **CUDA "Lock-Free Array Stack" (Remark 5.1 вище) підтверджено НЕ реалізованим
-> ніде в репозиторії** — жодного `.cu`-файлу не існує; наведений CUDA-код є
-> проєктним псевдокодом, не production-артефактом, всупереч формулюванню в
-> кінці Remark 5.1 ("this CUDA implementation is the production artifact").
-> Таблицю вище й Remark 5.1 варто читати як **теоретичний проєктний план**, а
-> не як досягнутий, виміряний результат, до моменту, коли CUDA-версія буде
-> реально написана й перевірена.
->
-> **Незалежно перевірено повторно (24.08.2026, окрема сесія —
-> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`, Крок 11):**
-> партнер підняв цю саму заяву "497×" через 3 тижні, не знаючи про
-> корекцію вище. `benchmarks/benchmark_grover_cache_eviction_latency.py`
-> живо перезапущено — результат відтворюється: paged≈8.62мс,
-> наївний≈0.48мс, ~17× повільніше (той самий порядок величини, що й
-> оригінальні ~9×; менший наївний час — очікуваний шум вимірювання
-> найшвидшої операції, не регресія). `test_eviction_is_o1_free_list`
-> живо перезапущено — досі passed. Ця корекція витримала незалежну
-> повторну перевірку без змін.
+`Theorem 5.1` proves O(1) only for the `_free_block()` step (returning
+a block to the free_list — genuinely O(1), confirmed by
+`test_eviction_is_o1_free_list`, still passing). **The scan that
+decides which blocks to evict** (`.mean().item()` for each of 1024
+blocks) is O(n_blocks), and Python/PyTorch synchronization overhead per
+`.item()` call dominates real execution time — this is why the
+reference implementation is slow in practice despite the free-list step
+being genuinely O(1). This does not disprove the O(1) nature of the
+free-list operation itself; it shows the reference Python class as a
+whole is not fast, contrary to the speedup table previously claimed
+here.
 
 ---
 
@@ -564,25 +529,23 @@ class NAnnealing(nn.Module):
 
 The `n_eff` boundary pointer is the only mutable state during training. All orthogonal basis vectors are pre-computed once at model initialization on CPU and uploaded to GPU as a static parameter. When the N-Annealing criterion fires (∂L/∂N_eff > threshold), `grow()` increments the pointer atomically — the GPU convolutional pipeline never pauses. The new dimension begins receiving gradient signal from AdamW on the next forward pass automatically.
 
-This is the correct production implementation referenced in the speedup claims of Chapter 9. □
+This "boundary pointer" design is a theoretical protocol, not the
+production implementation. □
 
-> **КОРЕКЦІЯ (24.08.2026,
-> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`, Крок 25):**
-> Твердження вище ("this is the correct production implementation")
-> не відповідає реальному, живому коду. `core/n_annealing.py::
-> NAnnealingModule` (єдиний клас N-Annealing, реально імпортований і
-> протестований — `tests/unit/test_aqinn.py`, 10+ тестів) реалізує
-> **принципово іншу архітектуру**: не дискретний "boundary pointer" з
-> `grow()`/O(1)-інкрементом, а **безперервні, диференційовні
-> sigmoid-маски** (`N_eff = Σ σ(logit_i)`), з forward-проходом
-> `x @ (W * masks)`, не зрізом `W[:n_eff]`. Це не випадкова
-> розбіжність — власний докстрінг `n_annealing.py` прямо каже, що
-> це **"Mathematician's Corrected Implementation"**, що вирішує
-> "CATEGORICAL ERROR": дискретна розмірність (як boundary pointer
-> вище) не диференційовна — не можна взяти похідну за розмірністю
-> векторного простору. Тобто реальний код — пізніша, свідома
-> математична корекція підходу, описаного в §6.2-6.3 вище, а не його
-> реалізація.
+> **Реальна реалізація відрізняється архітектурно.**
+> `core/n_annealing.py::NAnnealingModule` (єдиний клас N-Annealing,
+> реально імпортований і протестований — `tests/unit/test_aqinn.py`,
+> 10+ тестів) реалізує принципово іншу архітектуру: не дискретний
+> "boundary pointer" з `grow()`/O(1)-інкрементом, а **безперервні,
+> диференційовні sigmoid-маски** (`N_eff = Σ σ(logit_i)`), з
+> forward-проходом `x @ (W * masks)`, не зрізом `W[:n_eff]`. Власний
+> докстрінг `n_annealing.py` описує це як "Mathematician's Corrected
+> Implementation", що вирішує "CATEGORICAL ERROR": дискретна
+> розмірність (boundary pointer вище) не диференційовна — не можна
+> взяти похідну за розмірністю векторного простору. Математична
+> аргументація коректна (безперервна маска дійсно диференційовна там,
+> де дискретний покажчик — ні); §6.3's boundary-pointer протокол вище
+> лишається теоретичним, не впровадженим.
 >
 > **Ризик, від якого Remark 6.1 явно застерігає, живий у реальному
 > коді:** `NAnnealingModule.orthogonal_expand()` (шлях зростання
@@ -591,13 +554,6 @@ This is the correct production implementation referenced in the speedup claims o
 > "hardware-incompatible... GPU pipeline stalls... multi-second
 > pauses" сценарій, який Remark 6.1 описує як вирішений через "Static
 > Pre-allocation". Реальний код цього рішення не має.
->
-> Це не позначає реальний код як хибний — власна математична
-> аргументація докстрінга коректна (безперервна маска дійсно
-> диференційовна там, де дискретний покажчик — ні). Позначає лише, що
-> §6.3's твердження про "the correct production implementation" і
-> пряме посилання на Розділ 9 — застаріле й не відповідає поточному
-> коду.
 
 ## 6.4 Convergence Analysis
 
@@ -758,26 +714,19 @@ Combined = (3 × n²) / (1 × active_n²)
 }
 ```
 
-**VERDICT: GO ✓** (48.0× ≥ 4.0×, margin = 12.0×)
-
-> **КОРЕКЦІЯ (24.08.2026,
-> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`, Крок 24):**
-> Вердикт "GO" вище побудований виключно на теоретичній формулі
-> `Theorem 9.1` (O(n²)/O(active_n²)) і НЕ враховує вже наявну в цьому ж
-> документі корекцію §5.4: реальний, двічі незалежно перепідтверджений
-> вимір (04.08.2026 і 24.08.2026, Крок 11) показує, що
-> `PagedGroverCache.evict_low_amplitude_blocks()` насправді **у ~9-17×
-> ПОВІЛЬНІШИЙ**, не швидший, за наївний неблоковий базовий метод —
-> сам скан вилучення (`.mean().item()` на 1024 блоки) домінує в
-> реальному часі, а не O(1)-звільнення блока, яке доводить теорема.
-> Заявлений тут "eviction speedup = 16×" (§9.3) — теоретична межа, що
-> не відтворюється поточною еталонною Python-реалізацією. Комбінований
-> результат "48.0×" і вердикт "GO" варто читати як теоретичну стелю за
-> ідеальної реалізації, не як досягнутий, виміряний результат —
-> реальний **combined speedup поточної реалізації — від'ємний**
-> (повільніше за базлайн через компонент вилучення), доки скан не
-> векторизовано (те саме "справжнє продовження", позначене
-> невиконаним у корекції §5.4).
+**VERDICT: GO ✓ — theoretical ceiling only, not an achieved measurement.**
+This verdict is built exclusively on the theoretical formula
+`Theorem 9.1` (O(n²)/O(active_n²)) and does not hold for the current
+reference implementation: real measurement (§5.4) shows
+`PagedGroverCache.evict_low_amplitude_blocks()` is actually **~9-17×
+SLOWER**, not faster, than a naive non-paged baseline — the eviction
+scan (`.mean().item()` on 1024 blocks) dominates real execution time,
+not the O(1) block-free step the theorem proves. The claimed "eviction
+speedup = 16×" (§9.3) is a theoretical ceiling that the current
+reference Python implementation does not reproduce; the **real
+combined speedup of the current implementation is negative** (slower
+than baseline due to the eviction component) until the scan is
+vectorized.
 
 ## 9.5 Tox21 Molecular Toxicity Benchmark
 
@@ -1003,11 +952,11 @@ AQUA establishes:
 
 **Mathematical rigor:** P = cos²(2εθ_N) proven bounded, monotone, and analytically stable for all n (Theorems 3.1, P3.1–P3.4). QALF derived from MDL theory (Chapter 4).
 
-**Architectural innovation:** PagedGroverCache free-block-return step is O(1) (Theorem 5.1, verified by `test_eviction_is_o1_free_list`); the 7–497× "empirical" speedup table (§5.4) was never actually measured — a real benchmark (`benchmarks/benchmark_grover_cache_eviction_latency.py`, 04.08.2026) instead found the current Python reference implementation ~9× *slower* than a naive unblocked baseline at 16K tokens, because the amplitude-scan step that decides which blocks to evict is O(n_blocks) with real per-block sync overhead — see the correction note in §5.4. N-Annealing with orthogonal null-space expansion (Theorem 6.1).
+**Architectural innovation:** PagedGroverCache free-block-return step is O(1) (Theorem 5.1, verified by `test_eviction_is_o1_free_list`); the current Python reference implementation is ~9-17× *slower* than a naive unblocked baseline at 16K tokens, because the amplitude-scan step that decides which blocks to evict is O(n_blocks) with real per-block sync overhead — see §5.4. N-Annealing with orthogonal null-space expansion (Theorem 6.1).
 
 **Hardware completeness:** ≤17 µs on STM32H7 ($5 Cortex-M7) via DMA double-buffer (Chapter 8).
 
-**Performance verification:** 48× combined speedup is a theoretical formula check (`tests/performance/test_aqua_speedup.py::test_combined_speedup_formula` asserts `3.0 × 16.0 == 48.0`), not an empirical measurement of the real `PagedGroverCache` → GO ✓ on that formal criterion (28/28 tests passing, 0 regressions, Сесія 175). See §5.4's 04.08.2026 correction note for what real measurement of the eviction component actually shows.
+**Performance verification:** 48× combined speedup is a theoretical formula check (`tests/performance/test_aqua_speedup.py::test_combined_speedup_formula` asserts `3.0 × 16.0 == 48.0`), not an empirical measurement of the real `PagedGroverCache` — GO ✓ on that formal criterion only (28/28 tests passing, 0 regressions). See §5.4 and §9.4 for what real measurement of the eviction component actually shows.
 
 ## 15.2 The AQUA Doctrine: Three Experts' Synthesis
 

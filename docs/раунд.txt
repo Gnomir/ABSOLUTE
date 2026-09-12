@@ -1,4 +1,4 @@
-● Bash(cd "E:\A.B.S.O.L.U.T.E" && TEST_MODE=true PYTHONIOENCODING=utf-8 python scripts/benchmark_phase10.py 2>&1)
+● Bash(cd "D:\A.B.S.O.L.U.T.E" && TEST_MODE=true PYTHONIOENCODING=utf-8 python scripts/benchmark_phase10.py 2>&1)
   ⎿  =================================================================
        A.B.S.O.L.U.T.E. BENCHMARK — Phase 10 нові можливості
      =================================================================

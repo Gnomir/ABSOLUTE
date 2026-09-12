@@ -9,12 +9,9 @@
 **Target Journals:** Government Information Quarterly (Elsevier) · Decision Support Systems (Elsevier) · Public Administration Review · International Journal of Information Management · European Journal of Information Systems  
 **Keywords:** e-government · decision support systems · budget allocation · urban planning · emergency dispatch · quantum-inspired · EU AI Act · public sector AI · post-conflict reconstruction
 
-> **КОРЕКЦІЯ (24.08.2026,
-> `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`): диспетч-
-> алгоритм Є базовою лінією, яку заявляє перевершити.** Живо
-> перепідтверджено (`api/routes/government.py`, той самий стан, що й
-> в оригінальному аудиті 25.07.2026): Таблиця 4.2 заявляє покращення
-> 11-23% над евристикою "найближчий підрозділ" через maximin-fairness
+> **Відома методологічна вада: диспетч-алгоритм Є базовою лінією, яку
+> заявляє перевершити.** `api/routes/government.py`: Таблиця 4.2 заявляє
+> покращення 11-23% над евристикою "найближчий підрозділ" через maximin-fairness
 > оцінку амплітудою. `dispatch_emergency()` (рядки 612+) буквально
 > обчислює `key=lambda u: _haversine_km(u.lat, u.lon, inc.lat,
 > inc.lon)` і бере мінімум — **це і є** евристика найближчого
