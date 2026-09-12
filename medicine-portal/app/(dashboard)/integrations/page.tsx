@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Beaker, Check, Copy, ExternalLink, FlaskConical, Search, Wrench,
+  Beaker, Check, Copy, ExternalLink, FlaskConical, Search, Terminal, Wrench,
 } from 'lucide-react';
+import Link from 'next/link';
 import apiClient from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
 
 // ─── Types (matching GET /developer/marketplace exactly, api/routes/developer.py:790) ───
 
@@ -85,13 +87,21 @@ export default function IntegrationsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, marginBottom: '0.4rem' }}>
-          ІНТЕГРАЦІЇ
-        </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+            ІНТЕГРАЦІЇ
+          </h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor="integrations" />
+          </span>
+        </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Уже працюєте в Schrödinger, KNIME, Excel чи Jupyter? Не потрібно нікуди переходити —
           підключіть AQOE прямо у звичний інструмент. Нижче — повний каталог SDK, лабораторних плагінів та утиліт.
         </p>
+        <Link href="/integrations/cli" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.6rem', padding: '0.45rem 0.8rem', background: 'var(--mint)', color: 'var(--bg-void)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700, textDecoration: 'none', width: 'fit-content' }}>
+          <Terminal size={12} /> ПОВНА ДОВІДКА: AQOE CLI, ЛАБОРАТОРНІ ІНТЕГРАЦІЇ ТА MCP
+        </Link>
       </div>
 
       {/* Category summary */}
