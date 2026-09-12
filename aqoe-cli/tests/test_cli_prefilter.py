@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -69,6 +69,21 @@ class TestPrefilterParser(unittest.TestCase):
         args = self.parser.parse_args(["prefilter", "status", "job-abc-123"])
         self.assertEqual(args.prefilter_command, "status")
         self.assertEqual(args.job_id, "job-abc-123")
+
+    def test_docking_export_parses_job_id_and_defaults(self):
+        args = self.parser.parse_args(["prefilter", "docking-export", "job-abc-123"])
+        self.assertEqual(args.prefilter_command, "docking-export")
+        self.assertEqual(args.job_id, "job-abc-123")
+        self.assertEqual(args.top_n, 50)
+        self.assertIsNone(args.output)
+
+    def test_docking_export_flags(self):
+        args = self.parser.parse_args([
+            "prefilter", "docking-export", "job-abc-123",
+            "--top-n", "20", "--output", "hits.sdf",
+        ])
+        self.assertEqual(args.top_n, 20)
+        self.assertEqual(args.output, "hits.sdf")
 
     def test_missing_subcommand_errors(self):
         with self.assertRaises(SystemExit):
@@ -373,6 +388,79 @@ class TestPrefilterK260K262K265Flags(unittest.TestCase):
             self.parser.parse_args([
                 "prefilter", "upload", self.tmp.name, "--cascade-depth", "not_a_real_depth",
             ])
+
+
+# ---------------------------------------------------------------------------
+# TestPrefilterDockingExportCmd — K-270
+# ---------------------------------------------------------------------------
+
+class TestPrefilterDockingExportCmd(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+        self.out_path = tempfile.mktemp(suffix=".sdf")
+        self.addCleanup(lambda: os.path.exists(self.out_path) and os.unlink(self.out_path))
+
+    def _fake_response(self, body: bytes, headers: dict):
+        resp = MagicMock()
+        resp.read.return_value = body
+        resp.headers.get.side_effect = lambda k, default=None: headers.get(k, default)
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        return resp
+
+    def test_missing_api_key_dies(self):
+        args = self.parser.parse_args(["prefilter", "docking-export", "job-1"])
+        with patch("aqoe_cli.main._get_key", return_value=None):
+            with self.assertRaises(SystemExit):
+                cmd_prefilter(args)
+
+    def test_successful_export_writes_file_and_reports_counts(self):
+        args = self.parser.parse_args([
+            "prefilter", "docking-export", "job-1", "--output", self.out_path,
+        ])
+        sdf_body = b"aspirin\n     RDKit          3D\n...\n$$$$\n"
+        fake_resp = self._fake_response(sdf_body, {
+            "X-Docking-Attempted": "2", "X-Docking-Succeeded": "2",
+            "X-Docking-Failed": "0", "X-Docking-Failed-Ids": "",
+        })
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._get_key", return_value="aqoe_live_test"), \
+             patch("urllib.request.urlopen", return_value=fake_resp), \
+             patch("sys.stderr", captured):
+            cmd_prefilter(args)
+        self.assertTrue(os.path.exists(self.out_path))
+        self.assertEqual(Path(self.out_path).read_bytes(), sdf_body)
+        self.assertIn("Succeeded: 2", captured.getvalue())
+        self.assertIn("PDBQT", captured.getvalue())
+
+    def test_failed_embeddings_reported_to_stderr(self):
+        args = self.parser.parse_args([
+            "prefilter", "docking-export", "job-1", "--output", self.out_path,
+        ])
+        fake_resp = self._fake_response(b"...", {
+            "X-Docking-Attempted": "2", "X-Docking-Succeeded": "1",
+            "X-Docking-Failed": "1", "X-Docking-Failed-Ids": "garbage",
+        })
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._get_key", return_value="aqoe_live_test"), \
+             patch("urllib.request.urlopen", return_value=fake_resp), \
+             patch("sys.stderr", captured):
+            cmd_prefilter(args)
+        self.assertIn("garbage", captured.getvalue())
+
+    def test_top_n_forwarded_in_url(self):
+        args = self.parser.parse_args([
+            "prefilter", "docking-export", "job-1", "--top-n", "10", "--output", self.out_path,
+        ])
+        fake_resp = self._fake_response(b"...", {
+            "X-Docking-Attempted": "10", "X-Docking-Succeeded": "10", "X-Docking-Failed": "0",
+        })
+        with patch("aqoe_cli.main._get_key", return_value="aqoe_live_test"), \
+             patch("urllib.request.urlopen", return_value=fake_resp) as mock_urlopen, \
+             patch("sys.stderr", io.StringIO()):
+            cmd_prefilter(args)
+        request_obj = mock_urlopen.call_args[0][0]
+        self.assertIn("top_n=10", request_obj.full_url)
 
 
 if __name__ == "__main__":

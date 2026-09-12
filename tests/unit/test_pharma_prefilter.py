@@ -856,3 +856,83 @@ class TestCascadeDepth:
         )
         r = completed["results"][0]
         assert r["delta_g_kcal_mol"] is not None
+
+
+# ── K-270: docking-ready 3D export ───────────────────────────────────────────
+
+class TestDockingExportEndpoint:
+    _COMPLETED_JOB = {
+        "job_id": "job-dock-1", "account_id": _DEFAULT_TEST_USER, "status": "completed",
+        "results": [
+            {"compound_id": "aspirin", "smiles": ASPIRIN, "score_p": 0.91},
+            {"compound_id": "caffeine", "smiles": CAFFEINE, "score_p": 0.87},
+        ],
+    }
+
+    def test_not_found_returns_404(self, client):
+        with patch("api.routes.pharma_prefilter.get_job", AsyncMock(return_value=None)):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/missing/docking-export")
+        assert resp.status_code == 404
+
+    def test_other_account_job_returns_403(self, client):
+        other = {**self._COMPLETED_JOB, "account_id": "someone_else@example.com"}
+        with patch("api.routes.pharma_prefilter.get_job", AsyncMock(return_value=other)):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/job-dock-1/docking-export")
+        assert resp.status_code == 403
+
+    def test_incomplete_job_returns_400(self, client):
+        queued = {**self._COMPLETED_JOB, "status": "queued"}
+        with patch("api.routes.pharma_prefilter.get_job", AsyncMock(return_value=queued)):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/job-dock-1/docking-export")
+        assert resp.status_code == 400
+        assert "completed" in resp.text.lower()
+
+    def test_no_survivors_returns_400(self, client):
+        empty = {**self._COMPLETED_JOB, "results": []}
+        with patch("api.routes.pharma_prefilter.get_job", AsyncMock(return_value=empty)):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/job-dock-1/docking-export")
+        assert resp.status_code == 400
+
+    def test_successful_export_returns_real_sdf_with_headers(self, client):
+        spy = AsyncMock(return_value="unlimited")
+        with patch("api.routes.pharma_prefilter.get_job", AsyncMock(return_value=self._COMPLETED_JOB)), \
+             patch("api.routes.pharma_prefilter._check_domain_license_or_credit", spy):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/job-dock-1/docking-export")
+
+        assert resp.status_code == 200, resp.text
+        assert resp.headers["content-type"] == "chemical/x-mdl-sdfile"
+        assert resp.headers["x-docking-attempted"] == "2"
+        assert resp.headers["x-docking-succeeded"] == "2"
+        assert resp.headers["x-docking-failed"] == "0"
+        assert resp.text.count("$$$$") == 2
+        assert "AQOE_DOCKING_NOTE" in resp.text
+        spy.assert_awaited_once()
+        args, kwargs = spy.await_args
+        assert args[1] == 2 * 20  # len(results) * 20
+        assert kwargs["endpoint"] == "/pharma/prefilter/jobs/docking-export"
+
+    def test_top_n_forwarded_and_clamped(self, client):
+        get_job_spy = AsyncMock(return_value=self._COMPLETED_JOB)
+        with patch("api.routes.pharma_prefilter.get_job", get_job_spy), \
+             patch("api.routes.pharma_prefilter._check_domain_license_or_credit", AsyncMock(return_value="unlimited")):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/job-dock-1/docking-export?top_n=500")
+        assert resp.status_code == 200
+        args, kwargs = get_job_spy.await_args
+        assert kwargs["results_limit"] == 200  # clamped to the documented max
+
+    def test_failed_embedding_disclosed_in_headers_not_dropped_silently(self, client):
+        job_with_bad_smiles = {
+            **self._COMPLETED_JOB,
+            "results": [
+                {"compound_id": "aspirin", "smiles": ASPIRIN, "score_p": 0.9},
+                {"compound_id": "garbage", "smiles": "not_a_valid_smiles(((", "score_p": 0.5},
+            ],
+        }
+        with patch("api.routes.pharma_prefilter.get_job", AsyncMock(return_value=job_with_bad_smiles)), \
+             patch("api.routes.pharma_prefilter._check_domain_license_or_credit", AsyncMock(return_value="unlimited")):
+            resp = client.get("/api/v1/pharma/prefilter/jobs/job-dock-1/docking-export")
+        assert resp.status_code == 200
+        assert resp.headers["x-docking-attempted"] == "2"
+        assert resp.headers["x-docking-succeeded"] == "1"
+        assert resp.headers["x-docking-failed"] == "1"
+        assert "garbage" in resp.headers["x-docking-failed-ids"]

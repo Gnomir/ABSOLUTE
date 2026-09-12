@@ -11938,6 +11938,80 @@ adaptive decision engine, автоскейлер воркер-пулу, Arrow Fl
 PyMOL-візуалізація — інфраструктурні частини прототипу поза межами
 самого O(1)-скринінгового ядра, відкладені до реального запиту на них.
 
+### Докінг-міст — реальний 3D-конформер + SDF-експорт (K-270)
+
+Для кого: дослідники, яким потрібно передати виживших кандидатів
+пре-фільтра в дорогий фізичний докінг (AutoDock Vina, Gnina,
+Schrödinger Glide) без ручної підготовки 3D-структур.
+
+Що ви отримуєте: реальну RDKit-3D-конформацію (ETKDG-ембединг +
+MMFF94/UFF-мінімізація — той самий алгоритм, що вже в `POST
+/pharma/vqe/universal/jobs`) для топ-N виживших вашого завдання,
+одним запитом, у стандартному SDF з реальними тривимірними
+координатами.
+
+**Чесна межа (обов'язково прочитати перед використанням):** це НЕ
+готовий до докінгу PDBQT-файл. Генерація коректного PDBQT (заряди
+Gasteiger, AutoDock-типізація атомів, torsion tree для гнучкого
+докінгу) — окрема, значно ширша хімічна задача, свідомо поза межами
+цього кроку. Кожен запис SDF несе властивість `AQOE_DOCKING_NOTE` з
+цим самим застереженням — не лише в документації.
+
+**Системні вимоги:** ті самі, що й основний каскад (RDKit уже
+встановлений на бекенді — нічого додаткового на вашій стороні,
+KRІМ фінальної PDBQT-конвертації).
+
+**Файли:** `core/prefilter_docking_bridge.py` (ядро),
+`api/routes/pharma_prefilter.py` (ендпоінт), `mcp_server/server.py`
+(MCP-інструмент `prefilter_docking_export`), `aqoe-cli/aqoe_cli/
+main.py` (CLI `docking-export`), `medicine-portal/app/(dashboard)/
+prefilter/page.tsx` (кнопка "ЕКСПОРТ ДЛЯ ДОКІНГУ").
+
+**Швидкий старт (CLI):**
+```bash
+aqoe prefilter docking-export <job_id> --top-n 50 --output hits_3d.sdf
+# Attempted 3D embedding: 50  Succeeded: 48  Failed: 2
+# Saved docking-ready SDF to hits_3d.sdf
+# NOTE: real RDKit 3D conformers... convert with obabel/AutoDockTools
+```
+
+**API:**
+```
+GET /pharma/prefilter/jobs/{job_id}/docking-export?top_n=50
+```
+Відповідь — `chemical/x-mdl-sdfile` (StreamingResponse), заголовки
+`X-Docking-Attempted`/`X-Docking-Succeeded`/`X-Docking-Failed`/
+`X-Docking-Failed-Ids` — жодна сполука не відкидається мовчки при
+невдачі 3D-ембедингу.
+
+**Наступний крок для реального докінгу (робите самостійно):**
+```bash
+obabel hits_3d.sdf -O hits_3d.pdbqt -m   # OpenBabel, кожна сполука окремо
+# або AutoDockTools (prepare_ligand4.py) для повного контролю над зарядами
+vina --receptor receptor.pdbqt --ligand hits_3d_1.pdbqt --config vina.conf
+```
+
+**Таблиця інтерпретації:**
+
+| Ситуація | Що це означає |
+|---|---|
+| `X-Docking-Failed: 0` | RDKit успішно вбудував 3D-геометрію для всіх запитаних сполук |
+| `X-Docking-Failed: N>0` | N сполук (солі, роз'єднані фрагменти) RDKit не зміг вбудувати — перевірте `X-Docking-Failed-Ids`, не мовчки пропущено |
+| `top_n` обрізано до 200 | Захист від надто дорогого запиту — 3D-ембединг+MMFF на порядки дорожчий за Stage 0-2 |
+
+**Troubleshooting:**
+
+| Симптом | Причина | Рішення |
+|---|---|---|
+| `400 Job status is 'X', not 'completed'` | Завдання ще виконується або провалилось | Дочекайтесь `completed` через `GET .../jobs/{job_id}` |
+| `400 This job has no surviving compounds` | Каскад відсіяв усі сполуки | Ослабте `min_score` чи структурний фільтр і перезапустіть |
+| PDBQT-конвертація падає з помилкою заряду | SDF містить реальну, але не MMFF-повністю-збіжну геометрію (нонзеро `ff_result`) | Це рідкісний, задокументований у `embed_3d_conformer()` крайовий випадок — геометрія реальна, лише не енергетично мінімізована; спробуйте `obabel --minimize` перед конвертацією |
+
+**Свідомо поза обсягом:** генерація PDBQT напряму цим сервісом,
+розрахунок сітки докінгу (grid box) на основі реальної 3D-структури
+рецептора (`_target_profile()` лишається SHA-256-проксі, не PDB),
+пряма інтеграція з AutoDock Vina/Gnina на бекенді.
+
 ---
 
 ## Pharma Screening Assistant — BYOK Agent Shell (`agent_shells/`)

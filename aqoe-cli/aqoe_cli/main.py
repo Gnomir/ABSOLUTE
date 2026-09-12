@@ -424,6 +424,8 @@ def cmd_prefilter(args) -> None:
         _cmd_prefilter_jobs(args)
     elif sub == "status":
         _cmd_prefilter_status(args)
+    elif sub == "docking-export":
+        _cmd_prefilter_docking_export(args)
 
 
 def _print_prefilter_job(job: dict, args) -> None:
@@ -540,6 +542,60 @@ def _cmd_prefilter_jobs(args) -> None:
 def _cmd_prefilter_status(args) -> None:
     job = _api_call("GET", f"/pharma/prefilter/jobs/{args.job_id}")
     _print_prefilter_job(job, args)
+
+
+def _cmd_prefilter_docking_export(args) -> None:
+    """K-270 (13.09.2026): real RDKit 3D-conformer SDF for a completed
+    job's top survivors -- see core/prefilter_docking_bridge.py for the
+    honest scope boundary (3D geometry, not AutoDock-ready PDBQT)."""
+    import urllib.request
+    import urllib.error
+
+    api_key = _get_key()
+    if not api_key:
+        _die(
+            "No API key found.\n"
+            "  Set it: aqoe auth set-key aqoe_live_...\n"
+            "  Get key: https://app.realityforge.io/developer"
+        )
+    headers = {"Accept": "chemical/x-mdl-sdfile", "User-Agent": f"aqoe-cli/{_VERSION}"}
+    if api_key.startswith("aqoe_"):
+        headers["Authorization"] = f"Bearer {api_key}"
+    else:
+        headers["X-License-Key"] = api_key
+
+    url = (f"{_API_BASE}/api/v1/pharma/prefilter/jobs/{args.job_id}"
+           f"/docking-export?top_n={args.top_n}")
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            sdf_bytes = resp.read()
+            attempted = resp.headers.get("X-Docking-Attempted", "?")
+            succeeded = resp.headers.get("X-Docking-Succeeded", "?")
+            failed = resp.headers.get("X-Docking-Failed", "0")
+            failed_ids = resp.headers.get("X-Docking-Failed-Ids", "")
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode()).get("detail", str(e))
+        except Exception:
+            msg = str(e)
+        _die(f"API error {e.code}: {msg}")
+    except urllib.error.URLError as e:
+        _die(f"Connection error: {e.reason}\nCheck internet or AQOE_BASE_URL")
+        return
+
+    output = args.output or f"prefilter_{args.job_id[:8]}_docking.sdf"
+    with open(output, "wb") as f:
+        f.write(sdf_bytes)
+
+    print(f"Attempted 3D embedding: {attempted}  Succeeded: {succeeded}  Failed: {failed}",
+          file=sys.stderr)
+    if failed != "0" and failed_ids:
+        print(f"Failed compound ids (RDKit could not embed): {failed_ids}", file=sys.stderr)
+    print(f"Saved docking-ready SDF to {output}", file=sys.stderr)
+    print("NOTE: real RDKit 3D conformers (ETKDG+MMFF94/UFF), NOT AutoDock-"
+          "ready PDBQT. Convert with `obabel {0} -O out.pdbqt -m` or "
+          "AutoDockTools before docking (Vina/Gnina/Glide).".format(output), file=sys.stderr)
 
 
 def cmd_status(args) -> None:
@@ -1012,6 +1068,18 @@ Get your API key: https://app.realityforge.io/developer
     ps.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
     ps.add_argument("--json", "-j", action="store_true")
     ps.set_defaults(func=cmd_prefilter)
+
+    pd = prefilter_sub.add_parser(
+        "docking-export",
+        help="Export a completed job's top survivors as a real 3D-conformer SDF "
+             "(RDKit ETKDG+MMFF94/UFF -- NOT AutoDock-ready PDBQT, see core/"
+             "prefilter_docking_bridge.py)",
+    )
+    pd.add_argument("job_id", help="Job ID from 'aqoe prefilter upload'")
+    pd.add_argument("--top-n", type=int, default=50, dest="top_n",
+                     help="Max survivors to 3D-embed, ranked by score_p (default: 50, max: 200)")
+    pd.add_argument("--output", "-o", help="Output SDF filename (default: prefilter_<job_id[:8]>_docking.sdf)")
+    pd.set_defaults(func=cmd_prefilter)
 
     # status
     s = sub.add_parser("status", help="Check API connectivity and account status")

@@ -37,6 +37,15 @@ async def get(path: str, params: dict | None = None) -> dict:
         return r.json()
 
 
+async def get_raw(path: str, params: dict | None = None) -> tuple[bytes, dict]:
+    """GET a non-JSON response (e.g. K-270's docking-export SDF file) --
+    returns (raw body bytes, response headers) instead of parsing JSON."""
+    async with httpx.AsyncClient(timeout=_TIMEOUT) as c:
+        r = await c.get(f"{_BASE}{path}", params=params or {}, headers=_headers())
+        r.raise_for_status()
+        return r.content, dict(r.headers)
+
+
 async def post_multipart(path: str, filename: str, file_bytes: bytes, data: dict) -> dict:
     """multipart/form-data POST -- needed for /pharma/prefilter/upload (K-255),
     the first MCP tool that has to send a real file, not a JSON body. httpx's

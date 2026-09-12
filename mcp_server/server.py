@@ -689,6 +689,39 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
+            name="prefilter_docking_export",
+            description=(
+                "K-270 — real RDKit 3D-conformer export of a completed prefilter_"
+                "screen job's top survivors, ready to hand off to a docking tool. "
+                "Uses the SAME embedding pattern already live in this platform's "
+                "VQE engine: ETKDG 3D embedding (with a random-coordinate retry on "
+                "failure), MMFF94 force-field optimization with a UFF fallback when "
+                "MMFF has no parameters for the structure. Honest scope: this "
+                "produces a real 3D-embedded SDF, NOT AutoDock-ready PDBQT — "
+                "generating correct PDBQT (Gasteiger charges, AutoDock atom typing, "
+                "a rotatable-bond torsion tree) needs the researcher's own OpenBabel "
+                "(`obabel in.sdf -O out.pdbqt -m`) or AutoDockTools before docking "
+                "(Vina/Gnina/Schrodinger Glide). 3D embedding is far more expensive "
+                "per compound than the cascade's own vectorized stages, so only the "
+                "top_n survivors by score are embedded, not the whole job."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "job_id": {
+                        "type": "string",
+                        "description": "job_id from a completed prefilter_screen call",
+                    },
+                    "top_n": {
+                        "type": "integer",
+                        "description": "Max survivors to 3D-embed, ranked by score (default: 50, max: 200)",
+                        "default": 50, "minimum": 1, "maximum": 200,
+                    },
+                },
+                "required": ["job_id"],
+            },
+        ),
+        types.Tool(
             name="holomisha_certify",
             description=(
                 "ІСТИНІ Zakartovanist 8-Level Code Certification. "
@@ -1490,6 +1523,31 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
             "p90_score": job.get("p90_score"),
             "p99_score": job.get("p99_score"),
             "results": job.get("results", []),
+        }
+
+    # ── prefilter_docking_export — real RDKit 3D-conformer SDF (K-270) ──────────
+    if name == "prefilter_docking_export":
+        job_id = args["job_id"]
+        top_n = max(1, min(int(args.get("top_n", 50)), 200))
+
+        sdf_bytes, headers = await api.get_raw(
+            f"/pharma/prefilter/jobs/{job_id}/docking-export", params={"top_n": top_n},
+        )
+        return {
+            "job_id": job_id,
+            "attempted": int(headers.get("x-docking-attempted", 0)),
+            "succeeded": int(headers.get("x-docking-succeeded", 0)),
+            "failed": int(headers.get("x-docking-failed", 0)),
+            "failed_compound_ids": [
+                cid for cid in headers.get("x-docking-failed-ids", "").split(",") if cid
+            ],
+            "sdf": sdf_bytes.decode("utf-8"),
+            "note": (
+                "Real RDKit ETKDG 3D conformer + MMFF94/UFF-minimized geometry -- "
+                "NOT AutoDock-ready PDBQT, NOT crystallographic. Convert with "
+                "`obabel out.sdf -O out.pdbqt -m` (OpenBabel) or AutoDockTools "
+                "before docking (Vina/Gnina/Schrodinger Glide)."
+            ),
         }
 
     # ── holomisha_certify — ІСТИНІ Zakartovanist 8-Level Code Certification ─────

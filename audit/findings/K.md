@@ -13762,4 +13762,86 @@ pipeline()`**, включно з реальною діагностичною б�
 
 ---
 
+## K-270 — Batch Grover Pre-Filter: докінг-міст (реальний RDKit 3D-конформер + SDF-експорт), усі 4 інтерфейси (13.09.2026)
+
+**Партнер:** надав `D:\A.B.S.O.L.U.T.E\13.04-20.04\filter\` — 6 різних
+прототипних ітерацій пре-фільтра (NotebookLM, жодного разу не
+запущені, "метрики не достовірні"). Обрав докінг-міст пріоритетом №1
+("науковці самостійно обирають методи відсіву... і надсилають на
+дорогий докінг").
+
+**Аудит прототипу (без субагентів, прямим читанням, Plan Mode):**
+`відсів-салоєд.md::prefilter_docking_bridge_v2.py` й
+`про-фільтер=новий.md::prefilter_docking_stage2.py` — ідея цінна
+(конвертація виживших у 3D для AutoDock Vina/Gnina/Glide), КОД
+неробочий: `smiles = parts` / `mol_id = parts` (без індексів — весь
+список замість елемента), `center_x = {center:.3f}` (форматує 3-tuple
+як число, `TypeError`). Архітектурно неправильний підхід: shell-out до
+зовнішнього бінарника `obabel`, якого немає в жодному Docker-образі
+проєкту (платформа свідомо тримає RDKit єдиною закомiченою хімічною
+залежністю). `pocket_to_qubit_calibrator.py` (`фільтер-пре-профі.md`)
+— відхилено назавжди: псевдонаука, фабриковані константи (ALPHA=8.5
+тощо) без джерела, вимагає 3D-даних кишені яких немає в живому
+пайплайні (`_target_profile()` — чесний SHA-256-проксі). Rust-
+переписання (`alerts.rs`/`arrow_stream.rs`/`pharmacophore.rs`) — не
+рекомендовано: власна дисертація (`DISSERTATION_BATCH_GROVER_
+PREFILTER_CASCADE_2026.md` §6.4) вже довела, що вузьке місце —
+невекторизований RDKit-цикл, не сам каскад.
+
+**Реалізація — переписано через RDKit (не obabel), за вже усталеним
+патерном `engines/universal_vqe_engine.py`** (ETKDG-ембединг з
+резервним `useRandomCoords=True`, MMFF94-оптимізація з резервним UFF):
+`core/prefilter_docking_bridge.py` (новий) — `embed_3d_conformer()` +
+`build_docking_ready_sdf()`, чесний дисклеймер `AQOE_DOCKING_NOTE`
+вбудований у КОЖЕН SDF-запис (не лише в docs): "RDKit ETKDG 3D
+conformer + MMFF94/UFF-minimized geometry — NOT PDBQT-ready, NOT
+crystallographic. Convert with `obabel in.sdf -O out.pdbqt -m` or
+AutoDockTools." Жодна сполука не відкидається мовчки при невдачі
+ембедингу — рахується й розкривається (`failed_compound_ids`).
+
+**Нові живі, підтверджені всі 4 рівні (`docs/WORK_DISCIPLINE.md`):**
+1. **Ядро:** `tests/unit/test_prefilter_docking_bridge.py` — 11/11,
+   реальні RDKit-виклики (аспірин/кофеїн/гефітиніб + свідомо
+   неембедабельний вхід), підтверджено `Is3D()=True`.
+2. **API:** `GET /pharma/prefilter/jobs/{job_id}/docking-export?top_n=`
+   (`api/routes/pharma_prefilter.py`) — 7/7 mock-тестів
+   (`tests/unit/test_pharma_prefilter.py`) + ЖИВИЙ curl на реальний
+   передеплоєний контейнер: реальний job (aspirin+caffeine+gefitinib,
+   останній відсіявся на PAINS — очікувано), `HTTP 200`,
+   `X-Docking-Succeeded: 2`, і головне — файл сам же RDKit розпарсив
+   назад (`Chem.SDMolSupplier`), `Is3D()=True` для обох записів.
+3. **CLI/MCP:** `aqoe prefilter docking-export <job_id>` (40/40 CLI-
+   тестів) + `prefilter_docking_export` MCP-інструмент (7/7 нових
+   тестів, `mcp_server/tests/test_mcp_prefilter.py` — новий файл,
+   перший, що тестує реальний `call_tool`-диспетчер, не лише
+   `list_tools`, чого раніше в цьому MCP-сервері не було). Обидва живо
+   доходять до реального ендпоінта (підтверджений `401` без
+   dev-аккаунт-ключа — той самий, що вже й у наявних
+   `prefilter status`/`jobs` команд, не новий баг).
+4. **Сайт:** кнопка "ЕКСПОРТ ДЛЯ ДОКІНГУ (3D SDF)" у
+   `medicine-portal/app/(dashboard)/prefilter/page.tsx`, живий клік у
+   браузері на реальному завершеному job → `HTTP 200`
+   (`docking-export` у мережевих запитах), дисклеймер видимий одразу
+   під кнопкою. `npx tsc --noEmit` чисто.
+
+**Регресія:** 201 (core+API+MCP, один прогін) + 40 (CLI) = **241/241
+passed**, 0 провалів.
+
+**Побічна знахідка, задокументована, не виправлена (поза медичним
+скоупом):** той самий патерн бага, що вже виправлений у
+`pharma_discovery.py` (K-267/K-268 — `precision_proof`'s мітка з
+випадковим `pipeline_id`), знайдено `grep`'ом ще в `energy_grid.py` й
+`sovereign.py` — обидва поза медичним доменом, не чіпались
+(`feedback_stay_in_scope`).
+
+**Файли:** `core/prefilter_docking_bridge.py` (новий),
+`api/routes/pharma_prefilter.py`, `medicine-portal/app/(dashboard)/
+prefilter/page.tsx`, `mcp_server/server.py`, `mcp_server/_api.py`,
+`aqoe-cli/aqoe_cli/main.py`, `tests/unit/test_prefilter_docking_
+bridge.py` (новий), `tests/unit/test_pharma_prefilter.py`,
+`mcp_server/tests/test_mcp_prefilter.py` (новий),
+`aqoe-cli/tests/test_cli_prefilter.py`. Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

@@ -38,6 +38,10 @@ Endpoints:
   POST /pharma/prefilter/upload       — submit a CSV/CSV.gz batch (async job)
   GET  /pharma/prefilter/jobs         — job history for the caller
   GET  /pharma/prefilter/jobs/{job_id} — status + surviving candidates
+  GET  /pharma/prefilter/jobs/{job_id}/docking-export — real RDKit 3D-conformer
+                            SDF for the top survivors (K-270, 13.09.2026) --
+                            see core/prefilter_docking_bridge.py for the
+                            honest scope boundary (3D geometry, not PDBQT)
 """
 from __future__ import annotations
 
@@ -49,10 +53,12 @@ import time
 from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from api.routes._engine_shared import _check_domain_license_or_credit
 from api.utils.org_manager import resolve_account_id
+from core.prefilter_docking_bridge import build_docking_ready_sdf
 from api.utils.prefilter_jobs import (
     create_job,
     get_job,
@@ -377,3 +383,55 @@ async def get_prefilter_job(
         raise HTTPException(403, "You do not have access to this job")
 
     return {"status": "ok", **job}
+
+
+@router.get("/pharma/prefilter/jobs/{job_id}/docking-export")
+async def export_prefilter_job_for_docking(
+    job_id: str, request: Request,
+    top_n: int = 50,
+):
+    """K-270 (13.09.2026, audit/findings/K.md): real RDKit 3D-conformer
+    export of a completed job's top survivors -- see core/
+    prefilter_docking_bridge.py's module docstring for the honest scope
+    boundary (real 3D geometry, NOT AutoDock-ready PDBQT; the researcher's
+    own OpenBabel/AutoDockTools installation does that last conversion
+    step). 3D embedding + force-field optimization is materially more
+    expensive per compound than Stage 0-2's vectorized numpy work, so
+    top_n is capped (1-200) rather than exporting an entire job's
+    survivors."""
+    account_id = await resolve_account_id(request)
+    top_n = max(1, min(top_n, 200))
+
+    job = await get_job(job_id, results_limit=top_n, results_offset=0)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    if job["account_id"] != account_id:
+        raise HTTPException(403, "You do not have access to this job")
+    if job["status"] != "completed":
+        raise HTTPException(
+            400, f"Job status is '{job['status']}', not 'completed' -- "
+                 f"docking export requires a finished cascade run.")
+    if not job["results"]:
+        raise HTTPException(400, "This job has no surviving compounds to export.")
+
+    # Gated on the real number of compounds actually being 3D-embedded
+    # (top_n after the DB's own LIMIT), same _check_domain_license_or_credit
+    # convention as /pharma/prefilter/upload above.
+    qubits = min(len(job["results"]) * 20, 1_000_000_000_000_000_000)
+    await _check_domain_license_or_credit(
+        request, qubits, endpoint="/pharma/prefilter/jobs/docking-export", tool="screening",
+    )
+
+    sdf_text, manifest = build_docking_ready_sdf(job["results"])
+
+    return StreamingResponse(
+        io.BytesIO(sdf_text.encode("utf-8")),
+        media_type="chemical/x-mdl-sdfile",
+        headers={
+            "Content-Disposition": f"attachment; filename=prefilter_{job_id[:8]}_docking.sdf",
+            "X-Docking-Attempted": str(manifest.attempted),
+            "X-Docking-Succeeded": str(manifest.succeeded),
+            "X-Docking-Failed": str(len(manifest.failed_compound_ids)),
+            "X-Docking-Failed-Ids": ",".join(manifest.failed_compound_ids[:50]),
+        },
+    )

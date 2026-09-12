@@ -150,6 +150,11 @@ export default function PrefilterPage() {
   const [detailedRejectionLog, setDetailedRejectionLog] = useState(false);
   const [showRejectionLog, setShowRejectionLog] = useState(false);
 
+  // K-270: docking-ready 3D export (real RDKit ETKDG+MMFF94/UFF conformers,
+  // NOT AutoDock-ready PDBQT -- see core/prefilter_docking_bridge.py).
+  const [dockingExporting, setDockingExporting] = useState(false);
+  const [dockingExportError, setDockingExportError] = useState<string | null>(null);
+
   // K-265: screening profile (which cascade stages run) + structural
   // filter catalog choice (real RDKit FilterCatalogs, PAINS/BRENK/NIH/
   // ZINC/ChEMBL-*).
@@ -278,6 +283,38 @@ export default function PrefilterPage() {
       setSubmitting(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
       setSelectedFile(null);
+    }
+  }
+
+  // K-270: real RDKit 3D-conformer export for docking hand-off (Vina/Gnina/
+  // Glide) -- see core/prefilter_docking_bridge.py for the honest scope
+  // boundary (3D geometry, NOT AutoDock-ready PDBQT).
+  async function handleDockingExport() {
+    if (!job) return;
+    setDockingExporting(true);
+    setDockingExportError(null);
+    try {
+      const r = await apiClient.get(`/pharma/prefilter/jobs/${job.job_id}/docking-export`, {
+        responseType: 'blob',
+      });
+      const attempted = r.headers['x-docking-attempted'];
+      const succeeded = r.headers['x-docking-succeeded'];
+      const failed = r.headers['x-docking-failed'];
+      const blob = new Blob([r.data], { type: 'chemical/x-mdl-sdfile' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `prefilter_${job.job_id.slice(0, 8)}_docking.sdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      if (failed && failed !== '0') {
+        setDockingExportError(
+          `Експортовано ${succeeded}/${attempted} -- ${failed} сполук(и) RDKit не зміг тривимірно вбудувати (не відкинуто мовчки, лише пропущено у файлі).`
+        );
+      }
+    } catch (err: unknown) {
+      setDockingExportError(extractApiError(err, 'Не вдалось експортувати структури для докінгу'));
+    } finally {
+      setDockingExporting(false);
     }
   }
 
@@ -601,6 +638,32 @@ export default function PrefilterPage() {
               >
                 КОПІЮВАТИ
               </button>
+            </div>
+          )}
+
+          {job.results && job.results.length > 0 && (
+            <div style={{ marginBottom: '0.75rem' }}>
+              <button
+                onClick={handleDockingExport}
+                disabled={dockingExporting}
+                title="Реальна 3D-конформація (RDKit ETKDG + MMFF94/UFF) для топ-50 виживших -- НЕ готовий до AutoDock PDBQT-файл. Доконвертуйте: obabel out.sdf -O out.pdbqt -m (OpenBabel) або AutoDockTools перед Vina/Gnina/Glide."
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem',
+                  background: 'var(--bg-panel)', border: '1px solid var(--border)', color: 'var(--cyan)',
+                  fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 600,
+                  cursor: dockingExporting ? 'default' : 'pointer', opacity: dockingExporting ? 0.6 : 1,
+                }}
+              >
+                {dockingExporting ? <Loader2 size={13} /> : <Download size={13} />} ЕКСПОРТ ДЛЯ ДОКІНГУ (3D SDF)
+              </button>
+              <div style={{ marginTop: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
+                Реальна 3D-конформація (RDKit), не готовий PDBQT-файл — доконвертуйте власним OpenBabel/AutoDockTools перед Vina/Gnina/Glide.
+              </div>
+              {dockingExportError && (
+                <div style={{ marginTop: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)' }}>
+                  {dockingExportError}
+                </div>
+              )}
             </div>
           )}
 
