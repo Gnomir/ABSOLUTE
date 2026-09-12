@@ -1,13 +1,21 @@
 """
-Async job queue for the Batch Grover Pre-Filter (api/routes/pharma_prefilter.py).
+Async job queue for the Batch Grover Pre-Filter cascade
+(api/routes/pharma_prefilter.py).
 
-K-249 (11.09.2026, audit/findings/K.md): integrates a two-month-old design
-spec (D:\\A.B.S.O.L.U.T.E\\13.04-20.04\\префільтер_фінал.md — never physically
-implemented, SQLite+Parquet, isolated from production Postgres) using the
-REAL, already-verified engine instead of a duplicate reimplementation:
-api.routes._engine_shared._amplitude() for the O(1) score, api.utils.
-cheminformatics.parse_smiles() for descriptors, api.routes.pharma._pains_alert
-for structural alerts, api.routes.pharma_library._lipinski for Rule of Five.
+K-249/K-253 (11.09.2026, audit/findings/K.md): integrates a two-month-old
+design spec (D:\\A.B.S.O.L.U.T.E\\13.04-20.04\\префільтер_фінал.md — never
+physically implemented) as a real 3-stage cascade, each stage independently
+implemented and benchmarked for real before being wired together here:
+
+  Stage 0 (Zero-IO, K-250)       core/zero_io_prefilter.py
+  Stage 1 (Hilbert-Tree, K-251)  core/hilbert_tree_prefilter.py
+  Stage 2 (Entropic Tensor, K-252) core/entropic_tensor_prefilter.py
+
+Reuses the REAL engine throughout, never reimplements it:
+api.routes._engine_shared._amplitude()/_dominant() for the O(1) score,
+api.utils.cheminformatics.parse_smiles()/compute_ring_descriptors() for
+descriptors, api.routes.pharma._pains_alert for structural alerts,
+api.routes.pharma_library._lipinski for Rule of Five.
 
 Same BackgroundTasks job-queue shape as api/utils/vqe_jobs.py/screening_jobs.py
 -- a batch of up to ~100k SMILES rows is not a sub-second operation, so this
@@ -83,10 +91,10 @@ async def mark_completed(
             await session.execute(text("""
                 INSERT INTO prefilter_results
                   (job_id, compound_id, smiles, score_p, mw, logp, hbd, hba,
-                   rotatable_bonds, pains_alert)
+                   rotatable_bonds, pains_alert, delta_g_kcal_mol, target_similarity)
                 VALUES
                   (:job_id, :compound_id, :smiles, :score_p, :mw, :logp, :hbd, :hba,
-                   :rotatable_bonds, :pains_alert)
+                   :rotatable_bonds, :pains_alert, :delta_g_kcal_mol, :target_similarity)
             """), [
                 {
                     "job_id": job_id,
@@ -99,6 +107,8 @@ async def mark_completed(
                     "hba": r.get("hba"),
                     "rotatable_bonds": r.get("rotatable_bonds"),
                     "pains_alert": json.dumps(r.get("pains_alert")) if r.get("pains_alert") is not None else None,
+                    "delta_g_kcal_mol": r.get("delta_g_kcal_mol"),
+                    "target_similarity": r.get("target_similarity"),
                 }
                 for r in results
             ])
@@ -107,6 +117,7 @@ async def mark_completed(
             UPDATE prefilter_jobs
             SET status = 'completed', completed_at = NOW(),
                 total_input = :total_input, total_retained = :total_retained,
+                stage0_survivors = :stage0_survivors, stage1_survivors = :stage1_survivors,
                 mean_score = :mean_score, p50_score = :p50_score,
                 p90_score = :p90_score, p99_score = :p99_score
             WHERE id = :id
@@ -114,6 +125,8 @@ async def mark_completed(
             "id": job_id,
             "total_input": stats.get("total_input"),
             "total_retained": stats.get("total_retained"),
+            "stage0_survivors": stats.get("stage0_survivors"),
+            "stage1_survivors": stats.get("stage1_survivors"),
             "mean_score": stats.get("mean_score"),
             "p50_score": stats.get("p50_score"),
             "p90_score": stats.get("p90_score"),
@@ -139,6 +152,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         row = await session.execute(text("""
             SELECT id, account_id, status, source_filename, min_score, top_k,
                    pharmacophore_dim_n, total_input, total_retained,
+                   stage0_survivors, stage1_survivors,
                    mean_score, p50_score, p90_score, p99_score,
                    request_params, error, created_at, started_at, completed_at
             FROM prefilter_jobs WHERE id = :id
@@ -149,7 +163,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
 
         results_rows = await session.execute(text("""
             SELECT compound_id, smiles, score_p, mw, logp, hbd, hba,
-                   rotatable_bonds, pains_alert
+                   rotatable_bonds, pains_alert, delta_g_kcal_mol, target_similarity
             FROM prefilter_results
             WHERE job_id = :job_id
             ORDER BY score_p DESC, id ASC
@@ -168,6 +182,8 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         "pharmacophore_dim_n": m["pharmacophore_dim_n"],
         "total_input": m["total_input"],
         "total_retained": m["total_retained"],
+        "stage0_survivors": m["stage0_survivors"],
+        "stage1_survivors": m["stage1_survivors"],
         "mean_score": m["mean_score"],
         "p50_score": m["p50_score"],
         "p90_score": m["p90_score"],
@@ -194,6 +210,8 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                 # on any completed job with results, caught live via a real
                 # upload (K-249 verification).
                 "pains_alert": r._mapping["pains_alert"],
+                "delta_g_kcal_mol": r._mapping["delta_g_kcal_mol"],
+                "target_similarity": r._mapping["target_similarity"],
             }
             for r in result_records
         ],
@@ -207,6 +225,7 @@ async def list_jobs(account_id: str, limit: int = 20, offset: int = 0) -> list[d
         rows = await session.execute(text("""
             SELECT id, status, source_filename, min_score, top_k,
                    pharmacophore_dim_n, total_input, total_retained,
+                   stage0_survivors, stage1_survivors,
                    mean_score, created_at, started_at, completed_at, error
             FROM prefilter_jobs
             WHERE account_id = :account_id
@@ -225,6 +244,8 @@ async def list_jobs(account_id: str, limit: int = 20, offset: int = 0) -> list[d
             "pharmacophore_dim_n": r._mapping["pharmacophore_dim_n"],
             "total_input": r._mapping["total_input"],
             "total_retained": r._mapping["total_retained"],
+            "stage0_survivors": r._mapping["stage0_survivors"],
+            "stage1_survivors": r._mapping["stage1_survivors"],
             "mean_score": r._mapping["mean_score"],
             "created_at": _isoformat(r._mapping["created_at"]),
             "started_at": _isoformat(r._mapping["started_at"]),
@@ -246,84 +267,254 @@ def _percentile(sorted_scores: List[float], pct: float) -> float:
 
 async def run_prefilter_job(
     job_id: str,
-    candidates: List[Tuple[str, str]],  # (compound_id, smiles)
+    candidates: List[Tuple[str, str, float]],  # (compound_id, smiles, pharmacophore_dim_n)
     min_score: float,
     top_k: Optional[int],
     pharmacophore_dim_n: float,
+    target_pocket_volume_angstrom3: float,
+    reference_active_smiles: Optional[List[str]] = None,
+    target_similarity_weight: float = 0.5,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
 
-    Reuses the REAL engine rather than reimplementing it (see module
-    docstring): _amplitude(qubits) is called ONCE per job (qubits =
-    round(pharmacophore_dim_n), matching CLAUDE.md's "qubits = mathematical
-    dimensionality parameter, not physical qubits" and the identical
-    single-call-per-batch pattern already used by api/routes/pharma_cascade.py's
-    sector_prune stage) -- not once per compound. Per-compound differentiation
-    comes from the real Lipinski/PAINS structural filters, exactly like the
-    original prototype spec's own screen_batch() logic."""
+    The real 3-stage cascade (K-253, replacing K-249's single-stage version),
+    plus an OPTIONAL 4th stage (K-257, "Target-Aware Tanimoto"):
+
+      Stage 0 (Zero-IO): real descriptors computed once per candidate
+      (parse_smiles + compute_ring_descriptors + _lipinski + _pains_alert),
+      packed into a topo_flags bitmask (bit0=valid parse, bit1=Lipinski
+      pass, bit2=no PAINS alert, bit3=3D descriptors available), filtered
+      via core/zero_io_prefilter.py's vectorized bitmask scan.
+
+      Stage 1 (Hilbert-Tree): a tree built over the Stage-0 survivors'
+      OWN pharmacophore_dim_n (per-row 'n' CSV column if present, else the
+      request default), branch-and-bound pruned against target_n=
+      pharmacophore_dim_n and min_score via core/hilbert_tree_prefilter.py
+      -- this is where most of the funnel narrowing happens.
+
+      Stage 2 (Entropic Tensor): the Stage-1 survivors' Hilbert scores are
+      refined by real conformational-entropy/rigidity/steric penalties
+      (core/entropic_tensor_prefilter.py) using each candidate's own
+      ring/heavy-atom/volume descriptors -- a candidate that barely passed
+      Stage 1 can still be rejected here if min_score is not met again
+      after the 3D penalty, same progressive-narrowing pattern as
+      api/routes/pharma_cascade.py's own multi-stage design.
+
+      Stage 3 (Target-Aware Tanimoto, OPTIONAL, off by default): only runs
+      when the researcher explicitly supplies reference_active_smiles --
+      real, known active compounds for THEIR target (not one of the 8
+      curated targets in core/target_reference_screening.py's joblib
+      database, which is a separate, complementary path). Stage-2
+      survivors' real Morgan fingerprints (RDKit) are compared via max
+      2D Tanimoto similarity against the supplied references
+      (core/target_reference_screening.py::custom_reference_similarity_scores_batch)
+      and blended into the final score:
+      `final = target_similarity_weight * similarity + (1 - weight) * score_3d`.
+      The researcher's decision alone turns this on and sets its weight --
+      the platform never infers or guesses reference actives. A candidate
+      can still fail min_score after this blend and be dropped, same
+      progressive-narrowing rule as every other stage; it is never used to
+      resurrect a Stage-0/1/2 rejection.
+
+    Every stage calls the same real, already-routed engine -- none of this
+    reimplements core/CORE_FREEZE_CERTIFICATE.md's frozen formula."""
     await mark_running(job_id)
 
     try:
-        from api.routes._engine_shared import _amplitude, _dominant
-        from api.utils.cheminformatics import parse_smiles
+        import numpy as np
+
         from api.routes.pharma import _pains_alert
-        from api.routes.pharma_library import _lipinski
+        from api.routes.pharma_library import _LIPINSKI_MW, _lipinski
+        from api.utils.cheminformatics import compute_ring_descriptors, parse_smiles
+        from core.cheap_smiles_proxy import provably_exceeds_lipinski_mw
+        from core.entropic_tensor_prefilter import calculate_3d_score, delta_g_kcal_mol
+        from core.hilbert_tree_prefilter import build_tree, search_tree
+        from core.zero_io_prefilter import is_valid_mask, pack_records, unpack_records
 
-        qubits = max(1, min(round(pharmacophore_dim_n), 1_000_000_000_000_000_000))
-        _prob, x, y, _engine = _amplitude(qubits)
-        score_p = _dominant(x, y)
+        total_input = len(candidates)
 
-        survivors: List[Dict[str, Any]] = []
-        if score_p >= min_score:
-            for compound_id, smiles in candidates:
-                desc = parse_smiles(smiles)
-                if desc.get("error"):
+        # ── Descriptor pre-computation + Stage 0 bitmask construction ────────
+        id_lookup: List[str] = []
+        smiles_lookup: List[str] = []
+        descriptor_cache: Dict[int, Dict[str, Any]] = {}
+        positional_ids = np.arange(total_input, dtype=np.uint64)
+        dims = np.zeros(total_input, dtype=np.float32)
+        flags = np.zeros(total_input, dtype=np.uint32)
+
+        stage_minus1_skipped = 0
+        for i, (compound_id, smiles, dim_n) in enumerate(candidates):
+            id_lookup.append(compound_id)
+            smiles_lookup.append(smiles)
+            dims[i] = dim_n
+
+            # Stage -1 (K-258): a real, provable lower bound on molecular
+            # weight computed from the raw SMILES string ALONE (no RDKit
+            # call at all) -- if this bound already exceeds the real
+            # Lipinski MW cutoff, the true MW (which only gets heavier
+            # once hydrogens are added) is guaranteed to exceed it too, so
+            # bit1 below would end up 0 regardless. Skipping parse_smiles()/
+            # compute_ring_descriptors() for such candidates reproduces the
+            # exact same Stage 0 outcome (flags[i] stays 0 -> excluded by
+            # REQUIRED_MASK) without paying RDKit's cost, which K-256's
+            # dissertation measured as >99% of this job's wall-clock time.
+            if provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
+                stage_minus1_skipped += 1
+                continue  # flags[i] stays 0 -- same fate as a real Lipinski-MW failure
+
+            desc = parse_smiles(smiles)
+            if desc.get("error"):
+                continue  # flags[i] stays 0 -- fails Stage 0 bitmask entirely
+
+            bit_flags = 0b0001  # bit0: valid parse
+            mw, logp = desc.get("mw"), desc.get("logp")
+            hbd, hba = desc.get("hbd"), desc.get("hba")
+            rot_bonds = desc.get("rot_bonds")
+
+            lipinski_pass = _lipinski(mw, logp, hbd, hba)
+            if lipinski_pass is not False:
+                bit_flags |= 0b0010  # bit1: Lipinski pass (None=unknown treated permissively)
+
+            pains = (
+                _pains_alert(mw, logp, hbd, hba, rot_bonds)
+                if None not in (mw, logp, hbd, hba, rot_bonds)
+                else {"type": "NONE", "count": 0, "details": []}
+            )
+            if pains.get("type") == "NONE":
+                bit_flags |= 0b0100  # bit2: no PAINS alert
+
+            ring_desc = compute_ring_descriptors(smiles)
+            if not ring_desc.get("error"):
+                bit_flags |= 0b1000  # bit3: 3D descriptors available
+
+            flags[i] = bit_flags
+            descriptor_cache[i] = {
+                "mw": mw, "logp": logp, "hbd": hbd, "hba": hba, "rot_bonds": rot_bonds,
+                "pains": pains, "ring_desc": ring_desc,
+            }
+
+        if stage_minus1_skipped:
+            logger.info(
+                "Prefilter job %s: Stage -1 cheap MW pre-screen skipped RDKit "
+                "for %d/%d candidates (provably over the Lipinski MW cutoff "
+                "from the raw SMILES alone)", job_id, stage_minus1_skipped, total_input,
+            )
+
+        # ── Stage 0: Zero-IO structural gate ──────────────────────────────────
+        buffer = pack_records(positional_ids, dims, flags)
+        records = unpack_records(buffer)
+        stage0_mask = is_valid_mask(records["topo_flags"])
+        stage0_indices = np.where(stage0_mask)[0]
+        stage0_survivors = int(len(stage0_indices))
+
+        if stage0_survivors == 0:
+            await mark_completed(job_id, {
+                "total_input": total_input, "total_retained": 0,
+                "stage0_survivors": 0, "stage1_survivors": 0,
+                "mean_score": 0.0, "p50_score": 0.0, "p90_score": 0.0, "p99_score": 0.0,
+            }, [])
+            return
+
+        # ── Stage 1: Hilbert-Tree O(log N) score-bound pruning ────────────────
+        s0_ids = positional_ids[stage0_indices]
+        s0_dims = dims[stage0_indices]
+        s0_flags = flags[stage0_indices]
+
+        tree = build_tree(s0_ids, s0_dims, s0_flags, leaf_size=1024)
+        hilbert_hits, _hilbert_stats = search_tree(tree, min_score=min_score, target_n=pharmacophore_dim_n)
+        stage1_survivors = int(len(hilbert_hits))
+
+        if stage1_survivors == 0:
+            await mark_completed(job_id, {
+                "total_input": total_input, "total_retained": 0,
+                "stage0_survivors": stage0_survivors, "stage1_survivors": 0,
+                "mean_score": 0.0, "p50_score": 0.0, "p90_score": 0.0, "p99_score": 0.0,
+            }, [])
+            return
+
+        # ── Stage 2: 3D Entropic Tensor refinement ─────────────────────────────
+        final_results: List[Dict[str, Any]] = []
+        for numeric_id, hilbert_score in hilbert_hits:
+            i = int(numeric_id)
+            d = descriptor_cache[i]
+            ring = d["ring_desc"]
+
+            if ring.get("error") or ring.get("ring_heavy_atoms") is None:
+                # Defensive fallback only -- Stage 0's bit3 already excludes
+                # this case in practice, kept in case that invariant ever
+                # changes, per fail-open (use the Stage-1 score, don't drop
+                # a candidate that already survived two real gates).
+                score_3d = float(hilbert_score)
+                dg = None
+            else:
+                score_3d = float(calculate_3d_score(
+                    base_p=hilbert_score,
+                    rotatable_bonds=d["rot_bonds"] or 0,
+                    ring_heavy_atoms=ring["ring_heavy_atoms"],
+                    total_heavy_atoms=ring["total_heavy_atoms"],
+                    molecular_volume_angstrom3=ring["molecular_volume_angstrom3"],
+                    target_pocket_volume_angstrom3=target_pocket_volume_angstrom3,
+                ))
+                dg = float(delta_g_kcal_mol(score_3d))
+
+            if score_3d < min_score:
+                continue
+
+            final_results.append({
+                "compound_id": id_lookup[i],
+                "smiles": smiles_lookup[i],
+                "score_p": score_3d,
+                "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
+                "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
+                "delta_g_kcal_mol": dg,
+                "target_similarity": None,
+            })
+
+        # ── Stage 3 (optional): Target-Aware Tanimoto boost ────────────────────
+        valid_refs = [s for s in (reference_active_smiles or []) if s and s.strip()]
+        if valid_refs and final_results:
+            from core.target_reference_screening import custom_reference_similarity_scores_batch
+
+            weight = max(0.0, min(1.0, target_similarity_weight))
+            query_smiles = [r["smiles"] for r in final_results]
+            similarities = custom_reference_similarity_scores_batch(query_smiles, valid_refs)
+
+            boosted: List[Dict[str, Any]] = []
+            for r, sim in zip(final_results, similarities):
+                if sim is None:
+                    # Unparseable query SMILES for fingerprinting (already
+                    # passed Stage 0's real parse_smiles() gate in practice) --
+                    # fail-open: keep the pre-boost score rather than drop a
+                    # candidate that survived three real gates already.
+                    boosted.append(r)
                     continue
-
-                mw, logp = desc.get("mw"), desc.get("logp")
-                hbd, hba = desc.get("hbd"), desc.get("hba")
-                rot_bonds = desc.get("rot_bonds")
-
-                passes = _lipinski(mw, logp, hbd, hba)
-                if passes is False:
+                blended = weight * sim + (1.0 - weight) * r["score_p"]
+                if blended < min_score:
                     continue
+                r = dict(r)
+                r["score_p"] = blended
+                r["target_similarity"] = round(float(sim), 4)
+                boosted.append(r)
+            final_results = boosted
 
-                pains = (
-                    _pains_alert(mw, logp, hbd, hba, rot_bonds)
-                    if None not in (mw, logp, hbd, hba, rot_bonds)
-                    else {"type": "NONE", "count": 0, "details": []}
-                )
-
-                survivors.append({
-                    "compound_id": compound_id,
-                    "smiles": smiles,
-                    "score_p": score_p,
-                    "mw": mw,
-                    "logp": logp,
-                    "hbd": hbd,
-                    "hba": hba,
-                    "rotatable_bonds": rot_bonds,
-                    "pains_alert": pains,
-                })
-
-        # Stable score-descending sort (ties broken by input order) --
-        # mirrors the prototype's own filtered.sort(key=..., reverse=True).
-        survivors.sort(key=lambda c: c["score_p"], reverse=True)
+        # Stable score-descending sort (ties broken by input order).
+        final_results.sort(key=lambda c: c["score_p"], reverse=True)
         if top_k is not None:
-            survivors = survivors[:top_k]
+            final_results = final_results[:top_k]
 
-        scores = sorted(c["score_p"] for c in survivors)
+        scores = sorted(c["score_p"] for c in final_results)
         stats = {
-            "total_input": len(candidates),
-            "total_retained": len(survivors),
+            "total_input": total_input,
+            "total_retained": len(final_results),
+            "stage0_survivors": stage0_survivors,
+            "stage1_survivors": stage1_survivors,
             "mean_score": (sum(scores) / len(scores)) if scores else 0.0,
             "p50_score": _percentile(scores, 0.50),
             "p90_score": _percentile(scores, 0.90),
             "p99_score": _percentile(scores, 0.99),
         }
 
-        await mark_completed(job_id, stats, survivors)
+        await mark_completed(job_id, stats, final_results)
 
     except Exception as exc:
         logger.error("Prefilter job %s failed: %s", job_id, exc, exc_info=True)

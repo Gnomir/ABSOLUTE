@@ -249,6 +249,86 @@ def target_similarity_scores_batch(smiles_list: list, target_protein: str) -> li
     return results
 
 
+def custom_reference_similarity_scores_batch(
+    smiles_list: list, reference_active_smiles: list,
+) -> list:
+    """Batched max-Tanimoto similarity against an ARBITRARY, caller-supplied
+    set of reference active SMILES -- not limited to the curated 8-target
+    joblib database above (target_similarity_scores_batch), which only
+    covers pre-built ChEMBL reference sets for named targets.
+
+    K-257 (12.09.2026, audit/findings/K.md): built for the Batch Grover
+    Pre-Filter cascade's optional "Target-Aware Tanimoto" boost, so a
+    researcher who already knows real active compounds for their OWN
+    target (not one of the 8 curated ones) can supply them directly. This
+    is the same vectorized bitwise-Tanimoto math as
+    target_similarity_scores_batch() (BLAS matmul AND-count + popcount
+    OR-count), generalized to take reference fingerprints computed live
+    from the caller's SMILES instead of a pre-built joblib entry -- no
+    other part of this module's curated-target machinery is touched.
+
+    Returns a list the same length as smiles_list; each entry is either
+    None (unparseable SMILES) or a float in [0, 1] (max Tanimoto against
+    any of the supplied reference actives). Returns an all-None list of
+    the input length (never raises) if reference_active_smiles is empty
+    or none of its entries parse -- the caller decides how to treat that
+    (K-257's cascade integration falls back to no boost, not an error).
+    """
+    n = len(smiles_list)
+    valid_refs = [s for s in (reference_active_smiles or []) if s and s.strip()]
+    if not valid_refs:
+        return [None] * n
+
+    from rdkit import Chem
+
+    ref_fps = []
+    for smi in valid_refs:
+        try:
+            mol = Chem.MolFromSmiles(smi)
+            if mol is not None:
+                ref_fps.append(_morgan_fp(mol))
+        except Exception as e:
+            logger.warning("target_reference_screening: reference SMILES failed to "
+                            "parse, skipped: %r", e)
+    if not ref_fps:
+        return [None] * n
+
+    ref_int = np.stack(ref_fps).astype(np.float32)   # (n_ref, 2048), 0/1
+    ref_sum = ref_int.sum(axis=1)                     # (n_ref,)
+
+    valid_idx = []
+    query_fps = []
+    for i, smi in enumerate(smiles_list):
+        if not smi:
+            continue
+        try:
+            mol = Chem.MolFromSmiles(smi)
+            if mol is None:
+                continue
+            query_fps.append(_morgan_fp(mol))
+            valid_idx.append(i)
+        except Exception as e:
+            logger.warning("target_reference_screening: custom-reference batch "
+                            "scoring failed for one compound: %r", e)
+            continue
+
+    results: list = [None] * n
+    if not valid_idx:
+        return results
+
+    query_int = np.stack(query_fps).astype(np.float32)   # (M, 2048), 0/1
+    query_sum = query_int.sum(axis=1)                     # (M,)
+    intersection = query_int @ ref_int.T                  # (M, n_ref)
+    union = query_sum[:, None] + ref_sum[None, :] - intersection
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sims = np.where(union > 0, intersection / union, 0.0)
+    max_sims = sims.max(axis=1)
+
+    for pos, i in enumerate(valid_idx):
+        results[i] = round(float(max_sims[pos]), 4)
+    return results
+
+
 def target_similarity_score(smiles: Optional[str], target_protein: str) -> Optional[dict]:
     """
     Returns None when the target isn't in the curated set, or the SMILES

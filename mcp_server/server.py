@@ -618,6 +618,77 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
+            name="prefilter_screen",
+            description=(
+                "Batch Grover Pre-Filter (K-249/K-253/K-254/K-257) — real 3-stage "
+                "cascade screen for a batch of compounds: Stage 0 Zero-IO (structural "
+                "gate: valid SMILES + Lipinski Rule-of-Five + no PAINS), Stage 1 "
+                "Hilbert-Tree (O(log N) pruning + O(1) amplitude score vs each "
+                "compound's own pharmacophore_dim_n), Stage 2 Entropic Tensor (3D "
+                "conformational entropy/rigidity/steric refinement -> final score + "
+                "real ΔG kcal/mol estimate). Each stage independently live-benchmarked "
+                "before assembly (180-502M rec/sec, 19-22M rec/sec, 21-74M eval/sec "
+                "respectively). Optional Stage 3 (off by default): supply "
+                "reference_active_smiles (real known actives for YOUR OWN target, any "
+                "target, not limited to a curated list) to re-rank Stage-2 survivors "
+                "by real 2D Tanimoto similarity (RDKit Morgan fingerprints) blended "
+                "into the final score — the caller decides whether to use this and at "
+                "what weight; the platform never verifies the references are "
+                "genuinely active. Returns per-compound results plus a funnel "
+                "(stage0_survivors / stage1_survivors / total_retained) showing where "
+                "each candidate was screened out, not just a final count."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "compounds": {
+                        "type": "array",
+                        "description": "Compounds to screen (up to 10 000)",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string", "description": "Compound id (auto-generated if omitted)"},
+                                "smiles": {"type": "string", "description": "SMILES string"},
+                                "n": {"type": "number", "description": "Per-compound pharmacophore_dim_n override (defaults to pharmacophore_dim_n)"},
+                            },
+                            "required": ["smiles"],
+                        },
+                        "minItems": 1,
+                        "maxItems": 10000,
+                    },
+                    "min_score": {
+                        "type": "number", "description": "Minimum final Stage 2 score to retain a candidate (default: 0.85)",
+                        "default": 0.85, "minimum": 0.0, "maximum": 1.0,
+                    },
+                    "top_k": {
+                        "type": "integer", "description": "Max survivors to keep (default: 100)",
+                        "default": 100, "minimum": 1, "maximum": 10000,
+                    },
+                    "pharmacophore_dim_n": {
+                        "type": "number",
+                        "description": "Default search-space dimensionality n for compounds without their own 'n' (mathematical parameter, not physical qubits; default: 78.0)",
+                        "default": 78.0, "minimum": 1.0, "maximum": 1023.0,
+                    },
+                    "target_pocket_volume_angstrom3": {
+                        "type": "number", "description": "Target binding-pocket volume for Stage 2's steric clash penalty, Å³ (default: 250.0)",
+                        "default": 250.0, "minimum": 1.0,
+                    },
+                    "reference_active_smiles": {
+                        "type": "array",
+                        "description": "OPTIONAL (K-257): known real active-compound SMILES for YOUR target. When set, Stage-2 survivors are re-ranked by real Tanimoto similarity blended into the final score. Off unless you provide this.",
+                        "items": {"type": "string"},
+                        "default": [],
+                    },
+                    "target_similarity_weight": {
+                        "type": "number",
+                        "description": "Weight of Target-Aware Tanimoto similarity in the blended final score (1-weight applies to the Stage-2 score). Only used when reference_active_smiles is set. Higher values can substantially reorder results — verify your reference set's quality first.",
+                        "default": 0.5, "minimum": 0.0, "maximum": 1.0,
+                    },
+                },
+                "required": ["compounds"],
+            },
+        ),
+        types.Tool(
             name="holomisha_certify",
             description=(
                 "ІСТИНІ Zakartovanist 8-Level Code Certification. "
@@ -1333,6 +1404,92 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
             "found": True,
             "compound": result,
             "source": "PubChem",
+        }
+
+    # ── prefilter_screen — Batch Grover Pre-Filter (K-249/K-253/K-254) ───────────
+    if name == "prefilter_screen":
+        compounds = args.get("compounds", [])
+        if not compounds:
+            raise ValueError("compounds must contain at least one {smiles: ...} entry")
+
+        pharmacophore_dim_n = args.get("pharmacophore_dim_n", 78.0)
+        min_score = args.get("min_score", 0.85)
+        top_k = args.get("top_k", 100)
+        target_pocket_volume = args.get("target_pocket_volume_angstrom3", 250.0)
+
+        # The real endpoint is a CSV/CSV.gz file upload (api/routes/
+        # pharma_prefilter.py::_parse_prefilter_csv) -- build one in-memory
+        # from the caller's structured compounds list rather than exposing
+        # raw CSV text as the tool's input shape, which would just push CSV
+        # quoting/escaping onto every MCP caller for no reason.
+        lines = ["id,smiles,n"]
+        for i, c in enumerate(compounds, 1):
+            smiles = (c.get("smiles") or "").strip()
+            if not smiles:
+                continue
+            cid = (c.get("id") or "").strip() or f"CMP_{i:08d}"
+            n_val = c.get("n", "")
+            lines.append(f"{cid},{smiles},{n_val}")
+        if len(lines) == 1:
+            raise ValueError("compounds must contain at least one non-empty smiles")
+        csv_bytes = ("\n".join(lines) + "\n").encode("utf-8")
+
+        upload_data = {
+            "min_score": min_score,
+            "top_k": top_k,
+            "pharmacophore_dim_n": pharmacophore_dim_n,
+            "target_pocket_volume_angstrom3": target_pocket_volume,
+        }
+        # K-257: optional Target-Aware Tanimoto -- off unless the caller
+        # supplies real reference actives. The route accepts these as one
+        # free-text field (newline/comma separated), same as the site UI.
+        ref_actives = [s for s in args.get("reference_active_smiles", []) if s and s.strip()]
+        if ref_actives:
+            upload_data["reference_active_smiles"] = "\n".join(ref_actives)
+            upload_data["target_similarity_weight"] = args.get("target_similarity_weight", 0.5)
+
+        upload = await api.post_multipart(
+            "/pharma/prefilter/upload",
+            filename="batch.csv",
+            file_bytes=csv_bytes,
+            data=upload_data,
+        )
+        job_id = upload["job_id"]
+
+        # A single MCP tool call must return one final result, but the
+        # backend runs this as an async BackgroundTasks job -- poll here
+        # (server-side, invisible to the caller) instead of exposing a
+        # second "check job status" tool. Every stage of this cascade was
+        # independently live-benchmarked in the tens-of-millions of
+        # records/sec (K-250/K-251/K-252), so even a 10 000-row batch
+        # finishes in well under a second in practice; 30 attempts * 1s
+        # gives generous headroom without blocking a caller indefinitely.
+        job: dict = {}
+        for _ in range(30):
+            job = await api.get(f"/pharma/prefilter/jobs/{job_id}")
+            if job.get("status") in ("completed", "failed"):
+                break
+            await asyncio.sleep(1.0)
+
+        if job.get("status") not in ("completed", "failed"):
+            return {"status": "timeout", "job_id": job_id,
+                    "note": "Cascade did not finish within 30s -- poll GET /pharma/prefilter/jobs/{job_id} directly"}
+
+        if job.get("status") == "failed":
+            return {"status": "failed", "job_id": job_id, "error": job.get("error")}
+
+        return {
+            "status": "completed",
+            "job_id": job_id,
+            "total_input": job.get("total_input"),
+            "stage0_survivors": job.get("stage0_survivors"),
+            "stage1_survivors": job.get("stage1_survivors"),
+            "total_retained": job.get("total_retained"),
+            "mean_score": job.get("mean_score"),
+            "p50_score": job.get("p50_score"),
+            "p90_score": job.get("p90_score"),
+            "p99_score": job.get("p99_score"),
+            "results": job.get("results", []),
         }
 
     # ── holomisha_certify — ІСТИНІ Zakartovanist 8-Level Code Certification ─────

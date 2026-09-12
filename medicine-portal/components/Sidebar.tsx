@@ -10,8 +10,10 @@ import {
     CreditCard,
     Cpu,
     Dna,
+    Filter,
     FlaskConical,
     Gauge,
+    HelpCircle,
     History,
     Key,
     LayoutDashboard,
@@ -44,6 +46,7 @@ const navItems: NavItem[] = [
     { href: '/screen',          label: 'ДОСЛІДИТИ',    icon: Target,          tag: 'RUN'  },
     { href: '/discover',        label: 'DISCOVERY',    icon: Gauge,           tag: 'O(1)' },
     { href: '/library',         label: 'БІБЛІОТЕКА',   icon: BookMarked,      tag: 'LIB'  },
+    { href: '/prefilter',       label: 'ПРЕФІЛЬТР',    icon: Filter,          tag: 'CSV'  },
     { href: '/chem',            label: 'ХІМІЯ',         icon: Beaker,          tag: 'VQE'  },
     { href: '/genomics',        label: 'ГЕНОМІКА',      icon: Dna,             tag: 'DNA'  },
     { href: '/reports',         label: 'СЕРТИФІКАТИ',  icon: Award,           tag: 'CERT' },
@@ -56,6 +59,10 @@ const navItems: NavItem[] = [
     { href: '/billing',         label: 'ПІДПИСКА',      icon: CreditCard,      tag: 'SUB'  },
     { href: '/billing/credits', label: 'ПАКЕТИ',        icon: Zap,             tag: 'PAY'  },
     { href: '/settings',        label: 'НАЛАШТУВАННЯ', icon: Settings,        tag: 'CFG'  },
+    // K-208 (02.09.2026): довідка — окремий пункт, не прив'язаний до
+    // конкретного інструменту, тому в кінці списку. Кожна сторінка також
+    // має власне контекстне посилання <HelpLink> прямо на потрібний якір.
+    { href: '/help',            label: 'ДОВІДКА',      icon: HelpCircle,      tag: 'HELP' },
     // Admin-only (28.08.2026, partner request: "статистику ядра... тільки
     // для адмінів, в мій кабінет") — filtered by role in the component below,
     // not shown to regular users at all.

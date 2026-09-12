@@ -570,7 +570,10 @@ class TestPharmaScreenDispatch:
             assert "ic50_nm" in hits[0]
             assert "qed_score" in hits[0]
 
-    def test_default_protein_ace2(self):
+    def test_default_protein_egfr(self):
+        # Live-audit finding (06.09.2026): the old default "ACE2" is not in
+        # core/target_reference_screening.py's 133 curated targets. Switched
+        # to "EGFR", which is curated and DUD-E-validated.
         server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
@@ -578,7 +581,7 @@ class TestPharmaScreenDispatch:
             return {"hits": []}
         with patch.object(server.api, "post", new=_mock_post):
             run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
-        assert calls[0]["target_protein"] == "ACE2"
+        assert calls[0]["target_protein"] == "EGFR"
 
     def test_top_n_forwarded_as_top_hits(self):
         """30.08.2026 (cross-ecosystem consistency audit): top_n was
@@ -962,3 +965,176 @@ class TestSecurityAuditDispatch:
         with patch.object(server.api, "post", new=_mock_post):
             run(server._dispatch("security_audit", {"audit_depth": "quick"}))
         assert calls[0].get("audit_depth") == "quick"
+
+
+# ── 9. prefilter_screen dispatch (K-255) ──────────────────────────────────────
+
+_PREFILTER_COMPLETED_JOB = {
+    "status": "completed",
+    "job_id": "job-abc",
+    "total_input": 2,
+    "stage0_survivors": 2,
+    "stage1_survivors": 2,
+    "total_retained": 2,
+    "mean_score": 0.94,
+    "p50_score": 0.94,
+    "p90_score": 0.96,
+    "p99_score": 0.96,
+    "results": [
+        {"compound_id": "mol_1", "smiles": "CC(=O)Oc1ccccc1C(=O)O", "score_p": 0.96,
+         "mw": 180.16, "delta_g_kcal_mol": 0.024, "pains_alert": {"type": "NONE", "count": 0}},
+    ],
+}
+
+
+class TestPrefilterScreenDispatch:
+    def test_listed_in_tools(self):
+        server = _load_mcp_server()
+        names = [t.name for t in run(server.list_tools())]
+        assert "prefilter_screen" in names
+
+    def test_empty_compounds_raises(self):
+        server = _load_mcp_server()
+        with pytest.raises(ValueError):
+            run(server._dispatch("prefilter_screen", {"compounds": []}))
+
+    def test_all_blank_smiles_raises(self):
+        server = _load_mcp_server()
+        with pytest.raises(ValueError):
+            run(server._dispatch("prefilter_screen", {"compounds": [{"smiles": "   "}]}))
+
+    def _dispatch(self, args, job=None):
+        server = _load_mcp_server()
+        job = job if job is not None else _PREFILTER_COMPLETED_JOB
+        with patch.object(server.api, "post_multipart", new=AsyncMock(return_value={"job_id": "job-abc", "job_status": "queued"})), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=job)):
+            return run(server._dispatch("prefilter_screen", args))
+
+    def test_returns_completed_status(self):
+        r = self._dispatch({"compounds": [{"id": "mol_1", "smiles": "CC(=O)Oc1ccccc1C(=O)O"}]})
+        assert r["status"] == "completed"
+
+    def test_has_funnel_fields(self):
+        r = self._dispatch({"compounds": [{"smiles": "CC(=O)Oc1ccccc1C(=O)O"}]})
+        assert r["stage0_survivors"] == 2
+        assert r["stage1_survivors"] == 2
+        assert r["total_retained"] == 2
+
+    def test_results_forwarded(self):
+        r = self._dispatch({"compounds": [{"smiles": "CC(=O)Oc1ccccc1C(=O)O"}]})
+        assert len(r["results"]) == 1
+        assert r["results"][0]["compound_id"] == "mol_1"
+
+    def test_failed_job_returns_error(self):
+        r = self._dispatch(
+            {"compounds": [{"smiles": "CC(=O)Oc1ccccc1C(=O)O"}]},
+            job={"status": "failed", "job_id": "job-abc", "error": "boom"},
+        )
+        assert r["status"] == "failed"
+        assert r["error"] == "boom"
+
+    def test_upload_receives_generated_csv(self):
+        server = _load_mcp_server()
+        captured = {}
+
+        async def _mock_post_multipart(path, filename, file_bytes, data):
+            captured["path"] = path
+            captured["csv"] = file_bytes.decode("utf-8")
+            captured["data"] = data
+            return {"job_id": "job-abc", "job_status": "queued"}
+
+        with patch.object(server.api, "post_multipart", new=_mock_post_multipart), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=_PREFILTER_COMPLETED_JOB)):
+            run(server._dispatch("prefilter_screen", {
+                "compounds": [{"id": "mol_1", "smiles": "CC(=O)Oc1ccccc1C(=O)O", "n": 50}],
+                "min_score": 0.9, "pharmacophore_dim_n": 78.0,
+            }))
+
+        assert captured["path"] == "/pharma/prefilter/upload"
+        assert "mol_1,CC(=O)Oc1ccccc1C(=O)O,50" in captured["csv"]
+        assert captured["data"]["min_score"] == 0.9
+
+    def test_auto_generates_id_when_missing(self):
+        server = _load_mcp_server()
+        captured = {}
+
+        async def _mock_post_multipart(path, filename, file_bytes, data):
+            captured["csv"] = file_bytes.decode("utf-8")
+            return {"job_id": "job-abc", "job_status": "queued"}
+
+        with patch.object(server.api, "post_multipart", new=_mock_post_multipart), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=_PREFILTER_COMPLETED_JOB)):
+            run(server._dispatch("prefilter_screen", {"compounds": [{"smiles": "CCO"}]}))
+
+        assert "CMP_00000001,CCO" in captured["csv"]
+
+    def test_timeout_returns_timeout_status(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post_multipart", new=AsyncMock(return_value={"job_id": "job-abc", "job_status": "queued"})), \
+             patch.object(server.api, "get", new=AsyncMock(return_value={"status": "running"})), \
+             patch("asyncio.sleep", new=AsyncMock(return_value=None)):
+            r = run(server._dispatch("prefilter_screen", {"compounds": [{"smiles": "CCO"}]}))
+        assert r["status"] == "timeout"
+        assert r["job_id"] == "job-abc"
+
+    # ── K-257: Target-Aware Tanimoto boost params ─────────────────────────────
+
+    def test_no_reference_actives_omits_boost_fields(self):
+        server = _load_mcp_server()
+        captured = {}
+
+        async def _mock_post_multipart(path, filename, file_bytes, data):
+            captured["data"] = data
+            return {"job_id": "job-abc", "job_status": "queued"}
+
+        with patch.object(server.api, "post_multipart", new=_mock_post_multipart), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=_PREFILTER_COMPLETED_JOB)):
+            run(server._dispatch("prefilter_screen", {"compounds": [{"smiles": "CCO"}]}))
+
+        assert "reference_active_smiles" not in captured["data"]
+        assert "target_similarity_weight" not in captured["data"]
+
+    def test_reference_actives_forwarded_as_newline_text(self):
+        server = _load_mcp_server()
+        captured = {}
+
+        async def _mock_post_multipart(path, filename, file_bytes, data):
+            captured["data"] = data
+            return {"job_id": "job-abc", "job_status": "queued"}
+
+        with patch.object(server.api, "post_multipart", new=_mock_post_multipart), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=_PREFILTER_COMPLETED_JOB)):
+            run(server._dispatch("prefilter_screen", {
+                "compounds": [{"smiles": "CCO"}],
+                "reference_active_smiles": ["CC(=O)Oc1ccccc1C(=O)O", "OC(=O)c1ccccc1O"],
+                "target_similarity_weight": 0.7,
+            }))
+
+        assert captured["data"]["reference_active_smiles"] == "CC(=O)Oc1ccccc1C(=O)O\nOC(=O)c1ccccc1O"
+        assert captured["data"]["target_similarity_weight"] == 0.7
+
+    def test_blank_reference_actives_ignored(self):
+        server = _load_mcp_server()
+        captured = {}
+
+        async def _mock_post_multipart(path, filename, file_bytes, data):
+            captured["data"] = data
+            return {"job_id": "job-abc", "job_status": "queued"}
+
+        with patch.object(server.api, "post_multipart", new=_mock_post_multipart), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=_PREFILTER_COMPLETED_JOB)):
+            run(server._dispatch("prefilter_screen", {
+                "compounds": [{"smiles": "CCO"}], "reference_active_smiles": ["", "   "],
+            }))
+
+        assert "reference_active_smiles" not in captured["data"]
+
+    def test_target_similarity_forwarded_in_results(self):
+        server = _load_mcp_server()
+        job = dict(_PREFILTER_COMPLETED_JOB)
+        job["results"] = [dict(_PREFILTER_COMPLETED_JOB["results"][0], target_similarity=0.4483)]
+        with patch.object(server.api, "post_multipart",
+                          new=AsyncMock(return_value={"job_id": "job-abc", "job_status": "queued"})), \
+             patch.object(server.api, "get", new=AsyncMock(return_value=job)):
+            r = run(server._dispatch("prefilter_screen", {"compounds": [{"smiles": "CCO"}]}))
+        assert r["results"][0]["target_similarity"] == 0.4483

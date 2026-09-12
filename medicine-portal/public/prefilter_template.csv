@@ -1,0 +1,4 @@
+id,smiles,n
+mol_1,CC(=O)Oc1ccccc1C(=O)O,78
+mol_2,Cn1cnc2c1c(=O)n(C)c(=O)n2C,78
+mol_3,COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1,78

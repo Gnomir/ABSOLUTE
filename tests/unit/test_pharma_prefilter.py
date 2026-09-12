@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """
 Unit tests for api/routes/pharma_prefilter.py + api/utils/prefilter_jobs.py —
-the Batch Grover Pre-Filter (K-249, 11.09.2026, audit/findings/K.md).
+the Batch Grover Pre-Filter 3-stage cascade (K-249/K-253, 11.09.2026,
+audit/findings/K.md).
 
-Integrates a partner-designed prototype (never physically implemented,
-SQLite+Parquet) using the REAL engine instead of a duplicate reimplementation:
-_amplitude()/_dominant() (api/routes/_engine_shared.py), parse_smiles()
-(api/utils/cheminformatics.py), _pains_alert (api/routes/pharma.py),
-_lipinski (api/routes/pharma_library.py). These tests exercise the CSV
-parsing/scoring logic directly against the real helpers (not mocked) and
-the route layer with the DB/job-queue functions mocked (matching
-test_pharma_vqe_universal.py's convention).
+Stage 0 (Zero-IO) -> Stage 1 (Hilbert-Tree) -> Stage 2 (Entropic Tensor),
+each independently real-benchmarked (K-250/K-251/K-252) before being wired
+together here. These tests exercise the CSV parsing/cascade logic directly
+against the real helpers (not mocked: parse_smiles, compute_ring_descriptors,
+_pains_alert, _lipinski, _amplitude/_dominant, the three core/*_prefilter.py
+modules) and the route layer with the DB/job-queue functions mocked
+(matching test_pharma_vqe_universal.py's convention).
 """
 import gzip
 import os
@@ -28,6 +28,21 @@ _DEFAULT_TEST_USER = "prefilter_test@example.com"
 
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"
 CAFFEINE = "Cn1cnc2c1c(=O)n(c(=O)n2C)C"
+DEFAULT_POCKET_VOLUME = 250.0
+
+# Real molecules for K-257's Target-Aware Tanimoto boost tests, chosen for
+# a genuine similarity gradient (live-verified real Morgan-fingerprint
+# Tanimoto vs aspirin: aspirin=1.0, salicylic acid=0.4483, caffeine=0.0889)
+# while all three still pass Stage 0 on their own (Lipinski + no PAINS) --
+# unlike several real kinase inhibitors tried during development (Gefitinib,
+# Vandetanib, Icotinib all trip the property-based PAINS approximation, see
+# DISSERTATION_BATCH_GROVER_PREFILTER_CASCADE_2026.md §6.2), so a boost
+# test needs molecules that actually reach Stage 3 to test anything at all.
+SALICYLIC_ACID = "OC(=O)c1ccccc1O"
+# Real MW ~558.6 Da (RDKit) -- above the 500 Da Lipinski cutoff, and its
+# heavy-atom-only lower bound (K-258 Stage -1) already exceeds 500 too, so
+# this exercises the cheap-pre-screen skip path with a real molecule.
+ATORVASTATIN = "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O"
 
 
 async def _fake_default_user(request):
@@ -57,145 +72,263 @@ def _csv_bytes(rows, header="id,smiles"):
 # ── CSV parsing helper ───────────────────────────────────────────────────────
 
 class TestParsePrefilterCsv:
-    def test_parses_id_and_smiles(self):
+    def test_parses_id_smiles_and_default_dim_n(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = _csv_bytes([("mol_1", ASPIRIN), ("mol_2", CAFFEINE)])
-        candidates = _parse_prefilter_csv(content, "batch.csv")
-        assert candidates == [("mol_1", ASPIRIN), ("mol_2", CAFFEINE)]
+        candidates = _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
+        assert candidates == [("mol_1", ASPIRIN, 78.0), ("mol_2", CAFFEINE, 78.0)]
+
+    def test_per_row_n_column_overrides_default(self):
+        from api.routes.pharma_prefilter import _parse_prefilter_csv
+        content = ("id,smiles,n\nmol_1," + ASPIRIN + ",50\nmol_2," + CAFFEINE + ",\n").encode("utf-8")
+        candidates = _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
+        assert candidates[0] == ("mol_1", ASPIRIN, 50.0)
+        assert candidates[1] == ("mol_2", CAFFEINE, 78.0)  # blank n -> default
 
     def test_auto_generates_id_when_column_absent(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = ("smiles\n" + ASPIRIN + "\n" + CAFFEINE + "\n").encode("utf-8")
-        candidates = _parse_prefilter_csv(content, "batch.csv")
-        assert candidates == [("CMP_00000001", ASPIRIN), ("CMP_00000002", CAFFEINE)]
+        candidates = _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
+        assert candidates == [("CMP_00000001", ASPIRIN, 78.0), ("CMP_00000002", CAFFEINE, 78.0)]
 
     def test_gz_transparently_decompressed(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         raw = _csv_bytes([("mol_1", ASPIRIN)])
         gz_content = gzip.compress(raw)
-        candidates = _parse_prefilter_csv(gz_content, "batch.csv.gz")
-        assert candidates == [("mol_1", ASPIRIN)]
+        candidates = _parse_prefilter_csv(gz_content, "batch.csv.gz", default_dim_n=78.0)
+        assert candidates == [("mol_1", ASPIRIN, 78.0)]
 
     def test_missing_smiles_column_raises(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = b"id,name\nmol_1,Aspirin\n"
         with pytest.raises(ValueError, match="smiles"):
-            _parse_prefilter_csv(content, "batch.csv")
+            _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
 
     def test_blank_smiles_rows_skipped(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = ("id,smiles\nmol_1,\nmol_2," + ASPIRIN + "\n").encode("utf-8")
-        candidates = _parse_prefilter_csv(content, "batch.csv")
-        assert candidates == [("mol_2", ASPIRIN)]
+        candidates = _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
+        assert candidates == [("mol_2", ASPIRIN, 78.0)]
 
     def test_no_valid_rows_raises(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = b"id,smiles\n"
         with pytest.raises(ValueError, match="No valid rows"):
-            _parse_prefilter_csv(content, "batch.csv")
+            _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
 
 
-# ── run_prefilter_job scoring logic (real engine, DB writes mocked) ─────────
+# ── run_prefilter_job cascade (real engine, DB writes mocked) ───────────────
 
-class TestRunPrefilterJobScoring:
-    """Exercises the real _amplitude/_dominant/parse_smiles/_lipinski/
-    _pains_alert chain -- only the Postgres writes are mocked."""
+async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
+                        pharmacophore_dim_n=78.0, target_pocket_volume=DEFAULT_POCKET_VOLUME,
+                        reference_active_smiles=None, target_similarity_weight=0.5):
+    """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
+    (module-level, not a base-class method, so the latter doesn't re-run the
+    former's test methods via inheritance)."""
+    from api.utils.prefilter_jobs import run_prefilter_job
+    completed = {}
+    failed = {}
+
+    async def _fake_mark_completed(jid, stats, results):
+        completed["stats"] = stats
+        completed["results"] = results
+
+    async def _fake_mark_failed(jid, error):
+        failed["error"] = error
+
+    with patch("api.utils.prefilter_jobs.mark_running", AsyncMock()), \
+         patch("api.utils.prefilter_jobs.mark_completed", _fake_mark_completed), \
+         patch("api.utils.prefilter_jobs.mark_failed", _fake_mark_failed):
+        await run_prefilter_job(
+            job_id, candidates, min_score, top_k, pharmacophore_dim_n, target_pocket_volume,
+            reference_active_smiles, target_similarity_weight,
+        )
+    assert not failed, f"job failed unexpectedly: {failed.get('error')}"
+    return completed
+
+
+class TestRunPrefilterJobCascade:
+    """Exercises the real Stage0 (Zero-IO) -> Stage1 (Hilbert-Tree) ->
+    Stage2 (Entropic Tensor) chain end to end on real molecules -- only
+    the Postgres writes are mocked."""
+
+    _run = staticmethod(_run_cascade)
 
     @pytest.mark.asyncio
-    async def test_high_dim_n_retains_lipinski_passing_compounds(self):
-        from api.utils.prefilter_jobs import run_prefilter_job
+    async def test_real_molecules_survive_all_three_stages(self):
+        completed = await self._run(
+            "job-1", [("mol_1", ASPIRIN, 78.0), ("mol_2", CAFFEINE, 78.0)],
+        )
 
-        completed = {}
+        stats = completed["stats"]
+        assert stats["total_input"] == 2
+        assert stats["stage0_survivors"] == 2  # both real, Lipinski-compliant, PAINS-clean
+        assert stats["stage1_survivors"] == 2  # both at target dim_n=78 -> hilbert score 1.0
+        assert stats["total_retained"] == 2    # 3D penalty small enough not to drop either
 
-        async def _fake_mark_completed(job_id, stats, results):
-            completed["stats"] = stats
-            completed["results"] = results
-
-        with patch("api.utils.prefilter_jobs.mark_running", AsyncMock()), \
-             patch("api.utils.prefilter_jobs.mark_completed", _fake_mark_completed), \
-             patch("api.utils.prefilter_jobs.mark_failed", AsyncMock()) as mock_failed:
-            await run_prefilter_job(
-                "job-1", [("mol_1", ASPIRIN), ("mol_2", CAFFEINE)],
-                min_score=0.85, top_k=100, pharmacophore_dim_n=78.0,
-            )
-
-        mock_failed.assert_not_called()
-        assert completed["stats"]["total_input"] == 2
-        assert completed["stats"]["total_retained"] == 2
         ids = {r["compound_id"] for r in completed["results"]}
         assert ids == {"mol_1", "mol_2"}
         for r in completed["results"]:
             assert 0.0 <= r["score_p"] <= 1.0
             assert r["mw"] is not None
+            assert r["delta_g_kcal_mol"] is not None
 
     @pytest.mark.asyncio
-    async def test_low_dim_n_below_min_score_retains_nothing(self):
-        """n=1 -> score_p ~= 0.707 (live-verified), below the default 0.85
-        min_score -- every candidate is excluded regardless of Lipinski
-        status, matching the prototype's own base_score_p-gates-everything
-        design (K-249)."""
-        from api.utils.prefilter_jobs import run_prefilter_job
+    async def test_low_dim_n_below_min_score_retains_nothing_at_hilbert_stage(self):
+        """n=1 -> hilbert score ~=0.707 (live-verified in K-251), below the
+        default 0.85 min_score -- Stage 0 still passes (structural gate is
+        independent of dim_n), but Stage 1 rejects everything."""
+        completed = await self._run(
+            "job-2", [("mol_1", ASPIRIN, 1.0)], pharmacophore_dim_n=1.0,
+        )
 
-        completed = {}
-
-        async def _fake_mark_completed(job_id, stats, results):
-            completed["stats"] = stats
-            completed["results"] = results
-
-        with patch("api.utils.prefilter_jobs.mark_running", AsyncMock()), \
-             patch("api.utils.prefilter_jobs.mark_completed", _fake_mark_completed), \
-             patch("api.utils.prefilter_jobs.mark_failed", AsyncMock()):
-            await run_prefilter_job(
-                "job-2", [("mol_1", ASPIRIN)],
-                min_score=0.85, top_k=100, pharmacophore_dim_n=1.0,
-            )
-
+        assert completed["stats"]["stage0_survivors"] == 1
+        assert completed["stats"]["stage1_survivors"] == 0
         assert completed["stats"]["total_retained"] == 0
         assert completed["results"] == []
 
     @pytest.mark.asyncio
-    async def test_invalid_smiles_skipped_not_failed(self):
-        from api.utils.prefilter_jobs import run_prefilter_job
+    async def test_invalid_smiles_excluded_at_stage0_not_failed(self):
+        completed = await self._run(
+            "job-3", [("bad_1", "NOT_A_REAL_SMILES_!!!", 78.0), ("mol_1", ASPIRIN, 78.0)],
+        )
 
-        completed = {}
-
-        async def _fake_mark_completed(job_id, stats, results):
-            completed["stats"] = stats
-            completed["results"] = results
-
-        with patch("api.utils.prefilter_jobs.mark_running", AsyncMock()), \
-             patch("api.utils.prefilter_jobs.mark_completed", _fake_mark_completed), \
-             patch("api.utils.prefilter_jobs.mark_failed", AsyncMock()) as mock_failed:
-            await run_prefilter_job(
-                "job-3", [("bad_1", "NOT_A_REAL_SMILES_!!!"), ("mol_1", ASPIRIN)],
-                min_score=0.85, top_k=100, pharmacophore_dim_n=78.0,
-            )
-
-        mock_failed.assert_not_called()
         assert completed["stats"]["total_input"] == 2
+        assert completed["stats"]["stage0_survivors"] == 1  # bad_1 excluded (bit0 fails)
         assert completed["stats"]["total_retained"] == 1
         assert completed["results"][0]["compound_id"] == "mol_1"
 
     @pytest.mark.asyncio
-    async def test_top_k_truncates_survivors(self):
-        from api.utils.prefilter_jobs import run_prefilter_job
-
-        completed = {}
-
-        async def _fake_mark_completed(job_id, stats, results):
-            completed["stats"] = stats
-            completed["results"] = results
-
-        candidates = [(f"mol_{i}", ASPIRIN) for i in range(5)]
-        with patch("api.utils.prefilter_jobs.mark_running", AsyncMock()), \
-             patch("api.utils.prefilter_jobs.mark_completed", _fake_mark_completed), \
-             patch("api.utils.prefilter_jobs.mark_failed", AsyncMock()):
-            await run_prefilter_job(
-                "job-4", candidates, min_score=0.85, top_k=2, pharmacophore_dim_n=78.0,
-            )
+    async def test_top_k_truncates_final_survivors(self):
+        candidates = [(f"mol_{i}", ASPIRIN, 78.0) for i in range(5)]
+        completed = await self._run("job-4", candidates, top_k=2)
 
         assert completed["stats"]["total_retained"] == 2
         assert len(completed["results"]) == 2
+
+    @pytest.mark.asyncio
+    async def test_empty_stage0_survivors_does_not_crash(self):
+        """Every candidate structurally invalid -> Stage 0 empties the
+        pool; must record stats honestly and stop, not attempt to build a
+        Hilbert-Tree over zero records."""
+        completed = await self._run("job-5", [("bad_1", "!!!not smiles!!!", 78.0)])
+
+        assert completed["stats"]["stage0_survivors"] == 0
+        assert completed["stats"]["stage1_survivors"] == 0
+        assert completed["stats"]["total_retained"] == 0
+
+    @pytest.mark.asyncio
+    async def test_far_pocket_volume_mismatch_can_reject_at_stage2(self):
+        """A target pocket far smaller than the real molecule's estimated
+        volume pushes the steric penalty high enough that Stage 2's
+        min_score gate can reject a candidate that passed Stages 0-1 --
+        proves the cascade's progressive-narrowing actually narrows, not
+        just Stage 0/1's structural/distance gates."""
+        completed = await self._run(
+            "job-6", [("mol_1", CAFFEINE, 78.0)],
+            min_score=0.99, target_pocket_volume=1.0,
+        )
+        assert completed["stats"]["stage1_survivors"] == 1  # passes hilbert (score=1.0 >= 0.99)
+        assert completed["stats"]["total_retained"] == 0    # steric penalty drops it below 0.99
+
+
+class TestStageMinus1CheapPreScreen:
+    """K-258: the raw-SMILES MW pre-screen must be transparent -- identical
+    final results to a real (RDKit-computed) Lipinski-MW rejection, just
+    without paying RDKit's cost for candidates it can already prove will
+    fail."""
+
+    @pytest.mark.asyncio
+    async def test_real_oversized_molecule_excluded_same_as_real_lipinski(self):
+        completed = await _run_cascade(
+            "job-sm1-1", [("mol_1", ASPIRIN, 78.0), ("mol_2", ATORVASTATIN, 78.0)],
+        )
+        assert completed["stats"]["total_input"] == 2
+        assert completed["stats"]["stage0_survivors"] == 1  # only aspirin
+        ids = {r["compound_id"] for r in completed["results"]}
+        assert "mol_2" not in ids  # atorvastatin (MW~558) excluded, same as real Lipinski would do
+
+    @pytest.mark.asyncio
+    async def test_skip_actually_avoids_calling_parse_smiles(self):
+        """Proves the optimization ENGAGES (not just that the outcome
+        happens to be correct) -- parse_smiles must never be called for a
+        candidate the cheap pre-screen already proved exceeds the MW cutoff."""
+        from unittest.mock import patch
+        from api.utils.cheminformatics import parse_smiles as real_parse_smiles
+
+        called_with = []
+
+        def _spy_parse_smiles(smiles):
+            called_with.append(smiles)
+            return real_parse_smiles(smiles)
+
+        with patch("api.utils.cheminformatics.parse_smiles", side_effect=_spy_parse_smiles):
+            await _run_cascade(
+                "job-sm1-2", [("mol_1", ASPIRIN, 78.0), ("mol_2", ATORVASTATIN, 78.0)],
+            )
+
+        assert ASPIRIN in called_with
+        assert ATORVASTATIN not in called_with  # never reached parse_smiles
+
+
+class TestTargetAwareTanimotoBoostCascade:
+    """K-257: the optional Stage 3 boost, exercised through the real
+    run_prefilter_job cascade end to end (Stage 0/1/2 unmocked, only the
+    Postgres writes are mocked)."""
+
+    @pytest.mark.asyncio
+    async def test_no_reference_actives_leaves_target_similarity_none(self):
+        completed = await _run_cascade("job-ta-1", [("mol_1", ASPIRIN, 78.0)])
+        assert completed["results"][0]["target_similarity"] is None
+
+    @pytest.mark.asyncio
+    async def test_self_reference_boosts_score_toward_one(self):
+        completed = await _run_cascade(
+            "job-ta-2", [("mol_1", ASPIRIN, 78.0)],
+            reference_active_smiles=[ASPIRIN], target_similarity_weight=0.5,
+        )
+        r = completed["results"][0]
+        assert r["target_similarity"] == 1.0
+        # blended = 0.5*1.0 + 0.5*score_3d -- must be >= the un-boosted score_3d
+        # whenever score_3d < 1.0 (self-similarity only ever pulls it up).
+        assert r["score_p"] >= 0.5
+
+    @pytest.mark.asyncio
+    async def test_similar_and_dissimilar_real_molecules_ranked_correctly(self):
+        """aspirin (query) should end up ranked above caffeine (query) when
+        boosted against a salicylic-acid reference -- real structural
+        similarity (0.4483 vs 0.0889, live-verified), not a fabricated
+        number, actually changes the cascade's own ranking."""
+        completed = await _run_cascade(
+            "job-ta-3",
+            [("mol_aspirin", ASPIRIN, 78.0), ("mol_caffeine", CAFFEINE, 78.0)],
+            min_score=0.0, reference_active_smiles=[SALICYLIC_ACID], target_similarity_weight=0.8,
+        )
+        results = {r["compound_id"]: r for r in completed["results"]}
+        assert results["mol_aspirin"]["target_similarity"] > results["mol_caffeine"]["target_similarity"]
+        # Sorted score-descending -- aspirin must rank first now.
+        assert completed["results"][0]["compound_id"] == "mol_aspirin"
+
+    @pytest.mark.asyncio
+    async def test_boost_can_reject_a_stage2_survivor(self):
+        """A high min_score plus a low-similarity reference can push a
+        Stage-2 survivor's blended score below min_score -- the boost
+        narrows further, it doesn't only ever help (same progressive-
+        narrowing rule as Stage 2's own steric-penalty rejection test)."""
+        completed = await _run_cascade(
+            "job-ta-4", [("mol_caffeine", CAFFEINE, 78.0)],
+            min_score=0.5, reference_active_smiles=[SALICYLIC_ACID], target_similarity_weight=0.9,
+        )
+        # 0.9*0.0889 + 0.1*score_3d is far below 0.5 regardless of score_3d<=1
+        assert completed["stats"]["total_retained"] == 0
+
+    @pytest.mark.asyncio
+    async def test_invalid_reference_smiles_falls_back_to_no_boost(self):
+        completed = await _run_cascade(
+            "job-ta-5", [("mol_1", ASPIRIN, 78.0)],
+            reference_active_smiles=["not_a_real_smiles", "   "],
+        )
+        assert completed["results"][0]["target_similarity"] is None
 
 
 # ── Upload endpoint ───────────────────────────────────────────────────────────
@@ -243,7 +376,7 @@ class TestUploadEndpoint:
                    AsyncMock(return_value="unlimited")):
             with patch("api.routes.pharma_prefilter.create_job",
                        AsyncMock(return_value="job-abc")) as mock_create:
-                with patch("api.routes.pharma_prefilter.run_prefilter_job", AsyncMock()):
+                with patch("api.routes.pharma_prefilter.run_prefilter_job", AsyncMock()) as mock_run:
                     resp = self._upload(content=content, client=client, min_score="0.9", top_k="50")
 
         assert resp.status_code == 202
@@ -256,6 +389,65 @@ class TestUploadEndpoint:
         _, kwargs = mock_create.call_args
         assert kwargs["min_score"] == 0.9
         assert kwargs["top_k"] == 50
+        # target_pocket_volume_angstrom3 actually reached run_prefilter_job
+        run_args = mock_run.call_args[0]
+        assert run_args[5] == 250.0  # default target_pocket_volume_angstrom3
+        # K-257: no reference_active_smiles supplied -> empty list, not None
+        assert run_args[6] == []
+
+    def test_reference_active_smiles_parsed_and_forwarded(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")), \
+             patch("api.routes.pharma_prefilter.create_job",
+                   AsyncMock(return_value="job-ta")) as mock_create, \
+             patch("api.routes.pharma_prefilter.run_prefilter_job", AsyncMock()) as mock_run:
+            resp = self._upload(
+                content=content, client=client,
+                reference_active_smiles=f"{ASPIRIN}\n{CAFFEINE}, ",  # newline + comma + blank
+                target_similarity_weight="0.7",
+            )
+
+        assert resp.status_code == 202
+        run_args = mock_run.call_args[0]
+        assert run_args[6] == [ASPIRIN, CAFFEINE]
+        assert run_args[7] == 0.7
+        _, kwargs = mock_create.call_args
+        assert kwargs["request_params"]["reference_active_count"] == 2
+        assert kwargs["request_params"]["target_similarity_weight"] == 0.7
+
+    def test_no_reference_active_smiles_means_weight_not_recorded(self, client):
+        content = _csv_bytes([("mol_1", ASPIRIN)])
+        with patch("api.routes.pharma_prefilter._check_domain_license_or_credit",
+                   AsyncMock(return_value="unlimited")), \
+             patch("api.routes.pharma_prefilter.create_job",
+                   AsyncMock(return_value="job-noref")) as mock_create, \
+             patch("api.routes.pharma_prefilter.run_prefilter_job", AsyncMock()):
+            self._upload(content=content, client=client)
+
+        _, kwargs = mock_create.call_args
+        assert kwargs["request_params"]["reference_active_count"] == 0
+        assert kwargs["request_params"]["target_similarity_weight"] is None
+
+
+class TestParseReferenceSmiles:
+    def test_newline_separated(self):
+        from api.routes.pharma_prefilter import _parse_reference_smiles
+        assert _parse_reference_smiles(f"{ASPIRIN}\n{CAFFEINE}") == [ASPIRIN, CAFFEINE]
+
+    def test_comma_separated(self):
+        from api.routes.pharma_prefilter import _parse_reference_smiles
+        assert _parse_reference_smiles(f"{ASPIRIN},{CAFFEINE}") == [ASPIRIN, CAFFEINE]
+
+    def test_blank_lines_and_whitespace_dropped(self):
+        from api.routes.pharma_prefilter import _parse_reference_smiles
+        assert _parse_reference_smiles(f"  {ASPIRIN}  \n\n , {CAFFEINE}\n") == [ASPIRIN, CAFFEINE]
+
+    def test_none_or_empty_returns_empty_list(self):
+        from api.routes.pharma_prefilter import _parse_reference_smiles
+        assert _parse_reference_smiles(None) == []
+        assert _parse_reference_smiles("") == []
+        assert _parse_reference_smiles("   ") == []
 
 
 # ── Jobs list/detail ──────────────────────────────────────────────────────────

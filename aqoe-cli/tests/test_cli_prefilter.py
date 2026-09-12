@@ -1,0 +1,319 @@
+"""Tests for aqoe-cli `prefilter` subcommand (K-255) -- no network calls."""
+
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from aqoe_cli.main import (
+    build_parser,
+    _encode_multipart,
+    cmd_prefilter,
+)
+
+
+# ---------------------------------------------------------------------------
+# TestPrefilterParser — argument parsing
+# ---------------------------------------------------------------------------
+
+class TestPrefilterParser(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+
+    def test_upload_parses_file(self):
+        args = self.parser.parse_args(["prefilter", "upload", "library.csv"])
+        self.assertEqual(args.prefilter_command, "upload")
+        self.assertEqual(args.file, "library.csv")
+
+    def test_upload_defaults(self):
+        args = self.parser.parse_args(["prefilter", "upload", "lib.csv"])
+        self.assertEqual(args.min_score, 0.85)
+        self.assertEqual(args.top_k, 100)
+        self.assertEqual(args.dim_n, 78.0)
+        self.assertEqual(args.pocket_volume, 250.0)
+        self.assertFalse(args.no_wait)
+        self.assertIsNone(args.output)
+
+    def test_upload_all_flags(self):
+        args = self.parser.parse_args([
+            "prefilter", "upload", "lib.csv.gz",
+            "--min-score", "0.9", "--top-k", "50", "--dim-n", "50",
+            "--pocket-volume", "300", "--no-wait", "--output", "out.csv",
+            "--json", "--quiet",
+        ])
+        self.assertEqual(args.min_score, 0.9)
+        self.assertEqual(args.top_k, 50)
+        self.assertEqual(args.dim_n, 50.0)
+        self.assertEqual(args.pocket_volume, 300.0)
+        self.assertTrue(args.no_wait)
+        self.assertEqual(args.output, "out.csv")
+        self.assertTrue(args.json)
+        self.assertTrue(args.quiet)
+
+    def test_jobs_parses(self):
+        args = self.parser.parse_args(["prefilter", "jobs"])
+        self.assertEqual(args.prefilter_command, "jobs")
+        self.assertEqual(args.limit, 10)
+
+    def test_jobs_custom_limit(self):
+        args = self.parser.parse_args(["prefilter", "jobs", "--limit", "25"])
+        self.assertEqual(args.limit, 25)
+
+    def test_status_parses_job_id(self):
+        args = self.parser.parse_args(["prefilter", "status", "job-abc-123"])
+        self.assertEqual(args.prefilter_command, "status")
+        self.assertEqual(args.job_id, "job-abc-123")
+
+    def test_missing_subcommand_errors(self):
+        with self.assertRaises(SystemExit):
+            self.parser.parse_args(["prefilter"])
+
+
+# ---------------------------------------------------------------------------
+# TestEncodeMultipart — body construction
+# ---------------------------------------------------------------------------
+
+class TestEncodeMultipart(unittest.TestCase):
+    def test_contains_field_values(self):
+        body, content_type = _encode_multipart({"min_score": 0.85}, "batch.csv", b"id,smiles\nm1,CCO\n")
+        self.assertIn(b"0.85", body)
+        self.assertIn(b"id,smiles", body)
+
+    def test_content_type_has_boundary(self):
+        _, content_type = _encode_multipart({}, "batch.csv", b"x")
+        self.assertTrue(content_type.startswith("multipart/form-data; boundary="))
+
+    def test_filename_present(self):
+        body, _ = _encode_multipart({}, "my_library.csv", b"data")
+        self.assertIn(b'filename="my_library.csv"', body)
+
+    def test_file_bytes_present(self):
+        body, _ = _encode_multipart({}, "batch.csv", b"THE_FILE_CONTENT")
+        self.assertIn(b"THE_FILE_CONTENT", body)
+
+
+# ---------------------------------------------------------------------------
+# TestPrefilterUploadCmd
+# ---------------------------------------------------------------------------
+
+_UPLOAD_RESPONSE = {"status": "ok", "job_id": "job-abc", "job_status": "queued", "total_input": 2}
+
+_COMPLETED_JOB = {
+    "status": "completed", "job_id": "job-abc",
+    "total_input": 2, "stage0_survivors": 2, "stage1_survivors": 2, "total_retained": 2,
+    "mean_score": 0.94,
+    "results": [
+        {"compound_id": "mol_1", "smiles": "CC(=O)Oc1ccccc1C(=O)O", "score_p": 0.96,
+         "mw": 180.16, "logp": 1.31, "delta_g_kcal_mol": 0.024},
+    ],
+}
+
+
+class TestPrefilterUploadCmd(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".csv", delete=False, mode="w")
+        self.tmp.write("id,smiles\nmol_1,CC(=O)Oc1ccccc1C(=O)O\n")
+        self.tmp.close()
+        self.addCleanup(lambda: os.unlink(self.tmp.name))
+
+    def test_missing_file_dies(self):
+        args = self.parser.parse_args(["prefilter", "upload", "/nonexistent/path.csv"])
+        with self.assertRaises(SystemExit):
+            cmd_prefilter(args)
+
+    def test_no_wait_prints_job_id_without_polling(self):
+        args = self.parser.parse_args(["prefilter", "upload", self.tmp.name, "--no-wait", "--quiet"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE) as mock_upload, \
+             patch("aqoe_cli.main._api_call") as mock_poll, \
+             patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        mock_upload.assert_called_once()
+        mock_poll.assert_not_called()
+        self.assertIn("job-abc", captured.getvalue())
+
+    def test_no_wait_json_output(self):
+        args = self.parser.parse_args(["prefilter", "upload", self.tmp.name, "--no-wait", "--json", "--quiet"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE), \
+             patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        data = json.loads(captured.getvalue())
+        self.assertEqual(data["job_id"], "job-abc")
+
+    def test_upload_polls_until_completed(self):
+        args = self.parser.parse_args(["prefilter", "upload", self.tmp.name, "--quiet"])
+        captured = io.StringIO()
+        poll_results = iter([{"status": "queued"}, {"status": "running"}, _COMPLETED_JOB])
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE), \
+             patch("aqoe_cli.main._api_call", side_effect=lambda *a, **k: next(poll_results)), \
+             patch("time.sleep", return_value=None), \
+             patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        out = captured.getvalue()
+        self.assertIn("completed", out)
+        self.assertIn("stage0_survivors", out)
+
+    def test_upload_forwards_params(self):
+        args = self.parser.parse_args([
+            "prefilter", "upload", self.tmp.name,
+            "--min-score", "0.9", "--top-k", "50", "--dim-n", "60", "--pocket-volume", "300",
+            "--no-wait", "--quiet",
+        ])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE) as mock_upload, \
+             patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        fields = mock_upload.call_args[0][3]
+        self.assertEqual(fields["min_score"], 0.9)
+        self.assertEqual(fields["top_k"], 50)
+        self.assertEqual(fields["pharmacophore_dim_n"], 60.0)
+        self.assertEqual(fields["target_pocket_volume_angstrom3"], 300.0)
+
+    def test_output_writes_csv(self):
+        args = self.parser.parse_args(["prefilter", "upload", self.tmp.name, "--quiet"])
+        out_path = self.tmp.name + ".results.csv"
+        args.output = out_path
+        self.addCleanup(lambda: os.path.exists(out_path) and os.unlink(out_path))
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE), \
+             patch("aqoe_cli.main._api_call", return_value=_COMPLETED_JOB):
+            cmd_prefilter(args)
+        self.assertTrue(os.path.exists(out_path))
+        content = Path(out_path).read_text()
+        self.assertIn("mol_1", content)
+
+
+# ---------------------------------------------------------------------------
+# TestPrefilterJobsCmd / TestPrefilterStatusCmd
+# ---------------------------------------------------------------------------
+
+class TestPrefilterJobsCmd(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+
+    def test_lists_jobs_table(self):
+        args = self.parser.parse_args(["prefilter", "jobs"])
+        captured = io.StringIO()
+        response = {"jobs": [
+            {"job_id": "job-1", "status": "completed", "source_filename": "a.csv",
+             "total_input": 5, "total_retained": 3, "created_at": "2026-09-12"},
+        ]}
+        with patch("aqoe_cli.main._api_call", return_value=response), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        self.assertIn("job-1", captured.getvalue())
+
+    def test_json_output(self):
+        args = self.parser.parse_args(["prefilter", "jobs", "--json"])
+        captured = io.StringIO()
+        response = {"jobs": [{"job_id": "job-1", "status": "completed"}]}
+        with patch("aqoe_cli.main._api_call", return_value=response), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        data = json.loads(captured.getvalue())
+        self.assertEqual(data[0]["job_id"], "job-1")
+
+
+class TestPrefilterStatusCmd(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+
+    def test_completed_job_shows_funnel(self):
+        args = self.parser.parse_args(["prefilter", "status", "job-abc"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call", return_value=_COMPLETED_JOB), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        out = captured.getvalue()
+        self.assertIn("stage0_survivors", out)
+        self.assertIn("stage1_survivors", out)
+
+    def test_failed_job_shows_error(self):
+        args = self.parser.parse_args(["prefilter", "status", "job-abc"])
+        captured = io.StringIO()
+        job = {"status": "failed", "job_id": "job-abc", "error": "boom"}
+        with patch("aqoe_cli.main._api_call", return_value=job), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        self.assertIn("boom", captured.getvalue())
+
+    def test_running_job_shows_pending_message(self):
+        args = self.parser.parse_args(["prefilter", "status", "job-abc"])
+        captured = io.StringIO()
+        job = {"status": "running", "job_id": "job-abc"}
+        with patch("aqoe_cli.main._api_call", return_value=job), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        self.assertIn("still running", captured.getvalue())
+
+    def test_json_output(self):
+        args = self.parser.parse_args(["prefilter", "status", "job-abc", "--json"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call", return_value=_COMPLETED_JOB), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        data = json.loads(captured.getvalue())
+        self.assertEqual(data["job_id"], "job-abc")
+
+
+# ── K-257: Target-Aware Tanimoto boost flags ──────────────────────────────────
+
+class TestPrefilterTargetAwareFlags(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+        self.tmp = tempfile.NamedTemporaryFile(suffix=".csv", delete=False, mode="w")
+        self.tmp.write("id,smiles\nmol_1,CC(=O)Oc1ccccc1C(=O)O\n")
+        self.tmp.close()
+        self.addCleanup(lambda: os.unlink(self.tmp.name))
+
+    def test_reference_actives_parses(self):
+        args = self.parser.parse_args([
+            "prefilter", "upload", self.tmp.name,
+            "--reference-actives", "CC(=O)Oc1ccccc1C(=O)O", "OC(=O)c1ccccc1O",
+        ])
+        self.assertEqual(args.reference_actives, ["CC(=O)Oc1ccccc1C(=O)O", "OC(=O)c1ccccc1O"])
+        self.assertEqual(args.target_similarity_weight, 0.5)
+
+    def test_no_reference_actives_is_none_by_default(self):
+        args = self.parser.parse_args(["prefilter", "upload", self.tmp.name])
+        self.assertIsNone(args.reference_actives)
+
+    def test_reference_actives_forwarded_as_newline_text(self):
+        args = self.parser.parse_args([
+            "prefilter", "upload", self.tmp.name, "--no-wait", "--quiet",
+            "--reference-actives", "CC(=O)Oc1ccccc1C(=O)O", "OC(=O)c1ccccc1O",
+            "--target-similarity-weight", "0.7",
+        ])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_multipart",
+                   return_value={"job_id": "job-abc", "job_status": "queued"}) as mock_upload, \
+             patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        fields = mock_upload.call_args[0][3]
+        self.assertEqual(fields["reference_active_smiles"], "CC(=O)Oc1ccccc1C(=O)O\nOC(=O)c1ccccc1O")
+        self.assertEqual(fields["target_similarity_weight"], 0.7)
+
+    def test_no_reference_actives_omits_boost_fields(self):
+        args = self.parser.parse_args(["prefilter", "upload", self.tmp.name, "--no-wait", "--quiet"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_multipart",
+                   return_value={"job_id": "job-abc", "job_status": "queued"}) as mock_upload, \
+             patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        fields = mock_upload.call_args[0][3]
+        self.assertNotIn("reference_active_smiles", fields)
+        self.assertNotIn("target_similarity_weight", fields)
+
+    def test_target_similarity_column_shown_when_present(self):
+        args = self.parser.parse_args(["prefilter", "status", "job-abc"])
+        job = dict(_COMPLETED_JOB)
+        job["results"] = [dict(_COMPLETED_JOB["results"][0], target_similarity=0.4483)]
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call", return_value=job), patch("sys.stdout", captured):
+            cmd_prefilter(args)
+        self.assertIn("target_similarity", captured.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

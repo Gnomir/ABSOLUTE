@@ -4,6 +4,7 @@
 
 # Node / Frontend (built separately in web service — entire dir excluded)
 web-platform/
+medicine-portal/
 
 # Python cache & test artifacts
 __pycache__

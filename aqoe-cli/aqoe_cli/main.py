@@ -7,6 +7,7 @@ Usage:
     aqoe admet "CC(=O)OC1=CC=CC=C1C(=O)O"
     aqoe vqe H2O
     aqoe optimize problem.json --module logistics
+    aqoe prefilter upload library.csv.gz --min-score 0.85
     aqoe status
     aqoe auth set-key aqoe_live_...
     aqoe credits
@@ -55,6 +56,70 @@ def _api_call(method: str, path: str, body: dict | None = None) -> dict:
     url = f"{_API_BASE}/api/v1{path}"
     data = json.dumps(body).encode() if body else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
+
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode()).get("detail", str(e))
+        except Exception:
+            msg = str(e)
+        _die(f"API error {e.code}: {msg}")
+    except urllib.error.URLError as e:
+        _die(f"Connection error: {e.reason}\nCheck internet or AQOE_BASE_URL")
+
+
+def _encode_multipart(fields: dict, filename: str, file_bytes: bytes) -> tuple[bytes, str]:
+    """Hand-rolled multipart/form-data body -- the CLI deliberately has no
+    `requests` dependency (see module docstring), and urllib has no built-in
+    multipart encoder. Only needed for /pharma/prefilter/upload so far."""
+    import uuid
+    boundary = uuid.uuid4().hex
+    parts: list[bytes] = []
+    for key, value in fields.items():
+        parts.append(f"--{boundary}".encode())
+        parts.append(f'Content-Disposition: form-data; name="{key}"'.encode())
+        parts.append(b"")
+        parts.append(str(value).encode())
+    parts.append(f"--{boundary}".encode())
+    parts.append(f'Content-Disposition: form-data; name="file"; filename="{filename}"'.encode())
+    parts.append(b"Content-Type: text/csv")
+    parts.append(b"")
+    parts.append(file_bytes)
+    parts.append(f"--{boundary}--".encode())
+    parts.append(b"")
+    return b"\r\n".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _api_call_multipart(path: str, filename: str, file_bytes: bytes, fields: dict) -> dict:
+    """POST a multipart/form-data file upload -- same auth-header selection
+    and error handling as _api_call, just a different request body shape."""
+    import urllib.request
+    import urllib.error
+
+    api_key = _get_key()
+    if not api_key:
+        _die(
+            "No API key found.\n"
+            "  Set it: aqoe auth set-key aqoe_live_...\n"
+            "  Or:     export AQOE_API_KEY='aqoe_live_...'\n"
+            "  Get key: https://app.realityforge.io/developer"
+        )
+
+    body, content_type = _encode_multipart(fields, filename, file_bytes)
+    headers = {
+        "Content-Type": content_type,
+        "Accept": "application/json",
+        "User-Agent": f"aqoe-cli/{_VERSION}",
+    }
+    if api_key.startswith("aqoe_"):
+        headers["Authorization"] = f"Bearer {api_key}"
+    else:
+        headers["X-License-Key"] = api_key
+
+    url = f"{_API_BASE}/api/v1{path}"
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
 
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
@@ -346,6 +411,122 @@ def cmd_optimize(args) -> None:
     cert = result.get("certificate_hash") or result.get("immutable_hash")
     if cert and not args.quiet and not args.json:
         print(f"\ncert: {cert}", file=sys.stderr)
+
+
+def cmd_prefilter(args) -> None:
+    """Batch Grover Pre-Filter -- 3-stage cascade CSV/CSV.gz screening
+    (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> Entropic
+    Tensor 3D refinement + real delta_g_kcal_mol)."""
+    sub = args.prefilter_command
+    if sub == "upload":
+        _cmd_prefilter_upload(args)
+    elif sub == "jobs":
+        _cmd_prefilter_jobs(args)
+    elif sub == "status":
+        _cmd_prefilter_status(args)
+
+
+def _print_prefilter_job(job: dict, args) -> None:
+    if args.json:
+        print(json.dumps(job, indent=2, default=str))
+        return
+
+    status = job.get("status")
+    print(f"\nstatus              : {status}")
+    if status == "failed":
+        print(f"error               : {job.get('error')}")
+        return
+    if status != "completed":
+        print("(still running -- check again with: aqoe prefilter status <job_id>)")
+        return
+
+    print(f"total_input         : {job.get('total_input')}")
+    print(f"stage0_survivors    : {job.get('stage0_survivors')}  (Zero-IO: valid SMILES + Lipinski + no PAINS)")
+    print(f"stage1_survivors    : {job.get('stage1_survivors')}  (Hilbert-Tree: amplitude score vs pharmacophore_dim_n)")
+    print(f"total_retained      : {job.get('total_retained')}  (Entropic Tensor: 3D refinement + min_score gate)")
+    print(f"mean_score          : {job.get('mean_score')}")
+
+    results = job.get("results") or []
+    if args.output and results:
+        with open(args.output, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=results[0].keys())
+            writer.writeheader()
+            writer.writerows(results)
+        print(f"\nSaved {len(results)} results to {args.output}", file=sys.stderr)
+    elif results:
+        print()
+        fields = ["compound_id", "score_p", "mw", "logp", "delta_g_kcal_mol"]
+        if any(r.get("target_similarity") is not None for r in results):
+            fields.append("target_similarity")
+        _print_table(results, fields)
+
+
+def _cmd_prefilter_upload(args) -> None:
+    p = Path(args.file)
+    if not p.exists():
+        _die(f"File not found: {args.file}")
+    file_bytes = p.read_bytes()
+
+    if not args.quiet:
+        print(f"Uploading {p.name} ({len(file_bytes)} bytes)...", file=sys.stderr)
+
+    upload_fields = {
+        "min_score": args.min_score,
+        "top_k": args.top_k,
+        "pharmacophore_dim_n": args.dim_n,
+        "target_pocket_volume_angstrom3": args.pocket_volume,
+    }
+    # K-257: optional Target-Aware Tanimoto boost -- off unless the caller
+    # passes --reference-actives with real, known active-compound SMILES.
+    if getattr(args, "reference_actives", None):
+        refs = [s.strip() for s in args.reference_actives if s and s.strip()]
+        if refs:
+            upload_fields["reference_active_smiles"] = "\n".join(refs)
+            upload_fields["target_similarity_weight"] = args.target_similarity_weight
+
+    result = _api_call_multipart("/pharma/prefilter/upload", p.name, file_bytes, upload_fields)
+    job_id = result.get("job_id")
+
+    if args.no_wait:
+        if args.json:
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"job_id: {job_id}")
+            print(f"status: {result.get('job_status')}")
+            print(f"\nCheck later: aqoe prefilter status {job_id}")
+        return
+
+    if not args.quiet:
+        print(f"job_id: {job_id} -- polling...", file=sys.stderr)
+
+    import time
+    # Every stage of this cascade was independently live-benchmarked in the
+    # tens-of-millions of records/sec (K-250/K-251/K-252, audit/findings/
+    # K.md) -- even a 10 000-row batch finishes in well under a second in
+    # practice. 60 attempts * 1s gives generous headroom for a cold-started
+    # container without blocking the CLI indefinitely.
+    job: dict = {}
+    for _ in range(60):
+        job = _api_call("GET", f"/pharma/prefilter/jobs/{job_id}")
+        if job.get("status") in ("completed", "failed"):
+            break
+        time.sleep(1.0)
+
+    _print_prefilter_job(job, args)
+
+
+def _cmd_prefilter_jobs(args) -> None:
+    result = _api_call("GET", f"/pharma/prefilter/jobs?limit={args.limit}")
+    jobs = result.get("jobs", [])
+    if args.json:
+        print(json.dumps(jobs, indent=2, default=str))
+        return
+    _print_table(jobs, ["job_id", "status", "source_filename", "total_input", "total_retained", "created_at"])
+
+
+def _cmd_prefilter_status(args) -> None:
+    job = _api_call("GET", f"/pharma/prefilter/jobs/{args.job_id}")
+    _print_prefilter_job(job, args)
 
 
 def cmd_status(args) -> None:
@@ -712,6 +893,9 @@ Examples:
   aqoe admet "CC(=O)OC1=CC=CC=C1C(=O)O"
   aqoe vqe H2O --basis sto-3g
   aqoe optimize route.json --module logistics
+  aqoe prefilter upload library.csv.gz --min-score 0.85 --top-k 100
+  aqoe prefilter jobs
+  aqoe prefilter status <job_id> --output survivors.csv
   aqoe status
   aqoe auth set-key aqoe_live_abc123
   aqoe credits
@@ -761,6 +945,41 @@ Get your API key: https://app.realityforge.io/developer
     s.add_argument("--json", "-j", action="store_true")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_optimize)
+
+    # prefilter
+    s = sub.add_parser("prefilter", help="Batch Grover Pre-Filter -- 3-stage cascade CSV/CSV.gz screening")
+    prefilter_sub = s.add_subparsers(dest="prefilter_command", metavar="SUBCOMMAND")
+    prefilter_sub.required = True
+
+    pu = prefilter_sub.add_parser("upload", help="Submit a CSV/CSV.gz batch through the cascade")
+    pu.add_argument("file", help="Path to CSV/CSV.gz (column 'smiles' required; optional 'id', 'n')")
+    pu.add_argument("--min-score", type=float, default=0.85, help="Minimum final score to retain a candidate (default: 0.85)")
+    pu.add_argument("--top-k", type=int, default=100, help="Max survivors to keep (default: 100)")
+    pu.add_argument("--dim-n", type=float, default=78.0, help="Default pharmacophore_dim_n (default: 78.0)")
+    pu.add_argument("--pocket-volume", type=float, default=250.0, help="Target binding-pocket volume, Å³ (default: 250.0)")
+    pu.add_argument("--reference-actives", nargs="+", default=None,
+                     help="OPTIONAL (K-257): known real active-compound SMILES for YOUR target -- "
+                          "re-ranks Stage-2 survivors by real Tanimoto similarity. Off unless passed. "
+                          "The platform does not verify these are genuinely active -- your decision.")
+    pu.add_argument("--target-similarity-weight", type=float, default=0.5,
+                     help="Weight of Target-Aware Tanimoto similarity in the blended score (default: 0.5). "
+                          "Only used with --reference-actives.")
+    pu.add_argument("--no-wait", action="store_true", help="Print job_id immediately instead of polling for completion")
+    pu.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
+    pu.add_argument("--json", "-j", action="store_true")
+    pu.add_argument("--quiet", "-q", action="store_true")
+    pu.set_defaults(func=cmd_prefilter)
+
+    pj = prefilter_sub.add_parser("jobs", help="List recent prefilter jobs")
+    pj.add_argument("--limit", type=int, default=10, help="Max jobs to list (default: 10)")
+    pj.add_argument("--json", "-j", action="store_true")
+    pj.set_defaults(func=cmd_prefilter)
+
+    ps = prefilter_sub.add_parser("status", help="Check status/result of a specific prefilter job")
+    ps.add_argument("job_id", help="Job ID from 'aqoe prefilter upload'")
+    ps.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
+    ps.add_argument("--json", "-j", action="store_true")
+    ps.set_defaults(func=cmd_prefilter)
 
     # status
     s = sub.add_parser("status", help="Check API connectivity and account status")

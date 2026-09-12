@@ -11567,29 +11567,56 @@ curl -X POST http://localhost:8000/api/v1/pharma/cascade-screen \
 
 ---
 
-## §55 — Batch Grover Pre-Filter: асинхронний скринінг CSV/CSV.gz-бібліотек з Postgres-персистентністю
+## §55 — Batch Grover Pre-Filter: 3-етапний каскадний скринінг CSV/CSV.gz-бібліотек з Postgres-персистентністю
 
 **Для кого:** лабораторії/дослідники з готовою бібліотекою сполук у CSV
 (або стиснутому `.csv.gz`), яким потрібен один API-виклик для
-масового O(1) pre-filter скринінгу з реальним, довговічним збереженням
-результатів (не одноразовий відповідь-і-забудь) — без потреби
-самостійно піднімати БД чи писати ETL.
+масового прогресивного pre-filter скринінгу (структурний гейт →
+просторовий відсів → 3D конформаційне уточнення) з реальним,
+довговічним збереженням результатів — без потреби самостійно
+піднімати БД чи писати ETL. Той самий workflow доступний і без API —
+`medicine-portal` → вкладка "ПРЕФІЛЬТР" (K-254): завантаження файлу,
+параметри, воронка Stage 0/1/2 і таблиця виживших у браузері.
 
 **Що ви отримуєте:** `POST /pharma/prefilter/upload` приймає файл
-+ `min_score`/`top_k`/`pharmacophore_dim_n`, повертає `job_id` одразу
-(202), фонова задача рахує реальний O(1)-скор (`_amplitude()`,
-той самий двигун, що й усі інші ендпоінти), Lipinski Rule-of-Five та
-property-based PAINS (Baell & Holloway 2010) на кожній сполуці, і
-зберігає ТІЛЬКИ виживших (min_score/top_k-відфільтрованих) у Postgres
-— не весь вхідний батч, тож таблиця не росте пропорційно розміру
-завантажень. Історія запусків доступна через `GET .../jobs`.
++ `min_score`/`top_k`/`pharmacophore_dim_n`/`target_pocket_volume_angstrom3`,
+повертає `job_id` одразу (202), фонова задача проганяє кожну сполуку
+через реальний 3-етапний каскад (K-253, `audit/findings/K.md`):
+
+```
+Stage 0 (Zero-IO)      — структурний bitmask-гейт: валідний SMILES +
+                          Lipinski Rule-of-Five + без property-based
+                          PAINS (Baell & Holloway 2010) + дескриптори
+                          присутні. Виміряно: 180-502М записів/сек.
+Stage 1 (Hilbert-Tree)  — O(log N) відсів по аналітичних границях
+                          кластера + O(1) amplitude-скор (_amplitude(),
+                          той самий O(1) двигун, що й усі інші
+                          ендпоінти) кожного виживання відносно ЙОГО
+                          ВЛАСНОЇ pharmacophore_dim_n (не єдиного
+                          батч-широкого значення). Виміряно: 19-22М
+                          записів/сек, 81-86% відсіяно без обчислення.
+Stage 2 (Entropic Tensor) — 3D конформаційна ентропія (ротамерна
+                          втрата, фактор жорсткості кільце/важкі
+                          атоми, стеричний штраф проти цільового
+                          об'єму кишені) → фінальний score_p + реальна
+                          оцінка ΔG (ккал/моль, RT=0.6162 при 310.15K).
+                          Виміряно: 21-74М 3D-оцінок/сек.
+```
+
+Кожен етап незалежно виміряний на реальних числах (K-250/K-251/K-252)
+до збірки — жодне з них не є неперевіреним твердженням прототипу.
+Зберігаються ТІЛЬКИ виживші фінальний Stage 2 (min_score/top_k-
+відфільтровані) у Postgres, разом з воронкою прозорості
+(`stage0_survivors`/`stage1_survivors`/`total_retained` — скільки
+відсіялось на кожному етапі, не лише фінальний рахунок). Історія
+запусків — `GET .../jobs`.
 
 ### Системні вимоги
 
 | Компонент | Версія |
 |---|---|
-| Немає нових залежностей | реюзає вже наявний `_amplitude()`/`parse_smiles()`/`_pains_alert`/`_lipinski` стек |
-| Формат файлу | CSV з колонкою `smiles` (опційно `id`), або той самий файл, стиснутий `.gz` |
+| Немає нових залежностей | реюзає вже наявний `_amplitude()`/`parse_smiles()`/`compute_ring_descriptors()`/`_pains_alert`/`_lipinski` стек, чистий numpy для 3 нових каскадних двигунів |
+| Формат файлу | CSV з колонкою `smiles` (опційно `id`, опційно `n`/`pharmacophore_dim_n` для per-row override), або той самий файл, стиснутий `.gz` |
 | Ліміти | ≤10 МБ на файл, ≤100 000 рядків |
 
 ### Файли
@@ -11597,9 +11624,13 @@ property-based PAINS (Baell & Holloway 2010) на кожній сполуці, �
 | Файл | Призначення |
 |------|-------------|
 | `api/routes/pharma_prefilter.py` | 3 ендпоінти: upload/jobs list/job detail |
-| `api/utils/prefilter_jobs.py` | Job-queue (create/get/list/mark_*), той самий патерн, що `vqe_jobs.py` |
-| `alembic/versions/prefilter_jobs_001_add_table.py` | Таблиці `prefilter_jobs`/`prefilter_results` |
-| `tests/unit/test_pharma_prefilter.py`, `tests/unit/test_prefilter_jobs.py` | Юніт + реальний Postgres round-trip тест |
+| `api/utils/prefilter_jobs.py` | Job-queue + 3-етапний каскад (`run_prefilter_job`) |
+| `core/zero_io_prefilter.py` | Stage 0: бінарний structured-dtype bitmask-гейт |
+| `core/hilbert_tree_prefilter.py` | Stage 1: O(log N) branch-and-bound дерево |
+| `core/entropic_tensor_prefilter.py` | Stage 2: 3D ентропія/жорсткість/стерика → ΔG |
+| `api/utils/cheminformatics.py::compute_ring_descriptors()` | Кільцеві дескриптори для Stage 2 (RDKit + pure-Python двоядерний) |
+| `alembic/versions/prefilter_jobs_001_add_table.py`, `prefilter_cascade_001_add_columns.py` | Таблиці `prefilter_jobs`/`prefilter_results` + воронка/ΔG колонки |
+| `tests/unit/test_pharma_prefilter.py`, `test_prefilter_jobs.py`, `test_zero_io_prefilter.py`, `test_hilbert_tree_prefilter.py`, `test_entropic_tensor_prefilter.py` | Юніт (усі 3 етапи + повний каскад) + реальний Postgres round-trip тест |
 
 ### Швидкий старт
 
@@ -11607,53 +11638,105 @@ property-based PAINS (Baell & Holloway 2010) на кожній сполуці, �
 curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
   -H "X-License-Key: $KEY" \
   -F "file=@library.csv.gz" \
-  -F "min_score=0.85" -F "top_k=100" -F "pharmacophore_dim_n=78.0"
+  -F "min_score=0.85" -F "top_k=100" -F "pharmacophore_dim_n=78.0" \
+  -F "target_pocket_volume_angstrom3=250.0"
 ```
 
-**Реальний вихід (живо перевірено, 3 справжні сполуки — аспірин,
-кофеїн, пеніцилін G):**
+**Реальний вихід (живо перевірено, K-253, 3 сполуки: аспірин, кофеїн,
+1 навмисно невалідний SMILES для перевірки Stage 0 гейту):**
 ```json
-{"status":"ok","job_id":"320cd724-...","job_status":"queued","total_input":3}
+{"status":"ok","job_id":"7a59c629-e9af-4e27-95fe-34f185a2e055","job_status":"queued","total_input":3}
 ```
 
 ```bash
-curl http://localhost:8000/api/v1/pharma/prefilter/jobs/320cd724-...
+curl http://localhost:8000/api/v1/pharma/prefilter/jobs/7a59c629-e9af-4e27-95fe-34f185a2e055
 ```
 ```json
-{"status":"completed","total_input":3,"total_retained":3,"mean_score":1.0,
+{"status":"completed","total_input":3,"total_retained":2,
+ "stage0_survivors":2,"stage1_survivors":2,"mean_score":0.9382635505530652,
  "results":[
-   {"compound_id":"mol_1","smiles":"CC(=O)Oc1ccccc1C(=O)O","score_p":1.0,
-    "mw":180.159,"logp":1.3101,"pains_alert":{"type":"NONE","count":0}},
-   {"compound_id":"mol_2","smiles":"Cn1cnc2c1c(=O)n(c(=O)n2C)C","score_p":1.0,
-    "mw":194.194,"logp":-1.0293,"pains_alert":{"type":"NONE","count":0}}
+   {"compound_id":"mol_1","smiles":"CC(=O)Oc1ccccc1C(=O)O","score_p":0.9617703061061306,
+    "mw":180.159,"logp":1.3101,"delta_g_kcal_mol":0.024021896790411675,
+    "pains_alert":{"type":"NONE","count":0,"details":[]}},
+   {"compound_id":"mol_2","smiles":"Cn1cnc2c1c(=O)n(c(=O)n2C)C","score_p":0.914756795,
+    "mw":194.194,"logp":-1.0293,"delta_g_kcal_mol":0.054907663323823526,
+    "pains_alert":{"type":"NONE","count":0,"details":[]}}
  ]}
 ```
+Невалідний SMILES-рядок (`bad_1`) коректно відсіяний на Stage 0
+(`stage0_survivors:2` з `total_input:3`) — job не впав, лише виключив
+непридатний рядок.
 
 ### Таблиця інтерпретації
 
-| `pharmacophore_dim_n` | `score_p` (живо виміряно) | Ефект |
+| Поле | Значення | Ефект |
 |---|---|---|
-| 78.0 (дефолт) | 1.0 | Усі Lipinski-прохідні сполуки виживають |
-| 1.0 | ≈0.707 | Нижче типового `min_score=0.85` — жоден кандидат не виживає, незалежно від Lipinski |
-
-`score_p` рахується ОДИН РАЗ на весь батч (не по сполуці) — той самий
-патерн, що вже в `/pharma/cascade-screen`'s `sector_prune`; per-компаунд
-диференціація йде через Lipinski/PAINS, не через сам amplitude-скор.
+| `stage0_survivors` << `total_input` | багато рядків мали невалідний SMILES / провалили Lipinski / знайдено PAINS | Перевірте якість вхідного CSV, не лише каскад |
+| `stage1_survivors` << `stage0_survivors` | `pharmacophore_dim_n` (за замовчуванням або per-row `n`) далеко від Hilbert-Tree-скору кандидатів | Підніміть `pharmacophore_dim_n` (типово 50-100) або знизьте `min_score` |
+| `total_retained` << `stage1_survivors` | `target_pocket_volume_angstrom3` значно менший за реальний молекулярний об'єм (≈1.5×MW Å³) кандидатів — стеричний штраф Stage 2 відсіює | Підніміть `target_pocket_volume_angstrom3` до реального PDB-об'єму кишені, якщо відомий |
 
 ### Troubleshooting
 
-- **Симптом:** `total_retained: 0` попри валідні, "хороші" сполуки.
-  - **Причина:** `pharmacophore_dim_n` замалий для обраного `min_score` (див. таблицю вище) — `score_p` нижче порогу для ВСЬОГО батчу одразу.
+- **Симптом:** `total_retained: 0`, `stage0_survivors` теж 0.
+  - **Причина:** усі рядки мали невалідний SMILES, провалили Lipinski, або мали PAINS-збіг.
+  - **Рішення:** перевірте вхідний CSV окремо через `POST /pharma/screen-smiles` на кількох рядках.
+- **Симптом:** `stage0_survivors > 0`, але `stage1_survivors: 0`.
+  - **Причина:** `pharmacophore_dim_n` замалий для обраного `min_score` (Hilbert-Tree амплітудний скор далекий від 1.0 при малому n).
   - **Рішення:** підніміть `pharmacophore_dim_n` (типово 50-100) або знизьте `min_score`.
+- **Симптом:** `stage1_survivors > 0`, але `total_retained: 0`.
+  - **Причина:** `target_pocket_volume_angstrom3` значно менший за молекулярний об'єм кандидатів — стеричний штраф Stage 2 зʼїдає score нижче `min_score`.
+  - **Рішення:** підніміть `target_pocket_volume_angstrom3` (дефолт 250 Å³) до реального PDB-об'єму кишені, якщо він відомий.
 - **Симптом:** `400 "smiles" column missing`.
   - **Причина:** CSV має інакше названу колонку (напр. `SMILES` з великої — парсер регістронезалежний, але сама назва колонки має бути присутня).
-  - **Рішення:** перейменуйте колонку на `smiles` (або `id`/`compound_id` для ідентифікатора — опційно, інакше автогенерується `CMP_00000001`).
+  - **Рішення:** перейменуйте колонку на `smiles` (або `id`/`compound_id` для ідентифікатора, `n`/`pharmacophore_dim_n` для per-row override — усі опційні, інакше автогенерується `CMP_00000001` / використовується батч-дефолт).
 
-**Свідомо поза обсягом (K-249, audit/findings/K.md):** Hilbert-Tree
-O(log N) partitioning, 64-байтове вирівнювання кешу, branchless LUT,
-автоскейлер, Arrow Flight gRPC, PyMOL-візуалізація — частина
-дизайн-специфікації прототипу, ніколи фізично не запускались, цифри
-на кшталт "204 млн сполук/сек" не перенесені як факт нікуди в код.
+### Опційний Stage 3 — Target-Aware Tanimoto (K-257)
+
+Якщо ви вже знаєте реальні активні сполуки для СВОЄЇ мішені (будь-якої,
+не лише куратованого списку `/pharma/screen`'s `target_protein`),
+передайте їх у `reference_active_smiles` (текстове поле форми, один
+SMILES на рядок або через кому). Stage-2 виживання порівнюються
+реальною 2D Tanimoto-подібністю (RDKit Morgan fingerprints, `radius=2,
+fpSize=2048`, той самий, уже live-верифікований двигун, що
+`core/target_reference_screening.py`) з найближчою референсною
+сполукою, і фінальний бал змішується:
+
+```
+final_score = target_similarity_weight · similarity + (1 − weight) · score_stage2
+```
+
+`target_similarity_weight` — за замовчуванням 0.5, параметр форми
+`0.0–1.0`. Кандидат може бути відхилений і на цьому кроці, якщо після
+змішування впаде нижче `min_score` — Stage 3 звужує, не лише підвищує.
+
+```bash
+curl -X POST http://localhost:8000/api/v1/pharma/prefilter/upload \
+  -H "X-License-Key: $KEY" \
+  -F "file=@library.csv" \
+  -F "min_score=0.0" \
+  -F "reference_active_smiles=OC(=O)c1ccccc1O" \
+  -F "target_similarity_weight=0.7"
+```
+
+**Реальний вихід (живо перевірено, аспірин/кофеїн проти референсу
+саліцилової кислоти):**
+```json
+{"results":[
+  {"compound_id":"mol_aspirin","score_p":0.6023410918318393,"target_similarity":0.4483},
+  {"compound_id":"mol_caffeine","score_p":0.32692703850000004,"target_similarity":0.075}
+]}
+```
+
+**Застереження:** платформа НЕ перевіряє, чи ваші референсні сполуки
+справді активні проти вашої мішені — якість результату повністю
+залежить від якості вашого вибору. Вимкнено за замовчуванням; рішення
+про застосування і вагу — завжди дослідника.
+
+**Свідомо поза обсягом (K-249/K-253, audit/findings/K.md):**
+64-байтне вирівнювання кешу, branchless LUT, епізодична пам'ять,
+adaptive decision engine, автоскейлер воркер-пулу, Arrow Flight gRPC,
+PyMOL-візуалізація — інфраструктурні частини прототипу поза межами
+самого O(1)-скринінгового ядра, відкладені до реального запиту на них.
 
 ---
 

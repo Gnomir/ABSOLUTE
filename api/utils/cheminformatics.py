@@ -583,6 +583,115 @@ def parse_smiles_batch(smiles_list: List[str]) -> List[Dict[str, Any]]:
     return [parse_smiles(s) for s in smiles_list]
 
 
+def compute_ring_descriptors(smiles: str) -> Dict[str, Any]:
+    """
+    Real ring/heavy-atom-count descriptors for
+    core/entropic_tensor_prefilter.py's rigidity_factor (K-249/K-252
+    follow-up, 11.09.2026, audit/findings/K.md) -- NOT already returned
+    by parse_smiles() (mw/logp/hbd/hba/rot_bonds only).
+
+    Dual-core, same convention as parse_smiles(): RDKit's real 2D ring
+    perception when available (mol.GetRingInfo().AtomRings(), no 3D
+    conformer needed -- ring membership is a graph property); pure-Python
+    fallback reuses this module's own _ring_bond_indices() (already used
+    by parse_smiles()'s rotatable-bond count) -- any atom that is an
+    endpoint of a ring bond is a ring atom, real graph derivation, not a
+    fabricated placeholder.
+
+    molecular_volume_angstrom3 is a disclosed APPROXIMATION (volume ≈
+    1.5 x MW), not a real 3D-embedded volume -- computing an actual
+    volume needs conformer generation (ETKDG + force-field optimization),
+    which is exactly the expensive downstream step this analytical
+    pre-filter exists to avoid before running it on the reduced hit set.
+    1.5 Å³/Da is a commonly-cited ballpark for drug-like organics
+    (density ≈ 1.0-1.3 g/cm³); do not treat it as measured.
+    """
+    _VOLUME_PER_DALTON_ANGSTROM3 = 1.5
+
+    try:
+        from rdkit import Chem
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            # RDKit IS available and gave a definitive verdict -- trust it,
+            # same convention as parse_smiles()/_rdkit_descriptors(): do
+            # NOT fall through to the pure-Python path on a real "invalid"
+            # (only fall through when RDKit itself isn't installed).
+            return {
+                "ring_heavy_atoms": None, "total_heavy_atoms": None,
+                "molecular_volume_angstrom3": None, "engine": "rdkit",
+                "error": f"Invalid SMILES (RDKit): '{smiles}'",
+            }
+        ring_atoms = set()
+        for ring in mol.GetRingInfo().AtomRings():
+            ring_atoms.update(ring)
+        total_heavy = mol.GetNumHeavyAtoms()
+        from rdkit.Chem import Descriptors
+        mw = Descriptors.MolWt(mol)
+        return {
+            "ring_heavy_atoms": len(ring_atoms),
+            "total_heavy_atoms": total_heavy,
+            "molecular_volume_angstrom3": round(mw * _VOLUME_PER_DALTON_ANGSTROM3, 2),
+            "engine": "rdkit",
+            "error": None,
+        }
+    except ImportError:
+        pass
+    except Exception as exc:
+        logger.debug("RDKit ring-descriptor fallback triggered for '%s': %s", smiles, exc)
+
+    try:
+        # K-249/K-252 fix: this pure-Python path must reject malformed
+        # input the same way _pure_python_descriptors() does (found live
+        # via a real test: "NOT_A_REAL_SMILES_!!!" partially "parsed" into
+        # bogus atoms without this guard, silently returning a fabricated
+        # non-error result instead of an honest error).
+        charset_err = _validate_smiles_charset(smiles)
+        if charset_err:
+            return {
+                "ring_heavy_atoms": None, "total_heavy_atoms": None,
+                "molecular_volume_angstrom3": None, "engine": "pure_python",
+                "error": charset_err,
+            }
+        parser = _SMILESParser(smiles)
+        if not parser.parse() or not parser.atoms:
+            return {
+                "ring_heavy_atoms": None, "total_heavy_atoms": None,
+                "molecular_volume_angstrom3": None, "engine": "pure_python",
+                "error": f"Invalid SMILES: could not parse '{smiles}'",
+            }
+        n = len(parser.atoms)
+        ring_bi = _ring_bond_indices(n, parser.bonds)
+        ring_atom_idx: set = set()
+        for bi in ring_bi:
+            i, j, _order = parser.bonds[bi]
+            ring_atom_idx.add(i)
+            ring_atom_idx.add(j)
+
+        val = [0] * n
+        for i, j, order in parser.bonds:
+            val[i] += order
+            val[j] += order
+        mw = 0.0
+        for idx, a in enumerate(parser.atoms):
+            h = a["h_count"] if a["in_bracket"] else _implicit_h(a["symbol"], val[idx], a["aromatic"])
+            mw += _MASS.get(a["symbol"], 0.0) + h * _MASS["H"]
+
+        return {
+            "ring_heavy_atoms": len(ring_atom_idx),
+            "total_heavy_atoms": n,
+            "molecular_volume_angstrom3": round(mw * _VOLUME_PER_DALTON_ANGSTROM3, 2),
+            "engine": "pure_python",
+            "error": None,
+        }
+    except Exception as exc:
+        logger.error("compute_ring_descriptors failed for '%s': %s", smiles, exc)
+        return {
+            "ring_heavy_atoms": None, "total_heavy_atoms": None,
+            "molecular_volume_angstrom3": None, "engine": "pure_python",
+            "error": f"Internal parse error: {exc}",
+        }
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 2D structure rendering (RDKit only — no pure-Python equivalent exists for
 # molecular layout/depiction, unlike the descriptor dual-core above)

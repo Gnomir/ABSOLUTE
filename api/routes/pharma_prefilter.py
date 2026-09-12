@@ -1,25 +1,39 @@
 """
 Batch Grover Pre-Filter — A.B.S.O.L.U.T.E. Medicine Platform.
 
-K-249 (11.09.2026, audit/findings/K.md): partner spent ~2 months designing
-a standalone "batch Grover pre-filter" prototype in a separate LLM session
-(D:\\A.B.S.O.L.U.T.E\\13.04-20.04\\префільтер_фінал.md — never physically
-implemented; SQLite+Parquet, isolated from production Postgres, config
-values hardcoded directly into Rust structs/Python dataclasses). This
-module is the real integration: same O(1) amplitude formula (verified
-identical to core/amplitude_engine.py), but reusing the ALREADY-LIVE
-engine/cheminformatics/PAINS/Lipinski/license-gating/job-queue stack
-instead of a duplicate reimplementation, with real Postgres persistence
-(api/utils/prefilter_jobs.py) replacing the prototype's SQLite/Parquet
-scheme, and every tunable parameter (min_score/top_k/pharmacophore_dim_n)
-a real request field -- not a hardcoded module-level constant.
+K-249/K-253 (11.09.2026, audit/findings/K.md): partner spent ~2 months
+designing a standalone "batch Grover pre-filter" prototype in a separate
+LLM session (D:\\A.B.S.O.L.U.T.E\\13.04-20.04\\префільтер_фінал.md — never
+physically implemented; SQLite+Parquet, config values hardcoded directly
+into Rust structs/Python dataclasses). This module is the real
+integration, now a genuine 3-stage cascade mirroring the prototype's own
+"розум проти сили" design and api/routes/pharma_cascade.py's progressive-
+narrowing precedent:
 
-Explicitly NOT built this pass (documented, not silently dropped -- see
-K-249): Hilbert-Tree O(log N) space partitioning, Zero-IO 16-byte binary
-vectors, 64-byte cache alignment, branchless LUT, episodic memory,
-adaptive decision engine, worker autoscaler, Arrow Flight gRPC, PyMOL
-visualization. None of those were ever run; their claimed "204M
-compounds/sec" throughput is not carried into this codebase as fact.
+  Stage 0 (Zero-IO)      — core/zero_io_prefilter.py:      structural
+                            bitmask gate (valid parse + Lipinski + no
+                            PAINS + descriptors present)
+  Stage 1 (Hilbert-Tree)  — core/hilbert_tree_prefilter.py: O(log N)
+                            cluster-bound pruning + per-record O(1)
+                            amplitude score vs. distance from the target
+                            pharmacophore dimensionality
+  Stage 2 (Entropic Tensor) — core/entropic_tensor_prefilter.py: 3D
+                            conformational entropy/rigidity/steric
+                            refinement -> final score + real ΔG estimate
+
+Each stage's OWN throughput was independently measured for real (K-250:
+~180-502M rec/sec; K-251: ~19-22M rec/sec; K-252: ~21-74M eval/sec, all
+far exceeding the prototype's unverified claims) before being wired
+together here. None of this reimplements the frozen O(1) formula itself
+(core/CORE_FREEZE_CERTIFICATE.md) -- every stage calls the same,
+already-routed _amplitude()/_dominant() engine.
+
+Explicitly NOT built (documented, not silently dropped): 64-byte cache
+alignment, branchless LUT, episodic memory, adaptive decision engine,
+worker autoscaler, Arrow Flight gRPC, PyMOL visualization -- none of
+these were ever run either, and the O(log N) pruning + numpy
+vectorization already measured are fast enough on consumer hardware
+that they were never warranted (see K-250/K-251/K-252's own conclusions).
 Endpoints:
   POST /pharma/prefilter/upload       — submit a CSV/CSV.gz batch (async job)
   GET  /pharma/prefilter/jobs         — job history for the caller
@@ -30,6 +44,7 @@ from __future__ import annotations
 import csv
 import gzip
 import io
+import re
 import time
 from typing import List, Optional, Tuple
 
@@ -51,10 +66,17 @@ _MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB, same cap as pharma_library.py
 _MAX_ROWS_PER_UPLOAD = 100_000
 
 
-def _parse_prefilter_csv(content: bytes, filename: str) -> List[Tuple[str, str]]:
-    """Returns a list of (compound_id, smiles). Auto-generates an id when
-    the 'id' column is absent/blank -- same fallback as the prototype spec's
-    own load_from_csv(). Accepts .gz transparently."""
+def _parse_prefilter_csv(
+    content: bytes, filename: str, default_dim_n: float,
+) -> List[Tuple[str, str, float]]:
+    """Returns a list of (compound_id, smiles, pharmacophore_dim_n).
+    Auto-generates an id when the 'id' column is absent/blank; an
+    optional 'n' column overrides default_dim_n per-row -- both are the
+    exact same fallbacks the prototype spec's own load_from_csv()
+    supported (id_col/n_col with per-row override), needed here because
+    core/hilbert_tree_prefilter.py's cluster bounds/pruning operate on
+    each record's OWN dim_n, not one flat batch-wide value. Accepts .gz
+    transparently."""
     if filename.lower().endswith(".gz"):
         try:
             content = gzip.decompress(content)
@@ -71,8 +93,9 @@ def _parse_prefilter_csv(content: bytes, filename: str) -> List[Tuple[str, str]]
     if smiles_key is None:
         raise ValueError("Missing required column: smiles")
     id_key = fieldnames_lower.get("id") or fieldnames_lower.get("compound_id")
+    n_key = fieldnames_lower.get("n") or fieldnames_lower.get("pharmacophore_dim_n")
 
-    candidates: List[Tuple[str, str]] = []
+    candidates: List[Tuple[str, str, float]] = []
     for idx, row in enumerate(reader, 1):
         if idx > _MAX_ROWS_PER_UPLOAD:
             break
@@ -82,11 +105,31 @@ def _parse_prefilter_csv(content: bytes, filename: str) -> List[Tuple[str, str]]
         compound_id = (row.get(id_key) or "").strip() if id_key else ""
         if not compound_id:
             compound_id = f"CMP_{idx:08d}"
-        candidates.append((compound_id, smiles))
+
+        dim_n = default_dim_n
+        if n_key and row.get(n_key):
+            try:
+                dim_n = float(row[n_key].strip())
+            except ValueError:
+                dim_n = default_dim_n
+
+        candidates.append((compound_id, smiles, dim_n))
 
     if not candidates:
         raise ValueError("No valid rows with a non-empty 'smiles' column found")
     return candidates
+
+
+def _parse_reference_smiles(raw: Optional[str]) -> List[str]:
+    """Splits the researcher's free-text reference-actives field (newline
+    or comma separated, either works) into a clean SMILES list -- K-257's
+    optional Target-Aware Tanimoto boost. Empty/whitespace-only entries
+    dropped; actual SMILES validity is checked downstream by RDKit, not
+    here (an unparseable entry there is skipped, not a 400)."""
+    if not raw or not raw.strip():
+        return []
+    parts = re.split(r"[\n,]+", raw)
+    return [p.strip() for p in parts if p.strip()]
 
 
 class PrefilterUploadResponse(BaseModel):
@@ -105,13 +148,44 @@ async def upload_prefilter_batch(
     top_k: Optional[int] = Form(100, ge=1, le=10_000, description="Max survivors to keep; null = unlimited"),
     pharmacophore_dim_n: float = Form(
         78.0, ge=1.0, le=1023.0,
-        description="Search-space dimensionality n (mathematical parameter, "
-                     "not physical qubits — same semantics as every other "
-                     "A.B.S.O.L.U.T.E. endpoint's qubits field)",
+        description="Default search-space dimensionality n (mathematical "
+                     "parameter, not physical qubits — same semantics as "
+                     "every other A.B.S.O.L.U.T.E. endpoint's qubits "
+                     "field). Overridden per-row by an optional CSV 'n' "
+                     "column (Stage 1 Hilbert-Tree scores each candidate "
+                     "against its own dimensionality).",
+    ),
+    target_pocket_volume_angstrom3: float = Form(
+        250.0, ge=1.0,
+        description="Target binding-pocket volume for Stage 2's steric "
+                     "clash penalty (Å³, PDB-derived pocket volume if known)",
+    ),
+    reference_active_smiles: Optional[str] = Form(
+        None,
+        description="OPTIONAL (K-257): known real active-compound SMILES for "
+                     "YOUR target, one per line or comma-separated. When "
+                     "supplied, Stage-2 survivors are re-ranked by real 2D "
+                     "Tanimoto similarity (RDKit Morgan fingerprints) to the "
+                     "closest reference and blended into the final score. "
+                     "Off unless you provide this — the platform never "
+                     "infers or guesses reference actives, and does not "
+                     "verify that your SMILES are genuinely active against "
+                     "your target.",
+    ),
+    target_similarity_weight: float = Form(
+        0.5, ge=0.0, le=1.0,
+        description="Weight of Target-Aware Tanimoto similarity in the "
+                     "final blended score (1-weight applies to the Stage-2 "
+                     "score). Only used when reference_active_smiles is set. "
+                     "Higher values can substantially reorder results toward "
+                     "your references — verify your reference set's own "
+                     "quality before trusting a high weight.",
     ),
 ):
-    """Submit a batch of compounds for O(1) amplitude pre-filtering +
-    Lipinski/PAINS structural screening. Async — poll GET .../jobs/{job_id}."""
+    """Submit a batch of compounds for the 3-stage cascade pre-filter
+    (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
+    Entropic Tensor refinement), with an optional 4th Target-Aware Tanimoto
+    boost stage. Async — poll GET .../jobs/{job_id}."""
     t0 = time.perf_counter()
     account_id = await resolve_account_id(request)
 
@@ -123,7 +197,7 @@ async def upload_prefilter_batch(
         raise HTTPException(400, f"File exceeds {_MAX_UPLOAD_BYTES // 1_048_576} MB limit")
 
     try:
-        candidates = _parse_prefilter_csv(content, file.filename)
+        candidates = _parse_prefilter_csv(content, file.filename, pharmacophore_dim_n)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
@@ -134,6 +208,8 @@ async def upload_prefilter_batch(
         request, qubits, endpoint="/pharma/prefilter/upload", tool="screening",
     )
 
+    ref_actives = _parse_reference_smiles(reference_active_smiles)
+
     job_id = await create_job(
         account_id=account_id,
         source_filename=file.filename,
@@ -143,12 +219,17 @@ async def upload_prefilter_batch(
         request_params={
             "min_score": min_score, "top_k": top_k,
             "pharmacophore_dim_n": pharmacophore_dim_n,
+            "target_pocket_volume_angstrom3": target_pocket_volume_angstrom3,
+            "reference_active_count": len(ref_actives),
+            "target_similarity_weight": target_similarity_weight if ref_actives else None,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
 
     background_tasks.add_task(
-        run_prefilter_job, job_id, candidates, min_score, top_k, pharmacophore_dim_n,
+        run_prefilter_job, job_id, candidates, min_score, top_k,
+        pharmacophore_dim_n, target_pocket_volume_angstrom3,
+        ref_actives, target_similarity_weight,
     )
 
     return PrefilterUploadResponse(
