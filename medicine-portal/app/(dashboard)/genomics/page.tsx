@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Dna, Loader2, RefreshCw, Scissors, Search, Waves, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 
 // ─── Types (matching api/routes/genomics_pipeline.py response shapes exactly) ─
 
@@ -204,15 +207,54 @@ function LoadByIdBar({ loadId, setLoadId, loadError, loadLoading, loadById, plac
 
 // ─── Tool 1: Codon Optimization ────────────────────────────────────────────────
 
-const ORGANISMS = [
+// Hardcoded fallback -- kept in sync with GET /genomics/organisms by hand
+// until now (K-238 audit finding: real risk of silent drift if either side
+// changes without the other). Used only if the live fetch below fails; the
+// canonical source of truth is the backend.
+const ORGANISMS_FALLBACK = [
   { id: 'ecoli', label: 'E. coli K-12' },
   { id: 'human', label: 'Homo sapiens' },
   { id: 'yeast', label: 'S. cerevisiae' },
 ] as const;
 
+const PAM_OPTIONS_FALLBACK = [
+  { pam: 'NGG', cas: 'SpCas9' },
+  { pam: 'NAG', cas: 'SpCas9' },
+  { pam: 'NGA', cas: 'SpRY' },
+  { pam: 'NNGRRT', cas: 'SaCas9' },
+  { pam: 'TTTN', cas: 'AsCas12a' },
+] as const;
+
+function useGenomicsOrganisms() {
+  const [organisms, setOrganisms] = useState<{ id: string; label: string }[]>([...ORGANISMS_FALLBACK]);
+  const [pamOptions, setPamOptions] = useState<{ pam: string; cas: string }[]>([...PAM_OPTIONS_FALLBACK]);
+  useEffect(() => {
+    apiClient.get('/genomics/organisms')
+      .then(r => {
+        if (Array.isArray(r.data?.organisms) && r.data.organisms.length > 0) {
+          setOrganisms(r.data.organisms.map((o: { id: string; name: string }) => ({ id: o.id, label: o.name })));
+        }
+        if (Array.isArray(r.data?.pam_options) && r.data.pam_options.length > 0) {
+          setPamOptions(r.data.pam_options.map((p: { pam: string; cas: string }) => ({ pam: p.pam, cas: p.cas })));
+        }
+      })
+      .catch(() => { /* keep hardcoded fallback -- this tab must stay usable offline/on API hiccup */ });
+  }, []);
+  return { organisms, pamOptions };
+}
+
 function CodonOptTab() {
-  const [sequence, setSequence] = useState(DEFAULT_DNA);
-  const [organism, setOrganism] = useState<typeof ORGANISMS[number]['id']>('ecoli');
+  const ORGANISMS = useGenomicsOrganisms().organisms;
+  // K-222 (02.09.2026): ?sequence=&organism= let /help's "СПРОБУВАТИ"
+  // deep-link pre-fill this tab instead of always landing on the default.
+  const searchParams = useSearchParams();
+  const [sequence, setSequence] = useState(searchParams.get('sequence') ?? DEFAULT_DNA);
+  const organismParam = searchParams.get('organism');
+  const [organism, setOrganism] = useState<typeof ORGANISMS[number]['id']>(
+    (ORGANISMS.map(o => o.id) as readonly string[]).includes(organismParam ?? '')
+      ? (organismParam as typeof ORGANISMS[number]['id'])
+      : 'ecoli'
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CodonOptJob | null>(null);
@@ -274,6 +316,7 @@ function CodonOptTab() {
             <div className="section-label" style={{ marginBottom: '0.4rem' }}>ОПТИМІЗОВАНА ПОСЛІДОВНІСТЬ</div>
             <div style={{ fontFamily: 'monospace', fontSize: '0.68rem', color: 'var(--mint)', wordBreak: 'break-all', lineHeight: 1.6 }}>{result.optimized_sequence}</div>
           </div>
+          <NextStepsPanel helpAnchor="genomics-codon" items={[]} />
         </>
       )}
     </div>
@@ -330,6 +373,7 @@ function RnaFoldTab() {
             <div className="section-label" style={{ marginBottom: '0.4rem' }}>РНК-ПОСЛІДОВНІСТЬ</div>
             <div style={{ fontFamily: 'monospace', fontSize: '0.68rem', color: 'var(--cyan)', wordBreak: 'break-all', lineHeight: 1.6 }}>{result.rna_sequence}</div>
           </div>
+          <NextStepsPanel helpAnchor="genomics-rnafold" items={[]} />
         </>
       )}
     </div>
@@ -338,17 +382,10 @@ function RnaFoldTab() {
 
 // ─── Tool 3: CRISPR Guide Screening ────────────────────────────────────────────
 
-const PAM_OPTIONS = [
-  { pam: 'NGG', cas: 'SpCas9' },
-  { pam: 'NAG', cas: 'SpCas9' },
-  { pam: 'NGA', cas: 'SpRY' },
-  { pam: 'NNGRRT', cas: 'SaCas9' },
-  { pam: 'TTTN', cas: 'AsCas12a' },
-] as const;
-
 const DEFAULT_TARGET = 'ATGGCTAAACGTGAACTGATTGCCAAACTGGAAGATCTGAAAGCCGATTAACGTGAACTGGAAGATCTGAAA';
 
 function CrisprTab() {
+  const PAM_OPTIONS = useGenomicsOrganisms().pamOptions;
   const [target, setTarget] = useState(DEFAULT_TARGET);
   const [pam, setPam] = useState<typeof PAM_OPTIONS[number]['pam']>('NGG');
   const [topN, setTopN] = useState('5');
@@ -444,6 +481,7 @@ function CrisprTab() {
               </table>
             </div>
           </div>
+          <NextStepsPanel helpAnchor="genomics-crispr" items={[]} />
         </>
       )}
     </div>
@@ -561,6 +599,8 @@ function AnalyzeTab() {
               </div>
             </div>
           )}
+
+          <NextStepsPanel helpAnchor="genomics-analyze" items={[]} />
         </>
       )}
     </div>
@@ -570,7 +610,12 @@ function AnalyzeTab() {
 // ─── Page ───────────────────────────────────────────────────────────────────────
 
 export default function GenomicsPage() {
-  const [tab, setTab] = useState<'codon' | 'rnafold' | 'crispr' | 'analyze'>('codon');
+  // K-222 (02.09.2026): ?tab= lands the deep-link on the specific sub-tool.
+  const searchParamsTop = useSearchParams();
+  type GenomicsTabId = 'codon' | 'rnafold' | 'crispr' | 'analyze';
+  const genomicsTabParam = searchParamsTop.get('tab') as GenomicsTabId | null;
+  const validGenomicsTabs: GenomicsTabId[] = ['codon', 'rnafold', 'crispr', 'analyze'];
+  const [tab, setTab] = useState<GenomicsTabId>(genomicsTabParam && validGenomicsTabs.includes(genomicsTabParam) ? genomicsTabParam : 'codon');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -578,6 +623,9 @@ export default function GenomicsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <Dna size={16} style={{ color: 'var(--mint)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ГЕНОМІКА</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor={`genomics-${tab}`} />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Оптимізація кодонів під організм-хазяїн (CAI), передбачення вторинної структури РНК (ΔG, stem-loops) та скринінг напрямних РНК для CRISPR/Cas редагування генів (Rule Set 2, on-/off-target).

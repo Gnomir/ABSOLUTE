@@ -505,6 +505,34 @@ body {
   }
 }
 
+/* K-224 (02.09.2026): /help and /compliance's sidebar+detail layout --
+   partner found it did not adapt on mobile at all (fixed minmax(220,280)
+   sidebar column ate most of a narrow viewport). Below 1024px: stack
+   sidebar above detail (1 column), and turn the sidebar itself from a
+   tall vertical list into a horizontally scrollable row of category
+   groups -- each group keeps its own short vertical item list, but the
+   groups sit side by side so the whole thing collapses to a slim
+   horizontal strip instead of pushing all page content down. */
+/* Base grid-template-columns stays on each page's own inline style
+   (220-280px on /help, 240-300px on /compliance) -- this class only
+   supplies the mobile override below, so both pages keep their own
+   desktop sidebar width without this rule fighting them. */
+@media (max-width: 1024px) {
+  .tool-sidebar-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .tool-sidebar-list {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    position: static !important;
+    padding-bottom: 0.5rem;
+  }
+  .tool-sidebar-group {
+    flex-shrink: 0;
+    min-width: 200px;
+  }
+}
+
 /* "spin" kept as a no-op: Loader2 icons in copied components still set
    animation: spin 1s linear infinite inline, but per clinical/strict-mode
    requirement (no motion anywhere) it resolves to zero visual rotation. */

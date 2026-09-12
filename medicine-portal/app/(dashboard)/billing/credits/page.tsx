@@ -5,6 +5,7 @@ import {
     Zap, TrendingUp, Clock, Gift, Loader2, AlertTriangle,
     CheckCircle, ChevronRight, RefreshCw, Package,
 } from 'lucide-react';
+import { HelpLink } from '@/components/HelpLink';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -314,6 +315,9 @@ export default function CreditsPage() {
                     <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>
                         QUANTUM CREDITS
                     </h1>
+                    <span style={{ marginLeft: 'auto' }}>
+                        <HelpLink anchor="billing-credits" />
+                    </span>
                 </div>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.05em', marginTop: '0.2rem' }}>
                     1 QC = 1 API CALL — PAY-AS-YOU-GO — ATOMIC DEDUCTION — NO SUBSCRIPTION REQUIRED

@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
-  AlertCircle, ArrowLeftRight, Atom, Beaker, ChevronDown, Dna, ExternalLink, FlaskConical,
+  AlertCircle, ArrowLeftRight, Atom, BarChart3, Beaker, ChevronDown, Dna, ExternalLink, FlaskConical,
   Loader2, Search,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 
 // ─── Types (matching api/routes/pharma_chem.py response shapes exactly) ──────
 
@@ -210,10 +213,16 @@ function ErrBox({ msg }: { msg: string }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AskPage() {
-  const [tab, setTab] = useState<'compound' | 'protein' | 'compare'>('compound');
+  // K-222 (02.09.2026): deep-link from /help "СПРОБУВАТИ З ЦИМ ПРИКЛАДОМ" —
+  // ?tab=compound|protein|compare&q=<query> pre-fills the matching field
+  // instead of always landing on the hardcoded defaults.
+  const searchParams = useSearchParams();
+  const initialTab = (searchParams.get('tab') as 'compound' | 'protein' | 'compare' | null) ?? 'compound';
+  const initialQ = searchParams.get('q');
+  const [tab, setTab] = useState<'compound' | 'protein' | 'compare'>(initialTab);
 
   // Compound state
-  const [compoundQuery, setCompoundQuery] = useState('Ibuprofen');
+  const [compoundQuery, setCompoundQuery] = useState(initialTab === 'compound' && initialQ ? initialQ : 'Ibuprofen');
   const [compoundLoading, setCompoundLoading] = useState(false);
   const [compoundResult, setCompoundResult] = useState<CompoundResult | null>(null);
   const [compoundError, setCompoundError] = useState<string | null>(null);
@@ -238,10 +247,27 @@ export default function AskPage() {
       .catch(() => {});
   }, []);
 
+  // GET /pharma-chem/stats -- real per-operation usage analytics (count, avg
+  // amplitude, avg compute time, last run) from module_results, had zero UI
+  // (K-238 audit finding). Fetched once on mount; the panel below is
+  // collapsed by default so it doesn't compete with the actual tools.
+  const [chemStats, setChemStats] = useState<{ operation: string; count: number; avg_amplitude: number; avg_compute_ms: number; last_run: string | null }[] | null>(null);
+  const [chemStatsOpen, setChemStatsOpen] = useState(false);
+  useEffect(() => {
+    apiClient.get('/pharma-chem/stats')
+      .then(({ data }) => setChemStats(data.operations ?? []))
+      .catch(() => {});
+  }, []);
+
   // Protein state — comma-separated input transparently switches lookup ->
   // batch-lookup (POST /pharma-chem/protein-batch, up to 50) so this one
   // field covers both the single-protein and batch cases.
-  const [proteinQuery, setProteinQuery] = useState('insulin');
+  const [proteinQuery, setProteinQuery] = useState(initialTab === 'protein' && initialQ ? initialQ : 'insulin');
+  // K-208 (02.09.2026): backend now defaults organism to "human" when this
+  // is empty (an unfiltered "EGFR" query was live-verified to return the
+  // Apis mellifera ortholog) -- exposed here so a researcher can override
+  // it for a non-human target instead of being silently stuck with human.
+  const [proteinOrganism, setProteinOrganism] = useState('');
   const [proteinLoading, setProteinLoading] = useState(false);
   const [proteinResult, setProteinResult] = useState<ProteinResult | null>(null);
   const [proteinBatchResult, setProteinBatchResult] = useState<BatchProteinHit[] | null>(null);
@@ -305,11 +331,12 @@ export default function AskPage() {
     setProteinResult(null);
     setProteinBatchResult(null);
     try {
+      const organism = proteinOrganism.trim() || undefined;
       if (names.length > 1) {
-        const r = await apiClient.post('/pharma-chem/protein-batch', { proteins: names.slice(0, 50) });
+        const r = await apiClient.post('/pharma-chem/protein-batch', { proteins: names.slice(0, 50), organism });
         setProteinBatchResult(r.data.results);
       } else {
-        const r = await apiClient.post('/pharma-chem/protein', { protein: proteinQuery.trim() });
+        const r = await apiClient.post('/pharma-chem/protein', { protein: proteinQuery.trim(), organism });
         setProteinResult(r.data);
       }
     } catch (err: unknown) {
@@ -352,6 +379,9 @@ export default function AskPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <Search size={16} style={{ color: 'var(--mint)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ЗАПИТАТИ</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor={`ask-${tab}`} />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Введіть назву сполуки (Ibuprofen, Аспірин), формулу, SMILES або PubChem CID — або назву/UniProt ID білка.
@@ -381,6 +411,47 @@ export default function AskPage() {
           </button>
         ))}
       </div>
+
+      {chemStats && chemStats.length > 0 && (
+        <div style={panelStyle}>
+          <button
+            onClick={() => setChemStatsOpen(v => !v)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem', width: '100%',
+              background: 'transparent', border: 'none', cursor: 'pointer', padding: 0,
+              fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-secondary)',
+            }}
+          >
+            <BarChart3 size={13} style={{ color: 'var(--cyan)' }} />
+            МОЯ СТАТИСТИКА ВИКОРИСТАННЯ
+            <ChevronDown size={12} style={{ marginLeft: 'auto', transform: chemStatsOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+          </button>
+          {chemStatsOpen && (
+            <div style={{ marginTop: '0.6rem', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.6rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                    {['ОПЕРАЦІЯ', 'ВИКЛИКІВ', 'СЕР. АМПЛІТУДА', 'СЕР. ЧАС (МС)', 'ОСТАННІЙ ЗАПУСК'].map(h => (
+                      <th key={h} style={{ textAlign: 'left', padding: '0.35rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {chemStats.map(s => (
+                    <tr key={s.operation} style={{ borderBottom: '1px solid var(--border-dim)' }}>
+                      <td style={{ padding: '0.35rem 0.5rem', color: 'var(--text-primary)' }}>{s.operation}</td>
+                      <td style={{ padding: '0.35rem 0.5rem', color: 'var(--text-secondary)' }}>{s.count}</td>
+                      <td style={{ padding: '0.35rem 0.5rem', color: 'var(--text-secondary)' }}>{s.avg_amplitude.toFixed(4)}</td>
+                      <td style={{ padding: '0.35rem 0.5rem', color: 'var(--text-secondary)' }}>{s.avg_compute_ms.toFixed(2)}</td>
+                      <td style={{ padding: '0.35rem 0.5rem', color: 'var(--text-dim)' }}>{s.last_run ? new Date(s.last_run).toLocaleString('uk-UA') : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {tab === 'compound' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -545,6 +616,15 @@ export default function AskPage() {
               )}
             </>
           )}
+          {compoundResult && (
+            <NextStepsPanel
+              helpAnchor="ask-compound"
+              items={[
+                { text: 'Перевірити цю сполуку проти конкретної білка-мішені (скринінг + ADMET)', href: '/screen' },
+                { text: 'Зберегти сполуку у власну бібліотеку', href: '/library' },
+              ]}
+            />
+          )}
         </div>
       )}
 
@@ -559,6 +639,14 @@ export default function AskPage() {
                 onKeyDown={e => e.key === 'Enter' && runProteinLookup()}
                 placeholder="insulin, BRCA1, P01308… або: insulin, hemoglobin, p53"
                 style={{ ...inputStyle, flex: 1 }}
+              />
+              <input
+                value={proteinOrganism}
+                onChange={e => setProteinOrganism(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && runProteinLookup()}
+                placeholder="організм: human (за замовч.)"
+                title="За назвою гена без уточнення система шукає серед усіх видів і бере перший релевантний UniProt-запис — не обов'язково людський. За замовчуванням тут застосовується фільтр 'human'; впишіть 'mouse', 'E.coli' тощо, щоб знайти інший вид, або UniProt ID напряму для точного запису."
+                style={{ ...inputStyle, width: '11rem', flexShrink: 0 }}
               />
               <button
                 onClick={runProteinLookup}
@@ -661,6 +749,15 @@ export default function AskPage() {
               </div>
             </>
           )}
+          {(proteinResult || proteinBatchResult) && (
+            <NextStepsPanel
+              helpAnchor="ask-protein"
+              items={[
+                { text: 'Знайти сполуки-кандидати проти цієї мішені (скринінг)', href: '/screen' },
+                { text: 'Дослідити згортання цього білка (VQE)', href: '/chem' },
+              ]}
+            />
+          )}
         </div>
       )}
 
@@ -747,6 +844,15 @@ export default function AskPage() {
               </div>
               <ValidatedAccuracyNote accuracy={compareResult.validated_accuracy} />
             </div>
+          )}
+          {compareResult && (
+            <NextStepsPanel
+              helpAnchor="ask-compare"
+              items={[
+                { text: 'Зберегти одну з цих сполук у бібліотеку', href: '/library' },
+                { text: 'Перевірити обидві проти конкретної мішені (скринінг)', href: '/screen' },
+              ]}
+            />
           )}
         </div>
       )}

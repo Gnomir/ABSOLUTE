@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Activity, AlertTriangle, CheckCircle2, ChevronRight, Code2, Dna, FileSearch,
+  Activity, AlertTriangle, BookOpen, CheckCircle2, ChevronRight, Code2, Dna, FileSearch,
   GitBranch, Loader2, Package, ScanSearch, ShieldAlert, ShieldCheck, Sparkles,
   Users, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
 
 // ─── Shared style tokens (matches app/(dashboard)/reports/page.tsx) ──────────
 
@@ -860,14 +861,106 @@ function PipelineDriftCheck() {
   );
 }
 
-// ─── Page shell: 11 checks grouped into categories ────────────────────────────
+// ─── Reference: GET /compliance/standards + /compliance/domains ──────────────
+// Static reference metadata (which EU AI Act standards/articles this
+// platform's checks cover, and how AI-system domains are classified by
+// risk) had zero UI anywhere — a client had no page to answer "what do you
+// actually support" without reading API docs (K-238 audit finding).
+
+interface ComplianceStandard {
+  id: string;
+  name: string;
+  mandatory_for: string[];
+  note?: string;
+}
+
+interface ComplianceDomain {
+  domain: string;
+  risk_level: string;
+}
+
+function ReferenceCheck() {
+  const [standards, setStandards] = useState<ComplianceStandard[] | null>(null);
+  const [domains, setDomains] = useState<ComplianceDomain[] | null>(null);
+  const [riskLevels, setRiskLevels] = useState<Record<string, string> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      apiClient.get('/compliance/standards'),
+      apiClient.get('/compliance/domains'),
+    ]).then(([s, d]) => {
+      setStandards(s.data.standards ?? []);
+      setDomains(d.data.domains ?? []);
+      setRiskLevels(d.data.risk_levels ?? null);
+    }).catch(err => setError(extractApiError(err, 'Не вдалося завантажити довідник')));
+  }, []);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      {error && <ErrBox msg={error} />}
+
+      <div style={panelStyle}>
+        <Section label="ПІДТРИМУВАНІ СТАНДАРТИ" />
+        {!standards ? <Loader2 size={14} /> : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
+            {standards.map(s => (
+              <div key={s.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.5rem 0.7rem' }}>
+                <ShieldCheck size={13} style={{ color: 'var(--mint)', flexShrink: 0, marginTop: '0.1rem' }} />
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                  <div style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{s.name}</div>
+                  {s.mandatory_for.length > 0 && (
+                    <div style={{ color: 'var(--text-dim)', marginTop: '0.15rem' }}>Обов&apos;язково для: {s.mandatory_for.join(', ')}</div>
+                  )}
+                  {s.note && <div style={{ color: 'var(--amber)', marginTop: '0.15rem' }}>{s.note}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div style={panelStyle}>
+        <Section label="КЛАСИФІКАЦІЯ ДОМЕНІВ ЗА РИЗИКОМ" />
+        {!domains ? <Loader2 size={14} /> : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
+            {domains.map(d => (
+              <div key={d.domain} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.5rem 0.7rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem' }}>
+                <span style={{ color: 'var(--text-primary)', fontWeight: 700, flex: 1 }}>{d.domain}</span>
+                <span style={{ color: d.risk_level === 'high' ? 'var(--red)' : d.risk_level === 'limited' ? 'var(--amber)' : 'var(--mint)' }}>
+                  {d.risk_level.toUpperCase()}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {riskLevels && (
+          <div style={{ marginTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+            {Object.entries(riskLevels).map(([level, desc]) => (
+              <div key={level} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                <span style={{ fontWeight: 700, textTransform: 'uppercase' }}>{level}</span>: {desc}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Disclaimer text="Цей довідник — фактологічна довідка про підтримані ЄС-стандарти й класифікацію доменів, не юридична консультація й не гарантія офіційної сертифікації." />
+    </div>
+  );
+}
+
+// ─── Page shell: 12 checks grouped into categories ────────────────────────────
 
 type CheckId =
   | 'full-package' | 'data-provenance' | 'human-oversight' | 'data-bias'
   | 'genomic-sanitizer' | 'uncertainty' | 'robustness' | 'feature-attribution'
-  | 'engine-consensus' | 'audit-trail' | 'pipeline-drift';
+  | 'engine-consensus' | 'audit-trail' | 'pipeline-drift' | 'reference';
 
 const CHECKS: Array<{ group: string; items: Array<{ id: CheckId; label: string; icon: React.ComponentType<{ size?: number }> }> }> = [
+  { group: 'ДОВІДНИК', items: [
+    { id: 'reference', label: 'Стандарти та класифікація доменів', icon: BookOpen },
+  ] },
   { group: 'ПАКЕТ', items: [
     { id: 'full-package', label: 'Повний пакет (Article 9 + Annex IV/V)', icon: Package },
   ] },
@@ -894,6 +987,7 @@ const CHECKS: Array<{ group: string; items: Array<{ id: CheckId; label: string; 
 ];
 
 const CHECK_COMPONENTS: Record<CheckId, React.ComponentType> = {
+  'reference': ReferenceCheck,
   'full-package': FullPackageCheck,
   'data-provenance': DataProvenanceCheck,
   'human-oversight': HumanOversightCheck,
@@ -917,6 +1011,9 @@ export default function CompliancePage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <ShieldCheck size={16} style={{ color: 'var(--cyan)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>PRE-COMPLIANCE DRY RUN TOOLKIT</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor="compliance-toolkit" />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           11 асистивних пре-перевірок проти реальних статей EU AI Act / GDPR / 21 CFR Part 11 — готують вас до реальної
@@ -925,10 +1022,10 @@ export default function CompliancePage() {
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 300px) 1fr', gap: '1rem', alignItems: 'start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      <div className="tool-sidebar-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 300px) 1fr', gap: '1rem', alignItems: 'start' }}>
+        <div className="tool-sidebar-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           {CHECKS.map(({ group, items }) => (
-            <div key={group}>
+            <div key={group} className="tool-sidebar-group">
               <div className="section-label" style={{ marginBottom: '0.35rem', fontSize: '0.55rem' }}>{group}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 {items.map(({ id, label, icon: Icon }) => (

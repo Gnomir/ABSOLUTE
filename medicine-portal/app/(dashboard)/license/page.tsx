@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Calendar, CheckCircle, Cpu, Key, Loader2, Shield, XCircle } from 'lucide-react';
 import { LicenseService, LicenseInfo, UsageStats, ComplianceScore, SessionInfo } from '@/lib/services/license-service';
+import { HelpLink } from '@/components/HelpLink';
 
 const TIER_QUBIT_LABEL: Record<string, string> = {
     starter: '1,023', professional: '5 BILLION', enterprise: '5 BILLION', unlimited: '∞',
@@ -119,6 +120,9 @@ export default function LicensePage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Key size={14} style={{ color: 'var(--cyan)' }} />
                     <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>LICENSE MANAGEMENT</h1>
+                    <span style={{ marginLeft: 'auto' }}>
+                        <HelpLink anchor="license" />
+                    </span>
                 </div>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.05em', marginTop: '0.2rem' }}>
                     LICENSE INFO — USAGE STATS — HARDWARE BINDING — SESSIONS

@@ -5,6 +5,7 @@ import {
   Check, Copy, Eye, EyeOff, Handshake, KeyRound, Loader2, Plus, Trash2, X,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
 
 // ─── Types (matching api/routes/developer.py exactly) ───
 
@@ -190,9 +191,14 @@ export default function DeveloperPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, marginBottom: '0.4rem' }}>
-          РОЗРОБНИКАМ
-        </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+            РОЗРОБНИКАМ
+          </h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor="developer" />
+          </span>
+        </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           API-ключі для інтеграції AQOE у власні скрипти й пайплайни, плюс партнерська програма
           для лабораторій/OEM, що хочуть вбудувати AQOE у свій продукт.

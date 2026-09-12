@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { History } from 'lucide-react';
 import { HistoryPanel } from './HistoryPanel';
+import { HelpLink } from '@/components/HelpLink';
 
 // AccentColor kept for API compatibility — visually unified to Matrix Terminal palette
 export type AccentColor = 'emerald' | 'amber' | 'blue' | 'indigo' | 'red' | 'violet' | 'cyan';
@@ -161,7 +162,8 @@ export function ModuleLayout({
         </div>
 
         {/* Live indicator */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+          <HelpLink anchor="assistant" />
           <span className="dot-online" />
           <span style={{
             fontFamily: 'var(--font-mono)',

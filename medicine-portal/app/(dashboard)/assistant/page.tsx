@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   Award,
@@ -279,11 +280,15 @@ function CopyButton({ text }: { text: string }) {
 // ─── Chat Tab ─────────────────────────────────────────────────────────────────
 
 function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: boolean) => void }) {
+  const searchParams = useSearchParams();
   const [sessionMode, setSessionMode] = useState<AgentMode>('semi_auto');
   const [userLevel, setUserLevel] = useState<UserLevel>('beginner');
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
+  // K-226 (02.09.2026): /help's "ПОСТАВИТИ ЗАПИТАННЯ ШІ" links here with
+  // ?q=<контекст> -- prefill only (never auto-send), so the user reviews
+  // and completes the question before it becomes a real, billed LLM call.
+  const [input, setInput] = useState(() => searchParams.get('q') ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -324,6 +329,17 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
     onSessionActiveChange?.(session !== null);
     return () => onSessionActiveChange?.(false);
   }, [session, onSessionActiveChange]);
+
+  // Focus + cursor-to-end once, only when the field actually arrived
+  // pre-filled from ?q= (K-226) -- never steal focus on a plain page visit.
+  useEffect(() => {
+    if (!searchParams.get('q') || !inputRef.current) return;
+    const el = inputRef.current;
+    autoResize(el);
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount only
+  }, []);
 
   // Auto-resize the textarea to fit its content (up to a cap) instead of a
   // fixed 2-row box that forces scrolling inside itself on longer questions.

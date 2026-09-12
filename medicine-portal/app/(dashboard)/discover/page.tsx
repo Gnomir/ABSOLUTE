@@ -1,12 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Award, Beaker, CheckCircle2, Gauge, Loader2, Target, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 
 // ─── Types (matching api/routes/pharma_discovery.py exactly) ───
 
@@ -191,11 +194,15 @@ const DEFAULT_PLATE_SMILES = [
 ].join('\n');
 
 export default function DiscoverPage() {
-  const [tab, setTab] = useState<Tab>('screen');
+  // K-222 (02.09.2026): ?tab=screen|benchmark|plate and ?target= let
+  // /help's "СПРОБУВАТИ" deep-link land on the right sub-tool pre-filled.
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab') as Tab | null;
+  const [tab, setTab] = useState<Tab>(tabParam && ['screen', 'benchmark', 'plate'].includes(tabParam) ? tabParam : 'screen');
   const [targets, setTargets] = useState<TargetsResponse | null>(null);
 
   // Screen form state
-  const [target, setTarget] = useState('EGFR');
+  const [target, setTarget] = useState(searchParams.get('target') ?? 'EGFR');
   const [useRealLibrary, setUseRealLibrary] = useState(false);
   const [nCompounds, setNCompounds] = useState(1_000_000);
   // K-178 (29.08.2026): was a fixed 30 (K-169's fix), before that 10 --
@@ -332,9 +339,14 @@ export default function DiscoverPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, marginBottom: '0.4rem' }}>
-          DISCOVERY PIPELINE
-        </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+            DISCOVERY PIPELINE
+          </h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor={`discover-${tab}`} />
+          </span>
+        </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Оберіть мішень (напр. EGFR) — пайплайн запускає O(1) амплітудний оракул, Precognition-семплінг √N кандидатів,
           скоринг (Lipinski/Veber/binding), ADMET на топ-K та автоматичну EU AI Act сертифікацію.
@@ -504,6 +516,8 @@ export default function DiscoverPage() {
                   </table>
                 </div>
               </div>
+
+              <NextStepsPanel helpAnchor="discover-plate" items={[]} />
             </>
           )}
         </>
@@ -798,6 +812,14 @@ export default function DiscoverPage() {
                   )}
                 </div>
               )}
+
+              <NextStepsPanel
+                helpAnchor="discover-screen"
+                items={[
+                  { text: 'Зберегти найкращі сполуки у бібліотеку', href: '/library' },
+                  { text: 'Перевірити один із кандидатів окремо, з повним скринінгом', href: '/screen' },
+                ]}
+              />
             </>
           )}
         </>
@@ -887,6 +909,8 @@ export default function DiscoverPage() {
                   ))}
                 </div>
               </div>
+
+              <NextStepsPanel helpAnchor="discover-benchmark" items={[]} />
             </>
           )}
         </>

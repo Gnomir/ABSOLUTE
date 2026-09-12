@@ -6,6 +6,7 @@ import {
   History as HistoryIcon, Loader2, ShieldCheck, Star, Trash2,
 } from 'lucide-react';
 import { useHistory, type HistoryItem } from '@/hooks/useHistory';
+import { HelpLink } from '@/components/HelpLink';
 
 // ─── Config ─────────────────────────────────────────────────────────────────
 // The only modules anything in this portal (or a connected MCP agent) ever
@@ -128,6 +129,9 @@ export default function HistoryPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <HistoryIcon size={16} style={{ color: 'var(--mint)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ІСТОРІЯ ДІЙ</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor="history" />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Усі обчислення, виконані під вашим обліковим записом — з сайту напряму або через AI-агента (MCP), підключеного вашим особистим ключем з розділу РОЗРОБНИКАМ. Двигун, кількість кубітів, час обчислення та короткий підсумок результату — для кожного запису.

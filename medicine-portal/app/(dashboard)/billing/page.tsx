@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CreditCard, Download, Loader2, TrendingUp } from 'lucide-react';
 import { BillingService, InvoiceItem, SubscriptionStatus } from '@/lib/services/billing-service';
+import { HelpLink } from '@/components/HelpLink';
 
 const PLAN_LABELS: Record<string, string> = {
     starter: 'STARTER', professional: 'PROFESSIONAL', enterprise: 'ENTERPRISE', unlimited: 'UNLIMITED',
@@ -103,6 +104,9 @@ export default function BillingPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <CreditCard size={14} style={{ color: 'var(--cyan)' }} />
                     <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>BILLING & SUBSCRIPTION</h1>
+                    <span style={{ marginLeft: 'auto' }}>
+                        <HelpLink anchor="billing" />
+                    </span>
                 </div>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.05em', marginTop: '0.2rem' }}>
                     MANAGE SUBSCRIPTION — INVOICES — PLAN UPGRADE

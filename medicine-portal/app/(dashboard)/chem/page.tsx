@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Activity, Atom, Beaker, CheckCircle2, Dna, Flame, FlaskConical, GitCompareArrows, Layers, Loader2,
   Magnet, Thermometer, Waves, X, Zap,
 } from 'lucide-react';
 import apiClient, { extractApiError } from '@/lib/api-client';
+import { HelpLink } from '@/components/HelpLink';
+import { NextStepsPanel } from '@/components/NextStepsPanel';
 
 // ─── Types (matching api/routes/pharma.py + chemistry.py response shapes) ────
 
@@ -39,6 +42,12 @@ interface VQEResult {
   converged: boolean;
   energy_error_hartree: number;
   computation_time_ms: number;
+  // K-215 (02.09.2026, audit/findings/K.md): present in the real API
+  // response (POST /pharma/vqe) but never declared/rendered here -- the
+  // page showed a seemingly-perfect "ЗБІЖНІСТЬ: Так" with no indication
+  // this is a tabulated-reference heuristic, not ab initio chemistry.
+  reference_energy_source?: string;
+  methodology_notes?: string[];
 }
 
 interface ChemistryResult {
@@ -296,6 +305,8 @@ function FoldTab() {
               </div>
             )}
           </div>
+
+          <NextStepsPanel helpAnchor="chem-fold" items={[]} />
         </>
       )}
     </div>
@@ -305,7 +316,15 @@ function FoldTab() {
 // ─── VQE tab ──────────────────────────────────────────────────────────────────
 
 function VqeTab() {
-  const [molecule, setMolecule] = useState<typeof VQE_MOLECULES[number]>('H2O');
+  // K-222 (02.09.2026): ?molecule= lets /help's "СПРОБУВАТИ" deep-link
+  // pre-select a molecule instead of always landing on the default H2O.
+  const searchParams = useSearchParams();
+  const moleculeParam = searchParams.get('molecule');
+  const [molecule, setMolecule] = useState<typeof VQE_MOLECULES[number]>(
+    (VQE_MOLECULES as readonly string[]).includes(moleculeParam ?? '')
+      ? (moleculeParam as typeof VQE_MOLECULES[number])
+      : 'H2O'
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VQEResult | null>(null);
@@ -351,6 +370,14 @@ function VqeTab() {
           <Field label="КУБІТІВ" value={result.qubits_used} title={_QUBIT_FIELD_TOOLTIP} />
         </div>
       )}
+
+      {result?.methodology_notes && result.methodology_notes.length > 0 && (
+        <div style={{ marginTop: '0.75rem', padding: '0.6rem 0.8rem', background: 'var(--amber-dim, rgba(245,158,11,0.08))', border: '1px solid var(--amber)', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          {result.methodology_notes.map((n, i) => <div key={i}>⚠ {n}</div>)}
+        </div>
+      )}
+
+      {result && <NextStepsPanel helpAnchor="chem-vqe" items={[]} />}
     </div>
   );
 }
@@ -579,6 +606,8 @@ function UniversalVqeTab() {
           </div>
         </div>
       )}
+
+      <NextStepsPanel helpAnchor="chem-universal-vqe" items={[]} />
     </div>
   );
 }
@@ -695,6 +724,8 @@ function BondsKineticsTab() {
           </div>
         )}
       </div>
+
+      <NextStepsPanel helpAnchor="chem-bonds" items={[]} />
     </div>
   );
 }
@@ -1144,6 +1175,8 @@ function AdvancedChemTab() {
       {op === 'electronegativity' && <ElectronegativityPanel />}
       {op === 'ionization_potential' && <IonizationPotentialPanel />}
       {op === 'mol_properties' && <MolPropertiesPanel />}
+
+      <NextStepsPanel helpAnchor="chem-advanced" items={[]} />
     </div>
   );
 }
@@ -1151,7 +1184,16 @@ function AdvancedChemTab() {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ChemPage() {
-  const [tab, setTab] = useState<'fold' | 'vqe' | 'universal_vqe' | 'bonds' | 'advanced'>('fold');
+  // K-222 (02.09.2026): ?tab= lands the deep-link on the specific sub-tool.
+  const searchParamsTop = useSearchParams();
+  type ChemTabId = 'fold' | 'vqe' | 'universal_vqe' | 'bonds' | 'advanced';
+  const chemTabParam = searchParamsTop.get('tab') as ChemTabId | null;
+  const validChemTabs: ChemTabId[] = ['fold', 'vqe', 'universal_vqe', 'bonds', 'advanced'];
+  const [tab, setTab] = useState<ChemTabId>(chemTabParam && validChemTabs.includes(chemTabParam) ? chemTabParam : 'fold');
+  const HELP_ANCHOR_BY_CHEM_TAB: Record<ChemTabId, string> = {
+    fold: 'chem-fold', vqe: 'chem-vqe', universal_vqe: 'chem-universal-vqe',
+    bonds: 'chem-bonds', advanced: 'chem-advanced',
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -1159,6 +1201,9 @@ export default function ChemPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <Beaker size={16} style={{ color: 'var(--mint)' }} />
           <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ХІМІЯ</h1>
+          <span style={{ marginLeft: 'auto' }}>
+            <HelpLink anchor={HELP_ANCHOR_BY_CHEM_TAB[tab]} />
+          </span>
         </div>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
           Згортання білків (AlphaFold-подібний профіль), квантова хімія (VQE), фізико-хімічні властивості зв&apos;язків і реакцій та розширені інструменти (енергія зв&apos;язування, динаміка, ентальпія, електронегативність, іонізація).
