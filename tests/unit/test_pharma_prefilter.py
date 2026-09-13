@@ -788,6 +788,39 @@ class TestStructuralFilterChoice:
         )
         assert completed["stats"]["total_retained"] == 1
 
+    @pytest.mark.asyncio
+    async def test_lipinski_failure_skips_expensive_smarts_gate(self):
+        """K-272 (13.09.2026, cheap-then-expensive cascade): proves the
+        optimization ENGAGES, not just that the outcome is correct -- RDKit's
+        FilterCatalog SMARTS match (measured ~667 compounds/sec, the slowest
+        remaining per-compound call in the hot loop at full-library scale)
+        must never be paid for a candidate that already failed a cheaper
+        mandatory check (Lipinski/property-PAINS/ring). Hexadecane
+        (CCCCCCCCCCCCCCCC, MW=226 -- passes Stage -1's MW pre-screen, LogP=
+        6.49 -- fails Lipinski's <=5 cutoff) is the doomed candidate;
+        caffeine (real Lipinski pass) proves the gate still actually runs
+        when a candidate legitimately reaches it."""
+        from unittest.mock import patch
+        from api.utils.cheminformatics import compute_filter_catalog_alert as real_alert
+
+        called_with = []
+
+        def _spy_alert(smiles, catalog_name="PAINS"):
+            called_with.append(smiles)
+            return real_alert(smiles, catalog_name)
+
+        hexadecane = "CCCCCCCCCCCCCCCC"
+        with patch("api.utils.cheminformatics.compute_filter_catalog_alert", side_effect=_spy_alert):
+            completed = await _run_cascade(
+                "job-sf-5",
+                [("hexadecane", hexadecane, 78.0), ("caffeine", CAFFEINE, 78.0)],
+                min_score=0.0, structural_filter="BRENK", gate_on_structural_filter=True,
+            )
+
+        assert hexadecane not in called_with  # already-doomed by Lipinski -- never reached SMARTS
+        assert CAFFEINE in called_with        # legitimately reached the gate
+        assert completed["stats"]["total_retained"] == 1  # only caffeine survives
+
 
 class TestUploadEndpointStructuralFilter:
     def _upload(self, client, content, filename="batch.csv", **form):

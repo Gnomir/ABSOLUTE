@@ -582,12 +582,25 @@ async def run_prefilter_job(
                 if not ring_desc.get("error"):
                     bit_flags |= 0b1000  # bit3: 3D descriptors available
 
-                # K-265: only paid for when a researcher opts into gating on
-                # a structural filter catalog -- cached here so Stage 2's
-                # informational structural_filter_alert reuses this same
-                # verdict instead of recomputing it for the same molecule.
+                # K-265/K-272 (13.09.2026, audit/findings/K.md -- cheap-then-
+                # expensive cascade, same pattern as Stage -1's MW pre-screen):
+                # RDKit's FilterCatalog SMARTS engine measured only ~667
+                # compounds/sec (vs Rust's ~80-95k/sec for the descriptors
+                # above) -- at full-library scale with gate_on_structural_
+                # filter=True this was the single most expensive per-compound
+                # call left in the hot loop. required_mask demands bit1
+                # (Lipinski) AND bit2 (property-PAINS) AND bit3 (ring) AND
+                # bit4 (this gate) all together -- so a candidate that has
+                # ALREADY failed any of bits 1-3 can never survive Stage 0
+                # regardless of what this check would say, and paying for
+                # RDKit's SMARTS match on it is pure waste. Skipping it here
+                # changes NOTHING about the final Stage 0 survivor set (only
+                # already-doomed candidates are skipped), verified by
+                # tests/unit/test_pharma_prefilter.py's existing structural-
+                # filter suite staying green.
                 structural_alert = None
-                if gate_on_structural_filter:
+                _CHEAP_GATES_PASSED = 0b1110  # bit1 | bit2 | bit3
+                if gate_on_structural_filter and (bit_flags & _CHEAP_GATES_PASSED) == _CHEAP_GATES_PASSED:
                     structural_alert = compute_filter_catalog_alert(smiles, structural_filter)
                     if structural_alert.get("type") == "NONE":
                         bit_flags |= GATE_STRUCTURAL_FILTER_BIT  # bit4: clean per chosen catalog
@@ -606,9 +619,16 @@ async def run_prefilter_job(
                         failed_checks.append(f"PAINS-збіг (властивості): {pains.get('type')}")
                     if not (bit_flags & 0b1000):
                         failed_checks.append(f"не вдалось обчислити кільцеві дескриптори: {ring_desc.get('error')}")
-                    if gate_on_structural_filter and not (bit_flags & GATE_STRUCTURAL_FILTER_BIT):
+                    if (gate_on_structural_filter and structural_alert is not None
+                            and not (bit_flags & GATE_STRUCTURAL_FILTER_BIT)):
+                        # structural_alert stays None (never evaluated -- see
+                        # the cheap-then-expensive cascade above) when a
+                        # cheaper mandatory check already failed; the reasons
+                        # already appended above (Lipinski/PAINS-властивості/
+                        # кільцеві дескриптори) fully explain the rejection
+                        # in that case, so no fabricated "not run" entry here.
                         failed_checks.append(f"{structural_filter}-збіг: "
-                                              f"{(structural_alert or {}).get('description')}")
+                                              f"{structural_alert.get('description')}")
                     _log_rejection(i, "stage_0", "; ".join(failed_checks))
 
             # ── Stage 0: Zero-IO structural gate (this chunk) ─────────────────
