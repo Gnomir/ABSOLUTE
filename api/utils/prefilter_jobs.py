@@ -124,7 +124,8 @@ async def mark_completed(
                 stage0_survivors = :stage0_survivors, stage1_survivors = :stage1_survivors,
                 mean_score = :mean_score, p50_score = :p50_score,
                 p90_score = :p90_score, p99_score = :p99_score,
-                audit_hash = :audit_hash, rejection_log = :rejection_log
+                audit_hash = :audit_hash, rejection_log = :rejection_log,
+                eu_ai_act_certificate = :eu_ai_act_certificate
             WHERE id = :id
         """), {
             "id": job_id,
@@ -138,6 +139,7 @@ async def mark_completed(
             "p99_score": stats.get("p99_score"),
             "audit_hash": stats.get("audit_hash"),
             "rejection_log": json.dumps(stats["rejection_log"]) if stats.get("rejection_log") is not None else None,
+            "eu_ai_act_certificate": json.dumps(stats["eu_ai_act_certificate"]) if stats.get("eu_ai_act_certificate") is not None else None,
         })
         await session.commit()
 
@@ -161,7 +163,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                    pharmacophore_dim_n, total_input, total_retained,
                    stage0_survivors, stage1_survivors,
                    mean_score, p50_score, p90_score, p99_score,
-                   audit_hash, rejection_log,
+                   audit_hash, rejection_log, eu_ai_act_certificate,
                    request_params, error, created_at, started_at, completed_at
             FROM prefilter_jobs WHERE id = :id
         """), {"id": job_id})
@@ -202,6 +204,9 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         # list/None on read, same auto-decode behavior noted below for
         # pains_alert/pains_smarts_alert.
         "rejection_log": m["rejection_log"],
+        # K-276: same auto-decoded json-typed column behavior as
+        # rejection_log above -- None unless certify=True was requested.
+        "eu_ai_act_certificate": m["eu_ai_act_certificate"],
         "request_params": json.loads(m["request_params"]) if m["request_params"] else None,
         "error": m["error"],
         "created_at": _isoformat(m["created_at"]),
@@ -355,6 +360,7 @@ async def run_prefilter_job(
     structural_filter: str = "PAINS",
     gate_on_structural_filter: bool = False,
     cascade_depth: str = "full",
+    certify: bool = False,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
@@ -578,7 +584,25 @@ async def run_prefilter_job(
                 if pains.get("type") == "NONE":
                     bit_flags |= 0b0100  # bit2: no PAINS alert
 
-                ring_desc = compute_ring_descriptors(smiles)
+                # K-275 (14.09.2026, audit/findings/K.md): ring descriptors
+                # come FREE out of the same batched Rust call above (the
+                # engine already builds the ring-bond set to compute rot_
+                # bonds) -- reuse them instead of a second, separate per-
+                # compound RDKit round-trip. Measured as ~39% of full E2E
+                # production time post-K-272 (Dissertation §10.6), the
+                # largest remaining per-compound RDKit cost in this loop.
+                # Falls back to the old per-compound call only when the
+                # batch didn't come from the native engine (RDKit/pure-
+                # Python fallback paths, which never had these 3 fields).
+                if desc.get("ring_heavy_atoms") is not None:
+                    ring_desc = {
+                        "ring_heavy_atoms": desc["ring_heavy_atoms"],
+                        "total_heavy_atoms": desc["total_heavy_atoms"],
+                        "molecular_volume_angstrom3": desc["molecular_volume_angstrom3"],
+                        "engine": desc.get("engine"), "error": None,
+                    }
+                else:
+                    ring_desc = compute_ring_descriptors(smiles)
                 if not ring_desc.get("error"):
                     bit_flags |= 0b1000  # bit3: 3D descriptors available
 
@@ -844,6 +868,45 @@ async def run_prefilter_job(
             "audit_hash": audit_hash,
             "rejection_log": rejection_log,
         }
+
+        # K-276 (14.09.2026, audit/findings/K.md, Dissertation
+        # Recommendation §9.4): opt-in EU AI Act Article 9 assessment,
+        # same infrastructure/pattern already used by pharma.py/pharma_
+        # cascade.py/pharma_chem.py/pharma_discovery.py/universal_
+        # cascade.py (api/utils/eu_ai_act.py) -- never blocks or changes
+        # the cascade's own accept/reject behavior, purely additive. The
+        # real, already-computed audit_hash (K-261, this job's own
+        # reproducibility fingerprint) is attached as supporting evidence
+        # alongside the standard assessment, not passed AS the O(1)
+        # amplitude_proof field (a different, specific meaning -- this
+        # cascade's score isn't the frozen amplitude formula's own proof).
+        eu_ai_act_certificate = None
+        if certify:
+            try:
+                from api.utils.eu_ai_act import assess_article9, issue_certificate
+                assessment = assess_article9(system_id=job_id, domain="pharma")
+                if assessment.compliant:
+                    cert = issue_certificate(assessment, job_id, 1.0)
+                    eu_ai_act_certificate = {
+                        "certificate_id": cert.certificate_id,
+                        "issued_at": cert.issued_at,
+                        "domain": cert.domain,
+                        "risk_level": cert.risk_level,
+                        "overall_score": cert.overall_score,
+                        "immutable_hash": cert.immutable_hash,
+                        "audit_hash": audit_hash,
+                    }
+                else:
+                    eu_ai_act_certificate = {
+                        "compliant": False,
+                        "overall_score": assessment.overall_score,
+                        "risk_level": assessment.risk_level.value,
+                        "failed_checks": [c.requirement_id for c in assessment.checks if not c.passed],
+                    }
+            except Exception as exc:
+                logger.warning("Prefilter job %s: EU AI Act assessment failed, "
+                                "continuing without certificate: %s", job_id, exc)
+        stats["eu_ai_act_certificate"] = eu_ai_act_certificate
 
         await mark_completed(job_id, stats, final_results)
 

@@ -37,6 +37,150 @@ def run(coro):
     return asyncio.run(coro)
 
 
+class TestPrefilterScreenListed:
+    """K-274 (14.09.2026, audit/findings/K.md): prefilter_screen had ZERO
+    dispatch test coverage before this class -- only prefilter_docking_
+    export and alphafold_protein_lookup (both newer additions) had tests.
+    Also closes a real parity gap found by comparing the site UI
+    (medicine-portal/app/(dashboard)/prefilter/page.tsx) and aqoe-cli
+    (aqoe-cli/aqoe_cli/main.py's `prefilter upload`, already fully
+    parameter-complete) against this MCP tool: curated_target/detailed_
+    rejection_log/structural_filter/gate_on_structural_filter/
+    cascade_depth were present on the site and CLI but entirely absent
+    from this tool's schema AND its dispatch body (never passed to
+    upload_data at all)."""
+
+    def setup_method(self):
+        server = _load_mcp_server()
+        self.tools = {t.name: t for t in run(server.list_tools())}
+
+    def test_tool_is_registered(self):
+        assert "prefilter_screen" in self.tools
+
+    def test_schema_has_full_parity_with_site_and_cli(self):
+        props = self.tools["prefilter_screen"].inputSchema["properties"]
+        for field in (
+            "curated_target", "detailed_rejection_log", "structural_filter",
+            "gate_on_structural_filter", "cascade_depth",
+        ):
+            assert field in props, f"{field} missing from prefilter_screen schema"
+
+    def test_cascade_depth_enum_matches_site_and_cli(self):
+        prop = self.tools["prefilter_screen"].inputSchema["properties"]["cascade_depth"]
+        assert prop["enum"] == ["stage0_only", "stage0_1", "full"]
+        assert prop["default"] == "full"
+
+
+class TestPrefilterScreenDispatch:
+    """Live-shaped dispatch tests -- mocks only the HTTP boundary
+    (api.post_multipart/api.get), same convention as
+    TestPrefilterDockingExportDispatch above."""
+
+    @staticmethod
+    def _mock_job(**overrides):
+        job = {
+            "status": "completed", "total_input": 1, "stage0_survivors": 1,
+            "stage1_survivors": 1, "total_retained": 1, "mean_score": 0.9,
+            "p50_score": 0.9, "p90_score": 0.9, "p99_score": 0.9,
+            "audit_hash": "deadbeef", "rejection_log": None, "results": [],
+        }
+        job.update(overrides)
+        return job
+
+    def test_new_parameters_reach_upload_data(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post_multipart",
+                           AsyncMock(return_value={"job_id": "job-1"})) as mock_upload, \
+             patch.object(server.api, "get", AsyncMock(return_value=self._mock_job())):
+            run(server.call_tool("prefilter_screen", {
+                "compounds": [{"smiles": "CC(=O)Oc1ccccc1C(O)=O"}],
+                "structural_filter": "BRENK",
+                "gate_on_structural_filter": True,
+                "cascade_depth": "stage0_1",
+                "detailed_rejection_log": True,
+            }))
+        _, kwargs = mock_upload.await_args
+        data = kwargs["data"]
+        assert data["structural_filter"] == "BRENK"
+        assert data["gate_on_structural_filter"] == "true"
+        assert data["cascade_depth"] == "stage0_1"
+        assert data["detailed_rejection_log"] == "true"
+
+    def test_defaults_match_site_and_cli(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post_multipart",
+                           AsyncMock(return_value={"job_id": "job-1"})) as mock_upload, \
+             patch.object(server.api, "get", AsyncMock(return_value=self._mock_job())):
+            run(server.call_tool("prefilter_screen", {
+                "compounds": [{"smiles": "CC(=O)Oc1ccccc1C(O)=O"}],
+            }))
+        _, kwargs = mock_upload.await_args
+        data = kwargs["data"]
+        assert data["structural_filter"] == "PAINS"
+        assert data["cascade_depth"] == "full"
+        assert "gate_on_structural_filter" not in data
+        assert "detailed_rejection_log" not in data
+
+    def test_curated_target_takes_priority_over_reference_smiles(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post_multipart",
+                           AsyncMock(return_value={"job_id": "job-1"})) as mock_upload, \
+             patch.object(server.api, "get", AsyncMock(return_value=self._mock_job())):
+            run(server.call_tool("prefilter_screen", {
+                "compounds": [{"smiles": "CC(=O)Oc1ccccc1C(O)=O"}],
+                "curated_target": "egfr",
+                "reference_active_smiles": ["CCO"],
+                "target_similarity_weight": 0.7,
+            }))
+        _, kwargs = mock_upload.await_args
+        data = kwargs["data"]
+        assert data["curated_target"] == "egfr"
+        assert "reference_active_smiles" not in data
+        assert data["target_similarity_weight"] == 0.7
+
+    def test_response_includes_audit_hash_and_rejection_log(self):
+        server = _load_mcp_server()
+        job = self._mock_job(audit_hash="realhash123",
+                              rejection_log=[{"compound_id": "c1", "stage": "stage_0", "reason": "x"}])
+        with patch.object(server.api, "post_multipart",
+                           AsyncMock(return_value={"job_id": "job-1"})), \
+             patch.object(server.api, "get", AsyncMock(return_value=job)):
+            result = run(server.call_tool("prefilter_screen", {
+                "compounds": [{"smiles": "CC(=O)Oc1ccccc1C(O)=O"}],
+            }))
+        text = result[0].text
+        assert "realhash123" in text
+        assert "stage_0" in text
+
+    def test_certify_forwarded_and_response_includes_certificate(self):
+        """K-276: EU AI Act Article 9 assessment/certificate."""
+        server = _load_mcp_server()
+        job = self._mock_job(eu_ai_act_certificate={
+            "certificate_id": "cert123", "risk_level": "high", "overall_score": 1.0,
+            "immutable_hash": "a" * 64,
+        })
+        with patch.object(server.api, "post_multipart",
+                           AsyncMock(return_value={"job_id": "job-1"})) as mock_upload, \
+             patch.object(server.api, "get", AsyncMock(return_value=job)):
+            result = run(server.call_tool("prefilter_screen", {
+                "compounds": [{"smiles": "CC(=O)Oc1ccccc1C(O)=O"}],
+                "certify": True,
+            }))
+        _, kwargs = mock_upload.await_args
+        assert kwargs["data"]["certify"] == "true"
+        assert "cert123" in result[0].text
+
+    def test_certify_off_by_default(self):
+        server = _load_mcp_server()
+        with patch.object(server.api, "post_multipart",
+                           AsyncMock(return_value={"job_id": "job-1"})) as mock_upload, \
+             patch.object(server.api, "get", AsyncMock(return_value=self._mock_job())):
+            run(server.call_tool("prefilter_screen", {
+                "compounds": [{"smiles": "CC(=O)Oc1ccccc1C(O)=O"}],
+            }))
+        assert "certify" not in mock_upload.await_args[1]["data"]
+
+
 class TestPrefilterDockingExportListed:
     def setup_method(self):
         server = _load_mcp_server()

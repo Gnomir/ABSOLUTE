@@ -282,6 +282,17 @@ async def upload_prefilter_batch(
                      "(real score, no 3D/ΔG refinement); 'full' (default) "
                      "runs the complete cascade.",
     ),
+    certify: bool = Form(
+        False,
+        description="OPTIONAL (K-276): run a real EU AI Act Article 9 risk-"
+                     "management assessment for this job and, if compliant, "
+                     "issue a real immutable-hash compliance certificate — "
+                     "the same infrastructure and pattern already used by "
+                     "/pharma/screen, /pharma/cascade-screen, /pharma-chem/"
+                     "analyze, /pharma/discovery/screen. Never blocks or "
+                     "changes the cascade's own accept/reject behavior; "
+                     "purely additive, off by default.",
+    ),
 ):
     """Submit a batch of compounds for the 3-stage cascade pre-filter
     (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
@@ -341,6 +352,7 @@ async def upload_prefilter_batch(
             "structural_filter": structural_filter,
             "gate_on_structural_filter": gate_on_structural_filter,
             "cascade_depth": cascade_depth,
+            "certify": certify,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
@@ -351,6 +363,7 @@ async def upload_prefilter_batch(
         ref_actives, target_similarity_weight,
         curated_target, detailed_rejection_log,
         structural_filter, gate_on_structural_filter, cascade_depth,
+        certify,
     )
 
     return PrefilterUploadResponse(

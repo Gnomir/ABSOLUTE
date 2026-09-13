@@ -44,9 +44,18 @@ assert RECORD_DTYPE.itemsize == 16, (
     f"{RECORD_DTYPE.itemsize}"
 )
 
-# Same 4-bit requirement mask as the prototype's is_valid_candidate():
-# Lipinski pass (bit0) + no PAINS alert (bit1) + no Brenk alert (bit2) +
-# charset-valid SMILES already parsed upstream (bit3).
+# Same 4-bit requirement mask as the prototype's is_valid_candidate().
+# K-275 (14.09.2026, audit/findings/K.md, Dissertation §6.3): fixed a
+# real docstring/code discrepancy found by direct reading of the actual
+# bit-setting logic (api/utils/prefilter_jobs.py) -- this comment
+# previously claimed "no Brenk alert (bit2)", but no Brenk-specific
+# check exists anywhere in Stage 0; bit2 is set from the SAME property-
+# based _pains_alert() result as bit1's neighbor, and the real ordering
+# is: valid parse (bit0) + Lipinski pass (bit1) + no property-based
+# PAINS alert (bit2) + ring descriptors available (bit3, K-249/K-252's
+# rigidity_factor precondition, not "charset-valid SMILES" -- charset
+# validation happens even earlier, before a compound reaches this mask
+# at all).
 REQUIRED_MASK = 0b01111
 
 
@@ -84,8 +93,9 @@ def unpack_records(buffer: bytes) -> np.ndarray:
 # researcher-chosen structural filter catalog (BRENK/NIH/ZINC/ChEMBL-*,
 # api/utils/cheminformatics.py::FILTER_CATALOGS) to ACTUALLY gate Stage 0,
 # not just inform. Off by default -- REQUIRED_MASK's existing 4 bits
-# (Lipinski/PAINS/Brenk-property/charset) are untouched; a caller opts in
-# by passing GATE_STRUCTURAL_FILTER_BIT | REQUIRED_MASK as required_mask.
+# (valid parse/Lipinski/property-PAINS/ring descriptors) are untouched;
+# a caller opts in by passing GATE_STRUCTURAL_FILTER_BIT | REQUIRED_MASK
+# as required_mask.
 GATE_STRUCTURAL_FILTER_BIT = 0b10000
 
 

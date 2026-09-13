@@ -124,7 +124,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
                         reference_active_smiles=None, target_similarity_weight=0.5,
                         curated_target=None, detailed_rejection_log=False,
                         structural_filter="PAINS", gate_on_structural_filter=False,
-                        cascade_depth="full"):
+                        cascade_depth="full", certify=False):
     """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
     (module-level, not a base-class method, so the latter doesn't re-run the
     former's test methods via inheritance)."""
@@ -147,6 +147,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
             reference_active_smiles, target_similarity_weight,
             curated_target, detailed_rejection_log,
             structural_filter, gate_on_structural_filter, cascade_depth,
+            certify,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"
     return completed
@@ -281,6 +282,36 @@ class TestStageMinus1CheapPreScreen:
 
         assert ASPIRIN in called_with
         assert ATORVASTATIN not in called_with  # never reached descriptor computation
+
+    @pytest.mark.asyncio
+    async def test_ring_descriptors_come_from_batch_not_separate_rdkit_call(self):
+        """K-275 (14.09.2026): proves the optimization ENGAGES -- when the
+        native engine's batch already supplies ring_heavy_atoms/total_
+        heavy_atoms/molecular_volume_angstrom3 (free, reused from the same
+        graph built for rot_bonds), compute_ring_descriptors() must never
+        be called again per-compound. This was measured as ~39% of full
+        E2E production time post-K-272 (Dissertation §10.6) -- the largest
+        remaining per-compound RDKit cost in the hot loop before this fix."""
+        from unittest.mock import patch
+        import api.utils.cheminformatics as chem
+        try:
+            import omega_core_native  # noqa: F401
+        except ImportError:
+            pytest.skip("omega_core_native not built in this environment")
+
+        real_ring = chem.compute_ring_descriptors
+        called_with = []
+
+        def _spy_ring(smiles):
+            called_with.append(smiles)
+            return real_ring(smiles)
+
+        with patch("api.utils.cheminformatics.compute_ring_descriptors", side_effect=_spy_ring):
+            completed = await _run_cascade(
+                "job-ring-1", [("aspirin", ASPIRIN, 78.0)], min_score=0.0,
+            )
+        assert completed["stats"]["total_retained"] == 1
+        assert called_with == []  # ring descriptors came from the batch, not a second RDKit call
 
 
 class TestTargetAwareTanimotoBoostCascade:
@@ -820,6 +851,52 @@ class TestStructuralFilterChoice:
         assert hexadecane not in called_with  # already-doomed by Lipinski -- never reached SMARTS
         assert CAFFEINE in called_with        # legitimately reached the gate
         assert completed["stats"]["total_retained"] == 1  # only caffeine survives
+
+
+class TestEuAiActCertification:
+    """K-276 (14.09.2026, audit/findings/K.md, Dissertation Recommendation
+    §9.4): opt-in EU AI Act Article 9 assessment/certificate, same real
+    infrastructure (api/utils/eu_ai_act.py) already used by pharma.py/
+    pharma_cascade.py/pharma_chem.py/pharma_discovery.py/universal_
+    cascade.py -- purely additive, off by default, never changes cascade
+    accept/reject behavior."""
+
+    @pytest.mark.asyncio
+    async def test_off_by_default_no_certificate(self):
+        completed = await _run_cascade("job-cert-1", [("aspirin", ASPIRIN, 78.0)], min_score=0.0)
+        assert completed["stats"]["eu_ai_act_certificate"] is None
+
+    @pytest.mark.asyncio
+    async def test_certify_true_issues_real_certificate(self):
+        completed = await _run_cascade(
+            "job-cert-2", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, certify=True,
+        )
+        cert = completed["stats"]["eu_ai_act_certificate"]
+        assert cert is not None
+        assert cert["risk_level"] == "high"
+        assert cert["overall_score"] == 1.0
+        assert len(cert["immutable_hash"]) == 64  # real SHA-256 hex digest
+        assert cert["audit_hash"] == completed["stats"]["audit_hash"]
+
+    @pytest.mark.asyncio
+    async def test_certify_does_not_change_cascade_outcome(self):
+        """Same input, only difference is certify -- funnel must be identical."""
+        without = await _run_cascade("job-cert-3a", [("aspirin", ASPIRIN, 78.0)], min_score=0.0)
+        withc = await _run_cascade("job-cert-3b", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, certify=True)
+        assert without["stats"]["total_retained"] == withc["stats"]["total_retained"]
+        assert without["results"][0]["score_p"] == withc["results"][0]["score_p"]
+
+    @pytest.mark.asyncio
+    async def test_assessment_failure_does_not_fail_the_job(self):
+        """A broken/unavailable eu_ai_act module must degrade gracefully --
+        never take down the whole prefilter job over an optional add-on."""
+        from unittest.mock import patch
+        with patch("api.utils.eu_ai_act.assess_article9", side_effect=RuntimeError("boom")):
+            completed = await _run_cascade(
+                "job-cert-4", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, certify=True,
+            )
+        assert completed["stats"]["eu_ai_act_certificate"] is None
+        assert completed["stats"]["total_retained"] == 1  # cascade itself unaffected
 
 
 class TestUploadEndpointStructuralFilter:

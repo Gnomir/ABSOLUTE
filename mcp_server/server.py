@@ -634,9 +634,20 @@ async def list_tools() -> list[types.Tool]:
                 "by real 2D Tanimoto similarity (RDKit Morgan fingerprints) blended "
                 "into the final score — the caller decides whether to use this and at "
                 "what weight; the platform never verifies the references are "
-                "genuinely active. Returns per-compound results plus a funnel "
-                "(stage0_survivors / stage1_survivors / total_retained) showing where "
-                "each candidate was screened out, not just a final count."
+                "genuinely active. curated_target (K-260) is an alternative to "
+                "reference_active_smiles, picking from an already-curated real ChEMBL "
+                "target list. structural_filter/gate_on_structural_filter (K-265) choose "
+                "a real, named RDKit FilterCatalog (default PAINS) and optionally make "
+                "Stage 0 actually gate on it, not just annotate it. cascade_depth "
+                "(K-265) trades ranking granularity for speed (stage0_only/stage0_1/full, "
+                "default full). detailed_rejection_log (K-262) records why each excluded "
+                "candidate was dropped. certify (K-276) runs a real EU AI Act Article 9 "
+                "assessment and, if compliant, issues a real compliance certificate. "
+                "Returns per-compound results plus a funnel "
+                "(stage0_survivors / stage1_survivors / total_retained), an audit_hash "
+                "(reproducibility fingerprint, K-261), rejection_log when requested, and "
+                "eu_ai_act_certificate when requested — the same fields the website and "
+                "aqoe-cli expose, not a subset."
             ),
             inputSchema={
                 "type": "object",
@@ -683,6 +694,36 @@ async def list_tools() -> list[types.Tool]:
                         "type": "number",
                         "description": "Weight of Target-Aware Tanimoto similarity in the blended final score (1-weight applies to the Stage-2 score). Only used when reference_active_smiles is set. Higher values can substantially reorder results — verify your reference set's quality first.",
                         "default": 0.5, "minimum": 0.0, "maximum": 1.0,
+                    },
+                    "curated_target": {
+                        "type": "string",
+                        "description": "OPTIONAL (K-260): alternative to reference_active_smiles -- pick one of the already-curated targets from the real ChEMBL potent-actives set (see GET /pharma/prefilter/curated-targets on the site/CLI for the list) instead of supplying your own reference SMILES. Mutually exclusive with reference_active_smiles.",
+                    },
+                    "detailed_rejection_log": {
+                        "type": "boolean",
+                        "description": "OPTIONAL (K-262): record WHY each excluded candidate was dropped (which stage, which check), capped at 500 entries, instead of only the aggregate funnel counts. Off by default -- adds bookkeeping overhead per candidate.",
+                        "default": False,
+                    },
+                    "structural_filter": {
+                        "type": "string",
+                        "description": "OPTIONAL (K-265): which real, named RDKit FilterCatalog to report on each Stage-2 survivor (PAINS/BRENK/NIH/ZINC/CHEMBL_* -- see GET /pharma/prefilter/filter-catalogs for the full list). Default PAINS. Informational unless gate_on_structural_filter is also set.",
+                        "default": "PAINS",
+                    },
+                    "gate_on_structural_filter": {
+                        "type": "boolean",
+                        "description": "OPTIONAL (K-265): when true, Stage 0 ACTUALLY excludes candidates with a real match in structural_filter, not just annotates them.",
+                        "default": False,
+                    },
+                    "cascade_depth": {
+                        "type": "string",
+                        "enum": ["stage0_only", "stage0_1", "full"],
+                        "description": "OPTIONAL (K-265): 'stage0_only' stops after the structural gate (fastest, no numeric ranking -- score_p=1.0 for all survivors); 'stage0_1' stops after Hilbert-Tree scoring (no 3D/ΔG); 'full' (default) runs the complete cascade.",
+                        "default": "full",
+                    },
+                    "certify": {
+                        "type": "boolean",
+                        "description": "OPTIONAL (K-276): run a real EU AI Act Article 9 risk-management assessment for this job and, if compliant, issue a real immutable-hash compliance certificate. Never blocks or changes the cascade's own accept/reject behavior; purely additive, off by default.",
+                        "default": False,
                     },
                 },
                 "required": ["compounds"],
@@ -1505,12 +1546,29 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
             "top_k": top_k,
             "pharmacophore_dim_n": pharmacophore_dim_n,
             "target_pocket_volume_angstrom3": target_pocket_volume,
+            "cascade_depth": args.get("cascade_depth", "full"),
+            "structural_filter": args.get("structural_filter", "PAINS"),
         }
-        # K-257: optional Target-Aware Tanimoto -- off unless the caller
-        # supplies real reference actives. The route accepts these as one
-        # free-text field (newline/comma separated), same as the site UI.
+        if args.get("certify"):
+            upload_data["certify"] = "true"
+        if args.get("gate_on_structural_filter"):
+            upload_data["gate_on_structural_filter"] = "true"
+        if args.get("detailed_rejection_log"):
+            upload_data["detailed_rejection_log"] = "true"
+
+        # K-260: curated_target is mutually exclusive with reference_active_
+        # smiles (same convention the route itself enforces for the site/
+        # CLI) -- curated_target takes priority if a caller somehow sets
+        # both, matching neither interface offering both at once anyway.
+        curated_target = args.get("curated_target")
         ref_actives = [s for s in args.get("reference_active_smiles", []) if s and s.strip()]
-        if ref_actives:
+        if curated_target:
+            upload_data["curated_target"] = curated_target
+            upload_data["target_similarity_weight"] = args.get("target_similarity_weight", 0.5)
+        elif ref_actives:
+            # K-257: optional Target-Aware Tanimoto -- off unless the caller
+            # supplies real reference actives. The route accepts these as one
+            # free-text field (newline/comma separated), same as the site UI.
             upload_data["reference_active_smiles"] = "\n".join(ref_actives)
             upload_data["target_similarity_weight"] = args.get("target_similarity_weight", 0.5)
 
@@ -1555,6 +1613,13 @@ async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
             "p50_score": job.get("p50_score"),
             "p90_score": job.get("p90_score"),
             "p99_score": job.get("p99_score"),
+            # K-261: reproducibility fingerprint -- same input always yields
+            # the same hash, independent of job_id. K-262: only non-empty
+            # when detailed_rejection_log was requested above.
+            "audit_hash": job.get("audit_hash"),
+            "rejection_log": job.get("rejection_log"),
+            # K-276: only non-null when certify=True was requested above.
+            "eu_ai_act_certificate": job.get("eu_ai_act_certificate"),
             "results": job.get("results", []),
         }
 

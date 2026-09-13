@@ -480,6 +480,18 @@ pub struct Descriptors {
     pub hba: i32,
     pub rot_bonds: i32,
     pub formula: String,
+    // K-275 (14.09.2026, audit/findings/K.md): same 3 fields
+    // api/utils/cheminformatics.py::compute_ring_descriptors() computes,
+    // folded into this same batched call instead of a second per-compound
+    // RDKit round-trip -- ring_heavy_atoms/total_heavy_atoms reuse the
+    // ring_bi set and atom list already built below for rot_bonds/MW, so
+    // this is free (no extra graph traversal), unlike the old design where
+    // prefilter_jobs.py called compute_ring_descriptors(smiles) separately
+    // per compound (measured ~39% of full E2E time post-K-272, Dissertation
+    // §10.6).
+    pub ring_heavy_atoms: i32,
+    pub total_heavy_atoms: i32,
+    pub molecular_volume_angstrom3: f64,
     pub error: Option<String>,
 }
 
@@ -564,6 +576,18 @@ fn compute_descriptors(mol: &ParsedMol) -> Descriptors {
         .sum();
     let logp = heavy_logp + h_logp;
 
+    // ── Ring descriptors (K-275): same definition as compute_ring_
+    // descriptors() -- an atom is a "ring atom" iff it's an endpoint of
+    // any ring bond (ring_bi, already computed above for rot_bonds).
+    // total_heavy_atoms = n since this parser never materializes H as a
+    // graph node (matches RDKit's GetNumHeavyAtoms()). Volume is the same
+    // disclosed 1.5-A^3-per-Dalton approximation, not a real conformer.
+    let mut ring_atom_idx: HashSet<usize> = HashSet::new();
+    for &bi in &ring_bi {
+        ring_atom_idx.insert(mol.bonds[bi].a);
+        ring_atom_idx.insert(mol.bonds[bi].b);
+    }
+
     Descriptors {
         mw: round4(mw),
         logp: round3(logp),
@@ -571,6 +595,9 @@ fn compute_descriptors(mol: &ParsedMol) -> Descriptors {
         hba,
         rot_bonds,
         formula,
+        ring_heavy_atoms: ring_atom_idx.len() as i32,
+        total_heavy_atoms: n as i32,
+        molecular_volume_angstrom3: (mw * 1.5 * 100.0).round() / 100.0,
         error: None,
     }
 }
@@ -977,6 +1004,9 @@ pub fn parse_smiles_batch_native(py: Python, smiles_list: Vec<String>) -> PyResu
                 d.set_item("hba", desc.hba)?;
                 d.set_item("rot_bonds", desc.rot_bonds)?;
                 d.set_item("formula", desc.formula)?;
+                d.set_item("ring_heavy_atoms", desc.ring_heavy_atoms)?;
+                d.set_item("total_heavy_atoms", desc.total_heavy_atoms)?;
+                d.set_item("molecular_volume_angstrom3", desc.molecular_volume_angstrom3)?;
                 d.set_item("engine", "rust_native")?;
                 d.set_item("error", py.None())?;
             }
@@ -987,6 +1017,9 @@ pub fn parse_smiles_batch_native(py: Python, smiles_list: Vec<String>) -> PyResu
                 d.set_item("hba", py.None())?;
                 d.set_item("rot_bonds", py.None())?;
                 d.set_item("formula", py.None())?;
+                d.set_item("ring_heavy_atoms", py.None())?;
+                d.set_item("total_heavy_atoms", py.None())?;
+                d.set_item("molecular_volume_angstrom3", py.None())?;
                 d.set_item("engine", "rust_native")?;
                 d.set_item("error", format!("Invalid SMILES: could not parse '{}'", smiles))?;
             }

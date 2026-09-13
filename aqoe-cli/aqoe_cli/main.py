@@ -448,6 +448,16 @@ def _print_prefilter_job(job: dict, args) -> None:
     print(f"total_retained      : {job.get('total_retained')}  (Entropic Tensor: 3D refinement + min_score gate)")
     print(f"mean_score          : {job.get('mean_score')}")
 
+    cert = job.get("eu_ai_act_certificate")
+    if cert:
+        if cert.get("compliant") is False:
+            print(f"eu_ai_act           : NOT compliant (score={cert.get('overall_score')}, "
+                  f"failed={cert.get('failed_checks')})")
+        else:
+            print(f"eu_ai_act_certificate: {cert.get('certificate_id')} "
+                  f"(risk={cert.get('risk_level')}, score={cert.get('overall_score')}, "
+                  f"hash={cert.get('immutable_hash', '')[:16]}...)")
+
     results = job.get("results") or []
     if args.output and results:
         with open(args.output, "w", newline="") as f:
@@ -498,6 +508,9 @@ def _cmd_prefilter_upload(args) -> None:
     if getattr(args, "gate_on_structural_filter", False):
         upload_fields["gate_on_structural_filter"] = "true"
     upload_fields["cascade_depth"] = getattr(args, "cascade_depth", "full")
+    # K-276: opt-in EU AI Act Article 9 assessment/certificate.
+    if getattr(args, "certify", False):
+        upload_fields["certify"] = "true"
 
     result = _api_call_multipart("/pharma/prefilter/upload", p.name, file_bytes, upload_fields)
     job_id = result.get("job_id")
@@ -1052,6 +1065,11 @@ Get your API key: https://app.realityforge.io/developer
                      help="OPTIONAL (K-265): 'stage0_only' stops after the structural gate (fastest, no "
                           "numeric ranking); 'stage0_1' stops after Hilbert-Tree scoring (no 3D/ΔG); "
                           "'full' (default) runs the complete cascade.")
+    pu.add_argument("--certify", action="store_true",
+                     help="OPTIONAL (K-276): run a real EU AI Act Article 9 risk-management "
+                          "assessment for this job and, if compliant, issue a real immutable-hash "
+                          "compliance certificate. Never blocks or changes the cascade's own "
+                          "accept/reject behavior; purely additive, off by default.")
     pu.add_argument("--no-wait", action="store_true", help="Print job_id immediately instead of polling for completion")
     pu.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
     pu.add_argument("--json", "-j", action="store_true")

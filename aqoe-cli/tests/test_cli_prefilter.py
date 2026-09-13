@@ -389,6 +389,13 @@ class TestPrefilterK260K262K265Flags(unittest.TestCase):
                 "prefilter", "upload", self.tmp.name, "--cascade-depth", "not_a_real_depth",
             ])
 
+    def test_certify_forwarded_only_when_set(self):
+        """K-276: EU AI Act Article 9 assessment/certificate flag."""
+        fields_off = self._upload([])
+        self.assertNotIn("certify", fields_off)
+        fields_on = self._upload(["--certify"])
+        self.assertEqual(fields_on["certify"], "true")
+
 
 # ---------------------------------------------------------------------------
 # TestPrefilterDockingExportCmd — K-270

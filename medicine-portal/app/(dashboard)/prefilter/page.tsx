@@ -75,6 +75,10 @@ interface PrefilterJob {
   p99_score?: number | null;
   audit_hash?: string | null;
   rejection_log?: RejectionLogEntry[] | null;
+  eu_ai_act_certificate?: {
+    certificate_id?: string; risk_level?: string; overall_score?: number;
+    immutable_hash?: string; compliant?: boolean; failed_checks?: string[];
+  } | null;
   error?: string | null;
   created_at?: string | null;
   request_params?: {
@@ -149,6 +153,11 @@ export default function PrefilterPage() {
   // K-262: detailed per-compound rejection log -- opt-in, off by default.
   const [detailedRejectionLog, setDetailedRejectionLog] = useState(false);
   const [showRejectionLog, setShowRejectionLog] = useState(false);
+
+  // K-276: opt-in EU AI Act Article 9 assessment/certificate -- same
+  // real infrastructure already used by /pharma/screen, /pharma/
+  // cascade-screen, /pharma-chem/analyze, /pharma/discovery/screen.
+  const [certify, setCertify] = useState(false);
 
   // K-270: docking-ready 3D export (real RDKit ETKDG+MMFF94/UFF conformers,
   // NOT AutoDock-ready PDBQT -- see core/prefilter_docking_bridge.py).
@@ -266,6 +275,9 @@ export default function PrefilterPage() {
     formData.append('structural_filter', structuralFilter);
     if (gateOnStructuralFilter) {
       formData.append('gate_on_structural_filter', 'true');
+    }
+    if (certify) {
+      formData.append('certify', 'true');
     }
     try {
       const r = await apiClient.post('/pharma/prefilter/upload', formData, {
@@ -573,6 +585,15 @@ export default function PrefilterPage() {
           ДЕТАЛЬНИЙ ЖУРНАЛ ВІДХИЛЕНЬ (сповільнює обробку)
         </label>
 
+        {/* K-276: opt-in EU AI Act Article 9 assessment/certificate */}
+        <label
+          style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}
+          title="Реальна оцінка ризиків за статтею 9 Регламенту ЄС про штучний інтелект і, якщо система відповідає вимогам, реальний сертифікат з незмінним хешем. Ніколи не впливає на воронку відсіву чи результати каскаду."
+        >
+          <input type="checkbox" checked={certify} onChange={e => setCertify(e.target.checked)} disabled={submitting || !!pollingJobId} />
+          СЕРТИФІКАЦІЯ EU AI ACT (СТАТТЯ 9)
+        </label>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             onClick={handleSubmit}
@@ -638,6 +659,35 @@ export default function PrefilterPage() {
               >
                 КОПІЮВАТИ
               </button>
+            </div>
+          )}
+
+          {job.eu_ai_act_certificate && (
+            <div
+              style={{
+                marginBottom: '0.75rem', padding: '0.6rem 0.75rem',
+                background: 'var(--bg-void)',
+                border: `1px solid ${job.eu_ai_act_certificate.compliant === false ? 'var(--amber)' : 'var(--mint)'}`,
+                fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                color: job.eu_ai_act_certificate.compliant === false ? 'var(--amber)' : 'var(--text-secondary)',
+              }}
+            >
+              {job.eu_ai_act_certificate.compliant === false ? (
+                <>
+                  <span style={{ fontWeight: 700 }}>EU AI ACT — НЕ ВІДПОВІДАЄ</span>{' '}
+                  (score={job.eu_ai_act_certificate.overall_score}, провалені перевірки:{' '}
+                  {(job.eu_ai_act_certificate.failed_checks ?? []).join(', ')})
+                </>
+              ) : (
+                <>
+                  <span style={{ color: 'var(--mint)', fontWeight: 700 }}>EU AI ACT СЕРТИФІКАТ (СТАТТЯ 9)</span>
+                  {' '}#{job.eu_ai_act_certificate.certificate_id} — ризик: {job.eu_ai_act_certificate.risk_level},
+                  {' '}score={job.eu_ai_act_certificate.overall_score}
+                  <div style={{ wordBreak: 'break-all', color: 'var(--text-dim)', marginTop: '0.2rem' }}>
+                    hash: {job.eu_ai_act_certificate.immutable_hash}
+                  </div>
+                </>
+              )}
             </div>
           )}
 

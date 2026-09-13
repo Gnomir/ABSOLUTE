@@ -179,7 +179,11 @@ def _worker(cookies: httpx.Cookies, batch_bytes: bytes, batch_name: str) -> Dict
 def run_concurrency_benchmark(client: httpx.Client, batch_size: int = 200) -> List[Dict[str, Any]]:
     csv_bytes, actual_n = load_tox21_subset(batch_size)
     cookies = client.cookies
-    concurrency_levels = [1, 5, 10, 20]
+    # K-276 (14.09.2026, Dissertation Recommendation §9.5): extended past
+    # the original ceiling of 20 to empirically locate the real saturation
+    # point of a single production worker process, not just confirm it
+    # keeps working at the previously-tested level.
+    concurrency_levels = [1, 5, 10, 20, 40, 60]
     results = []
     for c in concurrency_levels:
         t0 = time.perf_counter()
@@ -217,6 +221,21 @@ _KNOWN_DRUGS = [
     ("metformin", "CN(C)C(=N)N=C(N)N"),
     ("penicillin_g", "CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O"),
     ("gefitinib", "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1"),
+    # K-276 (14.09.2026, audit/findings/K.md, Dissertation Recommendation
+    # §9.6): panel expanded 6->14 real approved drugs -- the 4 additions
+    # below (paracetamol/warfarin/atorvastatin/nicotine) were already
+    # live-verified elsewhere this session (K-272/K-273/K-274/K-276 real
+    # E2E checks against this same deployed container); the 4 new ones
+    # (lidocaine/diphenhydramine/naproxen/diazepam) are standard, widely-
+    # documented structures, not novel/uncertain SMILES.
+    ("paracetamol", "CC(=O)Nc1ccc(O)cc1"),
+    ("warfarin", "CC(=O)CC(c1ccccc1)c1c(O)c2ccccc2oc1=O"),
+    ("atorvastatin", "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O"),
+    ("nicotine", "CN1CCC[C@H]1c1cccnc1"),
+    ("lidocaine", "CCN(CC)CC(=O)Nc1c(C)cccc1C"),
+    ("diphenhydramine", "CN(C)CCOC(c1ccccc1)c1ccccc1"),
+    ("naproxen", "COc1ccc2cc(C(C)C(=O)O)ccc2c1"),
+    ("diazepam", "CN1c2ccc(Cl)cc2C(=NCC1=O)c1ccccc1"),
 ]
 
 

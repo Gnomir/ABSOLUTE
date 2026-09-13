@@ -566,30 +566,27 @@ def _native_descriptors_batch(smiles_list: List[str]) -> Optional[List[Dict[str,
     out: List[Optional[Dict[str, Any]]] = [None] * len(smiles_list)
     valid_idx: List[int] = []
     valid_smiles: List[str] = []
+    _guard_none_fields = {
+        "mw": None, "logp": None, "hbd": None, "hba": None,
+        "rot_bonds": None, "formula": None,
+        "ring_heavy_atoms": None, "total_heavy_atoms": None,
+        "molecular_volume_angstrom3": None, "engine": None,
+    }
     for i, smiles in enumerate(smiles_list):
         if not smiles or not isinstance(smiles, str):
-            out[i] = {
-                "smiles": str(smiles), "error": "Empty or non-string input",
-                "mw": None, "logp": None, "hbd": None,
-                "hba": None, "rot_bonds": None, "formula": None, "engine": None,
-            }
+            out[i] = {"smiles": str(smiles), "error": "Empty or non-string input", **_guard_none_fields}
             continue
         s = smiles.strip()
         if not re.search(r"[A-Za-z]", s):
             out[i] = {
                 "smiles": s,
                 "error": f"Invalid SMILES: no atom symbols found in '{s}'",
-                "mw": None, "logp": None, "hbd": None,
-                "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+                **_guard_none_fields,
             }
             continue
         charset_err = _validate_smiles_charset(s)
         if charset_err:
-            out[i] = {
-                "smiles": s, "error": charset_err,
-                "mw": None, "logp": None, "hbd": None,
-                "hba": None, "rot_bonds": None, "formula": None, "engine": None,
-            }
+            out[i] = {"smiles": s, "error": charset_err, **_guard_none_fields}
             continue
         valid_idx.append(i)
         valid_smiles.append(s)
@@ -606,13 +603,21 @@ def _native_descriptors_batch(smiles_list: List[str]) -> Optional[List[Dict[str,
                     "smiles": s, "error": r["error"],
                     "mw": None, "logp": None, "hbd": None,
                     "hba": None, "rot_bonds": None, "formula": None,
+                    # K-275: ring descriptors folded into this same batch --
+                    # see parse_smiles_batch()'s own docstring below.
+                    "ring_heavy_atoms": None, "total_heavy_atoms": None,
+                    "molecular_volume_angstrom3": None,
                     "engine": "rust_native",
                 }
             else:
                 out[i] = {
                     "smiles": s, "mw": r["mw"], "logp": r["logp"],
                     "hbd": r["hbd"], "hba": r["hba"], "rot_bonds": r["rot_bonds"],
-                    "formula": r["formula"], "engine": "rust_native", "error": None,
+                    "formula": r["formula"],
+                    "ring_heavy_atoms": r["ring_heavy_atoms"],
+                    "total_heavy_atoms": r["total_heavy_atoms"],
+                    "molecular_volume_angstrom3": r["molecular_volume_angstrom3"],
+                    "engine": "rust_native", "error": None,
                 }
 
     return out  # type: ignore[return-value]
@@ -696,6 +701,15 @@ def parse_smiles_batch(smiles_list: List[str]) -> List[Dict[str, Any]]:
     sequential's ~2.5k/sec on the same real library, ~31-39x). Falls back
     to a plain per-compound parse_smiles() loop (RDKit exact -> pure-Python)
     only when the native extension isn't importable in this environment.
+
+    K-275 (14.09.2026): the native-engine path ALSO includes ring_heavy_
+    atoms/total_heavy_atoms/molecular_volume_angstrom3 (the same fields
+    compute_ring_descriptors() computes) -- free, since the Rust engine
+    already builds the ring-bond set for rot_bonds. These 3 keys are
+    None when the fallback (non-native) path is used; callers that need
+    them unconditionally should still call compute_ring_descriptors()
+    when these come back None (see api/utils/prefilter_jobs.py's hot
+    loop for the exact pattern).
     """
     if not smiles_list:
         return []
