@@ -1,0 +1,50 @@
+{
+  "description": "K-279 (14.09.2026, audit/findings/K.md): before/after real measurements for batching Stage 2's calculate_3d_score()/delta_g_kcal_mol() calls (previously invoked once per Stage-2 candidate in a scalar Python loop, despite being pure-vectorized NumPy functions) into one call per chunk. 'Before' state here is 'after K-278 only' (the informational SMARTS deferral fix, k278_deferred_smarts_before_after.json) -- K-279 is a second, independent fix layered on top of K-278 in the same session. All numbers real, collected against the rebuilt absolute-api Docker image.",
+  "internal_cprofile": {
+    "methodology": "Same as k278_deferred_smarts_before_after.json: mark_completed/mark_running/mark_failed mocked, real Tox21 SMILES, cProfile run once per scale.",
+    "n7831": {
+      "after_k278_only": {"ncalls_calculate_3d_score": 5775, "cumtime_calculate_3d_score_s": 0.121, "total_cumulative_s": 1.447},
+      "after_k278_and_k279": {"ncalls_calculate_3d_score": 1, "cumtime_calculate_3d_score_s": 0.000, "total_cumulative_s": 1.249},
+      "note": "1 chunk at this scale (7831 < _CHUNK_SIZE=50000) -> exactly 1 batched call replacing 5775 scalar calls. cumtime rounds to 0.000s at cProfile's 3-decimal precision -- the per-candidate Python-call/array-wrapping overhead this fix targets is essentially eliminated, not just reduced."
+    },
+    "n100000": {
+      "after_k278_only": {"ncalls_calculate_3d_score": 73765, "cumtime_calculate_3d_score_s": 1.501, "total_cumulative_s": 8.818},
+      "after_k278_and_k279": {"ncalls_calculate_3d_score": 2, "cumtime_calculate_3d_score_s": 0.002, "total_cumulative_s": 6.852},
+      "note": "2 chunks at this scale (100000 / _CHUNK_SIZE=50000 = 2) -> exactly 2 batched calls replacing 73765 scalar calls. cumtime dropped 1.501s -> 0.002s (~750x reduction in this function's own cumulative cost)."
+    }
+  },
+  "live_e2e_http": {
+    "methodology": "Real HTTP upload against the live, rebuilt absolute-api Docker container (both K-278 and K-279 applied), same upload_and_wait() helper, 3 repeats per scale.",
+    "n7831_unique_compounds": {
+      "after_k278_only_3_repeats": {"mean_total_wall_s": 1.28773, "mean_throughput_compounds_per_sec": 6081.9},
+      "after_k278_and_k279_3_repeats": {
+        "total_wall_s": [1.2491, 1.1114, 1.1042],
+        "throughput_compounds_per_sec": [6269.11, 7045.79, 7091.93],
+        "mean_total_wall_s": 1.1549,
+        "mean_throughput_compounds_per_sec": 6780.7
+      },
+      "speedup_ratio_k279_alone": 1.115,
+      "speedup_ratio_vs_original_k277_baseline": 1.268
+    },
+    "n100000_duplicated_compounds": {
+      "after_k278_only_3_repeats": {"mean_total_wall_s": 7.7944, "mean_throughput_compounds_per_sec": 12830.0},
+      "after_k278_and_k279_3_repeats": {
+        "total_wall_s": [5.6077, 5.2096, 5.1994],
+        "throughput_compounds_per_sec": [17832.50, 19195.36, 19233.06],
+        "mean_total_wall_s": 5.3389,
+        "mean_throughput_compounds_per_sec": 18730.6,
+        "total_retained": 10000
+      },
+      "speedup_ratio_k279_alone": 1.460,
+      "speedup_ratio_vs_original_k277_baseline": 4.724
+    },
+    "scaling_after_both_fixes": {
+      "n7831_mean_throughput": 6780.7,
+      "n100000_mean_throughput": 18730.6,
+      "note": "Non-monotonic scaling reversal from K-278 (n=100000 faster than n=7831) persists and widens after K-279 (ratio 2.76x vs 2.11x after K-278 alone) -- K-279's fix also has a scale-dependent benefit (more chunks/candidates amortize the per-chunk-not-per-candidate call), though the dominant driver of the reversal remains K-278's top_k-capped SMARTS cost.",
+      "caveat": "Same as K-278: n=3 repeats per condition, no formal hypothesis test run for this specific comparison."
+    }
+  },
+  "regression_test": "tests/unit/test_pharma_prefilter.py::TestStructuralFilterChoice::test_stage2_batches_entropic_tensor_calls -- proves calculate_3d_score is called once per chunk with a batched array (length 3 for 3 test candidates), not once per candidate. Full file: 78/78 passed.",
+  "code_change": "api/utils/prefilter_jobs.py -- calculate_3d_score()/delta_g_kcal_mol() calls restructured from a per-candidate scalar Python loop to a single batched NumPy-array call per chunk (candidates with missing/errored ring descriptors still fall back to the Stage-1 score individually, unchanged fail-open behavior, K-259/K-265 invariant preserved)."
+}

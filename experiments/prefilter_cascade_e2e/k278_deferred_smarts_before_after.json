@@ -1,0 +1,50 @@
+{
+  "description": "K-278 (14.09.2026, audit/findings/K.md): before/after real measurements for the fix that defers compute_filter_catalog_alert() (informational PAINS/SMARTS display) from per-chunk Stage-2 computation to a single pass over the true final top_k winners, after the global heap merge. 'Before' numbers are the pre-fix single-run measurements already on record (internal_profiling_and_scale_test.json, RESULTS.json). 'After' numbers are 3 fresh real repeats collected this session against the rebuilt absolute-api Docker image (same code, git working tree, not yet committed at collection time). Honesty note: this is a smaller-n confirmatory measurement (n=3 after vs n=1 before at each scale) than the primary Rust-engine result's n=10/Mann-Whitney/bootstrap-CI treatment (Section 4.2) -- no formal hypothesis test was run for this specific comparison.",
+  "internal_cprofile": {
+    "methodology": "Same as internal_profiling_and_scale_test.json: mark_completed/mark_running/mark_failed mocked to isolate compute cost from the real PostgreSQL write. cProfile run once per scale, before and after the K-278 code change, same real Tox21 SMILES.",
+    "n7831": {
+      "before": {"ncalls_compute_filter_catalog_alert": 2842, "cumtime_compute_filter_catalog_alert_s": 0.849, "total_cumulative_s": 1.572, "pct_of_total": 54.0},
+      "after": {"ncalls_compute_filter_catalog_alert": 2842, "cumtime_compute_filter_catalog_alert_s": 0.784, "total_cumulative_s": 1.447, "pct_of_total": 54.2},
+      "note": "No ncalls reduction expected or observed at this scale -- Stage-2 survivors (2842) were already below top_k (10000) before the fix, so no per-chunk over-computation was happening here even pre-fix (disclosed in advance in the temporary roadmap before this measurement was taken). The small total-time drop (1.572s->1.447s, ~7.9%) is a minor incidental improvement (fewer dict-field writes per candidate in the per-chunk loop), not the fix's primary effect."
+    },
+    "n100000": {
+      "before": {"ncalls_compute_filter_catalog_alert": 36297, "cumtime_compute_filter_catalog_alert_s": 10.895, "total_cumulative_s": 18.725, "pct_of_total": 58.2},
+      "after": {"ncalls_compute_filter_catalog_alert": 10000, "cumtime_compute_filter_catalog_alert_s": 1.786, "total_cumulative_s": 8.818, "pct_of_total": 20.3},
+      "call_count_reduction_ratio": 3.6297,
+      "total_time_speedup_ratio": 2.123,
+      "note": "ncalls after == top_k exactly (10000), confirming the fix computes the informational SMARTS alert only for true final winners, not per-chunk Stage-2 survivors (73765 stage1/stage2-qualifying candidates existed, only the top 10000 by score now pay the SMARTS cost)."
+    }
+  },
+  "live_e2e_http": {
+    "methodology": "Real HTTP upload against the live, rebuilt absolute-api Docker container (docker compose build api && docker compose up -d api), same upload_and_wait() helper as experiments/prefilter_cascade_e2e/benchmark_e2e_and_load.py, same real/duplicated Tox21 CSV construction as the original scale_benchmark/large_scale_throughput_test. 3 repeats collected after the fix at each scale; 'before' is the single pre-existing measurement already on record (no repeats were collected pre-fix for this specific comparison).",
+    "n7831_unique_compounds": {
+      "before_single_run": {"total_wall_s": 1.4645, "throughput_compounds_per_sec": 5347.04},
+      "after_3_repeats": {
+        "total_wall_s": [1.2922, 1.2611, 1.3099],
+        "throughput_compounds_per_sec": [6060.22, 6209.66, 5978.23],
+        "mean_total_wall_s": 1.28773,
+        "mean_throughput_compounds_per_sec": 6081.9
+      },
+      "speedup_ratio_mean": 1.137
+    },
+    "n100000_duplicated_compounds": {
+      "before_single_run": {"total_wall_s": 25.221, "throughput_compounds_per_sec": 3965.0, "unique_source_compounds": 7831},
+      "after_3_repeats": {
+        "total_wall_s": [7.4263, 9.3640, 6.5930],
+        "throughput_compounds_per_sec": [13465.60, 10679.22, 15167.52],
+        "mean_total_wall_s": 7.7944,
+        "mean_throughput_compounds_per_sec": 12830.0,
+        "total_retained": 10000, "stage0_survivors": 73765, "stage1_survivors": 73765
+      },
+      "speedup_ratio_mean": 3.236
+    },
+    "non_monotonic_scaling_reversal": {
+      "before_fix": "n=100000 (3965.0/sec) SLOWER than n=7831 (5347.04/sec) -- the non-monotonic finding of Section 4.6.",
+      "after_fix": "n=100000 (12830.0/sec mean) FASTER than n=7831 (6081.9/sec mean) -- the ordering has reversed at these two tested scales.",
+      "explanation": "Before the fix, the informational SMARTS cost scaled with the number of Stage-2-qualifying candidates (grows with n). After the fix, it is capped at top_k (constant, 10000) regardless of n -- so its share of total cost shrinks as n grows past top_k, which is why the larger-scale run now benefits disproportionately more from the fix.",
+      "caveat": "Confirmatory only -- n=3 repeats per condition, no formal hypothesis test (Mann-Whitney/bootstrap) run for this specific comparison, unlike the primary Rust-engine result in Section 4.2 (n=10, Mann-Whitney U, bootstrap CI). Not claimed to generalize to untested scales."
+    }
+  },
+  "regression_test": "tests/unit/test_pharma_prefilter.py::TestStructuralFilterChoice::test_informational_smarts_deferred_to_final_topk -- proves the deferred computation actually engages (spy on the real compute_filter_catalog_alert call), 77/77 passed in the full file.",
+  "code_change": "api/utils/prefilter_jobs.py -- compute_filter_catalog_alert()/pains_smarts_alert/structural_filter_alert computation moved from the per-chunk Stage-2 loop to a single pass over final_results, after the global top_k heap merge. Verified safe: _compute_audit_hash() only reads compound_id/score_p from final_results, Stage 3 boosting only touches score_p/target_similarity, no Stage-2 rejection_log message depends on the SMARTS fields."
+}

@@ -1,0 +1,11 @@
+{
+  "description": "10 real repeated trials each, before (commit 6ec7568, isolated via git worktree + standalone Docker container on the same shared network) and after (HEAD 90107cb) K-272..K-277, same real Tox21 n=7831 input, collected 2026-09-14 for the candidate dissertation's statistical hypothesis testing (paired-condition, unpaired-sample Welch t-test and Mann-Whitney U, see CANDIDATE_DISSERTATION_PREFILTER_2026.md Section 4).",
+  "n_compounds": 7831,
+  "before_commit": "6ec7568",
+  "after_commit": "90107cb",
+  "before_total_wall_s": [4.419, 3.947, 3.993, 3.933, 4.128, 4.024, 3.988, 4.088, 4.050, 3.904],
+  "after_total_wall_s": [1.445, 1.284, 1.453, 1.421, 1.376, 1.455, 1.927, 1.499, 1.600, 1.477],
+  "before_funnel": {"stage0_survivors": 5799, "stage1_survivors": 5799, "total_retained": 2797},
+  "after_funnel": {"stage0_survivors": 5775, "stage1_survivors": 5775, "total_retained": 2842},
+  "note": "Funnel differs slightly between before/after (5799/2797 vs 5775/2842) -- the disclosed, expected consequence of the new Rust engine's ~94-99% (not 100%) accuracy vs RDKit (K-272, Table 10.3.1), not measurement noise. Funnel was IDENTICAL across all 10 repeats within each condition (deterministic given the same input)."
+}

@@ -728,31 +728,61 @@ async def run_prefilter_job(
                 await asyncio.sleep(0)
                 continue
 
-            # ── Stage 2: 3D Entropic Tensor refinement (chunk) ────────────────
-            chunk_final_results: List[Dict[str, Any]] = []
-            for numeric_id, hilbert_score in hilbert_hits:
-                idx = int(numeric_id)
-                d = descriptor_cache[idx]
-                ring = d["ring_desc"]
+            # ── Stage 2: 3D Entropic Tensor refinement (chunk, batched K-279) ─
+            # K-279: calculate_3d_score()/delta_g_kcal_mol() are pure NumPy
+            # functions (accept arrays, §2.4) but were previously invoked once
+            # PER CANDIDATE in this Python loop -- a real, measured constant-
+            # factor overhead (Python function-call + scalar-to-array wrapping
+            # per candidate), not an asymptotic-complexity issue (docs/papers/
+            # CANDIDATE_DISSERTATION_PREFILTER_2026.md §2.4/§5.3). Batched here:
+            # one array built per chunk, one call to each function for the
+            # whole chunk, instead of len(hilbert_hits) calls to each.
+            hit_indices = [int(numeric_id) for numeric_id, _ in hilbert_hits]
+            hit_scores = [float(s) for _, s in hilbert_hits]
+            # Defensive fallback only -- Stage 0's bit3 already excludes this
+            # case in practice, kept in case that invariant ever changes, per
+            # fail-open (use the Stage-1 score, don't drop a candidate that
+            # already survived two real gates).
+            valid_mask = [
+                not (descriptor_cache[idx]["ring_desc"].get("error")
+                     or descriptor_cache[idx]["ring_desc"].get("ring_heavy_atoms") is None)
+                for idx in hit_indices
+            ]
 
-                if ring.get("error") or ring.get("ring_heavy_atoms") is None:
-                    # Defensive fallback only -- Stage 0's bit3 already
-                    # excludes this case in practice, kept in case that
-                    # invariant ever changes, per fail-open (use the
-                    # Stage-1 score, don't drop a candidate that already
-                    # survived two real gates).
-                    score_3d = float(hilbert_score)
-                    dg = None
-                else:
-                    score_3d = float(calculate_3d_score(
-                        base_p=hilbert_score,
-                        rotatable_bonds=d["rot_bonds"] or 0,
-                        ring_heavy_atoms=ring["ring_heavy_atoms"],
-                        total_heavy_atoms=ring["total_heavy_atoms"],
-                        molecular_volume_angstrom3=ring["molecular_volume_angstrom3"],
-                        target_pocket_volume_angstrom3=target_pocket_volume_angstrom3,
-                    ))
-                    dg = float(delta_g_kcal_mol(score_3d))
+            score_3d_all: List[float] = list(hit_scores)
+            dg_all: List[Optional[float]] = [None] * len(hit_indices)
+
+            valid_local = [i for i, v in enumerate(valid_mask) if v]
+            if valid_local:
+                rings = [descriptor_cache[hit_indices[i]]["ring_desc"] for i in valid_local]
+                base_p_arr = np.array([hit_scores[i] for i in valid_local], dtype=np.float64)
+                rot_bonds_arr = np.array(
+                    [descriptor_cache[hit_indices[i]]["rot_bonds"] or 0 for i in valid_local],
+                    dtype=np.float64,
+                )
+                ring_heavy_arr = np.array([r["ring_heavy_atoms"] for r in rings], dtype=np.float64)
+                total_heavy_arr = np.array([r["total_heavy_atoms"] for r in rings], dtype=np.float64)
+                mol_vol_arr = np.array([r["molecular_volume_angstrom3"] for r in rings], dtype=np.float64)
+
+                score_3d_arr = calculate_3d_score(
+                    base_p=base_p_arr,
+                    rotatable_bonds=rot_bonds_arr,
+                    ring_heavy_atoms=ring_heavy_arr,
+                    total_heavy_atoms=total_heavy_arr,
+                    molecular_volume_angstrom3=mol_vol_arr,
+                    target_pocket_volume_angstrom3=target_pocket_volume_angstrom3,
+                )
+                dg_arr = delta_g_kcal_mol(score_3d_arr)
+
+                for j, i in enumerate(valid_local):
+                    score_3d_all[i] = float(score_3d_arr[j])
+                    dg_all[i] = float(dg_arr[j])
+
+            chunk_final_results: List[Dict[str, Any]] = []
+            for i, idx in enumerate(hit_indices):
+                d = descriptor_cache[idx]
+                score_3d = score_3d_all[i]
+                dg = dg_all[i]
 
                 if score_3d < min_score:
                     _log_rejection(idx, "stage_2", f"3D score {score_3d:.4f} < min_score {min_score} "
@@ -760,23 +790,20 @@ async def run_prefilter_job(
                     continue
 
                 smiles_i = smiles_lookup[idx]
-                # K-259: real RDKit FilterCatalog SMARTS PAINS check, an
-                # ADDITIONAL signal alongside the property-based pains_alert
-                # above -- computed only for Stage-2 survivors (bounded by
-                # top_k), not the raw input batch. K-265: also exposes
-                # whichever structural_filter catalog the researcher chose
-                # (reusing the Stage 0 verdict when gating was on, computing
-                # it fresh here otherwise -- same "informational, bounded to
-                # survivors" cost discipline as pains_smarts_alert always had).
+                # K-278: pains_smarts_alert/structural_filter_alert (RDKit
+                # FilterCatalog SMARTS search, K-259/K-265) are informational
+                # only -- nothing downstream (Stage 3 boosting, the global
+                # top_k heap merge below, or _compute_audit_hash) reads them.
+                # Computing them here, per chunk, for every Stage-2 candidate
+                # that clears min_score wastes work on candidates that later
+                # lose the GLOBAL top_k competition to other chunks (measured
+                # 54.0-58.2% of total runtime, docs/papers/
+                # CANDIDATE_DISSERTATION_PREFILTER_2026.md §4.5-4.6) --
+                # deferred to a single pass over the true final_results,
+                # after the heap merge, at the bottom of this function.
+                # Reuse the Stage 0 verdict for free when gating already
+                # computed it; otherwise leave a None placeholder for now.
                 structural_alert = d["structural_alert"]
-                if structural_alert is None:
-                    structural_alert = compute_filter_catalog_alert(smiles_i, structural_filter)
-                pains_smarts = (
-                    structural_alert if structural_filter == "PAINS"
-                    else compute_filter_catalog_alert(smiles_i, "PAINS")
-                )
-                if pains_smarts.get("type") == "PAINS_MATCH":
-                    pains_smarts = {**pains_smarts, "type": "PAINS_SMARTS_MATCH"}
 
                 chunk_final_results.append({
                     "compound_id": id_lookup[idx],
@@ -784,7 +811,7 @@ async def run_prefilter_job(
                     "score_p": score_3d,
                     "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
                     "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
-                    "pains_smarts_alert": pains_smarts,
+                    "pains_smarts_alert": None,
                     "structural_filter_alert": structural_alert,
                     "delta_g_kcal_mol": dg,
                     "target_similarity": None,
@@ -849,6 +876,27 @@ async def run_prefilter_job(
 
         # Stable score-descending sort (ties broken by insertion order via seq).
         final_results = [item[2] for item in sorted(result_heap, key=lambda x: (-x[0], x[1]))]
+
+        # K-278: pains_smarts_alert/structural_filter_alert deferred from the
+        # per-chunk Stage-2 loop above -- compute now, once, only for the
+        # candidates that actually won the GLOBAL top_k competition (bounded
+        # by len(final_results) <= top_k), not every per-chunk Stage-2
+        # survivor. Only the "full" cascade ever populates these fields
+        # (stage0_only/stage0_1 intentionally leave them None -- an explicit
+        # speed/depth trade-off predating this fix, K-265).
+        if cascade_depth == "full":
+            for r in final_results:
+                structural_alert = r["structural_filter_alert"]
+                if structural_alert is None:
+                    structural_alert = compute_filter_catalog_alert(r["smiles"], structural_filter)
+                pains_smarts = (
+                    structural_alert if structural_filter == "PAINS"
+                    else compute_filter_catalog_alert(r["smiles"], "PAINS")
+                )
+                if pains_smarts.get("type") == "PAINS_MATCH":
+                    pains_smarts = {**pains_smarts, "type": "PAINS_SMARTS_MATCH"}
+                r["structural_filter_alert"] = structural_alert
+                r["pains_smarts_alert"] = pains_smarts
 
         scores = sorted(c["score_p"] for c in final_results)
         audit_hash = _compute_audit_hash(

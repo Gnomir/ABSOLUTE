@@ -1,0 +1,40 @@
+{
+  "description": "Real cProfile internal breakdown of run_prefilter_job() at two scales, plus a large-scale (100k duplicated real records) throughput test -- collected 2026-09-14 for the candidate dissertation's complexity/scalability analysis. Resolves the previously-unattributed ~64-71% of E2E time (audit/findings/K.md K-275/K-276, Dissertation Section 10.11) with precise root-cause data: it is compute_filter_catalog_alert(), the informational (non-gating) PAINS/FilterCatalog SMARTS call made once per Stage-2-qualifying candidate for result display -- NOT FastAPI/middleware overhead as earlier hypothesized.",
+  "profile_n7831": {
+    "n_compounds": 7831,
+    "total_cumulative_s": 1.572,
+    "n_results": 2842,
+    "breakdown": [
+      {"function": "compute_filter_catalog_alert (informational PAINS/SMARTS display)", "ncalls": 2842, "cumulative_s": 0.849, "pct_of_total": 54.0},
+      {"function": "calculate_3d_score + subcalls (Stage 2 Entropic Tensor)", "ncalls": 5775, "cumulative_s": 0.291, "pct_of_total": 18.5},
+      {"function": "parse_smiles_batch (Rust native descriptors, K-272)", "ncalls": 1, "cumulative_s": 0.262, "pct_of_total": 16.7},
+      {"function": "provably_exceeds_lipinski_mw (Stage -1 cheap MW prescreen)", "ncalls": 7831, "cumulative_s": 0.070, "pct_of_total": 4.5}
+    ],
+    "note": "mark_completed/mark_running/mark_failed were mocked out for this profile to isolate compute cost from the real PostgreSQL write (measured separately, ~0.103s for 2800 rows, K-275/276)."
+  },
+  "profile_n100000": {
+    "n_compounds": 100000,
+    "total_cumulative_s": 18.725,
+    "n_results": 10000,
+    "breakdown": [
+      {"function": "compute_filter_catalog_alert (informational PAINS/SMARTS display)", "ncalls": 36297, "cumulative_s": 10.895, "pct_of_total": 58.2},
+      {"function": "parse_smiles_batch (Rust native descriptors, K-272)", "ncalls": 2, "cumulative_s": 3.172, "pct_of_total": 16.9},
+      {"function": "calculate_3d_score + subcalls (Stage 2 Entropic Tensor)", "ncalls": 73765, "cumulative_s": 2.311, "pct_of_total": 12.3},
+      {"function": "provably_exceeds_lipinski_mw (Stage -1 cheap MW prescreen)", "ncalls": 100000, "cumulative_s": 0.830, "pct_of_total": 4.4}
+    ],
+    "note": "total_cumulative_s uses run_prefilter_job's own cumulative time (18.725s), same convention as profile_n7831 (1.572s), not the outer cProfile header total (18.754s, includes negligible asyncio.run() wrapper overhead). Same relative proportions as n=7831 (54.0% vs 58.2% for the dominant term) -- confirms this is a stable, scale-invariant structural cost, not a one-run artifact. Verified by direct code reading (api/utils/prefilter_jobs.py lines 757-773): compute_filter_catalog_alert() is called for every Stage-2 candidate whose score_3d clears min_score (0.85 default, used in this profiling run) -- BEFORE the global top_k selection -- which is why ncalls (36297) is far above top_k (10000) but below the full Stage-1-survivor count (73765). The true cost driver is the number of candidates clearing min_score across all chunks, not the final top_k-bounded output size."
+  },
+  "large_scale_throughput_test": {
+    "description": "100,000-row CSV built by cycling the 7831 unique real Tox21 SMILES (honestly duplicated, not fabricated identities) -- a throughput/scalability stress test, not a claim of 100k unique novel candidates.",
+    "n_compounds": 100000,
+    "unique_source_compounds": 7831,
+    "upload_latency_s": 0.3913,
+    "completion_latency_s": 24.829,
+    "total_wall_s": 25.221,
+    "throughput_compounds_per_sec": 3965.0,
+    "stage0_survivors": 73765,
+    "stage1_survivors": 73765,
+    "total_retained": 10000,
+    "note": "total_retained == top_k (10000) exactly -- the requested cap was reached, meaning throughput at this scale is dominated by the number of Stage-2-qualifying candidates competing for top_k slots (which drives compute_filter_catalog_alert's call count), not by the input size alone. Throughput (3965/sec) is LOWER than at n=7831 (5347/sec, RESULTS.json) -- a real, non-linear scaling finding, root-caused by the profiling above."
+  }
+}

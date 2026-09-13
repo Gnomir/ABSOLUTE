@@ -852,6 +852,77 @@ class TestStructuralFilterChoice:
         assert CAFFEINE in called_with        # legitimately reached the gate
         assert completed["stats"]["total_retained"] == 1  # only caffeine survives
 
+    @pytest.mark.asyncio
+    async def test_informational_smarts_deferred_to_final_topk(self):
+        """K-278 (14.09.2026, audit/findings/K.md, docs/papers/
+        CANDIDATE_DISSERTATION_PREFILTER_2026.md Section 4.5-4.6): proves
+        the informational pains_smarts_alert/structural_filter_alert
+        computation (compute_filter_catalog_alert, distinct from the
+        gate_on_structural_filter=True path already covered by
+        test_lipinski_failure_skips_expensive_smarts_gate above) is
+        deferred to run ONLY on the true global top_k winners, not on
+        every Stage-2 candidate that individually clears min_score. Three
+        real molecules (aspirin, caffeine, salicylic acid) all pass Stage
+        0-2 on their own (live-verified elsewhere in this file), but with
+        top_k=1 only one can win the global heap -- before this fix,
+        compute_filter_catalog_alert was called once per chunk-level
+        Stage-2 survivor (3 calls); after, it must be called only for the
+        len(final_results) <= top_k actual winners (1 call)."""
+        from unittest.mock import patch
+        from api.utils.cheminformatics import compute_filter_catalog_alert as real_alert
+
+        called_with = []
+
+        def _spy_alert(smiles, catalog_name="PAINS"):
+            called_with.append(smiles)
+            return real_alert(smiles, catalog_name)
+
+        with patch("api.utils.cheminformatics.compute_filter_catalog_alert", side_effect=_spy_alert):
+            completed = await _run_cascade(
+                "job-sf-6",
+                [("aspirin", ASPIRIN, 78.0), ("caffeine", CAFFEINE, 78.0),
+                 ("salicylic_acid", SALICYLIC_ACID, 78.0)],
+                min_score=0.0, top_k=1,
+            )
+
+        assert completed["stats"]["total_retained"] == 1
+        winner_smiles = completed["results"][0]["smiles"]
+        # Default structural_filter="PAINS" -> exactly 1 call per candidate
+        # that reaches the deferred pass (structural_alert IS pains_smarts).
+        assert called_with == [winner_smiles]
+
+    @pytest.mark.asyncio
+    async def test_stage2_batches_entropic_tensor_calls(self):
+        """K-279 (14.09.2026, audit/findings/K.md, docs/papers/
+        CANDIDATE_DISSERTATION_PREFILTER_2026.md Section 2.4/5.3): proves
+        calculate_3d_score()/delta_g_kcal_mol() (pure-NumPy, array-
+        accepting functions) are invoked ONCE PER CHUNK with a batched
+        array, not once per Stage-2 candidate in a scalar Python loop.
+        Three real molecules (aspirin, caffeine, salicylic acid) all
+        reach Stage 2 within a single chunk (well under _CHUNK_SIZE) --
+        before this fix, calculate_3d_score would be called 3 times (once
+        per candidate); after, exactly once, with an array of length 3."""
+        from unittest.mock import patch
+        from core.entropic_tensor_prefilter import calculate_3d_score as real_calc
+
+        call_lengths = []
+
+        def _spy_calc(**kwargs):
+            import numpy as np
+            call_lengths.append(len(np.atleast_1d(kwargs["base_p"])))
+            return real_calc(**kwargs)
+
+        with patch("core.entropic_tensor_prefilter.calculate_3d_score", side_effect=_spy_calc):
+            completed = await _run_cascade(
+                "job-sf-7",
+                [("aspirin", ASPIRIN, 78.0), ("caffeine", CAFFEINE, 78.0),
+                 ("salicylic_acid", SALICYLIC_ACID, 78.0)],
+                min_score=0.0, top_k=10,
+            )
+
+        assert completed["stats"]["total_retained"] == 3
+        assert call_lengths == [3]  # one call, batched over all 3 candidates
+
 
 class TestEuAiActCertification:
     """K-276 (14.09.2026, audit/findings/K.md, Dissertation Recommendation

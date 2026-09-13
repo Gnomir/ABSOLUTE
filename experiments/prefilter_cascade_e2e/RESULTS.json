@@ -3,41 +3,41 @@
     {
       "requested_n": 100,
       "actual_n": 100,
-      "upload_latency_s": 0.0146,
-      "completion_latency_s": 0.2118,
-      "total_wall_s": 0.2264,
-      "throughput_compounds_per_sec": 441.78,
+      "upload_latency_s": 0.1055,
+      "completion_latency_s": 0.2676,
+      "total_wall_s": 0.3732,
+      "throughput_compounds_per_sec": 267.98,
       "status": "completed",
       "total_input": 100,
-      "stage0_survivors": 84,
-      "stage1_survivors": 84,
+      "stage0_survivors": 83,
+      "stage1_survivors": 83,
       "total_retained": 47
     },
     {
       "requested_n": 1000,
       "actual_n": 1000,
-      "upload_latency_s": 0.0506,
-      "completion_latency_s": 0.6159,
-      "total_wall_s": 0.6666,
-      "throughput_compounds_per_sec": 1500.25,
+      "upload_latency_s": 0.0593,
+      "completion_latency_s": 0.3546,
+      "total_wall_s": 0.4139,
+      "throughput_compounds_per_sec": 2415.91,
       "status": "completed",
       "total_input": 1000,
-      "stage0_survivors": 773,
-      "stage1_survivors": 773,
-      "total_retained": 377
+      "stage0_survivors": 767,
+      "stage1_survivors": 767,
+      "total_retained": 383
     },
     {
       "requested_n": 7832,
       "actual_n": 7831,
-      "upload_latency_s": 0.0641,
-      "completion_latency_s": 3.3952,
-      "total_wall_s": 3.4593,
-      "throughput_compounds_per_sec": 2263.76,
+      "upload_latency_s": 0.0677,
+      "completion_latency_s": 1.3969,
+      "total_wall_s": 1.4645,
+      "throughput_compounds_per_sec": 5347.04,
       "status": "completed",
       "total_input": 7831,
-      "stage0_survivors": 5799,
-      "stage1_survivors": 5799,
-      "total_retained": 2797
+      "stage0_survivors": 5775,
+      "stage1_survivors": 5775,
+      "total_retained": 2842
     }
   ],
   "concurrency_benchmark": [
@@ -46,44 +46,66 @@
       "batch_size": 200,
       "total_jobs": 1,
       "failed_jobs": 0,
-      "wall_clock_s": 0.423,
-      "aggregate_throughput_compounds_per_sec": 473.22,
-      "p50_latency_s": 0.287,
-      "p90_latency_s": 0.287,
-      "max_latency_s": 0.287
+      "wall_clock_s": 0.386,
+      "aggregate_throughput_compounds_per_sec": 518.36,
+      "p50_latency_s": 0.246,
+      "p90_latency_s": 0.246,
+      "max_latency_s": 0.246
     },
     {
       "concurrency": 5,
       "batch_size": 200,
       "total_jobs": 5,
       "failed_jobs": 0,
-      "wall_clock_s": 0.925,
-      "aggregate_throughput_compounds_per_sec": 1080.55,
-      "p50_latency_s": 0.648,
-      "p90_latency_s": 0.659,
-      "max_latency_s": 0.659
+      "wall_clock_s": 0.779,
+      "aggregate_throughput_compounds_per_sec": 1283.82,
+      "p50_latency_s": 0.479,
+      "p90_latency_s": 0.493,
+      "max_latency_s": 0.493
     },
     {
       "concurrency": 10,
       "batch_size": 200,
       "total_jobs": 10,
       "failed_jobs": 0,
-      "wall_clock_s": 1.627,
-      "aggregate_throughput_compounds_per_sec": 1229.58,
-      "p50_latency_s": 1.131,
-      "p90_latency_s": 1.143,
-      "max_latency_s": 1.143
+      "wall_clock_s": 1.279,
+      "aggregate_throughput_compounds_per_sec": 1564.19,
+      "p50_latency_s": 0.615,
+      "p90_latency_s": 0.782,
+      "max_latency_s": 0.782
     },
     {
       "concurrency": 20,
       "batch_size": 200,
       "total_jobs": 20,
       "failed_jobs": 0,
-      "wall_clock_s": 3.205,
-      "aggregate_throughput_compounds_per_sec": 1248.08,
-      "p50_latency_s": 2.094,
-      "p90_latency_s": 2.259,
-      "max_latency_s": 2.276
+      "wall_clock_s": 3.309,
+      "aggregate_throughput_compounds_per_sec": 1208.93,
+      "p50_latency_s": 2.176,
+      "p90_latency_s": 2.354,
+      "max_latency_s": 2.384
+    },
+    {
+      "concurrency": 40,
+      "batch_size": 200,
+      "total_jobs": 40,
+      "failed_jobs": 0,
+      "wall_clock_s": 4.595,
+      "aggregate_throughput_compounds_per_sec": 1740.96,
+      "p50_latency_s": 2.645,
+      "p90_latency_s": 2.986,
+      "max_latency_s": 3.013
+    },
+    {
+      "concurrency": 60,
+      "batch_size": 200,
+      "total_jobs": 60,
+      "failed_jobs": 0,
+      "wall_clock_s": 7.155,
+      "aggregate_throughput_compounds_per_sec": 1677.1,
+      "p50_latency_s": 4.101,
+      "p90_latency_s": 5.299,
+      "max_latency_s": 5.392
     }
   ],
   "funnel_monotonicity": {
@@ -96,28 +118,36 @@
     "run1_funnel": [
       164,
       164,
-      91
+      92
     ],
     "run2_funnel": [
       164,
       164,
-      91
+      92
     ],
     "funnels_identical": true,
     "result_signatures_identical": true
   },
   "known_drug_panel": {
-    "total_input": 6,
-    "stage0_survivors": 5,
-    "stage1_survivors": 5,
-    "total_retained": 5,
+    "total_input": 14,
+    "stage0_survivors": 12,
+    "stage1_survivors": 12,
+    "total_retained": 12,
     "per_drug_in_final_results": {
       "aspirin": true,
       "caffeine": true,
       "ibuprofen": true,
       "metformin": true,
       "penicillin_g": true,
-      "gefitinib": false
+      "gefitinib": false,
+      "paracetamol": true,
+      "warfarin": true,
+      "atorvastatin": false,
+      "nicotine": true,
+      "lidocaine": true,
+      "diphenhydramine": true,
+      "naproxen": true,
+      "diazepam": true
     }
   }
 }
