@@ -1,9 +1,18 @@
 """
 Cheminformatics — SMILES descriptor calculator for A.B.S.O.L.U.T.E.
 
-Dual-core strategy:
-  Core A — RDKit (exact, if installed)
-  Core B — pure-Python SMILES parser (fast, zero deps, ±0.01 Da MW)
+Triple-core strategy (K-272, 13.09.2026, audit/findings/K.md, Фаза 1):
+  Core A — RDKit (exact, if installed) -- single-lookup priority (parse_smiles())
+  Core C — Rust native extension (core/native_extension/src/cheminformatics.rs)
+           -- one batched FFI call, Rayon-parallel internally; real RDKit
+           HBD/HBA SMARTS + Wildman-Crippen LogP (incl. H-atom contributions)
+           ported to Rust, measured on a 2000-real-compound sample vs RDKit:
+           MW 94.4%/HBD 99.3%/HBA 93.8%/rot_bonds 97.5% exact, LogP mean abs
+           error 0.28 (vs the old Core B approximation's 1.20). Batch-call
+           priority (parse_smiles_batch()) -- ~31-39x vs RDKit's per-compound
+           GIL-bound sequential loop, the real bottleneck this phase targets.
+  Core B — pure-Python SMILES parser (zero deps, last-resort fallback when
+           neither RDKit nor the native extension is available)
 
 Returns MW, LogP, HBD, HBA, RotBonds for any SMILES string.
 Invalid input → error dict, never raises.
@@ -318,6 +327,15 @@ class _SMILESParser:
                     symbol += inner[i]
                     i += 1
 
+        # Skip chirality markers (@ or @@) before the H-count field -- e.g.
+        # [C@H] (one @), [C@@H] (two @). Without this, a chiral atom's '@'
+        # occupies the position checked for 'H' below and the real explicit
+        # H is silently missed (found live, K-272: nicotine
+        # "CN1CCC[C@H]1c1cccnc1" gave MW=161.227 here vs real RDKit
+        # MW=162.236, off by exactly one H atom's mass).
+        while i < len(inner) and inner[i] == "@":
+            i += 1
+
         h_count = 0
         if i < len(inner) and inner[i] == "H":
             i += 1
@@ -517,6 +535,90 @@ def _pure_python_descriptors(smiles: str) -> Dict[str, Any]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Core C — Rust native extension (K-272, 13.09.2026, audit/findings/K.md,
+# Фаза 1) -- one batched FFI call, Rayon-parallel internally, real RDKit
+# HBD/HBA SMARTS + Wildman-Crippen LogP (with H-atom contributions) ported
+# to Rust, see core/native_extension/src/cheminformatics.rs module docstring
+# for the full accuracy measurement (MW 94.4%/HBD 99.3%/HBA 93.8%/rot_bonds
+# 97.5% exact vs real RDKit on a 2000-compound real sample; LogP mean abs
+# error 0.28, down from the old pure-Python approximation's 1.20).
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _native_descriptors_batch(smiles_list: List[str]) -> Optional[List[Dict[str, Any]]]:
+    """
+    Try the Rust native extension for a whole batch in one FFI call.
+    Returns None (whole-batch fallback to RDKit/pure-Python) only when the
+    extension itself isn't importable in this environment -- per-compound
+    parse failures are returned as normal error dicts, same convention as
+    _rdkit_descriptors()/_pure_python_descriptors().
+
+    Runs this module's own charset/type guards first (same ones parse_smiles()
+    applies) -- the Rust parser has no equivalent charset validation of its
+    own, so an un-guarded call could silently misparse non-SMILES garbage
+    (e.g. English words) as a string of one-letter atom symbols instead of
+    rejecting it.
+    """
+    try:
+        import omega_core_native as _native
+    except ImportError:
+        return None
+
+    out: List[Optional[Dict[str, Any]]] = [None] * len(smiles_list)
+    valid_idx: List[int] = []
+    valid_smiles: List[str] = []
+    for i, smiles in enumerate(smiles_list):
+        if not smiles or not isinstance(smiles, str):
+            out[i] = {
+                "smiles": str(smiles), "error": "Empty or non-string input",
+                "mw": None, "logp": None, "hbd": None,
+                "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+            }
+            continue
+        s = smiles.strip()
+        if not re.search(r"[A-Za-z]", s):
+            out[i] = {
+                "smiles": s,
+                "error": f"Invalid SMILES: no atom symbols found in '{s}'",
+                "mw": None, "logp": None, "hbd": None,
+                "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+            }
+            continue
+        charset_err = _validate_smiles_charset(s)
+        if charset_err:
+            out[i] = {
+                "smiles": s, "error": charset_err,
+                "mw": None, "logp": None, "hbd": None,
+                "hba": None, "rot_bonds": None, "formula": None, "engine": None,
+            }
+            continue
+        valid_idx.append(i)
+        valid_smiles.append(s)
+
+    if valid_smiles:
+        try:
+            native_results = _native.parse_smiles_batch_native(valid_smiles)
+        except Exception as exc:
+            logger.warning("Native cheminformatics batch failed, falling back: %s", exc)
+            return None
+        for i, s, r in zip(valid_idx, valid_smiles, native_results):
+            if r.get("error"):
+                out[i] = {
+                    "smiles": s, "error": r["error"],
+                    "mw": None, "logp": None, "hbd": None,
+                    "hba": None, "rot_bonds": None, "formula": None,
+                    "engine": "rust_native",
+                }
+            else:
+                out[i] = {
+                    "smiles": s, "mw": r["mw"], "logp": r["logp"],
+                    "hbd": r["hbd"], "hba": r["hba"], "rot_bonds": r["rot_bonds"],
+                    "formula": r["formula"], "engine": "rust_native", "error": None,
+                }
+
+    return out  # type: ignore[return-value]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Public API
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -530,7 +632,9 @@ def parse_smiles(smiles: str) -> Dict[str, Any]:
     On invalid input: error key is set, numeric fields are None.
     Never raises an exception.
 
-    Priority: RDKit (exact) → pure-Python (fast, zero deps).
+    Priority: RDKit (exact) → Rust native (Core C, K-272 -- fast + far more
+    accurate than the pure-Python fallback) → pure-Python (zero deps, last
+    resort when neither RDKit nor the native extension is available).
     """
     if not smiles or not isinstance(smiles, str):
         return {
@@ -565,6 +669,10 @@ def parse_smiles(smiles: str) -> Dict[str, Any]:
     except Exception as exc:
         logger.debug("RDKit fallback triggered: %s", exc)
 
+    native = _native_descriptors_batch([smiles])
+    if native is not None:
+        return native[0]
+
     try:
         return _pure_python_descriptors(smiles)
     except Exception as exc:
@@ -579,7 +687,21 @@ def parse_smiles(smiles: str) -> Dict[str, Any]:
 
 
 def parse_smiles_batch(smiles_list: List[str]) -> List[Dict[str, Any]]:
-    """Batch descriptor calculation. Returns list parallel to input."""
+    """
+    Batch descriptor calculation. Returns list parallel to input.
+
+    Priority: Rust native (K-272, Core C) -- one batched FFI call,
+    Rayon-parallel internally, avoids RDKit's GIL-bound per-compound Python
+    loop entirely (measured 2026-09-13: ~80-95k compounds/sec vs RDKit
+    sequential's ~2.5k/sec on the same real library, ~31-39x). Falls back
+    to a plain per-compound parse_smiles() loop (RDKit exact -> pure-Python)
+    only when the native extension isn't importable in this environment.
+    """
+    if not smiles_list:
+        return []
+    native = _native_descriptors_batch(smiles_list)
+    if native is not None:
+        return native
     return [parse_smiles(s) for s in smiles_list]
 
 

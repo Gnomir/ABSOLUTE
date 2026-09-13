@@ -13870,4 +13870,153 @@ test_mcp_prefilter.py`. Коміт ще не зроблено.
 
 ---
 
+## K-272 — Rust cheminformatics core, Фаза 1 (Batch Grover Pre-Filter повністю на Rust) (13.09.2026)
+
+**Партнер (дослівно, ескалація з двох повідомлень):** "Я тебе дуже прошу,
+ти експерт, допоможи мені створити один але потужний і правельний
+інструмент" → "Перепиши його на раст, якщо це потрібно. RDKit це вузьке
+місце" → "Я кажу не про RDKit! Я кажу переписати весь пре-фільтер мовою
+раст!" Погоджений фазований план (`C:\Users\Lenovo\.claude\plans\
+jazzy-watching-corbato.md`): Фаза 1 = Rust-ядро дескрипторів (це),
+Фази 2-5 = решта каскаду (Stage 0/1/2, PAINS/Tanimoto) на майбутнє,
+роадмап лише.
+
+**Реальне вузьке місце (виміряно цією сесією до реалізації):**
+послідовний Python-цикл `parse_smiles()`/`_lipinski()`/`_pains_alert()`/
+`compute_ring_descriptors()` у `api/utils/prefilter_jobs.py` — RDKit
+GIL-зв'язаний (`ThreadPoolExecutor` дав 0.82-0.92x, тобто UPOVILNENNIA),
+`ProcessPoolExecutor` без прогріву — 3-5x ПОВІЛЬНІШЕ (важкий
+`api.__init__`→`api.gateway`→sklearn/scipy імпорт-ланцюжок на кожен
+новий процес), з прогрітим пулом — реальний 3.7-4.1x, але ОС впала на
+12 воркерах (`paging file too small`). Це виправдало обраний дизайн:
+один процес, Rayon-паралелізм ВСЕРЕДИНІ одного batched FFI-виклику.
+
+**Реалізація:** `core/native_extension/src/cheminformatics.rs` (новий
+модуль, ~950 рядків) — 1:1 порт `_SMILESParser` на Rust (парсер SMILES:
+дужки/кільця/бренкети/ароматика), плюс REAL RDKit-правила (не
+наближені) для HBD/HBA (SMARTS з `Code/GraphMol/Descriptors/
+Lipinski.cpp`, знайдено через WebSearch+curl з `github.com/rdkit/
+rdkit`, не з пам'яті) і повна таблиця Wildman-Crippen 1999 для LogP
+(`Data/Crippen.txt`, той самий репозиторій, checked-in verbatim у
+`core/native_extension/data/crippen_reference.txt`). Один пакетний
+PyO3-виклик (`parse_smiles_batch_native`) — `py.allow_threads(||
+smiles.par_iter()...)`, Rayon-паралелізм без GIL, без per-call FFI/IPC
+оверхеду.
+
+**3 реальні баги знайдено й виправлено ЖИВОЮ перевіркою проти реального
+RDKit (не здогадкою) під час розробки, ще до інтеграції:**
+
+1. **Хіральність (`@`/`@@`) з'їдала явний водень у брекет-атомах** —
+   пре-існуючий баг, знайдено в оригінальному Python-fallback
+   (`api/utils/cheminformatics.py::_SMILESParser._parse_bracket`), НЕ
+   внесений цією сесією. `[C@H]` парсер бачив `@` там де очікував `H` →
+   h_count=0 замість 1. Нікотин (`CN1CCC[C@H]1c1cccnc1`): було
+   MW=161.227 проти реального RDKit MW=162.236 (рівно маса одного
+   атома H). Виправлено в ОБОХ місцях — новому Rust-парсері й
+   оригінальному Python (реальний баг у медичному скоупі, впливає на
+   MW будь-якої хіральної сполуки — а це більшість реальних препаратів
+   зі стереоцентрами). MW exact-match на 2000 реальних сполуках:
+   79.7% → **94.4%**.
+2. **Ротаційні зв'язки рахувались наївно** (`і кінці мають ступінь>1`),
+   а РЕАЛЬНЕ `rdMolDescriptors.CalcNumRotatableBonds()` (за
+   замовчуванням `Strict`, підтверджено через `__doc__` і живе
+   `GetSubstructMatches` на реальних препаратах, не вгадано) виключає
+   амідні/естерні/гуанідинові зв'язки через асиметричну SMARTS-умову:
+   зв'язок виключається, лише якщо ОБИДВА кінці незалежно позначені
+   "amide-flagged" (карбонільний карбон C(=N/O/S) з окремим
+   некільцевим зв'язком до нетермінального N/O/S, або сам цей
+   гетероатом) — живо перевірено на аспірині/пеніциліні/метформіні
+   через `GetSubstructMatches`, не вручну вгадано з тексту SMARTS.
+   Реалізовано в Rust (`is_amide_flagged`+абсолютні винятки: потрійні
+   зв'язки, CF3/CCl3/CBr3-карбони, трет-бутильний центр). Exact-match:
+   63.3% → **97.5%** (10/10 на іменованій панелі препаратів).
+3. **LogP взагалі НЕ рахував внесок водню** — `crippen_contribution()`
+   ітерував лише по важких атомах (граф парсера не матеріалізує H як
+   вузли), тоді як реальний Wildman-Crippen `H1-H4/HS` — це левова
+   частка суми для типової сполуки (аспірин: реальний внесок водню
+   1.159 з 1.310 повного LogP = 88%). Виправлено:
+   `hydrogen_crippen_contribution()` класифікує кожен H за атомом-
+   власником (C→H1, N→H3, O→залежить від сусіда О: ароматичний/sp3-
+   вуглець→H2 (спирт/фенол), вуглець з подвійним зв'язком→H4
+   (кислота/енол), O/S→H4 (пероксид), інше→H2/HS), перевірено живим
+   `rdMolDescriptors._CalcCrippenContribs(Chem.AddHs(mol))` по-атомно
+   на аспіріні перед реалізацією. LogP mean abs error: 2.08 (ГІРШЕ за
+   старий pure_python baseline 1.20!) → **0.28** (у 4.3 рази краще за
+   baseline).
+
+**Виміряна точність (2000 реальних сполук з `admin_library.csv`,
+проти реального RDKit, `core/native_extension/validate_
+cheminformatics.py`):**
+
+| Поле | Старий pure_python | Новий Rust (K-272) |
+|------|--------------------:|--------------------:|
+| MW exact (±0.02 Da) | — (не вимірювалось раніше) | **94.4%** |
+| HBD exact | — | **99.3%** |
+| HBA exact | 56.9% | **93.8%** |
+| rot_bonds exact | — | **97.5%** |
+| LogP mean abs error | 1.20 | **0.28** |
+| Швидкість | ~2.6k/сек (RDKit seq.) | **~80-95k/сек** (31-39x) |
+
+**Інтеграція (`api/utils/cheminformatics.py`):** новий "Core C"
+(Rust native) — `_native_descriptors_batch()`, з тими самими charset/
+type-валідаціями що й `parse_smiles()` (Rust-парсер сам їх не робить,
+без цього non-SMILES сміття могло б мовчки хибно розпарситись).
+`parse_smiles()` (одиничний виклик) лишає пріоритет RDKit→Rust→
+pure_python (не змінено — ad-hoc пошук одного препарату не є вузьким
+місцем). **`parse_smiles_batch()` тепер пріоритетно йде через Rust
+напряму** (не через RDKit по одному) — це і є заміна вузького місця.
+`api/utils/prefilter_jobs.py`'s гарячий цикл (рядки ~517-601)
+перероблено на 2 проходи: (1) syntax-check+Stage-(-1) дешевий
+MW-скрин без змін, (2) ОДИН пакетний `parse_smiles_batch()`-виклик на
+чанк для всіх, хто пройшов Stage-(-1), замість `parse_smiles()` по
+одному всередині циклу.
+
+**Чесний компроміс (не приховано):** оскільки `parse_smiles_batch()`
+тепер за замовчуванням Rust, а не RDKit, реальні продуктивні
+пре-фільтр-джоби більше НЕ отримують 100%-точні RDKit-значення для
+кожної сполуки — вони отримують ~94-99%-точні (LogP: mean error 0.28)
+значення, натомість у 31-39 разів швидше. Це ЯВНИЙ, свідомий вибір
+партнера ("RDKit це вузьке місце... переписати весь пре-фільтер"), не
+прихована деградація: для малої частки граничних сполук (близько
+Lipinski/PAINS-порогів) Stage 0 verdict тепер МОЖЕ відрізнятись від
+чисто-RDKit результату. Одиночний перегляд однієї сполуки
+(`parse_smiles()` без batch) і надалі дає точний RDKit-результат.
+
+**Регресія:** `tests/unit/test_cheminformatics.py` +
+`test_pharma_prefilter.py` + `test_zero_io_prefilter.py` +
+`test_hilbert_tree_prefilter.py` + `test_entropic_tensor_prefilter.py`
++ `test_pharma_discovery.py` + `test_pharma_chem_validate.py` —
+**294/294 passed**. Один тест (`test_skip_actually_avoids_calling_
+parse_smiles`) оновлено — раніше шпигував за `parse_smiles`, тепер
+гарячий цикл викликає `parse_smiles_batch`, тест переписано зберігши
+той самий намір (Stage-(-1) справді запобігає обчисленню дескрипторів
+для завідомо-завеликих сполук), а не просто "щоб позеленіло".
+
+**Живий E2E (рівень 2, `docs/WORK_DISCIPLINE.md`):** передеплоєний
+`absolute-api` контейнер (Docker-образ перезібрано з нуля — `maturin
+build --release` компілює Rust-розширення для Linux всередині
+Dockerfile, окремо від Windows-збірки для розробки), реальний job
+через `POST /api/v1/pharma/prefilter/upload` (8 реальних препаратів,
+`multipart/form-data`, реальний JWT+CSRF): 6/8 вижили Stage 0/1,
+нікотин live MW=**162.236** (хіральність-фікс підтверджено у
+production, не лише локально), гефітиніб відсіявся як
+`COLLOIDAL_AGGREGATOR` (PAINS), аторвастатин — Stage-(-1) MW-скрин.
+Рівні 3 (SDK/CLI) і 4 (сайт/UI) — не застосовні до цієї зміни: жодного
+нового зовнішнього API/CLI/UI-контракту не додано, лише внутрішній
+двигун дескрипторів під уже наявним ендпоінтом.
+
+**Файли:** `core/native_extension/src/cheminformatics.rs` (новий),
+`core/native_extension/src/lib.rs`, `core/native_extension/data/
+crippen_reference.txt` (новий), `core/native_extension/validate_
+cheminformatics.py` (новий, dev-only, не production код),
+`api/utils/cheminformatics.py`, `api/utils/prefilter_jobs.py`,
+`tests/unit/test_pharma_prefilter.py`. Коміт ще не зроблено.
+
+**Наступні кроки (поза цим проходом, роадмап):** Фази 2-5 з
+затвердженого плану (Stage 0/1/2 на Rust, PAINS-каталоги/Target-Aware
+Tanimoto на Rust) — окремий цикл дослідження й планування, коли
+партнер попросить продовжити.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

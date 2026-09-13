@@ -34,6 +34,11 @@ use aqoe_math::{compute_k_raw, compute_phase_deviation, cos_poly, sin_poly};
 mod climate_hamiltonian;
 mod climate_spatial;
 
+// K-272 (13.09.2026): native cheminformatics core for the Batch Grover
+// Pre-Filter -- see cheminformatics.rs module docstring.
+mod cheminformatics;
+use cheminformatics::parse_smiles_batch_native;
+
 const PI_OVER_4: f64 = PI / 4.0;
 
 // ============================================================================
@@ -684,6 +689,9 @@ fn omega_core_native(_py: Python, m: &PyModule) -> PyResult<()> {
     // Phase 10-G: Generalized M>1 formula + macro-scale batch
     m.add_function(wrap_pyfunction!(fast_log2_pfail_m, m)?)?;
     m.add_function(wrap_pyfunction!(compute_macro_horizon, m)?)?;
+
+    // K-272: native cheminformatics batch (MW/LogP/HBD/HBA/rot_bonds)
+    m.add_function(wrap_pyfunction!(parse_smiles_batch_native, m)?)?;
 
     Ok(())
 }

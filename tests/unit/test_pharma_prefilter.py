@@ -256,24 +256,31 @@ class TestStageMinus1CheapPreScreen:
     @pytest.mark.asyncio
     async def test_skip_actually_avoids_calling_parse_smiles(self):
         """Proves the optimization ENGAGES (not just that the outcome
-        happens to be correct) -- parse_smiles must never be called for a
-        candidate the cheap pre-screen already proved exceeds the MW cutoff."""
+        happens to be correct) -- a candidate the cheap pre-screen already
+        proved exceeds the MW cutoff must never reach descriptor computation.
+
+        K-272 (13.09.2026): the hot loop now issues ONE batched call
+        (parse_smiles_batch) per chunk for every Stage-(-1) survivor,
+        instead of calling parse_smiles() once per compound inline -- spy
+        on the batch entry point (what prefilter_jobs.py actually calls
+        now) rather than the single-compound parse_smiles(), whose call
+        surface this test predates."""
         from unittest.mock import patch
-        from api.utils.cheminformatics import parse_smiles as real_parse_smiles
+        from api.utils.cheminformatics import parse_smiles_batch as real_parse_smiles_batch
 
         called_with = []
 
-        def _spy_parse_smiles(smiles):
-            called_with.append(smiles)
-            return real_parse_smiles(smiles)
+        def _spy_parse_smiles_batch(smiles_list):
+            called_with.extend(smiles_list)
+            return real_parse_smiles_batch(smiles_list)
 
-        with patch("api.utils.cheminformatics.parse_smiles", side_effect=_spy_parse_smiles):
+        with patch("api.utils.cheminformatics.parse_smiles_batch", side_effect=_spy_parse_smiles_batch):
             await _run_cascade(
                 "job-sm1-2", [("mol_1", ASPIRIN, 78.0), ("mol_2", ATORVASTATIN, 78.0)],
             )
 
         assert ASPIRIN in called_with
-        assert ATORVASTATIN not in called_with  # never reached parse_smiles
+        assert ATORVASTATIN not in called_with  # never reached descriptor computation
 
 
 class TestTargetAwareTanimotoBoostCascade:

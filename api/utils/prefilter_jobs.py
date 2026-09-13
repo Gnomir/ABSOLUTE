@@ -462,7 +462,7 @@ async def run_prefilter_job(
         from api.utils.cheminformatics import (
             compute_filter_catalog_alert,
             compute_ring_descriptors,
-            parse_smiles,
+            parse_smiles_batch,
         )
         from core.cheap_smiles_proxy import provably_exceeds_lipinski_mw, smiles_syntax_error
         from core.entropic_tensor_prefilter import calculate_3d_score, delta_g_kcal_mol
@@ -514,6 +514,9 @@ async def run_prefilter_job(
                         "stage": stage, "reason": reason,
                     })
 
+            pending_indices: List[int] = []
+            pending_smiles: List[str] = []
+
             for i, (compound_id, smiles, dim_n) in enumerate(chunk):
                 id_lookup.append(compound_id)
                 smiles_lookup.append(smiles)
@@ -522,32 +525,40 @@ async def run_prefilter_job(
                 # K-262: cheap, RDKit-free syntax classification -- purely a
                 # legible REASON for the rejection log, never an accept/
                 # reject decision on its own (a syntactically broken SMILES
-                # fails parse_smiles() below regardless of this check).
+                # fails parse_smiles_batch() below regardless of this check).
                 if detailed_rejection_log:
                     syntax_err = smiles_syntax_error(smiles)
                     if syntax_err:
                         _log_rejection(i, "syntax", syntax_err)
 
                 # Stage -1 (K-258): a real, provable lower bound on molecular
-                # weight computed from the raw SMILES string ALONE (no RDKit
-                # call at all) -- if this bound already exceeds the real
-                # Lipinski MW cutoff, the true MW (which only gets heavier
-                # once hydrogens are added) is guaranteed to exceed it too,
-                # so bit1 below would end up 0 regardless. Skipping
-                # parse_smiles()/compute_ring_descriptors() for such
-                # candidates reproduces the exact same Stage 0 outcome
-                # (flags[i] stays 0 -> excluded by required_mask) without
-                # paying RDKit's cost, which K-256's dissertation measured
-                # as >99% of this job's wall-clock time.
+                # weight computed from the raw SMILES string ALONE (no RDKit/
+                # native-engine call at all) -- if this bound already exceeds
+                # the real Lipinski MW cutoff, the true MW (which only gets
+                # heavier once hydrogens are added) is guaranteed to exceed
+                # it too, so bit1 below would end up 0 regardless. Skipping
+                # descriptor computation for such candidates reproduces the
+                # exact same Stage 0 outcome (flags[i] stays 0 -> excluded by
+                # required_mask) without paying that cost.
                 if provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
                     stage_minus1_skipped_total += 1
                     _log_rejection(i, "stage_-1", "Доведена нижня межа маси (лише важкі атоми з "
                                                    f"сирого SMILES) перевищує ліміт Lipinski MW={_LIPINSKI_MW}")
                     continue  # flags[i] stays 0 -- same fate as a real Lipinski-MW failure
 
-                desc = parse_smiles(smiles)
+                pending_indices.append(i)
+                pending_smiles.append(smiles)
+
+            # K-272 (13.09.2026): ONE batched descriptor call for every
+            # Stage-(-1) survivor in this chunk (Rust native, one FFI call,
+            # Rayon-parallel internally -- ~31-39x measured vs the previous
+            # per-compound parse_smiles() loop, audit/findings/K.md K-272),
+            # instead of calling parse_smiles() once per compound inline.
+            batch_desc = parse_smiles_batch(pending_smiles) if pending_smiles else []
+
+            for i, smiles, desc in zip(pending_indices, pending_smiles, batch_desc):
                 if desc.get("error"):
-                    _log_rejection(i, "stage_0", f"RDKit не зміг розпарсити SMILES: {desc.get('error')}")
+                    _log_rejection(i, "stage_0", f"Не вдалось розпарсити SMILES: {desc.get('error')}")
                     continue  # flags[i] stays 0 -- fails Stage 0 bitmask entirely
 
                 bit_flags = 0b0001  # bit0: valid parse
