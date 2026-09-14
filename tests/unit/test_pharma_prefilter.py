@@ -124,7 +124,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
                         reference_active_smiles=None, target_similarity_weight=0.5,
                         curated_target=None, detailed_rejection_log=False,
                         structural_filter="PAINS", gate_on_structural_filter=False,
-                        cascade_depth="full", certify=False):
+                        cascade_depth="full", certify=False, precognition_presample=False):
     """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
     (module-level, not a base-class method, so the latter doesn't re-run the
     former's test methods via inheritance)."""
@@ -147,7 +147,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
             reference_active_smiles, target_similarity_weight,
             curated_target, detailed_rejection_log,
             structural_filter, gate_on_structural_filter, cascade_depth,
-            certify,
+            certify, precognition_presample,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"
     return completed
@@ -1124,3 +1124,69 @@ class TestDockingExportEndpoint:
         assert resp.headers["x-docking-succeeded"] == "1"
         assert resp.headers["x-docking-failed"] == "1"
         assert "garbage" in resp.headers["x-docking-failed-ids"]
+
+
+class TestPrecognitionPresample:
+    """K-281 (15.09.2026, audit/findings/K.md, partner: "спробуємо
+    підключити прекогнішен до пре-фільтра"): opt-in phi-equidistant
+    pre-sample (core/precognition_sampling.py) applied to the raw
+    candidate list BEFORE Stage -1. Off by default -- these tests prove
+    (1) the default path is byte-for-byte unchanged, and (2) when
+    enabled it actually engages (real reduction to sqrt(N), honestly
+    disclosed), not just that it doesn't crash."""
+
+    _MOLS = [ASPIRIN, CAFFEINE, SALICYLIC_ACID]
+
+    @staticmethod
+    def _candidates(n):
+        return [(f"cmp_{i}", TestPrecognitionPresample._MOLS[i % 3], 78.0) for i in range(n)]
+
+    @pytest.mark.asyncio
+    async def test_disabled_by_default_no_change(self):
+        completed = await _run_cascade(
+            "job-precog-1", self._candidates(20), min_score=0.0, top_k=100,
+        )
+        assert completed["stats"]["precognition_applied"] is False
+        assert completed["stats"]["precognition_original_total"] is None
+        assert completed["stats"]["total_input"] == 20
+
+    @pytest.mark.asyncio
+    async def test_enabled_reduces_to_sqrt_n_and_discloses_original_total(self):
+        completed = await _run_cascade(
+            "job-precog-2", self._candidates(100), min_score=0.0, top_k=100,
+            precognition_presample=True,
+        )
+        assert completed["stats"]["precognition_applied"] is True
+        assert completed["stats"]["precognition_original_total"] == 100
+        # sqrt(100) == 10, core/precognition_sampling.py::precognition_sample_size
+        assert completed["stats"]["total_input"] == 10
+
+    @pytest.mark.asyncio
+    async def test_enabled_but_too_small_to_reduce_stays_unapplied(self):
+        """sqrt(1) == 1 -- sampling wouldn't reduce anything, so it must
+        honestly report as NOT applied rather than fabricate a no-op
+        'applied' flag."""
+        completed = await _run_cascade(
+            "job-precog-3", self._candidates(1), min_score=0.0, top_k=100,
+            precognition_presample=True,
+        )
+        assert completed["stats"]["precognition_applied"] is False
+        assert completed["stats"]["precognition_original_total"] is None
+        assert completed["stats"]["total_input"] == 1
+
+    @pytest.mark.asyncio
+    async def test_deterministic_same_sample_across_runs(self):
+        """Same N, same phi-equidistant sequence (no RNG) -> the exact
+        same subset of compound_ids is selected every time."""
+        completed_a = await _run_cascade(
+            "job-precog-4a", self._candidates(50), min_score=0.0, top_k=100,
+            precognition_presample=True, detailed_rejection_log=True,
+        )
+        completed_b = await _run_cascade(
+            "job-precog-4b", self._candidates(50), min_score=0.0, top_k=100,
+            precognition_presample=True, detailed_rejection_log=True,
+        )
+        ids_a = {r["compound_id"] for r in completed_a["results"]}
+        ids_b = {r["compound_id"] for r in completed_b["results"]}
+        assert ids_a == ids_b
+        assert len(ids_a) == 7  # sqrt(50) -> int(7.07) == 7

@@ -125,7 +125,9 @@ async def mark_completed(
                 mean_score = :mean_score, p50_score = :p50_score,
                 p90_score = :p90_score, p99_score = :p99_score,
                 audit_hash = :audit_hash, rejection_log = :rejection_log,
-                eu_ai_act_certificate = :eu_ai_act_certificate
+                eu_ai_act_certificate = :eu_ai_act_certificate,
+                precognition_applied = :precognition_applied,
+                precognition_original_total = :precognition_original_total
             WHERE id = :id
         """), {
             "id": job_id,
@@ -140,6 +142,8 @@ async def mark_completed(
             "audit_hash": stats.get("audit_hash"),
             "rejection_log": json.dumps(stats["rejection_log"]) if stats.get("rejection_log") is not None else None,
             "eu_ai_act_certificate": json.dumps(stats["eu_ai_act_certificate"]) if stats.get("eu_ai_act_certificate") is not None else None,
+            "precognition_applied": stats.get("precognition_applied", False),
+            "precognition_original_total": stats.get("precognition_original_total"),
         })
         await session.commit()
 
@@ -164,6 +168,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                    stage0_survivors, stage1_survivors,
                    mean_score, p50_score, p90_score, p99_score,
                    audit_hash, rejection_log, eu_ai_act_certificate,
+                   precognition_applied, precognition_original_total,
                    request_params, error, created_at, started_at, completed_at
             FROM prefilter_jobs WHERE id = :id
         """), {"id": job_id})
@@ -207,6 +212,11 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         # K-276: same auto-decoded json-typed column behavior as
         # rejection_log above -- None unless certify=True was requested.
         "eu_ai_act_certificate": m["eu_ai_act_certificate"],
+        # K-281: False/None on every job created before this migration
+        # (column defaults to NULL, not False) -- honestly reflects "this
+        # job predates the feature" rather than fabricating a False.
+        "precognition_applied": bool(m["precognition_applied"]) if m["precognition_applied"] is not None else False,
+        "precognition_original_total": m["precognition_original_total"],
         "request_params": json.loads(m["request_params"]) if m["request_params"] else None,
         "error": m["error"],
         "created_at": _isoformat(m["created_at"]),
@@ -361,6 +371,7 @@ async def run_prefilter_job(
     gate_on_structural_filter: bool = False,
     cascade_depth: str = "full",
     certify: bool = False,
+    precognition_presample: bool = False,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
@@ -447,6 +458,26 @@ async def run_prefilter_job(
     granularity for speed on very large libraries, an explicit choice,
     never silently applied.
 
+    precognition_presample (K-281, off by default): when true, the raw
+    candidate list is reduced to a deterministic, phi-equidistant
+    (Weyl-equidistribution, low-discrepancy) representative sample of
+    size sqrt(N) BEFORE Stage -1 even begins, via core/
+    precognition_sampling.py -- the same real O(sqrt(N)) technique
+    already used by api/routes/pharma_discovery.py's ADMET path, applied
+    here for researchers who explicitly trade exhaustive screening for
+    speed on very large libraries (live-profiled, K-281: parse_smiles_
+    batch/descriptor computation is O(N) over the FULL raw input,
+    unconditionally, before any stage's own filtering narrows anything
+    -- ~56% of total runtime at n=195,000 -- so a pre-sample here is the
+    one place upstream of the whole cascade where reducing N actually
+    reduces this specific cost). Never applied silently: stats.
+    precognition_applied/precognition_original_total honestly disclose
+    whether it ran and the real pre-sample size, same transparency
+    pattern as eu_ai_act_certificate/rejection_log. A researcher who
+    wants the previous exhaustive behavior simply leaves this off (the
+    default) -- total_input etc. remain the full input count exactly as
+    before this parameter existed.
+
     K-264 (chunked/streaming): candidates are processed in fixed-size
     chunks (_CHUNK_SIZE) with survivors merged into a bounded top-k
     min-heap across chunks, so peak memory no longer scales with the full
@@ -480,6 +511,22 @@ async def run_prefilter_job(
             pack_records,
             unpack_records,
         )
+
+        precognition_applied = False
+        precognition_original_total: Optional[int] = None
+        if precognition_presample:
+            from core.precognition_sampling import (
+                phi_equidistant_indices,
+                precognition_sample_size,
+            )
+            original_total = len(candidates)
+            if original_total > 0:
+                k = precognition_sample_size(original_total)
+                if k < original_total:
+                    sample_idx = phi_equidistant_indices(original_total, k)
+                    candidates = [candidates[i] for i in sample_idx]
+                    precognition_applied = True
+                    precognition_original_total = original_total
 
         total_input = len(candidates)
         required_mask = REQUIRED_MASK | (GATE_STRUCTURAL_FILTER_BIT if gate_on_structural_filter else 0)
@@ -915,6 +962,8 @@ async def run_prefilter_job(
             "p99_score": _percentile(scores, 0.99),
             "audit_hash": audit_hash,
             "rejection_log": rejection_log,
+            "precognition_applied": precognition_applied,
+            "precognition_original_total": precognition_original_total,
         }
 
         # K-276 (14.09.2026, audit/findings/K.md, Dissertation

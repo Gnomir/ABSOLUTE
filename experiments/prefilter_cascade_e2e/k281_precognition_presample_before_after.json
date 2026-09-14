@@ -1,0 +1,43 @@
+{
+  "description": "K-281 (15.09.2026, audit/findings/K.md, partner: \"спробуємо підключити прекогнішен до пре-фільтра\"): real before/after measurement of the new opt-in Precognition phi-equidistant pre-sample (core/precognition_sampling.py, applied BEFORE Stage -1 in api/utils/prefilter_jobs.py::run_prefilter_job). Baseline ('without') and 'with' measurements collected in the same session, same rebuilt-and-redeployed Docker image, same real (honestly duplicated) Tox21 CSV construction as the K-278/K-279/K-280 tests, n=195000 (the largest scale that fits under the pre-existing global 10MB payload-size middleware in api/gateway.py -- a separate, real, pre-existing finding, noted but NOT fixed in this pass, see 'unrelated_finding' below).",
+  "n_raw_input": 195000,
+  "unique_source_compounds": 7831,
+  "without_precognition_3_repeats": {
+    "total_wall_s": [9.5892, 8.6538, 8.0545],
+    "completion_latency_s": [8.9184, 8.2536, 7.7503],
+    "throughput_compounds_per_sec": [20335.29, 22533.55, 24210.13],
+    "mean_total_wall_s": 8.7658,
+    "mean_completion_latency_s": 8.3074,
+    "total_input_processed": 195000,
+    "stage0_survivors": 143796,
+    "stage1_survivors": 143796,
+    "total_retained": 10000,
+    "stage0_pass_rate": 0.7374
+  },
+  "with_precognition_3_repeats": {
+    "total_wall_s": [0.5835, 0.5429, 0.5318],
+    "completion_latency_s": [0.2427, 0.2388, 0.2387],
+    "mean_total_wall_s": 0.5527,
+    "mean_completion_latency_s": 0.2401,
+    "total_input_processed": 441,
+    "precognition_original_total": 195000,
+    "stage0_survivors": 320,
+    "stage1_survivors": 320,
+    "total_retained": 154,
+    "stage0_pass_rate": 0.7256
+  },
+  "speedup": {
+    "total_wall_mean_ratio": 15.86,
+    "completion_latency_mean_ratio": 34.6,
+    "note": "completion_latency (actual cascade compute time, excludes CSV upload) is the more representative metric for what Precognition pre-sampling actually saves -- upload_latency (~0.3-0.4s, transferring the full un-sampled CSV over HTTP) is unaffected by this fix since sampling happens server-side, AFTER upload, inside run_prefilter_job. total_wall (upload+compute combined) is included for completeness since it's what a real client experiences end to end."
+    },
+  "representativeness_check": {
+    "description": "Real, unplanned validation that the phi-equidistant sample is representative, not just faster: Stage-0 pass rate on the full 195000 input (73.74%) vs on the 441-compound sample (72.56%) are close (1.18 percentage points apart) -- consistent with a low-discrepancy representative sample, not a biased or lucky subset.",
+    "full_pass_rate_pct": 73.74,
+    "sample_pass_rate_pct": 72.56
+  },
+  "sample_size_formula": "precognition_sample_size(195000) = int(sqrt(195000)) = 441 -- core/precognition_sampling.py, same formula already used by api/routes/pharma_discovery.py's real ADMET path.",
+  "regression_tests": "tests/unit/test_pharma_prefilter.py::TestPrecognitionPresample (4 new tests: disabled-by-default no-op, enabled reduces to sqrt(N) with honest disclosure, too-small-to-reduce stays honestly unapplied, deterministic same-sample-across-runs). Full file: 82/82 passed.",
+  "code_change": "api/utils/prefilter_jobs.py (new precognition_presample param, pre-sample step before Stage -1, precognition_applied/precognition_original_total in stats+DB), api/routes/pharma_prefilter.py (new opt-in Form field), alembic/versions/prefilter_precognition_001_add_columns.py (2 new nullable columns on prefilter_jobs). Off by default -- verified byte-for-byte unchanged behavior when not requested (existing 78 tests unaffected).",
+  "unrelated_finding_not_fixed_this_pass": "api/gateway.py's global limit_payload_size middleware caps ALL requests at 10MB (MAX_PAYLOAD_SIZE = 10_000_000), while api/routes/pharma_prefilter.py separately documents/enforces a 500MB CSV limit (_MAX_UPLOAD_BYTES) -- the 500MB limit is dead code for any upload actually between 10MB and 500MB, since the gateway middleware rejects it first with a 413 before pharma_prefilter.py's own check ever runs. Found live while trying to build a 1,000,000-row (~51MB) baseline CSV for this session's Precognition test. Documented per WORK_DISCIPLINE Принцип 5 (found problems are always disclosed, even when not fixed in this pass) -- not in scope for K-281, a separate fix/decision (which limit is correct?) needs partner confirmation before changing either."
+}

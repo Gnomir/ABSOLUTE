@@ -293,6 +293,20 @@ async def upload_prefilter_batch(
                      "changes the cascade's own accept/reject behavior; "
                      "purely additive, off by default.",
     ),
+    precognition_presample: bool = Form(
+        False,
+        description="OPTIONAL (K-281): reduce the raw upload to a "
+                     "deterministic, phi-equidistant representative sample "
+                     "of size sqrt(N) BEFORE Stage -1, using the same real "
+                     "Precognition sampling technique already used by "
+                     "/pharma/discovery/screen's ADMET path (core/"
+                     "precognition_sampling.py). For researchers who "
+                     "explicitly trade exhaustive screening for speed on "
+                     "very large libraries — off by default, never applied "
+                     "silently. total_input/stage funnel counts reflect the "
+                     "SAMPLED size when enabled; the honest original count "
+                     "is returned separately as precognition_original_total.",
+    ),
 ):
     """Submit a batch of compounds for the 3-stage cascade pre-filter
     (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
@@ -353,6 +367,7 @@ async def upload_prefilter_batch(
             "gate_on_structural_filter": gate_on_structural_filter,
             "cascade_depth": cascade_depth,
             "certify": certify,
+            "precognition_presample": precognition_presample,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
@@ -363,7 +378,7 @@ async def upload_prefilter_batch(
         ref_actives, target_similarity_weight,
         curated_target, detailed_rejection_log,
         structural_filter, gate_on_structural_filter, cascade_depth,
-        certify,
+        certify, precognition_presample,
     )
 
     return PrefilterUploadResponse(
