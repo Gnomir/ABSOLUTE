@@ -1,0 +1,46 @@
+{
+  "description": "K-280 (14.09.2026, audit/findings/K.md): investigation into whether K-277's WinError 10054 connection-reset finding (concurrency 20-60, 0-4 failures out of 20-60 depending on run) is specific to the Windows-host-to-Docker-Desktop-container network hop, or also occurs over a pure Linux-side (container-to-container) network path. Methodology: run the SAME concurrency benchmark (experiments/prefilter_cascade_e2e/benchmark_e2e_and_load.py::run_concurrency_benchmark, unmodified except pointing _BASE at the internal Docker DNS name instead of localhost) from inside a throwaway python:3.11-slim container attached to the absolute_default Docker network, talking to absolute-api over Docker's internal bridge network -- bypassing the Windows host / WSL2 vpnkit network stack entirely. This does NOT replicate bare-metal Linux + nginx + gunicorn production (no reverse proxy, no TLS termination, no external network), so it is a narrowing investigation, not a full production-equivalence test.",
+  "concurrency_levels_tested": [1, 5, 10, 20, 40, 60],
+  "runs": [
+    {
+      "run": 1,
+      "results": [
+        {"concurrency": 1, "failed_jobs": 0, "wall_clock_s": 0.317, "aggregate_throughput_compounds_per_sec": 630.6},
+        {"concurrency": 5, "failed_jobs": 0, "wall_clock_s": 0.485, "aggregate_throughput_compounds_per_sec": 2060.93},
+        {"concurrency": 10, "failed_jobs": 0, "wall_clock_s": 1.651, "aggregate_throughput_compounds_per_sec": 1211.29},
+        {"concurrency": 20, "failed_jobs": 0, "wall_clock_s": 1.257, "aggregate_throughput_compounds_per_sec": 3182.4},
+        {"concurrency": 40, "failed_jobs": 0, "wall_clock_s": 2.715, "aggregate_throughput_compounds_per_sec": 2946.89},
+        {"concurrency": 60, "failed_jobs": 0, "wall_clock_s": 3.659, "aggregate_throughput_compounds_per_sec": 3279.48}
+      ]
+    },
+    {
+      "run": 2,
+      "results": [
+        {"concurrency": 1, "failed_jobs": 0, "wall_clock_s": 0.223, "aggregate_throughput_compounds_per_sec": 897.4},
+        {"concurrency": 5, "failed_jobs": 0, "wall_clock_s": 0.437, "aggregate_throughput_compounds_per_sec": 2287.8},
+        {"concurrency": 10, "failed_jobs": 0, "wall_clock_s": 0.699, "aggregate_throughput_compounds_per_sec": 2861.7},
+        {"concurrency": 20, "failed_jobs": 0, "wall_clock_s": 1.406, "aggregate_throughput_compounds_per_sec": 2844.6},
+        {"concurrency": 40, "failed_jobs": 0, "wall_clock_s": 2.295, "aggregate_throughput_compounds_per_sec": 3486.4},
+        {"concurrency": 60, "failed_jobs": 0, "wall_clock_s": 3.622, "aggregate_throughput_compounds_per_sec": 3312.8}
+      ]
+    },
+    {
+      "run": 3,
+      "results": [
+        {"concurrency": 1, "failed_jobs": 0, "wall_clock_s": 0.229, "aggregate_throughput_compounds_per_sec": 874.8},
+        {"concurrency": 5, "failed_jobs": 0, "wall_clock_s": 0.433, "aggregate_throughput_compounds_per_sec": 2306.9},
+        {"concurrency": 10, "failed_jobs": 0, "wall_clock_s": 0.761, "aggregate_throughput_compounds_per_sec": 2628.0},
+        {"concurrency": 20, "failed_jobs": 0, "wall_clock_s": 1.489, "aggregate_throughput_compounds_per_sec": 2686.8},
+        {"concurrency": 40, "failed_jobs": 0, "wall_clock_s": 2.339, "aggregate_throughput_compounds_per_sec": 3420.1},
+        {"concurrency": 60, "failed_jobs": 0, "wall_clock_s": 3.815, "aggregate_throughput_compounds_per_sec": 3145.4}
+      ]
+    }
+  ],
+  "total_failed_jobs_across_all_runs_and_levels": 0,
+  "comparison_to_k277_windows_host_baseline": {
+    "k277_windows_host": "0-4 failed jobs out of 20-60 at concurrency levels 20/40/60, unstable across runs, attributed to [WinError 10054] connection resets",
+    "k280_linux_container_to_container": "0 failed jobs out of 20-60 at every concurrency level (1/5/10/20/40/60), across 3 independent runs -- 180 total job-attempts, zero connection resets"
+  },
+  "conclusion": "Strong evidence that the WinError 10054 connection resets are specific to the Windows-host-to-Docker-Desktop-container network hop (vpnkit/WSL2 NAT), not to the application itself, and not reproducible over pure Linux-side (container-to-container, Docker bridge network) traffic at the same concurrency levels. This narrows but does not fully close the original recommendation: bare-metal Linux + nginx + gunicorn production (with a reverse proxy, TLS termination, and a real external network) still differs from this test in ways not covered here, so full production-equivalence validation remains a recommendation for whenever that target platform becomes available. Practical implication: real production deployments (which never route through a Windows Docker Desktop host) are unlikely to encounter this specific failure mode.",
+  "not_a_code_fix": "This session's contribution here is investigative (narrowing root-cause attribution with real, live, repeated measurements), not a code change -- no application code was modified for K-280."
+}
