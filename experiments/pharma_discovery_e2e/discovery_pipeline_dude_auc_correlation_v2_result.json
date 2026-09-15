@@ -1,0 +1,33 @@
+{
+  "dpp4": {
+    "offline_auc": 0.987,
+    "corrected_clean_auc_value_based": 0.981,
+    "n_clean_actives": 509
+  },
+  "hmgcr": {
+    "offline_auc": 0.994,
+    "corrected_clean_auc_value_based": 0.9698,
+    "n_clean_actives": 156
+  },
+  "abl1": {
+    "offline_auc": 0.841,
+    "corrected_clean_auc_value_based": 0.7452,
+    "n_clean_actives": 179
+  },
+  "ache": {
+    "offline_auc": 0.923,
+    "corrected_clean_auc_value_based": 0.8658,
+    "n_clean_actives": 419
+  },
+  "vegfr2": {
+    "offline_auc": 0.893,
+    "corrected_clean_auc_value_based": 0.8102,
+    "n_clean_actives": 391
+  },
+  "_correlation_corrected": {
+    "pearson_r": 0.9951,
+    "pearson_p": 0.0004,
+    "spearman_rho": 0.9,
+    "spearman_p": 0.0374
+  }
+}

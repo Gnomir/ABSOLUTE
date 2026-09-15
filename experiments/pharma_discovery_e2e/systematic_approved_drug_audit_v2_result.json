@@ -1,0 +1,145 @@
+{
+  "dpp4": {
+    "n_approved_checked": 11,
+    "n_found_in_tox21": 1,
+    "found": [
+      {
+        "drug_chembl_id": "CHEMBL1201743",
+        "tox21_ids": [
+          "TOX28506"
+        ]
+      }
+    ]
+  },
+  "hmgcr": {
+    "n_approved_checked": 8,
+    "n_found_in_tox21": 3,
+    "found": [
+      {
+        "drug_chembl_id": "CHEMBL503_lovastatin",
+        "tox21_ids": [
+          "TOX784"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1064_simvastatin",
+        "tox21_ids": [
+          "TOX3581"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL393220_atorvastatin",
+        "tox21_ids": [
+          "TOX9868"
+        ]
+      }
+    ]
+  },
+  "abl1": {
+    "n_approved_checked": 10,
+    "n_found_in_tox21": 3,
+    "found": [
+      {
+        "drug_chembl_id": "CHEMBL288441_gefitinib_check",
+        "tox21_ids": [
+          "TOX28977"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1421_dasatinib",
+        "tox21_ids": [
+          "TOX20979"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1642_imatinib",
+        "tox21_ids": [
+          "TOX20502"
+        ]
+      }
+    ]
+  },
+  "ache": {
+    "n_approved_checked": 18,
+    "n_found_in_tox21": 12,
+    "found": [
+      {
+        "drug_chembl_id": "CHEMBL278819_tacrine_analog",
+        "tox21_ids": [
+          "TOX25864"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1364551_same_as_above_diHCl",
+        "tox21_ids": [
+          "TOX25864"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL748_pralidoxime",
+        "tox21_ids": [
+          "TOX3495"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL812_pyridostigmine",
+        "tox21_ids": [
+          "TOX3540"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1128_edrophonium",
+        "tox21_ids": [
+          "TOX2978"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL338975_physostigmine",
+        "tox21_ids": [
+          "TOX3471"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL211471_neostigmine",
+        "tox21_ids": [
+          "TOX21075"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1555_galantamine",
+        "tox21_ids": [
+          "TOX25606"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1678_donepezil",
+        "tox21_ids": [
+          "TOX26698"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1200541_ambenonium",
+        "tox21_ids": [
+          "TOX2582"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL1200933_bistrium",
+        "tox21_ids": [
+          "TOX28679"
+        ]
+      },
+      {
+        "drug_chembl_id": "CHEMBL2105345_proxymetacaine_like",
+        "tox21_ids": [
+          "TOX28751"
+        ]
+      }
+    ]
+  },
+  "vegfr2": {
+    "n_approved_checked": 4,
+    "n_found_in_tox21": 0,
+    "found": []
+  }
+}

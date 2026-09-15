@@ -86,21 +86,22 @@ class TestParseCsv:
     def test_parses_comma_delimited(self):
         from api.routes.pharma_library import _parse_csv
         content = _make_csv(_SAMPLE_ROWS)
-        rows = _parse_csv(content)
+        rows, truncated = _parse_csv(content)
         assert len(rows) == 3
         assert rows[0]["name"] == "Ibuprofen"
+        assert truncated is False
 
     def test_parses_tab_delimited(self):
         from api.routes.pharma_library import _parse_csv
         content = _make_csv(_SAMPLE_ROWS, sep="\t")
-        rows = _parse_csv(content)
+        rows, truncated = _parse_csv(content)
         assert len(rows) == 3
 
     def test_normalises_column_names(self):
         from api.routes.pharma_library import _parse_csv
         rows = [{"Name": "X", "SMILES": "C"}]
         content = _make_csv(rows)
-        parsed = _parse_csv(content)
+        parsed, truncated = _parse_csv(content)
         assert "name" in parsed[0]
         assert "smiles" in parsed[0]
 
@@ -111,7 +112,7 @@ class TestParseCsv:
             {"name": "",        "smiles": "C"},
         ]
         content = _make_csv(rows)
-        parsed = _parse_csv(content)
+        parsed, truncated = _parse_csv(content)
         assert len(parsed) == 1
 
     def test_raises_on_missing_required_cols(self):
@@ -125,13 +126,25 @@ class TestParseCsv:
         from api.routes.pharma_library import _parse_csv, _MAX_ROWS_PER_UPLOAD
         rows = [{"name": f"C{i}", "smiles": "C"} for i in range(_MAX_ROWS_PER_UPLOAD + 50)]
         content = _make_csv(rows)
-        parsed = _parse_csv(content)
+        parsed, truncated = _parse_csv(content)
         assert len(parsed) == _MAX_ROWS_PER_UPLOAD
+        assert truncated is True
+
+    def test_does_not_report_truncated_when_under_limit(self):
+        """K-288: truncated must be False whenever the file's real row
+        count is below _MAX_ROWS_PER_UPLOAD -- only True when rows were
+        actually dropped."""
+        from api.routes.pharma_library import _parse_csv, _MAX_ROWS_PER_UPLOAD
+        rows = [{"name": f"C{i}", "smiles": "C"} for i in range(_MAX_ROWS_PER_UPLOAD - 1)]
+        content = _make_csv(rows)
+        parsed, truncated = _parse_csv(content)
+        assert len(parsed) == _MAX_ROWS_PER_UPLOAD - 1
+        assert truncated is False
 
     def test_strips_whitespace_from_values(self):
         from api.routes.pharma_library import _parse_csv
         raw = b"name,smiles\n Ibuprofen , CC \n"
-        parsed = _parse_csv(raw)
+        parsed, truncated = _parse_csv(raw)
         assert parsed[0]["name"] == "Ibuprofen"
         assert parsed[0]["smiles"] == "CC"
 
@@ -229,6 +242,32 @@ class TestUploadEndpoint:
         assert data["status"] == "ok"
         assert data["inserted"] == 3
         assert "library_id" in data
+        assert data["truncated"] is False
+        assert data["max_rows_per_upload"] is None
+
+    def test_upload_reports_truncation_honestly(self, client):
+        """K-288 (15.09.2026, audit/findings/K.md): a file exceeding
+        _MAX_ROWS_PER_UPLOAD used to be silently cut to 10,000 rows with
+        no way for the caller to know from the response -- found live
+        building K-284's 41,483-row real DUD-E test. The real HTTP
+        response must now disclose it, not just the internal helper."""
+        from api.routes.pharma_library import _MAX_ROWS_PER_UPLOAD
+        rows = [{"name": f"C{i}", "smiles": "C"} for i in range(_MAX_ROWS_PER_UPLOAD + 50)]
+        content = _make_csv(rows)
+        with patch("api.routes.pharma_library.AsyncSessionLocal") as mock_ctx:
+            session = AsyncMock()
+            session.execute = AsyncMock(return_value=MagicMock())
+            session.commit = AsyncMock()
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            mock_ctx.return_value = session
+
+            resp = self._upload(client, content)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["inserted"] == _MAX_ROWS_PER_UPLOAD
+        assert data["truncated"] is True
+        assert data["max_rows_per_upload"] == _MAX_ROWS_PER_UPLOAD
 
     def test_upload_wrong_extension(self, client):
         resp = self._upload(client, b"data", filename="compounds.xlsx")

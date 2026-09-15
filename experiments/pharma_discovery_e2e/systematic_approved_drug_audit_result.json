@@ -1,0 +1,22 @@
+{
+  "dpp4": {
+    "target_chembl_id": "CHEMBL284",
+    "n_approved_in_dude_set": 0
+  },
+  "hmgcr": {
+    "target_chembl_id": "CHEMBL402",
+    "n_approved_in_dude_set": 0
+  },
+  "abl1": {
+    "target_chembl_id": "CHEMBL1862",
+    "n_approved_in_dude_set": 0
+  },
+  "ache": {
+    "target_chembl_id": "CHEMBL220",
+    "n_approved_in_dude_set": 0
+  },
+  "vegfr2": {
+    "target_chembl_id": "CHEMBL279",
+    "n_approved_in_dude_set": 0
+  }
+}

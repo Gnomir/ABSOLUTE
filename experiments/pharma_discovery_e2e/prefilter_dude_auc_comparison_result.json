@@ -1,0 +1,37 @@
+{
+  "target": "dpp4",
+  "methodology_note": "Initial suspicion of an analysis-script bug (rank-position vs actual score value for AUC) was investigated and RULED OUT -- corrected value-based AUC (0.7410/0.7633) matches the original rank-based AUC (0.7409/0.7633) almost exactly. The real, confirmed cause of the gap vs Discovery Pipeline is Stage 0-2 property gating removing candidates from ranking consideration entirely before Stage 3 ever scores them.",
+  "weight_0.5_default_blend": {
+    "clean_auc": 0.741,
+    "n_pos": 509,
+    "n_neg": 9467,
+    "n_final_results": 7233
+  },
+  "weight_1.0_pure_similarity": {
+    "clean_auc": 0.7633,
+    "n_pos": 509,
+    "n_neg": 9467,
+    "n_final_results": 7233
+  },
+  "gate_survival": {
+    "clean_actives_survived_pct": 73.1,
+    "clean_actives_survived_n": 372,
+    "clean_actives_total": 509,
+    "decoys_survived_pct": 72.3,
+    "decoys_survived_n": 6849,
+    "decoys_total": 9467,
+    "note": "Survival rates are nearly identical for actives and decoys (73.1% vs 72.3%) -- Stage 0-2 gates are NOT biased against actives specifically (expected: DUD-E decoys are property-matched to actives by design). But removing ~27% of TRUE ACTIVES from ranking consideration entirely (tied at the bottom, same convention as K-286/287) still meaningfully hurts AUC, since those 137 lost actives compete against ~6849 decoys that DID get a real rank."
+  },
+  "restricted_to_survivors_only_auc": {
+    "local_similarity_value": 0.991,
+    "note": "AUC computed using ONLY the 7233 Stage-0-2 survivors (excluding non-survivors entirely, not tied-at-bottom) with locally-computed Tanimoto similarity as the score -- confirms the underlying similarity signal quality among survivors is EXCELLENT and matches Discovery Pipeline almost exactly (0.991 vs Discovery Pipeline offline 0.987 / full-local 0.9877). The gap in the headline clean-AUC numbers above is entirely attributable to the gating-loss mechanism, not weaker discrimination."
+  },
+  "comparison_summary": {
+    "offline_auc_full_decoys": 0.987,
+    "discovery_pipeline_clean_auc": 0.981,
+    "discovery_pipeline_full_local_auc_untruncated": 0.9877,
+    "prefilter_clean_auc_weight_1.0": 0.7633,
+    "prefilter_restricted_to_survivors_local_auc": 0.991
+  },
+  "architectural_conclusion": "Both systems use the IDENTICAL target_similarity_scores_batch() function and produce IDENTICAL per-compound scores (directly verified). The pre-filter (gate Stage 0-2 THEN score Stage 3) loses ~27% of true actives to property gating before they ever reach target-aware scoring. The Discovery Pipeline (score the ENTIRE real_total pool by similarity, no property pre-gate in the target-aware branch) does not have this loss. This is a real, measured architectural trade-off, not a bug in either system -- for target-similarity-driven use cases specifically, Discovery Pipeline's no-pre-gate design measurably outperforms the pre-filter's gate-first design on DUD-E-style benchmarks."
+}

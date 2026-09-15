@@ -106,7 +106,14 @@ def _lipinski(mw, logp, hbd, hba) -> Optional[bool]:
         return None
 
 
-def _parse_csv(content: bytes) -> List[dict]:
+def _parse_csv(content: bytes) -> tuple[List[dict], bool]:
+    """Returns (rows, truncated). K-288 (15.09.2026, audit/findings/K.md
+    K-284/K-288): _MAX_ROWS_PER_UPLOAD used to truncate silently -- a
+    caller uploading e.g. 41,483 real rows got exactly 10,000 inserted
+    with no way to tell from the response that 31,483 were dropped
+    (found live building K-284's blind DUD-E recall test). `truncated`
+    lets the endpoint disclose this honestly instead of the caller
+    having to already know their own file's row count to notice."""
     text_content = content.decode("utf-8-sig", errors="replace")
     dialect = csv.Sniffer().sniff(text_content[:2048], delimiters=",;\t")
     reader = csv.DictReader(io.StringIO(text_content), dialect=dialect)
@@ -118,15 +125,17 @@ def _parse_csv(content: bytes) -> List[dict]:
             f"Missing required columns: {missing}. Required: name, smiles")
 
     rows = []
+    truncated = False
     for i, row in enumerate(reader):
         if i >= _MAX_ROWS_PER_UPLOAD:
+            truncated = True
             break
         norm = {k.strip().lower(): (v.strip() if v else None)
                 for k, v in row.items()}
         if not norm.get("name"):
             continue
         rows.append(norm)
-    return rows
+    return rows, truncated
 
 
 # ── Upload ────────────────────────────────────────────────────────────────────
@@ -148,7 +157,7 @@ async def upload_compound_library(
         raise HTTPException(400, "File too large (max 10 MB)")
 
     try:
-        rows = _parse_csv(content)
+        rows, truncated = _parse_csv(content)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -228,6 +237,11 @@ async def upload_compound_library(
         "inserted": inserted,
         "filename": file.filename,
         "elapsed_ms": elapsed_ms,
+        # K-288: honest disclosure instead of silent truncation -- a
+        # caller whose file exceeded _MAX_ROWS_PER_UPLOAD now sees this
+        # in the response, not just a smaller-than-expected `inserted`.
+        "truncated": truncated,
+        "max_rows_per_upload": _MAX_ROWS_PER_UPLOAD if truncated else None,
     }
 
 

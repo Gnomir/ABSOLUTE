@@ -435,12 +435,29 @@ def create_app() -> FastAPI:
     # Payload size limit middleware (DoS protection)
     MAX_PAYLOAD_SIZE = 10_000_000  # 10MB
 
+    # K-288 (15.09.2026, audit/findings/K.md K-281/K-288): this blanket
+    # 10MB cap silently made api/routes/pharma_prefilter.py's own
+    # documented _MAX_UPLOAD_BYTES=500MB check dead code for any upload
+    # between 10MB and 500MB -- the route's own check never got a chance
+    # to run, since this middleware (which runs first) already rejected
+    # the request with a 413. Found live 14.09.2026 building a ~51MB test
+    # CSV for K-281's Precognition work. Fixed with a real, narrow,
+    # documented per-path exception (not a blanket raise of the global
+    # limit, which would reopen the DoS concern this middleware exists
+    # for) -- only the one route that has its own real, already-enforced
+    # larger limit gets a larger ceiling here; every other route keeps
+    # the original 10MB protection unchanged.
+    _PATH_PAYLOAD_LIMITS = {
+        "/api/v1/pharma/prefilter/upload": 500 * 1024 * 1024,  # matches pharma_prefilter.py::_MAX_UPLOAD_BYTES
+    }
+
     @app.middleware("http")
     async def limit_payload_size(
         request: Request,
         call_next
     ):
-        """Reject requests with payload > 10MB to prevent DoS"""
+        """Reject requests with payload > 10MB (or a documented per-path
+        override) to prevent DoS."""
         content_length = request.headers.get("content-length")
         if content_length:
             try:
@@ -449,14 +466,15 @@ def create_app() -> FastAPI:
                 # Malformed content-length — let it through; the
                 # body parser will reject it if the body is huge.
                 size = 0
-            if size > MAX_PAYLOAD_SIZE:
+            limit = _PATH_PAYLOAD_LIMITS.get(request.url.path, MAX_PAYLOAD_SIZE)
+            if size > limit:
                 from fastapi.responses import JSONResponse
                 return JSONResponse(
                     status_code=413,
                     content={
                         "error": "Payload too large",
                         "message": (
-                            "Request payload exceeds maximum size."
+                            f"Request payload exceeds maximum size ({round(limit / 1_048_576)} MB)."
                         )
                     }
                 )
