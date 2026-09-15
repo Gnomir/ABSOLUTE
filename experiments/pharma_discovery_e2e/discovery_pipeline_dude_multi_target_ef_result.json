@@ -1,0 +1,151 @@
+{
+  "hmdh": {
+    "target": "hmdh",
+    "known_offline_dude_auc": 0.994,
+    "upload_wall_s": 0.0,
+    "screen_wall_s": 4.694241599994712,
+    "n_screened": 8920,
+    "n_evaluated": 3022,
+    "n_leads": 3000,
+    "n_actives_total": 170,
+    "n_leaked": 14,
+    "n_clean_actives": 156,
+    "clean_enrichment_factors": {
+      "1pct": {
+        "cutoff_n": 89,
+        "n_clean_hit": 75,
+        "recall_pct": 48.08,
+        "EF": 48.08
+      },
+      "5pct": {
+        "cutoff_n": 446,
+        "n_clean_hit": 132,
+        "recall_pct": 84.62,
+        "EF": 16.92
+      },
+      "10pct": {
+        "cutoff_n": 891,
+        "n_clean_hit": 135,
+        "recall_pct": 86.54,
+        "EF": 8.65
+      }
+    },
+    "first_clean_active_rank": 8,
+    "first_clean_active": {
+      "compound_id": "ACT_103176",
+      "smiles": "CC(C)c3nn(c1cnccn1)c(c2ccc(F)cc2)c3/C=C/C(O)C[C@@H](O)CC(O)=O",
+      "mw": 440.475,
+      "logp": 3.1916,
+      "hbd": 3,
+      "hba": 6,
+      "rot_bonds": 9,
+      "tpsa": 60.0,
+      "target_similarity": 0.8485,
+      "target_chembl_id": "CHEMBL402",
+      "score": 0.867672,
+      "binding_affinity_kcal_mol": -11.21,
+      "ic50_nm": 12.593,
+      "pic50": 7.9,
+      "potency_class": "POTENT",
+      "qed_score": 0.631,
+      "herg_risk": "MEDIUM",
+      "cyp3a4_risk": "MEDIUM",
+      "size_class": "LEAD_LIKE",
+      "oral_bioavailability_class": "CLASS_I_HIGH",
+      "pains_alert": {
+        "type": "CHELATOR",
+        "count": 1,
+        "details": [
+          "CHELATOR"
+        ],
+        "note": "Property-based approximation \u2014 confirm with SMARTS/RDKit"
+      },
+      "lipinski_compliant": true,
+      "admet": {
+        "absorption": 1.0,
+        "distribution": 0.6028,
+        "metabolism": 0.8651,
+        "excretion": 0.7,
+        "toxicity": 0.9361,
+        "overall": 0.839
+      },
+      "sa_score": 3.632,
+      "is_anomalous": false,
+      "anomaly_score": 0.055364,
+      "anomaly_contributing_features": []
+    }
+  },
+  "abl1": {
+    "target": "abl1",
+    "known_offline_dude_auc": 0.841,
+    "upload_wall_s": 0.0,
+    "screen_wall_s": 3.7371911999653094,
+    "n_screened": 10000,
+    "n_evaluated": 3200,
+    "n_leads": 3000,
+    "n_actives_total": 182,
+    "n_leaked": 3,
+    "n_clean_actives": 179,
+    "clean_enrichment_factors": {
+      "1pct": {
+        "cutoff_n": 100,
+        "n_clean_hit": 47,
+        "recall_pct": 26.26,
+        "EF": 26.26
+      },
+      "5pct": {
+        "cutoff_n": 500,
+        "n_clean_hit": 63,
+        "recall_pct": 35.2,
+        "EF": 7.04
+      },
+      "10pct": {
+        "cutoff_n": 1000,
+        "n_clean_hit": 74,
+        "recall_pct": 41.34,
+        "EF": 4.13
+      }
+    },
+    "first_clean_active_rank": 4,
+    "first_clean_active": {
+      "compound_id": "ACT_649636",
+      "smiles": "CN5CCN(Cc4ccc(NC(=O)c3ccc(C)c(C#Cc1cnc2cnccn12)c3)cc4C(F)(F)F)CC5",
+      "mw": 532.57,
+      "logp": 4.456,
+      "hbd": 1,
+      "hba": 5,
+      "rot_bonds": 4,
+      "tpsa": 60.0,
+      "target_similarity": 0.8947,
+      "target_chembl_id": "CHEMBL1862",
+      "score": 0.80641,
+      "binding_affinity_kcal_mol": -10.84,
+      "ic50_nm": 22.955,
+      "pic50": 7.64,
+      "potency_class": "POTENT",
+      "qed_score": 0.691,
+      "herg_risk": "MEDIUM",
+      "cyp3a4_risk": "HIGH",
+      "size_class": "DRUG_LIKE",
+      "oral_bioavailability_class": "CLASS_II_MEDIUM",
+      "pains_alert": {
+        "type": "NONE",
+        "count": 0,
+        "details": []
+      },
+      "lipinski_compliant": true,
+      "admet": {
+        "absorption": 0.75,
+        "distribution": 0.1813,
+        "metabolism": 0.5581,
+        "excretion": 0.7,
+        "toxicity": 0.5147,
+        "overall": 0.5551
+      },
+      "sa_score": 2.962,
+      "is_anomalous": false,
+      "anomaly_score": 0.067116,
+      "anomaly_contributing_features": []
+    }
+  }
+}

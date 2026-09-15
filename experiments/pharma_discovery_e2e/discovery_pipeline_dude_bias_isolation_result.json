@@ -1,0 +1,12 @@
+{
+  "target": "dpp4",
+  "offline_auc_full_decoys": 0.987,
+  "live_clean_auc_stratified_truncated": 0.981,
+  "full_local_auc_stratified_untruncated": 0.9877,
+  "n_scored": 9976,
+  "n_pos": 509,
+  "n_neg": 9467,
+  "n_unparseable": 0,
+  "gap_explained_by_decoy_stratification": -0.0007,
+  "gap_explained_by_truncation": 0.0067
+}
