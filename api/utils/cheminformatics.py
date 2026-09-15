@@ -1017,6 +1017,37 @@ def render_structure_2d(smiles: str, fmt: str = "png",
 _sascorer = None  # lazy singleton — the fpscores.pkl.gz load is not free
 
 
+def calculate_tpsa(smiles: str) -> Optional[float]:
+    """Topological Polar Surface Area (Å²), RDKit's rdMolDescriptors.CalcTPSA.
+
+    K-294 (15.09.2026): the shared descriptor path (_rdkit_descriptors/
+    parse_smiles/parse_smiles_batch above) never computed TPSA -- the
+    Batch Grover Pre-Filter cascade (api/utils/prefilter_jobs.py) has no
+    use for it, only api/routes/pharma_discovery.py's Veber-rule/ADMET
+    scoring does, and that path always got it from compound_library rows
+    (already stored at upload time, api/routes/pharma_library.py) or the
+    synthetic generator -- never from a bare SMILES. Needed now for the
+    unified Discovery+Pre-Filter pipeline (api/utils/unified_pipeline_jobs.py),
+    which hands Discovery's scoring stage a bounded (top_k-capped) list of
+    real prefilter survivors that only carry the cascade's own descriptor
+    set (mw/logp/hbd/hba/rot_bonds -- no tpsa). Same fail-soft contract as
+    calculate_sa_score: None on any parse/compute failure, never raises.
+    """
+    if not smiles or not smiles.strip():
+        return None
+    try:
+        from rdkit import Chem, RDLogger
+        from rdkit.Chem import rdMolDescriptors
+        RDLogger.DisableLog("rdApp.*")
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None or mol.GetNumAtoms() == 0:
+            return None
+        return round(rdMolDescriptors.CalcTPSA(mol), 3)
+    except Exception as exc:
+        logger.warning("calculate_tpsa failed for '%s': %s", smiles, exc)
+        return None
+
+
 def calculate_sa_score(smiles: str) -> Optional[float]:
     """Synthetic accessibility score, 1 (easy) - 10 (hard).
 

@@ -108,6 +108,7 @@ from api.routes import pharma_vqe_universal as pharma_vqe_universal_routes
 from api.routes import synthesis as synthesis_routes
 from api.routes import pharma_sdf as pharma_sdf_routes
 from api.routes import pharma_prefilter as pharma_prefilter_routes
+from api.routes import pharma_unified_pipeline as pharma_unified_pipeline_routes
 from api.routes import security as security_routes
 from api.routes import admin_ecosystem as admin_ecosystem_routes
 from api.routes import module_config as module_config_routes
@@ -449,6 +450,10 @@ def create_app() -> FastAPI:
     # the original 10MB protection unchanged.
     _PATH_PAYLOAD_LIMITS = {
         "/api/v1/pharma/prefilter/upload": 500 * 1024 * 1024,  # matches pharma_prefilter.py::_MAX_UPLOAD_BYTES
+        # K-294 (15.09.2026): unified pipeline's upload reuses the same
+        # _parse_prefilter_csv/_MAX_UPLOAD_BYTES as pharma_prefilter.py --
+        # same reasoning, same limit.
+        "/api/v1/pharma/discovery/unified/upload": 500 * 1024 * 1024,
     }
 
     @app.middleware("http")
@@ -680,6 +685,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         pharma_prefilter_routes.router, prefix="/api/v1", tags=["pharma-prefilter"]
+    )
+    app.include_router(
+        pharma_unified_pipeline_routes.router, prefix="/api/v1", tags=["pharma-unified-pipeline"]
     )
     app.include_router(
         security_routes.router, prefix="/api/v1", tags=["security_audit"]

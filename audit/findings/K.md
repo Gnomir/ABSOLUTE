@@ -15289,4 +15289,192 @@ systematic_approved_drug_audit.py` (v1, чесний нуль),
 
 ---
 
+## K-293 (15.09.2026): масштабування аудиту препаратів на всі 133 курованих таргети
+
+**Контекст:** партнер: "коміть та продовжуємо" — після коміту K-288–
+K-292 продовжено ту саму лінію дослідження самостійно ("Працюй сам").
+K-292 v2 перевірила 52 вручну відібрані SMILES препаратів на 5
+таргетах. Природний, обмежений наступний крок — прибрати ручний відбір
+і перевірити ВСІ 133 куровані таргети платформи (`core/ml_models/
+target_reference_ligands.joblib`) проти ВСІХ реально відомих
+затверджених (max_phase=4) препаратів для цих таргетів, замість
+вибірки з кількох десятків.
+
+**Метод:** локально (без нової мережі) з уже завантаженого
+`experiments/prefilter_recall/_chembl_approved_mechanisms_raw.json`
+зібрано реальний список: 631 пара (таргет, затверджений препарат) на
+133 курованих таргетах (усі 133/133 мають ≥1 відомий затверджений
+препарат). Структури 2641 унікального `molecule_chembl_id`
+(об'єднання по всіх таргетах у джерельному файлі) живо завантажено
+батчами по 50 через реальний публічний `ebi.ac.uk/chembl/api/data/
+molecule.json?molecule_chembl_id__in=...` (53 реальні HTTP-запити, ~2
+хв). 2111/2641 (79,9%) структур успішно розпізнано; решта 530
+перевірено вручну на прикладі 3 випадкових ID — реальна прогалина
+ChEMBL-даних (`molecule_structures: None` навіть у прямому запиті до
+ChEMBL по конкретному ID), не баг скрипта. Канонічна батьківська
+структура (RDKit, сіль/протиіон відкинуто) кожного розпізнаного
+препарату звірена проти всіх 7831 реальних Tox21-сполук (та сама
+методологія, що K-292 v2).
+
+**Результат:**
+
+| Показник | Значення |
+|---|---:|
+| Куровані таргети платформи | 133 |
+| (таргет, препарат)-пар перевірено | 631 |
+| (таргет, препарат)-пар знайдено в Tox21 | **217 (34,4%)** |
+| Унікальних затверджених препаратів знайдено в Tox21 | **190** |
+| Таргетів з ≥1 підтвердженим препаратом у Tox21 | **70 з 133 (52,6%)** |
+
+Топ-10 таргетів за кількістю знайдених препаратів: CHRM1 29/33,
+OPRM1 17/42, ESR1 13/17, ACHE 12/18, AR 12/24, PTGS2 10/11,
+HTR1B 8/9, TOP2A 7/8, DAT 6/21, HMGCR 5/10.
+
+**Підсумок ланцюжка K-282→K-293:** від 4 епізодично впізнаних
+препаратів до 190 систематично, живо ChEMBL-підтверджених реальних
+затверджених препаратів на 70 з 133 курованих таргетів платформи —
+масштаб зріс у ~8,6× порівняно з K-292 (22 препарати/6 таргетів), без
+жодного ручного відбору структур. Це найсильніший наявний доказ, що
+реальна Tox21-бібліотека (через NIH Pharmaceutical Collection) є
+широким, а не вузьким джерелом затверджених препаратів для більшості
+таргетного каталогу платформи.
+
+**Не зроблено / обмеження:** живі ранги (скринінг Discovery Pipeline)
+перевірено лише для попередніх 6 таргетів (K-282–K-292), не для всіх
+70 нових — це окремий, значно довший обчислювальний прохід (кожен
+таргет вимагає власного `/pharma/discovery/screen`-виклику); чесно
+залишено як можливий наступний крок. 530 нерозпізнаних структур —
+реальна прогалина в самому ChEMBL, не виправна на нашому боці.
+
+**Файли:** `experiments/pharma_discovery_e2e/
+systematic_approved_drug_audit_v3_full_scale.py`,
+`_chembl_drug_structures_cache.json` (2111 реальних кешованих
+структур), `systematic_approved_drug_audit_v3_full_scale_result.json`.
+Жодних змін коду платформи.
+
+---
+
+## K-294 (15.09.2026): об'єднання Discovery Pipeline + Batch Grover Pre-Filter в один інструмент — реалізовано, регресійно й ЖИВО перевірено
+
+**Контекст:** партнер: "Потрібно об'єднати діскавері з пре-фільтром."
+Уточнення того ж ходу: "це один інструмент з єтапами" — один
+ендпоінт/один job, 9 послідовних етапів (Zero-IO → Hilbert-Tree →
+Entropic Tensor → O(1)-оракул → target-aware Tanimoto → композитний
+скоринг → holomisha Ψ proof → ADMET → EU AI Act сертифікат), а не два
+окремі інструменти, між якими дослідник обирає вручну. Повний план
+(мотивація, дизайн, межі) — `C:\Users\Lenovo\.claude\plans\
+jazzy-watching-corbato.md`.
+
+**Реалізація (перевикористання, не дублювання):**
+
+1. **`api/utils/prefilter_jobs.py`** — хірургічна екстракція: chunked-
+   цикл Stage 0-2(+3) винесено з `run_prefilter_job` у нову
+   `run_cascade_stages()` (чиста функція, повертає survivors+stats, не
+   пише в БД). `run_prefilter_job` тепер тонка обгортка. Поведінково
+   ідентично — `tests/unit/test_pharma_prefilter.py` 82/82 без змін.
+2. **`api/routes/pharma_discovery.py`** — та сама екстракція для
+   Discovery: Stage 3-8 (скоринг/holomisha/ADMET/Pareto/сертифікат)
+   винесено з `run_discovery_pipeline` у нову
+   `score_and_enrich_compounds()`, що працює на явно переданому
+   списку сполук. `tests/unit/test_pharma_discovery.py` 83/83 без змін
+   (1 живий баг самопіймано під час екстракції: `anomaly_by_
+   compound_id` не передавався — виправлено до зеленого прогону).
+3. **`api/utils/cheminformatics.py::calculate_tpsa()`** — новий, реальний
+   RDKit `CalcTPSA` виклик (той самий fail-soft патерн, що
+   `calculate_sa_score`). Реальна знахідка під час реалізації:
+   TPSA ніколи не обчислювався в жодному спільному дескрипторному
+   шляху — пре-фільтру він не був потрібен, Discovery завжди отримував
+   його з `compound_library`-рядків, а не з голого SMILES. Потрібен для
+   виживших пре-фільтра (вони несуть лише mw/logp/hbd/hba/rot_bonds).
+4. **`api/utils/unified_pipeline_jobs.py`** (новий) — оркестрація:
+   `run_cascade_stages()` → Stage 4 (target-aware Tanimoto ОДИН раз на
+   вже звужених Stage-2 survivors, `core/target_reference_screening.py`,
+   та сама функція, що обидві системи вже ділили) → `score_and_enrich_
+   compounds()`. Свідомо НЕ перевикористовує пре-фільтра власний
+   Stage-3-буст (curated_target=None у виклику `run_cascade_stages`) —
+   інакше target similarity подвійно враховувалась би двома різними
+   зваженими формулами (0.5/0.5 пре-фільтра + 0.6/0.4 Discovery).
+5. **`api/routes/pharma_unified_pipeline.py`** (новий) — `POST /pharma/
+   discovery/unified/upload` (CSV-вхід, ті самі ліміти/license-check,
+   що пре-фільтр), `GET .../jobs`, `GET .../jobs/{job_id}`.
+6. **`alembic/versions/unified_pipeline_001_add_table.py`** — нова пара
+   таблиць `unified_pipeline_jobs`/`unified_pipeline_results` (окрема
+   від `prefilter_jobs`/`prefilter_results`, той самий шаблон),
+   `down_revision=prefilter_precognition_001` (живо перевірений head).
+   Живо застосована (`alembic upgrade head`, успішно).
+7. **`api/gateway.py`** — роутер зареєстровано, новий шлях
+   `/api/v1/pharma/discovery/unified/upload` доданий у
+   `_PATH_PAYLOAD_LIMITS` (500МБ, той самий виняток, що K-288 дав
+   пре-фільтру).
+8. **`tests/unit/test_pharma_unified_pipeline.py`** (новий) — 18 тестів:
+   реальний каскад+Discovery-скоринг на реальних молекулах (обидва
+   набори полів у виводі — `delta_g_kcal_mol`/`pains_alert` з
+   пре-фільтра, `admet`/`ic50_nm`/`qed_score`/`potency_class` з
+   Discovery), target-aware ранжування (curated_target="EGFR"),
+   чесний fallback на невідомий таргет, нульові survivors, top_k-
+   обмеження, `certify=True`, `pareto_select=True`, повна валідація
+   upload-ендпоінту.
+
+**Рівень готовності (WORK_DISCIPLINE.md, Принцип 2) — чесно:**
+
+| Рівень | Статус |
+|---|---|
+| 1. Ядро/алгоритм | ✅ **183/183** (`test_pharma_unified_pipeline.py` 18 + `test_pharma_prefilter.py` 82 + `test_pharma_discovery.py` 83), + `test_cheminformatics.py`/`test_cheminformatics_regulatory.py`/`test_pharma_library.py` 186/186 регресія на суміжні модулі |
+| 2. API (живий curl на передеплоєний контейнер) | ✅ **Живо перевірено** (деталі нижче) |
+| 3. SDK/CLI | Свідомо поза обсягом (жоден існуючий SDK не обгортає навіть окремий `/pharma/prefilter/*` job-flow) |
+| 4. Сайт/UI | Свідомо поза обсягом (`/prefilter` і `/discover` лишаються окремими сторінками) |
+
+**Рівень 2 — жива верифікація (15.09.2026, після відновлення Docker):**
+Docker Desktop-демон завис (500 на `_ping`), не відновився після
+першого перезапуску, і навіть після відновлення відповідності
+`docker ps` ще раз повністю впав (WSL-дистро `Stopped`, іменований
+канал зник) під час першого повторного білду — реальний, задокументований
+збій хосту (~1 година сумарно), не пов'язаний з новим кодом. Партнер
+самостійно знайшов і частково прибрав причину (231 ГБ `docker_data.vhdx`
+на `D:\DockerData\DockerDesktopWSL\disk\`), і вручну перезапустив Docker
+Desktop. Після цього: `docker compose build api` (чисто, exit 0,
+Rust/pip-шари з кешу — лише зміненні файли перекомпільовано),
+`docker compose up -d api` → healthy за 12с.
+
+Живий прогін `experiments/pharma_discovery_e2e/
+unified_pipeline_live_verify.py` (реальний HTTP-клієнт, JWT-логін,
+X-License-Key, реальний Postgres) — CSV з аспірином+кофеїном,
+`curated_target=egfr`, `certify=true`:
+
+- Job завершився за **~0,67с** (усі 9 етапів): `prefilter_cascade_ms=38,3`,
+  `amplitude_ms=0,107`, `target_similarity_ms=243,164`, `scoring_ms=0,117`,
+  `holomisha_ms=0,855`, `admet_ms=376,557`, `certification_ms=0,209`.
+- Funnel: `stage0=2 → stage1=2 → stage2=2 → total_retained=2` (обидві
+  реальні молекули пройшли весь каскад).
+- Обидва ліди несуть поля ОБОХ систем одночасно: `delta_g_kcal_mol`/
+  `pains_alert`/`structural_filter_alert` (пре-фільтр) ТА `admet`
+  (повна структура absorption/distribution/metabolism/excretion/
+  toxicity/overall)/`ic50_nm`/`pic50`/`potency_class`/`herg_risk`/
+  `cyp3a4_risk`/`qed_score`/`sa_score` (Discovery).
+- `target_similarity` реально обчислено (аспірин 0,1772, кофеїн 0,1724
+  проти EGFR — правдоподібно низькі значення для непов'язаних з
+  кіназами препаратів).
+- `holomisha_certainty=0,999`, реальний `precision_proof_hash`.
+- Реальний EU AI Act сертифікат виданий (`certificate_id`,
+  5 `compliance_standards`, `immutable_hash`).
+- Усі програмні перевірки (assert на присутність кожного поля з обох
+  систем + сертифікат) пройшли.
+
+**Файли:** `api/utils/prefilter_jobs.py` (рефакторинг), `api/routes/
+pharma_discovery.py` (рефакторинг), `api/utils/cheminformatics.py`
+(+`calculate_tpsa`), `api/utils/unified_pipeline_jobs.py` (новий),
+`api/routes/pharma_unified_pipeline.py` (новий), `api/gateway.py`
+(реєстрація + payload-ліміт), `alembic/versions/
+unified_pipeline_001_add_table.py` (новий, застосований і живо
+використаний), `tests/unit/test_pharma_unified_pipeline.py` (новий),
+`experiments/pharma_discovery_e2e/unified_pipeline_live_verify.py`
+(новий, живий E2E-скрипт) +
+`unified_pipeline_live_verify_result.json` (реальний результат).
+
+**Не зроблено / обмеження:**
+- Рівень 3 (SDK) і 4 (UI) — свідомо поза обсягом цього проходу.
+- Коміт НЕ зроблено — чекає прямого прохання партнера.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

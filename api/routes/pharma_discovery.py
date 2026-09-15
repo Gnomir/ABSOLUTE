@@ -908,7 +908,70 @@ async def run_discovery_pipeline(
     stage_times["precognition_ms"] = round(
         (time.perf_counter() - t0) * 1000, 3)
 
-    # ── Stage 3: Score all √N compounds ─────────────────────────────────────
+    return await score_and_enrich_compounds(
+        compounds=compounds, n_compounds=n_compounds, n_sample=n_sample,
+        savings_pct=savings_pct, amp=amp, amplitude_saturated=amplitude_saturated,
+        engine=engine, qubits=qubits, data_source=data_source,
+        precognition_method=precognition_method,
+        compound_anomaly_summary=compound_anomaly_summary,
+        pipeline_id=pipeline_id, stage_times=stage_times, t_total=t_total,
+        target=target, certify=certify, system_id=system_id, top_k=top_k,
+        anomaly_by_compound_id=anomaly_by_compound_id,
+        pareto_select=pareto_select, include_evidence_package=include_evidence_package,
+        include_ai_components=include_ai_components, include_gap_analysis=include_gap_analysis,
+        include_declaration_template=include_declaration_template,
+        anchor_on_chain=anchor_on_chain,
+    )
+
+
+async def score_and_enrich_compounds(
+    compounds: List[Dict],
+    n_compounds: int,
+    n_sample: int,
+    savings_pct: float,
+    amp: float,
+    amplitude_saturated: bool,
+    engine: Optional[str],
+    qubits: int,
+    data_source: str,
+    precognition_method: str,
+    compound_anomaly_summary: Optional[Dict],
+    pipeline_id: str,
+    stage_times: Dict[str, float],
+    t_total: float,
+    target: str,
+    certify: bool,
+    system_id: str,
+    top_k: Optional[int] = None,
+    anomaly_by_compound_id: Optional[Dict[str, object]] = None,
+    pareto_select: bool = False,
+    include_evidence_package: bool = False,
+    include_ai_components: bool = False,
+    include_gap_analysis: bool = False,
+    include_declaration_template: bool = False,
+    anchor_on_chain: bool = False,
+) -> DiscoveryResult:
+    """Stage 3 (scoring) through Stage 6 (certification) -- extracted
+    (K-294, 15.09.2026) from run_discovery_pipeline() so it can be reused
+    verbatim on an EXPLICIT, already-assembled `compounds` list, not only
+    the two sources run_discovery_pipeline itself knows how to produce
+    (a real compound_library DB fetch, or the synthetic generator).
+
+    Needed for api/utils/unified_pipeline_jobs.py (partner: "об'єднати
+    діскавері з пре-фільтром... це один інструмент з єтапами") -- the
+    unified pipeline's own Stage 0-2 is the Batch Grover Pre-Filter
+    cascade (api/utils/prefilter_jobs.py::run_cascade_stages), whose
+    survivors become this function's `compounds` input instead of a
+    compound_library row set. Behavior on the two pre-existing callers
+    (real-library and synthetic-demo paths inside run_discovery_pipeline)
+    is unchanged -- see this file's own tests/unit/test_pharma_discovery.py
+    for the regression proof.
+
+    Every argument here is either the already-scored/assembled `compounds`
+    list itself, or a value Stage 1-2 (the O(1) oracle + Precognition
+    sampling) already computed -- this function does not re-derive any of
+    them, it only continues the pipeline from Stage 3 onward."""
+    anomaly_by_compound_id = anomaly_by_compound_id or {}
     t0 = time.perf_counter()
     scores = _score_compound_library(compounds, amp)
     sorted_pairs = sorted(zip(scores, range(len(compounds))), reverse=True)

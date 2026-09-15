@@ -1,0 +1,2185 @@
+{
+  "n_curated_targets": 133,
+  "n_distinct_approved_drug_ids_checked": 2641,
+  "n_structures_resolved": 2111,
+  "n_targets_with_at_least_1_hit": 70,
+  "n_distinct_approved_drugs_found_in_tox21": 190,
+  "sum_target_drug_pairs_checked": 631,
+  "sum_target_drug_pairs_found": 217,
+  "per_target": {
+    "top1": {
+      "target_chembl_id": "CHEMBL1781",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1607",
+          "tox21_ids": [
+            "TOX25952"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL3989514",
+          "tox21_ids": [
+            "TOX25953"
+          ]
+        }
+      ]
+    },
+    "avpr2": {
+      "target_chembl_id": "CHEMBL1790",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 3,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL2135460",
+          "tox21_ids": [
+            "TOX28878"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL344159",
+          "tox21_ids": [
+            "TOX28706"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL420762",
+          "tox21_ids": [
+            "TOX31430"
+          ]
+        }
+      ]
+    },
+    "f2": {
+      "target_chembl_id": "CHEMBL204",
+      "n_approved_known": 8,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "plg": {
+      "target_chembl_id": "CHEMBL1801",
+      "n_approved_known": 6,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1046",
+          "tox21_ids": [
+            "TOX70"
+          ]
+        }
+      ]
+    },
+    "top2a": {
+      "target_chembl_id": "CHEMBL1806",
+      "n_approved_known": 8,
+      "n_found_in_tox21": 7,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1417019",
+          "tox21_ids": [
+            "TOX25173"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1563",
+          "tox21_ids": [
+            "TOX2883"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1096885",
+          "tox21_ids": [
+            "TOX26497"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL178",
+          "tox21_ids": [
+            "TOX2883"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL359744",
+          "tox21_ids": [
+            "TOX10636"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200976",
+          "tox21_ids": [
+            "TOX27775"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200475",
+          "tox21_ids": [
+            "TOX2883"
+          ]
+        }
+      ]
+    },
+    "hdac1": {
+      "target_chembl_id": "CHEMBL325",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL98",
+          "tox21_ids": [
+            "TOX21133"
+          ]
+        }
+      ]
+    },
+    "pnlip": {
+      "target_chembl_id": "CHEMBL1812",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "impdh1": {
+      "target_chembl_id": "CHEMBL1822",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1643",
+          "tox21_ids": [
+            "TOX3557"
+          ]
+        }
+      ]
+    },
+    "her2": {
+      "target_chembl_id": "CHEMBL1824",
+      "n_approved_known": 14,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201179",
+          "tox21_ids": [
+            "TOX26675"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL313972",
+          "tox21_ids": [
+            "TOX25178"
+          ]
+        }
+      ]
+    },
+    "agtr1": {
+      "target_chembl_id": "CHEMBL227",
+      "n_approved_known": 12,
+      "n_found_in_tox21": 4,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200987",
+          "tox21_ids": [
+            "TOX24217"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1017",
+          "tox21_ids": [
+            "TOX3636"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL6068339",
+          "tox21_ids": [
+            "TOX3169"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1513",
+          "tox21_ids": [
+            "TOX3169"
+          ]
+        }
+      ]
+    },
+    "htr2b": {
+      "target_chembl_id": "CHEMBL1833",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200843",
+          "tox21_ids": [
+            "TOX3283"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200938",
+          "tox21_ids": [
+            "TOX3307"
+          ]
+        }
+      ]
+    },
+    "egfr": {
+      "target_chembl_id": "CHEMBL203",
+      "n_approved_known": 20,
+      "n_found_in_tox21": 3,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL939",
+          "tox21_ids": [
+            "TOX21034"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1079742",
+          "tox21_ids": [
+            "TOX26454"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201179",
+          "tox21_ids": [
+            "TOX26675"
+          ]
+        }
+      ]
+    },
+    "ryr1": {
+      "target_chembl_id": "CHEMBL1846",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "gnrhr": {
+      "target_chembl_id": "CHEMBL1855",
+      "n_approved_known": 19,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL4802223",
+          "tox21_ids": [
+            "TOX28935"
+          ]
+        }
+      ]
+    },
+    "chrm1": {
+      "target_chembl_id": "CHEMBL216",
+      "n_approved_known": 33,
+      "n_found_in_tox21": 29,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1364551",
+          "tox21_ids": [
+            "TOX25864"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200479",
+          "tox21_ids": [
+            "TOX2926"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201067",
+          "tox21_ids": [
+            "TOX27832"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1578",
+          "tox21_ids": [
+            "TOX2612"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1092",
+          "tox21_ids": [
+            "TOX25802"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1626570",
+          "tox21_ids": [
+            "TOX3123"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL550",
+          "tox21_ids": [
+            "TOX1162"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1529",
+          "tox21_ids": [
+            "TOX2950"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200880",
+          "tox21_ids": [
+            "TOX2948"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200383",
+          "tox21_ids": [
+            "TOX2659"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200771",
+          "tox21_ids": [
+            "TOX3701"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200891",
+          "tox21_ids": [
+            "TOX25909"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200330",
+          "tox21_ids": [
+            "TOX1162"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1354199",
+          "tox21_ids": [
+            "TOX20608"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201035",
+          "tox21_ids": [
+            "TOX27832"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200906",
+          "tox21_ids": [
+            "TOX25632"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200970",
+          "tox21_ids": [
+            "TOX25347"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201027",
+          "tox21_ids": [
+            "TOX3109"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200426",
+          "tox21_ids": [
+            "TOX25359"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL2146146",
+          "tox21_ids": [
+            "TOX20724",
+            "TOX113"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL278819",
+          "tox21_ids": [
+            "TOX25864"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL517712",
+          "tox21_ids": [
+            "TOX20724",
+            "TOX113"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1761",
+          "tox21_ids": [
+            "TOX25357"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL569713",
+          "tox21_ids": [
+            "TOX1258"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1240",
+          "tox21_ids": [
+            "TOX3519"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200950",
+          "tox21_ids": [
+            "TOX2835"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1724",
+          "tox21_ids": [
+            "TOX3252"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200347",
+          "tox21_ids": [
+            "TOX3174"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL9967",
+          "tox21_ids": [
+            "TOX3487"
+          ]
+        }
+      ]
+    },
+    "abl1": {
+      "target_chembl_id": "CHEMBL1862",
+      "n_approved_known": 7,
+      "n_found_in_tox21": 3,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL288441",
+          "tox21_ids": [
+            "TOX28977"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1421",
+          "tox21_ids": [
+            "TOX20979"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1642",
+          "tox21_ids": [
+            "TOX20502"
+          ]
+        }
+      ]
+    },
+    "sigmar1": {
+      "target_chembl_id": "CHEMBL287",
+      "n_approved_known": 6,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL2106217",
+          "tox21_ids": [
+            "TOX3044"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1256696",
+          "tox21_ids": [
+            "TOX2734"
+          ]
+        }
+      ]
+    },
+    "ptger2": {
+      "target_chembl_id": "CHEMBL1881",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL495",
+          "tox21_ids": [
+            "TOX2578"
+          ]
+        }
+      ]
+    },
+    "avpr1a": {
+      "target_chembl_id": "CHEMBL1889",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "htr1b": {
+      "target_chembl_id": "CHEMBL1898",
+      "n_approved_known": 9,
+      "n_found_in_tox21": 8,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200601",
+          "tox21_ids": [
+            "TOX28990"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201032",
+          "tox21_ids": [
+            "TOX3565"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201150",
+          "tox21_ids": [
+            "TOX3628"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201003",
+          "tox21_ids": [
+            "TOX26861"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL2311030",
+          "tox21_ids": [
+            "TOX26322"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1185",
+          "tox21_ids": [
+            "TOX25933"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200521",
+          "tox21_ids": [
+            "TOX24289"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL128",
+          "tox21_ids": [
+            "TOX3628"
+          ]
+        }
+      ]
+    },
+    "htr3a": {
+      "target_chembl_id": "CHEMBL1899",
+      "n_approved_known": 9,
+      "n_found_in_tox21": 4,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1720",
+          "tox21_ids": [
+            "TOX26610"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200940",
+          "tox21_ids": [
+            "TOX25169"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL46",
+          "tox21_ids": [
+            "TOX3393"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL3186492",
+          "tox21_ids": [
+            "TOX3393"
+          ]
+        }
+      ]
+    },
+    "fkbp1a": {
+      "target_chembl_id": "CHEMBL1902",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ada": {
+      "target_chembl_id": "CHEMBL1910",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "pdgfrb": {
+      "target_chembl_id": "CHEMBL1913",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 3,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200485",
+          "tox21_ids": [
+            "TOX27817"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1421",
+          "tox21_ids": [
+            "TOX20979"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1642",
+          "tox21_ids": [
+            "TOX20502"
+          ]
+        }
+      ]
+    },
+    "ppara": {
+      "target_chembl_id": "CHEMBL239",
+      "n_approved_known": 8,
+      "n_found_in_tox21": 4,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL672",
+          "tox21_ids": [
+            "TOX9874"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL457",
+          "tox21_ids": [
+            "TOX652"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL565",
+          "tox21_ids": [
+            "TOX336"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL557555",
+          "tox21_ids": [
+            "TOX331"
+          ]
+        }
+      ]
+    },
+    "txnrd1": {
+      "target_chembl_id": "CHEMBL1927",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "kit": {
+      "target_chembl_id": "CHEMBL1936",
+      "n_approved_known": 14,
+      "n_found_in_tox21": 4,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200485",
+          "tox21_ids": [
+            "TOX27817"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201733",
+          "tox21_ids": [
+            "TOX28659"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1421",
+          "tox21_ids": [
+            "TOX20979"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1642",
+          "tox21_ids": [
+            "TOX20502"
+          ]
+        }
+      ]
+    },
+    "dpp4": {
+      "target_chembl_id": "CHEMBL284",
+      "n_approved_known": 13,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201743",
+          "tox21_ids": [
+            "TOX28506"
+          ]
+        }
+      ]
+    },
+    "htr1a": {
+      "target_chembl_id": "CHEMBL214",
+      "n_approved_known": 10,
+      "n_found_in_tox21": 4,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL2311030",
+          "tox21_ids": [
+            "TOX26322"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1112",
+          "tox21_ids": [
+            "TOX26083"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200399",
+          "tox21_ids": [
+            "TOX2707"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200938",
+          "tox21_ids": [
+            "TOX3307"
+          ]
+        }
+      ]
+    },
+    "dhodh": {
+      "target_chembl_id": "CHEMBL1966",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL960",
+          "tox21_ids": [
+            "TOX3201"
+          ]
+        }
+      ]
+    },
+    "flt3": {
+      "target_chembl_id": "CHEMBL1974",
+      "n_approved_known": 14,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200485",
+          "tox21_ids": [
+            "TOX27817"
+          ]
+        }
+      ]
+    },
+    "ren": {
+      "target_chembl_id": "CHEMBL286",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL3545059",
+          "tox21_ids": [
+            "TOX28971"
+          ]
+        }
+      ]
+    },
+    "dnmt3a": {
+      "target_chembl_id": "CHEMBL1992",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201129",
+          "tox21_ids": [
+            "TOX10432"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1489",
+          "tox21_ids": [
+            "TOX116"
+          ]
+        }
+      ]
+    },
+    "dnmt1": {
+      "target_chembl_id": "CHEMBL1993",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201129",
+          "tox21_ids": [
+            "TOX10432"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1489",
+          "tox21_ids": [
+            "TOX116"
+          ]
+        }
+      ]
+    },
+    "slc29a1": {
+      "target_chembl_id": "CHEMBL1997",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL932",
+          "tox21_ids": [
+            "TOX20668"
+          ]
+        }
+      ]
+    },
+    "klkb1": {
+      "target_chembl_id": "CHEMBL2000",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "dat": {
+      "target_chembl_id": "CHEMBL238",
+      "n_approved_known": 21,
+      "n_found_in_tox21": 6,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1698",
+          "tox21_ids": [
+            "TOX24561"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1722",
+          "tox21_ids": [
+            "TOX886"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201735",
+          "tox21_ids": [
+            "TOX24561"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200483",
+          "tox21_ids": [
+            "TOX27799"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1693",
+          "tox21_ids": [
+            "TOX27816"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL796",
+          "tox21_ids": [
+            "TOX886"
+          ]
+        }
+      ]
+    },
+    "oprm1": {
+      "target_chembl_id": "CHEMBL233",
+      "n_approved_known": 42,
+      "n_found_in_tox21": 17,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1237104",
+          "tox21_ids": [
+            "TOX28839"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL2368861",
+          "tox21_ids": [
+            "TOX28831"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201047",
+          "tox21_ids": [
+            "TOX2610"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL2062276",
+          "tox21_ids": [
+            "TOX3205"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL511142",
+          "tox21_ids": [
+            "TOX28831"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL5315055",
+          "tox21_ids": [
+            "TOX3347"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1707",
+          "tox21_ids": [
+            "TOX25165"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201163",
+          "tox21_ids": [
+            "TOX28854"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL596",
+          "tox21_ids": [
+            "TOX3049"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200825",
+          "tox21_ids": [
+            "TOX501"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200665",
+          "tox21_ids": [
+            "TOX27821"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200531",
+          "tox21_ids": [
+            "TOX28853"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200543",
+          "tox21_ids": [
+            "TOX2610"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL3989716",
+          "tox21_ids": [
+            "TOX28839"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL314437",
+          "tox21_ids": [
+            "TOX25485"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL688",
+          "tox21_ids": [
+            "TOX3049"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201159",
+          "tox21_ids": [
+            "TOX3049"
+          ]
+        }
+      ]
+    },
+    "comt": {
+      "target_chembl_id": "CHEMBL2023",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1324",
+          "tox21_ids": [
+            "TOX3685"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL953",
+          "tox21_ids": [
+            "TOX26439"
+          ]
+        }
+      ]
+    },
+    "ache": {
+      "target_chembl_id": "CHEMBL220",
+      "n_approved_known": 18,
+      "n_found_in_tox21": 12,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200541",
+          "tox21_ids": [
+            "TOX2582"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL278819",
+          "tox21_ids": [
+            "TOX25864"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL748",
+          "tox21_ids": [
+            "TOX3495"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1364551",
+          "tox21_ids": [
+            "TOX25864"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL2105345",
+          "tox21_ids": [
+            "TOX28751"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL812",
+          "tox21_ids": [
+            "TOX3540"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL211471",
+          "tox21_ids": [
+            "TOX21075"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL338975",
+          "tox21_ids": [
+            "TOX3471"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1678",
+          "tox21_ids": [
+            "TOX26698"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200933",
+          "tox21_ids": [
+            "TOX28679"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1555",
+          "tox21_ids": [
+            "TOX25606"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1128",
+          "tox21_ids": [
+            "TOX2978"
+          ]
+        }
+      ]
+    },
+    "vegfr2": {
+      "target_chembl_id": "CHEMBL279",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "lck": {
+      "target_chembl_id": "CHEMBL258",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201733",
+          "tox21_ids": [
+            "TOX28659"
+          ]
+        }
+      ]
+    },
+    "drd1": {
+      "target_chembl_id": "CHEMBL2056",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200843",
+          "tox21_ids": [
+            "TOX3283"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1026",
+          "tox21_ids": [
+            "TOX23896"
+          ]
+        }
+      ]
+    },
+    "esr1": {
+      "target_chembl_id": "CHEMBL206",
+      "n_approved_known": 17,
+      "n_found_in_tox21": 13,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL691",
+          "tox21_ids": [
+            "TOX576"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200980",
+          "tox21_ids": [
+            "TOX3005"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL81",
+          "tox21_ids": [
+            "TOX14181"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1201151",
+          "tox21_ids": [
+            "TOX814"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200973",
+          "tox21_ids": [
+            "TOX2999"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1511",
+          "tox21_ids": [
+            "TOX3004"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL786",
+          "tox21_ids": [
+            "TOX14187",
+            "TOX1301"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL135",
+          "tox21_ids": [
+            "TOX573"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200430",
+          "tox21_ids": [
+            "TOX25867"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL411",
+          "tox21_ids": [
+            "TOX465"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL3185958",
+          "tox21_ids": [
+            "TOX2843",
+            "TOX337"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1018",
+          "tox21_ids": [
+            "TOX2382"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1405",
+          "tox21_ids": [
+            "TOX2367"
+          ]
+        }
+      ]
+    },
+    "scn4a": {
+      "target_chembl_id": "CHEMBL2072",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200749",
+          "tox21_ids": [
+            "TOX26071"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1404",
+          "tox21_ids": [
+            "TOX25196"
+          ]
+        }
+      ]
+    },
+    "mgam": {
+      "target_chembl_id": "CHEMBL2074",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1561",
+          "tox21_ids": [
+            "TOX3323"
+          ]
+        }
+      ]
+    },
+    "hck": {
+      "target_chembl_id": "CHEMBL3234",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL288441",
+          "tox21_ids": [
+            "TOX28977"
+          ]
+        }
+      ]
+    },
+    "gsr": {
+      "target_chembl_id": "CHEMBL2755",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1372",
+          "tox21_ids": [
+            "TOX28898"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL513",
+          "tox21_ids": [
+            "TOX2743"
+          ]
+        }
+      ]
+    },
+    "map2k2": {
+      "target_chembl_id": "CHEMBL2964",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL2105684",
+          "tox21_ids": [
+            "TOX28870"
+          ]
+        }
+      ]
+    },
+    "jak2": {
+      "target_chembl_id": "CHEMBL2971",
+      "n_approved_known": 12,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "trpm8": {
+      "target_chembl_id": "CHEMBL1075319",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL256087",
+          "tox21_ids": [
+            "TOX805"
+          ]
+        }
+      ]
+    },
+    "cyp17a1": {
+      "target_chembl_id": "CHEMBL3522",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL271227",
+          "tox21_ids": [
+            "TOX28969"
+          ]
+        }
+      ]
+    },
+    "map2k1": {
+      "target_chembl_id": "CHEMBL3587",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL2105684",
+          "tox21_ids": [
+            "TOX28870"
+          ]
+        }
+      ]
+    },
+    "fgfr1": {
+      "target_chembl_id": "CHEMBL3650",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201733",
+          "tox21_ids": [
+            "TOX28659"
+          ]
+        }
+      ]
+    },
+    "ptger3": {
+      "target_chembl_id": "CHEMBL3710",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "met": {
+      "target_chembl_id": "CHEMBL3717",
+      "n_approved_known": 8,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "mapk11": {
+      "target_chembl_id": "CHEMBL3961",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "paics": {
+      "target_chembl_id": "CHEMBL3972",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "cftr": {
+      "target_chembl_id": "CHEMBL4051",
+      "n_approved_known": 7,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "alk": {
+      "target_chembl_id": "CHEMBL4247",
+      "n_approved_known": 7,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "kcnn4": {
+      "target_chembl_id": "CHEMBL4305",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1371",
+          "tox21_ids": [
+            "TOX2813"
+          ]
+        }
+      ]
+    },
+    "mmp13": {
+      "target_chembl_id": "CHEMBL280",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL3989740",
+          "tox21_ids": [
+            "TOX25405"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200699",
+          "tox21_ids": [
+            "TOX25405"
+          ]
+        }
+      ]
+    },
+    "ptk6": {
+      "target_chembl_id": "CHEMBL4601",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "mmp1": {
+      "target_chembl_id": "CHEMBL332",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL3989740",
+          "tox21_ids": [
+            "TOX25405"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200699",
+          "tox21_ids": [
+            "TOX25405"
+          ]
+        }
+      ]
+    },
+    "ddr2": {
+      "target_chembl_id": "CHEMBL5122",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "braf": {
+      "target_chembl_id": "CHEMBL5145",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200485",
+          "tox21_ids": [
+            "TOX27817"
+          ]
+        }
+      ]
+    },
+    "scn10a": {
+      "target_chembl_id": "CHEMBL5451",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200612",
+          "tox21_ids": [
+            "TOX25271"
+          ]
+        }
+      ]
+    },
+    "clcn2": {
+      "target_chembl_id": "CHEMBL1628478",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201134",
+          "tox21_ids": [
+            "TOX28565"
+          ]
+        }
+      ]
+    },
+    "smo": {
+      "target_chembl_id": "CHEMBL5971",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "tek": {
+      "target_chembl_id": "CHEMBL4128",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "slc22a6": {
+      "target_chembl_id": "CHEMBL1641347",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL897",
+          "tox21_ids": [
+            "TOX1188"
+          ]
+        }
+      ]
+    },
+    "fdps": {
+      "target_chembl_id": "CHEMBL1782",
+      "n_approved_known": 6,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL675",
+          "tox21_ids": [
+            "TOX27778"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL319144",
+          "tox21_ids": [
+            "TOX28705"
+          ]
+        }
+      ]
+    },
+    "hmgcr": {
+      "target_chembl_id": "CHEMBL402",
+      "n_approved_known": 10,
+      "n_found_in_tox21": 5,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL503",
+          "tox21_ids": [
+            "TOX784"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL393220",
+          "tox21_ids": [
+            "TOX24303"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200563",
+          "tox21_ids": [
+            "TOX26488"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL690",
+          "tox21_ids": [
+            "TOX27525"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1064",
+          "tox21_ids": [
+            "TOX3581"
+          ]
+        }
+      ]
+    },
+    "keap1": {
+      "target_chembl_id": "CHEMBL2069156",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ar": {
+      "target_chembl_id": "CHEMBL1871",
+      "n_approved_known": 24,
+      "n_found_in_tox21": 12,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200585",
+          "tox21_ids": [
+            "TOX3794"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL806",
+          "tox21_ids": [
+            "TOX11121"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200412",
+          "tox21_ids": [
+            "TOX3353"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1170",
+          "tox21_ids": [
+            "TOX16515"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200946",
+          "tox21_ids": [
+            "TOX3352"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1418176",
+          "tox21_ids": [
+            "TOX3276"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1479",
+          "tox21_ids": [
+            "TOX2880"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1445",
+          "tox21_ids": [
+            "TOX13512"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1395",
+          "tox21_ids": [
+            "TOX13664"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1274",
+          "tox21_ids": [
+            "TOX14165"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1200623",
+          "tox21_ids": [
+            "TOX3024"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL386630",
+          "tox21_ids": [
+            "TOX2371"
+          ]
+        }
+      ]
+    },
+    "tacr1": {
+      "target_chembl_id": "CHEMBL249",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ptgs2": {
+      "target_chembl_id": "CHEMBL230",
+      "n_approved_known": 11,
+      "n_found_in_tox21": 10,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL599",
+          "tox21_ids": [
+            "TOX803"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1070",
+          "tox21_ids": [
+            "TOX25472"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL1316",
+          "tox21_ids": [
+            "TOX25871"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL622",
+          "tox21_ids": [
+            "TOX615"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL118",
+          "tox21_ids": [
+            "TOX2777"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL122",
+          "tox21_ids": [
+            "TOX3567"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL416146",
+          "tox21_ids": [
+            "TOX26457"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL404108",
+          "tox21_ids": [
+            "TOX28961"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL296913",
+          "tox21_ids": [
+            "TOX28596"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL865",
+          "tox21_ids": [
+            "TOX24226"
+          ]
+        }
+      ]
+    },
+    "cnr1": {
+      "target_chembl_id": "CHEMBL218",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL111",
+          "tox21_ids": [
+            "TOX26453"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL465",
+          "tox21_ids": [
+            "TOX1327"
+          ]
+        }
+      ]
+    },
+    "ret": {
+      "target_chembl_id": "CHEMBL2041",
+      "n_approved_known": 9,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1200485",
+          "tox21_ids": [
+            "TOX27817"
+          ]
+        }
+      ]
+    },
+    "itk": {
+      "target_chembl_id": "CHEMBL2959",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1201733",
+          "tox21_ids": [
+            "TOX28659"
+          ]
+        }
+      ]
+    },
+    "btk": {
+      "target_chembl_id": "CHEMBL5251",
+      "n_approved_known": 6,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "nep": {
+      "target_chembl_id": "CHEMBL1944",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "cdk4": {
+      "target_chembl_id": "CHEMBL331",
+      "n_approved_known": 5,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ppard": {
+      "target_chembl_id": "CHEMBL3979",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "rarg": {
+      "target_chembl_id": "CHEMBL2003",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "pik3ca": {
+      "target_chembl_id": "CHEMBL4005",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "cgrpr1": {
+      "target_chembl_id": "CHEMBL3798",
+      "n_approved_known": 6,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "crhr1": {
+      "target_chembl_id": "CHEMBL1800",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "hcrtr2": {
+      "target_chembl_id": "CHEMBL4792",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ednra": {
+      "target_chembl_id": "CHEMBL252",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "p2rx3": {
+      "target_chembl_id": "CHEMBL2998",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ptgdr": {
+      "target_chembl_id": "CHEMBL4427",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ghsr": {
+      "target_chembl_id": "CHEMBL4616",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "bcl2": {
+      "target_chembl_id": "CHEMBL4860",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "parp2": {
+      "target_chembl_id": "CHEMBL5366",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "slc5a1": {
+      "target_chembl_id": "CHEMBL4979",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "parp1": {
+      "target_chembl_id": "CHEMBL3105",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "slc9a3": {
+      "target_chembl_id": "CHEMBL3273",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "xpo1": {
+      "target_chembl_id": "CHEMBL5661",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "tbxa2r": {
+      "target_chembl_id": "CHEMBL2069",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 2,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL70972",
+          "tox21_ids": [
+            "TOX1397"
+          ]
+        },
+        {
+          "drug_chembl_id": "CHEMBL361812",
+          "tox21_ids": [
+            "TOX26685"
+          ]
+        }
+      ]
+    },
+    "soat1": {
+      "target_chembl_id": "CHEMBL2782",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL400599",
+          "tox21_ids": [
+            "TOX25854"
+          ]
+        }
+      ]
+    },
+    "rxra": {
+      "target_chembl_id": "CHEMBL2061",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL53418",
+          "tox21_ids": [
+            "TOX328"
+          ]
+        }
+      ]
+    },
+    "cpt1b": {
+      "target_chembl_id": "CHEMBL2216739",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1334033",
+          "tox21_ids": [
+            "TOX1114"
+          ]
+        }
+      ]
+    },
+    "bche": {
+      "target_chembl_id": "CHEMBL1914",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL2105345",
+          "tox21_ids": [
+            "TOX28751"
+          ]
+        }
+      ]
+    },
+    "akr1b1": {
+      "target_chembl_id": "CHEMBL1900",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL436",
+          "tox21_ids": [
+            "TOX28760"
+          ]
+        }
+      ]
+    },
+    "dhcr24": {
+      "target_chembl_id": "CHEMBL2331059",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL187709",
+          "tox21_ids": [
+            "TOX26507"
+          ]
+        }
+      ]
+    },
+    "mtor": {
+      "target_chembl_id": "CHEMBL2842",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL1334033",
+          "tox21_ids": [
+            "TOX1114"
+          ]
+        }
+      ]
+    },
+    "idh2": {
+      "target_chembl_id": "CHEMBL3991501",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "idh1": {
+      "target_chembl_id": "CHEMBL2007625",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "jak3": {
+      "target_chembl_id": "CHEMBL2148",
+      "n_approved_known": 6,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ros1": {
+      "target_chembl_id": "CHEMBL5568",
+      "n_approved_known": 3,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ezh2": {
+      "target_chembl_id": "CHEMBL2189110",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ptgdr2": {
+      "target_chembl_id": "CHEMBL5071",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL361812",
+          "tox21_ids": [
+            "TOX26685"
+          ]
+        }
+      ]
+    },
+    "p2ry2": {
+      "target_chembl_id": "CHEMBL4398",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "p2ry1": {
+      "target_chembl_id": "CHEMBL4315",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ptafr": {
+      "target_chembl_id": "CHEMBL250",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "adra1d": {
+      "target_chembl_id": "CHEMBL223",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL142635",
+          "tox21_ids": [
+            "TOX25176"
+          ]
+        }
+      ]
+    },
+    "pde10a": {
+      "target_chembl_id": "CHEMBL4409",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL19449",
+          "tox21_ids": [
+            "TOX28933"
+          ]
+        }
+      ]
+    },
+    "slc10a2": {
+      "target_chembl_id": "CHEMBL2778",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "tacr3": {
+      "target_chembl_id": "CHEMBL4429",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ntrk1": {
+      "target_chembl_id": "CHEMBL2815",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "chrm4": {
+      "target_chembl_id": "CHEMBL1821",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "rock2": {
+      "target_chembl_id": "CHEMBL2973",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "oprd1": {
+      "target_chembl_id": "CHEMBL236",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 1,
+      "hits": [
+        {
+          "drug_chembl_id": "CHEMBL5315055",
+          "tox21_ids": [
+            "TOX3347"
+          ]
+        }
+      ]
+    },
+    "cyp11b2": {
+      "target_chembl_id": "CHEMBL2722",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "pklr": {
+      "target_chembl_id": "CHEMBL1075126",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "s1pr4": {
+      "target_chembl_id": "CHEMBL3230",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "s1pr5": {
+      "target_chembl_id": "CHEMBL2274",
+      "n_approved_known": 2,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ntrk2": {
+      "target_chembl_id": "CHEMBL4898",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "ntrk3": {
+      "target_chembl_id": "CHEMBL5608",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "acvr1": {
+      "target_chembl_id": "CHEMBL5903",
+      "n_approved_known": 4,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "pik3cg": {
+      "target_chembl_id": "CHEMBL3267",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    },
+    "irak1": {
+      "target_chembl_id": "CHEMBL3357",
+      "n_approved_known": 1,
+      "n_found_in_tox21": 0,
+      "hits": []
+    }
+  }
+}
