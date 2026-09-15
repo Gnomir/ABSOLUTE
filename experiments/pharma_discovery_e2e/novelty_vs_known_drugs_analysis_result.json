@@ -1,0 +1,5021 @@
+{
+  "methodology": "3000 real DUD-E DPP4 blind-test leads (K-284) -> filtered to clean (leak-excluded) actives -> for each, max Tanimoto similarity vs all 2111 real approved-drug structures fetched for K-293 (across all 133 curated targets, not just DPP4).",
+  "novelty_threshold": 0.3,
+  "n_clean_actives_checked": 501,
+  "n_structurally_novel": 223,
+  "pct_structurally_novel": 44.5,
+  "pearson_r_target_similarity_vs_approved_drug_similarity": 0.2928,
+  "pearson_p": 2.329676170704029e-11,
+  "results": [
+    {
+      "compound_id": "ACT_385313",
+      "smiles": "N[C@H]4CN(c3ccc2ncnc(C1CC1)c2n3)CC[C@@H]4c5cc(F)c(F)cc5F",
+      "target_similarity_to_dpp4": 0.3289,
+      "pipeline_score": 0.551823,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.1919,
+      "closest_approved_drug_chembl_id": "CHEMBL2178422",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385310",
+      "smiles": "N[C@H]3CN(c2ccc1nc(C(F)(F)F)nn1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4085,
+      "pipeline_score": 0.618491,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.1932,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_549903",
+      "smiles": "NC3CN(c2cc(c1ccsc1)ncn2)CC3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.2895,
+      "pipeline_score": 0.536059,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.1932,
+      "closest_approved_drug_chembl_id": "CHEMBL1257051",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_410984",
+      "smiles": "C[C@@H](C2CCC(N(C)C(=O)C1CC1)CC2)[C@H](N)C(=O)N3CC[C@H](F)C3",
+      "target_similarity_to_dpp4": 0.4237,
+      "pipeline_score": 0.636846,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.1951,
+      "closest_approved_drug_chembl_id": "CHEMBL2103743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385308",
+      "smiles": "N[C@H]3CN(c2cnc1nccnc1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.403,
+      "pipeline_score": 0.629185,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385320",
+      "smiles": "CCc3nnc4ccc(N2CC[C@H](c1cc(F)c(F)cc1F)[C@@H](N)C2)nn34",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.591705,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2045,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385307",
+      "smiles": "N[C@H]3CN(c2cnc1cncnc1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3611,
+      "pipeline_score": 0.604045,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2055,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_558679",
+      "smiles": "N[C@@]3(C1CCCCC1)C[C@H]2SC[C@@H](C#N)N2C3=O",
+      "target_similarity_to_dpp4": 0.2807,
+      "pipeline_score": 0.517927,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2059,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372115",
+      "smiles": "N[C@H]4CN(c3cc(N2CCn1cc(C(F)(F)F)nc1C2)ncn3)C(=O)C[C@@H]4c5cc(F)c(F)cc5F",
+      "target_similarity_to_dpp4": 0.3214,
+      "pipeline_score": 0.511626,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2065,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385303",
+      "smiles": "N[C@H]3CN(c2ccc1nccnc1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3714,
+      "pipeline_score": 0.612803,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2069,
+      "closest_approved_drug_chembl_id": "CHEMBL1076903",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385309",
+      "smiles": "N[C@H]3CN(c2ccc1nc(C(F)(F)F)cn1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3699,
+      "pipeline_score": 0.577407,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2069,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_565776",
+      "smiles": "N[C@@]3(C1CCCC1)C[C@H]2SC[C@@H](C#N)N2C3=O",
+      "target_similarity_to_dpp4": 0.2857,
+      "pipeline_score": 0.506018,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.209,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318443",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3cccc(n2cnnn2)c3)cc4",
+      "target_similarity_to_dpp4": 0.6364,
+      "pipeline_score": 0.725603,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2095,
+      "closest_approved_drug_chembl_id": "CHEMBL3833319",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385311",
+      "smiles": "N[C@H]3CN(c2ccn1cnnc1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3425,
+      "pipeline_score": 0.586003,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2118,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385312",
+      "smiles": "Cn4c(C1CC1)nc5ccc(N3CC[C@H](c2cc(F)c(F)cc2F)[C@@H](N)C3)nc45",
+      "target_similarity_to_dpp4": 0.3462,
+      "pipeline_score": 0.563437,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2125,
+      "closest_approved_drug_chembl_id": "CHEMBL3039520",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_518508",
+      "smiles": "CN5C3N=C(C1CC[C@H]2NCC[C@@H]12)N(CC=C(C)C)C3C(=O)N(CC(=O)c4ccccc4)C5=O",
+      "target_similarity_to_dpp4": 0.2685,
+      "pipeline_score": 0.534346,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2128,
+      "closest_approved_drug_chembl_id": "CHEMBL305660",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683414",
+      "smiles": "Cc4nc2cc(c1ccco1)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4167,
+      "pipeline_score": 0.577801,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2143,
+      "closest_approved_drug_chembl_id": "CHEMBL998",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_340772",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC(F)C1)c3ccc(c2ccc(=O)n(C)c2)cc3",
+      "target_similarity_to_dpp4": 0.6038,
+      "pipeline_score": 0.735674,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2152,
+      "closest_approved_drug_chembl_id": "CHEMBL2303621",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_555228",
+      "smiles": "CC(C)[C@]2(N)C[C@@H]1SC[C@@H](C#N)N1C2=O",
+      "target_similarity_to_dpp4": 0.2807,
+      "pipeline_score": 0.48104,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2154,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334714",
+      "smiles": "CC(C)([C@H](N)C(=O)N1C[C@@H](F)C[C@H]1C#N)S(=O)(=O)Cc2csc3ccc(Cl)cc23",
+      "target_similarity_to_dpp4": 0.4028,
+      "pipeline_score": 0.600859,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2165,
+      "closest_approved_drug_chembl_id": "CHEMBL426559",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349055",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3ccc2nncn2c3)cc4",
+      "target_similarity_to_dpp4": 0.6885,
+      "pipeline_score": 0.76505,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2174,
+      "closest_approved_drug_chembl_id": "CHEMBL2103743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_558794",
+      "smiles": "N[C@@H]1Cn3c(C[C@H]1c2cc(F)c(F)cc2F)nc4cnccc34",
+      "target_similarity_to_dpp4": 0.3429,
+      "pipeline_score": 0.598021,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2174,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_564109",
+      "smiles": "N[C@@H]1Cn3c(C[C@H]1c2cc(F)c(F)cc2F)nc4ccncc34",
+      "target_similarity_to_dpp4": 0.3239,
+      "pipeline_score": 0.586621,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2174,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_518397",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(C3=CN2N=CNC2C=C3)cc4",
+      "target_similarity_to_dpp4": 0.6119,
+      "pipeline_score": 0.699897,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2188,
+      "closest_approved_drug_chembl_id": "CHEMBL2103743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349833",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c3ccc(c2ccc(=O)n(C)c2)cc3",
+      "target_similarity_to_dpp4": 0.75,
+      "pipeline_score": 0.793916,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2195,
+      "closest_approved_drug_chembl_id": "CHEMBL1200618",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372157",
+      "smiles": "N[C@H]2CN(CCc1ccncc1)C(=O)C[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.3014,
+      "pipeline_score": 0.577237,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2195,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385300",
+      "smiles": "N[C@H]3CN(c2ccc1ccccc1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3429,
+      "pipeline_score": 0.559854,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2195,
+      "closest_approved_drug_chembl_id": "CHEMBL296419",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372099",
+      "smiles": "CCN(CC)c3cc(N2C[C@H](N)[C@@H](c1cc(F)c(F)cc1F)CC2=O)ncn3",
+      "target_similarity_to_dpp4": 0.2821,
+      "pipeline_score": 0.5567,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2195,
+      "closest_approved_drug_chembl_id": "CHEMBL3989724",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372107",
+      "smiles": "N[C@H]3CN(c2cc(N1CCC(F)(F)C1)ncn2)C(=O)C[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.2911,
+      "pipeline_score": 0.554361,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2195,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687237",
+      "smiles": "Cc4cccc(CNCC(=O)c3cn2c(c1ccc(Cl)cc1Cl)c(CN)c(C)nc2n3)n4",
+      "target_similarity_to_dpp4": 0.6143,
+      "pipeline_score": 0.691911,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2198,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415755",
+      "smiles": "N[C@H]3CN(C(=O)c2ccc(n1cncn1)cc2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2143,
+      "pipeline_score": 0.461241,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2198,
+      "closest_approved_drug_chembl_id": "CHEMBL4113131",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_399032",
+      "smiles": "C[C@@H](C1CCC(NC(C)=O)CC1)[C@H](N)C(=O)N2CC[C@H](F)C2",
+      "target_similarity_to_dpp4": 0.4464,
+      "pipeline_score": 0.620931,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2206,
+      "closest_approved_drug_chembl_id": "CHEMBL1200340",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_411595",
+      "smiles": "NC4CN(c3cc(c2cccc(S(=O)(=O)N1CCOCC1)c2)ncn3)CC4c5cc(F)c(F)cc5F",
+      "target_similarity_to_dpp4": 0.2472,
+      "pipeline_score": 0.479179,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2211,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_196278",
+      "smiles": "NCc2c(N)nc(N1CCSC1)nc2c3ccc(Cl)cc3Cl",
+      "target_similarity_to_dpp4": 0.5,
+      "pipeline_score": 0.683504,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2222,
+      "closest_approved_drug_chembl_id": "CHEMBL646",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385314",
+      "smiles": "Cc4nc3ccc(N2CC[C@H](c1cc(F)c(F)cc1F)[C@@H](N)C2)nc3c(=O)[nH]4",
+      "target_similarity_to_dpp4": 0.325,
+      "pipeline_score": 0.581949,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2222,
+      "closest_approved_drug_chembl_id": "CHEMBL94454",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318344",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CCSC1)c3ccc(c2ccc(F)cc2)cc3",
+      "target_similarity_to_dpp4": 0.6727,
+      "pipeline_score": 0.791106,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2235,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_340765",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CCSC1)c3ccc(c2ccc(=O)n(C)c2)cc3",
+      "target_similarity_to_dpp4": 0.45,
+      "pipeline_score": 0.653771,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2235,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349629",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC(F)C1)c4ccc(c3ccc2ncnn2c3)cc4",
+      "target_similarity_to_dpp4": 0.5873,
+      "pipeline_score": 0.695833,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2237,
+      "closest_approved_drug_chembl_id": "CHEMBL3989820",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415752",
+      "smiles": "N[C@H]3CN(C(=O)c2ccc(n1cnnn1)cc2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2143,
+      "pipeline_score": 0.442865,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2237,
+      "closest_approved_drug_chembl_id": "CHEMBL1094636",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385292",
+      "smiles": "N[C@H]2CN(c1ccncn1)CC[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.3529,
+      "pipeline_score": 0.593663,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2247,
+      "closest_approved_drug_chembl_id": "CHEMBL2178422",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_553597",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3ccc([n+]2ccccc2)cc3)cc4",
+      "target_similarity_to_dpp4": 0.7368,
+      "pipeline_score": 0.810586,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2254,
+      "closest_approved_drug_chembl_id": "CHEMBL188952",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349797",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3ccc2nccn2n3)cc4",
+      "target_similarity_to_dpp4": 0.6406,
+      "pipeline_score": 0.73631,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2258,
+      "closest_approved_drug_chembl_id": "CHEMBL2103743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_553610",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3cccc([n+]2ccccc2)c3)cc4",
+      "target_similarity_to_dpp4": 0.6774,
+      "pipeline_score": 0.774946,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2267,
+      "closest_approved_drug_chembl_id": "CHEMBL188952",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415824",
+      "smiles": "N[C@H]3CN(C1CCOc2ccccc12)C[C@H]3C(=O)C4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.2436,
+      "pipeline_score": 0.537095,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2267,
+      "closest_approved_drug_chembl_id": "CHEMBL2103822",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385296",
+      "smiles": "N[C@H]2CN(c1cnccn1)CC[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.3788,
+      "pipeline_score": 0.609203,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2273,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385298",
+      "smiles": "N[C@H]2CN(c1cccnn1)CC[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.581903,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2278,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_197000",
+      "smiles": "NCc2c(N)nc(N1CCSCC1)nc2c3ccc(Cl)cc3Cl",
+      "target_similarity_to_dpp4": 0.5179,
+      "pipeline_score": 0.689763,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2286,
+      "closest_approved_drug_chembl_id": "CHEMBL646",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385304",
+      "smiles": "N[C@H]3CN(c2cnc1ccccc1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3768,
+      "pipeline_score": 0.598119,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2289,
+      "closest_approved_drug_chembl_id": "CHEMBL94454",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385316",
+      "smiles": "Cc4cc(=O)n3nc(N2CC[C@H](c1cc(F)c(F)cc1F)[C@@H](N)C2)ccc3n4",
+      "target_similarity_to_dpp4": 0.3636,
+      "pipeline_score": 0.598251,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2299,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_323027",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3cccc(c2n[nH]c(O)n2)c3)cc4",
+      "target_similarity_to_dpp4": 0.6066,
+      "pipeline_score": 0.740003,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.23,
+      "closest_approved_drug_chembl_id": "CHEMBL4113131",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349444",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3ccc2nccn2c3)cc4",
+      "target_similarity_to_dpp4": 0.6885,
+      "pipeline_score": 0.783426,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2308,
+      "closest_approved_drug_chembl_id": "CHEMBL2103743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687161",
+      "smiles": "CN(Cc1ccncc1)C(=O)c4cn3c(c2ccc(Cl)cc2Cl)c(CN)c(C)nc3n4",
+      "target_similarity_to_dpp4": 0.7206,
+      "pipeline_score": 0.759158,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2308,
+      "closest_approved_drug_chembl_id": "CHEMBL1200604",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_323026",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3cccc(c2nnco2)c3)cc4",
+      "target_similarity_to_dpp4": 0.6167,
+      "pipeline_score": 0.732716,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2308,
+      "closest_approved_drug_chembl_id": "CHEMBL340978",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385323",
+      "smiles": "N[C@H]4CN(c3ccc2nnc(c1ccc(F)cc1)n2n3)CC[C@@H]4c5cc(F)c(F)cc5F",
+      "target_similarity_to_dpp4": 0.3291,
+      "pipeline_score": 0.541268,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2308,
+      "closest_approved_drug_chembl_id": "CHEMBL178803",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415826",
+      "smiles": "Cc4nnc(c3ccc(CN2C[C@H](N)[C@H](C(=O)C1[C@@H](F)CC[C@H]1C#N)C2)cc3)o4",
+      "target_similarity_to_dpp4": 0.2048,
+      "pipeline_score": 0.504866,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2308,
+      "closest_approved_drug_chembl_id": "CHEMBL3301607",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318528",
+      "smiles": "N[C@@H]([C@@H](C(=O)Nn1cnnn1)c3ccc(c2ccc(F)cc2)cc3)C(=O)N4CC[C@H](F)C4",
+      "target_similarity_to_dpp4": 0.6032,
+      "pipeline_score": 0.702943,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2316,
+      "closest_approved_drug_chembl_id": "CHEMBL3889654",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334623",
+      "smiles": "COc2ccc(CS(=O)(=O)C(C)(C)[C@H](N)C(=O)N1C[C@@H](F)C[C@H]1C#N)cc2",
+      "target_similarity_to_dpp4": 0.4531,
+      "pipeline_score": 0.621364,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2319,
+      "closest_approved_drug_chembl_id": "CHEMBL1070",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683572",
+      "smiles": "COCCN(C)c3nc2nc(C)c(CN)c(c1ccc(Cl)cc1Cl)n2n3",
+      "target_similarity_to_dpp4": 0.4714,
+      "pipeline_score": 0.659053,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2329,
+      "closest_approved_drug_chembl_id": "CHEMBL1200710",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687024",
+      "smiles": "Cc4nc2nc(C(=O)NCc1ncco1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6143,
+      "pipeline_score": 0.723355,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2333,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415775",
+      "smiles": "N[C@H]3CN(Cc2ccc(n1cnnn1)cc2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2754,
+      "pipeline_score": 0.489593,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2333,
+      "closest_approved_drug_chembl_id": "CHEMBL18442",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683574",
+      "smiles": "Cc4nc2nc(N1CCOCC1)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4667,
+      "pipeline_score": 0.664074,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2346,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683656",
+      "smiles": "Cc4nc2nc(N1CCSCC1)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4571,
+      "pipeline_score": 0.633143,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2346,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_582956",
+      "smiles": "N[C@@H](CCN1CCC[C@H]1c3ncn(c2ccccc2)n3)Cc4ccccc4F",
+      "target_similarity_to_dpp4": 0.2841,
+      "pipeline_score": 0.533619,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2346,
+      "closest_approved_drug_chembl_id": "CHEMBL46516",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_398017",
+      "smiles": "CCC(C)(C)c2nnc(C(=O)[C@@H]1C[C@H](F)CN1C(=O)CNC(C)(C)C)o2",
+      "target_similarity_to_dpp4": 0.2429,
+      "pipeline_score": 0.534532,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2347,
+      "closest_approved_drug_chembl_id": "CHEMBL4250860",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687096",
+      "smiles": "Cc4nc2nc(C(=O)NCc1cccs1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6232,
+      "pipeline_score": 0.693043,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.236,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385315",
+      "smiles": "N[C@H]3CN(c2ccc1nc(=O)ccn1n2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3243,
+      "pipeline_score": 0.568625,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.236,
+      "closest_approved_drug_chembl_id": "CHEMBL3889654",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683262",
+      "smiles": "Cc3cc2nc(C)c(CN)c(c1ccc(Cl)cc1Cl)n2n3",
+      "target_similarity_to_dpp4": 0.4918,
+      "pipeline_score": 0.650142,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2361,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_433498",
+      "smiles": "Cn3c(c1cccnc1)nc4ccc(c2ccccc2Cl)c(CN)c34",
+      "target_similarity_to_dpp4": 0.2955,
+      "pipeline_score": 0.519602,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2361,
+      "closest_approved_drug_chembl_id": "CHEMBL1697737",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415761",
+      "smiles": "N[C@H]3CN(C(=O)c2ccc1ccccc1c2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2308,
+      "pipeline_score": 0.51645,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2361,
+      "closest_approved_drug_chembl_id": "CHEMBL2106155",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415899",
+      "smiles": "N[C@H]3CN(C(=O)c2cnc1ccccc1n2)C(=O)[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2195,
+      "pipeline_score": 0.46127,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2361,
+      "closest_approved_drug_chembl_id": "CHEMBL976",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334767",
+      "smiles": "CC(C)(SCc1ccncc1)[C@H](N)C(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4833,
+      "pipeline_score": 0.668379,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2368,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415829",
+      "smiles": "Cc3cc(CN2C[C@H](N)[C@H](C(=O)C1CCC[C@H]1C#N)C2)cc(C)c3C#N",
+      "target_similarity_to_dpp4": 0.2222,
+      "pipeline_score": 0.53151,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2375,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385294",
+      "smiles": "N[C@H]2CN(c1ncccn1)CC[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.381,
+      "pipeline_score": 0.610523,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2381,
+      "closest_approved_drug_chembl_id": "CHEMBL2178422",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_205238",
+      "smiles": "COc4cc3Cc1c(nc(N)c(CN)c1c2ccc(Cl)cc2Cl)c3cc4OC",
+      "target_similarity_to_dpp4": 0.4839,
+      "pipeline_score": 0.609643,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2381,
+      "closest_approved_drug_chembl_id": "CHEMBL36",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_552858",
+      "smiles": "O=C([C@@H]2C[C@@H]1CCCC[C@@H]1N2)N3CCC[C@H]3C(=O)c4nccs4",
+      "target_similarity_to_dpp4": 0.2692,
+      "pipeline_score": 0.549864,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2386,
+      "closest_approved_drug_chembl_id": "CHEMBL2396661",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349124",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3ccn2ncnc2c3)cc4",
+      "target_similarity_to_dpp4": 0.6667,
+      "pipeline_score": 0.75197,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2391,
+      "closest_approved_drug_chembl_id": "CHEMBL2103743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_552894",
+      "smiles": "O=C([C@@H]2C[C@@H]1CCCC[C@@H]1N2)N3CCC[C@H]3C(=O)c5nc4ccccc4s5",
+      "target_similarity_to_dpp4": 0.321,
+      "pipeline_score": 0.558218,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2391,
+      "closest_approved_drug_chembl_id": "CHEMBL2396661",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372089",
+      "smiles": "CS(=O)(=O)c4cccc(c3ncnc(N2C[C@H](N)[C@@H](c1cc(F)c(F)cc1F)CC2=O)n3)c4",
+      "target_similarity_to_dpp4": 0.2857,
+      "pipeline_score": 0.5335,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2391,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318524",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC(F)C1)c3ccc(c2ccc(F)cc2)cc3",
+      "target_similarity_to_dpp4": 0.8542,
+      "pipeline_score": 0.894128,
+      "potency_class": "VERY_POTENT",
+      "max_similarity_to_any_approved_drug": 0.24,
+      "closest_approved_drug_chembl_id": "CHEMBL1237102",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_360951",
+      "smiles": "N[C@H]2CC(CNc1cccc(C(N)=O)c1)=CC[C@@H]2c3cc(F)c(F)c(F)c3",
+      "target_similarity_to_dpp4": 0.191,
+      "pipeline_score": 0.480416,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.24,
+      "closest_approved_drug_chembl_id": "CHEMBL41355",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415757",
+      "smiles": "N[C@H]3CN(C(=O)c2ccc1ncsc1c2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2083,
+      "pipeline_score": 0.488249,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2405,
+      "closest_approved_drug_chembl_id": "CHEMBL1116",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334776",
+      "smiles": "COc2ccc(CSC(C)(C)[C@H](N)C(=O)N1C[C@@H](F)C[C@H]1C#N)cc2",
+      "target_similarity_to_dpp4": 0.4603,
+      "pipeline_score": 0.67255,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2414,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372083",
+      "smiles": "CS(=O)(=O)c4cccc(c3cc(N2C[C@H](N)[C@@H](c1cc(F)c(F)cc1F)CC2=O)ncn3)c4",
+      "target_similarity_to_dpp4": 0.2885,
+      "pipeline_score": 0.534824,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2418,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_196968",
+      "smiles": "NCc2c(N)nc(N1CCC1)nc2c3ccc(Cl)cc3Cl",
+      "target_similarity_to_dpp4": 0.5577,
+      "pipeline_score": 0.722684,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2424,
+      "closest_approved_drug_chembl_id": "CHEMBL646",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_467476",
+      "smiles": "F[C@H]4C[C@@H](C#N)N(C(=O)CNC2[C@@H]3CN(c1cccc(Cl)c1C#N)C[C@H]23)C4",
+      "target_similarity_to_dpp4": 0.3286,
+      "pipeline_score": 0.564464,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2432,
+      "closest_approved_drug_chembl_id": "CHEMBL4594350",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318548",
+      "smiles": "N[C@@H]([C@@H](C(=O)NC1CC1)c3ccc(c2ccc(F)cc2)cc3)C(=O)N4CC[C@H](F)C4",
+      "target_similarity_to_dpp4": 0.6909,
+      "pipeline_score": 0.792455,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2436,
+      "closest_approved_drug_chembl_id": "CHEMBL1237102",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_197100",
+      "smiles": "CN(CCO)c2nc(N)c(CN)c(c1ccc(Cl)cc1Cl)n2",
+      "target_similarity_to_dpp4": 0.5179,
+      "pipeline_score": 0.691558,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2439,
+      "closest_approved_drug_chembl_id": "CHEMBL1723",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415759",
+      "smiles": "N[C@H]3CN(C(=O)c2cnc1ccccc1c2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2346,
+      "pipeline_score": 0.500806,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2439,
+      "closest_approved_drug_chembl_id": "CHEMBL1200561",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_686950",
+      "smiles": "Cc4csc(NC(=O)c3cn2c(c1ccc(Cl)cc1Cl)c(CN)c(C)nc2n3)n4",
+      "target_similarity_to_dpp4": 0.6515,
+      "pipeline_score": 0.709026,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2442,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234838",
+      "smiles": "N[C@@H](C3CCC(NC(=O)OCc1cccc2ccccc12)CC3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.3023,
+      "pipeline_score": 0.5341,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2444,
+      "closest_approved_drug_chembl_id": "CHEMBL1200971",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687028",
+      "smiles": "CN(Cc1cccnc1)C(=O)c4cn3c(c2ccc(Cl)cc2Cl)c(CN)c(C)nc3n4",
+      "target_similarity_to_dpp4": 0.6712,
+      "pipeline_score": 0.729518,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2447,
+      "closest_approved_drug_chembl_id": "CHEMBL91397",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_150817",
+      "smiles": "CCC(C)[C@H](N)C(=O)N1CS(=O)C[C@H]1C#N",
+      "target_similarity_to_dpp4": 0.5957,
+      "pipeline_score": 0.652051,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2462,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_150439",
+      "smiles": "CCC(C)[C@H](N)C(=O)N1CS(=O)(=O)C[C@H]1C#N",
+      "target_similarity_to_dpp4": 0.5957,
+      "pipeline_score": 0.645691,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2462,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_308313",
+      "smiles": "CCC(C)[C@@H](N)C(=O)N1N=CCC1C#N",
+      "target_similarity_to_dpp4": 0.5306,
+      "pipeline_score": 0.625066,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2462,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415822",
+      "smiles": "CC(N2C[C@H](N)[C@H](C(=O)C1CCC[C@H]1C#N)C2)c4ccc(n3cncn3)cc4",
+      "target_similarity_to_dpp4": 0.225,
+      "pipeline_score": 0.516382,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2464,
+      "closest_approved_drug_chembl_id": "CHEMBL1444",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_410979",
+      "smiles": "C[C@@H](C2CCC(N(C)C(=O)c1cccc(F)c1)CC2)[C@H](N)C(=O)N3CC[C@H](F)C3",
+      "target_similarity_to_dpp4": 0.4688,
+      "pipeline_score": 0.653427,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2468,
+      "closest_approved_drug_chembl_id": "CHEMBL396778",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_682697",
+      "smiles": "COc4ccc(c3cn2c(c1ccc(Cl)cc1Cl)c(CN)c(C)nc2n3)cc4",
+      "target_similarity_to_dpp4": 0.5938,
+      "pipeline_score": 0.632436,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2468,
+      "closest_approved_drug_chembl_id": "CHEMBL6",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_466755",
+      "smiles": "F[C@H]4C[C@@H](C#N)N(C(=O)CNC2[C@@H]3CN(c1ccccn1)C[C@H]23)C4",
+      "target_similarity_to_dpp4": 0.3433,
+      "pipeline_score": 0.543319,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2468,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_385317",
+      "smiles": "Cn4nc3ccc(N2CC[C@H](c1cc(F)c(F)cc1F)[C@@H](N)C2)nn3c4=O",
+      "target_similarity_to_dpp4": 0.3467,
+      "pipeline_score": 0.561533,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2469,
+      "closest_approved_drug_chembl_id": "CHEMBL2105754",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687163",
+      "smiles": "CN(Cc1ccco1)C(=O)c4cn3c(c2ccc(Cl)cc2Cl)c(CN)c(C)nc3n4",
+      "target_similarity_to_dpp4": 0.6806,
+      "pipeline_score": 0.731739,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2471,
+      "closest_approved_drug_chembl_id": "CHEMBL35",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_633833",
+      "smiles": "CC(C)(CC(=O)N[C@H]1C[C@@H]1c2cccc(Cl)c2)CC(=O)N3C[C@@H](F)C[C@H]3C#C",
+      "target_similarity_to_dpp4": 0.2436,
+      "pipeline_score": 0.497887,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2476,
+      "closest_approved_drug_chembl_id": "CHEMBL4250860",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_448859",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c3ccc(c2ccncc2Cl)cc3",
+      "target_similarity_to_dpp4": 0.6429,
+      "pipeline_score": 0.755936,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.25,
+      "closest_approved_drug_chembl_id": "CHEMBL188952",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687097",
+      "smiles": "CN(CCc1ccccn1)C(=O)c4cn3c(c2ccc(Cl)cc2Cl)c(CN)c(C)nc3n4",
+      "target_similarity_to_dpp4": 0.7083,
+      "pipeline_score": 0.747297,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.25,
+      "closest_approved_drug_chembl_id": "CHEMBL998",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_308308",
+      "smiles": "O=C(CNCCNc1ccc(C#N)cn1)N2NCC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4286,
+      "pipeline_score": 0.558097,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.25,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_411601",
+      "smiles": "CS(=O)(=O)c4cccc(c3ncnc(N2CC(N)C(c1cc(F)c(F)cc1F)C2)n3)c4",
+      "target_similarity_to_dpp4": 0.297,
+      "pipeline_score": 0.549182,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.25,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_397946",
+      "smiles": "CC(C)(C)NCC(=O)N1C[C@@H](F)C[C@H]1C(=O)c2noc(C(C)(C)C)n2",
+      "target_similarity_to_dpp4": 0.2286,
+      "pipeline_score": 0.517455,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.25,
+      "closest_approved_drug_chembl_id": "CHEMBL4250860",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_360990",
+      "smiles": "N[C@H]2CC(C(=O)Nc1cccc(C(N)=O)c1)=CC[C@@H]2c3cc(F)c(F)c(F)c3",
+      "target_similarity_to_dpp4": 0.1954,
+      "pipeline_score": 0.494062,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.25,
+      "closest_approved_drug_chembl_id": "CHEMBL2138684",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_435287",
+      "smiles": "CS(=O)(=O)c4ccc(c3noc([C@@H](CC1CC1)[C@H](N)C(F)=C2CCCC2)n3)c(Cl)c4",
+      "target_similarity_to_dpp4": 0.8971,
+      "pipeline_score": 0.845433,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2529,
+      "closest_approved_drug_chembl_id": "CHEMBL473417",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334768",
+      "smiles": "CC(C)(SCc1ccccn1)[C@H](N)C(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4531,
+      "pipeline_score": 0.650259,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2529,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_557223",
+      "smiles": "CS(=O)(=O)c4ccc3n2C[C@H](N)[C@H](c1cc(F)c(F)cc1F)Cc2nc3c4",
+      "target_similarity_to_dpp4": 0.2857,
+      "pipeline_score": 0.560312,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.253,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415758",
+      "smiles": "N[C@H]3CN(C(=O)c2cc1ccccc1cn2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2405,
+      "pipeline_score": 0.504346,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.253,
+      "closest_approved_drug_chembl_id": "CHEMBL1873475",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318625",
+      "smiles": "N[C@@H]([C@@H](C(=O)N1CCC1)c3ccc(c2ccc(F)cc2)cc3)C(=O)N4CC[C@H](F)C4",
+      "target_similarity_to_dpp4": 0.7308,
+      "pipeline_score": 0.817784,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2533,
+      "closest_approved_drug_chembl_id": "CHEMBL1237102",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_318284",
+      "smiles": "N[C@@H]([C@@H](C(=O)N1CCCC1)c3ccc(c2ccc(F)cc2)cc3)C(=O)N4CC[C@H](F)C4",
+      "target_similarity_to_dpp4": 0.7308,
+      "pipeline_score": 0.802875,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2533,
+      "closest_approved_drug_chembl_id": "CHEMBL1237102",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334775",
+      "smiles": "CC(C)(SCc1cccnc1)[C@H](N)C(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4462,
+      "pipeline_score": 0.646119,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2535,
+      "closest_approved_drug_chembl_id": "CHEMBL1654",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_432312",
+      "smiles": "CCN(CC#N)C(=O)[C@@H]3C[C@H](C(=O)N2Cc1ccccc1C2)[C@H](C)N3",
+      "target_similarity_to_dpp4": 0.2338,
+      "pipeline_score": 0.501117,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2537,
+      "closest_approved_drug_chembl_id": "CHEMBL2105732",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_150428",
+      "smiles": "NC(C1CCCCC1)C(=O)N2CSC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.9722,
+      "pipeline_score": 0.925806,
+      "potency_class": "VERY_POTENT",
+      "max_similarity_to_any_approved_drug": 0.254,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_363833",
+      "smiles": "CS(=O)(=O)c4ccc(c3noc([C@@H](CC1CC1)[C@H](N)C(=O)N2CC[C@H](F)C2)n3)c(Cl)c4",
+      "target_similarity_to_dpp4": 0.642,
+      "pipeline_score": 0.755306,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2556,
+      "closest_approved_drug_chembl_id": "CHEMBL473417",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372067",
+      "smiles": "N[C@H]2CN(CCc1cccc(C(O)=O)c1)C(=O)C[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.25,
+      "pipeline_score": 0.534674,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2561,
+      "closest_approved_drug_chembl_id": "CHEMBL1200935",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_582975",
+      "smiles": "N[C@@H](CCN1CCC[C@H]1c3nc(c2ccccc2)co3)Cc4ccccc4F",
+      "target_similarity_to_dpp4": 0.2989,
+      "pipeline_score": 0.510271,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2561,
+      "closest_approved_drug_chembl_id": "CHEMBL419213",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_361107",
+      "smiles": "N[C@H]2CC(CN1CCC(C(O)=O)CC1)=CC[C@@H]2c3ccc(Cl)cc3Cl",
+      "target_similarity_to_dpp4": 0.2614,
+      "pipeline_score": 0.506591,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2564,
+      "closest_approved_drug_chembl_id": "CHEMBL2024517",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_360966",
+      "smiles": "N[C@H]2CC(COc1cccc(C(N)=O)c1)=CC[C@@H]2c3cc(F)c(F)c(F)c3",
+      "target_similarity_to_dpp4": 0.2079,
+      "pipeline_score": 0.491324,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2568,
+      "closest_approved_drug_chembl_id": "CHEMBL396778",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234721",
+      "smiles": "N[C@@H](C2CCC(NC(=O)c1ccc(OC(F)(F)F)cc1)CC2)C(=O)N3CCSC3",
+      "target_similarity_to_dpp4": 0.2754,
+      "pipeline_score": 0.539596,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2571,
+      "closest_approved_drug_chembl_id": "CHEMBL672",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_686875",
+      "smiles": "Cc4nc2nc(C(=O)N1CCNC(=O)C1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6901,
+      "pipeline_score": 0.781286,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2584,
+      "closest_approved_drug_chembl_id": "CHEMBL998",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_283401",
+      "smiles": "N[C@@H]([C@H]3CC[C@H](NC(=O)Nc1cccc2ccccc12)C3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.3253,
+      "pipeline_score": 0.569381,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2584,
+      "closest_approved_drug_chembl_id": "CHEMBL2043437",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_435329",
+      "smiles": "CS(=O)(=O)c3ccc(c2noc([C@@H](CCO)[C@H](N)C(F)=C1CCCC1)n2)c(Cl)c3",
+      "target_similarity_to_dpp4": 0.7162,
+      "pipeline_score": 0.781719,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2588,
+      "closest_approved_drug_chembl_id": "CHEMBL473417",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687027",
+      "smiles": "Cc4nc2nc(C(=O)Nc1ccon1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6515,
+      "pipeline_score": 0.739212,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2588,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_449179",
+      "smiles": "C[C@H]([C@H](N)Cc1cc(F)c(F)cc1F)c3nc(c2ccc(S(C)(=O)=O)cc2Cl)no3",
+      "target_similarity_to_dpp4": 0.4524,
+      "pipeline_score": 0.604796,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2593,
+      "closest_approved_drug_chembl_id": "CHEMBL473417",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_518292",
+      "smiles": "N[C@@H](C(c1ccc(F)cc1)c2ccc(F)cc2)C(=O)N3C[C@H](F)C[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.5686,
+      "pipeline_score": 0.724218,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2603,
+      "closest_approved_drug_chembl_id": "CHEMBL1237102",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_518589",
+      "smiles": "COc1ccccc1N4CCc3nc(C)c(CN)c(c2ccc(Cl)cc2Cl)c3C4=O",
+      "target_similarity_to_dpp4": 0.52,
+      "pipeline_score": 0.584872,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2603,
+      "closest_approved_drug_chembl_id": "CHEMBL15677",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_467659",
+      "smiles": "F[C@H]4C[C@@H](C#N)N(C(=O)CNC2[C@@H]3CN(c1ncccn1)C[C@H]23)C4",
+      "target_similarity_to_dpp4": 0.3651,
+      "pipeline_score": 0.538474,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2603,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_558801",
+      "smiles": "N[C@@H]1Cn3c(C[C@H]1c2cc(F)c(F)cc2F)nc4ncccc34",
+      "target_similarity_to_dpp4": 0.3429,
+      "pipeline_score": 0.598021,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2615,
+      "closest_approved_drug_chembl_id": "CHEMBL654",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_686949",
+      "smiles": "Cc4cc(NC(=O)c3cn2c(c1ccc(Cl)cc1Cl)c(CN)c(C)nc2n3)n(C)n4",
+      "target_similarity_to_dpp4": 0.6615,
+      "pipeline_score": 0.737408,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2619,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234913",
+      "smiles": "N[C@@H](C2CCC(NC(=O)Nc1ccc(I)cc1)CC2)C(=O)N3CCSC3",
+      "target_similarity_to_dpp4": 0.2923,
+      "pipeline_score": 0.533796,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2619,
+      "closest_approved_drug_chembl_id": "CHEMBL2043437",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_315548",
+      "smiles": "O=C(N[C@@H]3CN[C@H](C(=O)N2[C@H](C#N)C[C@@H]1C[C@@H]12)C3)OCC5c4ccccc4c6ccccc56",
+      "target_similarity_to_dpp4": 0.3867,
+      "pipeline_score": 0.602815,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2625,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_686802",
+      "smiles": "Cc4nc2nc(C(=O)N1CCOCC1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.7692,
+      "pipeline_score": 0.832173,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2639,
+      "closest_approved_drug_chembl_id": "CHEMBL86304",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_432345",
+      "smiles": "CCN(CC#N)C(=O)[C@@H]2C[C@H](C(=O)N1CCCCC1)[C@H](C)N2",
+      "target_similarity_to_dpp4": 0.2025,
+      "pipeline_score": 0.458665,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2642,
+      "closest_approved_drug_chembl_id": "CHEMBL937",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234280",
+      "smiles": "CN(C)C(=O)Nc3ccc(S(=O)(=O)NC2CCC([C@H](N)C(=O)N1CCSC1)CC2)cc3",
+      "target_similarity_to_dpp4": 0.2639,
+      "pipeline_score": 0.500317,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2644,
+      "closest_approved_drug_chembl_id": "CHEMBL361812",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_433853",
+      "smiles": "Cn2cnc3cc(C#N)c(c1ccccc1Cl)c(CN)c23",
+      "target_similarity_to_dpp4": 0.2625,
+      "pipeline_score": 0.523608,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2647,
+      "closest_approved_drug_chembl_id": "CHEMBL1697737",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_493744",
+      "smiles": "Cc3nc2CCC([C@H](N)C(=O)N1CC[C@H](F)C1)Cc2s3",
+      "target_similarity_to_dpp4": 0.3594,
+      "pipeline_score": 0.57224,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2656,
+      "closest_approved_drug_chembl_id": "CHEMBL3182733",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_399122",
+      "smiles": "CN(C)C(=O)[C@@H](C2CCC(c1ccc(F)cc1)CC2)[C@H](N)C(=O)N3CCC(F)(F)C3",
+      "target_similarity_to_dpp4": 0.4412,
+      "pipeline_score": 0.6325,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2658,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415821",
+      "smiles": "N[C@H]3CN(Cc2ccc(c1csnn1)cc2)C[C@H]3C(=O)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.3176,
+      "pipeline_score": 0.552497,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.266,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_322681",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3cccc(c2nn[nH]n2)c3)cc4",
+      "target_similarity_to_dpp4": 0.6167,
+      "pipeline_score": 0.758812,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2667,
+      "closest_approved_drug_chembl_id": "CHEMBL1014",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_29448",
+      "smiles": "N[C@@H](C2CCC(NC(=O)c1ccc(F)c(F)c1)CC2)C(=O)N3CC[C@H](F)C3",
+      "target_similarity_to_dpp4": 0.3906,
+      "pipeline_score": 0.616256,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2667,
+      "closest_approved_drug_chembl_id": "CHEMBL4113131",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_446999",
+      "smiles": "F[C@H]2C[C@@H](C#N)N(C(=O)CNCCNc1ccc(C#N)cn1)C2",
+      "target_similarity_to_dpp4": 0.4167,
+      "pipeline_score": 0.579848,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2667,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_235505",
+      "smiles": "N[C@@H](C3CCC(NC(=O)c2cnc1ccccc1c2)CC3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.3103,
+      "pipeline_score": 0.571595,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2667,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687164",
+      "smiles": "Cc5nc3nc(C(=O)Nc2nc(c1cccnc1)cs2)cn3c(c4ccc(Cl)cc4Cl)c5CN",
+      "target_similarity_to_dpp4": 0.5658,
+      "pipeline_score": 0.560585,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2667,
+      "closest_approved_drug_chembl_id": "CHEMBL1642",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_372098",
+      "smiles": "N[C@H]3CN(c2cc(N1CCCCC1)ncn2)C(=O)C[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.2933,
+      "pipeline_score": 0.556352,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2667,
+      "closest_approved_drug_chembl_id": "CHEMBL802",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_477362",
+      "smiles": "N[C@H](CCC(=O)N3CCc2nc(c1ccc(F)cc1)sc2C3)C(=O)N4CCC[C@@H]4C#N",
+      "target_similarity_to_dpp4": 0.2927,
+      "pipeline_score": 0.553378,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2674,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_399128",
+      "smiles": "CN(C)C(=O)[C@@H](C3CCC(c2ccc1ncnn1c2)CC3)[C@H](N)C(=O)N4CCC(F)(F)C4",
+      "target_similarity_to_dpp4": 0.321,
+      "pipeline_score": 0.552154,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2674,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234750",
+      "smiles": "N[C@@H](C3CCC(NC(=O)c2ccc1ccccc1c2)CC3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.2927,
+      "pipeline_score": 0.550095,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2674,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_399135",
+      "smiles": "CN(C)C(=O)[C@@H](C3CCC(C2CCc1ncnn1C2)CC3)[C@H](N)C(=O)N4CCC(F)(F)C4",
+      "target_similarity_to_dpp4": 0.3049,
+      "pipeline_score": 0.530886,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2674,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_517417",
+      "smiles": "COCCOc4ccc3nc(C2(NC(=O)C[C@H](N)Cc1cc(Cl)ccc1F)CCS(=O)(=O)CC2)sc3c4",
+      "target_similarity_to_dpp4": 0.2613,
+      "pipeline_score": 0.443644,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2674,
+      "closest_approved_drug_chembl_id": "CHEMBL18",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683489",
+      "smiles": "Cc4nc2nc(C(=O)Nc1ccccc1)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.493,
+      "pipeline_score": 0.629608,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2683,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_284913",
+      "smiles": "COc3ccc(NC(=O)O[C@@H]2CCC[C@H]([C@H](N)C(=O)N1CCSC1)C2)cc3",
+      "target_similarity_to_dpp4": 0.3049,
+      "pipeline_score": 0.568114,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2683,
+      "closest_approved_drug_chembl_id": "CHEMBL2106155",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687236",
+      "smiles": "Cc4nc2nc(C(=O)NCCc1c[nH]cn1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.5972,
+      "pipeline_score": 0.716786,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2687,
+      "closest_approved_drug_chembl_id": "CHEMBL3989520",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_686804",
+      "smiles": "CC(C)N4CCC(NC(=O)c3cn2c(c1ccc(Cl)cc1Cl)c(CN)c(C)nc2n3)CC4",
+      "target_similarity_to_dpp4": 0.6329,
+      "pipeline_score": 0.703888,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2688,
+      "closest_approved_drug_chembl_id": "CHEMBL117287",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_341170",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c3ccc(c2ccc(O)nc2)cc3",
+      "target_similarity_to_dpp4": 0.7255,
+      "pipeline_score": 0.832454,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2692,
+      "closest_approved_drug_chembl_id": "CHEMBL2303621",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_438493",
+      "smiles": "COCc4nsc(N3CCN(C(=O)[C@@H]2CN[C@H](C(=O)N1CCCC1)C2)CC3)n4",
+      "target_similarity_to_dpp4": 0.3125,
+      "pipeline_score": 0.49713,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2692,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_558667",
+      "smiles": "N[C@@]3(c1ccccc1)C[C@H]2SC[C@@H](C#N)N2C3=O",
+      "target_similarity_to_dpp4": 0.2319,
+      "pipeline_score": 0.474556,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2692,
+      "closest_approved_drug_chembl_id": "CHEMBL697",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_411546",
+      "smiles": "NC3CN(c2nccc(c1ccsc1)n2)CC3c4ccc(Cl)cc4Cl",
+      "target_similarity_to_dpp4": 0.2025,
+      "pipeline_score": 0.453764,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2692,
+      "closest_approved_drug_chembl_id": "CHEMBL2105689",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_432348",
+      "smiles": "CCN(CC#N)C(=O)[C@@H]2C[C@H](C(=O)N1CCCC1)[C@H](C)N2",
+      "target_similarity_to_dpp4": 0.2051,
+      "pipeline_score": 0.445315,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2692,
+      "closest_approved_drug_chembl_id": "CHEMBL937",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_397974",
+      "smiles": "CC(C)(C)NCC(=O)N1CCC[C@H]1C(=O)c3noc(C2(C)CCCCC2)n3",
+      "target_similarity_to_dpp4": 0.3,
+      "pipeline_score": 0.563347,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2697,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234789",
+      "smiles": "N[C@@H](C3CCC(NC(=O)c1cccc2ccccc12)CC3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.325,
+      "pipeline_score": 0.569475,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2703,
+      "closest_approved_drug_chembl_id": "CHEMBL1237080",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_349532",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CCC(F)(F)C1)c4ccc(c3ccn2nccc2n3)cc4",
+      "target_similarity_to_dpp4": 0.4324,
+      "pipeline_score": 0.616194,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2706,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234447",
+      "smiles": "N[C@@H](C2CCC(NS(=O)(=O)c1ccc(NS(=O)(=O)CC(F)(F)F)cc1)CC2)C(=O)N3CCCC3",
+      "target_similarity_to_dpp4": 0.2703,
+      "pipeline_score": 0.470136,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2706,
+      "closest_approved_drug_chembl_id": "CHEMBL361812",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_517418",
+      "smiles": "COCCOc4ccc3nc(C2(NC(=O)C[C@H](N)Cc1cc(Cl)ccc1F)CCOCC2)sc3c4",
+      "target_similarity_to_dpp4": 0.2636,
+      "pipeline_score": 0.437956,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2706,
+      "closest_approved_drug_chembl_id": "CHEMBL18",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234837",
+      "smiles": "N[C@@H](C3CCC(NC(=O)OCc2ccc1ccccc1c2)CC3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.2927,
+      "pipeline_score": 0.52834,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2716,
+      "closest_approved_drug_chembl_id": "CHEMBL6068400",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687312",
+      "smiles": "Cc4nc2nc(C(=O)NCCc1ccncc1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6418,
+      "pipeline_score": 0.720869,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2717,
+      "closest_approved_drug_chembl_id": "CHEMBL472",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_432279",
+      "smiles": "CCN(CC#N)C(=O)[C@@H]2C[C@H](C(=O)NCc1ccccc1)[C@H](C)N2",
+      "target_similarity_to_dpp4": 0.2308,
+      "pipeline_score": 0.489792,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2727,
+      "closest_approved_drug_chembl_id": "CHEMBL58323",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687026",
+      "smiles": "Cc4nc2nc(C(=O)Nc1ccn(C)n1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6515,
+      "pipeline_score": 0.743866,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2738,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_283471",
+      "smiles": "N[C@@H]([C@@H]3CC[C@@H](NC(=O)Nc1cccc2ccccc12)C3)C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2676,
+      "pipeline_score": 0.536199,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.274,
+      "closest_approved_drug_chembl_id": "CHEMBL1237080",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_433918",
+      "smiles": "Cn2nnc3ccc(c1ccccc1Cl)c(CN)c23",
+      "target_similarity_to_dpp4": 0.2571,
+      "pipeline_score": 0.529178,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2742,
+      "closest_approved_drug_chembl_id": "CHEMBL1697737",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_398033",
+      "smiles": "CC(C)(C)c3nnc(C(=O)[C@@H]1C[C@H](F)CN1C(=O)CNC(C)(C)Cc2ccc(F)cc2)o3",
+      "target_similarity_to_dpp4": 0.2688,
+      "pipeline_score": 0.516599,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2747,
+      "closest_approved_drug_chembl_id": "CHEMBL518520",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_553221",
+      "smiles": "N[C@H]3CN(CCc2ccc1OCOc1c2)C(=O)C[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.25,
+      "pipeline_score": 0.533759,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.275,
+      "closest_approved_drug_chembl_id": "CHEMBL1200935",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683341",
+      "smiles": "Cc4nc2c(c1ccccc1)cnn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4412,
+      "pipeline_score": 0.547997,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2754,
+      "closest_approved_drug_chembl_id": "CHEMBL661",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_310651",
+      "smiles": "N[C@H](C1CCCCC1)C(=O)N2CC[C@H]2C(=O)c4nc3ccccc3s4",
+      "target_similarity_to_dpp4": 0.3387,
+      "pipeline_score": 0.586886,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2759,
+      "closest_approved_drug_chembl_id": "CHEMBL522038",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_398026",
+      "smiles": "CC(C)(C)NCC(=O)N1CCC[C@H]1C(=O)c3nnc(C2(C)CCCCC2)o3",
+      "target_similarity_to_dpp4": 0.3247,
+      "pipeline_score": 0.578167,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2759,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_449316",
+      "smiles": "N[C@H](Cc1cc(F)ccc1F)c3ccc(c2cccc(C(N)=O)c2)cc3",
+      "target_similarity_to_dpp4": 0.2727,
+      "pipeline_score": 0.518879,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2759,
+      "closest_approved_drug_chembl_id": "CHEMBL435298",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_315459",
+      "smiles": "Clc4cc(NC3CN[C@H](C(=O)N2[C@H](C#N)C[C@@H]1C[C@@H]12)C3)ccc4C#N",
+      "target_similarity_to_dpp4": 0.6875,
+      "pipeline_score": 0.792181,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2763,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_360699",
+      "smiles": "CC3(NCC(=O)N1[C@@H](C#C)CC[C@H]1C#N)CCN(c2cc(C(O)=O)ccn2)CC3",
+      "target_similarity_to_dpp4": 0.2778,
+      "pipeline_score": 0.518629,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2766,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_687238",
+      "smiles": "Cc4nc2nc(C(=O)NCCc1cccnc1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.5972,
+      "pipeline_score": 0.694109,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2771,
+      "closest_approved_drug_chembl_id": "CHEMBL1257015",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_310792",
+      "smiles": "N[C@H](C1CCCCC1)C(=O)N2CCC2C(=O)c3nccs3",
+      "target_similarity_to_dpp4": 0.3684,
+      "pipeline_score": 0.591336,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2771,
+      "closest_approved_drug_chembl_id": "CHEMBL522038",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415762",
+      "smiles": "N[C@H]3CN(C(=O)c2cc1cc(Cl)ccc1o2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.303,
+      "pipeline_score": 0.567333,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2771,
+      "closest_approved_drug_chembl_id": "CHEMBL1083659",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_686803",
+      "smiles": "Cc4nc2nc(C(=O)NC1CCOCC1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6324,
+      "pipeline_score": 0.733795,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2778,
+      "closest_approved_drug_chembl_id": "CHEMBL117287",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_397965",
+      "smiles": "CC(C)(C)NCC(=O)N1CCC[C@H]1C(=O)c3noc(c2ccc(F)cc2)n3",
+      "target_similarity_to_dpp4": 0.325,
+      "pipeline_score": 0.587544,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2778,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415812",
+      "smiles": "N[C@H]3CN(Cc2ccc(n1cncn1)cc2)C[C@H]3C(=O)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.537681,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2785,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415813",
+      "smiles": "Cn1nccc1c4ccc(CN3C[C@H](N)[C@H](C(=O)N2CCC[C@H]2C#N)C3)cc4",
+      "target_similarity_to_dpp4": 0.3293,
+      "pipeline_score": 0.556894,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2796,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683573",
+      "smiles": "Cc4nc2nc(N1CCCC1)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4848,
+      "pipeline_score": 0.655683,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.28,
+      "closest_approved_drug_chembl_id": "CHEMBL111",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_283404",
+      "smiles": "N[C@@H]([C@H]3CC[C@H](NC(=O)c1cccc2ccccc12)C3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.589364,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.28,
+      "closest_approved_drug_chembl_id": "CHEMBL1237080",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_466951",
+      "smiles": "F[C@H]3C[C@@H](C#N)N(C(=O)CNC2CCN(c1cc(F)c(C#N)c(F)c1)CC2)C3",
+      "target_similarity_to_dpp4": 0.3433,
+      "pipeline_score": 0.577243,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.28,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_360935",
+      "smiles": "N[C@H]3CC(CN2CCc1ccccc1C2)=CC[C@@H]3c4cc(F)c(F)c(F)c4",
+      "target_similarity_to_dpp4": 0.2532,
+      "pipeline_score": 0.492993,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2807,
+      "closest_approved_drug_chembl_id": "CHEMBL169901",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415816",
+      "smiles": "N[C@H]3CN(Cc2ccc(n1nccn1)cc2)C[C@H]3C(=O)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.3457,
+      "pipeline_score": 0.545121,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2809,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_582934",
+      "smiles": "N[C@@H](CCN1CCC[C@H]1c3nc(c2ccccc2)no3)Cc4ccccc4F",
+      "target_similarity_to_dpp4": 0.2955,
+      "pipeline_score": 0.526155,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2817,
+      "closest_approved_drug_chembl_id": "CHEMBL256997",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_582955",
+      "smiles": "N[C@@H](CCN1CCC[C@H]1c3noc(c2ccccc2)n3)Cc4ccccc4F",
+      "target_similarity_to_dpp4": 0.2809,
+      "pipeline_score": 0.517395,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2817,
+      "closest_approved_drug_chembl_id": "CHEMBL256997",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_395545",
+      "smiles": "N[C@H]3C[C@@H](N1CCn2c(C1)ncc2C(F)(F)F)CCC3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.5625,
+      "pipeline_score": 0.682917,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2821,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334587",
+      "smiles": "CC(C)(SCCCc1ccccc1)[C@H](N)C(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4603,
+      "pipeline_score": 0.660467,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2821,
+      "closest_approved_drug_chembl_id": "CHEMBL3989406",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_141806",
+      "smiles": "CC(C)[C@H](N)C(=O)N2C[C@H]1C[C@H]1C2C#N",
+      "target_similarity_to_dpp4": 0.4118,
+      "pipeline_score": 0.549664,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2833,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_410966",
+      "smiles": "CN(C)C(=O)[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c3ccc(N(C)C(=O)c2ccc(C)cc2)cc3",
+      "target_similarity_to_dpp4": 0.65,
+      "pipeline_score": 0.761337,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2836,
+      "closest_approved_drug_chembl_id": "CHEMBL2104793",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_315146",
+      "smiles": "Clc4ccc(S(=O)(=O)N[C@@H]3CN[C@H](C(=O)N2[C@H](C#N)C[C@@H]1C[C@@H]12)C3)cc4",
+      "target_similarity_to_dpp4": 0.3803,
+      "pipeline_score": 0.568775,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2838,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_399036",
+      "smiles": "C[C@@H](C3CCC(c1cccc2ncnn12)CC3)[C@H](N)C(=O)N4CCC(F)(F)C4",
+      "target_similarity_to_dpp4": 0.2933,
+      "pipeline_score": 0.556479,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.284,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_319216",
+      "smiles": "N[C@@H](CC(=O)N2CCN([n+]1cccc(C#N)c1)CC2)C(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3553,
+      "pipeline_score": 0.496503,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2857,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_556903",
+      "smiles": "N[C@H](CC(=O)N1CCC[C@H]1CNS(=O)(=O)c2ccccc2)Cc3cccc(Cl)c3",
+      "target_similarity_to_dpp4": 0.6901,
+      "pipeline_score": 0.792326,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2875,
+      "closest_approved_drug_chembl_id": "CHEMBL3989406",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_323070",
+      "smiles": "C[C@H]([C@H](N)C(=O)N1CC[C@H](F)C1)c4ccc(c3cccc(c2noc(O)n2)c3)cc4",
+      "target_similarity_to_dpp4": 0.6167,
+      "pipeline_score": 0.737891,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2877,
+      "closest_approved_drug_chembl_id": "CHEMBL256997",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334362",
+      "smiles": "N[C@@H](Cc2ccc(c1ccco1)cc2)C(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.585623,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2877,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_449105",
+      "smiles": "Cc2noc(C(=O)C[C@H](N)Cc1cc(F)ccc1F)n2",
+      "target_similarity_to_dpp4": 0.3373,
+      "pipeline_score": 0.565638,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2877,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_5875",
+      "smiles": "COC(=O)c4ccc(OP(=O)(Oc1ccc(C(=O)OC)cc1)C2CCCN2C(=O)C3CCCN3)cc4",
+      "target_similarity_to_dpp4": 0.3699,
+      "pipeline_score": 0.52055,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2879,
+      "closest_approved_drug_chembl_id": "CHEMBL1722",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_234443",
+      "smiles": "N[C@@H](C3CCC(NS(=O)(=O)c2ccc1ccccc1c2)CC3)C(=O)N4CCSC4",
+      "target_similarity_to_dpp4": 0.2857,
+      "pipeline_score": 0.551199,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2892,
+      "closest_approved_drug_chembl_id": "CHEMBL361812",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683345",
+      "smiles": "Cc4nc2cc(c1ccccc1Cl)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4412,
+      "pipeline_score": 0.520522,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2899,
+      "closest_approved_drug_chembl_id": "CHEMBL646",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_446894",
+      "smiles": "CC(C)(NCC(=O)N1C[C@@H](F)C[C@H]1C#N)/C=C/c2ccccc2",
+      "target_similarity_to_dpp4": 0.375,
+      "pipeline_score": 0.616172,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2907,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_476058",
+      "smiles": "N[C@H](CCC(=O)N2CCn1nc(C(F)(F)F)nc1C2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.2911,
+      "pipeline_score": 0.49621,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2911,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_398427",
+      "smiles": "COc4ccc(c3cc(N2C[C@H](N)[C@@H](c1cc(F)c(F)cc1F)C2)ncn3)cn4",
+      "target_similarity_to_dpp4": 0.2911,
+      "pipeline_score": 0.551045,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2917,
+      "closest_approved_drug_chembl_id": "CHEMBL4559134",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_204847",
+      "smiles": "NCc3c(N)nc2c(CCc1ccccc12)c3c4ccc(Cl)cc4Cl",
+      "target_similarity_to_dpp4": 0.4355,
+      "pipeline_score": 0.585807,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2923,
+      "closest_approved_drug_chembl_id": "CHEMBL1172",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_330279",
+      "smiles": "OC(O)[C@@H]1CCCN1C(=O)CNC2CC3CCCC2C3",
+      "target_similarity_to_dpp4": 0.2923,
+      "pipeline_score": 0.498617,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2923,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_310745",
+      "smiles": "N[C@H](C1CCCCC1)C(=O)N2CCCC2C(=O)c3nccs3",
+      "target_similarity_to_dpp4": 0.3621,
+      "pipeline_score": 0.602465,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2931,
+      "closest_approved_drug_chembl_id": "CHEMBL1560",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_334580",
+      "smiles": "CC(C)(SCCc1ccccc1)[C@H](N)C(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4833,
+      "pipeline_score": 0.688936,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.2933,
+      "closest_approved_drug_chembl_id": "CHEMBL3989406",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415819",
+      "smiles": "Cc4nnc(c3ccc(CN2C[C@H](N)[C@H](C(=O)N1CCC[C@H]1C#N)C2)cc3)o4",
+      "target_similarity_to_dpp4": 0.3293,
+      "pipeline_score": 0.555181,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2935,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_683487",
+      "smiles": "Cc4nc2nc(c1ccccc1)nn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.4848,
+      "pipeline_score": 0.622081,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2941,
+      "closest_approved_drug_chembl_id": "CHEMBL661",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_29209",
+      "smiles": "N[C@@H](C2CCC(NC(=O)OCc1ccccc1)CC2)C(=O)N3CCSC3",
+      "target_similarity_to_dpp4": 0.3699,
+      "pipeline_score": 0.610606,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2949,
+      "closest_approved_drug_chembl_id": "CHEMBL1200659",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415753",
+      "smiles": "N[C@H]3CN(C(=O)c2ccc1ncccc1c2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2289,
+      "pipeline_score": 0.497386,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2949,
+      "closest_approved_drug_chembl_id": "CHEMBL4297223",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415811",
+      "smiles": "N[C@H]2CN(Cc1ccc(C#N)cc1)C[C@H]2C(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.4545,
+      "pipeline_score": 0.61658,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2958,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_415823",
+      "smiles": "N[C@H]3CN(C1CCc2cc(C#N)ccc12)C[C@H]3C(=O)C4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.2771,
+      "pipeline_score": 0.560317,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2958,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_476059",
+      "smiles": "N[C@H](CCC(=O)N2CCn1cc(C(F)(F)F)nc1C2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.2963,
+      "pipeline_score": 0.517706,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2976,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_446877",
+      "smiles": "CC(C)(CN(Cc1ccc(C#N)cc1)C(=O)c2ccccc2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.32,
+      "pipeline_score": 0.55056,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.2979,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": true
+    },
+    {
+      "compound_id": "ACT_397261",
+      "smiles": "N[C@H]4C[C@@H](N3Cc2cnc(C1CC1)nc2C3)CC[C@@H]4c5cc(F)c(F)cc5F",
+      "target_similarity_to_dpp4": 0.7368,
+      "pipeline_score": 0.795779,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_348451",
+      "smiles": "OC(=O)c3ccc(OC[C@H]2CC[C@@H](C(=O)N1CCC[C@H]1C#N)N2)c4ccccc34",
+      "target_similarity_to_dpp4": 0.6716,
+      "pipeline_score": 0.79147,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_415817",
+      "smiles": "N[C@H]3CN(Cc2cnc1ccccc1c2)C[C@H]3C(=O)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.36,
+      "pipeline_score": 0.586127,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_415820",
+      "smiles": "Cn4cc(c3ccc(CN2C[C@H](N)[C@H](C(=O)N1CCC[C@H]1C#N)C2)cc3)cn4",
+      "target_similarity_to_dpp4": 0.3375,
+      "pipeline_score": 0.561814,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_310600",
+      "smiles": "N[C@H](C1CCCCC1)C(=O)N2CCC[C@H]2C(=O)c4nc3ccccc3s4",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.568736,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3014,
+      "closest_approved_drug_chembl_id": "CHEMBL3989406",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476352",
+      "smiles": "N[C@H](CCC(=O)N2CCN(c1ccncc1)CC2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3288,
+      "pipeline_score": 0.528173,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3014,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_349386",
+      "smiles": "O=C([C@@H]2CC[C@H](CNS(=O)(=O)c1ccccc1)N2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.625,
+      "pipeline_score": 0.715156,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3023,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632855",
+      "smiles": "CC(C)(CC(=O)N1CCN(S(C)(=O)=O)CC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3692,
+      "pipeline_score": 0.510423,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3023,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447045",
+      "smiles": "CN(CC(C)(C)NCC(=O)N1C[C@@H](F)C[C@H]1C#N)S(=O)(=O)c2ccccc2",
+      "target_similarity_to_dpp4": 0.3478,
+      "pipeline_score": 0.557191,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3034,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_415760",
+      "smiles": "N[C@H]3CN(C(=O)c2cc1ccccc1s2)C[C@H]3C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2436,
+      "pipeline_score": 0.527353,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3051,
+      "closest_approved_drug_chembl_id": "CHEMBL93",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_322512",
+      "smiles": "O=C([C@@H]2C[C@H](NS(=O)(=O)c1ccccc1)CN2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.7143,
+      "pipeline_score": 0.759521,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3056,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_397997",
+      "smiles": "Cc5nnc(C(=O)[C@@H]1C[C@H](F)CN1C(=O)CNC34CC2CC(CC(C2)C3)C4)o5",
+      "target_similarity_to_dpp4": 0.3056,
+      "pipeline_score": 0.560855,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3056,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632741",
+      "smiles": "CC(C)(CC(=O)N1CCSC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.375,
+      "pipeline_score": 0.570478,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3059,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_433884",
+      "smiles": "Cn2c(=O)[nH]c3ccc(c1ccccc1Cl)c(CN)c23",
+      "target_similarity_to_dpp4": 0.2388,
+      "pipeline_score": 0.52468,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3065,
+      "closest_approved_drug_chembl_id": "CHEMBL1697737",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_308984",
+      "smiles": "NC(CC(=O)N1CCC[C@H]1C(=O)NCCCCc2nn[nH]n2)Cc3ccccc3F",
+      "target_similarity_to_dpp4": 0.4348,
+      "pipeline_score": 0.592318,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3068,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_458159",
+      "smiles": "CC(C)(CC(=O)N[C@H]1C[C@@H]1c2cccc(Cl)c2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3158,
+      "pipeline_score": 0.572281,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3085,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_521019",
+      "smiles": "Cc4cc3ncc(C(=O)N2CCC([C@H](N)Cc1cc(F)c(F)cc1F)CC2)c(C)n3n4",
+      "target_similarity_to_dpp4": 0.3625,
+      "pipeline_score": 0.578312,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3086,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_234495",
+      "smiles": "N[C@@H](C3CCC(NC(=O)c1cccc2ccccc12)CC3)C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.303,
+      "pipeline_score": 0.557713,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3088,
+      "closest_approved_drug_chembl_id": "CHEMBL1237080",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_311753",
+      "smiles": "COc3ccc2C[C@@H](C(=O)N1CCC[C@H]1C#N)NCc2c3",
+      "target_similarity_to_dpp4": 0.5625,
+      "pipeline_score": 0.684445,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3095,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446879",
+      "smiles": "CC(C)(NCC(=O)N1C[C@@H](F)C[C@H]1C#N)c2ccco2",
+      "target_similarity_to_dpp4": 0.381,
+      "pipeline_score": 0.58445,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3095,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_348861",
+      "smiles": "O=C([C@@H]2CC[C@H](COCc1ccccc1)N2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.5909,
+      "pipeline_score": 0.726327,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3099,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_348545",
+      "smiles": "Brc3ccc(NC[C@H]2CC[C@@H](C(=O)N1CCC[C@H]1C#N)N2)cc3",
+      "target_similarity_to_dpp4": 0.5441,
+      "pipeline_score": 0.720109,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3099,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_234368",
+      "smiles": "N[C@@H](C3CCC(NC(=O)c1cncc2ccccc12)CC3)C(=O)N4CCCC4",
+      "target_similarity_to_dpp4": 0.2857,
+      "pipeline_score": 0.563643,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3099,
+      "closest_approved_drug_chembl_id": "CHEMBL1237080",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446893",
+      "smiles": "CC(C)(NCC(=O)N1C[C@@H](F)C[C@H]1C#N)c3cc2ccccc2o3",
+      "target_similarity_to_dpp4": 0.3582,
+      "pipeline_score": 0.603603,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3103,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_29235",
+      "smiles": "N[C@@H](C2CCC(NC(=O)OCc1ccccc1)CC2)C(=O)N3CCC(F)(F)C3",
+      "target_similarity_to_dpp4": 0.36,
+      "pipeline_score": 0.600616,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3103,
+      "closest_approved_drug_chembl_id": "CHEMBL3989915",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_477363",
+      "smiles": "N[C@H](CCC(=O)N2CCc1ccsc1C2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3165,
+      "pipeline_score": 0.551737,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3108,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_319700",
+      "smiles": "COc4cc3CCN(C(=O)C[C@H](N)C(=O)N1CCC[C@H]1C#N)C(Cc2ccccc2)c3cc4OC",
+      "target_similarity_to_dpp4": 0.3605,
+      "pipeline_score": 0.584239,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3111,
+      "closest_approved_drug_chembl_id": "CHEMBL2364639",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_397262",
+      "smiles": "N[C@H]3C[C@@H](N2Cc1cncnc1C2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.6842,
+      "pipeline_score": 0.798955,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3117,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_334579",
+      "smiles": "CC(C)(SCc2cccc(Oc1ccccc1)c2)[C@H](N)C(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.4203,
+      "pipeline_score": 0.581037,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3125,
+      "closest_approved_drug_chembl_id": "CHEMBL1525",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446892",
+      "smiles": "CC(C)(NCC(=O)N1C[C@@H](F)C[C@H]1C#N)c2cccs2",
+      "target_similarity_to_dpp4": 0.3871,
+      "pipeline_score": 0.605838,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3133,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632745",
+      "smiles": "CC(C)(CC(=O)N1CCOCC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3871,
+      "pipeline_score": 0.557049,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3133,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_560433",
+      "smiles": "N[C@H](CC(=O)N1CCC[C@H]1CNC(=O)c2cccnc2)Cc3ccccc3F",
+      "target_similarity_to_dpp4": 0.4878,
+      "pipeline_score": 0.666853,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.314,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_348833",
+      "smiles": "OC(=O)c3cc(OC[C@H]2CC[C@@H](C(=O)N1CCC[C@H]1C#N)N2)c(Cl)n(=O)c3",
+      "target_similarity_to_dpp4": 0.7313,
+      "pipeline_score": 0.774105,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3152,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_53151",
+      "smiles": "ONC(=O)CC(Cc1ccccc1)C(=O)NC(CC(O)=O)c2ccccc2",
+      "target_similarity_to_dpp4": 0.2429,
+      "pipeline_score": 0.528266,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3158,
+      "closest_approved_drug_chembl_id": "CHEMBL1201178",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_283240",
+      "smiles": "CS(=O)(=O)c3ccc(S(=O)(=O)N[C@@H]2CC[C@@H]([C@H](N)C(=O)N1CCCC1)C2)cc3",
+      "target_similarity_to_dpp4": 0.2836,
+      "pipeline_score": 0.491578,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3167,
+      "closest_approved_drug_chembl_id": "CHEMBL817",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_521018",
+      "smiles": "N[C@H](Cc1cc(F)c(F)cc1F)C4CCN(C(=O)c2cnc3ncccn23)CC4",
+      "target_similarity_to_dpp4": 0.3614,
+      "pipeline_score": 0.602568,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3171,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632743",
+      "smiles": "CC(C)(CC(=O)N1CCC=CC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3692,
+      "pipeline_score": 0.573288,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3176,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446878",
+      "smiles": "CC(C)(NCC(=O)N1C[C@@H](F)C[C@H]1C#N)c2ccccn2",
+      "target_similarity_to_dpp4": 0.375,
+      "pipeline_score": 0.577431,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3214,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632940",
+      "smiles": "COc2ccc(NC(=O)CC(C)(C)NCC(=O)N1C[C@@H](F)C[C@H]1C#N)cc2OC",
+      "target_similarity_to_dpp4": 0.4,
+      "pipeline_score": 0.607991,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3222,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_459091",
+      "smiles": "CC(C)(CC(=O)N[C@H]1C[C@@H]1c2cccnc2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3158,
+      "pipeline_score": 0.544156,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3226,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392931",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCSCC3",
+      "target_similarity_to_dpp4": 0.5172,
+      "pipeline_score": 0.630654,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3231,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392930",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCOCC3",
+      "target_similarity_to_dpp4": 0.5172,
+      "pipeline_score": 0.605484,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3231,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_349962",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N4Cc3ccccc3C4",
+      "target_similarity_to_dpp4": 0.614,
+      "pipeline_score": 0.721396,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3235,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_411591",
+      "smiles": "NC3CN(c2cc(c1cccc(C(O)=O)c1)ncn2)CC3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.275,
+      "pipeline_score": 0.529577,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3235,
+      "closest_approved_drug_chembl_id": "CHEMBL256997",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476351",
+      "smiles": "N[C@H](CCC(=O)N1CCN(C(=O)C(F)(F)F)CC1)C(=O)N2CCC[C@@H]2C#N",
+      "target_similarity_to_dpp4": 0.3235,
+      "pipeline_score": 0.505347,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3235,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632859",
+      "smiles": "CC(C)(CC(=O)N1C2CCC1CC2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.4068,
+      "pipeline_score": 0.609801,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.325,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_558630",
+      "smiles": "N[C@H](CC(=O)N1CCC[C@H]1CNC(=O)c2ccncc2)Cc3ccccc3F",
+      "target_similarity_to_dpp4": 0.4875,
+      "pipeline_score": 0.666673,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3253,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632744",
+      "smiles": "CC(C)(CC(=O)N1CCC(=O)CC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.381,
+      "pipeline_score": 0.565013,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3253,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_318980",
+      "smiles": "COc3cc2CCN(C(=O)C[C@H](N)C(=O)N1CCC[C@H]1C#N)C(CCO)c2cc3OC",
+      "target_similarity_to_dpp4": 0.3614,
+      "pipeline_score": 0.545759,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3256,
+      "closest_approved_drug_chembl_id": "CHEMBL2364639",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_349355",
+      "smiles": "COC(=O)c3ccc(NC(=O)NC[C@H]2CC[C@@H](C(=O)N1CCC[C@H]1C#N)N2)cc3",
+      "target_similarity_to_dpp4": 0.5067,
+      "pipeline_score": 0.654614,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3258,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_308926",
+      "smiles": "CC(C)[C@H](Oc3ccc(CNC(=O)[C@@H]1CSCN1C(=O)CC(N)Cc2cc(F)ccc2F)cc3)C(O)=O",
+      "target_similarity_to_dpp4": 0.9315,
+      "pipeline_score": 0.833556,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3261,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_53189",
+      "smiles": "ONC(=O)CC(Cc1ccccc1)C(=O)NC(CC(O)=O)Cc2ccccc2",
+      "target_similarity_to_dpp4": 0.25,
+      "pipeline_score": 0.52542,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3279,
+      "closest_approved_drug_chembl_id": "CHEMBL3137301",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392909",
+      "smiles": "CN(C)C(=O)[C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2",
+      "target_similarity_to_dpp4": 0.5263,
+      "pipeline_score": 0.608217,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3281,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476061",
+      "smiles": "N[C@H](CCC(=O)N1CCSC1)C(=O)N2CCC[C@@H]2C#N",
+      "target_similarity_to_dpp4": 0.3793,
+      "pipeline_score": 0.54457,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3284,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_322587",
+      "smiles": "O=C([C@@H]2C[C@H](NCc1ccccc1)CN2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.7273,
+      "pipeline_score": 0.780222,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3286,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_397259",
+      "smiles": "N[C@H]3C[C@@H](N2Cc1ccccc1C2)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.6,
+      "pipeline_score": 0.711683,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3286,
+      "closest_approved_drug_chembl_id": "CHEMBL2105762",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_521016",
+      "smiles": "Cc3ncc(C)c(C(=O)N2CCC([C@H](N)Cc1cc(F)c(F)cc1F)CC2)n3",
+      "target_similarity_to_dpp4": 0.3253,
+      "pipeline_score": 0.572496,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3289,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_522188",
+      "smiles": "N[C@H](Cc1cc(F)c(F)cc1F)C4CCN(C(=O)c3cc2ccccc2cn3)CC4",
+      "target_similarity_to_dpp4": 0.358,
+      "pipeline_score": 0.55307,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3289,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_322477",
+      "smiles": "O=C(N[C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)c3ccccc3",
+      "target_similarity_to_dpp4": 0.7407,
+      "pipeline_score": 0.780665,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3293,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_438826",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCCC1)C2)N5CCN(c4nc(c3ccccc3)ns4)CC5",
+      "target_similarity_to_dpp4": 0.3816,
+      "pipeline_score": 0.576884,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3293,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_349076",
+      "smiles": "O=C([C@@H]3CC[C@H](COc2ccc1ccccc1c2)N3)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.6308,
+      "pipeline_score": 0.767737,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3294,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447047",
+      "smiles": "CC(C)(CNCc1ccc(C#N)cc1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3636,
+      "pipeline_score": 0.585822,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3294,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_398024",
+      "smiles": "Cc3cc(C)c(c2nnc(C(=O)[C@@H]1CCCN1C(=O)CNC(C)(C)C)o2)c(C)c3",
+      "target_similarity_to_dpp4": 0.3333,
+      "pipeline_score": 0.567182,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3294,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363798",
+      "smiles": "C[C@@H]([C@H](N)C(=O)N1CCCC1)c3nc(c2ccc(NS(C)(=O)=O)cc2Cl)no3",
+      "target_similarity_to_dpp4": 0.3889,
+      "pipeline_score": 0.594972,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3295,
+      "closest_approved_drug_chembl_id": "CHEMBL929",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_686874",
+      "smiles": "Cc4nc2nc(C(=O)NCCN1CCCCC1)cn2c(c3ccc(Cl)cc3Cl)c4CN",
+      "target_similarity_to_dpp4": 0.6232,
+      "pipeline_score": 0.712881,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL86304",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392019",
+      "smiles": "Oc3ccc([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)cc3",
+      "target_similarity_to_dpp4": 0.5789,
+      "pipeline_score": 0.698131,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_342476",
+      "smiles": "N[C@@H](CC(=O)N2Cc1ccccc1C[C@H]2C(N)=O)Cc3ccccc3F",
+      "target_similarity_to_dpp4": 0.4079,
+      "pipeline_score": 0.614235,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_477064",
+      "smiles": "N[C@H](CCCC(=O)N2Cc1ccccc1C2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3944,
+      "pipeline_score": 0.605682,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_397944",
+      "smiles": "CC(C)(Cc1ccc(F)cc1)NCC(=O)N2CCC[C@H]2C(=O)c3ncon3",
+      "target_similarity_to_dpp4": 0.321,
+      "pipeline_score": 0.571818,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399035",
+      "smiles": "C[C@@H](C2CCC(c1cccnc1)CC2)[C@H](N)C(=O)N3CCC(F)(F)C3",
+      "target_similarity_to_dpp4": 0.3188,
+      "pipeline_score": 0.570359,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL3",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_438670",
+      "smiles": "Cc4csc(N3CCN(C(=O)[C@@H]2CN[C@H](C(=O)N1CCCC1)C2)CC3)n4",
+      "target_similarity_to_dpp4": 0.3514,
+      "pipeline_score": 0.550569,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3333,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_459092",
+      "smiles": "Cc1ncsc1[C@H]2C[C@@H]2NC(=O)CC(C)(C)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3158,
+      "pipeline_score": 0.550669,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.337,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_556876",
+      "smiles": "N[C@H](CC(=O)N1CCC[C@H]1CNC(=O)c2ccccn2)Cc3ccccc3F",
+      "target_similarity_to_dpp4": 0.4634,
+      "pipeline_score": 0.652213,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3373,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632742",
+      "smiles": "CC(C)(CC(=O)N1CCCCC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4,
+      "pipeline_score": 0.598949,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3375,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_522187",
+      "smiles": "N[C@H](Cc1cc(F)c(F)cc1F)C3CCN(C(=O)c2ccc(F)cc2F)CC3",
+      "target_similarity_to_dpp4": 0.3418,
+      "pipeline_score": 0.554894,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.338,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_477063",
+      "smiles": "N[C@@H](CCC(=O)N2Cc1ccccc1C2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3676,
+      "pipeline_score": 0.574693,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3382,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_518293",
+      "smiles": "CC2(NCC(=O)N1C[C@H](F)C[C@@H]1C#N)CCN(S(C)(=O)=O)CC2",
+      "target_similarity_to_dpp4": 0.3934,
+      "pipeline_score": 0.555805,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3382,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_310860",
+      "smiles": "C[C@H](N)C(=O)N1CCCC1P(=O)(Oc2ccccc2)Oc3ccccc3",
+      "target_similarity_to_dpp4": 0.4286,
+      "pipeline_score": 0.617592,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3385,
+      "closest_approved_drug_chembl_id": "CHEMBL3989406",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476280",
+      "smiles": "N[C@H](CCC(=O)N1CCOCC1)C(=O)N2CCC[C@@H]2C#N",
+      "target_similarity_to_dpp4": 0.3385,
+      "pipeline_score": 0.4994,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3385,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392929",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCCCCCC3",
+      "target_similarity_to_dpp4": 0.5455,
+      "pipeline_score": 0.686442,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3387,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392928",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCCCCC3",
+      "target_similarity_to_dpp4": 0.5455,
+      "pipeline_score": 0.671533,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3387,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392927",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCCCC3",
+      "target_similarity_to_dpp4": 0.5455,
+      "pipeline_score": 0.656624,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3387,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446933",
+      "smiles": "F[C@H]4C[C@@H](C#N)N(C(=O)CNC2C1CC3CC(C1)CC2C3)C4",
+      "target_similarity_to_dpp4": 0.4259,
+      "pipeline_score": 0.626244,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3387,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446916",
+      "smiles": "F[C@H]2C[C@@H](C#N)N(C(=O)CNC1CC1)C2",
+      "target_similarity_to_dpp4": 0.46,
+      "pipeline_score": 0.575313,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.339,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632662",
+      "smiles": "CC(C)(CC(=O)N1CCCC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4068,
+      "pipeline_score": 0.58812,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3418,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_322535",
+      "smiles": "O=C([C@@H]2C[C@H](NCCc1ccccc1)CN2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.7143,
+      "pipeline_score": 0.776904,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3429,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_385291",
+      "smiles": "N[C@H]2CN(c1ccc(C#N)cn1)CC[C@@H]2c3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.3521,
+      "pipeline_score": 0.601467,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3438,
+      "closest_approved_drug_chembl_id": "CHEMBL3707393",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476354",
+      "smiles": "N[C@@H](CCC(=O)NC1CCCC1)C(=O)N2CCC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.375,
+      "pipeline_score": 0.556849,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3438,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392925",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCCC3",
+      "target_similarity_to_dpp4": 0.5556,
+      "pipeline_score": 0.647775,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3443,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446920",
+      "smiles": "F[C@H]2C[C@@H](C#N)N(C(=O)CNC1CCCCCCC1)C2",
+      "target_similarity_to_dpp4": 0.434,
+      "pipeline_score": 0.634259,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3443,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392924",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)N3CCC3",
+      "target_similarity_to_dpp4": 0.5556,
+      "pipeline_score": 0.632865,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3443,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632942",
+      "smiles": "COc2ccc(NC(=O)CC(C)(C)NCC(=O)N1C[C@@H](F)C[C@H]1C#N)nc2",
+      "target_similarity_to_dpp4": 0.3243,
+      "pipeline_score": 0.550801,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3444,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476353",
+      "smiles": "N[C@H](CCC(=O)Nc1ccccc1)C(=O)N2CCC[C@@H]2C#N",
+      "target_similarity_to_dpp4": 0.4531,
+      "pipeline_score": 0.62293,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3455,
+      "closest_approved_drug_chembl_id": "CHEMBL98",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_632939",
+      "smiles": "CC(C)(CC(=O)NC1CCCC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3871,
+      "pipeline_score": 0.592598,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3457,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_438444",
+      "smiles": "C[C@@H]2N[C@H](C(=O)N1CCSC1)C[C@@H]2C(=O)N4CCN(c3nc(C)ns3)CC4",
+      "target_similarity_to_dpp4": 0.3816,
+      "pipeline_score": 0.551954,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3457,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_583053",
+      "smiles": "N[C@@H](CCN1CCC[C@H]1CNC(=O)c2ccccc2)Cc3ccccc3F",
+      "target_similarity_to_dpp4": 0.3735,
+      "pipeline_score": 0.605247,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3467,
+      "closest_approved_drug_chembl_id": "CHEMBL26",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_522189",
+      "smiles": "N[C@H](Cc1cc(F)c(F)cc1F)C3CCN(C(=O)c2nccnc2N)CC3",
+      "target_similarity_to_dpp4": 0.359,
+      "pipeline_score": 0.590632,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3472,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_676031",
+      "smiles": "COc3ccc(N2CCN(CCNCC(=O)N1CCC[C@@H]1C#N)C2=O)cc3OC",
+      "target_similarity_to_dpp4": 0.4304,
+      "pipeline_score": 0.602976,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3483,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_322389",
+      "smiles": "O=C([C@@H]2C[C@H](NC1CCCCC1)CN2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.6415,
+      "pipeline_score": 0.730894,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3492,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446918",
+      "smiles": "F[C@H]2C[C@@H](C#N)N(C(=O)CNC1CCCC1)C2",
+      "target_similarity_to_dpp4": 0.4423,
+      "pipeline_score": 0.594512,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.35,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643457",
+      "smiles": "COc4ccc3nc(N1CCCC(N)C1)n(Cc2ccccc2C(F)(F)F)c3c4F",
+      "target_similarity_to_dpp4": 0.425,
+      "pipeline_score": 0.588088,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.35,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_446917",
+      "smiles": "F[C@H]2C[C@@H](C#N)N(C(=O)CNC1CCC1)C2",
+      "target_similarity_to_dpp4": 0.4423,
+      "pipeline_score": 0.579603,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.35,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_438584",
+      "smiles": "Cc4cc(N3CCN(C(=O)[C@@H]2CN[C@H](C(=O)N1CCCC1)C2)CC3)sn4",
+      "target_similarity_to_dpp4": 0.3506,
+      "pipeline_score": 0.550089,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3506,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_449247",
+      "smiles": "C[C@H]2N(C(=O)C[C@H](N)CN1CCCCC1=O)CCCNC2=O",
+      "target_similarity_to_dpp4": 0.3636,
+      "pipeline_score": 0.517707,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3514,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_493548",
+      "smiles": "N\\C(=C/C(=O)N2Cc1ccccc1C2)C(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3906,
+      "pipeline_score": 0.576879,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3529,
+      "closest_approved_drug_chembl_id": "CHEMBL169901",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447032",
+      "smiles": "CC(C)(CNC(=O)C1(C)CCCCC1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.375,
+      "pipeline_score": 0.603347,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3537,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476279",
+      "smiles": "N[C@H](CCC(=O)N1CCCCC1)C(=O)N2CCC[C@@H]2C#N",
+      "target_similarity_to_dpp4": 0.3548,
+      "pipeline_score": 0.54334,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3548,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_448764",
+      "smiles": "N[C@@H](CCCCNC(=O)OCc1ccccc1)C(=O)N2CCC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4247,
+      "pipeline_score": 0.63564,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.359,
+      "closest_approved_drug_chembl_id": "CHEMBL419213",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_476060",
+      "smiles": "N[C@H](CCC(=O)N1CCCC1)C(=O)N2CCC[C@@H]2C#N",
+      "target_similarity_to_dpp4": 0.3607,
+      "pipeline_score": 0.531971,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3607,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153638",
+      "smiles": "O=C(CNC3CCC(Nc2nc1ccccc1s2)CC3)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.3889,
+      "pipeline_score": 0.60697,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3611,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_477156",
+      "smiles": "N[C@H](CCC(=O)N2CCc1ccccc1C2)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3571,
+      "pipeline_score": 0.572874,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3636,
+      "closest_approved_drug_chembl_id": "CHEMBL169901",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376509",
+      "smiles": "CCCCN(Cc1ccc(C#N)cc1)[C@@H]3CN[C@H](C(=O)N2CCSC2)C3",
+      "target_similarity_to_dpp4": 0.4337,
+      "pipeline_score": 0.652782,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3647,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363579",
+      "smiles": "CN4C3N=C(N1CCCC(N)C1)N(Cc2ccccc2)C3C(=O)N(C)C4=O",
+      "target_similarity_to_dpp4": 0.4512,
+      "pipeline_score": 0.606038,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3649,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392007",
+      "smiles": "O=C([C@@H]2C[C@H](C1CCCCC1)CN2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.5556,
+      "pipeline_score": 0.70309,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3667,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_315466",
+      "smiles": "O=C([C@H]2NC[C@@H]1C[C@@H]12)N4[C@H](C#N)C[C@@H]3C[C@@H]34",
+      "target_similarity_to_dpp4": 0.3684,
+      "pipeline_score": 0.518921,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3684,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_360632",
+      "smiles": "O=C(CNC2CCC(Oc1ccc(C#N)cn1)CC2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.4789,
+      "pipeline_score": 0.663982,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.369,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_493745",
+      "smiles": "C[C@@H](Cn1c(C)cc2ccccc12)NCC(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3611,
+      "pipeline_score": 0.609087,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.369,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_392009",
+      "smiles": "O=C([C@@H]4CC(C2C1CC3CC(C1)CC2C3)CN4)N5CCC[C@H]5C#N",
+      "target_similarity_to_dpp4": 0.5263,
+      "pipeline_score": 0.709089,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.371,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_322294",
+      "smiles": "O=C(N[C@@H]2CN[C@H](C(=O)N1CCC[C@H]1C#N)C2)Nc3ccccc3",
+      "target_similarity_to_dpp4": 0.7778,
+      "pipeline_score": 0.818108,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3718,
+      "closest_approved_drug_chembl_id": "CHEMBL2043437",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376479",
+      "smiles": "O=C(N[C@@H]2CN[C@H](C(=O)N1CCSC1)C2)c3ccc(C#N)cc3",
+      "target_similarity_to_dpp4": 0.4865,
+      "pipeline_score": 0.628968,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3718,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_315612",
+      "smiles": "CC1(C)CCN[C@@H]1C(=O)N3[C@H](C#N)C[C@@H]2C[C@@H]23",
+      "target_similarity_to_dpp4": 0.3729,
+      "pipeline_score": 0.548694,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3729,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_348792",
+      "smiles": "O=C(NC[C@H]2CC[C@@H](C(=O)N1CCC[C@H]1C#N)N2)c3ccccc3",
+      "target_similarity_to_dpp4": 0.5441,
+      "pipeline_score": 0.677614,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.375,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_53079",
+      "smiles": "ONC(=O)CC(Cc1ccccc1)C(=O)NCC(Cc2ccccc2)C(O)=O",
+      "target_similarity_to_dpp4": 0.2353,
+      "pipeline_score": 0.512325,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.375,
+      "closest_approved_drug_chembl_id": "CHEMBL2103772",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376410",
+      "smiles": "O=C([C@@H]2C[C@H](Nc1ccc(N(=O)=O)cc1)CN2)N3CCSC3",
+      "target_similarity_to_dpp4": 0.5873,
+      "pipeline_score": 0.709172,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3766,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_326197",
+      "smiles": "CS(=O)(=O)c4ccc(c3nc2CN(C(=O)C[C@H](N)Cc1cc(F)ccc1F)CCc2s3)cc4",
+      "target_similarity_to_dpp4": 0.3542,
+      "pipeline_score": 0.55506,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.378,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363722",
+      "smiles": "C[C@H](CCc1ccc(C(N)=O)cc1)NCC(=O)c2ccc(F)c(F)c2",
+      "target_similarity_to_dpp4": 0.2386,
+      "pipeline_score": 0.531613,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.381,
+      "closest_approved_drug_chembl_id": "CHEMBL1200323",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643459",
+      "smiles": "NC5CCCN(c3nc2c(=O)c1ccccc1c(=O)c2n3Cc4ccccc4C(F)(F)F)C5",
+      "target_similarity_to_dpp4": 0.4416,
+      "pipeline_score": 0.606492,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3816,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582970",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(c2ncc(F)cc2F)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4405,
+      "pipeline_score": 0.608945,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3827,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376429",
+      "smiles": "O=C([C@@H]2C[C@H](Nc1ccc(C#N)cn1)CN2)N3CCSC3",
+      "target_similarity_to_dpp4": 0.629,
+      "pipeline_score": 0.710605,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3846,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376510",
+      "smiles": "O=C([C@@H]3C[C@H](N(Cc1ccc(C#N)cc1)Cc2ccc(C#N)cc2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.48,
+      "pipeline_score": 0.663489,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3846,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_154003",
+      "smiles": "Clc3ccc(OC2CCC(NCC(=O)N1CCC[C@H]1C#N)CC2)cc3",
+      "target_similarity_to_dpp4": 0.3889,
+      "pipeline_score": 0.6116,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3881,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_150848",
+      "smiles": "NCCCCC(NC(=O)OCc1ccccc1)C(=O)N2CSC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4189,
+      "pipeline_score": 0.625352,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3896,
+      "closest_approved_drug_chembl_id": "CHEMBL419213",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447015",
+      "smiles": "CC(C)(CNC(=O)c1cccs1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3582,
+      "pipeline_score": 0.578624,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3902,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_583002",
+      "smiles": "CS(=O)(=O)N4CC(c3noc([C@@H]1CCCN1C(=O)C[C@H](N)Cc2cc(F)c(F)cc2F)n3)C4",
+      "target_similarity_to_dpp4": 0.3977,
+      "pipeline_score": 0.57627,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3902,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_583055",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(c2cnccn2)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.525,
+      "pipeline_score": 0.694139,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.3929,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_676043",
+      "smiles": "O=C(CNCCN2CCN(C1CCCCC1)C2=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3939,
+      "pipeline_score": 0.595587,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3939,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363674",
+      "smiles": "C[C@@H](CC(=O)NC(C)(C)c1ccccc1)NCC(=O)N2CCC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4,
+      "pipeline_score": 0.621142,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3951,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_17836",
+      "smiles": "CC(NC(=O)C(CC(=O)NO)Cc1ccccc1)C(O)=O",
+      "target_similarity_to_dpp4": 0.2687,
+      "pipeline_score": 0.483393,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3962,
+      "closest_approved_drug_chembl_id": "CHEMBL783",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582958",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(N2CCOCC2)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4217,
+      "pipeline_score": 0.61599,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.3974,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447028",
+      "smiles": "CC(C)(CNC(=O)c2ccc1OCCc1c2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.32,
+      "pipeline_score": 0.543676,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4023,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376495",
+      "smiles": "O=C(N[C@@H]2CN[C@H](C(=O)N1CCSC1)C2)Nc3ccc(C#N)cc3",
+      "target_similarity_to_dpp4": 0.4776,
+      "pipeline_score": 0.638811,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4026,
+      "closest_approved_drug_chembl_id": "CHEMBL2043437",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153263",
+      "smiles": "O=C(CNC2CCC(Nc1ccc(C#N)cn1)CC2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.629,
+      "pipeline_score": 0.75526,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.403,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_601110",
+      "smiles": "COc4cc3CCN2C[C@H](c1cc(CF)ccn1)C(N)C[C@H]2c3cc4OC",
+      "target_similarity_to_dpp4": 0.7097,
+      "pipeline_score": 0.806447,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4058,
+      "closest_approved_drug_chembl_id": "CHEMBL117785",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582935",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(CC2CC2)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.45,
+      "pipeline_score": 0.639756,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4079,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582969",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(N2CCCC2)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4375,
+      "pipeline_score": 0.639393,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4133,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447030",
+      "smiles": "CC(C)(CNC(=O)c2ccc1[nH]nnc1c2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3158,
+      "pipeline_score": 0.521482,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4138,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_397258",
+      "smiles": "N[C@H]3C[C@@H](N1CCn2c(C1)nnc2C(F)(F)F)CC[C@@H]3c4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.5231,
+      "pipeline_score": 0.677201,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4143,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447013",
+      "smiles": "CC(C)(CNC(=O)c1ccccn1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.3478,
+      "pipeline_score": 0.55235,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4146,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_633274",
+      "smiles": "O=C(CNC3C[C@@H]2CN(C(=O)N1CCOCC1)C[C@@H]2C3)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.4154,
+      "pipeline_score": 0.576014,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4154,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_676042",
+      "smiles": "CC(C)N2CCN(CCNCC(=O)N1CCC[C@@H]1C#N)C2=O",
+      "target_similarity_to_dpp4": 0.4154,
+      "pipeline_score": 0.5716,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4154,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582995",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3ncn(c2ccccn2)n3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.5385,
+      "pipeline_score": 0.698619,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4198,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582994",
+      "smiles": "CC4(c3nc([C@@H]1CCCN1C(=O)C[C@H](N)Cc2cc(F)c(F)cc2F)no3)COC4",
+      "target_similarity_to_dpp4": 0.4118,
+      "pipeline_score": 0.627021,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4198,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_348254",
+      "smiles": "O=C(CNC13CC2CC(CC1C2)C3)N4[C@@H](C#N)CC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.4211,
+      "pipeline_score": 0.612708,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4211,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_598668",
+      "smiles": "COc5cc4CCN3C[C@H](c2cccc(C1CC1)c2)C(N)C[C@H]3c4cc5OC",
+      "target_similarity_to_dpp4": 0.7544,
+      "pipeline_score": 0.801266,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4219,
+      "closest_approved_drug_chembl_id": "CHEMBL117785",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582957",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(C2(C(F)(F)F)CC2)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4286,
+      "pipeline_score": 0.595338,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4231,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_555424",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1CNc2ncccc2C#N)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4878,
+      "pipeline_score": 0.670258,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4268,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_633191",
+      "smiles": "CN(C)C(=O)N3C[C@H]2CC(NCC(=O)N1CCC[C@H]1C#N)C[C@H]2C3",
+      "target_similarity_to_dpp4": 0.4286,
+      "pipeline_score": 0.592852,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4286,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_336150",
+      "smiles": "CC(C)(CC(=O)N2CCc1cc(F)cc(F)c1C2)NCC(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3553,
+      "pipeline_score": 0.589404,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4286,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447029",
+      "smiles": "CC(C)(CNC(=O)c2ccc1[nH]cnc1c2)NCC(=O)N3C[C@@H](F)C[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.3158,
+      "pipeline_score": 0.539858,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4302,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426607",
+      "smiles": "CC#CCn3c(NCCN)nc4cnn(Cc2nc(C)c1ccccc1n2)c(=O)c34",
+      "target_similarity_to_dpp4": 0.4318,
+      "pipeline_score": 0.610693,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4318,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153637",
+      "smiles": "O=C(NC2CCC(NCC(=O)N1CCC[C@H]1C#N)CC2)C3CCCCC3",
+      "target_similarity_to_dpp4": 0.4333,
+      "pipeline_score": 0.645529,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4333,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_633273",
+      "smiles": "O=C(CNC3C[C@@H]2CN(C(=O)N1CCCCC1)C[C@@H]2C3)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.4355,
+      "pipeline_score": 0.623135,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4355,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582947",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3nc(c2ncccn2)no3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.5,
+      "pipeline_score": 0.679139,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4359,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_564197",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1CNc2nccc(C(F)(F)F)n2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4598,
+      "pipeline_score": 0.627144,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4359,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_562519",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1CNC(=O)C2CCC2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4474,
+      "pipeline_score": 0.650729,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4384,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_567847",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1CNC(=O)C2CCCC2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4474,
+      "pipeline_score": 0.649554,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4384,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417460",
+      "smiles": "N[C@@H](CC(=O)N2CCn1nc(C(F)(F)F)nc1C2Cn3cccn3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4881,
+      "pipeline_score": 0.660081,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.439,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417455",
+      "smiles": "N[C@@H](CC(=O)N2CCn1nc(C(F)(F)F)nc1C2Cn3ccnc3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4706,
+      "pipeline_score": 0.649581,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.439,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_154058",
+      "smiles": "O=C(CNC2CCN(C(=O)C1CCCCC1)CC2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.4407,
+      "pipeline_score": 0.638471,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4407,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_555431",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1CNc2ccc(C(F)(F)F)nc2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4699,
+      "pipeline_score": 0.61528,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4416,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_583003",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1c3noc(C2(C(F)(F)F)CC2)n3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4186,
+      "pipeline_score": 0.589338,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4416,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_447014",
+      "smiles": "CC(C)(CNC(=O)c1ccccc1)NCC(=O)N2C[C@@H](F)C[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.375,
+      "pipeline_score": 0.586595,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4416,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_633272",
+      "smiles": "O=C(CNC3C[C@@H]2CN(C(=O)N1CCCC1)C[C@@H]2C3)N4CCC[C@H]4C#N",
+      "target_similarity_to_dpp4": 0.4426,
+      "pipeline_score": 0.618899,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4426,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_557180",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1COc2ccc(C#N)cn2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4875,
+      "pipeline_score": 0.670846,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.443,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_361003",
+      "smiles": "N[C@H]3CC(C(=O)N1CCn2c(C1)nnc2C(F)(F)F)=CC[C@@H]3c4cc(F)c(F)c(F)c4",
+      "target_similarity_to_dpp4": 0.3718,
+      "pipeline_score": 0.589651,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4444,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426613",
+      "smiles": "CC#CCn3c(C(=O)NCc1nc(C)cc2ccccc12)cnc3N4CCCC(N)C4",
+      "target_similarity_to_dpp4": 0.4457,
+      "pipeline_score": 0.648598,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4457,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_325927",
+      "smiles": "Cn3nc(C(F)(F)F)c2CCN(C(=O)C[C@H](N)Cc1cc(F)ccc1F)Cc23",
+      "target_similarity_to_dpp4": 0.3837,
+      "pipeline_score": 0.616393,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4459,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_141674",
+      "smiles": "N[C@@H](Cc1ccccc1)C(=O)N3C(C#N)C[C@@H]2C[C@@H]23",
+      "target_similarity_to_dpp4": 0.4483,
+      "pipeline_score": 0.604421,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4483,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_349334",
+      "smiles": "O=C([C@@H]2CN[C@H](C(=O)N1CCSC1)C2)N4Cc3ccccc3C4",
+      "target_similarity_to_dpp4": 0.4769,
+      "pipeline_score": 0.638092,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4493,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417422",
+      "smiles": "N[C@@H](CC(=O)N2CCn1nc(C(F)(F)F)nc1[C@H]2Cc3ccc(C(F)(F)F)cc3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.64,
+      "pipeline_score": 0.635184,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.45,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_384529",
+      "smiles": "C[C@H]3N(C(=O)C[C@H](N)Cc1cc(F)c(F)cc1F)CCCN(CCOCc2ccccc2)C3=O",
+      "target_similarity_to_dpp4": 0.4578,
+      "pipeline_score": 0.629631,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.45,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_633398",
+      "smiles": "COC3C[C@H]2CC(NCC(=O)N1CCC[C@H]1C#N)C[C@H]2C3",
+      "target_similarity_to_dpp4": 0.45,
+      "pipeline_score": 0.620431,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.45,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426974",
+      "smiles": "CC#CCn2c(N1CCCC(N)C1)nnc2C(=O)NCc3nc(C)cc4ccccc34",
+      "target_similarity_to_dpp4": 0.4505,
+      "pipeline_score": 0.640333,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4505,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153889",
+      "smiles": "CC2C(NCC(=O)N1CCC[C@H]1C#N)CC3CC2C3(C)C",
+      "target_similarity_to_dpp4": 0.4516,
+      "pipeline_score": 0.646953,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4516,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_567863",
+      "smiles": "CN(C[C@@H]1CCCN1C(=O)C[C@H](N)Cc2cc(F)c(F)cc2F)C(=O)C3CC3",
+      "target_similarity_to_dpp4": 0.4416,
+      "pipeline_score": 0.645812,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4521,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_566029",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1CN(C2CC2)S(=O)(=O)C(F)(F)F)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4444,
+      "pipeline_score": 0.630155,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4521,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_567576",
+      "smiles": "N[C@H](CC(=O)N1CCC[C@H]1CNS(=O)(=O)C2CC2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4605,
+      "pipeline_score": 0.628519,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4521,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_326318",
+      "smiles": "N[C@@H](CC(=O)N1CCc2c(C1)n[nH]c2C(F)(F)F)Cc3cc(F)ccc3F",
+      "target_similarity_to_dpp4": 0.3765,
+      "pipeline_score": 0.615592,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4521,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_326225",
+      "smiles": "N[C@@H](CC(=O)N1CCc2c(C1)noc2C(F)(F)F)Cc3cc(F)ccc3F",
+      "target_similarity_to_dpp4": 0.3765,
+      "pipeline_score": 0.60742,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4521,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_477365",
+      "smiles": "N[C@H](CCC(=O)N1CCn2c(C1)nnc2C(F)(F)F)C(=O)N3CCC[C@@H]3C#N",
+      "target_similarity_to_dpp4": 0.3625,
+      "pipeline_score": 0.53905,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4521,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417426",
+      "smiles": "N[C@@H](CC(=O)N2CCn1nc(C(F)(F)F)nc1[C@H]2CC3CC3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.5063,
+      "pipeline_score": 0.652584,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4545,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_416431",
+      "smiles": "Cn4c3CCN(C(=O)C[C@H](N)Cc1cc(F)c(F)cc1F)C(Cc2ccc(F)cc2)c3nc4C(F)(F)F",
+      "target_similarity_to_dpp4": 0.6447,
+      "pipeline_score": 0.652309,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4568,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_598956",
+      "smiles": "COc4cc3CCN2CC(N1CC(C)CCC1=O)C(N)CC2c3cc4OC",
+      "target_similarity_to_dpp4": 0.4783,
+      "pipeline_score": 0.665442,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4571,
+      "closest_approved_drug_chembl_id": "CHEMBL1200707",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376411",
+      "smiles": "COc4ccc3N([C@@H]2CN[C@H](C(=O)N1CCSC1)C2)CCc3c4",
+      "target_similarity_to_dpp4": 0.4605,
+      "pipeline_score": 0.637152,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4605,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582924",
+      "smiles": "CC(C)(C)c3noc([C@@H]1CCCN1C(=O)C[C@H](N)Cc2cc(F)c(F)cc2F)n3",
+      "target_similarity_to_dpp4": 0.4321,
+      "pipeline_score": 0.618205,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4605,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_567838",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1COc2ccnc(C(F)(F)F)n2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4706,
+      "pipeline_score": 0.634392,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4615,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417392",
+      "smiles": "C[C@H]2N(C(=O)C[C@H](N)Cc1cc(F)c(F)cc1F)CCn3nc(C(F)(F)F)nc23",
+      "target_similarity_to_dpp4": 0.4935,
+      "pipeline_score": 0.677468,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4648,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_582948",
+      "smiles": "CC(C)(F)c3nc([C@@H]1CCCN1C(=O)C[C@H](N)Cc2cc(F)c(F)cc2F)no3",
+      "target_similarity_to_dpp4": 0.439,
+      "pipeline_score": 0.624226,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4658,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409544",
+      "smiles": "O=C([C@@H]3C[C@H](N2CCC(c1ccc(N(=O)=O)cc1)CC2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.493,
+      "pipeline_score": 0.672669,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4667,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_336198",
+      "smiles": "CC(C)(CC(=O)N2Cc1ccccc1C2)NCC(=O)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.4091,
+      "pipeline_score": 0.623493,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4667,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376387",
+      "smiles": "O=C([C@@H]3C[C@H](N1CCCc2ccccc12)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.5,
+      "pipeline_score": 0.66864,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4722,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_566028",
+      "smiles": "CN(C[C@@H]1CCCN1C(=O)C[C@H](N)Cc2cc(F)c(F)cc2F)S(=O)(=O)C(F)(F)F",
+      "target_similarity_to_dpp4": 0.4321,
+      "pipeline_score": 0.622877,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.473,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_342261",
+      "smiles": "CCN(CC#N)C(=O)[C@@H](N)C23CC1CC(CC(O)(C1)C2)C3",
+      "target_similarity_to_dpp4": 0.4737,
+      "pipeline_score": 0.626338,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4737,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_599031",
+      "smiles": "COc4cc3CCN2C[C@H](N1C[C@H](C)CC1=O)[C@@H](N)C[C@H]2c3cc4OC",
+      "target_similarity_to_dpp4": 0.4853,
+      "pipeline_score": 0.661145,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4839,
+      "closest_approved_drug_chembl_id": "CHEMBL117785",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_553251",
+      "smiles": "N[C@@H](CC(=O)N1CCCCCN1C(=O)c2ccccc2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4648,
+      "pipeline_score": 0.634995,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4844,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_384531",
+      "smiles": "C[C@H]3N(C(=O)C[C@H](N)Cc1cc(F)c(F)cc1F)CCCN(C2CC2)C3=O",
+      "target_similarity_to_dpp4": 0.473,
+      "pipeline_score": 0.660431,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4857,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_377846",
+      "smiles": "N[C@@H]5CCCN(c3nc2cc(N1CCOCC1)c(F)cc2c(=O)n3Cc4ccccc4C#N)C5",
+      "target_similarity_to_dpp4": 0.6053,
+      "pipeline_score": 0.72905,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.4872,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399860",
+      "smiles": "CC(C)=CCn2c(N1CCCC(N)C1)nc3n(C)c(=O)n(C)c(=O)c23",
+      "target_similarity_to_dpp4": 0.4872,
+      "pipeline_score": 0.626327,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4872,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399667",
+      "smiles": "N[C@H](C(=O)N1CCSC1)C34CC2CC(CC(O)(C2)C3)C4",
+      "target_similarity_to_dpp4": 0.4909,
+      "pipeline_score": 0.642634,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4909,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_549829",
+      "smiles": "N[C@@H](CC(=O)N1CCCCN1C(=O)c2ccccc2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4714,
+      "pipeline_score": 0.653865,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.4921,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_308521",
+      "smiles": "N[C@@H](CC(=O)N1CCNC[C@H]1Cc2ccccc2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.5205,
+      "pipeline_score": 0.700036,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.493,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_416404",
+      "smiles": "CC2N(C(=O)C[C@H](N)Cc1cc(F)c(F)cc1F)CCc3c2nc(C(F)(F)F)n3C",
+      "target_similarity_to_dpp4": 0.481,
+      "pipeline_score": 0.646452,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.493,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153961",
+      "smiles": "CC(C)(Cc1ccccc1)NCC(=O)N2CCC[C@H]2C#N",
+      "target_similarity_to_dpp4": 0.4516,
+      "pipeline_score": 0.644549,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5,
+      "closest_approved_drug_chembl_id": "CHEMBL1929396",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153890",
+      "smiles": "O=C(CNC1CC2CCC1C2)N3CCC[C@H]3C#N",
+      "target_similarity_to_dpp4": 0.5,
+      "pipeline_score": 0.639911,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409526",
+      "smiles": "O=C([C@@H]2C[C@H](N1CCOCC1)CN2)N3CCSC3",
+      "target_similarity_to_dpp4": 0.5333,
+      "pipeline_score": 0.614471,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_316416",
+      "smiles": "NC(C(=O)N2C(C#N)CC1CC12)C3(C=C)CCOCC3",
+      "target_similarity_to_dpp4": 0.5088,
+      "pipeline_score": 0.637503,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5088,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_141735",
+      "smiles": "CC(C)(C)[C@H](N)C(=O)N2C(C#N)C[C@@H]1C[C@@H]12",
+      "target_similarity_to_dpp4": 0.5098,
+      "pipeline_score": 0.627648,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5098,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_560698",
+      "smiles": "N[C@@H](CC(=O)N1CCC[C@H]1COCC2CC2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4595,
+      "pipeline_score": 0.662592,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5147,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_475784",
+      "smiles": "N[C@@H](CC(=O)N2CCCN(C(=O)c1cccc(C(O)=O)c1)CC2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4156,
+      "pipeline_score": 0.621528,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5152,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409525",
+      "smiles": "O=C([C@@H]2C[C@H](N1CCCCC1)CN2)N3CCSC3",
+      "target_similarity_to_dpp4": 0.5517,
+      "pipeline_score": 0.659671,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5161,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426701",
+      "smiles": "CC#CCn4c(N1CCCC(N)C1)nc5cnn(Cc3nc2ccccc2o3)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5172,
+      "pipeline_score": 0.671897,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5172,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426750",
+      "smiles": "CC#CCn3c(N1CCCC(N)C1)nc4cnn(CC(=O)c2ccccc2)c(=O)c34",
+      "target_similarity_to_dpp4": 0.5176,
+      "pipeline_score": 0.66591,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5176,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_316415",
+      "smiles": "NC(C(=O)N2C(C#N)CC1CC12)C3(C=C)CCCCCC3",
+      "target_similarity_to_dpp4": 0.5179,
+      "pipeline_score": 0.692032,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5179,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_316648",
+      "smiles": "NC(C(=O)N2C(C#N)CC1CC12)C3(C=C)CCCCC3",
+      "target_similarity_to_dpp4": 0.5179,
+      "pipeline_score": 0.677123,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5179,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426657",
+      "smiles": "CC#CCn4c(N1CCNCC1)nc5cnn(Cc3nc(C)c2ccccc2n3)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5181,
+      "pipeline_score": 0.657691,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5181,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_377836",
+      "smiles": "COc4cc3c(=O)n(Cc1ccccc1C#N)c(N2CCC[C@@H](N)C2)nc3cc4F",
+      "target_similarity_to_dpp4": 0.6216,
+      "pipeline_score": 0.75658,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.52,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426702",
+      "smiles": "CC#CCn4c(N1CCCC(N)C1)nc5cnn(Cc2ccc(C#N)c3ccccc23)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5227,
+      "pipeline_score": 0.686902,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5227,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409545",
+      "smiles": "O=C([C@@H]3C[C@H](N2CCCN(c1ccc(N(=O)=O)cc1)CC2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.5417,
+      "pipeline_score": 0.678438,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.527,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409551",
+      "smiles": "O=C([C@@H]3C[C@H](N2CCN(c1ccc(N(=O)=O)cn1)CC2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.5714,
+      "pipeline_score": 0.669385,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.527,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_316611",
+      "smiles": "NC(C(=O)N2C(C#N)CC1CC12)C3(C=C)CCCC3",
+      "target_similarity_to_dpp4": 0.5273,
+      "pipeline_score": 0.667854,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5273,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643456",
+      "smiles": "NC5CCCN(c3nc2c(=O)n(Cc1ccccc1)c(=O)c2n3Cc4ccccc4C#N)C5",
+      "target_similarity_to_dpp4": 0.5915,
+      "pipeline_score": 0.733409,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5286,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426606",
+      "smiles": "CC#CCn4c(N1CCCNCC1)nc5cnn(Cc3nc(C)c2ccccc2n3)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5294,
+      "pipeline_score": 0.672968,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5294,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363604",
+      "smiles": "CN3C(=O)C=C(N1CCC[C@@H](N)C1)C(Cc2ccccc2C#N)C3=O",
+      "target_similarity_to_dpp4": 0.4459,
+      "pipeline_score": 0.620569,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5303,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_475785",
+      "smiles": "N[C@@H](CC(=O)N2CCCN(C(=O)c1cncc(C(O)=O)c1)CC2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.4286,
+      "pipeline_score": 0.610952,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5303,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399657",
+      "smiles": "N[C@H](C(=O)N1CCCC1)C34CC2CC(CC(O)(C2)C3)C4",
+      "target_similarity_to_dpp4": 0.54,
+      "pipeline_score": 0.670655,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.54,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426753",
+      "smiles": "CC#CCn4c(N1CCCC(N)C1)nc5cnn(Cc2nc(C)cc3ccccc23)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5402,
+      "pipeline_score": 0.701658,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5402,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_549989",
+      "smiles": "N[C@@H](CC(=O)N2CCn1c(nnc1C(F)(F)F)C2Cc3ccccn3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.9846,
+      "pipeline_score": 0.935974,
+      "potency_class": "VERY_POTENT",
+      "max_similarity_to_any_approved_drug": 0.5405,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426705",
+      "smiles": "CC#CCn4c(N1CCCC(N)C1)nc5ccn(Cc2nc(C)cc3ccccc23)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5465,
+      "pipeline_score": 0.690592,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5465,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409527",
+      "smiles": "CN3CCN([C@@H]2CN[C@H](C(=O)N1CCSC1)C2)CC3",
+      "target_similarity_to_dpp4": 0.5593,
+      "pipeline_score": 0.630508,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5484,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426704",
+      "smiles": "CC#CCn4c(N1CCCC(N)C1)nc5ccn(Cc2cccc3ccccc23)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5542,
+      "pipeline_score": 0.689746,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5542,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399863",
+      "smiles": "CC(C)=CCn3c(N1CCCC(N)C1)nc4n(C)c(=O)n(CCc2ccccc2)c(=O)c34",
+      "target_similarity_to_dpp4": 0.5556,
+      "pipeline_score": 0.699568,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5556,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_140882",
+      "smiles": "CC3(C(N)C(=O)N2C(C#N)C[C@@H]1C[C@@H]12)CCC3",
+      "target_similarity_to_dpp4": 0.5577,
+      "pipeline_score": 0.663456,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5577,
+      "closest_approved_drug_chembl_id": "CHEMBL1201743",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399867",
+      "smiles": "CC(C)=CCn4c(N1CCC[C@H](N)C1)nc5n(C)c(=O)n(Cc2nccc3ccccc23)c(=O)c45",
+      "target_similarity_to_dpp4": 0.5843,
+      "pipeline_score": 0.71894,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5581,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363657",
+      "smiles": "C[C@H]2N(C(=O)C[C@H](N)Cc1cc(F)ccc1F)CCNC2=O",
+      "target_similarity_to_dpp4": 0.4795,
+      "pipeline_score": 0.62101,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5606,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_376535",
+      "smiles": "O=C([C@@H]3C[C@H](N2Cc1ccccc1C2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.6,
+      "pipeline_score": 0.712324,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5625,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409542",
+      "smiles": "O=C([C@@H]3C[C@H](N2CCN(c1ccc(C#N)c(C#N)c1)CC2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.6567,
+      "pipeline_score": 0.732849,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5634,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_395379",
+      "smiles": "N[C@@H](CC(=O)N1CCn2c(C1)nnc2c3ccncc3)Cc4cc(F)ccc4F",
+      "target_similarity_to_dpp4": 0.4268,
+      "pipeline_score": 0.627631,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5672,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417373",
+      "smiles": "N[C@@H](CC(=O)N3CCn2nc(C1CC1)nc2C3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.3875,
+      "pipeline_score": 0.607036,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5692,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_677904",
+      "smiles": "N[C@@H](CC(=O)N2CCn1c(nnc1C(F)(F)F)[C@H]2Cc3ccc(F)cc3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.9836,
+      "pipeline_score": 0.879165,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5714,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399871",
+      "smiles": "CNC(=O)COc1ccccc1C(=O)Cn4c(=O)n(C)c3nc(N2CCC[C@@H](N)C2)n(CC#CC)c3c4=O",
+      "target_similarity_to_dpp4": 0.5761,
+      "pipeline_score": 0.597098,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.573,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643460",
+      "smiles": "Cn4ncc3nc(N1CCCC(N)C1)n(Cc2ccccc2C#N)c3c4=O",
+      "target_similarity_to_dpp4": 0.6618,
+      "pipeline_score": 0.748336,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5735,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_417389",
+      "smiles": "N[C@@H](CC(=O)N3CCn2nc(c1ccccc1)nc2C3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4125,
+      "pipeline_score": 0.627606,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5758,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_395378",
+      "smiles": "N[C@@H](CC(=O)N1CCn2c(C1)nnc2c3ccc(F)cc3F)Cc4cc(F)ccc4F",
+      "target_similarity_to_dpp4": 0.3855,
+      "pipeline_score": 0.603121,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.5758,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409530",
+      "smiles": "O=C([C@@H]4C[C@H](N3CCN(C(c1ccccc1)c2ccccc2)CC3)CN4)N5CCSC5",
+      "target_similarity_to_dpp4": 0.625,
+      "pipeline_score": 0.75049,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5821,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409529",
+      "smiles": "O=C([C@@H]3C[C@H](N2CCN(Cc1ccccc1)CC2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.6,
+      "pipeline_score": 0.714622,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5821,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_549990",
+      "smiles": "N[C@@H](CC(=O)N2CCn1c(nnc1C(F)(F)F)C2CC=C)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.7246,
+      "pipeline_score": 0.79349,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.5882,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643458",
+      "smiles": "Cn4c(=O)c3nc(N1CCCC(N)C1)n(Cc2ccccc2C#N)c3c4=O",
+      "target_similarity_to_dpp4": 0.6176,
+      "pipeline_score": 0.720959,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643454",
+      "smiles": "Cn4n(C)c(=O)c3n(Cc1ccccc1C#N)c(N2CCCC(N)C2)nc3c4=O",
+      "target_similarity_to_dpp4": 0.6418,
+      "pipeline_score": 0.708584,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363650",
+      "smiles": "N[C@@H](CC(=O)N1CCCNC(=O)[C@H]1Cc2ccccc2)Cc3cc(F)c(F)cc3F",
+      "target_similarity_to_dpp4": 0.7812,
+      "pipeline_score": 0.847554,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6029,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_154505",
+      "smiles": "O=C(Nc1ccccc1)OC45C[C@H]3C[C@H](CC(NCC(=O)N2CCC[C@H]2C#N)(C3)C4)C5",
+      "target_similarity_to_dpp4": 0.6094,
+      "pipeline_score": 0.721141,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6094,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_409547",
+      "smiles": "O=C([C@@H]3C[C@H](N2CCN(c1ccncc1)CC2)CN3)N4CCSC4",
+      "target_similarity_to_dpp4": 0.6613,
+      "pipeline_score": 0.735216,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6154,
+      "closest_approved_drug_chembl_id": "CHEMBL2147777",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_643455",
+      "smiles": "Cn4c(=O)n(C)c3nc(N1CCCC(N)C1)n(Cc2ccccc2C#N)c3c4=O",
+      "target_similarity_to_dpp4": 0.6316,
+      "pipeline_score": 0.702464,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6308,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460083",
+      "smiles": "FC5(F)CCN(C(=O)[C@@H]4C[C@H](N3CCN(c2nc1cnccc1o2)CC3)CN4)C5",
+      "target_similarity_to_dpp4": 0.519,
+      "pipeline_score": 0.651787,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.6308,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460082",
+      "smiles": "FC5(F)CCN(C(=O)[C@@H]4C[C@H](N3CCN(c2nc1ccncc1o2)CC3)CN4)C5",
+      "target_similarity_to_dpp4": 0.5,
+      "pipeline_score": 0.640387,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.6308,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460015",
+      "smiles": "FC5(F)CCN(C(=O)[C@@H]4C[C@H](N3CCN(c1noc2ccccc12)CC3)CN4)C5",
+      "target_similarity_to_dpp4": 0.4737,
+      "pipeline_score": 0.642983,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.6406,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_153574",
+      "smiles": "O=C(NC1CCCCC1)OC45C[C@H]3C[C@H](CC(NCC(=O)N2CCC[C@H]2C#N)(C3)C4)C5",
+      "target_similarity_to_dpp4": 0.65,
+      "pipeline_score": 0.749813,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.65,
+      "closest_approved_drug_chembl_id": "CHEMBL142703",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460016",
+      "smiles": "FC5(F)CCN(C(=O)[C@@H]4C[C@H](N3CCN(c2nc1ccccc1o2)CC3)CN4)C5",
+      "target_similarity_to_dpp4": 0.5325,
+      "pipeline_score": 0.678263,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6508,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_363649",
+      "smiles": "N[C@@H](CC(=O)N1CCCNC(=O)[C@H]1CC(F)(F)F)Cc2cc(F)c(F)cc2F",
+      "target_similarity_to_dpp4": 0.6818,
+      "pipeline_score": 0.781057,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6562,
+      "closest_approved_drug_chembl_id": "CHEMBL1779710",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_399870",
+      "smiles": "COc4ccc(Cn3c(=O)n(C)c2nc(N1CCC[C@@H](N)C1)n(CC#CC)c2c3=O)cc4",
+      "target_similarity_to_dpp4": 0.75,
+      "pipeline_score": 0.782357,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.6623,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460150",
+      "smiles": "FC5(F)CCN(C(=O)[C@@H]4C[C@H](N3CCN(c2nc1cccnc1o2)CC3)CN4)C5",
+      "target_similarity_to_dpp4": 0.4578,
+      "pipeline_score": 0.615067,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.6984,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_459215",
+      "smiles": "FC4CN(C(=O)[C@@H]3C[C@H](N2CCN(c1ncccn1)CC2)CN3)C4",
+      "target_similarity_to_dpp4": 0.4776,
+      "pipeline_score": 0.593276,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.7037,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460086",
+      "smiles": "FC4(F)CCN(C(=O)[C@@H]3C[C@H](N2CCN(c1ncccc1C#N)CC2)CN3)C4",
+      "target_similarity_to_dpp4": 0.5263,
+      "pipeline_score": 0.651739,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.7097,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_395383",
+      "smiles": "N[C@@H](CC(=O)N1CCn2c(C1)nnc2C3CC3)Cc4cc(F)c(F)cc4F",
+      "target_similarity_to_dpp4": 0.4737,
+      "pipeline_score": 0.658756,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.7119,
+      "closest_approved_drug_chembl_id": "CHEMBL1201174",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426929",
+      "smiles": "CC#CCn4c(N1CCC[C@@H](N)C1)nc5cnn(Cc3nc(C)c2ccccc2n3)c(=O)c45",
+      "target_similarity_to_dpp4": 0.7143,
+      "pipeline_score": 0.787742,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.7143,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460084",
+      "smiles": "FC4(F)CCN(C(=O)[C@@H]3C[C@H](N2CCN(c1cnccn1)CC2)CN3)C4",
+      "target_similarity_to_dpp4": 0.4133,
+      "pipeline_score": 0.575129,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 0.7368,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_426801",
+      "smiles": "CC#CCn4c(N1CCCC(N)C1)nc5n(C)c(=O)n(Cc2cccc3ccccc23)c(=O)c45",
+      "target_similarity_to_dpp4": 0.7467,
+      "pipeline_score": 0.810136,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 0.7432,
+      "closest_approved_drug_chembl_id": "CHEMBL237500",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_518588",
+      "smiles": "Cn3c(=O)cc(N1CCC[C@@H](N)C1)n(Cc2ccccc2C#N)c3=O",
+      "target_similarity_to_dpp4": 0.5714,
+      "pipeline_score": 0.677252,
+      "potency_class": "POTENT",
+      "max_similarity_to_any_approved_drug": 1.0,
+      "closest_approved_drug_chembl_id": "CHEMBL227529",
+      "is_structurally_novel": false
+    },
+    {
+      "compound_id": "ACT_460014",
+      "smiles": "FC4(F)CCN(C(=O)[C@@H]3C[C@H](N2CCN(c1ncccn1)CC2)CN3)C4",
+      "target_similarity_to_dpp4": 0.4507,
+      "pipeline_score": 0.597569,
+      "potency_class": "MODERATE",
+      "max_similarity_to_any_approved_drug": 1.0,
+      "closest_approved_drug_chembl_id": "CHEMBL515387",
+      "is_structurally_novel": false
+    }
+  ]
+}
