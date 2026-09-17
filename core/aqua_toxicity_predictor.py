@@ -16,9 +16,13 @@ Tox21Dataset) are NOT redefined here — reused as-is from
 benchmarks/tox21_aqua_benchmark.py, the same code already benchmarked
 against a Softmax baseline transformer on the same task.
 """
+import logging
+import os
 import sys
 from pathlib import Path
 from typing import Dict, Optional
+
+logger = logging.getLogger(__name__)
 
 _ROOT = Path(__file__).parent.parent
 if str(_ROOT) not in sys.path:
@@ -31,11 +35,17 @@ class AQUAToxicityPredictor:
     """Loads the trained checkpoint once; `predict()` is pure inference (no grad).
 
     torch (and the benchmarks.tox21_aqua_benchmark module that depends on it)
-    are imported lazily here, not at module level — the Docker API image
-    deliberately excludes torch (~5GB CUDA, see requirements.docker.txt), and
-    api/routes/pharma.py imports this module unconditionally at startup. A
-    module-level `import torch` would crash the whole API when torch isn't
-    installed, even for requests that never touch this predictor.
+    are imported lazily here, not at module level, and api/routes/pharma.py
+    imports this module unconditionally at startup. A module-level
+    `import torch` would crash the whole API on any deployment that lacks
+    it, even for requests that never touch this predictor.
+
+    K-302 correction (18.09.2026): the Docker API image no longer excludes
+    torch -- requirements.docker.txt added the CPU-only wheel on 2026-08-11
+    specifically so this predictor works live (see that file's own comment).
+    The lazy-import-in-__init__ pattern stays regardless, as defense for any
+    other deployment target without torch -- it just no longer blocks a
+    module-level warm-up, see _warm_predictor() below.
     """
 
     def __init__(self, checkpoint_path: Path = CHECKPOINT_PATH):
@@ -179,3 +189,26 @@ def get_predictor() -> AQUAToxicityPredictor:
     if _predictor is None:
         _predictor = AQUAToxicityPredictor()
     return _predictor
+
+
+def _warm_predictor() -> None:
+    """K-302 (18.09.2026, audit/findings/K.md): same cold-start bug class
+    as sascorer/novelty/target-reference/ADMET-ML (K-299/K-301) -- live-
+    profiled in the real deployed container at ~1422ms singleton init
+    (torch.load of the checkpoint) + ~230ms first predict() call, vs
+    ~6.9ms/call steady-state. This module's own class docstring used to
+    justify skipping a module-level warm-up here by claiming "the Docker
+    API image deliberately excludes torch" -- that constraint was already
+    lifted on 2026-08-11 (requirements.docker.txt added the CPU-only
+    torch wheel specifically for this predictor), so the reason no longer
+    applies; get_predictor() still fails soft (RuntimeError/FileNotFoundError)
+    on any deployment where torch or the checkpoint genuinely is absent."""
+    try:
+        get_predictor().predict("C")
+        logger.info("aqua_toxicity_predictor: model warm-up succeeded")
+    except Exception as e:
+        logger.warning("aqua_toxicity_predictor: warm-up failed (non-fatal): %s", e)
+
+
+if os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_predictor()
