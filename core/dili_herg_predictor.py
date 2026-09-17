@@ -226,3 +226,27 @@ def predict(smiles: str) -> dict:
             "hepatotoxicity_risk_ml": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],
         }
+
+
+def _warm_models() -> None:
+    """K-301 (18.09.2026, audit/findings/K.md): eagerly pay _load_models()'s
+    one-time joblib.load() cost (2 real RandomForest classifiers) at worker
+    startup instead of on whichever real request happens to be first.
+    Live-profiled: the first-ever predict() call in a fresh process costs
+    ~2670ms (model load + first inference); every call after that costs
+    ~173ms (genuine steady-state RandomForest inference cost across both
+    models -- NOT a cold-start artifact, real compute). Same pre-warm
+    pattern as K-299 (api/utils/cheminformatics.py, core/
+    approved_drug_novelty.py, core/target_reference_screening.py). Safe to
+    call multiple times (no-op once models are loaded)."""
+    try:
+        if models_available():
+            predict("C")  # methane -- trivial, real, always parses
+            logger.info("dili_herg_predictor: model warm-up succeeded")
+    except Exception as e:
+        logger.warning("dili_herg_predictor: warm-up failed (non-fatal): %s", e)
+
+
+import os as _os
+if _os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_models()

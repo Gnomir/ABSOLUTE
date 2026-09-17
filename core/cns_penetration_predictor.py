@@ -213,3 +213,22 @@ def predict(smiles: str) -> dict:
             "bbb_class": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],
         }
+
+
+def _warm_models() -> None:
+    """K-301 (18.09.2026, audit/findings/K.md): eagerly pay _load_models()'s
+    one-time joblib.load() cost (2 real RandomForest classifiers) at worker
+    startup instead of on whichever real request happens to be first. Same
+    pre-warm pattern as K-299/K-301 (core/dili_herg_predictor.py and the
+    3 earlier fixes). Safe to call multiple times (no-op once loaded)."""
+    try:
+        if models_available():
+            predict("C")  # methane -- trivial, real, always parses
+            logger.info("cns_penetration_predictor: model warm-up succeeded")
+    except Exception as e:
+        logger.warning("cns_penetration_predictor: warm-up failed (non-fatal): %s", e)
+
+
+import os as _os
+if _os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_models()

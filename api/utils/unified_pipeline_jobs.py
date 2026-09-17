@@ -467,6 +467,10 @@ async def run_unified_pipeline_job(
                 for c, s in paired:
                     c["target_similarity"] = s["similarity"]
                     c["target_chembl_id"] = s["chembl_target_id"]
+                    # K-300: feeds score_and_enrich_compounds' dynamic
+                    # Tanimoto-blend weight (same fix as the standalone
+                    # Discovery path -- shared code, K-294).
+                    c["n_reference_compounds"] = s.get("n_reference_compounds")
                     new_compounds.append(c)
                 compounds = new_compounds
                 used_target_aware = True

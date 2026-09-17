@@ -95,10 +95,13 @@ from api.routes.pharma import (
     _ic50_from_dg, _pic50_from_dg, _qed_score, _drug_potency_class,
     _herg_risk_level, _cyp3a4_risk_level, _drug_size_class,
     _oral_bioavailability_class, _pains_alert,
+    _ML_ADMET_MAX_SAMPLE,
 )
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from core.approved_drug_novelty import novelty_scores_batch as _novelty_scores_batch
 from core.pareto_hit_selector import pareto_front_discovery as _pareto_front_discovery
+from core.dili_herg_predictor import predict as _predict_dili_herg
+from core.cns_penetration_predictor import predict as _predict_cns_penetration
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
     MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
@@ -376,6 +379,9 @@ async def _fetch_and_rank_by_target_similarity(
             "tpsa": float(r.tpsa) if r.tpsa is not None else 60.0,
             "target_similarity": sim,
             "target_chembl_id": sim_info["chembl_target_id"],
+            # K-300 (18.09.2026): real reference-set size for this target --
+            # feeds _score_compound_library's dynamic Tanimoto weight below.
+            "n_reference_compounds": sim_info.get("n_reference_compounds"),
         }
         for sim, r, sim_info in scored[:n_sample]
     ]
@@ -560,6 +566,14 @@ _MAX_AUTO_TOP_K = 3000
 _MAX_EXPLICIT_TOP_K = 6000
 _MAX_SAMPLE_MULTIPLIER = 64.0
 
+# K-300 (18.09.2026): dynamic Tanimoto-blend weight denominator -- see
+# _score_compound_library's own comment for the full derivation. 100 chosen
+# so a fully-resourced target (150 real reference ligands, the cap in
+# scripts/build_target_reference_ligands.py) reproduces today's exact 0.6
+# blend weight (150/(150+100)=0.6) -- this constant alone controls how
+# quickly the weight discounts as a target's real reference-set shrinks.
+_TANIMOTO_WEIGHT_K0 = 100.0
+
 
 # ── Compound generation ───────────────────────────────────────────────────────
 
@@ -665,15 +679,34 @@ def _score_compound_library(compounds: List[Dict], amp: float) -> List[float]:
     generic_composite = lip_scores * 0.3 + veb_scores * 0.2 + bind_scores * 0.5
 
     # K-169: fold in Tanimoto similarity to the target's reference set when
-    # Stage 2 computed it (target-aware real-library path). Weighted 0.6 --
-    # dominant but not absolute, so a target-similar compound with truly
-    # unusable properties (e.g. MW>1000) doesn't rank above a merely
-    # decent one. None for every compound (synthetic mode, or the
-    # theta-score fallback) reproduces the pre-K-169 generic score exactly.
+    # Stage 2 computed it (target-aware real-library path). None for every
+    # compound (synthetic mode, or the theta-score fallback) reproduces the
+    # pre-K-169 generic score exactly.
+    #
+    # K-300 (18.09.2026, audit/findings/K.md): the blend weight used to be a
+    # flat 0.6 regardless of how many real reference ligands the target
+    # actually has. Direct check of core/ml_models/target_reference_ligands.
+    # joblib found 34 of the platform's 133 curated targets genuinely below
+    # the 150-ligand cap (scripts/build_target_reference_ligands.py::
+    # _MAX_REFS_PER_TARGET) -- several (gsr, slc22a6, ryr1, dnmt3a, clcn2,
+    # pnlip) have just 1 real reference ligand. A Tanimoto similarity
+    # computed against 1 reference is real but statistically much thinner
+    # evidence than one against 150, and a flat weight treated them
+    # identically. Sigmoid weight w(N_ref) = N_ref / (N_ref + K_0), K_0=100
+    # chosen so a fully-resourced target (N_ref=150, true for 99/133 curated
+    # targets today) reproduces today's exact 0.6 weight (150/250=0.6) --
+    # backward-compatible at the high end, honestly discounted at the low
+    # end (gsr, N_ref=1: w≈0.0099; top2a, N_ref=8: w≈0.074; cftr, N_ref=15:
+    # w≈0.130). Falls back to the flat 0.6 when n_reference_compounds
+    # wasn't captured (defensive -- every real call site now sets it, K-300).
     has_target_sim = all(c.get("target_similarity") is not None for c in compounds)
     if has_target_sim:
         sim_array = np.array([c["target_similarity"] for c in compounds], dtype=np.float32)
-        composite = sim_array * 0.6 + generic_composite * 0.4
+        n_ref_array = np.array(
+            [c.get("n_reference_compounds") or 150 for c in compounds], dtype=np.float32
+        )
+        weight_array = n_ref_array / (n_ref_array + _TANIMOTO_WEIGHT_K0)
+        composite = sim_array * weight_array + generic_composite * (1.0 - weight_array)
     else:
         composite = generic_composite
 
@@ -1048,6 +1081,26 @@ async def score_and_enrich_compounds(
             [c.get("smiles") for c in top_compounds]
         ) if any(c.get("smiles") for c in top_compounds) else [None] * len(top_compounds)
 
+        # K-301 (18.09.2026, audit/findings/K.md): real, trained RandomForest
+        # ADMET models (hERG/DILI ROC-AUC=0.8786/0.6841, core/dili_herg_
+        # predictor.py; CNS BBB+P-gp, core/cns_penetration_predictor.py) were
+        # already built, validated, and wired into /pharma/admet -- but never
+        # into this pipeline (the flagship Discovery page and Lab Assistant's
+        # pharma_discovery_screen tool), which only ever had the cheap,
+        # formula-based herg_risk/cyp3a4_risk (_herg_risk_level/
+        # _cyp3a4_risk_level, no DILI or CNS field at all). Live-profiled:
+        # ~173ms/compound steady-state for both model pairs combined (real
+        # RandomForest inference, not a cold-start artifact) -- applying this
+        # to every one of up to _MAX_AUTO_TOP_K=3000 leads would take minutes,
+        # not seconds. Reuses pharma.py's own _ML_ADMET_MAX_SAMPLE bound
+        # (~75 compounds within its 30s budget) and its exact "apply ML to a
+        # bounded subset, keep the cheap rule everywhere else" pattern
+        # (api/routes/pharma.py's own bbb_source convention) -- applied here
+        # to the TOP-ranked leads by score (top_compounds/top_scores are
+        # already score-sorted), since those are what a researcher actually
+        # sees, not a representative sample of the whole batch.
+        ml_admet_eligible = min(len(top_compounds), _ML_ADMET_MAX_SAMPLE)
+
         # Compute ADMET for each (still calls _admet_score but in batch)
         for i, (c, score) in enumerate(zip(top_compounds, top_scores)):
             admet = _admet_score(
@@ -1083,6 +1136,37 @@ async def score_and_enrich_compounds(
                 int(hbd_array[i]), int(hba_array[i]), int(rot_array[i]),
             )
             pic50 = _pic50_from_dg(binding_affinity)
+
+            # K-301: real, trained models for the top-ranked, ML-eligible
+            # slice only (see the module comment above) -- rule-based
+            # herg_risk stays the default; overridden below only when a
+            # real prediction succeeds, same override discipline as
+            # pharma.py's bbb_source. hepatotoxicity_risk/bbb_class are new
+            # fields Discovery never had at all before this fix -- None
+            # (never fabricated) outside the eligible slice or when the
+            # model artifacts aren't present in this deployment.
+            herg_risk_source = "rule"
+            p_herg_blocker = None
+            hepatotoxicity_risk = None
+            p_dili = None
+            bbb_class = None
+            p_bbb_plus = None
+            herg_risk_value = _herg_risk_level(mw_f, logp_f, hbd_i)
+            if i < ml_admet_eligible and c.get("smiles"):
+                dili_herg_ml = _predict_dili_herg(c["smiles"])
+                if dili_herg_ml["model_available"]:
+                    if dili_herg_ml["herg_risk_ml"] is not None:
+                        herg_risk_value = dili_herg_ml["herg_risk_ml"]
+                        herg_risk_source = "ml"
+                        p_herg_blocker = dili_herg_ml["p_herg_blocker"]
+                    if dili_herg_ml["hepatotoxicity_risk_ml"] is not None:
+                        hepatotoxicity_risk = dili_herg_ml["hepatotoxicity_risk_ml"]
+                        p_dili = dili_herg_ml["p_dili"]
+                cns_ml = _predict_cns_penetration(c["smiles"])
+                if cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
+                    bbb_class = cns_ml["bbb_class"]
+                    p_bbb_plus = cns_ml["p_bbb_plus"]
+
             lead = {
                 **c,
                 "score": round(score, 6),
@@ -1091,7 +1175,13 @@ async def score_and_enrich_compounds(
                 "pic50": pic50,
                 "potency_class": _drug_potency_class(pic50),
                 "qed_score": _qed_score(mw_f, logp_f, hbd_i, hba_i, rotb_i),
-                "herg_risk": _herg_risk_level(mw_f, logp_f, hbd_i),
+                "herg_risk": herg_risk_value,
+                "herg_risk_source": herg_risk_source,
+                "p_herg_blocker": p_herg_blocker,
+                "hepatotoxicity_risk": hepatotoxicity_risk,
+                "p_dili": p_dili,
+                "bbb_class": bbb_class,
+                "p_bbb_plus": p_bbb_plus,
                 "cyp3a4_risk": _cyp3a4_risk_level(mw_f, logp_f),
                 "size_class": _drug_size_class(mw_f),
                 "oral_bioavailability_class": _oral_bioavailability_class(

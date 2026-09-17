@@ -143,6 +143,50 @@ class TestScoreCompoundLibraryTargetSimilarity:
         assert len(scores) == 2
         assert all(isinstance(s, float) for s in scores)
 
+    def test_missing_n_reference_compounds_defaults_to_flat_0_6_weight(self):
+        """K-300 (18.09.2026): no n_reference_compounds key at all (every
+        pre-K-300 call site) must reproduce the exact pre-K-300 weight --
+        proven here directly against the formula, not just 'doesn't crash'."""
+        compound_no_ref_info = self._compound(target_similarity=0.8)
+        # Equivalent hand-computed generic composite + explicit 0.6 blend.
+        from api.routes.pharma_discovery import _lipinski_score, _veber_score, _binding_affinity_score
+        lip = _lipinski_score(350.0, 2.5, 2, 4)
+        veb = _veber_score(4, 60.0)
+        bind = _binding_affinity_score(350.0, 2.5, 0.9)
+        generic = lip * 0.3 + veb * 0.2 + bind * 0.5
+        expected = 0.8 * 0.6 + generic * 0.4
+        scores = _score_compound_library([compound_no_ref_info], amp=0.9)
+        assert scores[0] == pytest.approx(expected, abs=1e-4)
+
+    def test_sparse_reference_target_gets_lower_weight_than_well_resourced(self):
+        """K-300: a real, verified fact from core/ml_models/
+        target_reference_ligands.joblib -- gsr has 1 reference ligand,
+        egfr has 150 (the cap). Poor generic properties (mw=900/logp=6.5,
+        same setup as the pre-existing K-169 test above) isolate the
+        target_similarity signal's own effect: trusting a well-resourced
+        target's 0.9 similarity MORE (vs. the poor generic score) must
+        rank it higher than trusting a sparse target's identical 0.9 LESS."""
+        sparse = self._compound(target_similarity=0.9, mw=900.0, logp=6.5)
+        sparse["n_reference_compounds"] = 1  # real gsr count
+        well_resourced = self._compound(target_similarity=0.9, mw=900.0, logp=6.5)
+        well_resourced["n_reference_compounds"] = 150  # real egfr count (the cap)
+        scores = _score_compound_library([sparse, well_resourced], amp=0.9)
+        assert scores[1] > scores[0]
+
+    def test_sparse_reference_weight_matches_sigmoid_formula(self):
+        """Direct check against K_0=100: gsr (N_ref=1) -> w≈1/101≈0.0099."""
+        compound = self._compound(target_similarity=1.0, mw=900.0, logp=6.5)  # poor generic
+        compound["n_reference_compounds"] = 1
+        from api.routes.pharma_discovery import _lipinski_score, _veber_score, _binding_affinity_score
+        lip = _lipinski_score(900.0, 6.5, 2, 4)
+        veb = _veber_score(4, 60.0)
+        bind = _binding_affinity_score(900.0, 6.5, 0.9)
+        generic = lip * 0.3 + veb * 0.2 + bind * 0.5
+        w = 1.0 / (1.0 + 100.0)
+        expected = 1.0 * w + generic * (1.0 - w)
+        scores = _score_compound_library([compound], amp=0.9)
+        assert scores[0] == pytest.approx(expected, abs=1e-4)
+
 
 class TestPipeline:
     """run_discovery_pipeline() is async (2026-08-01: real-library mode added,
@@ -585,6 +629,65 @@ class TestRealLibraryMode:
                 user_id="nobody-has-uploaded-anything",
             )
         assert exc_info.value.status_code == 404
+
+    async def test_real_library_ml_admet_fields_always_present(self):
+        """K-301 (18.09.2026): hERG/DILI/CNS ML fields must always exist on
+        every real-library lead (present but None when the model artifacts
+        aren't available or a lead is outside the ml_admet_eligible slice)
+        -- never silently absent, same contract as sa_score/novelty_score."""
+        r = await run_discovery_pipeline(
+            "EGFR", 20, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        for c in r.lead_compounds:
+            for key in ("herg_risk_source", "p_herg_blocker",
+                        "hepatotoxicity_risk", "p_dili",
+                        "bbb_class", "p_bbb_plus"):
+                assert key in c
+            assert c["herg_risk_source"] in ("rule", "ml")
+            assert c["herg_risk"] is not None
+
+    async def test_real_library_ml_admet_used_when_models_available(self):
+        """With real trained models present (core/dili_herg_predictor.py,
+        core/cns_penetration_predictor.py) and only 5 real leads (well
+        under _ML_ADMET_MAX_SAMPLE ~75), every lead must be scored by the
+        real RandomForest models, not the cheap rule-based fallback."""
+        from core.dili_herg_predictor import models_available as _herg_dili_available
+        from core.cns_penetration_predictor import models_available as _cns_available
+        if not (_herg_dili_available() and _cns_available()):
+            pytest.skip("requires trained model artifacts for "
+                        "dili_herg_predictor/cns_penetration_predictor")
+        r = await run_discovery_pipeline(
+            "EGFR", 20, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert all(c["herg_risk_source"] == "ml" for c in r.lead_compounds)
+        assert all(c["p_herg_blocker"] is not None for c in r.lead_compounds)
+        assert all(c["hepatotoxicity_risk"] in ("LOW", "MEDIUM", "HIGH")
+                   for c in r.lead_compounds)
+        assert all(c["p_dili"] is not None for c in r.lead_compounds)
+        assert all(c["bbb_class"] in ("CNS+", "CNS-") for c in r.lead_compounds)
+        assert all(c["p_bbb_plus"] is not None for c in r.lead_compounds)
+
+    async def test_ml_admet_bound_respects_max_sample(self):
+        """K-301's whole reason for existing: the real ML models cost
+        ~173ms/compound -- applying them unbounded to a large top_k would
+        take minutes. Patching _ML_ADMET_MAX_SAMPLE down to 2 (< the 5
+        real leads requested) must leave leads 2-4 on the cheap rule-based
+        fallback, proving the bound is actually enforced, not just present
+        in a comment."""
+        from core.dili_herg_predictor import models_available as _herg_dili_available
+        if not _herg_dili_available():
+            pytest.skip("requires trained model artifacts for dili_herg_predictor")
+        import api.routes.pharma_discovery as pd_mod
+        with patch.object(pd_mod, "_ML_ADMET_MAX_SAMPLE", 2):
+            r = await run_discovery_pipeline(
+                "EGFR", 20, 512, False, "test", top_k=5,
+                user_id="pytest-user", library_id="test-lib",
+            )
+        sources = [c["herg_risk_source"] for c in r.lead_compounds]
+        assert sources[:2] == ["ml", "ml"]
+        assert all(s == "rule" for s in sources[2:])
 
 
 class TestThetaScorePrecognitionRecall:
