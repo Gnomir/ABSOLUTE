@@ -1,0 +1,260 @@
+[
+  {
+    "compound_id": "TOX2413",
+    "smiles": "CC=Cc1ccc(O)c(OC)c1",
+    "score": 0.633142,
+    "mw": 164.204,
+    "logp": 2.325,
+    "hbd": 1,
+    "hba": 2,
+    "rotatable_bonds": 2,
+    "tpsa": 29.46,
+    "pains_alert": {
+      "type": "NONE",
+      "count": 0,
+      "details": []
+    },
+    "structural_filter_alert": {
+      "available": true,
+      "type": "NONE",
+      "description": null,
+      "error": null,
+      "matched_atom_indices": []
+    },
+    "delta_g_kcal_mol": 0.010240203562096449,
+    "target_similarity": 0.4681,
+    "binding_affinity_kcal_mol": -9.8,
+    "ic50_nm": 124.101,
+    "pic50": 6.91,
+    "potency_class": "MODERATE",
+    "herg_risk": "LOW",
+    "cyp3a4_risk": "LOW",
+    "qed_score": 0.82,
+    "sa_score": 1.969,
+    "novelty_score": 0.6852,
+    "admet": {
+      "absorption": 1.0,
+      "distribution": 0.8917,
+      "metabolism": 1.0,
+      "excretion": 0.8527,
+      "toxicity": 1.0,
+      "overall": 0.9562
+    },
+    "is_pareto_optimal": true
+  },
+  {
+    "compound_id": "TOX15163",
+    "smiles": "COc1ccc(OC)c(OC)c1",
+    "score": 0.584824,
+    "mw": 168.192,
+    "logp": 1.712,
+    "hbd": 0,
+    "hba": 3,
+    "rotatable_bonds": 3,
+    "tpsa": 27.69,
+    "pains_alert": {
+      "type": "NONE",
+      "count": 0,
+      "details": []
+    },
+    "structural_filter_alert": {
+      "available": true,
+      "type": "NONE",
+      "description": null,
+      "error": null,
+      "matched_atom_indices": []
+    },
+    "delta_g_kcal_mol": 0.015590535251459621,
+    "target_similarity": 0.4167,
+    "binding_affinity_kcal_mol": -9.51,
+    "ic50_nm": 198.675,
+    "pic50": 6.7,
+    "potency_class": "MODERATE",
+    "herg_risk": "LOW",
+    "cyp3a4_risk": "LOW",
+    "qed_score": 0.766,
+    "sa_score": 1.243,
+    "novelty_score": 0.5312,
+    "admet": {
+      "absorption": 1.0,
+      "distribution": 0.904,
+      "metabolism": 1.0,
+      "excretion": 0.8615,
+      "toxicity": 1.0,
+      "overall": 0.96
+    },
+    "is_pareto_optimal": true
+  },
+  {
+    "compound_id": "TOX1969",
+    "smiles": "COc1cc(C=O)ccc1O",
+    "score": 0.558237,
+    "mw": 152.149,
+    "logp": 0.948,
+    "hbd": 1,
+    "hba": 3,
+    "rotatable_bonds": 2,
+    "tpsa": 46.53,
+    "pains_alert": {
+      "type": "NONE",
+      "count": 0,
+      "details": []
+    },
+    "structural_filter_alert": {
+      "available": true,
+      "type": "NONE",
+      "description": null,
+      "error": null,
+      "matched_atom_indices": []
+    },
+    "delta_g_kcal_mol": 0.009302212776154097,
+    "target_similarity": 0.4167,
+    "binding_affinity_kcal_mol": -9.35,
+    "ic50_nm": 257.571,
+    "pic50": 6.59,
+    "potency_class": "MODERATE",
+    "herg_risk": "LOW",
+    "cyp3a4_risk": "LOW",
+    "qed_score": 0.763,
+    "sa_score": 1.822,
+    "novelty_score": 0.6538,
+    "admet": {
+      "absorption": 1.0,
+      "distribution": 0.6493,
+      "metabolism": 1.0,
+      "excretion": 0.7674,
+      "toxicity": 1.0,
+      "overall": 0.895
+    },
+    "is_pareto_optimal": true
+  },
+  {
+    "compound_id": "TOX27603",
+    "smiles": "CC(C)CC(=O)OCc1ccccc1",
+    "score": 0.605145,
+    "mw": 192.258,
+    "logp": 2.624,
+    "hbd": 0,
+    "hba": 2,
+    "rotatable_bonds": 4,
+    "tpsa": 26.3,
+    "pains_alert": {
+      "type": "NONE",
+      "count": 0,
+      "details": []
+    },
+    "structural_filter_alert": {
+      "available": true,
+      "type": "NONE",
+      "description": null,
+      "error": null,
+      "matched_atom_indices": []
+    },
+    "delta_g_kcal_mol": 0.07275594334406814,
+    "target_similarity": 0.4082,
+    "binding_affinity_kcal_mol": -9.63,
+    "ic50_nm": 163.522,
+    "pic50": 6.79,
+    "potency_class": "MODERATE",
+    "herg_risk": "LOW",
+    "cyp3a4_risk": "LOW",
+    "qed_score": 0.762,
+    "sa_score": 1.525,
+    "novelty_score": 0.5625,
+    "admet": {
+      "absorption": 1.0,
+      "distribution": 0.792,
+      "metabolism": 1.0,
+      "excretion": 0.8685,
+      "toxicity": 1.0,
+      "overall": 0.9387
+    },
+    "is_pareto_optimal": true
+  },
+  {
+    "compound_id": "TOX27706",
+    "smiles": "CCC(=O)OCc1ccc(OC)cc1",
+    "score": 0.589305,
+    "mw": 194.23,
+    "logp": 1.997,
+    "hbd": 0,
+    "hba": 3,
+    "rotatable_bonds": 4,
+    "tpsa": 35.53,
+    "pains_alert": {
+      "type": "NONE",
+      "count": 0,
+      "details": []
+    },
+    "structural_filter_alert": {
+      "available": true,
+      "type": "NONE",
+      "description": null,
+      "error": null,
+      "matched_atom_indices": []
+    },
+    "delta_g_kcal_mol": 0.08096598655460858,
+    "target_similarity": 0.4,
+    "binding_affinity_kcal_mol": -9.54,
+    "ic50_nm": 189.235,
+    "pic50": 6.72,
+    "potency_class": "MODERATE",
+    "herg_risk": "LOW",
+    "cyp3a4_risk": "LOW",
+    "qed_score": 0.785,
+    "sa_score": 1.517,
+    "novelty_score": 0.5667,
+    "admet": {
+      "absorption": 1.0,
+      "distribution": 0.999,
+      "metabolism": 1.0,
+      "excretion": 0.8224,
+      "toxicity": 1.0,
+      "overall": 0.9732
+    },
+    "is_pareto_optimal": true
+  },
+  {
+    "compound_id": "TOX27065",
+    "smiles": "COc1ccccc1OC",
+    "score": 0.567701,
+    "mw": 138.166,
+    "logp": 1.704,
+    "hbd": 0,
+    "hba": 2,
+    "rotatable_bonds": 2,
+    "tpsa": 18.46,
+    "pains_alert": {
+      "type": "NONE",
+      "count": 0,
+      "details": []
+    },
+    "structural_filter_alert": {
+      "available": true,
+      "type": "NONE",
+      "description": null,
+      "error": null,
+      "matched_atom_indices": []
+    },
+    "delta_g_kcal_mol": 0.008178505111271281,
+    "target_similarity": 0.4,
+    "binding_affinity_kcal_mol": -9.41,
+    "ic50_nm": 233.676,
+    "pic50": 6.63,
+    "potency_class": "MODERATE",
+    "herg_risk": "LOW",
+    "cyp3a4_risk": "LOW",
+    "qed_score": 0.719,
+    "sa_score": 1.07,
+    "novelty_score": 0.5938,
+    "admet": {
+      "absorption": 1.0,
+      "distribution": 0.9013,
+      "metabolism": 1.0,
+      "excretion": 0.9077,
+      "toxicity": 1.0,
+      "overall": 0.9664
+    },
+    "is_pareto_optimal": true
+  }
+]
