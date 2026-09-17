@@ -15623,4 +15623,47 @@ pharma_discovery_e2e/novelty_pareto_live_verify.py` +
 
 ---
 
+## K-296 продовження (18.09.2026): novelty_score мовчки губився в об'єднаному конвеєрі — реальна знахідка й фікс
+
+**Контекст:** перед плановою живою перевіркою `/pharma/discovery/
+unified/upload` (щоб довести, що novelty-скоринг автоматично працює
+й на об'єднаному шляху, не лише на окремому Discovery, K-294's
+обіцянка спільного коду) — код прочитано ДО живого виклику (за
+принципом "перед фіксом завжди читай реальний код"). Знайдено реальний
+розрив: `api/utils/unified_pipeline_jobs.py` (K-294, написаний ДО
+K-296) явно перелічує поля для INSERT/SELECT/response — `novelty_score`
+з'явився в `score_and_enrich_compounds()` лише в K-296, тож жоден з
+трьох місць (`mark_completed`'s INSERT, `get_job`'s SELECT, `final_
+leads`-конструктор) його не знав — поле мовчки губилось ДО того, як
+досягало БД чи відповіді, хоча `pareto_select`-логіка всередині
+працювала коректно (сам відбір рахувався правильно, лише число не
+поверталось назовні).
+
+**Фікс:** нова Alembic-міграція `unified_pipeline_novelty_001_add_column.py`
+(`ALTER TABLE unified_pipeline_results ADD COLUMN novelty_score`,
+`down_revision=unified_pipeline_001`, живо застосована) +
+`api/utils/unified_pipeline_jobs.py` — додано `novelty_score` у всі
+3 місця (INSERT/SELECT/final_leads).
+
+**Жива верифікація:** `POST /pharma/discovery/unified/upload`
+(3 реальні молекули — аспірин, кофеїн, ібупрофен, `target=egfr`,
+`pareto_select=true`) на перезібраному, передеплоєному контейнері —
+усі 3 ліди тепер несуть реальний `novelty_score` (0,0 для всіх трьох —
+коректно, це самі відомі затверджені препарати, очікувано низька
+новизна). `pareto_optimal_count=2`.
+
+**Регресія:** новий тест `test_novelty_score_present_on_results` у
+`tests/unit/test_pharma_unified_pipeline.py` (пропускається, якщо
+довідковий актив не зібраний) + повний набір 208/208 без зміни
+очікувань.
+
+**Файли:** `alembic/versions/
+unified_pipeline_novelty_001_add_column.py` (новий, застосований),
+`api/utils/unified_pipeline_jobs.py` (фікс), `tests/unit/
+test_pharma_unified_pipeline.py` (новий тест), `experiments/
+pharma_discovery_e2e/novelty_unified_pipeline_live_verify.py` +
+`novelty_unified_pipeline_live_verify_result.json`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

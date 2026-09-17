@@ -127,13 +127,13 @@ async def mark_completed(job_id: str, stats: Dict[str, Any], results: List[Dict[
                    rotatable_bonds, tpsa, pains_alert, structural_filter_alert,
                    delta_g_kcal_mol, target_similarity, binding_affinity_kcal_mol,
                    ic50_nm, pic50, potency_class, herg_risk, cyp3a4_risk,
-                   qed_score, sa_score, admet, is_pareto_optimal)
+                   qed_score, sa_score, novelty_score, admet, is_pareto_optimal)
                 VALUES
                   (:job_id, :compound_id, :smiles, :score, :mw, :logp, :hbd, :hba,
                    :rotatable_bonds, :tpsa, :pains_alert, :structural_filter_alert,
                    :delta_g_kcal_mol, :target_similarity, :binding_affinity_kcal_mol,
                    :ic50_nm, :pic50, :potency_class, :herg_risk, :cyp3a4_risk,
-                   :qed_score, :sa_score, :admet, :is_pareto_optimal)
+                   :qed_score, :sa_score, :novelty_score, :admet, :is_pareto_optimal)
             """), [
                 {
                     "job_id": job_id,
@@ -153,6 +153,7 @@ async def mark_completed(job_id: str, stats: Dict[str, Any], results: List[Dict[
                     "potency_class": r.get("potency_class"),
                     "herg_risk": r.get("herg_risk"), "cyp3a4_risk": r.get("cyp3a4_risk"),
                     "qed_score": r.get("qed_score"), "sa_score": r.get("sa_score"),
+                    "novelty_score": r.get("novelty_score"),
                     "admet": json.dumps(r.get("admet")) if r.get("admet") is not None else None,
                     "is_pareto_optimal": r.get("is_pareto_optimal"),
                 }
@@ -235,7 +236,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                    rotatable_bonds, tpsa, pains_alert, structural_filter_alert,
                    delta_g_kcal_mol, target_similarity, binding_affinity_kcal_mol,
                    ic50_nm, pic50, potency_class, herg_risk, cyp3a4_risk,
-                   qed_score, sa_score, admet, is_pareto_optimal
+                   qed_score, sa_score, novelty_score, admet, is_pareto_optimal
             FROM unified_pipeline_results
             WHERE job_id = :job_id
             ORDER BY score DESC, id ASC
@@ -281,6 +282,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                 "potency_class": r._mapping["potency_class"],
                 "herg_risk": r._mapping["herg_risk"], "cyp3a4_risk": r._mapping["cyp3a4_risk"],
                 "qed_score": r._mapping["qed_score"], "sa_score": r._mapping["sa_score"],
+                "novelty_score": r._mapping["novelty_score"],
                 "admet": r._mapping["admet"], "is_pareto_optimal": r._mapping["is_pareto_optimal"],
             }
             for r in result_records
@@ -545,6 +547,7 @@ async def run_unified_pipeline_job(
                 "potency_class": lead.get("potency_class"),
                 "herg_risk": lead.get("herg_risk"), "cyp3a4_risk": lead.get("cyp3a4_risk"),
                 "qed_score": lead.get("qed_score"), "sa_score": lead.get("sa_score"),
+                "novelty_score": lead.get("novelty_score"),
                 "admet": lead.get("admet"), "is_pareto_optimal": lead.get("is_pareto_optimal"),
             }
             for lead in discovery_result.lead_compounds

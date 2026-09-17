@@ -175,6 +175,25 @@ class TestRunUnifiedPipelineJob:
         assert completed["stats"]["pareto_optimal_count"] is not None
         assert all("is_pareto_optimal" in r for r in completed["results"])
 
+    @pytest.mark.asyncio
+    async def test_novelty_score_present_on_results(self):
+        """K-296 follow-up (18.09.2026): novelty_score (core/
+        approved_drug_novelty.py) is computed inside score_and_enrich_
+        compounds() -- shared by both the standalone Discovery endpoint
+        and this unified pipeline (K-294) -- but the unified path's own
+        DB write/response mapping originally didn't carry the field
+        through. Skips if the reference asset isn't built."""
+        from core.approved_drug_novelty import novelty_scores_batch as _nsb
+        if _nsb(["C"])[0] is None:
+            pytest.skip("requires core/ml_models/approved_drug_reference.joblib "
+                        "(run scripts/build_approved_drug_reference.py)")
+        completed = await _run_job(
+            "job-8", [("mol_1", ASPIRIN, 78.0), ("mol_2", CAFFEINE, 78.0)],
+        )
+        assert all("novelty_score" in r for r in completed["results"])
+        assert all(r["novelty_score"] is not None for r in completed["results"])
+        assert all(0.0 <= r["novelty_score"] <= 1.0 for r in completed["results"])
+
 
 # ── Upload endpoint ──────────────────────────────────────────────────────
 
