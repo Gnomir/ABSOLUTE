@@ -97,6 +97,7 @@ from api.routes.pharma import (
     _oral_bioavailability_class, _pains_alert,
 )
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
+from core.approved_drug_novelty import novelty_scores_batch as _novelty_scores_batch
 from core.pareto_hit_selector import pareto_front_discovery as _pareto_front_discovery
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
@@ -1035,6 +1036,18 @@ async def score_and_enrich_compounds(
         tpsa_array = np.array([c["tpsa"]
                               for c in top_compounds], dtype=np.float32)
 
+        # K-296 (16.09.2026): novelty_score -- 1 - max Tanimoto similarity to
+        # ANY of 2111 real known approved drugs (core/approved_drug_novelty.py).
+        # Batched once here (same reasoning as target_similarity's own batch
+        # call), None per-compound for synthetic-demo leads (no smiles key)
+        # or when the reference dataset isn't built -- same fail-soft
+        # contract as sa_score below. Feeds core/pareto_hit_selector.py's
+        # discovery objective set as an opt-in 4th axis (pareto_select),
+        # never mixed into the single composite `score` field.
+        novelty_scores = _novelty_scores_batch(
+            [c.get("smiles") for c in top_compounds]
+        ) if any(c.get("smiles") for c in top_compounds) else [None] * len(top_compounds)
+
         # Compute ADMET for each (still calls _admet_score but in batch)
         for i, (c, score) in enumerate(zip(top_compounds, top_scores)):
             admet = _admet_score(
@@ -1090,6 +1103,7 @@ async def score_and_enrich_compounds(
                 ) / 4.0) >= 0.75,
                 "admet": admet,
                 "sa_score": sa_score,
+                "novelty_score": novelty_scores[i],
             }
             anomaly = anomaly_by_compound_id.get(c.get("compound_id"))
             if anomaly is not None:

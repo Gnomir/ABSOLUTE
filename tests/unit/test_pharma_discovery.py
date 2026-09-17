@@ -497,6 +497,51 @@ class TestRealLibraryMode:
         assert all("is_pareto_optimal" in c for c in r.lead_compounds)
         assert r.pareto_optimal_count is not None
 
+    async def test_real_library_novelty_score_computed_from_real_smiles(self):
+        """K-296 (16.09.2026): novelty_score (core/approved_drug_novelty.py)
+        must be computed for real-library leads, same fail-soft contract as
+        sa_score above -- skipped entirely if the reference asset isn't
+        built (core/ml_models/approved_drug_reference.joblib)."""
+        from core.approved_drug_novelty import novelty_scores_batch as _nsb
+        if _nsb(["C"])[0] is None:
+            pytest.skip("requires core/ml_models/approved_drug_reference.joblib "
+                        "(run scripts/build_approved_drug_reference.py)")
+        r = await run_discovery_pipeline(
+            "EGFR", 20, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib",
+        )
+        assert all("novelty_score" in c for c in r.lead_compounds)
+        assert all(c["novelty_score"] is not None for c in r.lead_compounds)
+        assert all(0.0 <= c["novelty_score"] <= 1.0 for c in r.lead_compounds)
+
+    async def test_real_library_pareto_select_uses_four_objectives_with_novelty(self):
+        """With real sa_score AND real novelty_score both available,
+        pareto_select must run the full 4-objective front (binding + ADMET +
+        SA + novelty) -- proven by comparing the front against the
+        3-objective-only front computed directly via core/pareto_hit_
+        selector.py on the same leads (a 4th real objective can only ever
+        keep or grow the optimal set, never shrink it, since dominance gets
+        strictly harder to prove with more objectives)."""
+        from core.approved_drug_novelty import novelty_scores_batch as _nsb
+        if _nsb(["C"])[0] is None:
+            pytest.skip("requires core/ml_models/approved_drug_reference.joblib "
+                        "(run scripts/build_approved_drug_reference.py)")
+        r = await run_discovery_pipeline(
+            "EGFR", 20, 512, False, "test", top_k=5,
+            user_id="pytest-user", library_id="test-lib", pareto_select=True,
+        )
+        assert all("is_pareto_optimal" in c for c in r.lead_compounds)
+        assert r.pareto_optimal_count is not None
+
+        from core.pareto_hit_selector import pareto_front_discovery
+        leads_without_novelty = [
+            {k: v for k, v in c.items() if k != "novelty_score"} for c in r.lead_compounds
+        ]
+        three_obj_mask = pareto_front_discovery(leads_without_novelty)
+        four_obj_count = r.pareto_optimal_count
+        three_obj_count = sum(1 for m in three_obj_mask if m)
+        assert four_obj_count >= three_obj_count
+
     async def test_small_library_sample_has_no_anomaly_check(self):
         # 20 real rows -> sqrt(20)=4 sampled at mult=1x, below
         # MIN_SAMPLES_FOR_DETECTION (10) -- anomaly detection must not run

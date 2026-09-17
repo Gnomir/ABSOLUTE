@@ -15552,4 +15552,75 @@ novelty_vs_known_drugs_analysis.py`,
 
 ---
 
+## K-296 (16.09.2026): новизна як 4-й об'єктив Pareto-фронту — реалізовано, регресійно й живо перевірено
+
+**Контекст:** партнер обрав (з 3 запропонованих варіантів) Pareto-фронт
+для інтеграції K-295's знахідки новизни: "Це блискуче рішення...
+дає новизні вплив без штучного змішування її в один загальний скор."
+
+**Реалізація:**
+
+1. **`scripts/build_approved_drug_reference.py`** (новий) — будує
+   `core/ml_models/approved_drug_reference.joblib` (2111 реальних
+   Morgan-фінгерпринтів) з уже реальних, живо завантажених для K-293
+   даних (`_chembl_drug_structures_cache.json`) — БЕЗ нового мережевого
+   запиту. Виконано локально, 4,15 МБ.
+2. **`core/approved_drug_novelty.py`** (новий, ізольований модуль,
+   не чіпає `core/target_reference_screening.py`) —
+   `novelty_scores_batch()`: 1 − max Tanimoto-подібність до БУДЬ-ЯКОГО
+   з 2111 відомих затверджених препаратів, той самий BLAS-matmul
+   векторизований механізм, що вже перевірений для target-similarity.
+3. **`core/pareto_hit_selector.py`** — `_discovery_objectives()`
+   розширено 4-м опційним об'єктивом (`-novelty_score`, максимізація
+   новизни), той самий graceful-degradation патерн, що вже є для
+   `sa_score` — вмикається лише коли ВСІ ліди мають реальне значення.
+4. **`api/routes/pharma_discovery.py::score_and_enrich_compounds()`**
+   (та сама функція, що вже спільна для Discovery Pipeline ТА
+   об'єднаного конвеєра, K-294) — один пакетний виклик
+   `novelty_scores_batch()` перед ADMET-циклом, нове поле
+   `lead["novelty_score"]`.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---|
+| 1. Ядро | ✅ **205/205** (7 нових `test_approved_drug_novelty.py` + 2 нових novelty-специфічних тести в `test_pharma_discovery.py` + 15 `test_pareto_hit_selector.py` без зміни очікувань + решта незмінені) |
+| 2. API | ✅ **Живо перевірено** (нижче) |
+
+**Жива верифікація (реальна Tox21-бібліотека, `library_id="278e6d0f"`,
+таргет ACHE, `pareto_select=True`, `top_k=30`):**
+
+- 30/30 реальних лідерів отримали реальний `novelty_score` (100%
+  покриття, жодного `None` там, де є SMILES).
+- **17 з 30 лідерів — у 4-об'єктивному Pareto-фронті.**
+- Реальний, живий приклад того, заради чого це й робилось:
+  `TOX3471`/`TOX21075` (уже відомі препарати з K-292, `target_
+  similarity`=1,0/0,97) мають `novelty_score=0.0` (структурно
+  ідентичні відомому препарату) — очікувано. Але **`TOX4602`
+  (`target_similarity=0,698`, `novelty_score=0,779`) і `TOX27845`
+  (`target_similarity=0,530`, `novelty_score=0,743`) — реальні,
+  цільово-релевантні сполуки, водночас структурно ДАЛЕКІ від усіх
+  2111 відомих препаратів — і ОБИДВІ потрапили у Pareto-фронт**,
+  хоча жодна з них не мала найвищий сирий `score`. Це і є живе
+  підтвердження: Pareto-фронт реально підіймає "новий, але
+  релевантний" кандидат поруч із "відомим, найкращим", не ховаючи
+  компроміс за одним числом.
+
+**Не зроблено / обмеження:** UI/SDK — поза обсягом (як і K-294).
+"Структурна новизна" — суто 2D Tanimoto-відстань від набору
+ЗАТВЕРДЖЕНИХ препаратів, не гарантія патентної чистоти чи безпеки —
+той самий чесний застереж, що вже в K-295.
+
+**Файли:** `scripts/build_approved_drug_reference.py`,
+`core/approved_drug_novelty.py`, `core/ml_models/
+approved_drug_reference.joblib` (новий довідковий актив),
+`core/pareto_hit_selector.py` (розширення), `api/routes/
+pharma_discovery.py` (wiring), `tests/unit/
+test_approved_drug_novelty.py` (новий), `tests/unit/
+test_pharma_discovery.py` (2 нових тести), `experiments/
+pharma_discovery_e2e/novelty_pareto_live_verify.py` +
+`novelty_pareto_live_verify_result.json` (жива верифікація).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
