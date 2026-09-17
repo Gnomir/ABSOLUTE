@@ -16142,4 +16142,62 @@ k302_aqua_toxicity_prewarm_live_verify.py`.
 
 ---
 
+## K-303 (18.09.2026) — вичерпний аудит lazy-singleton по всіх фарма-суміжних модулях (третя рекомендація, завершення)
+
+**Контекст:** третя власна рекомендація з обговорення "ти як
+домен-експерт" — розширити K-302's аудит з 4 вже відомих кандидатів
+до ВСІХ модулів, що реально імпортуються живими фарма-маршрутами.
+Партнер підтвердив обсяг явно: "інші фарма-модулі" (embedding_service,
+alphafold_client, holomisha-міст тощо), НЕ логістика/фінанси/уряд/
+оборона (ті — поза дозволеним обсягом, `CLAUDE.md`).
+
+**Метод:** `grep -hE "^from (core|engines)\."` по всіх живих
+фарма-роутах (`pharma.py`, `pharma_discovery.py`, `pharma_chem.py`,
+`pharma_prefilter.py`, `prefilter_jobs.py`, `unified_pipeline_jobs.py`)
+— повний, вичерпний список кожного `core.*`/`engines.*` модуля,
+реально досяжного з живого HTTP-запиту (не вгадування "що виглядає
+підозріло"). Кожен кандидат перевірений на `global _\w+`/
+`joblib.load`/`torch.load`/`pickle.load`/`_load_attempted`.
+
+**Результат — 19 модулів у графі залежностей:**
+
+| Модуль | Статус |
+|---|---|
+| `approved_drug_novelty`, `target_reference_screening`, `dili_herg_predictor`, `cns_penetration_predictor`, `aqua_toxicity_predictor`, sascorer (`cheminformatics.py`) | ✅ вже прогріті (K-298/299/301/302) |
+| `budget_hit_selector`, `compound_anomaly_sentinel`, `gradient_branchless`, `molecular_screening_sentinel`, `molecular_simulation_sentinel`, `pareto_hit_selector`, `precognition_sampling`, `prefilter_docking_bridge`, `reference_hf_energies`, `target_prefilter_validation`, `theta_lut`, `core.utils.grover_math` | ✅ жодного `global _`/lazy-load патерна — чисто, без будь-якого file I/O в hot path |
+| `entanglement_necessity_oracle` | `json.load()` знайдено, але лише в `if __name__ == "__main__"` CLI-гілці (`analyze` команда) — недосяжно з живого API |
+| `engines.pharma_adapter` | чисто |
+| `engines.vita_engine` (через `pharma_chem.py::_vita_engine`) | синглтон є, але `VITAEngine.__init__` — чистий Python (OrderedDict + dict), без файлового I/O — не той клас бага (вже перевірено раніше в цій сесії) |
+| `api/utils/alphafold_client.py` | звичайний HTTP-клієнт, жодного lazy-model-load патерна |
+| holomisha-міст (`api/utils/holomisha_client.py`/`holomisha_helpers.py`) | **не імпортується жодним фарма-роутом взагалі** — не той граф залежностей |
+
+**Знайдено, але свідомо НЕ виправлено (поза підтвердженим обсягом):**
+
+`core/embedding_service.py::EmbeddingService` — реальний той самий
+клас бага (lazy `SentenceTransformer` завантаження, self-warm лише
+після першого тригера, немає module-level прогріву) — але живо
+перевірено (`grep`): єдині виклики — `api/routes/knowledge_base.py`
+(`/kb/*`, загальна Phase 3 AI Training Marketplace) і
+`api/routes/ai_train.py`. **Жодного виклику з Lab Assistant
+(`api/utils/lab_agent.py`) чи будь-якого `pharma*.py` роуту** — це
+генерична платформна інфраструктура, не фарма-специфічна. Партнер
+явно підтвердив обсяг перед цим аудитом (не логістика/фінанси, але й
+не "усе, що технічно lazy-loads") — за Принципом 5
+(`WORK_DISCIPLINE.md`): знахідка задокументована, НЕ виправлена
+мовчки в межах чужого обсягу.
+
+**Висновок:** третя рекомендація закрита — **жодного нового
+живого фарма-фікса не потрібно**. K-298→K-302 вичерпали весь клас
+цього бага в межах реального графа залежностей фарма-маршрутів.
+Чиста перевірка — це теж валідний результат аудиту (не "нічого не
+зробив", а "підтвердив відсутність проблеми", Принцип 1: джерело
+істини — реальний код, не припущення).
+
+**Рівень готовності:** аудит без коду — рівні 1-4 незастосовні;
+сам аудит підтверджений прямим читанням реального коду (Принцип 1).
+
+**Файли:** лише цей запис у `audit/findings/K.md` — жодних змін коду.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
