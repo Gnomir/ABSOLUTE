@@ -43,6 +43,11 @@ SALICYLIC_ACID = "OC(=O)c1ccccc1O"
 # heavy-atom-only lower bound (K-258 Stage -1) already exceeds 500 too, so
 # this exercises the cheap-pre-screen skip path with a real molecule.
 ATORVASTATIN = "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O"
+# K-298: real, valid molecule (RDKit-verified: MW=503.59, logp=1.13, hbd=2,
+# hba=10) -- only 3.59 Da past the 500 Da Lipinski boundary, otherwise fully
+# compliant. Excluded by today's hard gate; the borderline case Soft-Margin
+# Gating is meant to rescue.
+BORDERLINE_MW = "CC(=O)Nc1ccc(OCCOCCOCCOCCOCCOCCOCCOCCO)cc1"
 
 
 async def _fake_default_user(request):
@@ -124,7 +129,8 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
                         reference_active_smiles=None, target_similarity_weight=0.5,
                         curated_target=None, detailed_rejection_log=False,
                         structural_filter="PAINS", gate_on_structural_filter=False,
-                        cascade_depth="full", certify=False, precognition_presample=False):
+                        cascade_depth="full", certify=False, precognition_presample=False,
+                        soft_margin_gating=False, soft_margin_threshold=0.15):
     """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
     (module-level, not a base-class method, so the latter doesn't re-run the
     former's test methods via inheritance)."""
@@ -148,6 +154,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
             curated_target, detailed_rejection_log,
             structural_filter, gate_on_structural_filter, cascade_depth,
             certify, precognition_presample,
+            soft_margin_gating, soft_margin_threshold,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"
     return completed
@@ -1190,3 +1197,90 @@ class TestPrecognitionPresample:
         ids_b = {r["compound_id"] for r in completed_b["results"]}
         assert ids_a == ids_b
         assert len(ids_a) == 7  # sqrt(50) -> int(7.07) == 7
+
+
+class TestSoftMarginGating:
+    """K-298 (18.09.2026, audit/findings/K.md): Soft-Margin Gating --
+    opt-in, off by default. These tests prove (1) the default path is
+    byte-for-byte unchanged (BORDERLINE_MW still excluded, same as today),
+    and (2) when enabled the borderline compound survives with a real,
+    disclosed penalty instead of a fabricated free pass."""
+
+    @pytest.mark.asyncio
+    async def test_disabled_by_default_borderline_compound_still_excluded(self):
+        """Same hard-cutoff behavior as before this feature existed."""
+        completed = await _run_cascade(
+            "job-soft-1", [("mol_1", BORDERLINE_MW, 78.0)],
+        )
+        assert completed["stats"]["stage0_survivors"] == 0
+        assert completed["stats"]["total_retained"] == 0
+
+    @pytest.mark.asyncio
+    async def test_enabled_borderline_compound_survives_with_real_penalty(self):
+        completed = await _run_cascade(
+            "job-soft-2", [("mol_1", BORDERLINE_MW, 78.0)],
+            min_score=0.0, soft_margin_gating=True,
+        )
+        assert completed["stats"]["stage0_survivors"] == 1
+        assert completed["stats"]["total_retained"] == 1
+        result = completed["results"][0]
+        assert result["soft_margin_multiplier"] is not None
+        # Real computed value (MW=503.59, only 3.59 Da over) -- near 1.0,
+        # not a free pass (== 1.0 exactly) and not near-zero either.
+        assert 0.99 < result["soft_margin_multiplier"] < 1.0
+        assert result["score_p"] < 1.0  # the multiplier was actually applied
+
+    @pytest.mark.asyncio
+    async def test_enabled_fully_compliant_compound_gets_no_penalty(self):
+        """A compound with no property past any boundary must get
+        multiplier==1.0 even with soft gating on -- it never fabricates a
+        penalty where none is due."""
+        completed = await _run_cascade(
+            "job-soft-3", [("mol_1", ASPIRIN, 78.0)],
+            soft_margin_gating=True,
+        )
+        assert completed["stats"]["total_retained"] == 1
+        assert completed["results"][0]["soft_margin_multiplier"] == pytest.approx(1.0)
+
+    @pytest.mark.asyncio
+    async def test_enabled_severely_oversized_compound_still_excluded(self):
+        """Atorvastatin (real: MW=558.65 AND logp=6.31 -- TWO properties
+        past their boundary, not just one) -- soft gating is not a
+        blanket bypass. Its compounded real penalty (verified:
+        M_soft≈0.016) falls below even the default 0.15 threshold, so it
+        is still correctly excluded at Stage 0, same as under the hard
+        gate -- soft gating rescues genuinely borderline compounds, not
+        every oversized one."""
+        completed = await _run_cascade(
+            "job-soft-4", [("mol_1", ASPIRIN, 78.0), ("mol_2", ATORVASTATIN, 78.0)],
+            min_score=0.0, soft_margin_gating=True,
+        )
+        by_id = {r["compound_id"]: r for r in completed["results"]}
+        assert "mol_1" in by_id
+        assert "mol_2" not in by_id
+        assert completed["stats"]["stage0_survivors"] == 1
+
+    @pytest.mark.asyncio
+    async def test_stage_minus1_cheap_skip_bypassed_when_soft_gating_on(self):
+        """Stage -1's cheap MW pre-screen assumes hard-cutoff semantics --
+        must not silently drop a borderline compound before soft gating
+        ever gets a chance to evaluate it."""
+        completed = await _run_cascade(
+            "job-soft-5", [("mol_1", BORDERLINE_MW, 78.0)],
+            min_score=0.0, soft_margin_gating=True,
+        )
+        assert completed["stats"]["total_retained"] == 1
+
+    @pytest.mark.asyncio
+    async def test_stricter_threshold_rejects_a_case_the_default_would_pass(self):
+        """soft_margin_threshold is a real, functioning cutoff, not just a
+        parameter that's accepted and ignored: the SAME borderline
+        compound (M_soft≈0.997, verified) survives at the default
+        threshold (0.15) but gets rejected once the threshold is raised
+        above its own multiplier."""
+        completed = await _run_cascade(
+            "job-soft-6", [("mol_1", BORDERLINE_MW, 78.0)],
+            min_score=0.0, soft_margin_gating=True, soft_margin_threshold=0.999,
+        )
+        assert completed["stats"]["stage0_survivors"] == 0
+        assert completed["stats"]["total_retained"] == 0

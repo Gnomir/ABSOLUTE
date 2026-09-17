@@ -13,6 +13,7 @@ from core.zero_io_prefilter import (
     is_valid_mask,
     pack_records,
     scan_binary_slice,
+    soft_margin_multiplier,
     unpack_records,
 )
 
@@ -91,3 +92,48 @@ class TestScanBinarySlice:
     def test_empty_buffer(self):
         result = scan_binary_slice(b"", min_score=0.5, score_p=1.0)
         assert len(result) == 0
+
+
+class TestSoftMarginMultiplier:
+    """K-298 (18.09.2026, audit/findings/K.md): Soft-Margin Gating --
+    a continuous, opt-in alternative to Stage 0's hard Lipinski cutoff."""
+
+    def test_fully_compliant_compound_gets_multiplier_1(self):
+        # Real, simple Lipinski-compliant compound (aspirin-scale properties).
+        assert soft_margin_multiplier(mw=180.0, logp=1.2, hbd=1, hba=3) == pytest.approx(1.0)
+
+    def test_at_exact_boundary_gets_multiplier_1(self):
+        # Right at U_i on every property -- diff=0 everywhere, no penalty.
+        assert soft_margin_multiplier(mw=500.0, logp=5.0, hbd=5, hba=10) == pytest.approx(1.0)
+
+    def test_borderline_overshoot_gets_near_1_not_zero(self):
+        # Real molecule (verified via RDKit): MW=503.59 -- only 3.59 Da past
+        # the 500 Da boundary, otherwise fully compliant. Should survive
+        # with a multiplier close to 1.0, not be treated the same as a
+        # wildly non-drug-like compound.
+        m = soft_margin_multiplier(mw=503.59, logp=1.13, hbd=2, hba=10)
+        assert 0.99 < m < 1.0
+
+    def test_severe_overshoot_gets_meaningfully_penalized(self):
+        # Real Atorvastatin-scale MW (558.6, well past the boundary).
+        m = soft_margin_multiplier(mw=558.64, logp=1.0, hbd=1, hba=2)
+        assert m < 0.6
+
+    def test_multiple_violated_properties_compound_the_penalty(self):
+        single = soft_margin_multiplier(mw=550.0, logp=1.0, hbd=1, hba=2)
+        multiple = soft_margin_multiplier(mw=550.0, logp=8.0, hbd=1, hba=2)
+        assert multiple < single
+
+    def test_none_input_returns_1_not_a_guess(self):
+        """Same 'unknown treated permissively' convention as the hard
+        _lipinski() check -- no fabricated penalty on missing data."""
+        assert soft_margin_multiplier(mw=None, logp=1.0, hbd=1, hba=2) == 1.0
+        assert soft_margin_multiplier(mw=300.0, logp=None, hbd=1, hba=2) == 1.0
+
+    def test_result_always_in_valid_range(self):
+        # At mw=5000 the penalty is large enough that exp(-gamma*penalty)
+        # legitimately underflows to exactly 0.0 in float64 -- correct
+        # behavior (an astronomically oversized compound), not a bug.
+        for mw in (100.0, 500.0, 1000.0, 5000.0):
+            m = soft_margin_multiplier(mw=mw, logp=2.0, hbd=1, hba=2)
+            assert 0.0 <= m <= 1.0

@@ -1,6 +1,6 @@
 {
   "status": "completed",
-  "job_id": "9b2661dc-cdc3-4944-bb0f-5f700602b539",
+  "job_id": "ac3e2ccf-f9fd-49fc-a546-a172ac3ed393",
   "account_id": "admin",
   "source_filename": "aspirin_caffeine.csv",
   "target": "egfr",
@@ -22,7 +22,7 @@
   "audit_hash": "6fcddab25bdcb2a92740284931bdacb9a0288b0279f13322705297a9d81e0858",
   "rejection_log": null,
   "eu_ai_act_certificate": {
-    "certificate_id": "6169703de3b247b3e32049e862a5ed71",
+    "certificate_id": "5a94b358538d4266799c03e9da1180bd",
     "compliance_standards": [
       "EU_AI_ACT_2026_ART_9",
       "EU_AI_ACT_2026_ART_13",
@@ -30,21 +30,21 @@
       "EU_AI_ACT_2026_ART_72",
       "FIPS_203_KYBER_READY"
     ],
-    "immutable_hash": "ec2de86078e477762d50b74aaf0cd8c27a889aac79bdf6c8de27fb4fe0cf5f1c",
-    "issued_at": "2026-09-15T20:06:45.049848+00:00",
+    "immutable_hash": "1e29c514e7063a4014ffbe50d8fe50559cf21f56792cd6be015e19368ba6cb31",
+    "issued_at": "2026-09-17T22:19:09.324994+00:00",
     "fda_ema_note": "EU AI Act Art.9 + Art.13 + Art.17 + Art.72 certified. Maps to FDA 21 CFR Part 11 (electronic records) and EMA Guideline on computerised systems."
   },
   "precognition_applied": false,
   "precognition_original_total": null,
   "pareto_optimal_count": null,
   "stage_times_ms": {
-    "prefilter_cascade_ms": 38.3,
-    "amplitude_ms": 0.107,
-    "target_similarity_ms": 243.164,
-    "scoring_ms": 0.117,
-    "holomisha_ms": 0.855,
-    "admet_ms": 376.557,
-    "certification_ms": 0.209
+    "prefilter_cascade_ms": 44.885,
+    "amplitude_ms": 0.106,
+    "target_similarity_ms": 3.347,
+    "scoring_ms": 0.11,
+    "holomisha_ms": 0.668,
+    "admet_ms": 10.973,
+    "certification_ms": 0.226
   },
   "request_params": {
     "target": "egfr",
@@ -60,6 +60,8 @@
     "gate_on_structural_filter": false,
     "cascade_depth": "full",
     "precognition_presample": false,
+    "soft_margin_gating": false,
+    "soft_margin_threshold": null,
     "pareto_select": false,
     "include_evidence_package": false,
     "include_ai_components": false,
@@ -70,9 +72,9 @@
     "total_input": 2
   },
   "error": null,
-  "created_at": "2026-09-15T20:06:44.378331+00:00",
-  "started_at": "2026-09-15T20:06:44.384807+00:00",
-  "completed_at": "2026-09-15T20:06:45.052575+00:00",
+  "created_at": "2026-09-17T22:19:09.257201+00:00",
+  "started_at": "2026-09-17T22:19:09.262224+00:00",
+  "completed_at": "2026-09-17T22:19:09.386603+00:00",
   "results": [
     {
       "compound_id": "mol_1",
@@ -106,6 +108,7 @@
       "cyp3a4_risk": "LOW",
       "qed_score": 0.8,
       "sa_score": 1.58,
+      "novelty_score": 0.0,
       "admet": {
         "absorption": 1.0,
         "distribution": 0.6817,
@@ -148,6 +151,7 @@
       "cyp3a4_risk": "LOW",
       "qed_score": 0.54,
       "sa_score": 2.298,
+      "novelty_score": 0.0,
       "admet": {
         "absorption": 1.0,
         "distribution": 0.0,

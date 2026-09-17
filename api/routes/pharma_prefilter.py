@@ -307,6 +307,26 @@ async def upload_prefilter_batch(
                      "SAMPLED size when enabled; the honest original count "
                      "is returned separately as precognition_original_total.",
     ),
+    soft_margin_gating: bool = Form(
+        False,
+        description="OPTIONAL (K-298): replaces Stage 0's hard Lipinski "
+                     "MW/LogP/HBD/HBA cutoff with a continuous penalty "
+                     "multiplier (core/zero_io_prefilter.py::"
+                     "soft_margin_multiplier) — a compound a few units past "
+                     "the boundary survives with a real, disclosed score "
+                     "penalty (soft_margin_multiplier on each result) instead "
+                     "of being dropped outright. K-290/291 measured this hard "
+                     "cutoff costing ~27% of true actives on a real blind "
+                     "test. Off by default — reproduces today's exact "
+                     "hard-cutoff behavior unless enabled.",
+    ),
+    soft_margin_threshold: float = Form(
+        0.15, ge=0.0, le=1.0,
+        description="OPTIONAL (K-298): minimum soft_margin_multiplier "
+                     "required to survive Stage 0 when soft_margin_gating=True "
+                     "(compounds below this are still dropped, same as a hard "
+                     "gate would). Only used when soft_margin_gating=True.",
+    ),
 ):
     """Submit a batch of compounds for the 3-stage cascade pre-filter
     (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
@@ -368,6 +388,8 @@ async def upload_prefilter_batch(
             "cascade_depth": cascade_depth,
             "certify": certify,
             "precognition_presample": precognition_presample,
+            "soft_margin_gating": soft_margin_gating,
+            "soft_margin_threshold": soft_margin_threshold if soft_margin_gating else None,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
@@ -379,6 +401,7 @@ async def upload_prefilter_batch(
         curated_target, detailed_rejection_log,
         structural_filter, gate_on_structural_filter, cascade_depth,
         certify, precognition_presample,
+        soft_margin_gating, soft_margin_threshold,
     )
 
     return PrefilterUploadResponse(

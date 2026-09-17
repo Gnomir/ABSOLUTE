@@ -129,3 +129,29 @@ def novelty_scores_batch(smiles_list: List[str]) -> List[Optional[float]]:
     for pos, i in enumerate(valid_idx):
         results[i] = round(1.0 - float(max_sims[pos]), 4)
     return results
+
+
+def _warm_novelty_reference() -> None:
+    """K-299 (18.09.2026, audit/findings/K.md): eagerly pay _load()'s
+    one-time joblib.load() cost (4.15 MB, 2111 real fingerprints) at
+    worker startup instead of on whichever real request happens to be
+    first. Live-profiled: the first-ever call in a fresh process costs
+    ~253ms; every call after that costs ~2.6ms. Same class of fix as
+    api/utils/cheminformatics.py::_warm_sascorer() (K-299) and the
+    original api/routes/_engine_shared.py::_warm_wasm_engine() pattern --
+    each of the 4 gunicorn workers pays this once at its own startup
+    (gunicorn --preload is disabled for this image, see docs/
+    ARCHITECTURE.md's WASM fork-safety note), never at request time.
+    Safe to call multiple times (no-op once _fingerprints is set)."""
+    try:
+        novelty_scores_batch(["C"])  # methane -- trivial, real, always parses
+        logger.info("approved_drug_novelty: reference-set warm-up succeeded")
+    except Exception as e:
+        logger.warning("approved_drug_novelty: warm-up failed (non-fatal): %s", e)
+
+
+# Trigger pre-warm at import time, same convention as _engine_shared.py's
+# WASM engine and cheminformatics.py's sascorer -- skipped in TEST_MODE.
+import os as _os
+if _os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_novelty_reference()

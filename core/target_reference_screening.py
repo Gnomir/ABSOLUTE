@@ -368,3 +368,33 @@ def target_similarity_score(smiles: Optional[str], target_protein: str) -> Optio
         logger.warning("target_reference_screening: scoring failed for target=%r: %r",
                         target_protein, e)
         return None
+
+
+def _warm_reference_ligands() -> None:
+    """K-299 (18.09.2026, audit/findings/K.md): eagerly pay _load()'s
+    one-time joblib.load() cost (target_reference_ligands.joblib, 133
+    curated targets) at worker startup instead of on whichever real
+    request happens to be first. Live-profiled: the first-ever call in a
+    fresh process costs ~176ms; every call after that costs ~0.9ms. This
+    is very likely the real explanation for K-294's original live-verify
+    measurement of target_similarity_ms=243.164ms on a freshly rebuilt
+    container -- corrected in docs/papers/
+    CANDIDATE_REFERAT_DISCOVERY_ORACLE_ADMET_CERT_2026.md once this fix
+    was verified. Same class of fix as api/utils/cheminformatics.py::
+    _warm_sascorer() and core/approved_drug_novelty.py::
+    _warm_novelty_reference() (both K-299) -- each of the 4 gunicorn
+    workers pays this once at its own startup, never at request time.
+    Safe to call multiple times (no-op once _data is set)."""
+    try:
+        target_similarity_scores_batch(["C"], "egfr")  # methane -- trivial, always parses
+        logger.info("target_reference_screening: reference-ligand warm-up succeeded")
+    except Exception as e:
+        logger.warning("target_reference_screening: warm-up failed (non-fatal): %s", e)
+
+
+# Trigger pre-warm at import time, same convention as _engine_shared.py's
+# WASM engine, cheminformatics.py's sascorer, and approved_drug_novelty.py's
+# reference set -- skipped in TEST_MODE.
+import os as _os
+if _os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_reference_ligands()

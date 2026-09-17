@@ -76,7 +76,9 @@ async def _run_job(job_id, candidates, curated_target=None, min_score=0.85,
         await run_unified_pipeline_job(
             job_id, candidates, min_score, top_k, pharmacophore_dim_n,
             target_pocket_volume, curated_target, False, "PAINS", False,
-            "full", False, qubits, certify, "test-system", pareto_select,
+            "full", False, qubits, certify, "test-system",
+            False, 0.15,  # soft_margin_gating, soft_margin_threshold (K-298)
+            pareto_select,
             False, False, False, False, False,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"

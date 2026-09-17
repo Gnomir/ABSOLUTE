@@ -103,11 +103,13 @@ async def mark_completed(
                 INSERT INTO prefilter_results
                   (job_id, compound_id, smiles, score_p, mw, logp, hbd, hba,
                    rotatable_bonds, pains_alert, pains_smarts_alert,
-                   structural_filter_alert, delta_g_kcal_mol, target_similarity)
+                   structural_filter_alert, delta_g_kcal_mol, target_similarity,
+                   soft_margin_multiplier)
                 VALUES
                   (:job_id, :compound_id, :smiles, :score_p, :mw, :logp, :hbd, :hba,
                    :rotatable_bonds, :pains_alert, :pains_smarts_alert,
-                   :structural_filter_alert, :delta_g_kcal_mol, :target_similarity)
+                   :structural_filter_alert, :delta_g_kcal_mol, :target_similarity,
+                   :soft_margin_multiplier)
             """), [
                 {
                     "job_id": job_id,
@@ -124,6 +126,7 @@ async def mark_completed(
                     "structural_filter_alert": json.dumps(r.get("structural_filter_alert")) if r.get("structural_filter_alert") is not None else None,
                     "delta_g_kcal_mol": r.get("delta_g_kcal_mol"),
                     "target_similarity": r.get("target_similarity"),
+                    "soft_margin_multiplier": r.get("soft_margin_multiplier"),
                 }
                 for r in results
             ])
@@ -190,7 +193,8 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         results_rows = await session.execute(text("""
             SELECT compound_id, smiles, score_p, mw, logp, hbd, hba,
                    rotatable_bonds, pains_alert, pains_smarts_alert,
-                   structural_filter_alert, delta_g_kcal_mol, target_similarity
+                   structural_filter_alert, delta_g_kcal_mol, target_similarity,
+                   soft_margin_multiplier
             FROM prefilter_results
             WHERE job_id = :job_id
             ORDER BY score_p DESC, id ASC
@@ -254,6 +258,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                 "structural_filter_alert": r._mapping["structural_filter_alert"],
                 "delta_g_kcal_mol": r._mapping["delta_g_kcal_mol"],
                 "target_similarity": r._mapping["target_similarity"],
+                "soft_margin_multiplier": r._mapping["soft_margin_multiplier"],
             }
             for r in result_records
         ],
@@ -381,6 +386,8 @@ async def run_cascade_stages(
     gate_on_structural_filter: bool = False,
     cascade_depth: str = "full",
     precognition_presample: bool = False,
+    soft_margin_gating: bool = False,
+    soft_margin_threshold: float = 0.15,
     log_label: str = "prefilter cascade",
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """The real Stage 0(Zero-IO)->1(Hilbert-Tree)->2(Entropic Tensor)[->3
@@ -401,6 +408,24 @@ async def run_cascade_stages(
     Returns (final_results, stats) where stats has every key
     mark_completed() expects EXCEPT eu_ai_act_certificate (a job-level
     concern -- system_id=job_id -- left to the caller to attach).
+
+    soft_margin_gating (K-298, 18.09.2026, audit/findings/K.md): opt-in,
+    off by default -- reproduces today's exact hard-Lipinski-cutoff
+    behavior unless a caller sets this True. K-290/291 measured the real
+    cost of that hard cutoff: ~27% of true actives get dropped by Stage 0's
+    binary bit1 check before they ever reach target-aware scoring, purely
+    for sitting a few Da/LogP units past a fixed line. When enabled, bit1
+    is set from a continuous penalty (core/zero_io_prefilter.py::
+    soft_margin_multiplier) instead of a pass/fail check -- a compound
+    survives Stage 0 if its multiplier >= soft_margin_threshold, and that
+    real multiplier is carried forward and applied to its Stage 1/2 score
+    (never silently dropped, never a free pass) so it still has to compete
+    honestly against fully-compliant compounds for the final top_k. This
+    necessarily weakens Stage 0 as a standalone gate -- the real filtering
+    work shifts to the (already-existing) min_score comparison on the
+    penalized score, a disclosed trade-off, not a defect. Stage -1's cheap
+    MW pre-screen (below) is also bypassed when this is on, since it
+    assumes the hard-cutoff semantics this feature replaces.
     """
     import asyncio
     import heapq
@@ -422,6 +447,7 @@ async def run_cascade_stages(
         REQUIRED_MASK,
         is_valid_mask,
         pack_records,
+        soft_margin_multiplier as _soft_margin_multiplier,
         unpack_records,
     )
 
@@ -506,7 +532,7 @@ async def run_cascade_stages(
             # descriptor computation for such candidates reproduces the
             # exact same Stage 0 outcome (flags[i] stays 0 -> excluded by
             # required_mask) without paying that cost.
-            if provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
+            if not soft_margin_gating and provably_exceeds_lipinski_mw(smiles, _LIPINSKI_MW):
                 stage_minus1_skipped_total += 1
                 _log_rejection(i, "stage_-1", "Доведена нижня межа маси (лише важкі атоми з "
                                                f"сирого SMILES) перевищує ліміт Lipinski MW={_LIPINSKI_MW}")
@@ -532,9 +558,19 @@ async def run_cascade_stages(
             hbd, hba = desc.get("hbd"), desc.get("hba")
             rot_bonds = desc.get("rot_bonds")
 
-            lipinski_pass = _lipinski(mw, logp, hbd, hba)
-            if lipinski_pass is not False:
-                bit_flags |= 0b0010  # bit1: Lipinski pass (None=unknown treated permissively)
+            if soft_margin_gating:
+                # K-298: continuous multiplier replaces the hard pass/fail --
+                # a compound survives bit1 if its penalty isn't too severe,
+                # and the real multiplier (never 1.0-faked) is carried to
+                # Stage 1/2 scoring below instead of granting a free pass.
+                soft_mult = _soft_margin_multiplier(mw, logp, hbd, hba)
+                if soft_mult >= soft_margin_threshold:
+                    bit_flags |= 0b0010  # bit1: passes (softly)
+            else:
+                lipinski_pass = _lipinski(mw, logp, hbd, hba)
+                if lipinski_pass is not False:
+                    bit_flags |= 0b0010  # bit1: Lipinski pass (None=unknown treated permissively)
+                soft_mult = 1.0  # neutral -- soft gating off, no score adjustment
 
             pains = (
                 _pains_alert(mw, logp, hbd, hba, rot_bonds)
@@ -593,6 +629,7 @@ async def run_cascade_stages(
             descriptor_cache[i] = {
                 "mw": mw, "logp": logp, "hbd": hbd, "hba": hba, "rot_bonds": rot_bonds,
                 "pains": pains, "ring_desc": ring_desc, "structural_alert": structural_alert,
+                "soft_margin_multiplier": soft_mult,
             }
 
             if detailed_rejection_log and (bit_flags & required_mask) != required_mask:
@@ -640,6 +677,10 @@ async def run_cascade_stages(
                     "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
                     "pains_smarts_alert": None, "structural_filter_alert": d["structural_alert"],
                     "delta_g_kcal_mol": None, "target_similarity": None,
+                    # Not applied to the sentinel score_p (there is no real
+                    # ranking at this depth to adjust) -- exposed for
+                    # transparency only, same as the other two depths.
+                    "soft_margin_multiplier": d["soft_margin_multiplier"],
                 }
                 if len(result_heap) < effective_top_k:
                     heapq.heappush(result_heap, (result["score_p"], seq_counter, result))
@@ -675,11 +716,12 @@ async def run_cascade_stages(
                 seq_counter += 1
                 result = {
                     "compound_id": id_lookup[idx], "smiles": smiles_lookup[idx],
-                    "score_p": float(hilbert_score),
+                    "score_p": float(hilbert_score) * d["soft_margin_multiplier"],
                     "mw": d["mw"], "logp": d["logp"], "hbd": d["hbd"], "hba": d["hba"],
                     "rotatable_bonds": d["rot_bonds"], "pains_alert": d["pains"],
                     "pains_smarts_alert": None, "structural_filter_alert": d["structural_alert"],
                     "delta_g_kcal_mol": None, "target_similarity": None,
+                    "soft_margin_multiplier": d["soft_margin_multiplier"],
                 }
                 if len(result_heap) < effective_top_k:
                     heapq.heappush(result_heap, (result["score_p"], seq_counter, result))
@@ -741,7 +783,11 @@ async def run_cascade_stages(
         chunk_final_results: List[Dict[str, Any]] = []
         for i, idx in enumerate(hit_indices):
             d = descriptor_cache[idx]
-            score_3d = score_3d_all[i]
+            # K-298: real multiplier (1.0 when soft_margin_gating is off --
+            # no behavior change) applied here, before the min_score check
+            # below -- a borderline compound competes on its true, penalized
+            # score instead of getting a free pass or a silent Stage-0 drop.
+            score_3d = score_3d_all[i] * d["soft_margin_multiplier"]
             dg = dg_all[i]
 
             if score_3d < min_score:
@@ -775,6 +821,7 @@ async def run_cascade_stages(
                 "structural_filter_alert": structural_alert,
                 "delta_g_kcal_mol": dg,
                 "target_similarity": None,
+                "soft_margin_multiplier": d["soft_margin_multiplier"],
             })
 
         # ── Stage 3 (optional): Target-Aware Tanimoto boost (chunk) ──────
@@ -897,6 +944,8 @@ async def run_prefilter_job(
     cascade_depth: str = "full",
     certify: bool = False,
     precognition_presample: bool = False,
+    soft_margin_gating: bool = False,
+    soft_margin_threshold: float = 0.15,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
@@ -936,6 +985,8 @@ async def run_prefilter_job(
             gate_on_structural_filter=gate_on_structural_filter,
             cascade_depth=cascade_depth,
             precognition_presample=precognition_presample,
+            soft_margin_gating=soft_margin_gating,
+            soft_margin_threshold=soft_margin_threshold,
             log_label=f"Prefilter job {job_id}",
         )
 

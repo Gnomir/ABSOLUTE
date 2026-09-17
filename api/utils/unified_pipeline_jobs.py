@@ -342,6 +342,8 @@ async def run_unified_pipeline_job(
     qubits: int,
     certify: bool,
     system_id: str,
+    soft_margin_gating: bool = False,
+    soft_margin_threshold: float = 0.15,
     pareto_select: bool = False,
     include_evidence_package: bool = False,
     include_ai_components: bool = False,
@@ -395,6 +397,8 @@ async def run_unified_pipeline_job(
             gate_on_structural_filter=gate_on_structural_filter,
             cascade_depth=cascade_depth,
             precognition_presample=precognition_presample,
+            soft_margin_gating=soft_margin_gating,
+            soft_margin_threshold=soft_margin_threshold,
             log_label=f"Unified pipeline job {job_id}",
         )
         stage_times["prefilter_cascade_ms"] = round((time.perf_counter() - t0) * 1000, 3)

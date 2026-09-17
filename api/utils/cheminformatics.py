@@ -1079,6 +1079,37 @@ def calculate_sa_score(smiles: str) -> Optional[float]:
         return None
 
 
+def _warm_sascorer() -> None:
+    """K-299 (18.09.2026, audit/findings/K.md): eagerly pay calculate_sa_score's
+    one-time lazy-import cost (sascorer's fpscores.pkl.gz load from RDKit's
+    Contrib directory) at worker startup instead of on whichever real user
+    request happens to be first. Live-profiled: the first-ever call in a
+    fresh process costs ~229ms; every call after that costs ~0.20ms -- a
+    ~1145x difference. This was previously misattributed as a genuine
+    per-request ADMET bottleneck (api/routes/pharma_discovery.py's Stage 5/7
+    "admet_ms", cited in docs/papers/CANDIDATE_REFERAT_DISCOVERY_ORACLE_
+    ADMET_CERT_2026.md §3.10 as "376.56ms, 55.8% of total runtime") --
+    corrected there once this fix was verified. Same pattern already
+    established for the WASM engine (api/routes/_engine_shared.py::
+    _warm_wasm_engine) -- gunicorn --preload is disabled for this image
+    (see docs/ARCHITECTURE.md's WASM fork-safety note), so each of the 4
+    workers independently pays this cost once at its own startup, never at
+    request time. Safe to call multiple times (no-op once _sascorer is set)."""
+    try:
+        calculate_sa_score("C")  # methane -- trivial, real, always parses
+        logger.info("cheminformatics: sascorer warm-up succeeded")
+    except Exception as e:
+        logger.warning("cheminformatics: sascorer warm-up failed (non-fatal): %s", e)
+
+
+# Trigger pre-warm at import time, same convention as _engine_shared.py's
+# WASM engine -- skipped in TEST_MODE (the unit test suite calls
+# calculate_sa_score directly plenty of times already; no need to force it
+# at every one of ~140 test-file imports).
+if os.environ.get("TEST_MODE", "").lower() != "true":
+    _warm_sascorer()
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Quick self-test (python api/utils/cheminformatics.py)
 # ─────────────────────────────────────────────────────────────────────────────

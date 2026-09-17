@@ -105,6 +105,57 @@ def is_valid_mask(topo_flags: np.ndarray, required_mask: int = REQUIRED_MASK) ->
     return (topo_flags & required_mask) == required_mask
 
 
+# K-298 (18.09.2026, audit/findings/K.md): Soft-Margin Gating -- an opt-in
+# continuous alternative to bit1's hard Lipinski cutoff above. K-290/291
+# measured the real cost of that hard cutoff: Stage 0-2 drops ~27% of true
+# actives (137/509 on a real blind DUD-E DPP4 test) before they ever reach
+# target-aware scoring, purely because a borderline compound (e.g.
+# MW=503.6, 3.6 Da over the 500 Da cutoff, otherwise fully compliant) is
+# indistinguishable from a wildly non-drug-like one under a binary check.
+#
+# Standard medicinal-chemistry technique (the same "smooth desirability"
+# idea QED itself already uses, just applied here to Stage 0's bit1
+# instead of a separate downstream score): a continuous penalty per
+# property, only above its upper bound, squared and scaled by how far
+# past a tolerance width (sigma) the value sits, then combined into a
+# multiplier via exp(-gamma * total_penalty) in (0, 1]. A compound right
+# at the boundary keeps a multiplier near 1.0; one far past it decays
+# toward 0 -- never a fabricated free pass, always a real, disclosed
+# penalty carried into the final score (api/utils/prefilter_jobs.py
+# multiplies it into score_3d instead of silently dropping the compound).
+#
+# Off by default (soft_margin_gating=False in run_cascade_stages) --
+# reproduces today's exact hard-cutoff behavior unless a caller opts in,
+# same discipline as every other cascade parameter added this project.
+_SOFT_MARGIN_PROFILE = {
+    # property: (upper_bound U, tolerance width sigma, weight w)
+    "mw":   (500.0, 50.0, 1.0),
+    "logp": (5.0, 0.5, 1.0),
+    "hbd":  (5.0, 1.0, 0.5),
+    "hba":  (10.0, 2.0, 0.5),
+}
+_SOFT_MARGIN_GAMMA = 0.5
+
+
+def soft_margin_multiplier(mw, logp, hbd, hba, gamma: float = _SOFT_MARGIN_GAMMA) -> float:
+    """Real-valued M_soft in (0, 1] -- 1.0 means fully within the standard
+    Lipinski profile on every property; values below 1.0 quantify how far
+    past the boundary the compound sits, one property at a time, summed.
+    None for any input is treated the same as the hard-cutoff's own
+    "unknown treated permissively" convention (see _lipinski's docstring)
+    -- returns 1.0 (no penalty applied) rather than guessing."""
+    if mw is None or logp is None or hbd is None or hba is None:
+        return 1.0
+    total_penalty = 0.0
+    for value, (upper, sigma, weight) in zip(
+        (mw, logp, hbd, hba), _SOFT_MARGIN_PROFILE.values()
+    ):
+        diff = max(0.0, float(value) - upper)
+        total_penalty += weight * (diff / sigma) ** 2
+    import math
+    return math.exp(-gamma * total_penalty)
+
+
 def scan_binary_slice(buffer: bytes, min_score: float, score_p: float) -> np.ndarray:
     """Vectorized scan: returns the compound_id array of every record
     that passes BOTH the topo_flags bitmask validity check and the
