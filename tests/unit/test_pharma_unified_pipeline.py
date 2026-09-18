@@ -196,6 +196,31 @@ class TestRunUnifiedPipelineJob:
         assert all(r["novelty_score"] is not None for r in completed["results"])
         assert all(0.0 <= r["novelty_score"] <= 1.0 for r in completed["results"])
 
+    @pytest.mark.asyncio
+    async def test_admet_ml_fields_present_on_results(self):
+        """K-304 (18.09.2026, pre-deployment audit): same gap class as
+        K-296 follow-up above -- K-301's real hERG/DILI/CNS ADMET ML
+        fields (herg_risk_source, p_herg_blocker, hepatotoxicity_risk,
+        p_dili, bbb_class, p_bbb_plus) are computed inside score_and_
+        enrich_compounds() -- shared by both the standalone Discovery
+        endpoint and this unified pipeline (K-294) -- but the unified
+        path's own DB write/response mapping never carried these 6
+        fields through (predates K-301). Only 2 leads requested, well
+        under _ML_ADMET_MAX_SAMPLE, so both should be ML-scored when
+        the model artifacts are available."""
+        from core.dili_herg_predictor import models_available as _herg_dili_available
+        if not _herg_dili_available():
+            pytest.skip("requires trained model artifacts for dili_herg_predictor")
+        completed = await _run_job(
+            "job-9", [("mol_1", ASPIRIN, 78.0), ("mol_2", CAFFEINE, 78.0)],
+        )
+        for key in ("herg_risk_source", "p_herg_blocker", "hepatotoxicity_risk",
+                    "p_dili", "bbb_class", "p_bbb_plus"):
+            assert all(key in r for r in completed["results"])
+        assert all(r["herg_risk_source"] == "ml" for r in completed["results"])
+        assert all(r["p_herg_blocker"] is not None for r in completed["results"])
+        assert all(r["bbb_class"] in ("CNS+", "CNS-") for r in completed["results"])
+
 
 # ── Upload endpoint ──────────────────────────────────────────────────────
 

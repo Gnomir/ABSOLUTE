@@ -16200,4 +16200,87 @@ alphafold_client, holomisha-міст тощо), НЕ логістика/фіна
 
 ---
 
+## K-304 (18.09.2026) — глибокий передеплойний аудит об'єднаного 9-етапного конвеєра: реальний баг знайдено й виправлено
+
+**Контекст:** партнер, готуючись до розгортання на сервері ("Я не можу
+більши тягнути цю екосистему... підготовка до розгортання на сервері"),
+попросив глибокий аудит 9-етапного конвеєра з фокусом на закриття
+заглушок. Метод: прямий Read/Grep усіх 4 файлів конвеєра
+(`api/routes/pharma_unified_pipeline.py`, `api/utils/
+unified_pipeline_jobs.py`, `api/utils/prefilter_jobs.py`,
+`api/routes/pharma_discovery.py`, разом 3582 рядки) — пошук TODO/stub/
+заглушок, звірка позиційних аргументів (клас бага K-298), перевірка
+InSERT/SELECT-відповідності схемі.
+
+**Знайдено (та сама категорія бага, що K-296 follow-up):** K-301 додав
+6 нових ADMET ML-полів (`herg_risk_source`, `p_herg_blocker`,
+`hepatotoxicity_risk`, `p_dili`, `bbb_class`, `p_bbb_plus`) у `lead`-
+словник спільної `score_and_enrich_compounds()` — але **корінна
+причина глибша, ніж просто відсутня колонка БД**: `run_unified_
+pipeline_job()`'s власний `final_leads`-список (allow-list dict
+comprehension, `api/utils/unified_pipeline_jobs.py:558-580`) НЕ
+використовує `**lead`-розпаковку, а явно перелічує поля — і K-301's
+6 нових полів туди просто не потрапили. Тобто навіть до того, як
+дані доходять до `mark_completed()`'s INSERT, вони вже відкинуті на
+рівень вище. Це підтверджено живо: перша версія регресійного тесту
+(з мокнутим `mark_completed`, той самий патерн, що вже існуючий
+`test_novelty_score_present_on_results`) впала одразу на `KeyError`
+до того, як я встиг дійти до перевірки самого SQL.
+
+**Виправлення (2 рівні):**
+1. `run_unified_pipeline_job()`'s `final_leads`-список — додано 6
+   полів через `lead.get(...)` (корінна причина).
+2. `mark_completed()`'s INSERT + `get_job()`'s SELECT/response-словник
+   — додано ті самі 6 полів (звичайний DB-рівень, той самий патерн,
+   що K-296 follow-up).
+3. Нова Alembic-міграція `unified_pipeline_admet_ml_001` (down_revision
+   `prefilter_soft_margin_001`, новий head) — `ADD COLUMN IF NOT EXISTS`
+   на 6 нових колонок таблиці `unified_pipeline_results`. Застосована
+   живо на реальній Postgres.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **388/388** (unified_pipeline+prefilter+discovery+pharma+zero_io_prefilter+cheminformatics регресія, +1 новий тест) |
+| 2. API | ✅ **Живо перевірено на реальному передеплоєному контейнері** |
+
+**Жива верифікація** (`POST /pharma/discovery/unified/upload` →
+`GET .../jobs/{job_id}`, `target=egfr`, реальний контейнер після
+перезбирання): 2/2 лідів несуть усі 6 нових полів через повний DB
+round-trip (`herg_risk_source=ml`, реальний розкид `p_herg_blocker`
+0,087-0,303, `hepatotoxicity_risk` HIGH/LOW різні, `bbb_class=CNS+`
+з різними `p_bbb_plus`). `missing_fields=[]`.
+
+**Інші перевірені ділянки конвеєра — без нових знахідок:**
+- Позиційні аргументи `run_unified_pipeline_job()` (роут ↔ сигнатура)
+  — звірено рядок-в-рядок, збігається точно (клас бага K-298 тут не
+  повторився).
+- `pains_smarts_alert=None` у Stage 0/0-1 глибинах пре-фільтра
+  (`prefilter_jobs.py:678,722`) — НЕ баг, свідомий, задокументований
+  (K-265) depth/speed trade-off; `full`-каскад його реально заповнює
+  одним відкладеним проходом (рядок 894-906).
+- Жодних `print()`, голих `except: pass`, TODO/FIXME/hardcoded
+  localhost у жодному з 4 файлів конвеєра.
+
+**Знайдено, але НЕ виправлено сьогодні (процесна, не кодова
+знахідка, задокументована за Принципом 5):** `docker-entrypoint.sh`
+не застосовує Alembic-міграції автоматично (лише сідить SQLite-
+дев-фолбек БД); `scripts/check_production_ready.py` не перевіряє стан
+міграцій узагалі. На реальному сервері після деплою потрібно вручну
+виконати `alembic upgrade head` проти prod Postgres — інакше кожен
+ендпоінт, що торкається нової колонки (як щойно доданих 6-ти),
+впаде з SQL-помилкою. Це стосується всієї платформи, не лише
+медицини — тому лише задокументовано тут, не виправлено мовчки в
+чужому обсязі.
+
+**Файли:** `api/utils/unified_pipeline_jobs.py`,
+`alembic/versions/unified_pipeline_admet_ml_001_add_columns.py`,
+`tests/unit/test_pharma_unified_pipeline.py` (+1 тест),
+`experiments/pharma_discovery_e2e/
+k304_unified_admet_ml_live_verify.py` +
+`k304_unified_admet_ml_live_verify_result.json`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
