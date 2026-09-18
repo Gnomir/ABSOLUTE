@@ -30,7 +30,7 @@ import { ModuleLayout } from '@/components/module/ModuleLayout';
 import {
   type SessionInfo, type ToolCallLogEntry, type ChatMessage, type PastSession,
   type AgentMode, type UserLevel, ACCENT, CHAT_TEMPLATES, TOOL_LABELS,
-  humanizeToolCall, formatRelativeTime, MarkdownMessage, CopyButton,
+  humanizeToolCall, formatRelativeTime, MarkdownMessage, CopyButton, EngineBadge,
 } from '@/lib/lab-assistant-shared';
 
 // ─── Types (page-specific -- not shared with FloatingAssistant) ───────────────
@@ -333,6 +333,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
         turn: data.turn,
         timestamp: Date.now(),
         tools_called: Array.isArray(data.tools_called) ? data.tools_called : undefined,
+        engine: data.engine === 'llm' || data.engine === 'rule_based' ? data.engine : undefined,
       }]);
       if (data.turn === 1) fetchPastSessions();  // this chat just earned its title
     } catch (e: unknown) {
@@ -677,6 +678,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
                   }}>
                     <span>{formatRelativeTime(msg.timestamp)}</span>
                     {msg.turn !== undefined && <span>· turn {msg.turn}</span>}
+                    {msg.role === 'assistant' && <EngineBadge engine={msg.engine} />}
                     {msg.role === 'assistant' && <CopyButton text={msg.content} />}
                   </div>
                 </div>

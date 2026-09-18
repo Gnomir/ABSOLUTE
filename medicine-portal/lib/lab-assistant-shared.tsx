@@ -46,6 +46,16 @@ export interface ChatMessage {
   turn?: number;
   timestamp: number;
   tools_called?: ToolCallLogEntry[];
+  // K-311 (19.09.2026, audit/findings/K.md): partner, live-observed --
+  // "Розумний чи шаблонний" needed to be visible per message, not a
+  // one-time disclaimer. "llm" = the client's own BYOK model actually
+  // answered; "rule_based" = the narrow pattern-matching fallback (no
+  // key configured, OR a configured key's call failed and
+  // api/utils/lab_agent.py::_llm_respond() silently fell back --
+  // honestly reported either way, see that function's own docstring).
+  // Undefined only for the static session-start greeting, which isn't
+  // model-generated at all.
+  engine?: 'llm' | 'rule_based';
 }
 
 // GET /lab/sessions -- durable chat history: every chat that's had at
@@ -236,5 +246,33 @@ export function CopyButton({ text }: { text: string }) {
     >
       {copied ? <Check size={11} /> : <Copy size={11} />}
     </button>
+  );
+}
+
+// K-311: compact, always-visible per-message indicator -- "Розумний"
+// (real BYOK LLM answered) vs "Шаблонний" (rule-based pattern match, no
+// key configured or the LLM call failed and silently fell back). Renders
+// nothing for the static session-start greeting (engine is undefined
+// there -- it was never model-generated at all, labeling it either way
+// would be dishonest).
+export function EngineBadge({ engine }: { engine?: 'llm' | 'rule_based' }) {
+  if (!engine) return null;
+  const isLlm = engine === 'llm';
+  return (
+    <span
+      title={isLlm
+        ? 'Відповів реальний AI-провайдер (ваш BYOK-ключ)'
+        : 'Шаблонна відповідь без підключеної AI-моделі — розпізнає обмежений набір запитів. Додайте API-ключ у НАЛАШТУВАННЯ → API KEY для повного розуміння.'}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '0.2rem',
+        fontFamily: 'var(--font-mono)', fontSize: '0.52rem', fontWeight: 700,
+        padding: '0.05rem 0.35rem', borderRadius: '0.6rem', letterSpacing: '0.03em',
+        ...(isLlm
+          ? { color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)', background: 'rgba(28,138,75,0.1)' }
+          : { color: 'var(--amber, #d97706)', border: '1px solid rgba(217,119,6,0.4)', background: 'rgba(217,119,6,0.1)' }),
+      }}
+    >
+      {isLlm ? '🧠 РОЗУМНИЙ' : '📋 ШАБЛОННИЙ'}
+    </span>
   );
 }

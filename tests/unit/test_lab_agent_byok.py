@@ -220,11 +220,12 @@ class TestLlmRespondEmptyResponseRetry:
         provider = MagicMock()
         provider.complete = fake_complete
 
-        text, tools_called = await _llm_respond(provider, session, "hello")
+        text, tools_called, engine = await _llm_respond(provider, session, "hello")
 
         assert text == "Real answer after retry"
         assert call_count["n"] == 2
         assert tools_called == []
+        assert engine == "llm"
 
     @pytest.mark.asyncio
     async def test_two_consecutive_empty_responses_fall_back_to_rule_based(self):
@@ -235,10 +236,14 @@ class TestLlmRespondEmptyResponseRetry:
         provider = MagicMock()
         provider.complete = MagicMock(side_effect=EmptyProviderResponse("still empty"))
 
-        text, tools_called = await _llm_respond(provider, session, "hello, what can you do?")
+        text, tools_called, engine = await _llm_respond(provider, session, "hello, what can you do?")
 
         # No unhandled exception -- degrades exactly like a missing/invalid key
         assert isinstance(text, str) and len(text) > 0
+        # K-311: this IS the exact case the engine flag exists for -- a
+        # configured provider that failed must be honestly reported as
+        # rule_based, not "llm" just because a provider object existed.
+        assert engine == "rule_based"
 
 
 # ─── _llm_respond() — tool-iteration cap ──────────────────────────────────────
@@ -270,10 +275,11 @@ class TestLlmRespondIterationCap:
         provider = MagicMock()
         provider.complete = fake_complete
 
-        text, tools_called = await _llm_respond(provider, session, "multi-part question")
+        text, tools_called, engine = await _llm_respond(provider, session, "multi-part question")
 
         assert text == "Synthesized final answer from gathered data"
         assert len(tools_called) == _MAX_LLM_TOOL_ITERATIONS
+        assert engine == "llm"
 
 
 # ─── list_my_compounds tool — per-user isolation ──────────────────────────────

@@ -1650,7 +1650,10 @@ async def agent_respond(session: AgentSession, user_message: str) -> dict:
         # Try the client's own BYOK LLM provider first
         provider = await _get_llm_provider(session)
         if provider:
-            response_text, tools_called = await _llm_respond(
+            # engine comes FROM the call, not from provider's truthiness --
+            # _llm_respond silently falls back to rule-based internally on
+            # any provider exception, so only it knows what really ran.
+            response_text, tools_called, engine = await _llm_respond(
                 provider, session, user_message
             )
         else:
@@ -1660,6 +1663,7 @@ async def agent_respond(session: AgentSession, user_message: str) -> dict:
                 {"tool": t[0], "result_keys": list(t[1].keys()), "result_preview": _bounded_preview(t[1])}
                 for t in raw_tools
             ]
+            engine = "rule_based"
 
         # SEMI_AUTO: prepend error notice if issues found
         if session.mode == AgentMode.SEMI_AUTO and errors_detected:
@@ -1695,6 +1699,11 @@ async def agent_respond(session: AgentSession, user_message: str) -> dict:
             "errors_detected": errors_detected,
             "session_id": session.session_id,
             "turn": session.total_turns,
+            # K-311: "llm" (real BYOK model) or "rule_based" (pattern-
+            # matching fallback, no key configured or the LLM call itself
+            # failed) -- the frontend shows this per message so a user
+            # never mistakes a narrow template match for full understanding.
+            "engine": engine,
         }
 
 
@@ -1719,7 +1728,7 @@ async def _complete_with_retry(provider, messages, tools, system, session_id: st
         return await asyncio.to_thread(provider.complete, messages, tools=tools, system=system)
 
 
-async def _llm_respond(provider, session: AgentSession, user_message: str) -> tuple[str, list]:
+async def _llm_respond(provider, session: AgentSession, user_message: str) -> tuple[str, list, str]:
     """Use the client's own BYOK LLM provider with AQOE tools.
 
     Provider-agnostic (api/utils/llm_providers.py::LLMProvider contract) --
@@ -1729,6 +1738,16 @@ async def _llm_respond(provider, session: AgentSession, user_message: str) -> tu
     agent_shells/pharma_screening_assistant/shell/agent.py, session 230)
     rather than each provider's native structured tool-result format --
     simpler and uniform across Anthropic/Gemini/OpenAI-compatible.
+
+    K-311 (19.09.2026, audit/findings/K.md): partner, live-observed
+    confusion from the rule-based fallback's narrow pattern matching --
+    "Розумний чи шаблонний" (smart or template-based) should be visible
+    per message in the UI. Returns a 3rd element, the REAL engine used
+    ("llm" or "rule_based") -- this function already silently falls back
+    to rule-based internally on any provider exception (see except below,
+    pre-existing behavior, unchanged), so the caller cannot honestly
+    infer the engine from whether a provider object was passed in; it
+    must ask this function what actually happened.
     """
     try:
         system_prompt = _get_system_prompt(session.mode, session.user_level)
@@ -1773,7 +1792,7 @@ async def _llm_respond(provider, session: AgentSession, user_message: str) -> tu
             )
             response_text = final_resp.text or "Досягнуто ліміту кроків інструментів для цього ходу."
 
-        return response_text or "Готово.", tools_called
+        return response_text or "Готово.", tools_called, "llm"
 
     except Exception as exc:
         logger.warning("BYOK LLM provider error: %s — falling back to rule-based", exc)
@@ -1782,7 +1801,7 @@ async def _llm_respond(provider, session: AgentSession, user_message: str) -> tu
             {"tool": t[0], "result_keys": list(t[1].keys()), "result_preview": _bounded_preview(t[1])}
             for t in raw_tools
         ]
-        return text, tools
+        return text, tools, "rule_based"
 
 
 # ─── Auto mode: full pipeline ─────────────────────────────────────────────────

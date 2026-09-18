@@ -619,6 +619,44 @@ class TestAgentRespond:
         assert result["turn"] == 1
 
     @pytest.mark.asyncio
+    async def test_engine_field_is_rule_based_without_a_provider(self):
+        # K-311 (19.09.2026, audit/findings/K.md): partner, live-observed --
+        # "Розумний чи шаблонний" (smart or template-based) needed to be
+        # visible per message. agent_respond() used to have no field at
+        # all distinguishing a real LLM answer from the narrow rule-based
+        # pattern match, so a user had no way to know which one they got.
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=None)):
+            result = await agent_respond(session, "hello")
+        assert result["engine"] == "rule_based"
+
+    @pytest.mark.asyncio
+    async def test_engine_field_is_llm_with_a_working_provider(self):
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        from api.utils.llm_providers import ProviderResponse
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        provider = MagicMock()
+        provider.complete = MagicMock(return_value=ProviderResponse(text="A real model answer", tool_calls=[]))
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=provider)):
+            result = await agent_respond(session, "hello")
+        assert result["engine"] == "llm"
+
+    @pytest.mark.asyncio
+    async def test_engine_field_is_rule_based_when_provider_call_fails(self):
+        # The case the flag most needs to get right: a real BYOK key is
+        # configured (provider truthy) but the call itself fails -- must
+        # be honestly reported as rule_based, not "llm" just because a
+        # provider object existed at the call site.
+        from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
+        session = create_session(AgentMode.MANUAL, UserLevel.PROFESSIONAL, _TEST_USER_A)
+        provider = MagicMock()
+        provider.complete = MagicMock(side_effect=RuntimeError("provider exploded"))
+        with patch("api.utils.lab_agent._get_llm_provider", AsyncMock(return_value=provider)):
+            result = await agent_respond(session, "hello")
+        assert result["engine"] == "rule_based"
+
+    @pytest.mark.asyncio
     async def test_semi_auto_detects_error(self):
         from api.utils.lab_agent import create_session, agent_respond, AgentMode, UserLevel
         session = create_session(AgentMode.SEMI_AUTO, UserLevel.PROFESSIONAL, _TEST_USER_A)

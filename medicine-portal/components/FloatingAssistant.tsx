@@ -25,7 +25,7 @@ import {
 import apiClient, { extractApiError } from '@/lib/api-client';
 import {
   type SessionInfo, type ChatMessage, type PastSession, type AgentMode,
-  ACCENT, humanizeToolCall, formatRelativeTime, MarkdownMessage, CopyButton,
+  ACCENT, humanizeToolCall, formatRelativeTime, MarkdownMessage, CopyButton, EngineBadge,
 } from '@/lib/lab-assistant-shared';
 
 export function FloatingAssistant() {
@@ -130,6 +130,7 @@ export function FloatingAssistant() {
         turn: data.turn,
         timestamp: Date.now(),
         tools_called: Array.isArray(data.tools_called) ? data.tools_called : undefined,
+        engine: data.engine === 'llm' || data.engine === 'rule_based' ? data.engine : undefined,
       }]);
       if (data.turn === 1) fetchPastSessions();
     } catch (e: unknown) {
@@ -253,6 +254,7 @@ export function FloatingAssistant() {
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.54rem', color: 'var(--text-dim)' }}>
                       <span>{formatRelativeTime(msg.timestamp)}</span>
+                      {msg.role === 'assistant' && <EngineBadge engine={msg.engine} />}
                       {msg.role === 'assistant' && <CopyButton text={msg.content} />}
                     </div>
                   </div>
