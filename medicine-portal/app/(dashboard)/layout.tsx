@@ -3,6 +3,7 @@
 import Sidebar from '@/components/Sidebar';
 import { LicenseBanner } from '@/components/LicenseBanner';
 import { ErrorReportWidget } from '@/components/ErrorReportWidget';
+import { FloatingAssistant } from '@/components/FloatingAssistant';
 import { useAuth } from '@/lib/context/auth-context';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -104,6 +105,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </main>
 
             <ErrorReportWidget />
+            {/* K-310 (19.09.2026, audit/findings/K.md): mounted here, not
+                inside {children} -- Next.js never remounts a layout on
+                client-side navigation between pages it wraps, so this
+                widget's own session/message state survives page-to-page
+                navigation exactly as the partner asked for ("рухаємось
+                по різним сторінках, а чат буде незмінним"). */}
+            <FloatingAssistant />
         </div>
     );
 }

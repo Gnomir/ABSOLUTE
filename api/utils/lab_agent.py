@@ -1341,6 +1341,23 @@ _PROTEIN_RE = re.compile(
     r'tp53|egfr|her2|ace2|spike protein)\b',
     re.I
 )
+# K-310 (19.09.2026, audit/findings/K.md, live-verified via the new
+# floating widget): "Знайди структуру білка KRAS" fell through to the
+# generic help response -- _PROTEIN_RE above is a fixed ~13-name
+# whitelist, and KRAS (a major, real oncology target) simply isn't on
+# it, nor could any future target be without another code change.
+# protein_lookup itself (_execute_tool -> alphafold_client.fetch_protein)
+# already handles a genuinely unknown name honestly ("не знайдено в
+# UniProt/AlphaFold") -- the real gap was the GATE deciding whether to
+# even try, not the tool itself. This trigger-phrase pattern lets any
+# explicitly-named protein reach the real API (which decides found/not
+# found), instead of a permanently-incomplete hardcoded list silently
+# rejecting valid queries before they're ever attempted.
+_PROTEIN_TRIGGER_RE = re.compile(
+    r'(?:білок[а-яіїєU]*|protein|структур[а-яіїєU]*)\s+(?:\w+\s+){0,2}?'
+    r'([A-Za-z][A-Za-z0-9-]{1,24})\b',
+    re.I
+)
 _SMILES_RE = re.compile(r'[A-Z][a-z]?(?:\d+)?(?:[A-Z][a-z]?(?:\d+)?)+')
 
 
@@ -1372,7 +1389,13 @@ async def _rule_based_response(
     # so a message that only named the target -- no generic word at all --
     # fell straight through to the generic help response).
     mol_match = _MOLECULE_RE.search(message)
-    prot_match = _PROTEIN_RE.search(message)
+    # K-310: an explicit trigger phrase ("білок X"/"структуру білка X"/
+    # "protein X") is tried FIRST -- it reaches the real protein_lookup
+    # tool (and its honest found/not-found answer) for ANY named target,
+    # not just the ~13 on the fixed _PROTEIN_RE whitelist below. That
+    # whitelist stays as a fallback for a bare mention with no trigger
+    # word at all (e.g. "Tell me about EGFR signaling").
+    prot_match = _PROTEIN_TRIGGER_RE.search(message) or _PROTEIN_RE.search(message)
 
     if mol_match:
         mol_name = mol_match.group(0)
@@ -1389,7 +1412,12 @@ async def _rule_based_response(
             )
 
     elif prot_match:
-        prot_name = prot_match.group(0)
+        # Both _PROTEIN_TRIGGER_RE and _PROTEIN_RE capture the actual name
+        # in group(1) -- for _PROTEIN_RE the whole pattern IS the single
+        # capture group so group(1) == group(0) there (live-verified);
+        # for _PROTEIN_TRIGGER_RE group(0) also includes the "білок"/
+        # "структуру" trigger-phrase prefix, so group(1) is required.
+        prot_name = prot_match.group(1)
         tool_result = await _execute_tool("protein_lookup", {"protein": prot_name})
         tool_results.append(("protein_lookup", tool_result))
 

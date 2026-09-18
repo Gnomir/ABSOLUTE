@@ -551,6 +551,44 @@ class TestRuleBasedFallback:
         assert text != _format_help_response(session)
         assert "egfr" in text.lower()
 
+    @pytest.mark.asyncio
+    async def test_protein_not_on_fixed_whitelist_still_reaches_real_lookup(self):
+        # K-310 (19.09.2026, audit/findings/K.md) -- live-verified via the
+        # new FloatingAssistant widget: "Знайди структуру білка KRAS" fell
+        # through to the generic help response because _PROTEIN_RE is a
+        # fixed ~13-name whitelist and KRAS (a major, real oncology
+        # target) isn't on it -- nor could any future target be without
+        # another code change. _PROTEIN_TRIGGER_RE now recognizes the
+        # explicit "структуру білка X" trigger phrase for ANY name and
+        # lets the real protein_lookup tool decide found/not-found,
+        # instead of a permanently-incomplete hardcoded list silently
+        # rejecting the query before it's ever attempted.
+        from api.utils.lab_agent import create_session, AgentMode, UserLevel, _rule_based_response, _format_help_response
+        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
+        mock_tool = AsyncMock(return_value={
+            "found": True, "uniprot_id": "P01116", "gene_name": "KRAS",
+            "organism": "Homo sapiens", "sequence_length": 189,
+            "plddt_score": 91.2, "confidence_tier": "very_high",
+            "has_structure": True,
+        })
+        with patch("api.utils.lab_agent._execute_tool", mock_tool):
+            text, tools = await _rule_based_response("Знайди структуру білка KRAS", session)
+        assert text != _format_help_response(session)
+        assert tools and tools[0][0] == "protein_lookup"
+        mock_tool.assert_awaited_once_with("protein_lookup", {"protein": "KRAS"})
+
+    @pytest.mark.asyncio
+    async def test_protein_not_on_whitelist_and_not_found_gives_honest_answer(self):
+        # The other half of the same fix: a trigger-phrase match on a
+        # genuinely nonexistent name must reach the tool's real
+        # not-found path, not silently succeed or crash.
+        from api.utils.lab_agent import create_session, AgentMode, UserLevel, _rule_based_response
+        session = create_session(AgentMode.MANUAL, UserLevel.BEGINNER, _TEST_USER_A)
+        with patch("api.utils.lab_agent._execute_tool",
+                   AsyncMock(return_value={"found": False})):
+            text, tools = await _rule_based_response("Знайди структуру білка NOTAREALPROTEINXYZ", session)
+        assert "не знайдено" in text.lower()
+
     def test_egfr_inhibitor_names_recognized(self):
         # This platform's own UI quick-start templates and research
         # validation name these five EGFR inhibitors by name -- the

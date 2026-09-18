@@ -7,7 +7,6 @@ import {
   Award,
   Bot,
   Check,
-  Copy,
   Eye,
   EyeOff,
   FlaskConical,
@@ -23,45 +22,18 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import ReactMarkdown, { type Components } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { ModuleLayout } from '@/components/module/ModuleLayout';
+// K-310 (19.09.2026, audit/findings/K.md): shared with the new floating
+// widget (components/FloatingAssistant.tsx) -- see lib/lab-assistant-
+// shared.tsx's own header comment for why this must not be duplicated.
+import {
+  type SessionInfo, type ToolCallLogEntry, type ChatMessage, type PastSession,
+  type AgentMode, type UserLevel, ACCENT, CHAT_TEMPLATES, TOOL_LABELS,
+  humanizeToolCall, formatRelativeTime, MarkdownMessage, CopyButton,
+} from '@/lib/lab-assistant-shared';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface SessionInfo {
-  session_id: string;
-  mode: string;
-  user_level: string;
-  greeting?: string;
-  instructions?: string;
-  status: string;
-}
-
-// GET /lab/session/{id}/ask -- agent_respond()'s tools_called, previously
-// computed by the backend and silently discarded here (same "real data
-// computed, then thrown away before the UI" pattern found and fixed
-// several times earlier this session -- grover_math.py's epsilon clamp,
-// pharma_discovery.py's amplitude disclosure, chemistry.py's
-// homo_lumo_gap_note). result_preview is a size-bounded real slice of
-// what the tool actually returned (core/… no -- api/utils/lab_agent.py::
-// _bounded_preview()), not just field names.
-interface ToolCallLogEntry {
-  tool: string;
-  input?: Record<string, unknown>;
-  result_keys?: string[];
-  result_preview?: unknown;
-}
-
-interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-  error_detected?: boolean;
-  turn?: number;
-  timestamp: number;
-  tools_called?: ToolCallLogEntry[];
-}
+// ─── Types (page-specific -- not shared with FloatingAssistant) ───────────────
 
 interface AutoResult {
   status: string;
@@ -105,21 +77,6 @@ interface CredentialInfo {
   updated_at: string | null;
 }
 
-// GET /lab/sessions -- durable chat history behind "кабінет як дашборд
-// активності": every chat that's had at least one real message, named
-// (title) and resumable, regardless of whether it's still active or
-// already marked complete.
-interface PastSession {
-  session_id: string;
-  mode: string;
-  user_level: string;
-  title: string | null;
-  status: string;
-  total_turns: number;
-  created_at: string;
-  updated_at: string;
-}
-
 const PROVIDER_LABELS: Record<string, string> = {
   anthropic: 'Claude (Anthropic)',
   gemini: 'Gemini (Google)',
@@ -129,31 +86,16 @@ const PROVIDER_LABELS: Record<string, string> = {
   openrouter: 'OpenRouter (мультимодельний)',
 };
 
-type AgentMode = 'manual' | 'semi_auto';
-type UserLevel = 'professional' | 'beginner';
-
-const ACCENT = 'var(--mint)';
-
-// ─── Quick-start templates ────────────────────────────────────────────────────
-// 2026-08-09: was generic OTC-drug examples (Ibuprofen/Aspirin/Paracetamol) that
-// said nothing about what this platform actually does differently — replaced
-// with examples that reflect the real, differentiated capabilities built into
-// this pipeline: target-aware EGFR/kinase screening (core/target_reference_
-// screening.py), CNS-penetration ML (core/cns_penetration_predictor.py), and
-// cascade multi-stage screening (/pharma/cascade-screen).
-
-const CHAT_TEMPLATES: { label: string; message: string; mode: AgentMode }[] = [
-  { label: 'Скринінг за мішенню', message: "Перевір спорідненість Gefitinib до EGFR і розрахуй ADMET", mode: 'semi_auto' },
-  { label: 'CNS-проникнення', message: "Чи проникає ця сполука через гематоенцефалічний бар'єр — перевір Caffeine", mode: 'semi_auto' },
-  { label: 'Каскадний скринінг', message: 'Поясни каскадний скринінг Lipinski → ADMET → VQE', mode: 'manual' },
-  { label: 'Формула AQOE', message: 'Що таке cos²(2εθ) в контексті AQOE?', mode: 'manual' },
-];
-
 const AUTO_TEMPLATES = [
   'Оціни Gefitinib як інгібітор EGFR — спорідненість, ADMET, CNS-проникнення',
   'Знайди кандидатів для NSCLC з високою спорідненістю до EGFR серед моєї бібліотеки',
   'Проаналізуй Osimertinib: PubChem + AlphaFold + VQE + ADMET + сертифікат',
   'Порівняй ADMET-профілі Erlotinib та Afatinib для вибору кандидата',
+  // K-309 (19.09.2026, audit/findings/K.md): партнерський приклад ("зроби
+  // скринінг сполук, та проведи тестування, додатково верифікуй") --
+  // pharma_discovery_screen + verify_reproducibility, обидва реальні
+  // інструменти в api/utils/lab_agent.py::_execute_tool().
+  'Проскринінгуй мою бібліотеку сполук проти EGFR і перевір відтворюваність результату',
 ];
 
 // ─── Shared styles ────────────────────────────────────────────────────────────
@@ -190,92 +132,6 @@ const modeBadgeStyle: Record<AgentMode, React.CSSProperties> = {
     border: '1px solid rgba(28,138,75,0.4)',
   },
 };
-
-// ─── Message rendering helpers ─────────────────────────────────────────────────
-
-function formatRelativeTime(ts: number): string {
-  const diffSec = Math.round((Date.now() - ts) / 1000);
-  if (diffSec < 5) return 'щойно';
-  if (diffSec < 60) return `${diffSec}с тому`;
-  const diffMin = Math.round(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}хв тому`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}год тому`;
-  return new Date(ts).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });
-}
-
-// Backend responses (both rule-based templates and real LLM output) use
-// markdown -- **bold**, `| tables |`, bullet lists -- but the old renderer
-// was a raw <pre>, so users saw literal asterisks/pipe characters instead
-// of formatted text. Component overrides keep the existing dark/mono theme
-// rather than react-markdown's default styling.
-const markdownComponents: Components = {
-  p: ({ children }) => <p style={{ margin: '0 0 0.5rem 0' }}>{children}</p>,
-  strong: ({ children }) => <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{children}</strong>,
-  ul: ({ children }) => <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>{children}</ul>,
-  ol: ({ children }) => <ol style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>{children}</ol>,
-  li: ({ children }) => <li style={{ marginBottom: '0.2rem' }}>{children}</li>,
-  code: ({ children }) => (
-    <code style={{
-      fontFamily: 'var(--font-mono)', fontSize: '0.85em',
-      background: 'var(--bg-void)', padding: '0.1rem 0.3rem', borderRadius: '3px',
-    }}>{children}</code>
-  ),
-  table: ({ children }) => (
-    <div style={{ overflowX: 'auto', margin: '0.5rem 0' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.85em' }}>{children}</table>
-    </div>
-  ),
-  th: ({ children }) => (
-    <th style={{
-      textAlign: 'left', padding: '0.3rem 0.6rem', borderBottom: '1px solid var(--border)',
-      color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', textTransform: 'uppercase',
-    }}>{children}</th>
-  ),
-  td: ({ children }) => <td style={{ padding: '0.3rem 0.6rem', borderBottom: '1px solid var(--border)' }}>{children}</td>,
-  h1: ({ children }) => <h3 style={{ fontSize: '0.95em', margin: '0.5rem 0 0.25rem', color: 'var(--text-primary)' }}>{children}</h3>,
-  h2: ({ children }) => <h3 style={{ fontSize: '0.9em', margin: '0.5rem 0 0.25rem', color: 'var(--text-primary)' }}>{children}</h3>,
-  h3: ({ children }) => <h3 style={{ fontSize: '0.85em', margin: '0.4rem 0 0.2rem', color: 'var(--text-primary)' }}>{children}</h3>,
-  a: ({ children, href }) => <a href={href} style={{ color: 'var(--cyan)' }} target="_blank" rel="noopener noreferrer">{children}</a>,
-  hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.5rem 0' }} />,
-  blockquote: ({ children }) => (
-    <blockquote style={{ borderLeft: '2px solid var(--border)', paddingLeft: '0.6rem', margin: '0.4rem 0', color: 'var(--text-dim)' }}>
-      {children}
-    </blockquote>
-  ),
-};
-
-function MarkdownMessage({ content }: { content: string }) {
-  return (
-    <div style={{ lineHeight: 1.6 }}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{content}</ReactMarkdown>
-    </div>
-  );
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch { /* clipboard permission denied — silently ignore */ }
-      }}
-      title="Копіювати відповідь"
-      style={{
-        display: 'flex', alignItems: 'center', gap: '0.25rem',
-        background: 'none', border: 'none', cursor: 'pointer', padding: '0.15rem',
-        color: copied ? 'var(--mint)' : 'var(--text-dim)',
-        fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
-      }}
-    >
-      {copied ? <Check size={11} /> : <Copy size={11} />}
-    </button>
-  );
-}
 
 // ─── Chat Tab ─────────────────────────────────────────────────────────────────
 
@@ -702,6 +558,47 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
         </div>
       )}
 
+      {/* K-309 (19.09.2026, audit/findings/K.md): real, honest onboarding
+          -- example prompts mapped 1:1 to the 12 real backend tools
+          (api/utils/lab_agent.py::_execute_tool(), verified against that
+          function, not invented) -- replaces the old marketing comparison
+          table this page used to open with. Only shown before the first
+          message, same as the old table's !chatActive condition. */}
+      {messages.length === 0 && !session && (
+        <div style={{ borderRadius: '0.75rem', border: '1px solid var(--border)', background: 'var(--bg-panel)', padding: '1rem' }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
+            Що реально можна запитати
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.6rem' }}>
+            {[
+              { icon: <FlaskConical size={13} />, prompt: 'Проскринінгуй мою бібліотеку сполук проти EGFR' },
+              { icon: <Award size={13} />, prompt: 'Згенеруй сертифікат EU AI Act для цього результату' },
+              { icon: <ShieldCheck size={13} />, prompt: 'Перевір відтворюваність цього скринінгу' },
+              { icon: <Zap size={13} />, prompt: 'Розкажи про Гефітиніб — формула, властивості, ADMET' },
+              { icon: <MessageSquare size={13} />, prompt: 'Знайди структуру білка EGFR в AlphaFold' },
+              { icon: <Sparkles size={13} />, prompt: 'Розрахуй енергію основного стану цієї молекули (VQE)' },
+            ].map((ex, i) => (
+              <button
+                key={i}
+                onClick={() => { setInput(ex.prompt); autoResize(inputRef.current); inputRef.current?.focus(); }}
+                style={{
+                  textAlign: 'left', display: 'flex', alignItems: 'flex-start', gap: '0.5rem',
+                  background: 'var(--bg-void)', borderRadius: '0.5rem', padding: '0.65rem 0.75rem',
+                  border: '1px solid var(--border)', cursor: 'pointer', color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-mono)', fontSize: '0.65rem', lineHeight: 1.4,
+                }}
+              >
+                <span style={{ color: 'var(--mint)', flexShrink: 0, marginTop: '0.1rem' }}>{ex.icon}</span>
+                {ex.prompt}
+              </button>
+            ))}
+          </div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginTop: '0.75rem' }}>
+            Натисніть приклад, щоб підставити його в поле — ви завжди можете відредагувати перед надсиланням.
+          </p>
+        </div>
+      )}
+
       {/* Chat window — only takes up space once there's something to show;
           the input below is always available, even before any messages. */}
       {messages.length > 0 && (
@@ -740,21 +637,24 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
                     ? <MarkdownMessage content={msg.content} />
                     : <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{msg.content}</p>}
                   {msg.tools_called && msg.tools_called.length > 0 && (
-                    <details style={{ marginTop: '0.5rem' }}>
-                      <summary style={{
-                        display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer',
-                        fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', fontWeight: 600,
-                      }}>
-                        <Wrench size={11} />Дії агента ({msg.tools_called.length})
-                      </summary>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.4rem' }}>
-                        {msg.tools_called.map((tc, ti) => (
-                          <div key={ti} style={{
-                            background: 'var(--bg-void)', border: '1px solid rgba(59,130,246,0.25)',
-                            borderRadius: '0.4rem', padding: '0.5rem 0.6rem',
-                          }}>
-                            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--cyan)', fontWeight: 700, margin: 0 }}>
-                              {tc.tool}
+                    <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        <Wrench size={11} />Що зробив агент
+                      </div>
+                      {msg.tools_called.map((tc, ti) => (
+                        <details key={ti} style={{
+                          background: 'var(--bg-void)', border: '1px solid rgba(59,130,246,0.25)',
+                          borderRadius: '0.4rem', padding: '0.45rem 0.6rem',
+                        }}>
+                          <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <Check size={11} style={{ color: 'var(--mint)', flexShrink: 0 }} />
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.66rem', color: 'var(--text-primary)' }}>
+                              {humanizeToolCall(tc)}
+                            </span>
+                          </summary>
+                          <div style={{ marginTop: '0.4rem', paddingTop: '0.4rem', borderTop: '1px solid var(--border)' }}>
+                            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)', margin: '0 0 0.2rem 0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              {TOOL_LABELS[tc.tool] ?? tc.tool} — технічні деталі
                             </p>
                             {tc.input && (
                               <pre style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', margin: '0.25rem 0 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
@@ -767,9 +667,9 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
                               </pre>
                             )}
                           </div>
-                        ))}
-                      </div>
-                    </details>
+                        </details>
+                      ))}
+                    </div>
                   )}
                   <div style={{
                     display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.375rem',
@@ -1357,13 +1257,6 @@ function useLiveStats() {
 
 export default function LabPage() {
   const { benchLoading, engineOps, modeCount } = useLiveStats();
-  // The comparison block below is useful context before you start chatting,
-  // but pure overhead once you're mid-conversation — it used to stay fixed
-  // at full height regardless, pushing the chat further down the page and
-  // forcing more scrolling on every reply. Auto-collapse it while a chat
-  // session is active; it comes back the moment you end the session.
-  const [chatActive, setChatActive] = useState(false);
-  const onSessionActiveChange = useCallback((active: boolean) => setChatActive(active), []);
 
   return (
     <ModuleLayout
@@ -1383,33 +1276,23 @@ export default function LabPage() {
         { label: 'Agent Modes', value: modeCount != null ? String(modeCount) : '…', delta: 'manual · semi · auto' },
       ]}
       tabs={[
-        { id: 'chat', label: 'Chat Session', icon: <MessageSquare size={14} />, content: <ChatTab onSessionActiveChange={onSessionActiveChange} /> },
+        { id: 'chat', label: 'Chat Session', icon: <MessageSquare size={14} />, content: <ChatTab /> },
         { id: 'auto', label: 'Auto Pipeline', icon: <Sparkles size={14} />, content: <AutoTab /> },
         { id: 'capabilities', label: 'Capabilities', icon: <Wrench size={14} />, content: <CapabilitiesTab /> },
         { id: 'settings', label: 'API Key', icon: <Key size={14} />, content: <SettingsTab /> },
       ]}
     >
-      {!chatActive && (
-        <div style={{ marginTop: '0.5rem', borderRadius: '0.75rem', border: '1px solid var(--border)', background: 'var(--bg-panel)', padding: '1rem' }}>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
-            Why LabAssistant vs Schrödinger / ChemDraw / MatLab
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
-            {[
-              { vs: 'Schrödinger Suite', them: '$50K/yr + GPU cluster', us: 'O(1) AQOE, 1M compounds 42ms' },
-              { vs: 'MatLab Bioinformatics', them: 'No NL interface', us: 'Natural language → full pipeline' },
-              { vs: 'ChemDraw Cloud', them: 'Structure drawing only', us: 'PubChem + AlphaFold + ADMET' },
-              { vs: 'IBM Quantum', them: '-273°C + $15M hardware', us: '19V adapter, 0.001s, O(1)' },
-            ].map(c => (
-              <div key={c.vs} style={{ background: 'var(--bg-void)', borderRadius: '0.5rem', padding: '0.75rem', border: '1px solid var(--border)', fontFamily: 'var(--font-mono)', fontSize: '0.65rem' }}>
-                <p style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{c.vs}</p>
-                <p style={{ color: 'var(--red)', marginBottom: '0.25rem' }}>❌ {c.them}</p>
-                <p style={{ color: 'var(--mint)' }}>✓ {c.us}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* K-309 (19.09.2026, audit/findings/K.md): this used to render a
+          "Why LabAssistant vs Schrödinger/ChemDraw/MatLab/IBM Quantum"
+          comparison table with unverified claims ("IBM Quantum: -273°C +
+          $15M hardware") -- comparing a pharma screening tool to quantum
+          hardware vendors is a category error, and none of these numbers
+          were ever measured against those actual products (partner:
+          "без вигадок та перебільшень"). Replaced with real, honest
+          onboarding -- example prompts mapped 1:1 to the 12 real backend
+          tools -- but that needs ChatTab's own `input`/`inputRef` state to
+          be clickable, so it now lives inside ChatTab itself (rendered
+          there when there's no active chat yet), not here. */}
     </ModuleLayout>
   );
 }
