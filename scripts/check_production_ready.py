@@ -19,6 +19,7 @@ Checks:
     8. Security headers present
     9. WebSocket connection
    10. Database connectivity (via admin health)
+   11. Database migrations at head (local Alembic check, K-304)
 
 Exit codes:
     0 — all checks passed
@@ -33,7 +34,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 # ANSI colours
 GREEN = "\033[92m"
@@ -439,6 +440,73 @@ def _login_for_session(host: str):
     return opener, jwt
 
 
+def check_migrations() -> bool:
+    """K-304 follow-up (18.09.2026, audit/findings/K.md): found during the
+    unified-pipeline pre-deployment audit that docker-entrypoint.sh never
+    applies Alembic migrations (it only seeds the SQLite dev-fallback DBs)
+    and this script -- despite its own docstring advertising a full
+    readiness check -- never verified migration state at all. A fresh
+    server deploy with a schema behind head fails silently at the first
+    request touching a missing column, not at deploy time.
+
+    Local-only by design (unlike every other check here, which is pure
+    HTTP against --host): runs `alembic current`/`alembic heads` via the
+    same Postgres credentials this process already has from its own env
+    (DB_PASSWORD etc., docs/ENVIRONMENT.md) -- meaningful only when this
+    script runs on/near the deploy target with direct DB access, which is
+    this script's typical invocation (default --host=http://localhost:8000).
+    Warns rather than fails when alembic itself can't run (e.g. a
+    remote-only readiness check against someone else's --host with no
+    local DB credentials) -- that is a legitimate invocation this script
+    already supports, not a readiness failure.
+    """
+    import subprocess
+
+    section("Database Migrations (Alembic)")
+    try:
+        current = subprocess.run(
+            [sys.executable, "-m", "alembic", "current"],
+            capture_output=True, text=True, timeout=15,
+        )
+        heads = subprocess.run(
+            [sys.executable, "-m", "alembic", "heads"],
+            capture_output=True, text=True, timeout=15,
+        )
+    except Exception as e:
+        warn(f"Could not run alembic locally ({e}) — skipping "
+             f"(run `alembic upgrade head` manually before deploying)")
+        return True
+
+    if current.returncode != 0 or heads.returncode != 0:
+        warn(f"alembic current/heads failed — skipping "
+             f"(run `alembic upgrade head` manually before deploying): "
+             f"{(current.stderr or heads.stderr).strip()[:200]}")
+        return True
+
+    def _last_revision(output: str) -> Optional[str]:
+        # `alembic current`/`heads` both print a lot of app-startup log
+        # noise to stdout first (this project's env.py imports the full
+        # app) -- the actual revision is the LAST non-empty line, e.g.
+        # "unified_pipeline_admet_ml_001 (head)" or "unified_pipeline_
+        # admet_ml_001" (current, no head suffix once schema moves past
+        # this being the literal head).
+        lines = [l.strip() for l in output.strip().splitlines() if l.strip()]
+        if not lines:
+            return None
+        return lines[-1].split()[0]
+
+    current_rev = _last_revision(current.stdout)
+    head_rev = _last_revision(heads.stdout)
+
+    if current_rev and head_rev and current_rev == head_rev:
+        ok(f"Schema at head: {current_rev}")
+        return True
+    else:
+        fail(f"Schema NOT at head — current={current_rev!r}, head={head_rev!r}. "
+             f"Run `alembic upgrade head` before deploying.")
+        return False
+
+
 def check_database(host: str, session=None) -> bool:
     """Item 10 from this script's own docstring ('Database connectivity
     via admin health') -- found, while auditing this file (K-115), never
@@ -563,6 +631,8 @@ def main():
     check_rate_limit_headers(host)
     check_database(host, session=_session)
     check_websocket(host, session=_session)
+    if not check_migrations():
+        failures.append("migrations")
     _logout(host, _opener, _csrf)
 
     # Summary
