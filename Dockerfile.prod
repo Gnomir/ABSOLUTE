@@ -108,7 +108,8 @@ COPY --chown=absolute:absolute . .
 
 # Create necessary directories
 RUN mkdir -p /app/data /app/logs && \
-    chown -R absolute:absolute /app
+    chown -R absolute:absolute /app && \
+    chmod +x /app/docker-entrypoint.sh
 
 # Switch to non-root user
 USER absolute
@@ -119,6 +120,15 @@ EXPOSE 8000
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
+
+# K-305 (19.09.2026, audit/findings/K.md): this Dockerfile had NO
+# ENTRYPOINT at all -- CMD ran gunicorn directly, so a production
+# deploy never applied pending Alembic migrations (found during
+# K-304's pre-deployment audit). Same entrypoint script as the dev
+# Dockerfile now runs first (seeds SQLite dev-fallback DBs when
+# present -- a no-op here since PostgreSQL is required in prod per
+# docs/ENVIRONMENT.md, then applies migrations against Postgres).
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 
 # Start application
 # 2026-08-22: "--preload" REMOVED -- live-diagnosed as a real, reproducible
