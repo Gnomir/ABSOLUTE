@@ -259,6 +259,27 @@ class License(Base):
     cert_credits = Column(Integer, nullable=True)
     allowed_tools = Column(JSON, nullable=True)
 
+    # K-306 (19.09.2026, audit/findings/K.md): a "contract" license's
+    # own paper-trail (contract number, signed date, governing law,
+    # NDA survival, permitted use scope, signatory contact) -- found
+    # missing entirely: AdminContractCreate.notes was accepted by the
+    # API, written to one log line, and never persisted anywhere.
+    # Modeled on a real, publicly-filed pharma software license
+    # agreement (Johnson & Johnson / Diversinet Corp, SEC EDGAR exhibit
+    # 4.3, 2012) -- Term (§8.1), Confidentiality/Survival (§8.15/8.21),
+    # Notices (§8.12), and the permitted-use-scope license grant
+    # (§2.1) are the sections a real pharma contract actually separates
+    # from the numeric compute/rate limits above. All nullable: a
+    # contract's numeric limits (is_configured) are unaffected by
+    # whether these paper-trail fields are filled in.
+    contract_number = Column(String(100), nullable=True)
+    signed_date = Column(DateTime(timezone=True), nullable=True)
+    governing_law = Column(String(100), nullable=True)
+    confidentiality_survives = Column(Boolean, nullable=True)
+    permitted_use_scope = Column(Text, nullable=True)
+    signatory_contact = Column(String(255), nullable=True)
+    notes = Column(Text, nullable=True)
+
     __table_args__ = (
         Index("idx_licenses_user_id", "user_id"),
         Index("idx_licenses_status", "status"),

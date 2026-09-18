@@ -3,13 +3,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity, Atom, Beaker, Building2, CheckCircle2, ChevronRight, Clock,
-  Dna, ExternalLink, FlaskConical, Key, Loader2, Mail, Microscope,
-  MessageSquare, ShieldCheck, Users, Zap,
+  Activity, Atom, Beaker, Building2, CheckCircle2, ChevronDown, ChevronRight,
+  ChevronUp, Clock, Dna, ExternalLink, FlaskConical, Key, Loader2, Mail,
+  Microscope, MessageSquare, ShieldCheck, Users, Zap,
 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { useHistory, type HistoryItem } from '@/hooks/useHistory';
 import { SparkLine } from '@/components/module/MiniChart';
+// K-307 (19.09.2026, audit/findings/K.md): партнерське прохання --
+// /license та /history більше не окремі пункти меню (Sidebar.tsx);
+// їхній детальний вміст рендериться тут же, у кабінеті, компактно й
+// згорнуто за замовчуванням ("мінімалізм до деталей").
+import { LicensePanel } from '@/components/LicensePanel';
+import { HistoryPanel } from '@/components/HistoryPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -167,6 +173,10 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [sessionCount, setSessionCount] = useState<number | null>(null);
   const [loadingAccount, setLoadingAccount] = useState(true);
+  // K-307: collapsed by default -- expand-in-place instead of navigating
+  // to a separate /license or /history page.
+  const [licenseExpanded, setLicenseExpanded] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
 
   useEffect(() => {
     apiClient.get('/billing/credits/balance')
@@ -293,9 +303,12 @@ export default function DashboardPage() {
               />
             </div>
             <div style={{ display: 'flex', gap: '1rem', marginTop: '0.75rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)' }}>
-              <Link href="/license" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                Деталі ліцензії та сесій <ChevronRight size={11} />
-              </Link>
+              <button
+                onClick={() => setLicenseExpanded(v => !v)}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+              >
+                Деталі ліцензії та сесій {licenseExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+              </button>
               <Link href="/billing" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                 Підписка та рахунки <ChevronRight size={11} />
               </Link>
@@ -303,6 +316,11 @@ export default function DashboardPage() {
           </>
         )}
       </div>
+
+      {/* K-307: license detail, expanded in-place -- was a separate
+          /license page linked from the main sidebar menu. LicensePanel
+          renders its own bordered sub-panels, so no extra wrapper here. */}
+      {licenseExpanded && <LicensePanel />}
 
       {/* Stat cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
@@ -336,7 +354,17 @@ export default function DashboardPage() {
       {/* Activity + trend */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '0.75rem' }}>
         <div style={panelStyle}>
-          <div className="section-label" style={{ marginBottom: '0.6rem' }}>ОСТАННЯ ДІЯЛЬНІСТЬ</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+            <div className="section-label">ОСТАННЯ ДІЯЛЬНІСТЬ</div>
+            {/* K-307: full history, expanded in-place -- was a separate
+                /history page linked from the main sidebar menu. */}
+            <button
+              onClick={() => setHistoryExpanded(v => !v)}
+              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+            >
+              ПОВНА ІСТОРІЯ {historyExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+            </button>
+          </div>
           {historyManager.loading ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '1.5rem 0', justifyContent: 'center' }}>
               <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
@@ -373,6 +401,9 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* K-307: HistoryPanel renders its own bordered sub-panels. */}
+      {historyExpanded && <HistoryPanel />}
 
       {/* Довідка */}
       <div style={panelStyle}>

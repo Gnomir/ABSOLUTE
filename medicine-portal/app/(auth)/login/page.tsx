@@ -229,6 +229,15 @@ export default function LoginPage() {
                         CREATE ACCESS
                     </a>
                 </div>
+                {/* K-308 (19.09.2026, audit/findings/K.md): a visitor who
+                    wants exactly ONE real result, not a subscription --
+                    guest checkout, no registration screen at all. */}
+                <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>
+                    ПОТРІБНА ЛИШЕ ОДНА ПОСЛУГА?{' '}
+                    <a href="/services" style={{ color: 'var(--mint)', textDecoration: 'none', fontWeight: 700 }}>
+                        КУПИТИ БЕЗ РЕЄСТРАЦІЇ
+                    </a>
+                </div>
                 <div style={{ marginTop: '0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--border)', letterSpacing: '0.08em' }}>
                     60% REVENUE → COME BACK ALIVE FOUNDATION · ЗСУ
                 </div>

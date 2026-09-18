@@ -126,10 +126,16 @@ _TIER_DEFAULTS_V2: Dict[str, Dict[str, Any]] = {
     # K-245 (06.09.2026): admin-only tier for pharma companies, clinics,
     # commercial enterprises, government bodies, universities, and other
     # organizations needing custom terms -- never self-service (excluded
-    # from SubscribeRequest.validate_plan / PUBLIC_PLANS). Every limit is
-    # None ("not configured") until an admin fills it in via
-    # POST/PATCH /admin/contracts, based on a signed contract. See
-    # LicenseV2.is_configured and api/routes/admin_contracts.py.
+    # from SubscribeRequest.validate_plan / PUBLIC_PLANS). This all-None
+    # dict is the FALLBACK template LicenseV2.from_state() uses for any
+    # field a contract row genuinely leaves None -- it does NOT describe
+    # what POST /admin/contracts writes at creation time any more (K-306,
+    # 19.09.2026): a fresh contract is now seeded from this same dict's
+    # "unlimited" sibling (full access immediately), and an admin narrows
+    # individual fields back down via PATCH if the signed agreement is
+    # more restrictive -- see api/routes/admin_contracts.py for the real
+    # creation-time values and LicenseV2.is_configured for the safety net
+    # that still blocks access if a field is ever reset to None by hand.
     "contract": {
         "max_qubits":     None,
         "calls_per_day":  None,

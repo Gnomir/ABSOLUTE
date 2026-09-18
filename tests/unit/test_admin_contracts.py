@@ -50,16 +50,63 @@ def _session_with(scalar_result=None, execute_return=None):
 
 
 class TestCreateContract:
-    def test_create_returns_unconfigured(self, client):
+    def test_create_grants_full_unlimited_access_immediately(self, client):
+        """K-306 (19.09.2026, audit/findings/K.md): partner directive --
+        "коли клієнт схоче підписати контракт, я додаю його емайл в
+        панелі... надає повний доступ до усіх інструментів... без
+        лімітні". A fresh contract used to start fully BLOCKED
+        (is_configured=False, every field None) until an admin filled
+        every field in by hand -- the opposite of the actual workflow.
+        Now seeded from license_v2._TIER_DEFAULTS_V2["unlimited"]."""
         with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
             # First execute (duplicate-check) -> None; add()/commit() are no-ops.
             ctx.return_value = _session_with(scalar_result=None)
             r = client.post("/api/v1/admin/contracts", json={"user_id": "biotech@example.com"})
         assert r.status_code == 200
         body = r.json()
-        assert body["is_configured"] is False
+        assert body["is_configured"] is True
         assert body["tier"] == "contract"
         assert body["license_key"].startswith("CTR-")
+
+    def test_create_persists_contract_paper_trail(self, client):
+        """K-306: contract_number/signed_date/governing_law/
+        permitted_use_scope/signatory_contact/notes used to be either
+        discarded entirely (notes) or not accepted at all -- now they
+        are accepted and passed straight into the License row."""
+        captured = {}
+
+        def _capturing_session():
+            session = AsyncMock()
+            result = MagicMock()
+            result.scalar_one_or_none.return_value = None
+            session.execute = AsyncMock(return_value=result)
+
+            def _capture_add(obj):
+                captured["license"] = obj
+            session.add = MagicMock(side_effect=_capture_add)
+            session.commit = AsyncMock()
+            session.__aenter__ = AsyncMock(return_value=session)
+            session.__aexit__ = AsyncMock(return_value=False)
+            return session
+
+        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+            ctx.return_value = _capturing_session()
+            r = client.post("/api/v1/admin/contracts", json={
+                "user_id": "biotech@example.com",
+                "contract_number": "NDA-2026-0042",
+                "governing_law": "Ukraine",
+                "permitted_use_scope": "internal R&D screening only",
+                "signatory_contact": "Dr. Jane Doe, CSO",
+                "notes": "3-year renewal, see signed PDF in legal drive",
+            })
+        assert r.status_code == 200
+        lic = captured["license"]
+        assert lic.contract_number == "NDA-2026-0042"
+        assert lic.governing_law == "Ukraine"
+        assert lic.permitted_use_scope == "internal R&D screening only"
+        assert lic.signatory_contact == "Dr. Jane Doe, CSO"
+        assert lic.notes == "3-year renewal, see signed PDF in legal drive"
+        assert lic.confidentiality_survives is True  # default
 
     def test_create_rejects_duplicate(self, client):
         existing = MagicMock()
@@ -87,6 +134,11 @@ class TestGetContract:
                    "chip_slots", "allowed_tools", "coalition_tier"):
             setattr(lic, f, None)
         lic.sovereign_mode = False
+        # K-306: paper-trail fields -- unset on this hand-built mock.
+        for f in ("contract_number", "signed_date", "governing_law",
+                   "confidentiality_survives", "permitted_use_scope",
+                   "signatory_contact", "notes"):
+            setattr(lic, f, None)
 
         with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
             ctx.return_value = _session_with(scalar_result=lic)
@@ -114,6 +166,10 @@ class TestGetContract:
         lic.chip_slots = None
         lic.coalition_tier = None
         lic.sovereign_mode = False
+        for f in ("contract_number", "signed_date", "governing_law",
+                   "confidentiality_survives", "permitted_use_scope",
+                   "signatory_contact", "notes"):
+            setattr(lic, f, None)
 
         with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
             ctx.return_value = _session_with(scalar_result=lic)
@@ -148,6 +204,10 @@ class TestUpdateContract:
         lic.chip_slots = None
         lic.coalition_tier = None
         lic.sovereign_mode = False
+        for f in ("contract_number", "signed_date", "governing_law",
+                   "confidentiality_survives", "permitted_use_scope",
+                   "signatory_contact", "notes"):
+            setattr(lic, f, None)
 
         with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
             ctx.return_value = _session_with(scalar_result=lic)
@@ -162,6 +222,65 @@ class TestUpdateContract:
         # (still the same mocked `lic`) is the meaningful contract-level
         # assertion here: a partial PATCH does not 500 or reject.
         assert r.json()["user_id"] == "biotech@example.com"
+
+    def test_expires_at_and_paper_trail_are_patchable(self, client):
+        """K-306 (19.09.2026): expires_at used to be set once at creation
+        and never editable again -- an admin renewing a real contract
+        had no way to extend it. Same for the paper-trail fields
+        (contract_number/governing_law/etc.) -- accepted by AdminContractUpdate
+        now, verified here via the update() call's captured kwargs."""
+        lic = MagicMock()
+        lic.license_key = "CTR-AAAA-BBBB-CCCC-DDDD"
+        lic.user_id = "biotech@example.com"
+        lic.status = "active"
+        lic.expires_at = None
+        lic.max_qubits = 500_000
+        lic.calls_per_day = 50_000
+        lic.requests_per_minute = 200
+        lic.allowed_tools = ["screening"]
+        for f in ("search_credits", "verify_credits", "cert_credits",
+                   "chip_slots", "coalition_tier", "contract_number",
+                   "signed_date", "governing_law", "confidentiality_survives",
+                   "permitted_use_scope", "signatory_contact", "notes"):
+            setattr(lic, f, None)
+        lic.sovereign_mode = False
+
+        captured_values = {}
+
+        async def _execute(stmt, *a, **kw):
+            # sqlalchemy's Update construct exposes the values() kwargs
+            # via ._values (compiled dict of bindparam -> value at the
+            # ORM level this project uses .values(**updates)).
+            try:
+                captured_values.update(
+                    {k.name: v.value for k, v in stmt._values.items()}
+                )
+            except Exception:
+                pass
+            result = MagicMock()
+            result.scalar_one_or_none.return_value = lic
+            return result
+
+        session = AsyncMock()
+        session.execute = AsyncMock(side_effect=_execute)
+        session.commit = AsyncMock()
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+            ctx.return_value = session
+            r = client.patch(
+                "/api/v1/admin/contracts/biotech@example.com",
+                json={
+                    "expires_at": "2027-09-19T00:00:00Z",
+                    "contract_number": "NDA-2026-0042",
+                    "confidentiality_survives": True,
+                },
+            )
+        assert r.status_code == 200
+        assert "expires_at" in captured_values
+        assert captured_values["contract_number"] == "NDA-2026-0042"
+        assert captured_values["confidentiality_survives"] is True
 
 
 class TestMoveToContract:

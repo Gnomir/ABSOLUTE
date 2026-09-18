@@ -113,9 +113,9 @@ class EmailService:
      <strong>RealityForge Ω-7 MAXIMA</strong> quantum computing platform.</p>
   <h3>Next steps:</h3>
   <ol>
-    <li>Add your license key in <a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard/settings">Settings</a></li>
-    <li>Run your first quantum computation in <a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard/compute">Compute</a></li>
-    <li>Explore our <a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard/analytics">Analytics</a> dashboard</li>
+    <li>Add your license key in <a href="{os.getenv('WEB_URL','http://localhost:3000')}/settings">Settings</a></li>
+    <li>Run your first compound screening in <a href="{os.getenv('WEB_URL','http://localhost:3000')}/screen">Screen</a></li>
+    <li>Review past runs in your <a href="{os.getenv('WEB_URL','http://localhost:3000')}/history">History</a></li>
   </ol>
   <hr/>
   <p style="color:#888;font-size:12px">
@@ -127,6 +127,47 @@ class EmailService:
                 f"Welcome to A.B.S.O.L.U.T.E., {name}!\n\n"
                 "Your account is ready. Log in and add your license key to get started.\n\n"
                 f"Support: {SUPPORT_EMAIL}"
+            ),
+        )
+        return await self._send(msg)
+
+    async def send_guest_account_created(
+        self, to_email: str, password: str, package_name: str, credits_added: int,
+    ) -> bool:
+        """K-308 (19.09.2026, audit/findings/K.md): sent once, right after
+        a guest's first-ever paid service purchase auto-provisions their
+        account (api/routes/guest_services.py) -- the ONLY place this
+        generated password is ever transmitted, so this email is the
+        account's real credential delivery, not a courtesy notice."""
+        login_url = f"{os.getenv('WEB_URL', 'http://localhost:3000')}/login"
+        msg = EmailMessage(
+            to=to_email,
+            subject="Ваш акаунт A.B.S.O.L.U.T.E. готовий",
+            html_body=f"""
+<div style="font-family:sans-serif;max-width:600px;margin:0 auto">
+  <h1 style="color:#2563eb">Дякуємо за оплату — акаунт готовий</h1>
+  <p>Ви придбали: <strong>{package_name}</strong> ({credits_added} кредитів).</p>
+  <p>Ми автоматично створили для вас акаунт, щоб ви могли бачити історію
+     й результати своїх запитів:</p>
+  <table style="border-collapse:collapse;margin:1rem 0">
+    <tr><td style="padding:4px 12px;color:#888">Email</td><td style="padding:4px 12px"><strong>{to_email}</strong></td></tr>
+    <tr><td style="padding:4px 12px;color:#888">Пароль</td><td style="padding:4px 12px"><strong>{password}</strong></td></tr>
+  </table>
+  <p><a href="{login_url}" style="background:#2563eb;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block">Увійти в кабінет</a></p>
+  <p style="color:#888;font-size:13px">Рекомендуємо змінити пароль після першого входу
+     (Налаштування → Пароль). Кредити вже додані на ваш баланс.</p>
+  <hr/>
+  <p style="color:#888;font-size:12px">
+    60% доходу платформи спрямовується у Фонд «Повернись живим».<br/>
+    {SUPPORT_EMAIL}
+  </p>
+</div>""",
+            text_body=(
+                f"Дякуємо за оплату — акаунт готовий.\n\n"
+                f"Придбано: {package_name} ({credits_added} кредитів)\n\n"
+                f"Email: {to_email}\nПароль: {password}\n\n"
+                f"Увійти: {login_url}\n\n"
+                f"Підтримка: {SUPPORT_EMAIL}"
             ),
         )
         return await self._send(msg)
@@ -155,7 +196,7 @@ class EmailService:
     <tr><td style="padding:8px;border:1px solid #e5e7eb"><strong>Valid Until</strong></td>
         <td style="padding:8px;border:1px solid #e5e7eb">{valid_until or 'See dashboard'}</td></tr>
   </table>
-  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard">Go to Dashboard →</a></p>
+  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/">Go to Dashboard →</a></p>
   <hr/>
   <p style="color:#888;font-size:12px">
     60% of all revenue goes to the «Come Back Alive» Foundation (ZSU).<br/>
@@ -219,7 +260,7 @@ class EmailService:
      (invoice #{invoice_id[:8]}).</p>
   {retry_info}
   <p>To avoid service interruption, please update your payment method:</p>
-  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard/billing"
+  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/billing"
         style="background:#2563eb;color:#fff;padding:10px 20px;text-decoration:none;border-radius:6px">
     Update Payment Method →
   </a></p>
@@ -252,7 +293,7 @@ class EmailService:
   <p>Your Quantum Credits balance is <strong>{balance} QC</strong>
      (threshold: {threshold} QC).</p>
   <p>Top up now to avoid service interruption:</p>
-  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard/billing"
+  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/billing"
         style="background:#2563eb;color:#fff;padding:10px 20px;text-decoration:none;border-radius:6px">
     Add Credits →
   </a></p>
@@ -277,7 +318,7 @@ class EmailService:
   <h1 style="color:#d97706">Subscription Expiry Warning</h1>
   <p>Your A.B.S.O.L.U.T.E. subscription expires on
      <strong>{expires_at}</strong> ({days_remaining} days remaining).</p>
-  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/dashboard/billing"
+  <p><a href="{os.getenv('WEB_URL','http://localhost:3000')}/billing"
         style="background:#2563eb;color:#fff;padding:10px 20px;text-decoration:none;border-radius:6px">
     Renew Now →
   </a></p>

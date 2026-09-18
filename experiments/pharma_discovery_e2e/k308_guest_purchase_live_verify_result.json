@@ -1,0 +1,64 @@
+{
+  "catalog": {
+    "packages": [
+      {
+        "id": "svc_admet",
+        "name": "ADMET-аналіз",
+        "credits": 5,
+        "price_usd": 1.0,
+        "price_per_call_usd": 0.2,
+        "validity_days": 90,
+        "best_for": "Прогноз ADMET-властивостей для однієї сполуки",
+        "stripe_price_id": null
+      },
+      {
+        "id": "svc_chemistry_vqe",
+        "name": "Квантова хімія (VQE)",
+        "credits": 5,
+        "price_usd": 2.0,
+        "price_per_call_usd": 0.4,
+        "validity_days": 90,
+        "best_for": "Розрахунок енергії основного стану однієї молекули",
+        "stripe_price_id": null
+      },
+      {
+        "id": "svc_screening_cert",
+        "name": "Скринінг + сертифікат",
+        "credits": 20,
+        "price_usd": 5.0,
+        "price_per_call_usd": 0.25,
+        "validity_days": 90,
+        "best_for": "Один реальний прогін Discovery/Prefilter-скринінгу з EU AI Act сертифікатом",
+        "stripe_price_id": null
+      },
+      {
+        "id": "svc_full_pipeline",
+        "name": "Повний пайплайн",
+        "credits": 30,
+        "price_usd": 8.0,
+        "price_per_call_usd": 0.2667,
+        "validity_days": 90,
+        "best_for": "Скринінг + ADMET + сертифікат в одному запиті (об'єднаний конвеєр)",
+        "stripe_price_id": null
+      }
+    ]
+  },
+  "purchase_1": {
+    "transaction_id": "dev_c9d03b663bd18ae0",
+    "email": "k308-guest-1789759793@pharma-lab.example",
+    "new_account": true,
+    "credits_added": 20,
+    "new_balance": 20,
+    "expires_at": "2026-12-17T19:29:54.193516+00:00",
+    "mode": "dev"
+  },
+  "purchase_2": {
+    "transaction_id": "dev_e7274a28ac80b96c",
+    "email": "k308-guest-1789759793@pharma-lab.example",
+    "new_account": false,
+    "credits_added": 5,
+    "new_balance": 25,
+    "expires_at": "2026-12-17T19:29:54.216902+00:00",
+    "mode": "dev"
+  }
+}

@@ -175,6 +175,10 @@ _EXEMPT_PATHS = frozenset({
     "/api/v1/auth/login",
     "/api/v1/auth/register",
     "/api/v1/auth/refresh",
+    # K-308 (19.09.2026): guest service purchase -- a visitor has no
+    # session/cookie at all yet (that's the entire point), so there is
+    # no CSRF token to present, same reasoning as /auth/login above.
+    "/api/v1/services",
     # Industry endpoints authenticate via X-License-Key, not Bearer token
     "/api/v1/optimize",
     "/api/v1/chemistry",

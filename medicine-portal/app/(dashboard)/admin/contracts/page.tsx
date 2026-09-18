@@ -42,6 +42,17 @@ interface ContractState {
     sovereign_mode: boolean | null;
     is_configured: boolean;
     missing_fields: string[];
+    // K-306 (19.09.2026): the contract's own paper trail -- separate
+    // from the numeric access limits above, modeled on a real pharma
+    // software license agreement's Term/Confidentiality/Notices
+    // sections (see api/routes/admin_contracts.py for the source).
+    contract_number: string | null;
+    signed_date: string | null;
+    governing_law: string | null;
+    confidentiality_survives: boolean | null;
+    permitted_use_scope: string | null;
+    signatory_contact: string | null;
+    notes: string | null;
 }
 
 const inputStyle: React.CSSProperties = {
@@ -73,8 +84,13 @@ export default function AdminContractsPage() {
         max_qubits: '', calls_per_day: '', requests_per_minute: '',
         search_credits: '', verify_credits: '', cert_credits: '',
         chip_slots: '', coalition_tier: '',
+        // K-306: contract paper trail, separate from numeric limits above.
+        expires_at: '', contract_number: '', signed_date: '',
+        governing_law: '', permitted_use_scope: '', signatory_contact: '',
+        notes: '',
     });
     const [draftTools, setDraftTools] = useState<Set<string>>(new Set());
+    const [draftConfidentialitySurvives, setDraftConfidentialitySurvives] = useState(true);
     const [saving, setSaving] = useState(false);
 
     const syncDraftFromContract = useCallback((c: ContractState) => {
@@ -87,8 +103,18 @@ export default function AdminContractsPage() {
             cert_credits: c.cert_credits?.toString() ?? '',
             chip_slots: c.chip_slots?.toString() ?? '',
             coalition_tier: c.coalition_tier ?? '',
+            // K-306: dates come back as full ISO timestamps -- trim to
+            // yyyy-mm-dd for the <input type="date"> fields below.
+            expires_at: c.expires_at ? c.expires_at.slice(0, 10) : '',
+            contract_number: c.contract_number ?? '',
+            signed_date: c.signed_date ? c.signed_date.slice(0, 10) : '',
+            governing_law: c.governing_law ?? '',
+            permitted_use_scope: c.permitted_use_scope ?? '',
+            signatory_contact: c.signatory_contact ?? '',
+            notes: c.notes ?? '',
         });
         setDraftTools(new Set(c.allowed_tools ?? []));
+        setDraftConfidentialitySurvives(c.confidentiality_survives ?? true);
     }, []);
 
     async function loadContract() {
@@ -115,7 +141,7 @@ export default function AdminContractsPage() {
         setInfo(null);
         try {
             await apiClient.post('/admin/contracts', { user_id: userId.trim(), notes: notes.trim() || undefined });
-            setInfo('Контрактний пакет створено — усі ліміти НЕ налаштовано. Заповніть форму нижче.');
+            setInfo('Контрактний пакет створено — повний доступ до всіх інструментів надано одразу. Звужте ліміти нижче, якщо договір це передбачає.');
             await loadContract();
         } catch (err: unknown) {
             setError(extractApiError(err, 'Не вдалося створити контрактний пакет'));
@@ -138,7 +164,10 @@ export default function AdminContractsPage() {
         setError(null);
         setInfo(null);
         try {
-            const body: Record<string, unknown> = { allowed_tools: Array.from(draftTools) };
+            const body: Record<string, unknown> = {
+                allowed_tools: Array.from(draftTools),
+                confidentiality_survives: draftConfidentialitySurvives,
+            };
             const numeric: [string, keyof typeof draft][] = [
                 ['max_qubits', 'max_qubits'], ['calls_per_day', 'calls_per_day'],
                 ['requests_per_minute', 'requests_per_minute'], ['search_credits', 'search_credits'],
@@ -150,6 +179,23 @@ export default function AdminContractsPage() {
                 if (v.trim() !== '') body[field] = Number(v);
             }
             if (draft.coalition_tier.trim() !== '') body.coalition_tier = draft.coalition_tier.trim();
+
+            // K-306: contract paper trail -- text fields sent as-is, dates
+            // (yyyy-mm-dd from <input type="date">) sent as full ISO
+            // datetimes so the backend's Optional[datetime] parses cleanly.
+            const text: [string, keyof typeof draft][] = [
+                ['contract_number', 'contract_number'],
+                ['governing_law', 'governing_law'],
+                ['permitted_use_scope', 'permitted_use_scope'],
+                ['signatory_contact', 'signatory_contact'],
+                ['notes', 'notes'],
+            ];
+            for (const [field, draftKey] of text) {
+                const v = draft[draftKey];
+                if (v.trim() !== '') body[field] = v.trim();
+            }
+            if (draft.expires_at.trim() !== '') body.expires_at = `${draft.expires_at}T00:00:00Z`;
+            if (draft.signed_date.trim() !== '') body.signed_date = `${draft.signed_date}T00:00:00Z`;
 
             const r = await apiClient.patch<ContractState>(
                 `/admin/contracts/${encodeURIComponent(contract.user_id)}`, body
@@ -247,6 +293,25 @@ export default function AdminContractsPage() {
                         </span>
                     </div>
 
+                    {/* K-306: expires_at was fetched from the API but never
+                        shown anywhere in this UI -- an admin had no way to
+                        see when a contract actually expires. */}
+                    {contract.expires_at && (
+                        <div style={{
+                            background: 'var(--bg-panel)', padding: '0.5rem 1rem',
+                            fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)',
+                        }}>
+                            ДІЄ ДО: <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
+                                {new Date(contract.expires_at).toLocaleDateString('uk-UA')}
+                            </span>
+                            {new Date(contract.expires_at) < new Date() && (
+                                <span style={{ color: 'var(--red)', marginLeft: '0.5rem', fontWeight: 700 }}>
+                                    ПРОТЕРМІНОВАНО
+                                </span>
+                            )}
+                        </div>
+                    )}
+
                     <div style={panelStyle}>
                         <label style={labelStyle}>ДОСТУПНІ ІНСТРУМЕНТИ</label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
@@ -281,6 +346,70 @@ export default function AdminContractsPage() {
                                 />
                             </div>
                         ))}
+                    </div>
+
+                    {/* K-306 (19.09.2026): умови самого договору/NDA --
+                        свідомо ОКРЕМА панель від числових лімітів вище
+                        (партнерське прохання: "умови, які повинні бути в
+                        окремому від общого запису"). Структура за реальним,
+                        публічно поданим договором ліцензування ПЗ (J&J/
+                        Diversinet, SEC EDGAR exhibit 4.3, 2012) -- Term,
+                        Confidentiality/Survival, Notices, permitted-use scope. */}
+                    <div style={panelStyle}>
+                        <label style={{ ...labelStyle, color: 'var(--text-primary)', fontSize: '0.68rem', marginBottom: '0.6rem' }}>
+                            УМОВИ ДОГОВОРУ / NDA
+                        </label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                            <div>
+                                <label style={labelStyle}>ДІЄ ДО (EXPIRES_AT)</label>
+                                <input style={inputStyle} type="date" value={draft.expires_at}
+                                    onChange={e => setDraft(prev => ({ ...prev, expires_at: e.target.value }))} />
+                            </div>
+                            <div>
+                                <label style={labelStyle}>№ ДОГОВОРУ</label>
+                                <input style={inputStyle} value={draft.contract_number}
+                                    onChange={e => setDraft(prev => ({ ...prev, contract_number: e.target.value }))}
+                                    placeholder="не встановлено" />
+                            </div>
+                            <div>
+                                <label style={labelStyle}>ДАТА ПІДПИСАННЯ</label>
+                                <input style={inputStyle} type="date" value={draft.signed_date}
+                                    onChange={e => setDraft(prev => ({ ...prev, signed_date: e.target.value }))} />
+                            </div>
+                            <div>
+                                <label style={labelStyle}>ЮРИСДИКЦІЯ (GOVERNING LAW)</label>
+                                <input style={inputStyle} value={draft.governing_law}
+                                    onChange={e => setDraft(prev => ({ ...prev, governing_law: e.target.value }))}
+                                    placeholder="напр. Україна" />
+                            </div>
+                            <div>
+                                <label style={labelStyle}>КОНТАКТ ПІДПИСАНТА</label>
+                                <input style={inputStyle} value={draft.signatory_contact}
+                                    onChange={e => setDraft(prev => ({ ...prev, signatory_contact: e.target.value }))}
+                                    placeholder="ім'я, посада, email" />
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                                    <input type="checkbox" checked={draftConfidentialitySurvives}
+                                        onChange={e => setDraftConfidentialitySurvives(e.target.checked)} />
+                                    NDA ДІЄ ПІСЛЯ ЗАВЕРШЕННЯ ДОГОВОРУ
+                                </label>
+                            </div>
+                        </div>
+                        <div style={{ marginTop: '0.75rem' }}>
+                            <label style={labelStyle}>ДОЗВОЛЕНЕ ВИКОРИСТАННЯ (PERMITTED USE SCOPE)</label>
+                            <textarea style={{ ...inputStyle, minHeight: '3rem', resize: 'vertical' }}
+                                value={draft.permitted_use_scope}
+                                onChange={e => setDraft(prev => ({ ...prev, permitted_use_scope: e.target.value }))}
+                                placeholder="напр. скринінг сполук для внутрішніх R&D-проєктів організації, без сублічензування" />
+                        </div>
+                        <div style={{ marginTop: '0.75rem' }}>
+                            <label style={labelStyle}>ПРИМІТКИ</label>
+                            <textarea style={{ ...inputStyle, minHeight: '3rem', resize: 'vertical' }}
+                                value={draft.notes}
+                                onChange={e => setDraft(prev => ({ ...prev, notes: e.target.value }))}
+                                placeholder="вільний текст" />
+                        </div>
                     </div>
 
                     <button onClick={saveDraft} disabled={saving}

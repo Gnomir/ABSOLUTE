@@ -9,14 +9,21 @@ A "contract" is a fourth license group — beyond Гість (unauthenticated),
 Клієнт (self-service starter/professional/enterprise via Stripe,
 api/routes/subscriptions.py) — for organizations with a signed custom
 agreement (pharma companies, clinics, universities, government bodies,
-etc.) whose limits an admin sets by hand. The parameter structure
-mirrors the standard tiers exactly (api.utils.license_v2._TIER_DEFAULTS_V2)
-but every field starts unset (None) on a fresh contract row -- the same
-structure, deliberately empty until an admin fills it in from the real
-agreement. A license with any required field still None is fully
-blocked (see LicenseV2.is_configured, enforced in
-api/routes/_engine_shared.py::_check_domain_license_or_credit) --
-nothing falls back to a default tier.
+etc.) whose limits an admin sets by hand.
+
+K-306 correction (19.09.2026, audit/findings/K.md): a fresh contract
+row used to start with every field unset (None), fully BLOCKING all
+tool access until an admin manually filled in every required field --
+the opposite of the partner's actual workflow ("коли клієнт схоче
+підписати контракт, я додаю його емайл в панелі... надає повний
+доступ до усіх інструментів... без лімітні"). Creating a contract now
+seeds it from api.utils.license_v2._TIER_DEFAULTS_V2["unlimited"] --
+full, unlimited access to every tool, immediately -- and an admin
+narrows any field afterward via PATCH if the signed agreement's
+actual terms are more restrictive. LicenseV2.is_configured (enforced
+in api/routes/_engine_shared.py::_check_domain_license_or_credit)
+still exists as a safety net for the rare case a field is later reset
+to None by hand, but a normally-created contract is never blocked.
 
 Never reachable through Stripe/self-service: "contract" is absent from
 PLANS in api/routes/subscriptions.py and from SubscribeRequest/
@@ -39,7 +46,7 @@ from sqlalchemy import select, update
 from api.db.database import AsyncSessionLocal
 from api.db.models import License, PlanType
 from api.routes.admin import verify_admin
-from api.utils.license_v2 import ALL_TOOLS, _REQUIRED_CONFIGURED_FIELDS
+from api.utils.license_v2 import ALL_TOOLS, _REQUIRED_CONFIGURED_FIELDS, _TIER_DEFAULTS_V2
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -61,10 +68,23 @@ class AdminContractCreate(BaseModel):
                           description="Email/account identifier of the "
                                       "organization's admin contact")
     notes: Optional[str] = Field(default=None, max_length=2000,
-                                  description="Free-text reference to the "
-                                              "signed agreement (contract "
-                                              "number, dates, scope)")
+                                  description="Free-text notes -- now "
+                                              "actually persisted (K-306), "
+                                              "not just logged")
     expires_in_days: int = Field(default=365, gt=0, le=3650)
+    # K-306 (19.09.2026, audit/findings/K.md): the contract's own paper
+    # trail -- modeled on a real, publicly-filed pharma software
+    # license agreement (J&J/Diversinet, SEC EDGAR exhibit 4.3, 2012):
+    # Term (§8.1), Confidentiality/Survival (§8.15/8.21), Notices
+    # (§8.12), permitted-use-scope license grant (§2.1). All optional
+    # at creation -- an admin may fill these in later via PATCH as the
+    # agreement's paperwork catches up to the access grant.
+    contract_number: Optional[str] = Field(default=None, max_length=100)
+    signed_date: Optional[datetime] = Field(default=None)
+    governing_law: Optional[str] = Field(default=None, max_length=100)
+    confidentiality_survives: Optional[bool] = Field(default=True)
+    permitted_use_scope: Optional[str] = Field(default=None, max_length=2000)
+    signatory_contact: Optional[str] = Field(default=None, max_length=255)
 
 
 class AdminContractUpdate(BaseModel):
@@ -82,6 +102,20 @@ class AdminContractUpdate(BaseModel):
     allowed_tools: Optional[List[str]] = Field(default=None)
     coalition_tier: Optional[str] = Field(default=None, max_length=50)
     sovereign_mode: Optional[bool] = Field(default=None)
+    # K-306: expires_at was set once at creation and never editable
+    # again -- an admin renewing/shortening a real contract had no way
+    # to reflect that. Same paper-trail fields as AdminContractCreate,
+    # now updatable as the agreement's paperwork is finalized/amended
+    # (real precedent: J&J/Diversinet §8.13 "Amendment" -- changes in
+    # writing by an authorized representative, exactly this endpoint).
+    expires_at: Optional[datetime] = Field(default=None)
+    contract_number: Optional[str] = Field(default=None, max_length=100)
+    signed_date: Optional[datetime] = Field(default=None)
+    governing_law: Optional[str] = Field(default=None, max_length=100)
+    confidentiality_survives: Optional[bool] = Field(default=None)
+    permitted_use_scope: Optional[str] = Field(default=None, max_length=2000)
+    signatory_contact: Optional[str] = Field(default=None, max_length=255)
+    notes: Optional[str] = Field(default=None, max_length=2000)
 
     @field_validator("allowed_tools")
     @classmethod
@@ -135,6 +169,14 @@ def _serialize(lic: License) -> Dict[str, Any]:
         "sovereign_mode": lic.sovereign_mode,
         "is_configured": len(missing) == 0,
         "missing_fields": missing,
+        # K-306: contract paper-trail, previously not persisted at all.
+        "contract_number": lic.contract_number,
+        "signed_date": lic.signed_date.isoformat() if lic.signed_date else None,
+        "governing_law": lic.governing_law,
+        "confidentiality_survives": lic.confidentiality_survives,
+        "permitted_use_scope": lic.permitted_use_scope,
+        "signatory_contact": lic.signatory_contact,
+        "notes": lic.notes,
     }
 
 
@@ -143,12 +185,18 @@ async def create_contract(
     body: AdminContractCreate,
     admin: dict = Depends(verify_admin),
 ):
-    """Create a fresh, fully-unconfigured contract license for user_id.
+    """Create a fresh contract license for user_id with full, unlimited
+    access granted immediately (K-306, 19.09.2026, audit/findings/K.md
+    -- partner directive: "коли клієнт схоче підписати контракт, я
+    додаю його емайл в панелі... надає повний доступ до усіх
+    інструментів... без лімітні"). Seeded from api.utils.license_v2's
+    own real "unlimited" tier defaults (_TIER_DEFAULTS_V2["unlimited"])
+    rather than a locally-invented set of numbers, so this stays in
+    sync with whatever that tier means elsewhere on the platform.
 
-    Every limit field starts NULL -- the account is fully blocked from
-    every pharma tool (LicenseV2.is_configured is False) until an admin
-    fills it in via PATCH /admin/contracts/{user_id}, based on the
-    signed agreement's actual terms."""
+    An admin narrows any field afterward via PATCH /admin/contracts/
+    {user_id} if the signed agreement's actual terms are more limited
+    than full access -- this is a starting grant, not a locked default."""
     async with AsyncSessionLocal() as session:
         existing = await session.execute(
             select(License).where(
@@ -166,41 +214,53 @@ async def create_contract(
 
         license_key = _generate_contract_license_key()
         expires_at = datetime.now(timezone.utc) + timedelta(days=body.expires_in_days)
+        unlimited = _TIER_DEFAULTS_V2["unlimited"]
         new_license = License(
             id=_uuid.uuid4(),
             license_key=license_key,
             user_id=body.user_id,
             plan_type=PlanType.CONTRACT,
             status="active",
-            max_qubits=None,
+            max_qubits=unlimited["max_qubits"],
             max_jobs_per_day=0,
             expires_at=expires_at,
-            verify_credits=None,
-            max_n_elements=None,
-            coalition_tier=None,
-            chip_slots=None,
-            tier_allowed=[],
-            sovereign_mode=False,
-            calls_per_day=None,
-            requests_per_minute=None,
-            search_credits=None,
-            cert_credits=None,
-            allowed_tools=None,
+            verify_credits=unlimited["verify_credits"],
+            max_n_elements=unlimited["max_n_elements"],
+            coalition_tier=unlimited["coalition_tier"],
+            chip_slots=unlimited["chip_slots"],
+            tier_allowed=list(unlimited["tier_allowed"]),
+            sovereign_mode=unlimited["sovereign_mode"],
+            calls_per_day=unlimited["calls_per_day"],
+            requests_per_minute=unlimited["requests_per_minute"],
+            search_credits=unlimited["search_credits"],
+            cert_credits=unlimited["cert_credits"],
+            allowed_tools=list(unlimited["allowed_tools"]),
+            contract_number=body.contract_number,
+            signed_date=body.signed_date,
+            governing_law=body.governing_law,
+            confidentiality_survives=body.confidentiality_survives,
+            permitted_use_scope=body.permitted_use_scope,
+            signatory_contact=body.signatory_contact,
+            notes=body.notes,
         )
         session.add(new_license)
         await session.commit()
 
     logger.info(
-        "Contract license created: key=%s… user=%s by admin=%s (notes=%r)",
-        license_key[:8], body.user_id, admin.get("user_id"), body.notes,
+        "Contract license created: key=%s… user=%s by admin=%s "
+        "(full unlimited access granted, contract_number=%r, notes=%r)",
+        license_key[:8], body.user_id, admin.get("user_id"),
+        body.contract_number, body.notes,
     )
     return {
-        "message": "Contract license created — not yet configured. "
-                   "Fill in limits via PATCH /admin/contracts/{user_id}.",
+        "message": "Contract license created — full unlimited access "
+                   "granted immediately. Narrow limits via PATCH "
+                   "/admin/contracts/{user_id} if the signed agreement "
+                   "requires it.",
         "license_key": license_key,
         "user_id": body.user_id,
         "tier": "contract",
-        "is_configured": False,
+        "is_configured": True,
         "expires_at": expires_at.isoformat(),
     }
 

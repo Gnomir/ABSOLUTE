@@ -14,8 +14,6 @@ import {
     FlaskConical,
     Gauge,
     HelpCircle,
-    History,
-    Key,
     LayoutDashboard,
     LogOut,
     MessageSquare,
@@ -51,11 +49,14 @@ const navItems: NavItem[] = [
     { href: '/genomics',        label: 'ГЕНОМІКА',      icon: Dna,             tag: 'DNA'  },
     { href: '/reports',         label: 'СЕРТИФІКАТИ',  icon: Award,           tag: 'CERT' },
     { href: '/compliance',      label: 'DRY RUN',       icon: ShieldCheck,     tag: 'EU'   },
-    { href: '/history',         label: 'ІСТОРІЯ ДІЙ',  icon: History,         tag: 'LOG'  },
+    // K-307 (19.09.2026, audit/findings/K.md): партнерське прохання --
+    // ІСТОРІЯ ДІЙ та ЛІЦЕНЗІЯ прибрані звідси; їхній вміст тепер
+    // рендериться безпосередньо в кабінеті (КАБІНЕТ, href='/', вище в
+    // цьому списку) через LicensePanel/HistoryPanel. Роути /history і
+    // /license лишаються живими (не 404), просто не в головному меню.
     { href: '/assistant',       label: 'AI-ПОМІЧНИК',  icon: MessageSquare,   tag: 'AI'   },
     { href: '/integrations',    label: 'ІНТЕГРАЦІЇ',   icon: Puzzle,          tag: 'LAB'  },
     { href: '/developer',       label: 'РОЗРОБНИКАМ',  icon: Code2,           tag: 'API'  },
-    { href: '/license',         label: 'ЛІЦЕНЗІЯ',      icon: Key,             tag: 'LIC'  },
     { href: '/billing',         label: 'ПІДПИСКА',      icon: CreditCard,      tag: 'SUB'  },
     { href: '/billing/credits', label: 'ПАКЕТИ',        icon: Zap,             tag: 'PAY'  },
     { href: '/settings',        label: 'НАЛАШТУВАННЯ', icon: Settings,        tag: 'CFG'  },
