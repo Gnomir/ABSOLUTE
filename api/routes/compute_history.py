@@ -25,7 +25,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete, update, func as sa_func, Integer, cast
 
-from api.db.database import AsyncSessionLocal
+from api.db.failover import get_resilient_session
 from api.db.models import ModuleResult
 from api.utils.org_manager import resolve_account_id
 
@@ -232,7 +232,7 @@ async def get_history_summary(request: Request):
     user_id = await _get_user_id(request)
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             stmt = (
                 select(
                     ModuleResult.module,
@@ -288,7 +288,7 @@ async def get_history_summary_by_operation(request: Request):
     user_id = await _get_user_id(request)
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             stmt = (
                 select(
                     ModuleResult.module,
@@ -354,7 +354,7 @@ async def list_module_history(
     user_id = await _get_user_id(request)
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             stmt = (
                 select(ModuleResult)
                 .where(
@@ -427,7 +427,7 @@ async def save_module_result(
     )
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             session.add(row)
             await session.commit()
 
@@ -470,7 +470,7 @@ async def delete_history_item(
         raise HTTPException(status_code=422, detail="Invalid item_id format (must be UUID)")
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             stmt = (
                 delete(ModuleResult)
                 .where(
@@ -516,7 +516,7 @@ async def toggle_star(
         raise HTTPException(status_code=422, detail="Invalid item_id format (must be UUID)")
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             # Fetch current value
             stmt = select(ModuleResult).where(
                 ModuleResult.id == record_uuid,

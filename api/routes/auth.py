@@ -553,7 +553,7 @@ async def change_password(body: ChangePasswordRequest, request: Request):
     """Verify current password and set new one. Persists to PostgreSQL."""
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
@@ -567,7 +567,7 @@ async def change_password(body: ChangePasswordRequest, request: Request):
     new_hash = auth.hash_password(body.new_password)
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             await session.execute(
                 # C2-class fix (2026-08-04): real columns are `password_hash`/
                 # `email`, not `pw_hash`/`user_id` (neither exists on `users` --
@@ -717,7 +717,7 @@ async def verify_phone(body: VerifyPhoneRequest, request: Request):
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from core.redis_cache import get_cache
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
@@ -739,7 +739,7 @@ async def verify_phone(body: VerifyPhoneRequest, request: Request):
     cache.delete(f"phone_otp:{user_id}")
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             await session.execute(
                 text(
                     "UPDATE users SET phone_verified = TRUE, phone = :p "

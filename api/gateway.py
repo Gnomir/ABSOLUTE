@@ -233,6 +233,16 @@ async def lifespan(app: FastAPI):
         except Exception as _e:
             print(f"⚠️  Notification scheduler failed to start (non-fatal): {_e}")
 
+        # K-328 (19.09.2026, audit/findings/K.md): daily warm-mirror export
+        # (Postgres -> local SQLite) for the HA failover fallback -- same
+        # guard as the notification scheduler above (hundreds of TestClient
+        # instances must not each spin up a real background export).
+        try:
+            from api.db.failover import start_failover_export_scheduler
+            start_failover_export_scheduler()
+        except Exception as _e:
+            print(f"⚠️  Failover export scheduler failed to start (non-fatal): {_e}")
+
         # K-113: the ADMET/DILI/hERG RandomForest models (core/ml_models/
         # *.joblib) were only ever loaded lazily on first request --
         # sentinel probes and real users alike paid a real, one-off
@@ -277,6 +287,12 @@ async def lifespan(app: FastAPI):
         try:
             from api.utils.notification_scheduler import shutdown_scheduler
             shutdown_scheduler()
+        except Exception:
+            pass
+
+        try:
+            from api.db.failover import shutdown_failover_export_scheduler
+            shutdown_failover_export_scheduler()
         except Exception:
             pass
 

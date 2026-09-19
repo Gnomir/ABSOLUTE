@@ -143,6 +143,10 @@ class User(Base):
         server_default=func.now()
     )
     last_login_at = Column(DateTime(timezone=True), nullable=True)
+    # K-328 (19.09.2026, audit/findings/K.md): last-write-wins timestamp
+    # for the Postgres<->SQLite failover mirror (api/db/failover.py).
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(),
+                        onupdate=func.now(), nullable=True)
 
     # Relationships
     # licenses = relationship("License", back_populates="user")
@@ -235,6 +239,11 @@ class License(Base):
     )
     expires_at = Column(DateTime(timezone=True), nullable=True)
     last_validated_at = Column(DateTime(timezone=True), nullable=True)
+    # K-328 (19.09.2026, audit/findings/K.md): last-write-wins timestamp
+    # for the Postgres<->SQLite failover mirror (api/db/failover.py) --
+    # this table had no generic "last modified" column at all before.
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(),
+                        onupdate=func.now(), nullable=True)
 
     # INT-04 / LicenseV2 extended fields (migrated from license_server.db)
     verify_credits = Column(Integer, nullable=True)
@@ -811,6 +820,11 @@ class ModuleResult(Base):
     starred = Column(Boolean, default=False, server_default="false")
     created_at = Column(DateTime(timezone=True),
                         server_default=func.now(), index=True)
+    # K-328 (19.09.2026, audit/findings/K.md): last-write-wins timestamp
+    # for the Postgres<->SQLite failover mirror (api/db/failover.py) --
+    # this table only had created_at (set once, never updated) before.
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(),
+                        onupdate=func.now(), nullable=True)
 
     __table_args__ = (
         Index("ix_module_results_user_module", "user_id", "module"),

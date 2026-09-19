@@ -295,7 +295,14 @@ class UpgradeRequest(BaseModel):
     @field_validator("new_plan")
     @classmethod
     def validate_new_plan(cls, v):
-        valid_plans = ["starter", "professional", "enterprise", "unlimited"]
+        # K-327 (19.09.2026, audit/findings/K.md K-323): "unlimited" was
+        # still allowed here even though K-245 (06.09.2026) already
+        # removed it from SubscribeRequest.validate_plan for the exact
+        # same reason -- a self-service Stripe UPGRADE could switch an
+        # existing subscriber straight to "unlimited" (admin-only, private
+        # contract per PLANS["unlimited"]'s own comment), completely
+        # bypassing the rule new subscriptions already enforced.
+        valid_plans = ["starter", "professional", "enterprise"]
         if v not in valid_plans:
             raise ValueError(
                 f"Invalid plan: {v}. Must be one of {valid_plans}"
@@ -379,15 +386,32 @@ async def _get_user_subscription(user_id: str) -> Optional[dict]:
 async def _update_user_subscription(
     user_id: str, subscription_data: dict
 ):
-    """Update user's subscription in database (async)."""
+    """Update user's subscription in database (async).
+
+    K-327 (19.09.2026, audit/findings/K.md K-323): the old version filtered
+    subscription_data.items() to a key allowlist and splatted it straight
+    into repo.update_subscription(**kwargs) -- 'plan' wasn't in that
+    allowlist at all, and the caller below passes "amount" while the repo
+    method's real parameter is `amount_cents`, so even adding the key name
+    verbatim would still have silently no-op'd. upgrade_subscription()
+    (below) has always called this with a real 'plan' after a successful
+    Stripe change, but the LOCAL subscription record's plan never actually
+    updated -- Stripe's truth and this table's truth silently diverged.
+    Explicit mapping now, so a field-name mismatch like this can't hide
+    behind a generic dict filter again.
+    """
     existing = await repo.get_subscription(user_id)
 
     if existing:
         await repo.update_subscription(
             subscription_id=existing["id"],
-            **{k: v for k, v in subscription_data.items()
-               if k in ['status', 'stripe_subscription_id',
-                        'current_period_start', 'current_period_end']}
+            status=subscription_data.get("status"),
+            stripe_subscription_id=subscription_data.get("stripe_subscription_id"),
+            current_period_start=subscription_data.get("current_period_start"),
+            current_period_end=subscription_data.get("current_period_end"),
+            plan=subscription_data.get("plan"),
+            billing_cycle=subscription_data.get("billing_cycle"),
+            amount_cents=subscription_data.get("amount"),
         )
     else:
         await repo.create_subscription(
@@ -397,7 +421,11 @@ async def _update_user_subscription(
                 "stripe_subscription_id"
             ),
             billing_cycle=subscription_data.get("billing_cycle", "monthly"),
-            amount_cents=subscription_data.get("amount_cents", 0)
+            # K-327: was "amount_cents" here, but every real caller
+            # (subscribe()/upgrade_subscription() below, via
+            # _get_plan_details()) only ever provides "amount" -- same
+            # field-name mismatch class as the update branch above.
+            amount_cents=subscription_data.get("amount", 0)
         )
 
 
@@ -418,13 +446,18 @@ async def subscribe(
     """
     Create a new Stripe Checkout session for subscription.
 
-    Redirects user to hosted Stripe payment page.
+    Redirects user to hosted Stripe payment page. K-327 (19.09.2026,
+    audit/findings/K.md K-323, партнер: "Додати dev-режим без Stripe"):
+    without a real STRIPE_SECRET_KEY, this used to hard-503 unconditionally
+    -- "Stripe not configured. Contact support." -- with no path forward at
+    all for local/dev deployments, exactly the symptom the partner reported
+    ("не можу відказатись [від стартового плану] і обрати інший"). Same
+    dev-mode-without-Stripe pattern as api/routes/credits.py::
+    purchase_credits() -- persists the subscription directly, no real
+    payment.
     """
-    if not stripe.api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="Stripe not configured. Contact support.",
-        )
+    stripe_secret = os.getenv("STRIPE_SECRET_KEY", "")
+    _dev_mode = not stripe_secret or stripe_secret.startswith("sk_test_placeholder")
 
     try:
         # Get current user
@@ -445,6 +478,25 @@ async def subscribe(
 
         # Get plan details
         plan_details = _get_plan_details(body.plan, body.billing_cycle)
+
+        if _dev_mode:
+            await _update_user_subscription(user_id, {
+                "plan": body.plan,
+                "billing_cycle": body.billing_cycle,
+                "amount": plan_details["amount"],
+            })
+            logger.info(f"[dev mode] Subscription created: {user_id} -> {body.plan}")
+            # success_url is the frontend's own onboarding/confirmation
+            # page (medicine-portal/app/(dashboard)/billing/page.tsx
+            # already passes one) -- reusing it as checkout_url means the
+            # existing `window.location.href = session.checkout_url`
+            # redirect just works, unchanged, in dev mode too.
+            return CheckoutSession(
+                checkout_url=body.success_url,
+                session_id=f"dev_{secrets.token_hex(12)}",
+                plan=body.plan,
+                amount=plan_details["amount"],
+            )
 
         if not plan_details["price_id"]:
             raise HTTPException(
@@ -532,21 +584,26 @@ async def upgrade_subscription(
     """
     Upgrade or downgrade subscription plan.
 
-    Stripe handles proration automatically.
+    Stripe handles proration automatically. K-327 (19.09.2026,
+    audit/findings/K.md K-323): same dev-mode-without-Stripe fallback as
+    subscribe() above -- see its docstring for the full root-cause writeup.
     """
-    if not stripe.api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="Stripe not configured. Contact support.",
-        )
+    stripe_secret = os.getenv("STRIPE_SECRET_KEY", "")
+    _dev_mode = not stripe_secret or stripe_secret.startswith("sk_test_placeholder")
 
     try:
         # Get current user
         current_user = await get_current_user(request)
         user_id = current_user.get("user_id") or current_user.get("sub")
 
-        # Get current subscription
-        current_sub = _get_user_subscription(user_id)
+        # K-327 (19.09.2026, audit/findings/K.md K-323): was missing
+        # `await` on this async function -- returned a coroutine object,
+        # never the real subscription dict. Masked until now because the
+        # Stripe-key check above always 503'd first in every deployment
+        # that reached this code without a real key configured; a real
+        # deployment WITH a key would have hit `AttributeError:
+        # 'coroutine' object has no attribute 'get'` on the very next line.
+        current_sub = await _get_user_subscription(user_id)
         if not current_sub or current_sub.get("status") != "active":
             raise HTTPException(
                 status_code=400,
@@ -565,6 +622,20 @@ async def upgrade_subscription(
             "billing_cycle", "monthly"
         )
         plan_details = _get_plan_details(body.new_plan, billing_cycle)
+
+        if _dev_mode:
+            await _update_user_subscription(user_id, {
+                "plan": body.new_plan,
+                "billing_cycle": billing_cycle,
+                "amount": plan_details["amount"],
+            })
+            logger.info(f"[dev mode] Subscription upgraded: {user_id} {current_plan} -> {body.new_plan}")
+            return CheckoutSession(
+                checkout_url="",  # No redirect needed -- matches the real-Stripe path below
+                session_id="",
+                plan=body.new_plan,
+                amount=plan_details["amount"],
+            )
 
         # Update subscription in Stripe
         stripe_subscription_id = current_sub.get("stripe_subscription_id")
@@ -639,25 +710,43 @@ async def cancel_subscription(request: Request):
     """
     Cancel subscription at end of current billing period.
 
-    User retains access until period ends.
+    User retains access until period ends. K-327 (19.09.2026,
+    audit/findings/K.md K-323): same dev-mode-without-Stripe fallback as
+    subscribe()/upgrade_subscription() above.
     """
-    if not stripe.api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="Stripe not configured. Contact support.",
-        )
+    stripe_secret = os.getenv("STRIPE_SECRET_KEY", "")
+    _dev_mode = not stripe_secret or stripe_secret.startswith("sk_test_placeholder")
 
     try:
         # Get current user
         current_user = await get_current_user(request)
         user_id = current_user.get("user_id") or current_user.get("sub")
 
-        # Get current subscription
-        current_sub = _get_user_subscription(user_id)
+        # K-327 (19.09.2026, audit/findings/K.md K-323): same missing-
+        # `await` bug as upgrade_subscription() above -- see its comment.
+        current_sub = await _get_user_subscription(user_id)
         if not current_sub or current_sub.get("status") != "active":
             raise HTTPException(
                 status_code=400,
                 detail="No active subscription found.",
+            )
+
+        if _dev_mode:
+            # K-327: was {"cancel_at_period_end": True} -- not a field
+            # repo.update_subscription() (or _update_user_subscription's
+            # explicit mapping) has ever recognized; the real Stripe path
+            # below has this exact same bug (cancels fine in Stripe, never
+            # actually updates the local record). status="cancelled" is
+            # what repo.update_subscription() actually knows how to apply
+            # (it sets cancel_at_period_end=True itself when it sees that).
+            await _update_user_subscription(user_id, {"status": "cancelled"})
+            period_end = current_sub.get("current_period_end", "unknown")
+            logger.info(f"[dev mode] Subscription cancelled: {user_id}, access until {period_end}")
+            return CancelSubscriptionResponse(
+                message="Subscription will cancel at end of billing period",
+                subscription_id=current_sub.get("stripe_subscription_id") or "dev_no_stripe_id",
+                cancel_at=period_end,
+                access_until=period_end,
             )
 
         stripe_subscription_id = current_sub.get("stripe_subscription_id")
@@ -673,10 +762,13 @@ async def cancel_subscription(request: Request):
             cancel_at_period_end=True,
         )
 
-        # Update local record (async)
+        # Update local record (async) -- see the K-327 comment in the
+        # dev-mode branch above: "status" is the field repo.
+        # update_subscription() actually applies (it derives
+        # cancel_at_period_end from it), not "cancel_at_period_end" itself.
         await _update_user_subscription(
             user_id,
-            {"cancel_at_period_end": True},
+            {"status": "cancelled"},
         )
 
         period_end = current_sub.get("current_period_end", "unknown")

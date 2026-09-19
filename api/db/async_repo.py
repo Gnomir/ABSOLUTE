@@ -72,6 +72,16 @@ class AsyncComputeRepository:
             return AsyncSessionLocal
         return self._session_factory
 
+    def _get_resilient_factory(self):
+        """K-328 (19.09.2026, audit/findings/K.md): Subscription is one of
+        the 4 client-critical tables the Postgres->SQLite failover mirror
+        covers. Only the subscription methods below use this -- job/
+        invoice/certificate methods keep the plain AsyncSessionLocal
+        factory, since the fallback mirror's schema only has the 4
+        critical tables and would raise "no such table" for those."""
+        from api.db.failover import get_resilient_session
+        return get_resilient_session
+
     async def create_job(
         self,
         job_id: str,
@@ -363,7 +373,7 @@ class AsyncComputeRepository:
                 return None
 
         try:
-            async with self._get_factory()() as session:
+            async with self._get_resilient_factory()() as session:
                 return await _retry_async(_do, session)
         except Exception as e:
             logger.error(f"Subscription creation failed: {e}")
@@ -412,7 +422,7 @@ class AsyncComputeRepository:
             return None
 
         try:
-            async with self._get_factory()() as session:
+            async with self._get_resilient_factory()() as session:
                 return await _retry_async(_do, session)
         except Exception as e:
             logger.error(
@@ -427,8 +437,21 @@ class AsyncComputeRepository:
         stripe_subscription_id: str = None,
         current_period_start: str = None,
         current_period_end: str = None,
+        plan: str = None,
+        billing_cycle: str = None,
+        amount_cents: int = None,
     ) -> bool:
-        """Update subscription details."""
+        """Update subscription details.
+
+        K-327 (19.09.2026, audit/findings/K.md K-323): `plan`/`billing_cycle`/
+        `amount_cents` were missing entirely -- api/routes/subscriptions.py::
+        upgrade_subscription() called Stripe successfully, then called this
+        with a `plan` value that this method silently had no parameter for,
+        so Stripe's side of an upgrade changed but the LOCAL subscription
+        record's plan never did. Every downstream read of the local record
+        (GET /billing/subscription, tier-gating that trusts it) kept
+        reporting the OLD plan after a real, successful upgrade.
+        """
         async def _do(session: AsyncSession):
             stmt = select(Subscription).where(
                 Subscription.id == subscription_id
@@ -454,13 +477,22 @@ class AsyncComputeRepository:
                 sub.current_period_end = datetime.fromisoformat(
                     current_period_end
                 )
+            if plan is not None:
+                try:
+                    sub.plan = PlanType(plan)
+                except ValueError:
+                    pass
+            if billing_cycle is not None:
+                sub.billing_cycle = billing_cycle
+            if amount_cents is not None:
+                sub.amount_cents = amount_cents
             sub.updated_at = datetime.now(timezone.utc)
             await session.commit()
             logger.info(f"Subscription {subscription_id} updated")
             return True
 
         try:
-            async with self._get_factory()() as session:
+            async with self._get_resilient_factory()() as session:
                 return await _retry_async(_do, session)
         except Exception as e:
             logger.error(f"Subscription update failed: {e}")
@@ -494,7 +526,7 @@ class AsyncComputeRepository:
             return None
 
         try:
-            async with self._get_factory()() as session:
+            async with self._get_resilient_factory()() as session:
                 return await _retry_async(_do, session)
         except Exception as e:
             logger.error(

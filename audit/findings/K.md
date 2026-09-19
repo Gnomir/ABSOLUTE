@@ -17789,4 +17789,249 @@ WASM Log-Scalar, жодного WASM Unlimited — попри те, що K-306's
 
 ---
 
+## K-327 (19.09.2026) — /billing не працював без Stripe: 4 реальні баги + dev-режим без Stripe
+
+**Контекст:** партнер попросив перевірити `/billing` — зміна тарифу не
+працювала. Розслідування знайшло, що Stripe взагалі не налаштований
+(жорсткий 503 на кожен запит), а під цим лежали ще 4 незалежні
+живі баги, замасковані тим самим 503.
+
+**Знайдено й виправлено (`api/routes/subscriptions.py`,
+`api/db/async_repo.py`):**
+1. **Відсутній `await`** на `_get_user_subscription(user_id)` у
+   `upgrade_subscription()` і `cancel_subscription()` — повертав
+   необроблений coroutine-об'єкт замість реального результату.
+2. **`_update_user_subscription()` мовчки губив поля**: generic
+   filter-словник не мав `"plan"` у білому списку взагалі, а навіть
+   назва поля не збігалась (виклик передавав `"amount"`, реальний
+   параметр репозиторію — `amount_cents`). Замінено на явний
+   keyword-маппінг.
+3. **`UpgradeRequest.validate_new_plan()` дозволяв `"unlimited"`** —
+   попри те, що `SubscribeRequest.validate_plan` це вже виключав
+   (K-245); unlimited — приватний контракт, не self-service.
+4. **`cancel_subscription()` писав неіснуюче поле** —
+   `{"cancel_at_period_end": True}` замість `{"status":
+   "cancelled"}` (яке `repo.update_subscription()` реально розуміє і
+   з якого сам виводить `cancel_at_period_end=True`).
+5. **`AsyncComputeRepository.update_subscription()`** не мав
+   параметрів `plan`/`billing_cycle`/`amount_cents` взагалі — додано,
+   з тією ж логікою конвертації `PlanType(plan)`, що вже є в
+   `create_subscription()`.
+
+**Dev-режим без Stripe** (партнер, AskUserQuestion: "Додати
+dev-режим без Stripe (як в credits.py)") — `subscribe()`/
+`upgrade_subscription()`/`cancel_subscription()` тепер мають
+`_dev_mode = not stripe_secret or stripe_secret.startswith("sk_test_placeholder")`
+гілку, що застосовує зміну локально й одразу повертає успіх, замість
+503 — той самий патерн, що вже усталений у `credits.py::purchase_credits()`.
+
+**Тести:** `tests/unit/test_billing_phase5.py` — 8 нових
+(`TestSubscriptionRepoPlanUpdate` — реальний Postgres-тест,
+`TestUpdateUserSubscriptionExplicitMapping`,
+`TestUpgradeRequestValidation`, `TestBillingDevModeNoStripe`).
+27→**35/35**.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **35/35** (`tests/unit/test_billing_phase5.py`, +8 нових, реальний Postgres) |
+| 2. API живо | — не перевірено живо в браузері (сесія перейшла на K-328 одразу після написання коду); наступному агенту: `curl`/клік на `/billing` з dev-режимом (без `STRIPE_SECRET_KEY`) |
+| 3. SDK/CLI | — не застосовується (веб-only фіча) |
+| 4. UI | — не перевірено живо (див. рівень 2) |
+
+**Файли:** `api/routes/subscriptions.py`, `api/db/async_repo.py`,
+`tests/unit/test_billing_phase5.py` (+8 тестів).
+
+---
+
+## K-328 (19.09.2026) — High Availability: Postgres → локальний SQLite failover для критичних таблиць
+
+**Контекст:** партнер попросив автоматичний failover — якщо основна
+Postgres-база стає недоступною, клієнтські дані (ліцензії, підписки,
+акаунти, історія обчислень) мають продовжувати записуватись локально
+без переривання роботи, а після відновлення Postgres — синхронізуватись
+назад. Реальних клієнтів ще немає (платформа не запущена публічно) —
+підготовка до запуску, не реакція на інцидент.
+
+**holomisha-розслідування (партнер спершу думав, що це вже
+реалізовано):** знайдено реальний, детально написаний код у
+`holomisha/server/utils/` (`database_manager.py`,
+`local_fallback_db.py`, `database_health_monitor.py`) — живою
+перевіркою підтверджено: (1) прив'язаний до holomisha's власної,
+окремої бази `nova_proof`, не до основної `api`-бази з ліцензіями/
+підписками; (2) **ніколи не працював у живому деплої** — `psycopg2`
+відсутній у контейнері `absolute-holomisha`, весь ланцюжок імпортів
+(`config.py`→`database_initializer.py`→`database_manager.py`) падає
+з `ModuleNotFoundError` ще до виклику будь-якої логіки; жодного сліду
+в живих логах контейнера за весь час його існування. Партнер
+підтвердив: "Забути цей код (holomisha), почати з нуля для основної
+api-бази" — код лишається непрацюючим, свідомо не чіпається.
+
+**Реалізація (`api/db/failover.py`, новий модуль):**
+- Окремий SQLite-engine (`_FallbackSessionLocal`) для 4 обраних
+  партнером критичних таблиць: `licenses`, `subscriptions`, `users`,
+  `module_results` — не вся схема.
+- `get_resilient_session()` — drop-in заміна `AsyncSessionLocal()`:
+  якщо `postgres_circuit_breaker` OPEN → одразу SQLite; якщо
+  CLOSED/HALF_OPEN → пробує Postgres, при реальному збої записує
+  `record_failure()` в спільний брейкер і прокидує виняток далі.
+- `_sync_queue` (локальна bookkeeping-таблиця) — SQLAlchemy
+  `before_commit`-listener на `AsyncSession.sync_session_class`
+  ловить нові/змінені критичні об'єкти й одразу пише чергу в тій
+  самій транзакції.
+- `reconcile_fallback_to_primary()` — local→Postgres, last-write-wins
+  за `updated_at` (партнер: "Last-write-wins за часом (простіше)").
+- `export_primary_to_fallback()` — Postgres→local, щоденний теплий
+  експорт через APScheduler (`start_failover_export_scheduler()`,
+  той самий патерн, що `api/utils/notification_scheduler.py`,
+  включно з Redis SET-NX локом на 4 gunicorn-воркери), плюс негайний
+  прогін на старті (`next_run_time=now`).
+- `CircuitBreaker.on_recovered` (новий опційний callback,
+  `utils/circuit_breaker.py`) — спрацьовує рівно на переході
+  HALF_OPEN→CLOSED; `api/db/database.py` підключає його до
+  `postgres_circuit_breaker`, тригерячи `reconcile_fallback_to_primary()`
+  подієво (не за розкладом), як і планувалось.
+- `GET /admin/db-failover-status` (`api/routes/admin.py`) — стан
+  брейкера, розмір `_sync_queue`, вік/наявність файла дзеркала.
+- Підключено до `get_resilient_session()`: `api/routes/license.py`
+  (2 з 3 сесій — License-запити; 3-тя, ComputeJob-лічильник,
+  свідомо лишена на `AsyncSessionLocal`, бо ComputeJob не в дзеркалі),
+  `api/routes/compute_history.py` (усі 6, лише ModuleResult),
+  `api/routes/admin_contracts.py` (усі 3, лише License),
+  `api/db/async_repo.py` (лише 4 subscription-методи — job/invoice/
+  certificate-методи того ж репозиторію лишені на `AsyncSessionLocal`,
+  бо ті таблиці не в дзеркалі), `api/routes/auth.py` (лише
+  `change_password`/`verify_phone` — див. знахідку про схема-дрейф
+  нижче).
+
+**Міграція:** `alembic/versions/ha_failover_001_add_updated_at.py` —
+`updated_at` на `licenses`/`users`/`module_results` (idempotent
+`ADD COLUMN IF NOT EXISTS`), застосована до реального Postgres.
+
+**Побічна знахідка 1 — `CircuitBreaker` мав live pre-existing баг**
+(не мій код, знайдено під час дизайну): `api/db/database.py::get_db()`
+викликав `cb.record_success()`/`record_failure()` відколи написаний,
+але жодного публічного методу з такою назвою на класі не існувало
+(лише приватні `_on_success()`/`_on_failure()`) — кожен реальний
+запит через `Depends(get_db)` падав з `AttributeError` ПІСЛЯ того, як
+власна робота з БД уже успішно закомітилась, перетворюючи реальний
+успіх на 500. Виправлено додаванням тонких, потокобезпечних публічних
+обгорток. 11→**15/15** (`tests/unit/test_circuit_breaker.py`, +4).
+
+**Побічна знахідка 2 — `User`-модель відстає від реальної схеми
+Postgres:** `api/db/models.py::User` не має 5 колонок, які реально
+існують на живій таблиці `users` і активно використовуються
+`api/routes/auth.py` через сирий SQL: `full_name`, `company`,
+`backup_codes_hash`, `training_consent`,
+`training_consent_bonus_claimed`. Той самий клас проблеми, що K-322
+для `licenses`. **Наслідок для K-328:** більшість raw-SQL місць у
+`auth.py` НЕ підключено до `get_resilient_session()` — під час
+реального збою Postgres вони б одразу впали з `no such column` на
+SQLite-дзеркалі (схема дзеркала береться з ORM-моделі, а не з живої
+Postgres-таблиці). Підключено лише 2 місця, що чіпають виключно
+наявні в моделі колонки (`change_password`, `verify_phone`). **Не
+виправлено в цьому проході** (поза заявленим обсягом K-328) — щоб
+розширити failover-покриття `auth.py`, спершу треба дописати ці 5
+колонок у `User`-модель.
+
+**Побічна знахідка 3 (виправлена в процесі) — наївний/aware
+datetime-конфлікт:** SQLite не має реального timezone-типу — `updated_at`
+повертається з SQLite-дзеркала як naive `datetime`, тоді як той самий
+запис із Postgres лишається timezone-aware; пряме порівняння
+`pg_updated >= local_updated` у `reconcile_fallback_to_primary()`
+падало з `can't compare offset-naive and offset-aware datetimes` —
+живо спіймано власним unit-тестом last-write-wins-логіки. Виправлено
+`_as_utc()`-хелпером (штампує UTC на naive-значення перед порівнянням).
+
+**Побічна знахідка 4 (виправлена в процесі, найкритичніша) —
+`except (OperationalError, DBAPIError)` не ловив реальний збій
+з'єднання:** живо спіймано власним обов'язковим кроком верифікації
+плану (зупинка `absolute-postgres`) — коли pgbouncer живий, а його
+upstream Postgres мертвий, pgbouncer релеїть Postgres-протокольну
+ERROR-відповідь, яку asyncpg кидає як СИРИЙ
+`asyncpg.exceptions.ProtocolViolationError` (підклас
+`PostgresConnectionError`) — **не обгорнутий** у
+`sqlalchemy.exc.OperationalError`/`DBAPIError`, як звичайна помилка
+запиту. Без фіксу: 30+ реальних провалених запитів проти зупиненого
+Postgres — і брейкер жодного разу не відкрився (`failure_count`
+лишався 0). Виправлено розширенням `except`-блоку до
+`(OperationalError, DBAPIError, PostgresConnectionError)`.
+
+**Живо перевірено (рівень 2, реальний перезібраний `absolute-api`,
+обов'язковий крок плану):**
+1. `GET /admin/db-failover-status` з Postgres живим → `"state":
+   "closed"`, mirror-файл існує (теплий старт-експорт реально
+   спрацював).
+2. `docker stop absolute-postgres` → `GET /license/info` з реальним
+   ключем `UNLIMITED-TEST-KEY-DEV` — перші 6 запитів падали з
+   `"License not found"` (брейкер накопичував failure_count), **7-й
+   запит успішно повернув реальні дані з SQLite-дзеркала** (маркер:
+   `expires_at` без `+00:00` — ознака SQLite, не Postgres).
+   `db-failover-status` підтвердив `"state": "open",
+   "failure_count": 5`.
+3. **Запис під час відмови:** `POST /admin/contracts` (реальний
+   License-рядок, `user_id=k328-livetest@example.com`) — успішно
+   записався в SQLite-дзеркало, `sync_queue_backlog` → **1**.
+4. `docker start absolute-postgres` → після спливу
+   `recovery_timeout` (30с) і 3 успішних запитів: брейкер
+   `HALF_OPEN`→`CLOSED`, `on_recovered` спрацював автоматично,
+   `sync_queue_backlog` → **0** без жодного ручного виклику.
+5. **Підтверджено прямим запитом до реального Postgres:** рядок
+   `CTR-0A8B-4E66-93D5-C777` / `k328-livetest@example.com` реально
+   там — відновлення дійшло до бази, не лише до локального стану.
+   Тестовий рядок видалено з обох баз після перевірки.
+
+**Тести:** `tests/unit/test_failover.py` (новий, **12/12**):
+`_coerce_pk`/`_pk_value` (UUID/int-конвертація), `get_resilient_session`
+роутинг (OPEN/CLOSED, мокований брейкер), сирий asyncpg-виняток
+(регресія на знахідку 4), sync-queue listener (черга/не-черга),
+last-write-wins (реальний Postgres, 2 сценарії), export
+(реальний Postgres→SQLite). `tests/unit/test_circuit_breaker.py` — +4
+для `on_recovered`. Разом з побічною знахідкою 1: **15/15**.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **12/12** (`test_failover.py`) + **19/19** (`test_circuit_breaker.py`, включно з `on_recovered`) |
+| 2. API живо | ✅ повний цикл на реальному перезібраному контейнері: відмова→SQLite-дзеркало→запис у чергу→відновлення→автоматична синхронізація→підтверджено прямим запитом до Postgres |
+| 3. SDK/CLI | — не застосовується (прозора backend-інфраструктура, жодного нового публічного контракту для клієнтів) |
+| 4. UI | — не застосовується (той самий привід; `/admin/db-failover-status` — адмінський спостережуваності-ендпоінт, не клієнтська фіча) |
+
+**НЕ зроблено в цьому проході (свідомо, поза обсягом K-328):**
+- `User`-модель не доповнена 5 колонками (побічна знахідка 2) —
+  через це більшість `auth.py` лишається поза failover-покриттям.
+- `postgres_circuit_breaker` — per-process об'єкт; Dockerfile.prod
+  запускає 4 незалежні gunicorn-воркери, кожен зі своїм
+  in-memory станом брейкера (той самий клас проблеми, що
+  `notification_scheduler.py` вже вирішує Redis-локом для
+  розклад-джобів, але сам брейкер лишається не-спільним). Наслідок:
+  кожен воркер незалежно накопичує свої 5 провалів, перш ніж
+  відкритись — під реальним навантаженням це означає до ~4×5=20
+  провалених запитів замість 5, перш ніж УСІ воркери почнуть
+  обслуговувати з дзеркала. SQLite-дзеркало й `_sync_queue`
+  лишаються спільними (реальний файл на диску), лише сам стан
+  брейкера не є спільним. Потребує Redis-backed брейкера для повного
+  вирішення — окрема, більша задача поза K-328.
+
+**Файли:** `api/db/failover.py` (новий), `api/db/database.py`
+(`_trigger_failover_reconciliation`, `on_recovered`),
+`utils/circuit_breaker.py` (`on_recovered` callback),
+`api/db/models.py` (`updated_at` на 3 моделях),
+`api/db/async_repo.py` (`_get_resilient_factory`),
+`alembic/versions/ha_failover_001_add_updated_at.py` (нова міграція),
+`api/routes/license.py`, `api/routes/compute_history.py`,
+`api/routes/admin_contracts.py`, `api/routes/auth.py` (частково),
+`api/routes/admin.py` (`/admin/db-failover-status`),
+`api/gateway.py` (scheduler start/shutdown wiring),
+`tests/unit/test_failover.py` (новий, +12),
+`tests/unit/test_circuit_breaker.py` (+4),
+`tests/unit/test_auth_endpoints.py`/`test_license_endpoints.py`/
+`test_compute_history.py`/`test_admin_contracts.py` (мок-патчі
+оновлено з `AsyncSessionLocal` на `get_resilient_session` там, де код
+змінився).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

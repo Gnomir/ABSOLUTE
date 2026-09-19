@@ -218,7 +218,12 @@ class TestChangePasswordEndpoint:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
             with patch("api.routes.auth._get_auth", return_value=mock_auth):
-                with patch("api.db.database.AsyncSessionLocal",
+                # K-328 (19.09.2026): change_password() now goes through
+                # get_resilient_session() (failover.py), not AsyncSessionLocal
+                # directly -- password_hash/email are both present on the
+                # ORM User model, so this write is safe to route through the
+                # SQLite mirror during an outage.
+                with patch("api.db.failover.get_resilient_session",
                            return_value=mock_session_ctx):
                     result = await change_password(body=body, request=mock_request)
 
@@ -1034,7 +1039,12 @@ class TestVerifyPhoneEndpoint:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
             with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                with patch("api.db.database.AsyncSessionLocal", return_value=session_ctx):
+                # K-328 (19.09.2026): verify_phone() now goes through
+                # get_resilient_session() (failover.py), not AsyncSessionLocal
+                # directly -- phone/phone_verified/email are all present on
+                # the ORM User model, so this write is safe to route through
+                # the SQLite mirror during an outage.
+                with patch("api.db.failover.get_resilient_session", return_value=session_ctx):
                     with patch("api.routes.auth._grant_free_trial_if_new_phone",
                                AsyncMock(return_value=False)):
                         body = VerifyPhoneRequest(code="123456")

@@ -24,6 +24,81 @@ class TestCircuitBreaker:
         cb = CircuitBreaker(name="test", failure_threshold=3)
         assert cb.state == CircuitState.CLOSED
 
+    def test_record_success_public_method_exists(self):
+        """K-328 (19.09.2026, audit/findings/K.md): api/db/database.py::
+        get_db() has called cb.record_success()/record_failure() since it
+        was written, but no public method of that name ever existed on
+        this class (only the private _on_success()/_on_failure(), meant to
+        run under .call()'s own lock) -- every real request through
+        Depends(get_db) hit AttributeError here, AFTER its own DB work had
+        already committed, turning a real success into a 500."""
+        cb = CircuitBreaker(name="test", failure_threshold=3)
+        cb.record_success()  # must not raise AttributeError
+        assert cb.state == CircuitState.CLOSED
+
+    def test_record_failure_public_method_opens_circuit(self):
+        cb = CircuitBreaker(name="test", failure_threshold=2, recovery_timeout=10)
+        cb.record_failure()
+        assert cb.state == CircuitState.CLOSED
+        cb.record_failure()
+        assert cb.state == CircuitState.OPEN
+
+    def test_record_success_resets_failure_count(self):
+        cb = CircuitBreaker(name="test", failure_threshold=3, recovery_timeout=10)
+        cb.record_failure()
+        cb.record_failure()
+        cb.record_success()  # resets the count while still CLOSED
+        cb.record_failure()
+        assert cb.state == CircuitState.CLOSED, "one more failure after a reset should not reopen a threshold=3 breaker"
+
+    def test_record_success_closes_half_open_after_threshold(self):
+        cb = CircuitBreaker(name="test", failure_threshold=1, recovery_timeout=0, success_threshold=2)
+        cb.record_failure()
+        assert cb.state == CircuitState.HALF_OPEN  # recovery_timeout=0 elapses immediately
+        cb.record_success()
+        assert cb.state == CircuitState.HALF_OPEN
+        cb.record_success()
+        assert cb.state == CircuitState.CLOSED
+
+    def test_on_recovered_fires_exactly_at_half_open_to_closed(self):
+        """K-328 (19.09.2026, audit/findings/K.md): the failover mirror's
+        recovery sync is event-driven off this exact transition -- must
+        fire once when the breaker actually closes, not on every
+        success, and not before success_threshold is reached."""
+        calls = []
+        cb = CircuitBreaker(name="test", failure_threshold=1, recovery_timeout=0,
+                             success_threshold=2, on_recovered=lambda: calls.append(1))
+        cb.record_failure()
+        assert cb.state == CircuitState.HALF_OPEN
+        cb.record_success()
+        assert calls == []  # not yet -- only 1 of 2 successes so far
+        cb.record_success()
+        assert cb.state == CircuitState.CLOSED
+        assert calls == [1]
+
+    def test_on_recovered_not_called_on_plain_closed_success(self):
+        """A CLOSED breaker that never opened must never fire the
+        recovery callback -- there was nothing to recover from."""
+        calls = []
+        cb = CircuitBreaker(name="test", failure_threshold=5, recovery_timeout=0,
+                             success_threshold=2, on_recovered=lambda: calls.append(1))
+        cb.record_success()
+        cb.record_success()
+        assert calls == []
+
+    def test_on_recovered_exception_does_not_break_state_transition(self):
+        """A misbehaving callback must not corrupt the breaker's own
+        state -- it's caught and logged, not propagated."""
+        def _boom():
+            raise RuntimeError("callback exploded")
+
+        cb = CircuitBreaker(name="test", failure_threshold=1, recovery_timeout=0,
+                             success_threshold=1, on_recovered=_boom)
+        cb.record_failure()
+        assert cb.state == CircuitState.HALF_OPEN
+        cb.record_success()  # must not raise
+        assert cb.state == CircuitState.CLOSED
+
     def test_closed_to_open_after_failures(self):
         """Circuit opens after reaching failure threshold."""
         cb = CircuitBreaker(

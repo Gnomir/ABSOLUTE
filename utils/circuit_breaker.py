@@ -63,7 +63,8 @@ class CircuitBreaker:
         name: str,
         failure_threshold: int = 5,
         recovery_timeout: int = 30,
-        success_threshold: int = 3
+        success_threshold: int = 3,
+        on_recovered: Optional[Callable[[], None]] = None,
     ):
         """
         Initialize circuit breaker.
@@ -73,11 +74,23 @@ class CircuitBreaker:
             failure_threshold: Consecutive failures before opening circuit
             recovery_timeout: Seconds to wait before testing recovery
             success_threshold: Consecutive successes to close circuit
+            on_recovered: Optional callback fired exactly once, at the
+                HALF_OPEN -> CLOSED transition (the only real "service is
+                back" moment -- OPEN never jumps straight to CLOSED, it
+                always passes through HALF_OPEN first). K-328 (19.09.2026,
+                audit/findings/K.md) uses this on the shared `postgresql`
+                breaker to trigger the failover mirror's recovery sync
+                event-driven, not on a timer. Called synchronously, under
+                the lock, so it must be fast/non-blocking (e.g. schedule
+                an asyncio task, don't await real work here) -- any
+                exception it raises is caught and logged, never allowed
+                to break the breaker's own state transition.
         """
         self.name = name
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
         self.success_threshold = success_threshold
+        self.on_recovered = on_recovered
 
         self._state = CircuitState.CLOSED
         self._failure_count = 0
@@ -153,6 +166,31 @@ class CircuitBreaker:
                 self._on_failure()
                 raise
 
+    def record_success(self) -> None:
+        """Public, lock-safe entry point for callers that manage their own
+        try/except around a call instead of using .call() -- e.g.
+        api/db/database.py::get_db() and api/db/failover.py::
+        get_resilient_session() (K-328, 19.09.2026, audit/findings/K.md).
+
+        Found live: get_db() has called this exact method name since it
+        was written, but no public record_success()/record_failure() ever
+        existed on this class (only the private _on_success()/_on_failure(),
+        meant to be called under .call()'s own lock) -- every request that
+        went through Depends(get_db) hit AttributeError here, AFTER its own
+        DB work had already committed successfully, turning a real success
+        into a 500 for the caller.
+        """
+        with self._lock:
+            self._check_state_transition()
+            self._on_success()
+
+    def record_failure(self) -> None:
+        """Public, lock-safe counterpart to record_success() -- see its
+        docstring for the same root-cause writeup."""
+        with self._lock:
+            self._check_state_transition()
+            self._on_failure()
+
     def _on_success(self):
         """Record successful execution (must be called with lock held)."""
         if self._state == CircuitState.HALF_OPEN:
@@ -165,6 +203,13 @@ class CircuitBreaker:
                 self._state = CircuitState.CLOSED
                 self._failure_count = 0
                 self._success_count = 0
+                if self.on_recovered is not None:
+                    try:
+                        self.on_recovered()
+                    except Exception:
+                        logger.exception(
+                            f"CircuitBreaker '{self.name}': on_recovered callback failed"
+                        )
 
         elif self._state == CircuitState.CLOSED:
             # Reset failure count on success

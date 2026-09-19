@@ -405,3 +405,191 @@ class TestGetSubscriptionFallback:
         assert result.plan == "starter"
         assert result.status == "none"
         assert result.subscription_id == "none"
+
+
+# ── K-327: plan switching (audit/findings/K.md K-323) ───────────────────────
+# Партнер live-tested guest-purchase registration ("Стартовий план наданий
+# автоматично, я не можу відказатись від нього і обрати інший") -- found the
+# real root cause: /billing/subscribe and /billing/upgrade hard-503'd with
+# "Stripe not configured" in ANY deployment without a real STRIPE_SECRET_KEY,
+# with no path forward at all. Fixing this surfaced three more real bugs in
+# the same file: a missing `await` on _get_user_subscription() (masked by the
+# 503 short-circuit), _update_user_subscription()'s field allowlist silently
+# dropping "plan" (so even a successful real-Stripe upgrade never updated the
+# LOCAL subscription record), and UpgradeRequest still allowing "unlimited"
+# (K-245 already removed it from SubscribeRequest for the same reason: it's
+# an admin-only private-contract tier).
+
+class TestSubscriptionRepoPlanUpdate:
+    """Real Postgres test (per K-318's lesson: a fully-mocked session hides
+    exactly this class of bug -- a missing/mismatched parameter that a mock
+    would happily accept). Proves update_subscription(plan=...) actually
+    persists, not just that the call doesn't raise."""
+
+    @pytest.mark.asyncio
+    async def test_update_subscription_plan_actually_persists(self):
+        from api.db.async_repo import AsyncComputeRepository
+        from api.db.database import AsyncSessionLocal, engine
+        from sqlalchemy import text as sql_text
+
+        await engine.dispose()
+        repo = AsyncComputeRepository()
+        test_user = "k327_repo_test@example.com"
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                sql_text("DELETE FROM subscriptions WHERE user_id = :uid"),
+                {"uid": test_user},
+            )
+            await session.commit()
+
+        sub_id = await repo.create_subscription(
+            user_id=test_user, plan="starter", billing_cycle="monthly",
+            amount_cents=2900,
+        )
+        assert sub_id is not None
+
+        before = await repo.get_subscription(test_user)
+        assert before["plan"] == "starter"
+
+        ok = await repo.update_subscription(
+            subscription_id=sub_id, plan="professional",
+            billing_cycle="monthly", amount_cents=9900,
+        )
+        assert ok is True
+
+        after = await repo.get_subscription(test_user)
+        assert after["plan"] == "professional"
+        assert after["amount_cents"] == 9900
+
+        await engine.dispose()
+
+
+class TestUpdateUserSubscriptionExplicitMapping:
+    """_update_user_subscription()'s explicit field mapping (not a generic
+    dict-filter-and-splat, which is exactly what hid the "plan" bug above)."""
+
+    @pytest.mark.asyncio
+    async def test_plan_reaches_repo_update_subscription(self):
+        from api.routes.subscriptions import _update_user_subscription
+
+        with patch("api.routes.subscriptions.repo") as mock_repo:
+            mock_repo.get_subscription = AsyncMock(return_value={"id": 42})
+            mock_repo.update_subscription = AsyncMock(return_value=True)
+            await _update_user_subscription(
+                "u@test.com", {"plan": "enterprise", "billing_cycle": "annual", "amount": 50000},
+            )
+        mock_repo.update_subscription.assert_awaited_once()
+        _, kwargs = mock_repo.update_subscription.call_args
+        assert kwargs["plan"] == "enterprise"
+        assert kwargs["billing_cycle"] == "annual"
+        assert kwargs["amount_cents"] == 50000
+
+    @pytest.mark.asyncio
+    async def test_create_branch_reads_amount_not_amount_cents(self):
+        """The create-new-subscription branch used to read "amount_cents"
+        (a key no real caller ever provides -- they all provide "amount"
+        via _get_plan_details()), so a first-time dev-mode subscribe would
+        have silently created the row with amount_cents=0 always."""
+        from api.routes.subscriptions import _update_user_subscription
+
+        with patch("api.routes.subscriptions.repo") as mock_repo:
+            mock_repo.get_subscription = AsyncMock(return_value=None)
+            mock_repo.create_subscription = AsyncMock(return_value=1)
+            await _update_user_subscription(
+                "new_user@test.com", {"plan": "starter", "billing_cycle": "monthly", "amount": 2900},
+            )
+        _, kwargs = mock_repo.create_subscription.call_args
+        assert kwargs["amount_cents"] == 2900
+
+
+class TestUpgradeRequestValidation:
+    def test_unlimited_now_rejected(self):
+        """K-245 already removed 'unlimited' from SubscribeRequest for the
+        same reason -- it's admin-only (api/routes/admin_contracts.py /
+        POST /billing/admin/grant), never a self-service Stripe choice."""
+        from api.routes.subscriptions import UpgradeRequest
+        with pytest.raises(Exception):
+            UpgradeRequest(new_plan="unlimited")
+
+    def test_professional_still_accepted(self):
+        from api.routes.subscriptions import UpgradeRequest
+        req = UpgradeRequest(new_plan="professional")
+        assert req.new_plan == "professional"
+
+
+class TestBillingDevModeNoStripe:
+    """/billing/subscribe, /billing/upgrade, /billing/cancel used to hard-503
+    ("Stripe not configured. Contact support.") with zero path forward in
+    any deployment lacking a real STRIPE_SECRET_KEY -- exactly the partner's
+    reported symptom. Same dev-mode-without-Stripe pattern as
+    api/routes/credits.py::purchase_credits()."""
+
+    @pytest.mark.asyncio
+    async def test_subscribe_dev_mode_creates_subscription_not_503(self, monkeypatch):
+        from api.routes.subscriptions import subscribe, SubscribeRequest
+
+        monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+        mock_request = MagicMock()
+        mock_user = {"user_id": "dev_sub_test@example.com", "sub": "dev_sub_test@example.com"}
+        body = SubscribeRequest(
+            plan="starter", billing_cycle="monthly",
+            success_url="http://localhost:3000/onboarding?plan=starter",
+            cancel_url="http://localhost:3000/billing?cancelled=1",
+        )
+
+        with patch("api.routes.subscriptions.get_current_user", new=AsyncMock(return_value=mock_user)), \
+             patch("api.routes.subscriptions.repo") as mock_repo, \
+             patch("api.routes.subscriptions._update_user_subscription", new=AsyncMock()) as mock_update:
+            mock_repo.get_subscription = AsyncMock(return_value=None)
+            result = await subscribe(body=body, request=mock_request)
+
+        assert result.plan == "starter"
+        # The whole point: reuses the caller's own success_url as the
+        # redirect target, since there's no real Stripe checkout page.
+        assert result.checkout_url == body.success_url
+        mock_update.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_upgrade_dev_mode_switches_plan_not_503(self, monkeypatch):
+        from api.routes.subscriptions import upgrade_subscription, UpgradeRequest
+
+        monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+        mock_request = MagicMock()
+        mock_user = {"user_id": "dev_upgrade_test@example.com", "sub": "dev_upgrade_test@example.com"}
+        current_sub = {
+            "id": 7, "plan": "starter", "status": "active",
+            "billing_cycle": "monthly", "stripe_subscription_id": None,
+        }
+        body = UpgradeRequest(new_plan="professional")
+
+        with patch("api.routes.subscriptions.get_current_user", new=AsyncMock(return_value=mock_user)), \
+             patch("api.routes.subscriptions._get_user_subscription", new=AsyncMock(return_value=current_sub)), \
+             patch("api.routes.subscriptions._update_user_subscription", new=AsyncMock()) as mock_update:
+            result = await upgrade_subscription(body=body, request=mock_request)
+
+        assert result.plan == "professional"
+        mock_update.assert_awaited_once_with(
+            "dev_upgrade_test@example.com",
+            {"plan": "professional", "billing_cycle": "monthly", "amount": 4900},
+        )
+
+    @pytest.mark.asyncio
+    async def test_cancel_dev_mode_cancels_not_503(self, monkeypatch):
+        from api.routes.subscriptions import cancel_subscription
+
+        monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+        mock_request = MagicMock()
+        mock_user = {"user_id": "dev_cancel_test@example.com", "sub": "dev_cancel_test@example.com"}
+        current_sub = {
+            "id": 9, "plan": "starter", "status": "active",
+            "stripe_subscription_id": None, "current_period_end": "2026-10-19T00:00:00",
+        }
+
+        with patch("api.routes.subscriptions.get_current_user", new=AsyncMock(return_value=mock_user)), \
+             patch("api.routes.subscriptions._get_user_subscription", new=AsyncMock(return_value=current_sub)), \
+             patch("api.routes.subscriptions._update_user_subscription", new=AsyncMock()) as mock_update:
+            result = await cancel_subscription(request=mock_request)
+
+        assert result.access_until == "2026-10-19T00:00:00"
+        mock_update.assert_awaited_once_with("dev_cancel_test@example.com", {"status": "cancelled"})

@@ -100,7 +100,7 @@ class TestSummaryEndpoint:
         ]
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal",
+            with patch("api.routes.compute_history.get_resilient_session",
                        return_value=_rows_session(rows)):
                 resp = client.get("/api/v1/history/summary")
         assert resp.status_code == 200
@@ -136,7 +136,7 @@ class TestSummaryByOperationEndpoint:
         ]
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal",
+            with patch("api.routes.compute_history.get_resilient_session",
                        return_value=_rows_session(rows)):
                 resp = client.get("/api/v1/history/summary/by-operation")
         assert resp.status_code == 200
@@ -154,7 +154,7 @@ class TestSummaryByOperationEndpoint:
         session = _rows_session([])
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/summary/by-operation")
         assert resp.status_code == 200
         stmt_str = str(session.execute.call_args[0][0])
@@ -170,7 +170,7 @@ class TestSummaryByOperationEndpoint:
         session = _rows_session([])
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/summary/by-operation")
         assert resp.status_code == 200
         stmt = session.execute.call_args[0][0]
@@ -188,7 +188,7 @@ class TestSummaryByOperationEndpoint:
         session = _rows_session([])
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/summary/by-operation")
         assert resp.status_code == 200
         stmt = session.execute.call_args[0][0]
@@ -202,7 +202,7 @@ class TestSummaryByOperationEndpoint:
         bitten this file before -- see TestValidModuleGuard)."""
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal",
+            with patch("api.routes.compute_history.get_resilient_session",
                        return_value=_rows_session([])):
                 resp = client.get("/api/v1/history/summary/by-operation")
         assert resp.status_code == 200
@@ -219,7 +219,7 @@ class TestValidModuleGuard:
     def test_pharma_is_a_valid_module(self, client):
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
+            with patch("api.routes.compute_history.get_resilient_session") as mock_ctx:
                 mock_ctx.return_value = _empty_rows_session()
                 resp = client.get("/api/v1/history/pharma")
         assert resp.status_code == 200
@@ -233,7 +233,7 @@ class TestValidModuleGuard:
         back."""
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
+            with patch("api.routes.compute_history.get_resilient_session") as mock_ctx:
                 mock_ctx.return_value = _empty_rows_session()
                 resp = client.get("/api/v1/history/pharma_chem")
         assert resp.status_code == 200
@@ -247,7 +247,7 @@ class TestValidModuleGuard:
         rows existed GET /history/genomics would have 422'd."""
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
+            with patch("api.routes.compute_history.get_resilient_session") as mock_ctx:
                 mock_ctx.return_value = _empty_rows_session()
                 resp = client.get("/api/v1/history/genomics")
         assert resp.status_code == 200
@@ -263,7 +263,7 @@ class TestOperationsFilter:
         session = _empty_rows_session()
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/pharma", params={"operations": "vqe,vqe_compute"})
         assert resp.status_code == 200
         stmt = session.execute.call_args[0][0]
@@ -275,7 +275,7 @@ class TestOperationsFilter:
         session = _empty_rows_session()
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/pharma")
         assert resp.status_code == 200
         stmt = session.execute.call_args[0][0]
@@ -288,7 +288,7 @@ class TestOperationsFilter:
         session = _empty_rows_session()
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/pharma", params={"operations": ""})
         assert resp.status_code == 200
 
@@ -298,7 +298,7 @@ class TestPerUserScoping:
         session = _empty_rows_session()
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.get("/api/v1/history/pharma")
         assert resp.status_code == 200
         # the SELECT statement's WHERE clause must bind the real resolved user,
@@ -311,7 +311,7 @@ class TestPerUserScoping:
         session_a = _empty_rows_session()
         session_b = _empty_rows_session()
 
-        with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
+        with patch("api.routes.compute_history.get_resilient_session") as mock_ctx:
             mock_ctx.return_value = session_a
             with patch("api.middleware.jwt_auth.get_current_user_from_request",
                        side_effect=_fake_user_a):
@@ -336,7 +336,7 @@ class TestSaveResult:
 
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=_fake_user_a):
-            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+            with patch("api.routes.compute_history.get_resilient_session", return_value=session):
                 resp = client.post("/api/v1/history/pharma", json={
                     "operation": "screen", "label": "EGFR",
                     "result": {"hit_rate_pct": 12.5},

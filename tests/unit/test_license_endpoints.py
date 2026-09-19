@@ -93,7 +93,10 @@ class TestGetLicensePg:
         async def _fail(*a, **kw):
             raise Exception("DB down")
 
-        with patch("api.routes.license.AsyncSessionLocal") as mock_cls:
+        # K-328 (19.09.2026): _get_license_pg() now goes through
+        # get_resilient_session() (failover.py), not AsyncSessionLocal
+        # directly.
+        with patch("api.routes.license.get_resilient_session") as mock_cls:
             mock_cls.return_value.__aenter__ = _fail
             result = await _get_license_pg("ANY-KEY")
 
@@ -114,7 +117,7 @@ class TestGetLicensePg:
         mock_ctx.__aenter__ = AsyncMock(return_value=mock_session)
         mock_ctx.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("api.routes.license.AsyncSessionLocal", return_value=mock_ctx):
+        with patch("api.routes.license.get_resilient_session", return_value=mock_ctx):
             result = await _get_license_pg("MY-KEY")
 
         assert result is mock_row
@@ -671,8 +674,11 @@ class TestGetMyLicenseKey:
         mock_session.__aenter__ = AsyncMock(return_value=mock_session)
         mock_session.__aexit__ = AsyncMock(return_value=False)
 
+        # K-328 (19.09.2026): get_my_license_key() now goes through
+        # get_resilient_session() (failover.py), not AsyncSessionLocal
+        # directly.
         with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
-            with patch("api.routes.license.AsyncSessionLocal", return_value=mock_session):
+            with patch("api.routes.license.get_resilient_session", return_value=mock_session):
                 result = await get_my_license_key(request=mock_request)
 
         assert result.found is True
@@ -695,7 +701,7 @@ class TestGetMyLicenseKey:
         mock_session.__aexit__ = AsyncMock(return_value=False)
 
         with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
-            with patch("api.routes.license.AsyncSessionLocal", return_value=mock_session):
+            with patch("api.routes.license.get_resilient_session", return_value=mock_session):
                 result = await get_my_license_key(request=mock_request)
 
         assert result.found is False
@@ -709,7 +715,7 @@ class TestGetMyLicenseKey:
         mock_user = {"user_id": "u@test.com"}
 
         with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
-            with patch("api.routes.license.AsyncSessionLocal", side_effect=RuntimeError("db down")):
+            with patch("api.routes.license.get_resilient_session", side_effect=RuntimeError("db down")):
                 result = await get_my_license_key(request=mock_request)
 
         assert result.found is False

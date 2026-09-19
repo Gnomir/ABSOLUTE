@@ -1742,3 +1742,48 @@ async def admin_credits_ledger(
         ]
 
     return {"entries": entries, "limit": limit, "offset": offset}
+
+
+@router.get(
+    "/admin/db-failover-status",
+    summary="Postgres <-> SQLite failover mirror status (admin only)",
+    tags=["admin"],
+)
+async def admin_db_failover_status(admin: dict = Depends(verify_admin)):
+    """K-328 (19.09.2026, audit/findings/K.md): observability for the
+    critical-table (licenses/subscriptions/users/module_results) HA
+    failover -- breaker state, pending sync-queue backlog, mirror file
+    presence/staleness. Without this, a stuck sync queue or a mirror
+    that silently stopped updating could go unnoticed until a real
+    outage exposed it."""
+    from api.db.database import postgres_circuit_breaker
+    from api.db import failover
+
+    breaker_info = (
+        postgres_circuit_breaker.get_stats()
+        if postgres_circuit_breaker is not None
+        else {"state": "disabled", "note": "circuit breaker not active (SQLite dev DB)"}
+    )
+
+    try:
+        backlog = await failover.get_sync_queue_backlog()
+        backlog_error = None
+    except Exception as e:
+        backlog = None
+        backlog_error = str(e)
+
+    mirror_path = failover._FALLBACK_DB_PATH
+    mirror_exists = os.path.exists(mirror_path)
+    mirror_age_seconds = None
+    if mirror_exists:
+        mirror_age_seconds = _time.time() - os.path.getmtime(mirror_path)
+
+    return {
+        "circuit_breaker": breaker_info,
+        "sync_queue_backlog": backlog,
+        "sync_queue_error": backlog_error,
+        "mirror_db_path": mirror_path,
+        "mirror_db_exists": mirror_exists,
+        "mirror_db_age_seconds": mirror_age_seconds,
+        "critical_tables": list(failover.CRITICAL_TABLES_BY_NAME.keys()),
+    }

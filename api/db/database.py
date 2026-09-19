@@ -186,12 +186,31 @@ _engine_kwargs = {
 
 # CTO ENHANCEMENT: Circuit breaker for PostgreSQL connection resilience
 # When DB fails repeatedly, fast-fail instead of waiting for connection timeouts
+def _trigger_failover_reconciliation() -> None:
+    """K-328 (19.09.2026, audit/findings/K.md): fires the local SQLite
+    mirror -> Postgres recovery sync event-driven, exactly when the
+    breaker confirms Postgres is back (HALF_OPEN -> CLOSED), not on a
+    timer. Lazy import -- api.db.failover imports FROM this module
+    (AsyncSessionLocal/Base/postgres_circuit_breaker), so importing it
+    back at module load time here would be circular."""
+    import asyncio
+    try:
+        from api.db.failover import reconcile_fallback_to_primary
+        asyncio.create_task(reconcile_fallback_to_primary())
+    except RuntimeError:
+        # No running event loop (e.g. called from sync test code) --
+        # nothing to schedule onto; the next real request's own
+        # record_success() will get another chance.
+        pass
+
+
 if HAS_CIRCUIT_BREAKER and not _IS_SQLITE:
     postgres_circuit_breaker = CircuitBreaker(
         name="postgresql",
         failure_threshold=5,        # Open after 5 consecutive failures
         recovery_timeout=30,         # Test recovery after 30s
-        success_threshold=3          # Close after 3 consecutive successes
+        success_threshold=3,         # Close after 3 consecutive successes
+        on_recovered=_trigger_failover_reconciliation,
     )
     logger.info("PostgreSQL Circuit Breaker initialized")
 else:

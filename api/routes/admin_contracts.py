@@ -43,7 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 
-from api.db.database import AsyncSessionLocal
+from api.db.failover import get_resilient_session
 from api.db.models import License, PlanType
 from api.routes.admin import verify_admin
 from api.utils.license_v2 import ALL_TOOLS, _REQUIRED_CONFIGURED_FIELDS, _TIER_DEFAULTS_V2
@@ -131,7 +131,7 @@ class AdminContractUpdate(BaseModel):
 
 
 async def _get_contract_license(user_id: str) -> License:
-    async with AsyncSessionLocal() as session:
+    async with get_resilient_session() as session:
         result = await session.execute(
             select(License).where(
                 License.user_id == user_id,
@@ -197,7 +197,7 @@ async def create_contract(
     An admin narrows any field afterward via PATCH /admin/contracts/
     {user_id} if the signed agreement's actual terms are more limited
     than full access -- this is a starting grant, not a locked default."""
-    async with AsyncSessionLocal() as session:
+    async with get_resilient_session() as session:
         existing = await session.execute(
             select(License).where(
                 License.user_id == body.user_id,
@@ -287,7 +287,7 @@ async def update_contract(
     if not updates:
         return _serialize(lic)
 
-    async with AsyncSessionLocal() as session:
+    async with get_resilient_session() as session:
         await session.execute(
             update(License)
             .where(License.license_key == lic.license_key)

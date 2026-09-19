@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 
 from api.db.database import AsyncSessionLocal
+from api.db.failover import get_resilient_session
 from api.db.models import ComputeJob, License
 from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
 
@@ -67,9 +68,10 @@ def _license_key_from_request(request: Request) -> str:
 
 
 async def _get_license_pg(key: str) -> Optional[License]:
-    """Query PostgreSQL License table by license key."""
+    """Query PostgreSQL License table by license key (K-328: resilient
+    session -- falls back to the SQLite mirror if Postgres is down)."""
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             result = await session.execute(
                 select(License).where(License.license_key == key)
             )
@@ -227,7 +229,7 @@ async def get_my_license_key(request: Request):
         return MyLicenseKeyResponse(license_key=None, found=False)
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             result = await session.execute(
                 select(License).where(License.user_id == user_id)
                 .order_by(License.id).limit(1)

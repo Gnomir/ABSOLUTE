@@ -58,7 +58,7 @@ class TestCreateContract:
         (is_configured=False, every field None) until an admin filled
         every field in by hand -- the opposite of the actual workflow.
         Now seeded from license_v2._TIER_DEFAULTS_V2["unlimited"]."""
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             # First execute (duplicate-check) -> None; add()/commit() are no-ops.
             ctx.return_value = _session_with(scalar_result=None)
             r = client.post("/api/v1/admin/contracts", json={"user_id": "biotech@example.com"})
@@ -89,7 +89,7 @@ class TestCreateContract:
             session.__aexit__ = AsyncMock(return_value=False)
             return session
 
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _capturing_session()
             r = client.post("/api/v1/admin/contracts", json={
                 "user_id": "biotech@example.com",
@@ -110,7 +110,7 @@ class TestCreateContract:
 
     def test_create_rejects_duplicate(self, client):
         existing = MagicMock()
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _session_with(scalar_result=existing)
             r = client.post("/api/v1/admin/contracts", json={"user_id": "already@example.com"})
         assert r.status_code == 409
@@ -118,7 +118,7 @@ class TestCreateContract:
 
 class TestGetContract:
     def test_missing_returns_404(self, client):
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _session_with(scalar_result=None)
             r = client.get("/api/v1/admin/contracts/nobody@example.com")
         assert r.status_code == 404
@@ -140,7 +140,7 @@ class TestGetContract:
                    "signatory_contact", "notes"):
             setattr(lic, f, None)
 
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _session_with(scalar_result=lic)
             r = client.get("/api/v1/admin/contracts/biotech@example.com")
         assert r.status_code == 200
@@ -171,7 +171,7 @@ class TestGetContract:
                    "signatory_contact", "notes"):
             setattr(lic, f, None)
 
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _session_with(scalar_result=lic)
             r = client.get("/api/v1/admin/contracts/biotech@example.com")
         assert r.status_code == 200
@@ -209,7 +209,7 @@ class TestUpdateContract:
                    "signatory_contact", "notes"):
             setattr(lic, f, None)
 
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _session_with(scalar_result=lic)
             r = client.patch(
                 "/api/v1/admin/contracts/biotech@example.com",
@@ -267,7 +267,7 @@ class TestUpdateContract:
         session.__aenter__ = AsyncMock(return_value=session)
         session.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = session
             r = client.patch(
                 "/api/v1/admin/contracts/biotech@example.com",
@@ -285,7 +285,7 @@ class TestUpdateContract:
 
 class TestMoveToContract:
     def test_move_to_contract_creates_license(self, client):
-        with patch("api.routes.admin_contracts.AsyncSessionLocal") as ctx:
+        with patch("api.routes.admin_contracts.get_resilient_session") as ctx:
             ctx.return_value = _session_with(scalar_result=None)
             r = client.post(
                 "/api/v1/admin/users/researcher@university.edu/move-to-contract",
