@@ -17735,6 +17735,58 @@ allowlist), `medicine-portal/components/HistoryPanel.tsx` (`MODULES`),
 `historyFilter`/`verifyUsage`/`evidenceModule` типи),
 `tests/unit/test_compute_history.py` (+2 тести).
 
+## K-326 (19.09.2026) — контрактний тариф взагалі був відсутній у списку тарифів Compute Engine — падав на резервні 2 опції starter
+
+**Контекст:** партнер, дослівно: "В налаштунках не має вибору, раст
+без пуанкаре, васм унлімітед, та васм слогскаляр", далі уточнив:
+"для контрактних".
+
+**Корінь:** `api/routes/engine_settings.py::_TIER_ENGINES` — словник
+тариф→доступні режими — мав записи лише для `free/starter/
+professional/enterprise/unlimited`. **`"contract"` (K-306, тариф, що
+адмін видає через `/admin/contracts`) був відсутній повністю.** Обидва
+реальні виклики (`GET /engine-settings/available`, `PUT
+/engine-settings`) резолвлять список через `_TIER_ENGINES.get(tier,
+_TIER_ENGINES["starter"])` — для tier="contract" це мовчки падало на
+`_TIER_ENGINES["starter"]` = лише `["auto", "rust_native"]`. Жодного
+WASM Log-Scalar, жодного WASM Unlimited — попри те, що K-306's
+`create_contract()` уже сіє `max_qubits` з тих самих `unlimited`-тіру
+дефолтів (тобто контракт мав давати ПОВНИЙ доступ, а насправді Settings
+показував менше опцій, ніж навіть `professional`).
+
+**Реалізація:**
+- `_TIER_ENGINES["contract"] = ["auto", "rust_native", "wasm",
+  "wasm_unlimited"]` — той самий повний список, що `enterprise`/
+  `unlimited` (відповідає задуму K-306: контракт = повний доступ).
+- 4 нових тести (`tests/unit/test_engine_settings.py`):
+  `test_available_contract_key_includes_wasm_and_wasm_unlimited`,
+  `test_put_contract_key_can_select_wasm_unlimited`,
+  `test_put_contract_key_can_select_rust_native` — та
+  `test_python_absent_from_every_tier` (уже існував, автоматично
+  покрив нову "contract" секцію словника без змін). 82→**85/85**.
+
+**Живо перевірено (рівень 2 і 4, реальний перезібраний контейнер,
+реальний контрактний акаунт `obukhivua@gmail.com`):**
+- `GET /engine-settings/available` з реальним `X-License-Key:
+  CTR-2F0B-9C59-DC67-6B08` → `"tier": "contract", "available_modes":
+  ["auto", "rust_native", "wasm", "wasm_unlimited"]`.
+- Реальний клік у браузері: Settings → Compute Engine тепер показує
+  всі 4 опції (AUTO POINCARÉ DISK / RUST NATIVE / WASM LOG-SCALAR /
+  WASM UNLIMITED BIGDECIMAL) з бейджем "CONTRACT" — раніше показував
+  би лише перші дві.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **85/85** (`tests/unit/test_engine_settings.py`, +3 нових) |
+| 2. API живо | ✅ реальний `absolute-api` (перезібраний): `GET /engine-settings/available` з реальним контрактним ключем → усі 4 режими |
+| 3. SDK/CLI | — (той самий K-319 `X-AQOE-Engine-Mode`-механізм уже працював незалежно від `_TIER_ENGINES`, не зачеплено) |
+| 4. UI | ✅ живо в браузері (перезібраний `absolute-web`, фронтенд повністю динамічний — `available_modes` читається напряму з API-відповіді, жодних змін не знадобилось) |
+
+**Файли:** `api/routes/engine_settings.py` (`_TIER_ENGINES`),
+`tests/unit/test_engine_settings.py` (+3 тести).
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

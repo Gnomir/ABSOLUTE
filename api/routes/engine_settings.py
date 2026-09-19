@@ -52,6 +52,16 @@ _TIER_ENGINES: dict[str, list[str]] = {
     "professional": ["auto", "rust_native", "wasm"],
     "enterprise":   ["auto", "rust_native", "wasm", "wasm_unlimited"],
     "unlimited":    ["auto", "rust_native", "wasm", "wasm_unlimited"],
+    # K-326 (19.09.2026, партнер): "contract" (K-306's admin-provisioned
+    # tier, "надає повний доступ до усіх інструментів... без лімітні")
+    # was missing from this dict entirely -- every real lookup below falls
+    # back to _TIER_ENGINES["starter"] (2 modes: auto/rust_native only)
+    # when the tier key isn't found, so a real contract account saw NO
+    # WASM/WASM Unlimited choice in Settings despite max_qubits already
+    # being the unlimited tier's own default (K-306's create_contract()).
+    # Matches enterprise/unlimited's full list -- a contract grants at
+    # least that much by design.
+    "contract":     ["auto", "rust_native", "wasm", "wasm_unlimited"],
 }
 
 

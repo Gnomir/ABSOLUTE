@@ -769,6 +769,68 @@ class TestWasmUnlimitedAndPythonRemoval:
                               headers=_auth_headers("PRO-TEST-KEY"))
         assert resp.status_code == 403
 
+    def test_available_contract_key_includes_wasm_and_wasm_unlimited(self, client):
+        """K-326 (19.09.2026, партнер: "в налаштунках не має вибору, раст
+        без пуанкаре, васм унлімітед, та васм слогскаляр... для
+        контрактних") -- _TIER_ENGINES had no "contract" entry at all, so
+        every lookup silently fell back to _TIER_ENGINES["starter"] (2
+        modes: auto/rust_native only), even though K-306's create_contract()
+        seeds a real contract's max_qubits from the SAME unlimited-tier
+        defaults. A real contract account (verified live: obukhivua@
+        gmail.com, K-323) saw no WASM/WASM Unlimited choice in Settings."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.CONTRACT)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers("CTR-TEST-KEY"))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "rust_native" in data["available_modes"]
+        assert "wasm" in data["available_modes"]
+        assert "wasm_unlimited" in data["available_modes"]
+        assert "python" not in data["available_modes"]
+
+    def test_put_contract_key_can_select_wasm_unlimited(self, client):
+        """Same real-_pg_upsert rigor as test_put_unlimited_key_can_select_
+        wasm_unlimited -- a contract key must be able to actually SET the
+        mode, not just see it listed as available."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.CONTRACT)
+        pref_exec_result = MagicMock()
+        pref_exec_result.scalar_one_or_none.return_value = None
+        session.execute = AsyncMock(side_effect=[session.execute.return_value, pref_exec_result])
+        session.add = MagicMock()
+        session.commit = AsyncMock()
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "wasm_unlimited"},
+                              headers=_auth_headers("CTR-TEST-KEY"))
+        assert resp.status_code == 200
+        assert resp.json()["mode"] == "wasm_unlimited"
+
+    def test_put_contract_key_can_select_rust_native(self, client):
+        """The other half of the partner's report -- "раст без пуанкаре"
+        (rust_native, bypassing Poincaré auto-routing) must also be a real
+        selectable option for a contract account, not just wasm_unlimited."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.CONTRACT)
+        pref_exec_result = MagicMock()
+        pref_exec_result.scalar_one_or_none.return_value = None
+        session.execute = AsyncMock(side_effect=[session.execute.return_value, pref_exec_result])
+        session.add = MagicMock()
+        session.commit = AsyncMock()
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "rust_native"},
+                              headers=_auth_headers("CTR-TEST-KEY"))
+        assert resp.status_code == 200
+        assert resp.json()["mode"] == "rust_native"
+
     def test_put_python_now_rejected_for_every_tier(self, client):
         """Before K-318, python was in every tier's allowlist (always
         succeeded). Now it must 403 even for the highest tier -- it is
