@@ -625,5 +625,72 @@ class TestScreenAdmetHitCorrectEndpoint(unittest.TestCase):
         self.assertEqual(body, {"smiles": "CC(=O)Oc1ccccc1C(=O)O"})
 
 
+class TestEngineFlag(unittest.TestCase):
+    """K-319 (19.09.2026, партнер): "перевір в cli утіліті, та мсп, там
+    теж ці режими повинні бути" -- --engine sets X-AQOE-Engine-Mode on
+    the outbound request; the header this repo's own middleware
+    (api/middleware/engine_pref.py) already checks before any license/
+    tier lookup, so it works with a plain API key too."""
+
+    def setUp(self):
+        self.parser = build_parser()
+
+    def _capture_request(self, response_data: dict):
+        import json as _json
+        captured = []
+
+        def mock_urlopen(req, timeout=None):
+            captured.append(req)
+            mock_resp = MagicMock()
+            mock_resp.__enter__ = lambda s: s
+            mock_resp.__exit__ = MagicMock(return_value=False)
+            mock_resp.read.return_value = _json.dumps(response_data).encode()
+            return mock_resp
+
+        return mock_urlopen, captured
+
+    def test_screen_engine_flag_sets_header(self):
+        from aqoe_cli.main import cmd_screen
+        mock_urlopen, captured = self._capture_request({"hits": [], "eu_ai_act_cert": None})
+        args = self.parser.parse_args([
+            "screen", "CCO", "--target", "EGFR", "--engine", "wasm_unlimited", "--quiet",
+        ])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_screen(args)
+        headers = dict(captured[-1].headers)
+        self.assertEqual(headers.get("X-aqoe-engine-mode"), "wasm_unlimited")
+
+    def test_admet_no_engine_flag_omits_header(self):
+        from aqoe_cli.main import cmd_admet
+        mock_urlopen, captured = self._capture_request({"status": "success"})
+        args = self.parser.parse_args(["admet", "CCO", "--quiet"])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_admet(args)
+        headers = dict(captured[-1].headers)
+        self.assertNotIn("X-aqoe-engine-mode", headers)
+
+    def test_vqe_engine_flag_sets_header(self):
+        from aqoe_cli.main import cmd_vqe
+        mock_urlopen, captured = self._capture_request({"result": {}})
+        args = self.parser.parse_args(["vqe", "H2O", "--engine", "rust_native", "--quiet"])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_vqe(args)
+        headers = dict(captured[-1].headers)
+        self.assertEqual(headers.get("X-aqoe-engine-mode"), "rust_native")
+
+    def test_python_not_in_engine_choices(self):
+        """K-318: python must never be a user-selectable engine choice,
+        including here -- argparse rejects it before any request is made."""
+        with self.assertRaises(SystemExit):
+            self.parser.parse_args(["admet", "CCO", "--engine", "python"])
+
+    def test_engine_choices_match_backend_valid_modes(self):
+        from aqoe_cli.main import ENGINE_CHOICES
+        self.assertEqual(set(ENGINE_CHOICES), {"auto", "rust_native", "wasm", "wasm_unlimited"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,6 +30,27 @@ import _pubchem as pubchem
 logging.basicConfig(level=logging.WARNING)
 server = Server("aqoe")
 
+# K-319 (19.09.2026, партнер): "перевір в cli утіліті, та мсп, там теж ці
+# режими повинні бути" -- shared optional "engine" property, spliced into
+# every tool below whose backend endpoint actually routes through
+# _amplitude()/api/routes/_engine_shared.py (confirmed per-tool by
+# reading which endpoint each one calls, not assumed). Sets the real
+# X-AQOE-Engine-Mode per-request header (api/middleware/engine_pref.py) --
+# same mechanism the website's Settings page and aqoe-cli's --engine flag
+# use, highest priority, works with no JWT/license lookup at all. "python"
+# deliberately excluded (K-318: never a user-selectable choice).
+_ENGINE_PARAM_SCHEMA = {
+    "type": "string",
+    "enum": list(api.ENGINE_MODES),
+    "description": (
+        "Опційний вибір обчислювального рушія для цього виклику. "
+        "'auto' (типово) — маршрутизація за диском Пуанкаре: N≤1023 → Rust Native, "
+        "N>1023 → WASM Log-Scalar. 'rust_native' — макс. швидкість (~1.23B ops/sec), "
+        "кап 1023. 'wasm' — log-scalar, 0% похибки проти 100-значного еталону, до 5 млрд. "
+        "'wasm_unlimited' — для N понад 5 млрд, Mantissa Horizon (P математично рівно 1.0)."
+    ),
+}
+
 
 # ─── Список усіх інструментів ────────────────────────────────────────────────
 
@@ -69,6 +90,7 @@ async def list_tools() -> list[types.Tool]:
                         "minItems": 1,
                         "maxItems": 10000,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["qubits", "targets"],
             },
@@ -123,6 +145,7 @@ async def list_tools() -> list[types.Tool]:
                         "minimum": 1,
                         "maximum": 100,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["smiles_list"],
             },
@@ -170,6 +193,7 @@ async def list_tools() -> list[types.Tool]:
                         "minimum": 1.0,
                         "maximum": 5000.0,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["molecule", "operation"],
             },
@@ -449,6 +473,7 @@ async def list_tools() -> list[types.Tool]:
                         "description": "Відфільтрувати non-drug-like (Lipinski violations > 1)",
                         "default": False,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["smiles_list"],
             },
@@ -486,6 +511,7 @@ async def list_tools() -> list[types.Tool]:
                         "minimum": 1,
                         "maximum": 50,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["smiles"],
             },
@@ -566,6 +592,7 @@ async def list_tools() -> list[types.Tool]:
                         "description": "Dimensionality parameter for O(1) oracle (default: 1023)",
                         "default": 1023,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["sequence"],
             },
@@ -613,6 +640,7 @@ async def list_tools() -> list[types.Tool]:
                         "description": "Include EU AI Act certificate (default: false)",
                         "default": False,
                     },
+                    "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": [],
             },
@@ -875,7 +903,30 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         return [types.TextContent(type="text", text=f"Помилка: {e}")]
 
 
-async def _dispatch(name: str, args: dict) -> dict:  # noqa: C901
+async def _dispatch(name: str, args: dict) -> dict:
+    """K-319 (19.09.2026): every tool call may carry an optional "engine"
+    argument (auto/rust_native/wasm/wasm_unlimited) -- pulled out here,
+    once, for ALL tools, rather than threading it through every one of
+    the ~300 api.post/api.get call sites in _dispatch_inner below. Sets
+    the same X-AQOE-Engine-Mode per-request header the website's
+    Settings page and the aqoe-cli --engine flag use
+    (api/middleware/engine_pref.py) -- highest-priority override,
+    works with no JWT/tier lookup at all, exactly what an API-key-only
+    MCP client needs.
+    """
+    engine = args.pop("engine", None)
+    if engine is not None and engine not in api.ENGINE_MODES:
+        return {
+            "error": f"Unknown engine '{engine}'. Valid: {', '.join(api.ENGINE_MODES)}",
+        }
+    token = api.set_engine_override(engine)
+    try:
+        return await _dispatch_inner(name, args)
+    finally:
+        api.reset_engine_override(token)
+
+
+async def _dispatch_inner(name: str, args: dict) -> dict:  # noqa: C901
 
     # ── aqoe_compute ──────────────────────────────────────────────────────────
     if name == "aqoe_compute":

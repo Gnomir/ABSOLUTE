@@ -1,4 +1,5 @@
 """HTTP client — тонка обгортка над нашим FastAPI на localhost:8000."""
+import contextvars
 import os
 import httpx
 
@@ -15,11 +16,37 @@ _LICENSE_KEY = os.getenv("AQOE_LICENSE_KEY", "UNLIMITED-TEST-KEY-DEV")
 # works exactly as before, just without per-account persistence.
 _DEVELOPER_KEY = os.getenv("AQOE_DEVELOPER_KEY", "")
 
+# K-319 (19.09.2026, партнер): "перевір в cli утіліті, та мсп, там теж ці
+# режими повинні бути" -- /engine-settings (persisted preference) is
+# JWT-session-only (api/middleware/jwt_auth.py::get_current_user_from_request),
+# unreachable from an API-key-only client like this server. But the
+# X-AQOE-Engine-Mode PER-REQUEST header (api/middleware/engine_pref.py,
+# checked before any license/tier lookup at all) already works for any
+# caller today -- this just needed to be plumbed through from a tool call.
+# ContextVar (not a plain module global) so concurrent tool dispatches
+# never leak each other's engine choice.
+ENGINE_MODES = ("auto", "rust_native", "wasm", "wasm_unlimited")
+_engine_cv: contextvars.ContextVar[str | None] = contextvars.ContextVar("mcp_engine_override", default=None)
+
+
+def set_engine_override(engine: str | None) -> contextvars.Token:
+    """Set the engine override for the current async task; call with the
+    returned token to `_engine_cv.reset(token)` when done (see
+    server.py::_dispatch, which wraps each tool call in try/finally)."""
+    return _engine_cv.set(engine)
+
+
+def reset_engine_override(token: contextvars.Token) -> None:
+    _engine_cv.reset(token)
+
 
 def _headers() -> dict:
     headers = {"X-License-Key": _LICENSE_KEY}
     if _DEVELOPER_KEY:
         headers["Authorization"] = f"Bearer {_DEVELOPER_KEY}"
+    engine = _engine_cv.get()
+    if engine:
+        headers["X-AQOE-Engine-Mode"] = engine
     return headers
 
 

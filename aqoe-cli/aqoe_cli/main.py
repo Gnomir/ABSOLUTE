@@ -30,7 +30,17 @@ _API_BASE = os.environ.get("AQOE_BASE_URL", "https://api.realityforge.io")
 # Minimal HTTP helper (no requests required)
 # ---------------------------------------------------------------------------
 
-def _api_call(method: str, path: str, body: dict | None = None) -> dict:
+# K-319 (19.09.2026, партнер): "перевір в cli утіліті, та мсп, там теж ці
+# режими повинні бути" -- /engine-settings (persisted preference) is
+# JWT-session-only, unreachable from this key-only CLI. The
+# X-AQOE-Engine-Mode PER-REQUEST header (api/middleware/engine_pref.py,
+# checked before any license/tier lookup at all) already works for any
+# caller today -- --engine on the compute subcommands just sets it.
+# "python" deliberately excluded (K-318: never a user-selectable choice).
+ENGINE_CHOICES = ("auto", "rust_native", "wasm", "wasm_unlimited")
+
+
+def _api_call(method: str, path: str, body: dict | None = None, engine: str | None = None) -> dict:
     import urllib.request
     import urllib.error
 
@@ -52,6 +62,8 @@ def _api_call(method: str, path: str, body: dict | None = None) -> dict:
         headers["Authorization"] = f"Bearer {api_key}"
     else:
         headers["X-License-Key"] = api_key
+    if engine:
+        headers["X-AQOE-Engine-Mode"] = engine
 
     url = f"{_API_BASE}/api/v1{path}"
     data = json.dumps(body).encode() if body else None
@@ -92,7 +104,7 @@ def _encode_multipart(fields: dict, filename: str, file_bytes: bytes) -> tuple[b
     return b"\r\n".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
-def _api_call_multipart(path: str, filename: str, file_bytes: bytes, fields: dict) -> dict:
+def _api_call_multipart(path: str, filename: str, file_bytes: bytes, fields: dict, engine: str | None = None) -> dict:
     """POST a multipart/form-data file upload -- same auth-header selection
     and error handling as _api_call, just a different request body shape."""
     import urllib.request
@@ -117,6 +129,8 @@ def _api_call_multipart(path: str, filename: str, file_bytes: bytes, fields: dic
         headers["Authorization"] = f"Bearer {api_key}"
     else:
         headers["X-License-Key"] = api_key
+    if engine:
+        headers["X-AQOE-Engine-Mode"] = engine
 
     url = f"{_API_BASE}/api/v1{path}"
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
@@ -281,7 +295,7 @@ def cmd_screen(args) -> None:
         "target_protein": args.target,
         "top_hits": args.top,
         "apply_lipinski_filter": not args.no_lipinski,
-    })
+    }, engine=args.engine)
 
     hits = result.get("hits", [])
 
@@ -315,7 +329,7 @@ def cmd_admet(args) -> None:
 
     result = _api_call("POST", "/pharma/admet-smiles", {
         "smiles": smiles,
-    })
+    }, engine=args.engine)
 
     if args.json:
         print(json.dumps(result, indent=2, default=str))
@@ -361,7 +375,7 @@ def cmd_vqe(args) -> None:
         "operation": "vqe_compute",
         "molecule": mol,
         "basis_set": args.basis,
-    })
+    }, engine=args.engine)
 
     if args.json:
         print(json.dumps(result, indent=2, default=str))
@@ -512,7 +526,7 @@ def _cmd_prefilter_upload(args) -> None:
     if getattr(args, "certify", False):
         upload_fields["certify"] = "true"
 
-    result = _api_call_multipart("/pharma/prefilter/upload", p.name, file_bytes, upload_fields)
+    result = _api_call_multipart("/pharma/prefilter/upload", p.name, file_bytes, upload_fields, engine=getattr(args, "engine", None))
     job_id = result.get("job_id")
 
     if args.no_wait:
@@ -998,6 +1012,10 @@ Get your API key: https://app.realityforge.io/developer
     s.add_argument("--top", "-n", type=int, default=50, help="Max hits to return (default: 50)")
     s.add_argument("--no-lipinski", action="store_true", help="Skip Lipinski pre-filter")
     s.add_argument("--output", "-o", help="Output CSV file (default: stdout)")
+    s.add_argument("--engine", choices=ENGINE_CHOICES, default=None,
+                   help="OPTIONAL (K-319): force a specific compute engine for this call "
+                        "(default: auto/Poincaré-disk routing). 'wasm_unlimited' for N>5B, "
+                        "guaranteed Mantissa Horizon precision.")
     s.add_argument("--json", "-j", action="store_true", help="JSON output")
     s.add_argument("--quiet", "-q", action="store_true", help="Suppress progress messages")
     s.set_defaults(func=cmd_screen)
@@ -1005,6 +1023,8 @@ Get your API key: https://app.realityforge.io/developer
     # admet
     s = sub.add_parser("admet", help="Full classified ADMET profile for a molecule")
     s.add_argument("smiles", help="SMILES string (e.g. 'CC(=O)OC1=CC=CC=C1C(=O)O')")
+    s.add_argument("--engine", choices=ENGINE_CHOICES, default=None,
+                   help="OPTIONAL (K-319): force a specific compute engine for this call.")
     s.add_argument("--json", "-j", action="store_true", help="JSON output")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_admet)
@@ -1014,6 +1034,8 @@ Get your API key: https://app.realityforge.io/developer
     s.add_argument("molecule", help="Molecule name or SMILES (e.g. H2O, CH4, CC(=O)O)")
     s.add_argument("--basis", default="sto-3g", choices=["sto-3g", "6-31g", "cc-pvdz"],
                    help="Basis set (default: sto-3g)")
+    s.add_argument("--engine", choices=ENGINE_CHOICES, default=None,
+                   help="OPTIONAL (K-319): force a specific compute engine for this call.")
     s.add_argument("--json", "-j", action="store_true")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_vqe)
@@ -1072,6 +1094,8 @@ Get your API key: https://app.realityforge.io/developer
                           "accept/reject behavior; purely additive, off by default.")
     pu.add_argument("--no-wait", action="store_true", help="Print job_id immediately instead of polling for completion")
     pu.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
+    pu.add_argument("--engine", choices=ENGINE_CHOICES, default=None,
+                     help="OPTIONAL (K-319): force a specific compute engine for this upload.")
     pu.add_argument("--json", "-j", action="store_true")
     pu.add_argument("--quiet", "-q", action="store_true")
     pu.set_defaults(func=cmd_prefilter)

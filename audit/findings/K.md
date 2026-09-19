@@ -17196,4 +17196,88 @@ engine_pref_002_add_wasm_unlimited.py` (нова міграція),
 
 ---
 
+## K-319 (19.09.2026) — вибір рушія тепер доступний і в `aqoe-cli`, і в MCP-сервері
+
+**Контекст:** партнер, коротко: "Перевір в cli утіліті, та мсп, там
+теж ці режими повинні бути."
+
+**Знахідка:** `/engine-settings*` (K-316/317/318) — суто
+JWT-сесійний функціонал (`api/middleware/jwt_auth.py::
+get_current_user_from_request` вимагає `Authorization: Bearer <JWT>`
+або `access_token`-cookie) — недосяжний ні з `aqoe-cli` (аутентифікація
+лише через `aqoe_*`-ключ або X-License-Key), ні з `mcp_server`
+(та сама модель). Але сам МЕХАНІЗМ вибору рушія на кожен виклик вже
+існував і працював для будь-якого клієнта: `X-AQOE-Engine-Mode`
+per-request заголовок (`api/middleware/engine_pref.py::
+engine_preference_middleware`) — перевіряється ПЕРШИМ, до будь-якого
+резолву ліцензії/тарифу. Бракувало лише плечей, що ставили б цей
+заголовок з CLI/MCP — сам бекенд-функціонал уже був готовий.
+
+**1. `mcp_server`:**
+- `_api.py`: новий `contextvars.ContextVar` (`_engine_cv`) +
+  `set_engine_override()`/`reset_engine_override()`; `_headers()` додає
+  `X-AQOE-Engine-Mode`, коли встановлено. `ENGINE_MODES = ("auto",
+  "rust_native", "wasm", "wasm_unlimited")` — `python` НЕ включено
+  (K-318: ніколи не вибірковий).
+- `server.py`: `_dispatch()` перейменовано на тонку обгортку —
+  витягує опційний `"engine"` з `args` УСІХ інструментів ОДРАЗУ (не
+  потрібно чіпати кожен з ~300 місць виклику `api.post`/`api.get`),
+  валідує проти `ENGINE_MODES`, встановлює контекст на час виклику
+  `_dispatch_inner()`, скидає у `finally`.
+- JSON-схема `"engine"`-параметра додана до 7 інструментів, для яких
+  реально підтверджено читанням коду, що вони проходять через
+  `_amplitude()`-маршрутизацію: `aqoe_compute`, `pharma_screen`,
+  `vqe_calculate`, `admet_batch`, `similarity_screen`,
+  `genomics_analyze`, `cascade_screen`. НЕ додано до pubchem-пошуку,
+  registry_lookup, optimize_logistics/finance (поза обсягом
+  медицина/фарма), holomisha/security/audit-інструментів.
+
+**2. `aqoe-cli`:**
+- `_api_call()`/`_api_call_multipart()` отримали опційний параметр
+  `engine`, що додає той самий заголовок.
+- Новий прапорець `--engine {auto,rust_native,wasm,wasm_unlimited}` на
+  `screen`, `admet`, `vqe`, `prefilter upload`.
+
+**3. Живо перевірено проти реального Docker-контейнера (не лише
+юніт-тести з моками):**
+- `aqoe admet ... --engine wasm_unlimited` → реальна відповідь з
+  `"quantum_engine": "wasm_log_tensor"` (замість дефолтного
+  авто-вибору) — заголовок реально дійшов і реально змінив, який
+  рушій відповів. Чесно позначив РЕАЛЬНИЙ режим (N=4 кубіти → log_tensor,
+  не "sovereign") — той самий принцип, що вже застосований у
+  бекенд-override (K-318): forcing "unlimited"-лейбл для малого N був
+  би оманливим.
+- MCP `_dispatch("vqe_calculate", {..., "engine": "wasm_unlimited"})` —
+  виклик успішний, реальна VQE-відповідь. Знайдено й чесно
+  задокументовано нюанс: VQE (`/chemistry`) звітує власний
+  `quantum_engine`-лейбл ("A.B.S.O.L.U.T.E. O(1)-per-call Amplitude
+  Oracle") незалежно від rust/wasm-маршрутизації — сам механізм
+  (заголовок реально встановлюється й знімається) підтверджено, але
+  для цього конкретного інструменту вибір рушія НЕ спостерігається у
+  видимому полі відповіді так само явно, як для admet/screen.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | — (не чіпалось, той самий `_engine_override_cv`/`engine_pref_middleware`, K-316/317/318) |
+| 3. SDK/CLI | ✅ **133/133** у `aqoe-cli/tests/` (+6 нових тестів), **150/150** у `mcp_server/tests/` (+16 нових тестів) |
+| 2/3 живо | ✅ реальний `aqoe admet --engine wasm_unlimited` проти живого контейнера, реальний MCP `_dispatch` виклик — обидва підтверджені відповідями з реального бекенду, не моками |
+
+**Не зроблено:** `aqoe engine`/MCP-tool для перегляду `available_modes`
+за тарифом — сам `/engine-settings/available` JWT-only, недосяжний з
+цих клієнтів; статичний список `ENGINE_MODES`/`ENGINE_CHOICES` у
+CLI/MCP — це свідомий компроміс (реальні валідні значення, без
+тарифного фільтра на клієнті — тарифна відмова, якщо є, прийде як
+звичайна помилка з реального виклику).
+
+**Файли:** `mcp_server/_api.py` (`ENGINE_MODES`, contextvar,
+`_headers()`), `mcp_server/server.py` (`_dispatch`/`_dispatch_inner`
+розділення, `_ENGINE_PARAM_SCHEMA`, 7 схем), `mcp_server/tests/
+test_engine_mode.py` (новий, 16 тестів), `aqoe-cli/aqoe_cli/main.py`
+(`ENGINE_CHOICES`, `--engine` на 4 підкомандах), `aqoe-cli/tests/
+test_cli.py` (+6 тестів).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
