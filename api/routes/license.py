@@ -114,6 +114,11 @@ class LicenseInfo(BaseModel):
     modules: List[str]
 
 
+class MyLicenseKeyResponse(BaseModel):
+    license_key: Optional[str]
+    found: bool
+
+
 class UsageStats(BaseModel):
     requests_this_month: int
     requests_limit: Optional[int]
@@ -181,6 +186,60 @@ async def get_license_info(request: Request):
         hardware_id=None,
         modules=modules,
     )
+
+
+@router.get(
+    "/license/my-key",
+    response_model=MyLicenseKeyResponse,
+    summary="Resolve the caller's own license key from their JWT identity",
+)
+async def get_my_license_key(request: Request):
+    """
+    K-322 (19.09.2026, партнер: клавіша "UNLIMITED-TEST-KEY-DEV, яка не
+    зберігається в базі даних" -- 2 очищення кешу поспіль зламали кабінет).
+
+    Every other /license/* endpoint requires X-License-Key up front
+    (_license_key_from_request) -- a real chicken-and-egg problem for the
+    web portal: medicine-portal/lib/api-client.ts only ever attached
+    X-License-Key from localStorage, and localStorage.setItem('license_key',
+    ...) (medicine-portal/app/(dashboard)/settings/page.tsx) never called
+    the backend at all -- the key was NEVER tied to the account server-side.
+    Clearing the browser cache, or logging in from a different browser,
+    permanently lost it with no way to recover it short of the user
+    remembering and retyping the raw key string.
+
+    This endpoint breaks that circularity: JWT alone (no X-License-Key
+    needed) resolves the caller's own License row by `licenses.user_id`
+    (== JWT `sub`/`user_id`, the same email-as-identity convention as
+    ComputeJob/Subscription -- see api/db/models.py::License.user_id's own
+    comment). The medicine-portal frontend calls this once per session
+    (see app/(dashboard)/layout.tsx) to self-heal localStorage.license_key
+    whenever it's empty, instead of requiring the user to manually re-enter
+    it after every cache clear.
+
+    Returns found=False (not 404) when no License row exists for this
+    account -- that's a legitimate, common state (free-tier accounts have
+    none), not an error the frontend needs to surface.
+    """
+    user = await get_current_user(request)
+    user_id = user.get("sub") or user.get("user_id") or ""
+    if not user_id:
+        return MyLicenseKeyResponse(license_key=None, found=False)
+
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(License).where(License.user_id == user_id)
+                .order_by(License.id).limit(1)
+            )
+            row = result.scalar_one_or_none()
+    except Exception as exc:
+        logger.warning("my-key lookup failed for %s: %s", user_id, exc)
+        return MyLicenseKeyResponse(license_key=None, found=False)
+
+    if row is None:
+        return MyLicenseKeyResponse(license_key=None, found=False)
+    return MyLicenseKeyResponse(license_key=row.license_key, found=True)
 
 
 @router.get(

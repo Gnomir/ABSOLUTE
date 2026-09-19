@@ -17418,6 +17418,84 @@ n_compounds`, `discovery_benchmark()`, модульний докстрінг),
 інтерфейс, input max, UI стат-блок), `tests/unit/
 test_pharma_discovery.py` (+2 тести).
 
+## K-322 (19.09.2026) — ліцензійний ключ живо звʼязано з акаунтом: очищення кешу/вхід з іншого браузера більше не "блокує" кабінет
+
+**Контекст:** партнер повідомив, що кабінет "не пускає" — розслідування
+(з дозволу на живу перевірку в браузері) показало, що API-контейнер
+насправді був unhealthy через мій же попередній `docker compose
+restart` (окрема знахідка, задокументована в K-321 як побічний фікс).
+Після відновлення API партнер уточнив дослівно: "після очистки кешу,
+або вхід з іншого браузеру, злітає підписка, ліцензійний ключ
+UNLIMITED-TEST-KEY-DEV який не зберігається в базі даних. Спробуй
+його ввести в налаштуваннях профілю."
+
+**Знахідка (підтверджена живо, не з пам'яті):** `/settings?tab=api`
+"SAVE" (`medicine-portal/app/(dashboard)/settings/page.tsx:271-273`,
+`handleSaveLicense`) робив лише `localStorage.setItem('license_key',
+...)` — **жодного запиту на бекенд**. Підтверджено введенням
+`UNLIMITED-TEST-KEY-DEV` у полі й перевіркою мережевих запитів (0
+POST/PUT кудись). `api/routes/license.py::_license_key_from_request`
+ще й вимагає X-License-Key для БУДЬ-ЯКОГО `/license/*` виклику,
+включно з `/license/info` — замкнене коло: навіть якби бекенд МІГ
+віддати реальний ключ акаунту, зробити це без уже наявного ключа
+неможливо.
+
+**Реалізація:**
+- `api/routes/license.py`: новий `GET /license/my-key`
+  (`get_my_license_key`) — резолвить `licenses.user_id == JWT
+  sub/user_id` (**без** X-License-Key), повертає `{license_key,
+  found}`. `found=False` (не 404) коли рядка немає — це легітимний
+  стан (free-tier), не помилка.
+- `api/middleware/license_checker.py`: `/api/v1/license/my-key`
+  додано до `public_paths` (той самий патерн, що
+  `/api/v1/engine-settings`, K-316) — вузький, точковий виняток лише
+  для цього шляху; решта `/license/*` лишається mandatory
+  (`quantum_paths`).
+- `medicine-portal/app/(dashboard)/layout.tsx`: новий `useEffect` —
+  раз на сесію (sessionStorage-guard), якщо `localStorage.license_key`
+  порожній, викликає `/license/my-key`; знайдено реальний ключ →
+  `localStorage.setItem` + один `location.reload()`. Немає рядка →
+  тихо нічого (не зациклюється, не турбує вільний тариф).
+- 6 нових тестів (`tests/unit/test_license_endpoints.py`):
+  3 mock-based (`TestGetMyLicenseKey`) + 3 на **реальному** Postgres
+  (`TestGetMyLicenseKeyLiveDB`, live `AsyncSessionLocal` +
+  `select(License).where(License.user_id == ...)`, реальний HTTP-виклик
+  без жодного X-License-Key заголовка) — за принципом K-318 (мокати
+  сесію повністю ховає саме такий клас багів). 46/46.
+- Пастка під час написання тестів: `api/routes/license.py` імпортує
+  `get_current_user_from_request as get_current_user` (пряме
+  біндінгове імʼя) — патчити треба `api.routes.license.get_current_user`,
+  НЕ оригінальний `api.middleware.jwt_auth.get_current_user_from_request`
+  (той патерн правильний для `pharma_discovery.py`, який викликає його
+  через `resolve_account_id()`, а не напряму).
+
+**Побічна знахідка під час живої перевірки:** акаунт `admin` (з яким
+партнер фактично працює) взагалі не мав жодного рядка `licenses` в
+БД — `UNLIMITED-TEST-KEY-DEV` належав `user_id="zinc15-loader"`,
+сироті без жодного посилання деінде в кодовій базі (`grep` — 0
+результатів). Партнер підтвердив: перепризначити
+`UNLIMITED-TEST-KEY-DEV` на `admin`
+(`UPDATE licenses SET user_id='admin' WHERE license_key=
+'UNLIMITED-TEST-KEY-DEV'`) — живо підтверджено після: свіжий вхід
+(localStorage+sessionStorage очищені) → банер зникає сам, "СТАТИСТИКА
+АКАУНТА" (UNLIMITED/АКТИВНА/468д) відновлюється без жодного ручного
+вводу.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **46/46** (`tests/unit/test_license_endpoints.py`, +6 нових, включно з реальним Postgres-запитом) |
+| 2. API живо | ✅ реальний `absolute-api` (перезібраний образ): `GET /license/my-key` без жодного X-License-Key заголовка → `200`, реальний ключ |
+| 3. SDK/CLI | — поза обсягом (проблема специфічна для веб-порталу; aqoe-cli/mcp_server завжди явно передають свій ключ, цей клас проблеми там не існує) |
+| 4. UI | ✅ живо в браузері (Playwright/Chrome, перезібраний `absolute-web`): очищення localStorage+sessionStorage → свіжий заход → банер зникає сам, статистика акаунта відновлюється, `localStorage.license_key` авто-заповнюється реальним ключем — без жодної ручної дії |
+
+**Не зроблено:** ручний ввід ключа в `/settings?tab=api` і далі лишається
+лише `localStorage` (свідомо не чіпав — партнер обрав саме
+авто-відновлення з JWT, не серверне збереження довільного вручну
+введеного ключа, що мало б інші безпекові наслідки — довільний
+акаунт міг би собі приписати чужий тариф).
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

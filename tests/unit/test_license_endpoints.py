@@ -641,3 +641,147 @@ class TestGetAuditLog:
             with pytest.raises(HTTPException) as exc:
                 await get_audit_log(request=mock_request)
         assert exc.value.status_code == 400
+
+
+# ── GET /license/my-key (K-322) ─────────────────────────────────────────────────
+# K-322 (19.09.2026, партнер): medicine-portal's Settings -> API & Keys "SAVE"
+# button only ever did localStorage.setItem('license_key', ...) -- never a
+# backend call -- so clearing the browser cache, or logging in from a
+# different browser, permanently lost the key with no recovery path. This
+# endpoint resolves it from the JWT identity alone (licenses.user_id), no
+# X-License-Key needed -- see api/routes/license.py::get_my_license_key's
+# own docstring for the full root-cause writeup.
+
+class TestGetMyLicenseKey:
+    @pytest.mark.asyncio
+    async def test_works_with_no_license_key_header_at_all(self):
+        """The entire point: must resolve WITHOUT X-License-Key -- unlike
+        every other /license/* handler, this one never reads that header."""
+        from api.routes.license import get_my_license_key
+
+        mock_request = MagicMock()
+        mock_request.headers.get.return_value = None  # no X-License-Key sent
+        mock_user = {"user_id": "recovered@test.com", "sub": "recovered@test.com"}
+        mock_row = _make_license("RECOVERED-KEY-001", "unlimited", "active", "recovered@test.com")
+
+        mock_session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_row
+        mock_session.execute = AsyncMock(return_value=mock_result)
+        mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
+            with patch("api.routes.license.AsyncSessionLocal", return_value=mock_session):
+                result = await get_my_license_key(request=mock_request)
+
+        assert result.found is True
+        assert result.license_key == "RECOVERED-KEY-001"
+
+    @pytest.mark.asyncio
+    async def test_returns_found_false_not_404_when_no_license_row(self):
+        """A free-tier account with no License row is a normal state, not
+        an error the frontend needs to surface/catch."""
+        from api.routes.license import get_my_license_key
+
+        mock_request = MagicMock()
+        mock_user = {"user_id": "nolicense@test.com"}
+
+        mock_session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_session.execute = AsyncMock(return_value=mock_result)
+        mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session.__aexit__ = AsyncMock(return_value=False)
+
+        with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
+            with patch("api.routes.license.AsyncSessionLocal", return_value=mock_session):
+                result = await get_my_license_key(request=mock_request)
+
+        assert result.found is False
+        assert result.license_key is None
+
+    @pytest.mark.asyncio
+    async def test_db_error_returns_found_false_not_500(self):
+        from api.routes.license import get_my_license_key
+
+        mock_request = MagicMock()
+        mock_user = {"user_id": "u@test.com"}
+
+        with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
+            with patch("api.routes.license.AsyncSessionLocal", side_effect=RuntimeError("db down")):
+                result = await get_my_license_key(request=mock_request)
+
+        assert result.found is False
+
+
+class TestGetMyLicenseKeyLiveDB:
+    """Exercises the REAL `select(License).where(License.user_id == ...)`
+    query against the real test DB, not a mocked session -- per K-318's
+    lesson (audit/findings/K.md), a fully-mocked session hides exactly the
+    class of bug (wrong column, wrong comparison) this query is most at
+    risk of. Also confirms the license_checker.py middleware carve-out
+    (_is_quantum_endpoint's public_paths) actually lets a real HTTP request
+    with NO X-License-Key header reach this handler at all."""
+
+    _JWT_USER = "my_key_live_test@example.com"
+
+    @staticmethod
+    async def _fake_jwt_user(request):
+        return {"user_id": TestGetMyLicenseKeyLiveDB._JWT_USER,
+                "sub": TestGetMyLicenseKeyLiveDB._JWT_USER}
+
+    @pytest.fixture(autouse=True)
+    async def _seed_license_for_jwt_user(self):
+        from api.db.database import AsyncSessionLocal, engine
+        from api.db.models import License, PlanType
+        from sqlalchemy import text as sql_text
+
+        await engine.dispose()
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM licenses WHERE user_id = :uid"),
+                {"uid": self._JWT_USER})
+            session.add(License(
+                license_key="MY-KEY-LIVE-TEST-001",
+                user_id=self._JWT_USER,
+                plan_type=PlanType.UNLIMITED,
+                status="active",
+            ))
+            await session.commit()
+        await engine.dispose()
+
+    @pytest.fixture(scope="class")
+    def client(self):
+        from fastapi.testclient import TestClient
+        from api.middleware.license_checker import license_validator
+        from api.gateway import create_app
+        app = create_app()
+        original_enabled = license_validator.enabled
+        license_validator.enabled = False
+        try:
+            yield TestClient(app, headers={"Origin": "http://localhost"})
+        finally:
+            license_validator.enabled = original_enabled
+
+    def test_resolves_real_key_with_zero_license_headers(self, client):
+        # api/routes/license.py does `from ... import get_current_user_from_request
+        # as get_current_user` at import time -- a direct binding, not a
+        # module-attribute lookup -- so the patch target must be
+        # api.routes.license.get_current_user, not the original jwt_auth
+        # function (patching that wouldn't reach this already-bound name).
+        with patch("api.routes.license.get_current_user",
+                   side_effect=self._fake_jwt_user):
+            r = client.get("/api/v1/license/my-key")  # deliberately no X-License-Key
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["found"] is True
+        assert body["license_key"] == "MY-KEY-LIVE-TEST-001"
+
+    def test_401_without_jwt_not_400_missing_license_key(self, client):
+        """No JWT patch active -- must fail as an auth problem (401), never
+        the old "X-License-Key header is required" 400 every other
+        /license/* endpoint gives (this one doesn't read that header)."""
+        r = client.get("/api/v1/license/my-key")
+        assert r.status_code == 401, r.text

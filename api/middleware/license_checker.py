@@ -401,6 +401,14 @@ class LicenseValidator:
             "/api/v1/dashboard/stats",            # aggregated stats, auth-gated by JWT
             "/api/v1/dashboard/activity",         # activity feed, auth-gated by JWT
             "/api/v1/engine-settings",            # engine preference — JWT-gated, not license-gated
+            # K-322 (19.09.2026): resolves the caller's OWN license_key from
+            # their JWT identity -- the entire point is it must work with NO
+            # X-License-Key header (that's what it's recovering). "/api/v1/
+            # license" itself stays in quantum_paths below (mandatory) for
+            # every other /license/* endpoint -- this is a narrow, explicit
+            # carve-out for this one path only, same pattern as
+            # /engine-settings above.
+            "/api/v1/license/my-key",
             "/api/v1/billing/credits/packages",   # public catalog, no auth needed
             "/api/v1/billing/credits/estimate",   # budget calculator, no auth needed
             "/api/v1/billing/credits/balance",    # JWT-gated, not license-gated

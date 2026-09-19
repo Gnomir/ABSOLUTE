@@ -5,6 +5,7 @@ import { LicenseBanner } from '@/components/LicenseBanner';
 import { ErrorReportWidget } from '@/components/ErrorReportWidget';
 import { FloatingAssistant } from '@/components/FloatingAssistant';
 import { useAuth } from '@/lib/context/auth-context';
+import apiClient from '@/lib/api-client';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
@@ -45,6 +46,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             window.location.replace('/login');
         }
     }, [isAuthenticated, isLoading, isLoggingOut]);
+
+    // K-322 (19.09.2026, партнер): license_key used to live ONLY in
+    // localStorage (medicine-portal/app/(dashboard)/settings/page.tsx's
+    // "SAVE" never called the backend) -- clearing the browser cache, or
+    // logging in from a different browser, permanently lost it, with the
+    // "NO LICENSE KEY" banner as the only symptom (looked like an account
+    // block, not a client-side cache issue). GET /license/my-key resolves
+    // it from the JWT alone (api/routes/license.py::get_my_license_key) --
+    // run once per authenticated session, self-healing localStorage
+    // instead of requiring the user to manually retype the raw key.
+    // sessionStorage guard: attempt exactly once per tab session, so a
+    // genuinely license-less free-tier account (found=false) doesn't retry
+    // every navigation, and a single reload after a real recovery can't loop.
+    useEffect(() => {
+        if (!isAuthenticated) return;
+        if (typeof window === 'undefined') return;
+        if (localStorage.getItem('license_key')) return;
+        if (sessionStorage.getItem('license_key_auto_sync_attempted')) return;
+        sessionStorage.setItem('license_key_auto_sync_attempted', '1');
+
+        apiClient.get('/license/my-key')
+            .then(res => {
+                const key = res.data?.license_key;
+                if (key) {
+                    localStorage.setItem('license_key', key);
+                    window.location.reload();
+                }
+            })
+            .catch(() => { /* no license row for this account — normal, nothing to recover */ });
+    }, [isAuthenticated]);
 
     useEffect(() => { setSidebarOpen(false); }, [pathname]);
 
