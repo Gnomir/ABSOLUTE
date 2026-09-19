@@ -25,6 +25,7 @@ def run_scilligence_pipeline(
     log_fn=None,
     _aqoe_http_fn: HttpFunc = None,
     _scilligence_http_fn: HttpFunc = None,
+    engine: str = "",
 ) -> Dict:
     from aqoe_http import AqoeHttpClient
     from aqoe_scilligence import ScilligenceClient
@@ -44,7 +45,7 @@ def run_scilligence_pipeline(
 
     log_fn(f"[pipeline] {len(rows)} candidates from {input_csv}")
 
-    aqoe = AqoeHttpClient(aqoe_url or os.environ.get("AQOE_BASE_URL", ""), aqoe_key or os.environ.get("AQOE_API_KEY", ""), _aqoe_http_fn)
+    aqoe = AqoeHttpClient(aqoe_url or os.environ.get("AQOE_BASE_URL", ""), aqoe_key or os.environ.get("AQOE_API_KEY", ""), _aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError("AQOE server unreachable")
 
@@ -116,6 +117,9 @@ def _cli():
     parser.add_argument("--notebook-id", default="")
     parser.add_argument("--assay-name", default="AQOE_Virtual_Screen")
     parser.add_argument("--output", default="results.csv")
+    parser.add_argument("--engine", default=os.environ.get("AQOE_ENGINE", ""),
+                        choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                        help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = parser.parse_args()
     run_scilligence_pipeline(
         input_csv=args.input,
@@ -124,6 +128,7 @@ def _cli():
         notebook_id=args.notebook_id,
         assay_name=args.assay_name,
         output_csv=args.output,
+        engine=args.engine,
     )
 
 

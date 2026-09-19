@@ -126,6 +126,26 @@ class TestAqoeHttp:
         client.admet("CCO")
         assert payloads[0]["smiles"] == "CCO"
 
+    def test_engine_header_set_when_provided(self):
+        """K-320 (19.09.2026, партнер): same X-AQOE-Engine-Mode per-request
+        header K-319 wired into aqoe-cli/mcp_server."""
+        captured = {}
+        def _fn(method, url, headers, body):
+            captured.update(headers)
+            return 200, json.dumps({"hits": []})
+        client = AqoeHttpClient(http_fn=_fn, engine="wasm_unlimited")
+        client.screen(["C"])
+        assert captured.get("X-AQOE-Engine-Mode") == "wasm_unlimited"
+
+    def test_no_engine_header_when_not_provided(self):
+        captured = {}
+        def _fn(method, url, headers, body):
+            captured.update(headers)
+            return 200, json.dumps({"hits": []})
+        client = AqoeHttpClient(http_fn=_fn)
+        client.screen(["C"])
+        assert "X-AQOE-Engine-Mode" not in captured
+
 
 # ── aqoe_screen logic ─────────────────────────────────────────────────────────
 
@@ -228,6 +248,19 @@ class TestAqoeScreen:
                    batch_size=1, http_fn=_fn)
         assert out.is_file()
 
+    def test_screen_engine_reaches_header(self, tmp_path):
+        """K-320 (19.09.2026, партнер): engine= passed to run_screen() must
+        reach the /pharma/screen-smiles request as X-AQOE-Engine-Mode."""
+        captured_headers = []
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return self._make_mock()(method, url, headers, body)
+        out = tmp_path / "hits.csv"
+        run_screen(input_smiles=["CCO"], output_path=str(out),
+                   http_fn=_fn, engine="wasm_unlimited")
+        assert any(h.get("X-AQOE-Engine-Mode") == "wasm_unlimited" for h in captured_headers)
+
     def test_read_smiles_skips_comments(self, tmp_path):
         f = tmp_path / "test.smi"
         f.write_text("# comment\nCCO\nc1ccccc1\n\n")
@@ -276,6 +309,20 @@ class TestAqoeAdmet:
         n = run_admet(str(in_csv), str(out), http_fn=self._make_mock())
         assert n == 2
         assert out.is_file()
+
+    def test_admet_engine_reaches_header(self, tmp_path):
+        """K-320 (19.09.2026, партнер): engine= passed to run_admet() must
+        reach the /pharma/admet-smiles request as X-AQOE-Engine-Mode."""
+        captured_headers = []
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return self._make_mock()(method, url, headers, body)
+        in_csv = tmp_path / "hits.csv"
+        in_csv.write_text("smiles,score\nCCO,0.9\n")
+        out = tmp_path / "admet.csv"
+        run_admet(str(in_csv), str(out), http_fn=_fn, engine="rust_native")
+        assert any(h.get("X-AQOE-Engine-Mode") == "rust_native" for h in captured_headers)
 
     def test_admet_csv_has_absorption(self, tmp_path):
         in_csv = tmp_path / "hits.csv"

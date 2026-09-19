@@ -1045,6 +1045,31 @@ class TestEndpoints:
         assert "what_we_have_they_dont" in body
         assert len(body["what_we_have_they_dont"]) >= 5
 
+    def test_benchmark_endpoint_sweeps_up_to_10_billion(self, client):
+        """K-321 (19.09.2026, партнер: "зазначити в самому інструменті,
+        максимальна база даних") -- live-verified up to 10B against the real
+        deployment (audit/findings/K.md K-321); the tool's own /benchmark
+        sweep and o1_proof.amplitude_scan_max must reflect that stated max,
+        not silently cap at the old 100M."""
+        r = client.post("/api/v1/pharma/discovery/benchmark")
+        assert r.status_code == 200
+        body = r.json()
+        sizes = [row["library_size"] for row in body["benchmark_results"]]
+        assert sizes[-1] == 10_000_000_000
+        assert body["o1_proof"]["amplitude_scan_max"]["library_size"] == 10_000_000_000
+        assert "library_10B" in body["breakthrough_comparison"]["realityforge"]
+
+    def test_screen_accepts_n_compounds_above_old_100m_cap(self, client):
+        """K-321: DiscoveryRequest.n_compounds le= raised from 100M to the
+        live-verified 10B ceiling -- a request the API used to 422 on must
+        now succeed."""
+        r = client.post("/api/v1/pharma/discovery/screen", json={
+            "target": "EGFR", "n_compounds": 10_000_000_000, "qubits": 512,
+            "certify": False, "system_id": "test-k321-max", "top_k": 3,
+        })
+        assert r.status_code == 200, r.text
+        assert r.json()["n_screened"] == 10_000_000_000
+
     def test_screen_calls_persist_history(self, client):
         """2026-08-15 regression guard: /pharma/discovery/screen computed a
         real EU AI Act certificate but never called any history-persist

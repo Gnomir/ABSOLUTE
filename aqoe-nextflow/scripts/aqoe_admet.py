@@ -102,6 +102,7 @@ def run_admet(
     api_key: str = "",
     http_fn: Optional[HttpFunc] = None,
     log_fn=None,
+    engine: str = "",
 ) -> int:
     """Profile each compound in input_path, write ADMET CSV to output_path."""
     if log_fn is None:
@@ -123,7 +124,7 @@ def run_admet(
         base_rows = [{"smiles": s} for s in plain]
         smiles_col = "smiles"
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable at {base_url}")
 
@@ -161,6 +162,7 @@ def _run_snakemake(snakemake) -> None:  # type: ignore[no-untyped-def]
         output_path=str(snakemake.output[0]),
         base_url=aqoe_cfg.get("base_url", "http://localhost:8000"),
         api_key=aqoe_cfg.get("api_key", ""),
+        engine=aqoe_cfg.get("engine", ""),
     )
 
 
@@ -172,6 +174,10 @@ def _cli() -> None:
     parser.add_argument("--output",   required=True, help="Output CSV file")
     parser.add_argument("--base-url", default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     parser.add_argument("--api-key",  default=os.environ.get("AQOE_API_KEY", ""))
+    # K-320 (19.09.2026, партнер): request-choice compute engine override --
+    # auto/rust_native/wasm/wasm_unlimited (never "python", K-318).
+    parser.add_argument("--engine",   default=os.environ.get("AQOE_ENGINE", ""),
+                         choices=("", "auto", "rust_native", "wasm", "wasm_unlimited"))
     args = parser.parse_args()
 
     n = run_admet(
@@ -179,6 +185,7 @@ def _cli() -> None:
         output_path=args.output,
         base_url=args.base_url,
         api_key=args.api_key,
+        engine=args.engine,
     )
     print(f"[aqoe_admet] done — {n} rows", file=sys.stderr)
 

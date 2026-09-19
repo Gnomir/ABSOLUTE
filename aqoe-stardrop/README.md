@@ -180,7 +180,7 @@ summary = run_stardrop_pipeline(
 ## Running Tests
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest aqoe-stardrop/tests/test_aqoe_stardrop.py -v
 # Expected: 34 passed in ~2 s
 ```

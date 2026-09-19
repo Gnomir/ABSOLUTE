@@ -152,6 +152,7 @@ def run_spotfire(
     aqoe_http_fn: Optional[HttpFunc] = None,
     sf_http_fn:   Optional[HttpFunc] = None,
     log_fn                       = None,
+    engine:      str             = "",
 ) -> Tuple[int, str]:
     """
     Screen compounds with AQOE and push results to Spotfire analysis.
@@ -171,7 +172,7 @@ def run_spotfire(
         raise ValueError("No valid compounds with SMILES")
 
     # AQOE screen
-    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=aqoe_http_fn)
+    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError(f"AQOE server unreachable: {aqoe_url}")
     smiles = [c["smiles"] for c in valid]
@@ -224,6 +225,9 @@ def _cli() -> None:
     p.add_argument("--sf-password", default=os.environ.get("SF_PASSWORD",  ""))
     p.add_argument("--aqoe-url",    default=os.environ.get("AQOE_BASE_URL","http://localhost:8000"))
     p.add_argument("--aqoe-key",    default=os.environ.get("AQOE_API_KEY", ""))
+    p.add_argument("--engine",      default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = p.parse_args()
 
     with open(args.input, newline="", encoding="utf-8") as f:
@@ -241,6 +245,7 @@ def _cli() -> None:
         aqoe_url=args.aqoe_url,
         aqoe_key=args.aqoe_key,
         log_fn=lambda m: print(m),
+        engine=args.engine,
     )
     print(f"Written {written} rows to Spotfire table '{tname}'")
 

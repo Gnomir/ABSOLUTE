@@ -67,6 +67,7 @@ def run_screen(
     api_key: str = "",
     http_fn: Optional[HttpFunc] = None,
     log_fn=None,
+    engine: str = "",
 ) -> int:
     """
     Screen input_smiles against target, write hits to output_path (CSV).
@@ -75,7 +76,7 @@ def run_screen(
     if log_fn is None:
         log_fn = lambda msg: print(msg, file=sys.stderr)
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
 
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable at {base_url}")
@@ -144,6 +145,7 @@ def _run_snakemake(snakemake) -> None:  # type: ignore[no-untyped-def]
         batch_size=int(p.get("batch_size", cfg.get("aqoe", {}).get("batch_size", 200))),
         base_url=cfg.get("aqoe", {}).get("base_url", "http://localhost:8000"),
         api_key=cfg.get("aqoe", {}).get("api_key", ""),
+        engine=p.get("engine", cfg.get("aqoe", {}).get("engine", "")),
     )
 
 
@@ -158,6 +160,10 @@ def _cli() -> None:
     parser.add_argument("--batch-size", type=int, default=200)
     parser.add_argument("--base-url",   default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     parser.add_argument("--api-key",    default=os.environ.get("AQOE_API_KEY", ""))
+    # K-320 (19.09.2026, партнер): request-choice compute engine override --
+    # auto/rust_native/wasm/wasm_unlimited (never "python", K-318).
+    parser.add_argument("--engine",     default=os.environ.get("AQOE_ENGINE", ""),
+                         choices=("", "auto", "rust_native", "wasm", "wasm_unlimited"))
     args = parser.parse_args()
 
     smiles = _read_smiles(args.input)
@@ -171,6 +177,7 @@ def _cli() -> None:
         batch_size=args.batch_size,
         base_url=args.base_url,
         api_key=args.api_key,
+        engine=args.engine,
     )
     print(f"[aqoe_screen] done — {n} hits", file=sys.stderr)
 

@@ -37,13 +37,14 @@ def _aqoe_screen(
     batch_size: int = 1000,
     http_fn=None,
     log_fn=None,
+    engine:     str = "",
 ) -> List[Dict]:
     """Screen compounds with AQOE, return enriched hit list."""
     from aqoe_http import AqoeHttpClient
 
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
-    client = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=http_fn, engine=engine)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable: {aqoe_url}")
 
@@ -94,6 +95,7 @@ def run_cdot_pipeline(
     _aqoe_http_fn=None,
     _cd_http_fn=None,
     _dt_http_fn=None,
+    engine: str = "",
 ) -> Dict:
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
@@ -104,7 +106,7 @@ def run_cdot_pipeline(
 
     # 2. AQOE screen
     hits = _aqoe_screen(compounds, target, top_hits, aqoe_url, aqoe_key,
-                        http_fn=_aqoe_http_fn, log_fn=log_fn)
+                        http_fn=_aqoe_http_fn, log_fn=log_fn, engine=engine)
 
     # 3. ChemDraw enrichment
     from aqoe_chemdraw import enrich_with_chemdraw
@@ -140,6 +142,9 @@ def _cli() -> None:
     p.add_argument("--top-hits",    type=int, default=100)
     p.add_argument("--aqoe-url",    default=os.environ.get("AQOE_BASE_URL",   "http://localhost:8000"))
     p.add_argument("--aqoe-key",    default=os.environ.get("AQOE_API_KEY",    ""))
+    p.add_argument("--engine",      default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     p.add_argument("--cd-url",      default=os.environ.get("CD_BASE_URL",     "http://localhost:8080"))
     p.add_argument("--cd-key",      default=os.environ.get("CD_API_KEY",      ""))
     p.add_argument("--dt-url",      default=os.environ.get("DT_BASE_URL",     "https://your-company.dotmatics.com"))
@@ -153,6 +158,7 @@ def _cli() -> None:
         cd_url=args.cd_url, cd_key=args.cd_key,
         dt_url=args.dt_url, dt_username=args.dt_username, dt_password=args.dt_password,
         log_fn=lambda m: print(m),
+        engine=args.engine,
     )
     print(json.dumps(summary, indent=2))
 

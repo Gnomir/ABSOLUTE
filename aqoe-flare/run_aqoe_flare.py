@@ -24,6 +24,7 @@ def run_flare_pipeline(
     log_fn=None,
     _aqoe_http_fn: HttpFunc = None,
     _flare_http_fn: HttpFunc = None,
+    engine: str = "",
 ) -> Dict:
     from aqoe_http import AqoeHttpClient
     from aqoe_flare import FlareClient
@@ -43,7 +44,7 @@ def run_flare_pipeline(
 
     log_fn(f"[pipeline] {len(rows)} candidates from {input_csv}")
 
-    aqoe = AqoeHttpClient(aqoe_url or os.environ.get("AQOE_BASE_URL", ""), aqoe_key or os.environ.get("AQOE_API_KEY", ""), _aqoe_http_fn)
+    aqoe = AqoeHttpClient(aqoe_url or os.environ.get("AQOE_BASE_URL", ""), aqoe_key or os.environ.get("AQOE_API_KEY", ""), _aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError("AQOE server unreachable")
 
@@ -117,6 +118,9 @@ def _cli():
     parser.add_argument("--top-hits", type=int, default=50)
     parser.add_argument("--project-name", default="AQOE_Screen")
     parser.add_argument("--output", default="results.csv")
+    parser.add_argument("--engine", default=os.environ.get("AQOE_ENGINE", ""),
+                        choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                        help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = parser.parse_args()
     run_flare_pipeline(
         input_csv=args.input,
@@ -124,6 +128,7 @@ def _cli():
         top_hits=args.top_hits,
         project_name=args.project_name,
         output_csv=args.output,
+        engine=args.engine,
     )
 
 

@@ -183,6 +183,26 @@ def test_client_raises_on_http_error():
     with pytest.raises(RuntimeError):
         client.screen(["CC"])
 
+def test_engine_header_set_when_provided():
+    """K-320 (19.09.2026, партнер): same X-AQOE-Engine-Mode per-request
+    header K-319 wired into aqoe-cli/mcp_server."""
+    calls = []
+    def capture(method, url, headers, body):
+        calls.append(headers)
+        return 200, '{"hits":[]}'
+    client = AqoeHttpClient("http://x", "", capture, engine="wasm_unlimited")
+    client.screen(["CC"])
+    assert calls[0].get("X-AQOE-Engine-Mode") == "wasm_unlimited"
+
+def test_no_engine_header_when_not_provided():
+    calls = []
+    def capture(method, url, headers, body):
+        calls.append(headers)
+        return 200, '{"hits":[]}'
+    client = AqoeHttpClient("http://x", "", capture)
+    client.screen(["CC"])
+    assert "X-AQOE-Engine-Mode" not in calls[0]
+
 # ── run_screen logic ──────────────────────────────────────────────────────────
 
 from AQOE_Screen import run_screen
@@ -251,6 +271,17 @@ def test_run_screen_api_error_gives_zero_scores():
     out = run_screen(_make_api(), iter(records), http)
     assert all(r["aqoe_ic50_nm"] == 0.0 for r in out)
 
+def test_run_screen_engine_property_reaches_header():
+    """K-320 (19.09.2026, партнер): Engine component property must reach
+    the /pharma/screen-smiles request as X-AQOE-Engine-Mode."""
+    captured_headers = []
+    def http(method, url, headers, body):
+        captured_headers.append(headers)
+        return 200, '{"hits":[]}'
+    api = _make_api({"Engine": "wasm_unlimited"})
+    run_screen(api, iter([{"SMILES": "CC"}]), http)
+    assert captured_headers[0].get("X-AQOE-Engine-Mode") == "wasm_unlimited"
+
 # ── run_admet logic ───────────────────────────────────────────────────────────
 
 from AQOE_ADMET import run_admet
@@ -288,6 +319,15 @@ def test_run_admet_all_fields_written():
         "aqoe_ppb_pct", "aqoe_half_life_h", "aqoe_hepatotoxicity_risk", "aqoe_overall_risk",
     }
     assert expected_keys.issubset(out[0].keys())
+
+def test_run_admet_engine_property_reaches_header():
+    captured_headers = []
+    def http(method, url, headers, body):
+        captured_headers.append(headers)
+        return 200, '{"bbb_class": "CNS+", "verdict": "BORDERLINE"}'
+    api = _make_api({"Engine": "wasm_unlimited"})
+    run_admet(api, iter([{"SMILES": "CC"}]), http)
+    assert captured_headers[0].get("X-AQOE-Engine-Mode") == "wasm_unlimited"
 
 # ── run_compute logic ─────────────────────────────────────────────────────────
 
@@ -336,6 +376,21 @@ def test_run_compute_api_error_gives_zero():
     out = run_compute(_make_compute_api(), iter(records), http)
     assert out[0]["aqoe_probability"] == 0.0
     assert out[0]["aqoe_engine"] == "error"
+
+def test_run_compute_engine_property_reaches_header():
+    """K-320 (19.09.2026, партнер): the request-choice "Engine" property
+    (not to be confused with the per-record aqoe_engine OUTPUT field)
+    must reach /optimize as X-AQOE-Engine-Mode."""
+    captured_headers = []
+    resp = ('{"status": "success", "engine": "general", "qubit_count": 512, '
+            '"result": {"probability": 0.9375, "quantum_engine": "rust_native"}, '
+            '"computation_time": 0.001, "confidence": 0.9375}')
+    def http(method, url, headers, body):
+        captured_headers.append(headers)
+        return 200, resp
+    api = _make_compute_api({"Engine": "rust_native"})
+    run_compute(api, iter([{"Qubits": 512}]), http)
+    assert captured_headers[0].get("X-AQOE-Engine-Mode") == "rust_native"
 
 # ── AQOE_Health file existence ────────────────────────────────────────────────
 

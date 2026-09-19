@@ -174,6 +174,26 @@ class TestFlarePipeline:
             run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_aqoe_mock_fn, _flare_http_fn=_flare_mock_fn)
             assert os.path.exists(out)
 
+    def test_engine_reaches_aqoe_screen_call(self):
+        """K-320 (19.09.2026, партнер): engine= passed to
+        run_flare_pipeline() must reach the AQOE pre-screen request as
+        X-AQOE-Engine-Mode."""
+        from run_aqoe_flare import run_flare_pipeline
+        captured_headers = []
+
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return _aqoe_mock_fn(method, url, headers, body)
+
+        with tempfile.TemporaryDirectory() as td:
+            inp = os.path.join(td, "in.csv")
+            out = os.path.join(td, "out.csv")
+            _make_csv(inp)
+            run_flare_pipeline(inp, top_hits=2, output_csv=out, _aqoe_http_fn=_fn,
+                               _flare_http_fn=_flare_mock_fn, engine="wasm_unlimited")
+        assert any(h.get("X-AQOE-Engine-Mode") == "wasm_unlimited" for h in captured_headers)
+
     def test_csv_has_ligand_id(self):
         from run_aqoe_flare import run_flare_pipeline
         with tempfile.TemporaryDirectory() as td:

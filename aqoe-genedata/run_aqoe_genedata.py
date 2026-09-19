@@ -60,6 +60,7 @@ def run_genedata_pipeline(
     log_fn=None,
     _aqoe_http_fn: Optional[HttpFunc] = None,
     _genedata_http_fn: Optional[HttpFunc] = None,
+    engine: str = "",
 ) -> Dict[str, Any]:
     """
     Run AQOE → Genedata Screener pipeline.
@@ -95,7 +96,7 @@ def run_genedata_pipeline(
     log_fn(f"[pipeline] {len(smiles_list)} candidates from {input_csv}")
 
     # ── Step 2: AQOE screen ────────────────────────────────────────────────
-    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn)
+    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError(f"AQOE server unreachable at {aqoe_url}")
 
@@ -176,6 +177,9 @@ def _cli() -> None:
     p.add_argument("--experiment-name",  default="AQOE_Virtual_Screen")
     p.add_argument("--aqoe-url",         default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     p.add_argument("--aqoe-key",         default=os.environ.get("AQOE_API_KEY", ""))
+    p.add_argument("--engine",           default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     p.add_argument("--genedata-url",     default=os.environ.get("GENEDATA_URL", "http://localhost:8100"))
     p.add_argument("--genedata-key",     default=os.environ.get("GENEDATA_API_KEY", ""))
     p.add_argument("--output",           default="genedata_results.csv")
@@ -191,6 +195,7 @@ def _cli() -> None:
         genedata_url=args.genedata_url,
         genedata_key=args.genedata_key,
         output_csv=args.output,
+        engine=args.engine,
     )
     print(json.dumps(summary, indent=2))
 

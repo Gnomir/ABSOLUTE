@@ -44,13 +44,14 @@ def _aqoe_screen(
     batch_size:  int = 1000,
     http_fn=None,
     log_fn=None,
+    engine:      str = "",
 ) -> List[Dict]:
     """Call AQOE /screen endpoint in batches; return enriched compound dicts."""
     from aqoe_http import AqoeHttpClient
 
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable: {base_url}")
 
@@ -109,6 +110,7 @@ def _aqoe_admet_enrich(
     api_key:   str,
     http_fn=None,
     log_fn=None,
+    engine:    str = "",
 ) -> List[Dict]:
     """Enrich hits in place with "absorption" (Caco-2 class) and "toxicity"
     (hepatotoxicity risk) from /pharma/admet-smiles. Returns the same list."""
@@ -116,7 +118,7 @@ def _aqoe_admet_enrich(
 
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
     enriched = 0
     for hit in hits:
         smiles = hit.get("smiles", "")
@@ -161,6 +163,7 @@ def run_pipeline(
     _aqoe_http_fn=None,
     _ld_http_fn=None,
     _bl_http_fn=None,
+    engine: str = "",
 ) -> Dict:
     def _log(m): (log_fn or (lambda x: print(x, file=sys.stderr)))(m)
 
@@ -171,11 +174,11 @@ def run_pipeline(
 
     # 2. AQOE screen
     hits = _aqoe_screen(compounds, target, top_hits, aqoe_url, aqoe_key,
-                        http_fn=_aqoe_http_fn, log_fn=log_fn)
+                        http_fn=_aqoe_http_fn, log_fn=log_fn, engine=engine)
 
     # 2b. AQOE ADMET enrichment (absorption/toxicity for the Benchling table)
     hits = _aqoe_admet_enrich(hits, aqoe_url, aqoe_key,
-                              http_fn=_aqoe_http_fn, log_fn=log_fn)
+                              http_fn=_aqoe_http_fn, log_fn=log_fn, engine=engine)
 
     # 3. LiveDesign
     from aqoe_livedesign import run_livedesign
@@ -227,6 +230,9 @@ def _cli() -> None:
     # AQOE
     p.add_argument("--aqoe-url",    default=os.environ.get("AQOE_BASE_URL",    "http://localhost:8000"))
     p.add_argument("--aqoe-key",    default=os.environ.get("AQOE_API_KEY",     ""))
+    p.add_argument("--engine",      default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     # LiveDesign
     p.add_argument("--ld-url",      default=os.environ.get("LD_BASE_URL",      "https://livedesign.example.com"))
     p.add_argument("--ld-username", default=os.environ.get("LD_USERNAME",      ""))
@@ -258,6 +264,7 @@ def _cli() -> None:
         bl_project=args.bl_project,
         bl_folder=args.bl_folder,
         log_fn=lambda m: print(m),
+        engine=args.engine,
     )
     print(json.dumps(summary, indent=2))
 

@@ -61,6 +61,7 @@ def run_dotmatics_pipeline(
     log_fn=None,
     _aqoe_http_fn: Optional[HttpFunc] = None,
     _dotmatics_http_fn: Optional[HttpFunc] = None,
+    engine: str = "",
 ) -> Dict[str, Any]:
     """
     Run AQOE → Dotmatics Studies pipeline.
@@ -96,7 +97,7 @@ def run_dotmatics_pipeline(
     log_fn(f"[pipeline] {len(smiles_list)} candidates from {input_csv}")
 
     # ── Step 2: AQOE screen ────────────────────────────────────────────────
-    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn)
+    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError(f"AQOE server unreachable at {aqoe_url}")
 
@@ -172,6 +173,9 @@ def _cli() -> None:
     p.add_argument("--assay",         default="AQOE_Virtual_Screen")
     p.add_argument("--aqoe-url",      default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     p.add_argument("--aqoe-key",      default=os.environ.get("AQOE_API_KEY", ""))
+    p.add_argument("--engine",        default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     p.add_argument("--dotmatics-url", default=os.environ.get("DOTMATICS_URL", "http://localhost:8090"))
     p.add_argument("--dotmatics-key", default=os.environ.get("DOTMATICS_API_KEY", ""))
     p.add_argument("--output",        default="dotmatics_results.csv")
@@ -187,6 +191,7 @@ def _cli() -> None:
         dotmatics_url=args.dotmatics_url,
         dotmatics_key=args.dotmatics_key,
         output_csv=args.output,
+        engine=args.engine,
     )
     print(json.dumps(summary, indent=2))
 

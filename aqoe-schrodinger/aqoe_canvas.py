@@ -77,6 +77,7 @@ def run_canvas(
     api_key: str = "",
     http_fn: Optional[HttpFunc] = None,
     log_fn=None,
+    engine: str = "",
 ) -> int:
     """Enrich Canvas CSV with AQOE ADMET properties. Returns number of rows processed."""
     if log_fn is None:
@@ -101,7 +102,7 @@ def run_canvas(
             f"Expected one of: {_SMILES_COLS}"
         )
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable at {base_url}")
 
@@ -147,8 +148,11 @@ def _cli() -> None:
     parser.add_argument("--output",   required=True)
     parser.add_argument("--base-url", default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     parser.add_argument("--api-key",  default=os.environ.get("AQOE_API_KEY", ""))
+    parser.add_argument("--engine",   default=os.environ.get("AQOE_ENGINE", ""),
+                        choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                        help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = parser.parse_args()
-    n = run_canvas(args.input, args.output, args.base_url, args.api_key)
+    n = run_canvas(args.input, args.output, args.base_url, args.api_key, engine=args.engine)
     print(f"[aqoe_canvas] done — {n} rows enriched", file=sys.stderr)
 
 

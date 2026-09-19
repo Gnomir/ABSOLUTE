@@ -110,6 +110,7 @@ def run_prefilter(
     api_key: str = "",
     http_fn: Optional[HttpFunc] = None,
     log_fn=None,
+    engine: str = "",
 ) -> Tuple[int, int]:
     """
     Screen SDF compounds through AQOE, write filtered SDF.
@@ -122,7 +123,7 @@ def run_prefilter(
     total = len(records)
     log_fn(f"[aqoe_prefilter] loaded {total} structures from {input_path}")
 
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable at {base_url}")
 
@@ -212,6 +213,9 @@ def _cli() -> None:
     parser.add_argument("--batch-size", type=int, default=200)
     parser.add_argument("--base-url",   default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     parser.add_argument("--api-key",    default=os.environ.get("AQOE_API_KEY", ""))
+    parser.add_argument("--engine",     default=os.environ.get("AQOE_ENGINE", ""),
+                        choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                        help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = parser.parse_args()
 
     total, hits = run_prefilter(
@@ -222,6 +226,7 @@ def _cli() -> None:
         batch_size=args.batch_size,
         base_url=args.base_url,
         api_key=args.api_key,
+        engine=args.engine,
     )
     reduction = 100.0 * (total - hits) / total if total else 0
     print(f"[aqoe_prefilter] {hits}/{total} passed ({reduction:.1f}% reduction)", file=sys.stderr)

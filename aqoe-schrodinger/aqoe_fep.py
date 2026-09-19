@@ -184,6 +184,7 @@ def run_aqoe_fep_pipeline(
     log_fn=None,
     _aqoe_http_fn: Optional[HttpFunc] = None,
     _maestro_http_fn: Optional[HttpFunc] = None,
+    engine: str = "",
 ) -> Dict[str, Any]:
     """
     Run the full AQOE → FEP+ pipeline end-to-end.
@@ -221,7 +222,7 @@ def run_aqoe_fep_pipeline(
     log_fn(f"[aqoe_fep] {len(candidate_smiles)} candidates loaded from {candidates_csv}")
 
     # Step 2 — AQOE pre-screen
-    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn)
+    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError(f"AQOE server unreachable at {aqoe_url}")
 
@@ -321,6 +322,9 @@ def _cli() -> None:
     p.add_argument("--max-fep-edges",     type=int, default=20)
     p.add_argument("--aqoe-url",          default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     p.add_argument("--aqoe-key",          default=os.environ.get("AQOE_API_KEY", ""))
+    p.add_argument("--engine",            default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     p.add_argument("--maestro-url",       default=os.environ.get("MAESTRO_URL", "http://localhost:52999"))
     p.add_argument("--maestro-token",     default=os.environ.get("MAESTRO_API_TOKEN", ""))
     p.add_argument("--output-csv",        default="fep_results.csv")
@@ -336,6 +340,7 @@ def _cli() -> None:
         max_fep_edges=args.max_fep_edges,
         aqoe_url=args.aqoe_url,
         aqoe_key=args.aqoe_key,
+        engine=args.engine,
         maestro_url=args.maestro_url,
         maestro_token=args.maestro_token,
         output_csv=args.output_csv,

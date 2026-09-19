@@ -111,7 +111,7 @@ CC(=O)O,acetic_acid,0.79,3,DTX-044,
 ## Running Tests
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest aqoe-dotmatics/tests/test_aqoe_dotmatics.py -v
 # Expected: 22 passed
 ```

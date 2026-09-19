@@ -77,6 +77,25 @@ class TestAqoeHttp:
         AqoeHttpClient(api_key="STARTER-001", http_fn=_fn).screen(["C"])
         assert "X-License-Key" in captured
 
+    def test_engine_header_set_when_provided(self):
+        """K-320 (19.09.2026, партнер): "онови інтеграційні додатки до
+        шрьодінгеру та інші" -- same X-AQOE-Engine-Mode per-request
+        header K-319 wired into aqoe-cli/mcp_server."""
+        captured = {}
+        def _fn(method, url, headers, body):
+            captured.update(headers)
+            return 200, json.dumps({"hits": []})
+        AqoeHttpClient(api_key="STARTER-001", http_fn=_fn, engine="wasm_unlimited").screen(["C"])
+        assert captured.get("X-AQOE-Engine-Mode") == "wasm_unlimited"
+
+    def test_engine_header_absent_by_default(self):
+        captured = {}
+        def _fn(method, url, headers, body):
+            captured.update(headers)
+            return 200, json.dumps({"hits": []})
+        AqoeHttpClient(api_key="STARTER-001", http_fn=_fn).screen(["C"])
+        assert "X-AQOE-Engine-Mode" not in captured
+
 
 # ── aqoe_prefilter ────────────────────────────────────────────────────────────
 
@@ -177,6 +196,22 @@ class TestPrefilter:
         assert total == 2
         assert hits > 0
 
+    def test_prefilter_engine_reaches_screen_call(self, tmp_path):
+        """K-320: engine= passed to run_prefilter() must reach the real
+        /pharma/screen-smiles request as X-AQOE-Engine-Mode."""
+        sdf = tmp_path / "in.sdf"
+        sdf.write_text(SAMPLE_SDF)
+        out = tmp_path / "out.sdf"
+        captured_headers = []
+
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return self._mock_screen()(method, url, headers, body)
+
+        run_prefilter(str(sdf), str(out), http_fn=_fn, engine="wasm_unlimited")
+        assert any(h.get("X-AQOE-Engine-Mode") == "wasm_unlimited" for h in captured_headers)
+
     def test_prefilter_adds_aqoe_score(self, tmp_path):
         sdf = tmp_path / "in.sdf"
         sdf.write_text(SAMPLE_SDF)
@@ -276,6 +311,22 @@ class TestCanvas:
 
     def test_find_smiles_col_not_found(self):
         assert _find_smiles_col(["Name", "MW"]) is None
+
+    def test_canvas_engine_reaches_admet_call(self, tmp_path):
+        """K-320: engine= passed to run_canvas() must reach the real
+        /pharma/admet-smiles request as X-AQOE-Engine-Mode."""
+        in_csv = tmp_path / "canvas.csv"
+        in_csv.write_text("SMILES,Name\nCCO,ethanol\n")
+        out_csv = tmp_path / "out.csv"
+        captured_headers = []
+
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return self._mock()(method, url, headers, body)
+
+        run_canvas(str(in_csv), str(out_csv), http_fn=_fn, engine="rust_native")
+        assert any(h.get("X-AQOE-Engine-Mode") == "rust_native" for h in captured_headers)
 
     def test_canvas_writes_csv(self, tmp_path):
         in_csv = tmp_path / "canvas.csv"
@@ -620,6 +671,32 @@ class TestFepPipeline:
     def test_no_hits_status_returned(self, tmp_path):
         summary, _ = self._run(tmp_path, aqoe_fn=_aqoe_mock_fn(hits_count=0), hits_count=0)
         assert summary["status"] == "no_hits"
+
+    def test_engine_reaches_aqoe_screen_call(self, tmp_path):
+        """K-320: engine= passed to run_aqoe_fep_pipeline() must reach
+        the AQOE pre-screen request (not the Maestro/FEP+ calls, which
+        are a separate system) as X-AQOE-Engine-Mode."""
+        csv_file = tmp_path / "candidates.csv"
+        csv_file.write_text("\n".join(_CSV_ROWS), encoding="utf-8")
+        out_csv = tmp_path / "fep_results.csv"
+        captured_headers = []
+
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return _aqoe_mock_fn()(method, url, headers, body)
+
+        run_aqoe_fep_pipeline(
+            candidates_csv=str(csv_file),
+            reference_smiles=_REF_SMILES,
+            target="EGFR",
+            max_fep_edges=5,
+            output_csv=str(out_csv),
+            _aqoe_http_fn=_fn,
+            _maestro_http_fn=_maestro_mock_fn(),
+            engine="wasm",
+        )
+        assert any(h.get("X-AQOE-Engine-Mode") == "wasm" for h in captured_headers)
 
     def test_pipeline_job_id_in_summary(self, tmp_path):
         summary, _ = self._run(tmp_path)

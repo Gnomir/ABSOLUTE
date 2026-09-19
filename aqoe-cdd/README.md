@@ -122,7 +122,7 @@ consider pre-filtering with AQOE to ≤100 hits before registration.
 ## Running Tests
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest aqoe-cdd/tests/test_aqoe_cdd.py -v
 # Expected: 21 passed
 ```

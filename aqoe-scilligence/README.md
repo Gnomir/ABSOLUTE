@@ -121,7 +121,7 @@ filter with AQOE to the most relevant hits (top 50–100) before registration.
 ## Running Tests
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest aqoe-scilligence/tests/test_aqoe_scilligence.py -v
 # Expected: 22 passed
 ```

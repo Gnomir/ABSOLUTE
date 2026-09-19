@@ -122,7 +122,14 @@ interface DiscoveryResponse {
 interface BenchmarkResponse {
   benchmark_results: Array<{ library_size: number; sqrt_n_evaluated: number; savings_pct: number; amplitude_ms: number; total_ms: number; best_binding_kcal: number }>;
   real_library_comparison: { data_source: string; library_size: number; sqrt_n_evaluated: number; total_ms: number; note: string } | { error: string } | null;
-  o1_proof: { amplitude_scan_10k: string; amplitude_scan_100M: string; ratio: number; verdict: string };
+  o1_proof: {
+    amplitude_scan_10k: string;
+    amplitude_scan_100M: string;
+    // K-321 (19.09.2026): largest point actually measured in this deployment's sweep.
+    amplitude_scan_max?: { library_size: number; amplitude_ms: string; total_ms: string };
+    ratio: number;
+    verdict: string;
+  };
   breakthrough_comparison: { traditional: Record<string, string>; realityforge: Record<string, string> };
 }
 
@@ -557,8 +564,8 @@ export default function DiscoverPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem' }}>
               {!useRealLibrary && (
                 <div>
-                  <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>РОЗМІР БІБЛІОТЕКИ (СИНТЕТ.)</label>
-                  <input type="number" min={100} max={100_000_000} value={nCompounds} onChange={e => setNCompounds(Number(e.target.value))} style={inputStyle} />
+                  <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }} title="Максимум живо перевірено на 10 млрд (K-321, 19.09.2026) — amplitude_ms лишався 0.05-0.19мс (O(1)), повний прогін 194мс.">РОЗМІР БІБЛІОТЕКИ (СИНТЕТ., МАКС. 10 МЛРД)</label>
+                  <input type="number" min={100} max={10_000_000_000} value={nCompounds} onChange={e => setNCompounds(Number(e.target.value))} style={inputStyle} />
                 </div>
               )}
               <div>
@@ -832,7 +839,7 @@ export default function DiscoverPage() {
               style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', background: 'var(--mint)', border: 'none', color: 'var(--bg-void)', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, cursor: 'pointer', opacity: benchRunning ? 0.5 : 1 }}
             >
               {benchRunning ? <Loader2 size={13} /> : <Zap size={13} />}
-              ЗАПУСТИТИ БЕНЧМАРК (10К → 100М)
+              ЗАПУСТИТИ БЕНЧМАРК (10К → 10 МЛРД)
             </button>
             {benchError && <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)' }}>{benchError}</div>}
           </div>
@@ -845,6 +852,9 @@ export default function DiscoverPage() {
                   {[
                     ['СКАН 10К', bench.o1_proof.amplitude_scan_10k],
                     ['СКАН 100М', bench.o1_proof.amplitude_scan_100M],
+                    ...(bench.o1_proof.amplitude_scan_max
+                      ? [[`МАКС. БАЗА (${bench.o1_proof.amplitude_scan_max.library_size.toLocaleString('uk-UA')})`, bench.o1_proof.amplitude_scan_max.amplitude_ms]] as [string, string][]
+                      : []),
                     ['СПІВВІДНОШЕННЯ', `${bench.o1_proof.ratio}×`],
                     ['ВЕРДИКТ', bench.o1_proof.verdict],
                   ].map(([label, value]) => (

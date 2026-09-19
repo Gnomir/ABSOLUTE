@@ -27,6 +27,7 @@ def run_cdd_pipeline(
     log_fn=None,
     _aqoe_http_fn: HttpFunc = None,
     _cdd_http_fn: HttpFunc = None,
+    engine: str = "",
 ) -> Dict:
     from aqoe_http import AqoeHttpClient
     from aqoe_cdd import CddVaultClient
@@ -47,7 +48,7 @@ def run_cdd_pipeline(
 
     log_fn(f"[pipeline] {len(rows)} candidates from {input_csv}")
 
-    aqoe = AqoeHttpClient(aqoe_url or os.environ.get("AQOE_BASE_URL", ""), aqoe_key or os.environ.get("AQOE_API_KEY", ""), _aqoe_http_fn)
+    aqoe = AqoeHttpClient(aqoe_url or os.environ.get("AQOE_BASE_URL", ""), aqoe_key or os.environ.get("AQOE_API_KEY", ""), _aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError("AQOE server unreachable")
 
@@ -119,6 +120,9 @@ def _cli():
     parser.add_argument("--protocol-id", default="")
     parser.add_argument("--vault-id", default="1")
     parser.add_argument("--output", default="results.csv")
+    parser.add_argument("--engine", default=os.environ.get("AQOE_ENGINE", ""),
+                        choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                        help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = parser.parse_args()
     run_cdd_pipeline(
         input_csv=args.input,
@@ -127,6 +131,7 @@ def _cli():
         protocol_id=args.protocol_id,
         vault_id=args.vault_id,
         output_csv=args.output,
+        engine=args.engine,
     )
 
 

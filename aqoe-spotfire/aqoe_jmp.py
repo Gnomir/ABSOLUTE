@@ -45,6 +45,7 @@ def enrich_jmp_csv(
     batch_size:  int             = 500,
     http_fn:     Optional[HttpFunc] = None,
     log_fn                       = None,
+    engine:      str             = "",
 ) -> Tuple[int, int]:
     """
     Enrich a JMP-exported CSV with AQOE_Score and AQOE_Rank columns.
@@ -74,7 +75,7 @@ def enrich_jmp_csv(
     _log(f"[jmp] {len(rows)} rows, SMILES column: '{smiles_col}'")
 
     # AQOE screen
-    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn)
+    client = AqoeHttpClient(base_url=base_url, api_key=api_key, http_fn=http_fn, engine=engine)
     if not client.health():
         raise RuntimeError(f"AQOE server unreachable: {base_url}")
 
@@ -134,6 +135,9 @@ def _cli() -> None:
     p.add_argument("--top-hits", type=int, default=500)
     p.add_argument("--base-url", default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     p.add_argument("--api-key",  default=os.environ.get("AQOE_API_KEY",  ""))
+    p.add_argument("--engine",   default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     args = p.parse_args()
 
     total, scored = enrich_jmp_csv(
@@ -144,6 +148,7 @@ def _cli() -> None:
         base_url=args.base_url,
         api_key=args.api_key,
         log_fn=lambda m: print(m),
+        engine=args.engine,
     )
     print(f"Enriched {total} rows ({scored} scored) → {args.output}")
 

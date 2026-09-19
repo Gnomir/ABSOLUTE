@@ -70,6 +70,7 @@ def run_stardrop_pipeline(
     _aqoe_http_fn: Optional[HttpFunc] = None,
     _stardrop_http_fn: Optional[HttpFunc] = None,
     _ab_http_fn: Optional[HttpFunc] = None,
+    engine: str = "",
 ) -> Dict[str, Any]:
     """
     Run AQOE → StarDrop → ActivityBase pipeline.
@@ -106,7 +107,7 @@ def run_stardrop_pipeline(
     log_fn(f"[pipeline] {len(smiles_list)} candidates from {input_csv}")
 
     # ── Step 2: AQOE screen ────────────────────────────────────────────────
-    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn)
+    aqoe = AqoeHttpClient(base_url=aqoe_url, api_key=aqoe_key, http_fn=_aqoe_http_fn, engine=engine)
     if not aqoe.health():
         raise RuntimeError(f"AQOE server unreachable at {aqoe_url}")
 
@@ -198,6 +199,9 @@ def _cli() -> None:
     p.add_argument("--profile",      default="default")
     p.add_argument("--aqoe-url",     default=os.environ.get("AQOE_BASE_URL", "http://localhost:8000"))
     p.add_argument("--aqoe-key",     default=os.environ.get("AQOE_API_KEY", ""))
+    p.add_argument("--engine",       default=os.environ.get("AQOE_ENGINE", ""),
+                   choices=["", "auto", "rust_native", "wasm", "wasm_unlimited"],
+                   help="Force a specific compute engine (default: auto/Poincaré-disk routing)")
     p.add_argument("--stardrop-url", default=os.environ.get("STARDROP_URL", "http://localhost:9000"))
     p.add_argument("--stardrop-key", default=os.environ.get("STARDROP_API_KEY", ""))
     p.add_argument("--ab-url",       default=os.environ.get("AB_URL", "http://localhost:8080"))
@@ -221,6 +225,7 @@ def _cli() -> None:
         ab_password=args.ab_pass,
         assay_name=args.assay_name,
         output_csv=args.output,
+        engine=args.engine,
     )
     print(json.dumps(summary, indent=2))
 

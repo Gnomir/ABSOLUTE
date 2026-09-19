@@ -73,6 +73,24 @@ class TestAqoeHttp:
         AqoeHttpClient(api_key="STARTER-001", http_fn=_fn).screen(["C"])
         assert "X-License-Key" in captured
 
+    def test_engine_header_set_when_provided(self):
+        """K-320 (19.09.2026, партнер): same X-AQOE-Engine-Mode header
+        K-319 wired into aqoe-cli/mcp_server."""
+        captured: Dict = {}
+        def _fn(m, u, h, b):
+            captured.update(h)
+            return 200, json.dumps({"hits": []})
+        AqoeHttpClient(api_key="k", http_fn=_fn, engine="wasm_unlimited").screen(["C"])
+        assert captured.get("X-AQOE-Engine-Mode") == "wasm_unlimited"
+
+    def test_engine_header_absent_by_default(self):
+        captured: Dict = {}
+        def _fn(m, u, h, b):
+            captured.update(h)
+            return 200, json.dumps({"hits": []})
+        AqoeHttpClient(api_key="k", http_fn=_fn).screen(["C"])
+        assert "X-AQOE-Engine-Mode" not in captured
+
 
 # ── Spotfire client ────────────────────────────────────────────────────────────
 

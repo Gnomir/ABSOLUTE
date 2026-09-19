@@ -42,11 +42,17 @@ def run_compute(comp_api, record_iter, http_fn=None):
     """
     base_url       = _param(comp_api, "BaseURL", "http://localhost:8000").rstrip("/")
     api_key        = _param(comp_api, "APIKey", "")
+    # K-320 (19.09.2026, партнер): optional "Engine" component property --
+    # same X-AQOE-Engine-Mode per-request header K-319 wired into
+    # aqoe-cli/mcp_server (a REQUEST choice of which engine to force, not
+    # to be confused with the aqoe_engine OUTPUT field below, which
+    # reports which engine actually ran per-record).
+    request_engine = _param(comp_api, "Engine", "")
     qubit_prop     = _param(comp_api, "QubitProperty", "Qubits") or "Qubits"
     default_qubits = int(_param(comp_api, "DefaultQubits", "1024") or 1024)
     amplitude_target = float(_param(comp_api, "AmplitudeTarget", "1.0") or 1.0)
 
-    client = AqoeHttpClient(base_url, api_key, http_fn)
+    client = AqoeHttpClient(base_url, api_key, http_fn, engine=request_engine)
     out: list = []
 
     for record in record_iter:
@@ -83,6 +89,7 @@ if _PP_AVAILABLE:
             self._client = AqoeHttpClient(
                 _param(self._api, "BaseURL", "http://localhost:8000").rstrip("/"),
                 _param(self._api, "APIKey", ""),
+                engine=_param(self._api, "Engine", ""),
             )
 
         def Run(self, record):

@@ -24,10 +24,19 @@ def default_http(method: str, url: str, headers: Dict[str, str], body: str) -> T
 
 class AqoeHttpClient:
     def __init__(self, base_url: str = "http://localhost:8000", api_key: str = "",
-                 http_fn: Optional[HttpFunc] = None) -> None:
+                 http_fn: Optional[HttpFunc] = None, engine: str = "") -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key  = api_key
         self._http     = http_fn or default_http
+        # K-320 (19.09.2026, партнер): "онови інтеграційні додатки до
+        # шрьодінгеру та інші" -- same X-AQOE-Engine-Mode per-request
+        # header K-319 wired into aqoe-cli/mcp_server (checked by
+        # api/middleware/engine_pref.py before any license/tier lookup
+        # at all -- works with a plain license key, no JWT needed).
+        # Set once per client instance (not per-call): "auto"/
+        # "rust_native"/"wasm"/"wasm_unlimited" ("python" deliberately
+        # excluded, K-318: never a user-selectable choice).
+        self._engine   = engine
 
     def _auth_headers(self) -> Dict[str, str]:
         h: Dict[str, str] = {"Content-Type": "application/json"}
@@ -35,6 +44,8 @@ class AqoeHttpClient:
             h["Authorization"] = f"Bearer {self._api_key}"
         elif self._api_key:
             h["X-License-Key"] = self._api_key
+        if self._engine:
+            h["X-AQOE-Engine-Mode"] = self._engine
         return h
 
     def _call(self, method: str, path: str, body: Any = None) -> Any:

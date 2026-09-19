@@ -127,7 +127,7 @@ OpenBabel batch is a single HTTP call regardless of compound count — throughpu
 ## Running Tests
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest aqoe-openbabel/tests/test_aqoe_openbabel.py -v
 # Expected: 21 passed
 ```

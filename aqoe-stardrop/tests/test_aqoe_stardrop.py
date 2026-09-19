@@ -312,6 +312,28 @@ class TestCombinedPipeline:
         _, out_csv = self._run(tmp_path)
         assert out_csv.is_file()
 
+    def test_engine_reaches_aqoe_screen_call(self, tmp_path):
+        """K-320 (19.09.2026, партнер): engine= passed to
+        run_stardrop_pipeline() must reach the AQOE pre-screen request
+        (not the StarDrop/ActivityBase calls) as X-AQOE-Engine-Mode."""
+        csv_file = tmp_path / "candidates.csv"
+        csv_file.write_text("\n".join(_CSV_ROWS), encoding="utf-8")
+        out_csv = tmp_path / "results.csv"
+        captured_headers = []
+
+        def _fn(method, url, headers, body):
+            if body:
+                captured_headers.append(headers)
+            return _aqoe_mock_fn()(method, url, headers, body)
+
+        run_stardrop_pipeline(
+            input_csv=str(csv_file), target="EGFR", top_hits=3,
+            profile_id="oral_drug", output_csv=str(out_csv),
+            _aqoe_http_fn=_fn, _stardrop_http_fn=_sd_mock(), _ab_http_fn=_ab_mock(),
+            engine="wasm_unlimited",
+        )
+        assert any(h.get("X-AQOE-Engine-Mode") == "wasm_unlimited" for h in captured_headers)
+
     def test_pipeline_csv_has_mpo_score_column(self, tmp_path):
         _, out_csv = self._run(tmp_path)
         with open(out_csv, newline="", encoding="utf-8") as fh:

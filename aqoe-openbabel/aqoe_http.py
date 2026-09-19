@@ -32,10 +32,15 @@ class AqoeHttpClient:
         base_url: str = "http://localhost:8000",
         api_key:  str = "",
         http_fn:  Optional[HttpFunc] = None,
+        engine:   str = "",
     ):
         self._base_url = base_url.rstrip("/")
         self._api_key  = api_key
         self._http     = http_fn or _default_http
+        # K-320 (19.09.2026, партнер): same X-AQOE-Engine-Mode per-request
+        # header K-319 wired into aqoe-cli/mcp_server -- works with a
+        # plain license key, no JWT needed.
+        self._engine   = engine
 
     def _auth_headers(self) -> Dict[str, str]:
         h: Dict[str, str] = {"Content-Type": "application/json"}
@@ -43,6 +48,8 @@ class AqoeHttpClient:
             h["Authorization"] = f"Bearer {self._api_key}"
         elif self._api_key:
             h["X-License-Key"] = self._api_key
+        if self._engine:
+            h["X-AQOE-Engine-Mode"] = self._engine
         return h
 
     def health(self) -> bool:

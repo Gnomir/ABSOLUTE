@@ -43,13 +43,18 @@ def run_screen(comp_api, record_iter, http_fn=None):
     """
     base_url = _param(comp_api, "BaseURL", "http://localhost:8000").rstrip("/")
     api_key  = _param(comp_api, "APIKey", "")
+    # K-320 (19.09.2026, партнер): optional "Engine" component property --
+    # same X-AQOE-Engine-Mode per-request header K-319 wired into
+    # aqoe-cli/mcp_server. Valid: ""/"auto"/"rust_native"/"wasm"/
+    # "wasm_unlimited" (never "python", K-318).
+    engine         = _param(comp_api, "Engine", "")
     smiles_prop    = _param(comp_api, "SmilesProperty", "SMILES") or "SMILES"
     target         = _param(comp_api, "TargetProtein", "unknown") or "unknown"
     top_hits       = int(_param(comp_api, "TopHits", "500") or 500)
     batch_size     = int(_param(comp_api, "BatchSize", "100") or 100)
     apply_lipinski = _param(comp_api, "ApplyLipinski", "false").lower() == "true"
 
-    client = AqoeHttpClient(base_url, api_key, http_fn)
+    client = AqoeHttpClient(base_url, api_key, http_fn, engine=engine)
 
     out: list = []
     buf_records: list = []
@@ -114,6 +119,7 @@ if _PP_AVAILABLE:
             self._client = AqoeHttpClient(
                 _param(self._api, "BaseURL", "http://localhost:8000").rstrip("/"),
                 _param(self._api, "APIKey", ""),
+                engine=_param(self._api, "Engine", ""),
             )
             self._buf_rec: list = []
             self._buf_smi: list = []

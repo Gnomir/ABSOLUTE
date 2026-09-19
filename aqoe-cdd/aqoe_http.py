@@ -20,10 +20,14 @@ def _default_http(method: str, url: str, headers: Dict[str, str], body: str) -> 
 
 
 class AqoeHttpClient:
-    def __init__(self, base_url: str, api_key: str = "", http_fn: HttpFunc = None):
+    def __init__(self, base_url: str, api_key: str = "", http_fn: HttpFunc = None, engine: str = ""):
         self._base = base_url.rstrip("/")
         self._key = api_key
         self._http = http_fn or _default_http
+        # K-320 (19.09.2026, партнер): same X-AQOE-Engine-Mode per-request
+        # header K-319 wired into aqoe-cli/mcp_server -- works with a
+        # plain license key, no JWT needed.
+        self._engine = engine
 
     def _headers(self) -> Dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -34,6 +38,8 @@ class AqoeHttpClient:
             # or 401s outright), so every real call from this client failed
             # authentication regardless of a valid key being supplied.
             h["X-License-Key"] = self._key
+        if self._engine:
+            h["X-AQOE-Engine-Mode"] = self._engine
         return h
 
     def health(self) -> bool:

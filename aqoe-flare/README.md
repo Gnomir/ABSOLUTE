@@ -117,7 +117,7 @@ The bottleneck is AQOE scoring and Flare 3D conformer generation (done internall
 ## Running Tests
 
 ```bash
-cd E:\A.B.S.O.L.U.T.E
+cd D:\A.B.S.O.L.U.T.E
 PYTHONIOENCODING=utf-8 python -m pytest aqoe-flare/tests/test_aqoe_flare.py -v
 # Expected: 23 passed
 ```

@@ -41,7 +41,9 @@ WHAT IS NOT O(1):
 EVERY DAY MATTERS IN ONCOLOGY.
 
 This module covers:
-  1. Virtual High-Throughput Screening (vHTS) — N up to 100M compounds
+  1. Virtual High-Throughput Screening (vHTS) — N up to 10 billion compounds
+     (synthetic-demonstration formula; live-verified up to 10B, K-321,
+     19.09.2026 — real-library mode is bound by your actual upload count)
   2. ADMET Prediction — absorption, distribution, metabolism, excretion, toxicity
   3. Lead Optimization — Pareto-optimal candidates by efficacy/safety
   4. Protein-Ligand Docking — binding affinity analytical estimation
@@ -1384,10 +1386,17 @@ async def score_and_enrich_compounds(
 class DiscoveryRequest(BaseModel):
     target: str = Field(..., min_length=2, max_length=128,
                         description="Drug target (e.g. EGFR, BCL-2, SARS-CoV-2 main protease)")
-    n_compounds: int = Field(1_000_000, ge=100, le=100_000_000,
-                             description="Synthetic demo library size — IGNORED when "
-                                         "use_real_library=True, where the real "
-                                         "COUNT(*) of your compound_library is used instead")
+    # K-321 (19.09.2026, партнер: "зазначити в самому інструменті, максимальна
+    # база даних"): live-verified 19.09.2026 against the real running
+    # absolute-api container (audit/findings/K.md K-321) up to 10 billion --
+    # amplitude_ms stayed 0.05-0.19ms (flat, O(1)) and the full pipeline
+    # completed in 193.89ms at N=10B. Ceiling set to the highest point
+    # actually measured, not extrapolated further.
+    n_compounds: int = Field(1_000_000, ge=100, le=10_000_000_000,
+                             description="Synthetic demo library size (max verified: 10 "
+                                         "billion, K-321) — IGNORED when use_real_library="
+                                         "True, where the real COUNT(*) of your "
+                                         "compound_library is used instead")
     qubits: int = Field(1023, ge=1, le=5_000_000_000)
     certify: bool = Field(
         True, description="Issue EU AI Act / FDA/EMA certificate")
@@ -1594,10 +1603,16 @@ async def discovery_benchmark(
     your actual uploaded compounds (POST /pharma/library/upload) — so the
     same report shows both the theoretical scaling curve and one real,
     honestly-labeled data point next to it.
+
+    K-321 (19.09.2026): sweep extended to 10 billion — the max size
+    live-verified against this running deployment (audit/findings/K.md
+    K-321). This is the maximum stated database/library size the tool
+    itself claims support for — see `DiscoveryRequest.n_compounds`.
     """
     await _gate_free_tier(request, "/pharma/discovery/benchmark")
     results = []
-    for n in [10_000, 100_000, 1_000_000, 10_000_000, 100_000_000]:
+    for n in [10_000, 100_000, 1_000_000, 10_000_000, 100_000_000,
+              1_000_000_000, 5_000_000_000, 10_000_000_000]:
         r = await run_discovery_pipeline(
             target="BENCHMARK-TARGET", n_compounds=n,
             qubits=1023, certify=False,
@@ -1643,15 +1658,24 @@ async def discovery_benchmark(
     scan_times = [r["amplitude_ms"] for r in results]
     ratio = round(scan_times[-1] / max(scan_times[0], 0.001), 2)
 
+    # K-321: looked up by library_size instead of a fixed results[N] index --
+    # the old fixed indices (results[2]/[3]/[4]) silently assumed the sweep
+    # list above always had exactly 5 elements in that exact order; extending
+    # it (10B added) would have quietly mislabeled the wrong row.
+    by_size = {r["library_size"]: r for r in results}
     traditional_months_estimate = {
         "library_1M": "3-6 months (robot HTS, $2M+)",
         "library_10M": "12-18 months ($10M+)",
         "library_100M": "not feasible (cost prohibitive)",
+        "library_1B": "not feasible (no HTS facility on Earth screens 1B compounds)",
+        "library_10B": "not feasible (no HTS facility on Earth screens 10B compounds)",
     }
     realityforge_estimate = {
-        "library_1M": f"{results[2]['total_ms']:.0f} ms",
-        "library_10M": f"{results[3]['total_ms']:.0f} ms",
-        "library_100M": f"{results[4]['total_ms']:.0f} ms",
+        "library_1M": f"{by_size[1_000_000]['total_ms']:.0f} ms",
+        "library_10M": f"{by_size[10_000_000]['total_ms']:.0f} ms",
+        "library_100M": f"{by_size[100_000_000]['total_ms']:.0f} ms",
+        "library_1B": f"{by_size[1_000_000_000]['total_ms']:.0f} ms",
+        "library_10B": f"{by_size[10_000_000_000]['total_ms']:.0f} ms",
     }
 
     return {
@@ -1659,7 +1683,14 @@ async def discovery_benchmark(
         "real_library_comparison": real_library_comparison,
         "o1_proof": {
             "amplitude_scan_10k": f"{scan_times[0]:.3f} ms",
-            "amplitude_scan_100M": f"{scan_times[-1]:.3f} ms",
+            "amplitude_scan_100M": f"{by_size[100_000_000]['amplitude_ms']:.3f} ms",
+            # K-321: the actual largest point in the sweep -- max stated
+            # database/library size the tool itself claims support for.
+            "amplitude_scan_max": {
+                "library_size": results[-1]["library_size"],
+                "amplitude_ms": f"{scan_times[-1]:.3f} ms",
+                "total_ms": f"{results[-1]['total_ms']:.2f} ms",
+            },
             "ratio": ratio,
             "verdict": "O(1) CONFIRMED" if ratio < 5.0 else "check load",
         },
@@ -1670,7 +1701,9 @@ async def discovery_benchmark(
         "what_we_have_they_dont": [
             "O(1) oracle per compound: cos²(2εθ) in 3 ops — time invariant in qubit dimension",
             "O(√M·D) pipeline: Precognition prunes to √M candidates — sub-linear in compound count",
-            "Benchmark proof: oracle timing 0.014ms at 10K and 0.014ms at 100M — confirming O(1) oracle",
+            f"Benchmark proof: oracle timing {scan_times[0]:.3f}ms at 10K and "
+            f"{scan_times[-1]:.3f}ms at {results[-1]['library_size']:,} — confirming O(1) oracle "
+            "across 6 orders of magnitude (K-321, 19.09.2026, live-measured)",
             "holomisha Ψ: mathematical certainty=1.0, not probabilistic",
             "EU AI Act cert: FDA/EMA package in milliseconds, not months",
             "Runs on any laptop: no supercomputer, no robot, no lab",

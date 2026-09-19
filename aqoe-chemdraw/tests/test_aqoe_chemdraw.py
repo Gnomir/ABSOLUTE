@@ -146,6 +146,26 @@ class TestAqoeHttp:
         client.screen(["CC"])
         assert sent.get("X-License-Key") == "other_key_123"
 
+    def test_engine_header_set_when_provided(self):
+        """K-320 (19.09.2026, партнер): same X-AQOE-Engine-Mode header
+        K-319 wired into aqoe-cli/mcp_server."""
+        sent = {}
+        def _cap(method, url, headers, body):
+            sent.update(headers)
+            return 200, json.dumps({"hits": []})
+        client = self.AqoeHttpClient(api_key="k", http_fn=_cap, engine="wasm_unlimited")
+        client.screen(["CC"])
+        assert sent.get("X-AQOE-Engine-Mode") == "wasm_unlimited"
+
+    def test_engine_header_absent_by_default(self):
+        sent = {}
+        def _cap(method, url, headers, body):
+            sent.update(headers)
+            return 200, json.dumps({"hits": []})
+        client = self.AqoeHttpClient(api_key="k", http_fn=_cap)
+        client.screen(["CC"])
+        assert "X-AQOE-Engine-Mode" not in sent
+
     def test_screen_error_raises(self):
         client = self.AqoeHttpClient(http_fn=_http_status(500, {"error": "server error"}))
         with pytest.raises(RuntimeError):
