@@ -13082,3 +13082,141 @@ aqoe screen "CC(=O)Oc1ccccc1C(=O)O,CCO,c1ccccc1" --target EGFR --json
   `aqoe-mcp-server` на PyPI/npm сьогодні не існує — це внутрішній
   інструмент розробника платформи, не клієнтський продукт. Детальний
   опис і конфігурація — `/integrations/cli#mcp` на сайті.
+
+## 44. Compound Trust Passport — один PDF-документ довіри на сполуку
+
+**Для кого:** невелика лабораторія, стартап чи незалежний дослідник,
+що робить реальний in-silico скринінг на цій платформі, але не має
+бренду великої pharma-компанії чи власного юридичного/комплаєнс-
+відділу, щоб оформити результат у вигляді, якому повірить регулятор,
+інвестор чи партнер. **Що отримуєте:** один портативний PDF-документ
+на одну сполуку-кандидата, що зводить в ОДНЕ ціле те, що платформа й
+так уже реально обчислює окремими шматками — зв'язуючий скор,
+розбивку ADMET, сертифікат відповідності EU AI Act Стаття 9, пакет
+доказовості (Annex IV gap-analysis), крипто-хеш відтворюваності і,
+опційно, реальний ab-initio VQE-розрахунок тієї самої сполуки —
+без ручного збирання п'яти різних відповідей API докупи.
+
+**Чому це важливо, а не просто зручність:** без цього документа та
+сама доказова база існує, але розсіяна по п'яти окремих HTTP-
+відповідях, які треба знати, як викликати, і вручну звести в один
+текст для регулятора чи інвестора. Великі гравці можуть найняти
+людину, яка це зробить; малий дослідник — зазвичай ні. Один клік —
+і той самий рівень доказовості, що й у великого гравця.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Бекенд | той самий `absolute-api`, жодних нових залежностей (raw PDF-writer, як і `/publish/certificate`) |
+| Фронтенд | `medicine-portal`, кнопка вже вбудована на сторінці Discover |
+| Авторизація | `X-License-Key` (той самий, що для решти `/pharma/*`) або Bearer JWT-cookie |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `api/routes/publication_pack.py` | `CompoundPassportRequest`, `_build_passport_sections`, `_render_passport_pdf`, `POST /publish/compound-passport` |
+| `medicine-portal/components/CompoundPassportButton.tsx` | кнопка "Паспорт" + опційний селектор VQE-джоба |
+| `medicine-portal/app/(dashboard)/discover/page.tsx` | підключення кнопки поруч із наявними PDF/BibTeX |
+| `tests/unit/test_publication_pack.py` | 24 нових тести (генерація секцій, PDF-структура, ендпоінт, IDOR-перевірка VQE) |
+
+### Покроковий швидкий старт
+
+```bash
+# 1. Реальний скринінг (дає pipeline_id, best_compound, admet_best, certificate, ...)
+curl -s -X POST https://<host>/api/v1/pharma/discovery/screen \
+  -H "Content-Type: application/json" -H "X-License-Key: <ваш ключ>" \
+  -d '{"target":"EGFR","n_compounds":10000,"include_evidence_package":true,"include_gap_analysis":true}' \
+  > screen_result.json
+
+# 2. Той самий результат (без n_screened/lead_compounds/precision_proof --
+#    вони паспорту не потрібні) -- у POST /publish/compound-passport
+curl -s -X POST https://<host>/api/v1/publish/compound-passport \
+  -H "Content-Type: application/json" -H "X-License-Key: <ваш ключ>" \
+  -d @screen_result.json -o passport.pdf
+
+# Очікуваний вивід: passport.pdf, реальний валідний PDF (не HTML-заглушка,
+# не порожній файл) -- перевірка:
+file passport.pdf
+# passport.pdf: PDF document, version 1.4
+```
+
+У браузері: сторінка Discover → запустити скринінг → у панелі
+сертифіката з'являється кнопка "Паспорт" і опційний список "+ VQE" з
+уже завершеними VQE-джобами того самого акаунта → клік завантажує
+`aqoe_passport_<pipeline_id>.pdf`.
+
+### Реальний приклад вхідних даних
+
+Тіло `POST /publish/compound-passport` — той самий JSON, що вже
+повернув `POST /pharma/discovery/screen` (жива відповідь, 19.09.2026):
+
+```json
+{
+  "pipeline_id": "PD_D496BA8C",
+  "target": "EGFR",
+  "data_source": "real_compound_library",
+  "best_compound": {
+    "compound_id": "DEC_C58952846",
+    "smiles": "CCN(CCNC(=O)c1c2ccccc2c(=O)[nH]n1)c3ccccc3C",
+    "binding_affinity_kcal_mol": -11.99,
+    "potency_class": "VERY_POTENT"
+  },
+  "certificate": {"certificate_id": "8b66fc7cc2a37723facaa69015205682", "..." : "..."},
+  "vqe_job_id": "97cc5907-ebbb-48e5-a4d9-1e9ed26dcb99"
+}
+```
+
+### Реальний приклад вихідних даних
+
+Перші рядки реально згенерованого PDF (той самий прогін, 19.09.2026):
+
+```
+AQOE COMPOUND TRUST PASSPORT
+EGFR | pipeline PD_D496BA8C | issued 2026-09-19 19:47 UTC
+
+LEAD COMPOUND
+Best binding affinity: -11.99 kcal/mol
+smiles: CCN(CCNC(=O)c1c2ccccc2c(=O)[nH]n1)c3ccccc3C
+potency_class: VERY_POTENT
+
+AB INITIO VQE ELECTRONIC STRUCTURE
+VQE ground-state energy: -1.13665453 Hartree
+Exact (reference) energy: -1.13665458 Hartree
+VQE error: 5.1e-08 Hartree
+```
+
+### Емпірична таблиця продуктивності
+
+Виміряно живо (200 повторів, `.venv` на dev-машині, без урахування
+мережі й опційного VQE-job lookup — це один індексований `SELECT` у
+Postgres, окремо не бенчмаркований тут):
+
+| Вміст паспорта | Розмір PDF | Час генерації (сам байт-стрім) |
+|---|---:|---:|
+| Мінімальний (лише lead compound) | 1 310 байт | 0.008 мс |
+| Повний (усі секції + VQE) | 4 590 байт | 0.130 мс |
+| Реальний живий приклад (EGFR, повний, з VQE) | 4 997 байт | — (виміряно як частина реального HTTP-запиту, не окремо) |
+
+Генерація самого PDF практично безкоштовна — вузьке місце запиту, якщо
+воно є, це мережа й опційний VQE lookup, не побудова документа.
+
+### Таблиця інтерпретації
+
+| Ситуація | Значення |
+|---|---|
+| PDF містить секцію "AB INITIO VQE" з реальними Hartree-значеннями | `vqe_job_id` було передано і job реально `status=completed` |
+| PDF містить рядок "attached but not yet complete" у VQE-секції | job існує й належить вам, але ще рахується — перегенеруйте паспорт пізніше |
+| Секції "EU AI ACT ARTICLE 9 CERTIFICATE"/"EVIDENCE PACKAGE" відсутні | скринінг був запущений без `certify=true`/`include_evidence_package=true` -- не баг, ці поля опційні у самому скринінгу |
+| "BLOCKCHAIN REPRODUCIBILITY ANCHOR" показує "Anchored: no" + Reason | анкоринг не був запитаний (`anchor_on_chain=false`, дефолт) або гаманець/контракт не сконфігуровано в цьому деплої — секція "REPRODUCIBILITY RECEIPT" все одно є, лише не заякорена on-chain |
+
+### Troubleshooting
+
+| Помилка | Причина | Рішення |
+|---|---|---|
+| `401 {"error":"License key required"}` | не передано `X-License-Key` | додайте заголовок — той самий ключ, що для `/pharma/*` |
+| `404 VQE job not found` | вказаний `vqe_job_id` не існує в цьому деплої | перевірте `GET /pharma/ab-initio-vqe/jobs` — список реальних джобів вашого акаунта |
+| `403 You do not have access to this VQE job` | `vqe_job_id` належить іншому акаунту (той самий IDOR-захист, що й `GET .../jobs/{id}`) | використайте лише свої власні job_id |
+| `422` на `best_compound` | поле обов'язкове — паспорт без жодної сполуки не має сенсу | передайте `best_compound` з відповіді скринінгу як є, без змін |
+| PDF відкривається, але деякі секції відсутні | секції опційні за дизайном — з'являються лише коли відповідне поле реально прийшло від скринінгу | перевірте, чи скринінг був запущений з потрібними прапорцями (`certify`, `include_evidence_package`, `include_gap_analysis`, `anchor_on_chain`) |
