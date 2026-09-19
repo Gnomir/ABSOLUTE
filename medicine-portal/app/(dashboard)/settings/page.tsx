@@ -422,25 +422,31 @@ interface AvailableEnginesResponse {
 }
 
 const ENGINE_MODE_LABELS: Record<string, string> = {
-    auto: 'Auto (Poincaré Disk)', rust_native: 'Rust Native', wasm: 'WASM Log-Scalar', python: 'Python Fallback',
+    auto: 'Auto (Poincaré Disk)', rust_native: 'Rust Native', wasm: 'WASM Log-Scalar', wasm_unlimited: 'WASM Unlimited (BigDecimal)',
 };
-// K-317 (19.09.2026, партнер): скориговано реальний технічний зміст --
+// K-317/K-318 (19.09.2026, партнер): скориговано реальний технічний зміст --
 // Rust Native і WASM Log-Scalar відрізняються не лише швидкістю, а й тим,
 // коли варто обирати кожен. Auto (Poincaré Disk) сам маршрутизує: N≤1023
 // → Rust Native (макс. швидкість), N>1023 → без регресій перемикається на
 // WASM Log-Scalar. WASM, обраний вручну, диск Пуанкаре НЕ використовує —
 // завжди рахує через log-scalar формулу log₂(P_fail) (core/grover_approx.py,
 // core/log_scalar_regime.py), верифіковану на 0% похибки проти точного
-// 100-значного Decimal-еталону (docs/ARCHITECTURE.md) — обирайте напряму,
-// коли потрібна гарантована точність без втрати значущих розрядів. Цифри
-// пропускної здатності — реальні виміряні (docs/ARCHITECTURE.md: Rust
-// Native 1.25B ops/sec середнє / 1.35B пік; WASM SIMD128 135M середнє /
-// 150M пік), не оцінка "150-200M".
+// 100-значного Decimal-еталону (docs/ARCHITECTURE.md). WASM Unlimited
+// (BigDecimal) — окремий режим для N > 5 млрд кубітів (wasm_unlimited_
+// sovereign, api/routes/_engine_shared.py) — точність перевірена живо
+// (benchmark_wasm_heavy.py, K-318): для N>1023 ймовірність математично
+// РІВНО 1.0 (Mantissa Horizon), підтверджено незалежним 100-значним
+// Decimal-еталоном для N аж до 1 трильйона. Python Fallback прибрано зі
+// списку — партнер, дослівно: "Python — резервне ядро, його не потрібно
+// вказувати ніде" (лишається автоматичним запасним варіантом у самому
+// бекенді, просто більше не вибірковий тут). Цифри пропускної здатності
+// — реальні виміряні сьогодні (benchmark_native_vs_wasm.py,
+// benchmark_wasm_heavy.py), не оцінка "150-200M".
 const ENGINE_MODE_DESCRIPTIONS: Record<string, string> = {
-    auto:        'Маршрутизація за метрикою диска Пуанкаре R(N). N≤1023 → Rust Native; N>1023 → без регресій на WASM Log-Scalar. Оптимально для більшості задач.',
-    rust_native: '1.25B ops/sec (пік 1.35B). Максимум 1023 кубіти. Максимальна швидкість — для оперативних обчислень.',
-    wasm:        '135M ops/sec (пік 150M). Обробляє N > 1023 (до 5 млрд). НЕ використовує диск Пуанкаре — завжди log-scalar формула, 0% похибки проти 100-значного еталону. Обирайте, коли потрібна гарантована точність без втрати значущих розрядів.',
-    python:      '~1,200 ops/sec. Аварійний резерв — НЕ окреме обчислювальне ядро, а чиста Python-заглушка на випадок недоступності Rust/WASM.',
+    auto:           'Маршрутизація за метрикою диска Пуанкаре R(N). N≤1023 → Rust Native; N>1023 → без регресій на WASM Log-Scalar. Оптимально для більшості задач.',
+    rust_native:    '1.23B ops/sec (пік 1.35B, виміряно). Максимум 1023 кубіти. Максимальна швидкість — для оперативних обчислень.',
+    wasm:           '121M ops/sec (пік 134M, виміряно). Обробляє N > 1023 (до 5 млрд). НЕ використовує диск Пуанкаре — завжди log-scalar формула, 0% похибки проти 100-значного еталону. Обирайте, коли потрібна гарантована точність без втрати значущих розрядів.',
+    wasm_unlimited: '~98-125M ops/sec (виміряно, N=5-10 млрд). Для N понад 5 млрд кубітів — за межею навіть звичайного WASM Log-Scalar. Режим Mantissa Horizon: ймовірність математично РІВНО 1.0, підтверджено 100-значним Decimal-еталоном аж до N=1 трлн. Для справді масштабних наукових задач, не для щоденного скринінгу.',
 };
 const PRESET_ACCENT: Record<string, string> = { max_speed: 'var(--mint)', balanced: 'var(--cyan)', max_precision: 'var(--amber)' };
 
@@ -520,7 +526,7 @@ function ComputeEngineTab() {
     );
 
     const effectiveMode = settings?.effective_mode || 'auto';
-    const modeAccent: Record<string, string> = { rust_native: 'var(--mint)', wasm: 'var(--cyan)', python: 'var(--amber)', auto: 'var(--cyan)' };
+    const modeAccent: Record<string, string> = { rust_native: 'var(--mint)', wasm: 'var(--cyan)', wasm_unlimited: 'var(--amber)', auto: 'var(--cyan)' };
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>

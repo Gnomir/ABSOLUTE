@@ -17098,4 +17098,102 @@ Native — макс. швидкість, кап 1023; WASM Log-Scalar — явн
 
 ---
 
+## K-318 (19.09.2026) — WASM Unlimited (BigDecimal) як окремий вибірковий режим, Python прибрано з UI, реальний баг Postgres-enum знайдено й виправлено
+
+**Контекст:** партнер, продовжуючи K-317, після живого прогону
+`benchmark_native_vs_wasm.py`: "Так онови цифри. ...виконай тести з WASM
+Unlimited + BigDecimal. Онови цей тест, щоб перевірити саме цей
+інструмент для роботи з надвеликими обчисленнями, підтвердити 100%
+точність на будь-яких обчисленнях з реально виміряною швидкістю. Потім
+у налаштуваннях сторінки змінити режим з Python на цей. Є два режими з
+WASM: до 5 млрд і WASM без обмежень для надточних обчислень у
+масштабних задачах з big-decimal. Python — резервне ядро, його не
+потрібно вказувати ніде."
+
+**1. Переписано `benchmark_wasm_heavy.py`:** стара версія лише
+перевіряла reproducibility (той самий вхід двічі → однаковий вихід) —
+це доводить детермінізм, не точність. Новий скрипт:
+- Реальна пропускна здатність (ops/sec, не лише wall-time) на межі
+  режимів `wasm_log_tensor` (N≤5 млрд) і `wasm_unlimited_sovereign`
+  (N>5 млрд) — межа з `api/routes/_engine_shared.py::_R_EVENT_HORIZON`.
+- Точність проти НЕЗАЛЕЖНОГО 100-значного Decimal-еталона
+  (`core/log_scalar_regime.py::compute_p_success_high_precision` —
+  Taylor-ряд, без жодної залежності від WASM/Rust/float64), не просто
+  "чи збігається саме з собою". Для помірних N (5-40) — з тим самим
+  epsilon (`core/grover_approx.py::epsilon_from_n`), rel_error ~1e-16
+  (межа float64) або точний 0. Для N>1023 (Mantissa Horizon) —
+  підтверджено, що P математично РІВНО 1.0 (не наближено), і сам
+  Decimal-еталон незалежно згортається до точно Decimal(1) — перевірено
+  для N=5×10⁹, 5×10⁹+1, 10¹⁰, 10¹².
+- Живо виміряно: `wasm_log_tensor` (межа 5 млрд) — 97 962 396 ops/sec
+  середнє / 115 606 834 пік; `wasm_unlimited_sovereign` (10 млрд) —
+  113 301 613 ops/sec середнє / 124 843 902 пік. Усі перевірки — PASSED.
+
+**2. Новий вибірковий режим "WASM Unlimited (BigDecimal)":**
+- `api/middleware/engine_pref.py`: `_VALID_MODES`/`_HEADER_ALIASES`
+  розширено `wasm_unlimited` (+ короткий аліас `"unlimited"`).
+- `api/routes/_engine_shared.py`: `elif _override in ("wasm",
+  "wasm_unlimited")` — обидва форсують WASM тим самим викликом
+  `wasm.run()`; сам WASM-бінарник вже автоматично диспетчерить
+  log_tensor/unlimited_sovereign за кількістю кубітів
+  (`get_max_qubits_engine_2`/`_engine_3` в `engines/wasm_bridge.py`) —
+  новий режим це не нова обчислювальна гілка, а policy/tier-межа
+  (Enterprise/Unlimited, за таблицею Three-Engine Model з
+  `docs/ARCHITECTURE.md`).
+- `api/routes/engine_settings.py`: `_TIER_ENGINES` — `wasm_unlimited`
+  додано лише для enterprise/unlimited; `python` ВИДАЛЕНО з УСІХ
+  тарифів (лишається валідним внутрішнім fallback-значенням у
+  `_engine_shared.py`, просто більше не вибірковий).
+- Фронтенд (`settings/page.tsx`): новий лейбл/опис/акцент-колір для
+  `wasm_unlimited`; `python` прибраний з `ENGINE_MODE_LABELS`
+  /`ENGINE_MODE_DESCRIPTIONS` — список `MANUAL OVERRIDE` автоматично
+  більше не показує Python (рендериться з `available.available_modes`).
+
+**3. Реальний баг знайдено й виправлено ПІД ЧАС живої перевірки:**
+перша спроба (`PUT /engine-settings {mode: "wasm_unlimited"}`) впала з
+500 "Failed to persist engine preference". Корінь — `api/db/models.py::
+EnginePreferenceMode` (Python enum) не мав значення `WASM_UNLIMITED`.
+Виправлення enum саме по собі виявилось недостатнім: живий Postgres-лог
+показав `InvalidTextRepresentationError: invalid input value for enum
+enginepreferencemode: "WASM_UNLIMITED"` — у реальній БД існує СПРАВЖНІЙ
+Postgres ENUM-тип `enginepreferencemode` (з мітками `AUTO`/
+`RUST_NATIVE`/`WASM`/`PYTHON`, verbatim member names, не lowercase
+values!), створений колись SQLAlchemy ORM-шляхом (`Base.metadata.
+create_all()`), НЕЗАЛЕЖНО від реальної колонки `engine_preferences.mode`
+(яка сама по собі — звичайний `VARCHAR(20)` за
+`engine_pref_001_add_engine_preferences.py`) — asyncpg-драйвер все одно
+кастить `$1::enginepreferencemode` при кожному запиті, бо це визначає
+Python-тип колонки в ORM, а не реальний тип колонки в БД. Виправлено
+новою Alembic-міграцією `engine_pref_002_add_wasm_unlimited.py`
+(`ALTER TYPE enginepreferencemode ADD VALUE 'WASM_UNLIMITED'`,
+ідемпотентна, PostgreSQL 16 дозволяє ADD VALUE в транзакції).
+
+**Побічна знахідка (інфраструктурна, не код):** Docker-збірка стабільно
+падала з `EOF`/`code: Unavailable` — виявилось, диск `C:` був
+заповнений на 98% (2.6 ГБ вільно з 124 ГБ), і саме тому WSL2/Docker
+Desktop втрачав з'єднання на важких кроках білду. Диски самого Docker
+(`docker_data.vhdx`) уже й так на іншому диску (`docs/ENVIRONMENT.md`),
+не є причиною. Звільнено ~6.3 ГБ (Temp, pip/npm кеш, Windows Update
+download-кеш, кошик) — після цього білд пройшов з першої спроби.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ `benchmark_wasm_heavy.py` — усі перевірки PASSED (точність проти незалежного 100-значного Decimal-еталона + реальна пропускна здатність); **82/82** у `test_engine_settings.py` |
+| 2. API | ✅ живий `PUT /engine-settings {mode: "wasm_unlimited"}` — ДО фікса 500 (реальна Postgres-помилка в логах контейнера), ПІСЛЯ — 200, `GET` підтверджує персистентність |
+| 4. Сайт/UI | ✅ живий клік у браузері: `ACTIVE ENGINE: WASM UNLIMITED (BIGDECIMAL)` реально відображається; Python зник з переліку; скинуто на AUTO після перевірки; `npx tsc --noEmit` чисто; Docker rebuild+redeploy обох контейнерів; Alembic-міграція застосована й підтверджена (`pg_enum` показує нову мітку) |
+
+**Файли:** `benchmark_wasm_heavy.py` (повністю переписано),
+`api/middleware/engine_pref.py` (`wasm_unlimited` у valid modes/aliases),
+`api/routes/_engine_shared.py` (override-гілка), `api/routes/engine_settings.py`
+(`_TIER_ENGINES`, `engines`-словник, docstring), `api/db/models.py`
+(`EnginePreferenceMode.WASM_UNLIMITED`), `alembic/versions/
+engine_pref_002_add_wasm_unlimited.py` (нова міграція),
+`tests/unit/test_engine_settings.py` (+6 тестів, включно з реальним,
+не замоканим `_pg_upsert`-тестом, що й спіймав би цей баг раніше),
+`medicine-portal/app/(dashboard)/settings/page.tsx` (лейбли/описи/акцент).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

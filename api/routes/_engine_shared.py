@@ -941,8 +941,17 @@ def _amplitude_core(
                         _cb_fi.record_failure()
             # WASM unavailable or CB open → fall through to Poincaré (no capping)
 
-    elif _override == "wasm":
-        # Force WASM — skip Rust and asymptotic_crossover entirely.
+    elif _override in ("wasm", "wasm_unlimited"):
+        # Force WASM — skip Rust and asymptotic_crossover entirely. Both
+        # override values reach the exact same wasm.run() call: the WASM
+        # binary itself already auto-dispatches to wasm_log_tensor
+        # (N<=5B) vs wasm_unlimited_sovereign (N>5B) by qubit count (see
+        # get_max_qubits_engine_2/_engine_3 in engines/wasm_bridge.py) --
+        # "wasm_unlimited" as a distinct Settings choice (K-318,
+        # 2026-09-19) is a policy/tier-gating distinction (Enterprise/
+        # Unlimited only, docs/ARCHITECTURE.md), not a different
+        # computation. Forcing the sovereign label for small N here
+        # would misrepresent which regime actually ran.
         wasm = _get_wasm_engine()
         if wasm is not None:
             R_for_label = _poincare_metric.hyperbolic_radius(qubits)

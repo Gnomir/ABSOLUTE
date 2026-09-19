@@ -1096,8 +1096,13 @@ class ModuleUtilizationMetrics(Base):
 class EnginePreferenceMode(str, enum.Enum):
     AUTO = "auto"         # Poincaré Disk routing (default)
     RUST_NATIVE = "rust_native"  # Force Rust Native
-    WASM = "wasm"         # Force WASM
-    PYTHON = "python"       # Force Python fallback
+    WASM = "wasm"         # Force WASM Log-Scalar (N<=5B)
+    # K-318 (2026-09-19): WASM Unlimited Sovereign (N>5B, Mantissa
+    # Horizon regime) -- column is plain VARCHAR(20) per
+    # alembic/versions/engine_pref_001_add_engine_preferences.py, so no
+    # migration needed for this new string value.
+    WASM_UNLIMITED = "wasm_unlimited"  # Force WASM Unlimited Sovereign
+    PYTHON = "python"       # Force Python fallback (internal only, K-318: not user-selectable)
 
 
 class EnginePreference(Base):

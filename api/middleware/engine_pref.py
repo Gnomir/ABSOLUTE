@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 _ENGINE_PREF_TTL = 3_600  # seconds
 
-_VALID_MODES = frozenset({"auto", "rust_native", "wasm", "python"})
+_VALID_MODES = frozenset({"auto", "rust_native", "wasm", "wasm_unlimited", "python"})
 
 _PRESET_TO_MODE: dict[str, str] = {
     "max_speed":     "rust_native",
@@ -43,14 +43,16 @@ _PRESET_TO_MODE: dict[str, str] = {
 # Short-form header aliases accepted in X-AQOE-Engine-Mode
 # Allows clients to send "rust" instead of "rust_native" for convenience.
 _HEADER_ALIASES: dict[str, str] = {
-    "rust":          "rust_native",
-    "rust_native":   "rust_native",
-    "wasm":          "wasm",
-    "python":        "python",
-    "auto":          "auto",
-    "max_speed":     "rust_native",
-    "balanced":      "auto",
-    "max_precision": "wasm",
+    "rust":            "rust_native",
+    "rust_native":     "rust_native",
+    "wasm":            "wasm",
+    "wasm_unlimited":  "wasm_unlimited",
+    "unlimited":       "wasm_unlimited",
+    "python":          "python",
+    "auto":            "auto",
+    "max_speed":       "rust_native",
+    "balanced":        "auto",
+    "max_precision":   "wasm",
 }
 
 # Tiers that receive rust_native as automatic default (no user setup required).

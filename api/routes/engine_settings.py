@@ -2,8 +2,13 @@
 Engine Settings API — Per-License Compute Engine Override
 
 Allows clients to override the default Poincaré Disk auto-routing
-with a fixed engine choice (rust_native / wasm / python) or a speed
-preset (max_speed / balanced / max_precision).
+with a fixed engine choice (rust_native / wasm / wasm_unlimited) or a
+speed preset (max_speed / balanced / max_precision). "python" remains a
+valid internal value (automatic last-resort fallback when Rust and WASM
+are both unavailable, api/routes/_engine_shared.py) but is deliberately
+excluded from _TIER_ENGINES/available_modes below — K-318 (2026-09-19,
+партнер): "Python — резервне ядро, його не потрібно вказувати ніде" —
+it is not something a scientist should deliberately pick.
 
 Auth: Bearer JWT (identifies user) + X-License-Key header (preference target).
 
@@ -34,13 +39,19 @@ router = APIRouter()
 
 _VALID_PRESETS = frozenset(_PRESET_TO_MODE.keys())
 
-# Tier → available engine modes
+# Tier → available engine modes. "python" intentionally absent from every
+# tier (see module docstring) -- it stays a valid _VALID_MODES/header
+# value for the automatic fallback path, just never user-selectable.
+# "wasm_unlimited" (WASM Unlimited Sovereign, N>5B, BigDecimal-grade
+# Mantissa Horizon exactness -- verified live in benchmark_wasm_heavy.py,
+# K-318) is gated the same as docs/ARCHITECTURE.md's Three-Engine table:
+# Enterprise/Unlimited tier only.
 _TIER_ENGINES: dict[str, list[str]] = {
-    "free":         ["auto", "rust_native", "python"],
-    "starter":      ["auto", "rust_native", "python"],
-    "professional": ["auto", "rust_native", "wasm", "python"],
-    "enterprise":   ["auto", "rust_native", "wasm", "python"],
-    "unlimited":    ["auto", "rust_native", "wasm", "python"],
+    "free":         ["auto", "rust_native"],
+    "starter":      ["auto", "rust_native"],
+    "professional": ["auto", "rust_native", "wasm"],
+    "enterprise":   ["auto", "rust_native", "wasm", "wasm_unlimited"],
+    "unlimited":    ["auto", "rust_native", "wasm", "wasm_unlimited"],
 }
 
 
@@ -343,16 +354,16 @@ async def get_available_engines(request: Request):
     tier = await _resolve_tier(request)
     available_modes = _TIER_ENGINES.get(tier, _TIER_ENGINES["starter"])
 
-    # K-317 (2026-09-19, партнер): throughput figures are the measured
-    # numbers in docs/ARCHITECTURE.md (Rust Native 1.25B avg/1.35B peak,
-    # WASM SIMD128 135M avg/150M peak) -- not the "150-200M" recalled
-    # verbally, which this repo's own benchmark doesn't back. Precision
-    # framing follows core/log_scalar_regime.py's canonical 3-regime
-    # dispatcher: WASM always runs the log-scalar log₂(P_fail) pipeline
-    # (verified 0% error vs a 100-digit Decimal reference,
-    # docs/ARCHITECTURE.md), independent of Poincaré-disk routing --
-    # Auto is what decides Rust-vs-WASM by N; WASM selected directly
-    # never touches that router at all.
+    # K-317/K-318 (2026-09-19, партнер): throughput figures are LIVE
+    # measured numbers from this repo's own benchmark scripts, re-run the
+    # same day -- not a recalled "150-200M" estimate. Rust Native and WASM
+    # Log-Scalar (typical N=1000 workload): benchmark_native_vs_wasm.py.
+    # WASM Unlimited Sovereign (N=5-10 billion, the regime it actually
+    # exists for): benchmark_wasm_heavy.py Part 4, which also verifies
+    # precision against an independent 100-digit Decimal reference
+    # (core/log_scalar_regime.py::compute_p_success_high_precision) --
+    # not just self-reproducibility. "python" deliberately excluded here
+    # (see module docstring) -- it is never user-selectable.
     return {
         "tier": tier,
         "available_modes": available_modes,
@@ -365,21 +376,21 @@ async def get_available_engines(request: Request):
             },
             "rust_native": {
                 "label": "Rust Native",
-                "description": "Force Rust computation. 1.25B ops/sec avg (1.35B peak). Caps at N=1023. Maximum speed for interactive/real-time work.",
-                "throughput": "1.25B ops/sec avg (1.35B peak)",
+                "description": "Force Rust computation. 1.23B ops/sec avg (1.35B peak, measured). Caps at N=1023. Maximum speed for interactive/real-time work.",
+                "throughput": "1.23B ops/sec avg (1.35B peak)",
                 "available": "rust_native" in available_modes,
             },
             "wasm": {
                 "label": "WASM Log-Scalar",
-                "description": "Force WASM engine — does NOT use Poincaré-disk routing, always runs the log-scalar log₂(P_fail) pipeline (0% error vs a 100-digit Decimal reference). Handles N > 1023 (up to 5B). Pick this directly when guaranteed precision matters more than raw speed.",
-                "throughput": "135M ops/sec avg (150M peak)",
+                "description": "Force WASM engine — does NOT use Poincaré-disk routing, always runs the log-scalar log₂(P_fail) pipeline (0% error vs a 100-digit Decimal reference). Handles N > 1023 up to 5 billion qubits. Pick this directly when guaranteed precision matters more than raw speed.",
+                "throughput": "121M ops/sec avg (134M peak, measured)",
                 "available": "wasm" in available_modes,
             },
-            "python": {
-                "label": "Python Fallback",
-                "description": "Emergency pure-Python O(1) stub, not a separate compute core — used only when Rust/WASM are both unavailable. ~1,200 ops/sec. Not recommended.",
-                "throughput": "~1,200 ops/sec",
-                "available": "python" in available_modes,
+            "wasm_unlimited": {
+                "label": "WASM Unlimited (BigDecimal)",
+                "description": "Force WASM Unlimited Sovereign — for N beyond 5 billion qubits, where even WASM Log-Scalar's own cap ends. Mantissa Horizon regime: probability is mathematically exactly 1.0 (not approximate), independently verified against a 100-digit Decimal reference for N up to 1 trillion (benchmark_wasm_heavy.py). Enterprise/Unlimited tier — for genuinely massive-scale research problems, not everyday screening.",
+                "throughput": "~98-125M ops/sec (measured, N=5-10B)",
+                "available": "wasm_unlimited" in available_modes,
             },
         },
         "presets": [
@@ -387,7 +398,7 @@ async def get_available_engines(request: Request):
                 "name": "max_speed",
                 "resolves_to": "rust_native",
                 "label": "Max Speed",
-                "description": "Force Rust Native (1.25B ops/sec avg, 1.35B peak). Best for interactive/real-time work, N≤1023.",
+                "description": "Force Rust Native (1.23B ops/sec avg, 1.35B peak). Best for interactive/real-time work, N≤1023.",
                 "available": "rust_native" in available_modes,
             },
             {

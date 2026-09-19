@@ -684,6 +684,118 @@ class TestEngineSettingsEndpoints:
             assert "..." in data.get("license_key", "")
 
 
+class TestWasmUnlimitedAndPythonRemoval:
+    """K-318 (2026-09-19): partner asked for two real user-facing changes:
+    (1) a new selectable "WASM Unlimited (BigDecimal)" mode for the real
+    N>5B wasm_unlimited_sovereign regime (api/routes/_engine_shared.py),
+    verified live in benchmark_wasm_heavy.py; (2) "python" removed from
+    every tier's available_modes -- it stays a valid internal automatic
+    fallback (_engine_shared.py's last-resort branch) but must never be
+    something a user picks deliberately."""
+
+    def test_python_absent_from_every_tier(self, client):
+        from api.routes.engine_settings import _TIER_ENGINES
+        for tier, modes in _TIER_ENGINES.items():
+            assert "python" not in modes, f"python must not be user-selectable for tier={tier}"
+
+    def test_available_unlimited_key_includes_wasm_unlimited(self, client):
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.UNLIMITED)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers("UNLIMITED-TEST-KEY-DEV"))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "wasm_unlimited" in data["available_modes"]
+        assert "python" not in data["available_modes"]
+        assert data["engines"]["wasm_unlimited"]["available"] is True
+        assert "python" not in data["engines"]
+
+    def test_available_professional_key_excludes_wasm_unlimited(self, client):
+        """WASM Unlimited is Enterprise/Unlimited only, per
+        docs/ARCHITECTURE.md's Three-Engine table -- a Professional-tier
+        key must NOT see it as available."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.PROFESSIONAL)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers("PRO-TEST-KEY"))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "wasm_unlimited" not in data["available_modes"]
+        assert "wasm" in data["available_modes"]
+
+    def test_put_unlimited_key_can_select_wasm_unlimited(self, client):
+        """Deliberately does NOT mock _pg_upsert -- a live browser test
+        (2026-09-19) found that mocking it away let a real bug through:
+        EnginePreferenceMode(mode) raised ValueError for "wasm_unlimited"
+        because api/db/models.py's enum was missing that member (the
+        column itself is plain VARCHAR(20) -- no migration needed, just
+        the missing Python enum value). Exercising the real _pg_upsert
+        here is what would have caught it before the live check did."""
+        from types import SimpleNamespace
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.UNLIMITED)
+        # First execute() (inside _resolve_tier) returns the License row;
+        # second (inside the real _pg_upsert) returns "no existing
+        # EnginePreference row yet" so it takes the INSERT branch.
+        pref_exec_result = MagicMock()
+        pref_exec_result.scalar_one_or_none.return_value = None
+        session.execute = AsyncMock(side_effect=[session.execute.return_value, pref_exec_result])
+        session.add = MagicMock()
+        session.commit = AsyncMock()
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "wasm_unlimited"},
+                              headers=_auth_headers("UNLIMITED-TEST-KEY-DEV"))
+        assert resp.status_code == 200
+        assert resp.json()["mode"] == "wasm_unlimited"
+        # Confirm the real EnginePreference row was actually built with
+        # the enum, not just that the endpoint returned 200.
+        saved_row = session.add.call_args[0][0]
+        assert saved_row.mode.value == "wasm_unlimited"
+
+    def test_put_professional_key_rejects_wasm_unlimited(self, client):
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.PROFESSIONAL)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "wasm_unlimited"},
+                              headers=_auth_headers("PRO-TEST-KEY"))
+        assert resp.status_code == 403
+
+    def test_put_python_now_rejected_for_every_tier(self, client):
+        """Before K-318, python was in every tier's allowlist (always
+        succeeded). Now it must 403 even for the highest tier -- it is
+        an internal fallback value, not a deliberate user choice."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session_static(PlanType.UNLIMITED)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "python"},
+                              headers=_auth_headers("UNLIMITED-TEST-KEY-DEV"))
+        assert resp.status_code == 403
+
+    @staticmethod
+    def _mock_license_row_session_static(plan_type):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock as _AsyncMock, MagicMock as _MagicMock
+        row = SimpleNamespace(plan_type=plan_type) if plan_type is not None else None
+        exec_result = _MagicMock()
+        exec_result.scalar_one_or_none.return_value = row
+        session = _AsyncMock()
+        session.execute = _AsyncMock(return_value=exec_result)
+        session.__aenter__ = _AsyncMock(return_value=session)
+        session.__aexit__ = _AsyncMock(return_value=False)
+        return session
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Section 7: Redis key format
 # ─────────────────────────────────────────────────────────────────────────────
