@@ -538,3 +538,75 @@ class TestLicenseGateWired:
         monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", _spy)
         _client.post(f"{_BASE}/optimize-codon", json={"sequence": _ATG_STOP, "organism": "ecoli"})
         assert calls == ["genomics"]
+
+
+class TestQubitsDerivedFromSequence:
+    """K-324 (19.09.2026, audit/findings/K.md K-323): req.qubits used to be
+    a flat Pydantic default (1023) fed straight into the gate -- the real
+    frontend (genomics/page.tsx) never sends this field, so EVERY free-tier
+    call (limit=100) 403'd unconditionally, for any sequence of any length.
+    These tests spy on the exact value the gate receives and prove it now
+    tracks real sequence length (would stay a constant 1023 on the old
+    code, regardless of the sequences below differing by 100x in length)."""
+
+    def _spy_qubits(self, monkeypatch):
+        captured = []
+
+        async def _spy(request, qubits, endpoint="", tool=None):
+            captured.append(qubits)
+            return "unlimited"
+
+        monkeypatch.setattr(_genomics_pipeline_module, "_check_domain_license_or_credit", _spy)
+        return captured
+
+    def test_optimize_codon_qubits_tracks_codon_count(self, monkeypatch):
+        captured = self._spy_qubits(monkeypatch)
+        short = "ATG" * 5      # 15 nt = 5 codons
+        long = "ATG" * 200     # 600 nt = 200 codons
+        _client.post(f"{_BASE}/optimize-codon", json={"sequence": short, "organism": "ecoli"})
+        _client.post(f"{_BASE}/optimize-codon", json={"sequence": long, "organism": "ecoli"})
+        assert captured == [5, 200]
+
+    def test_optimize_codon_ignores_caller_supplied_qubits(self, monkeypatch):
+        """A caller sending an explicit `qubits` (old API shape, still
+        accepted for back-compat) must not be able to under-report the
+        real cost by lying about it."""
+        captured = self._spy_qubits(monkeypatch)
+        _client.post(f"{_BASE}/optimize-codon", json={
+            "sequence": "ATG" * 200, "organism": "ecoli", "qubits": 1,
+        })
+        assert captured == [200]
+
+    def test_rna_fold_qubits_tracks_sequence_length(self, monkeypatch):
+        captured = self._spy_qubits(monkeypatch)
+        _client.post(f"{_BASE}/rna-fold", json={"sequence": "AUGC" * 3})   # 12 nt
+        _client.post(f"{_BASE}/rna-fold", json={"sequence": "AUGC" * 100})  # 400 nt
+        assert captured == [12, 400]
+
+    def test_crispr_screen_qubits_tracks_target_length(self, monkeypatch):
+        captured = self._spy_qubits(monkeypatch)
+        short_target = "ATCGATCGATCGATCGATCG" + "A" * 20 + "TGG"  # 63 nt
+        long_target = short_target + "GATTACA" * 50               # +350 nt
+        _client.post(f"{_BASE}/crispr-screen", json={"target_sequence": short_target})
+        _client.post(f"{_BASE}/crispr-screen", json={"target_sequence": long_target})
+        assert captured == [len(short_target), len(long_target)]
+
+    def test_analyze_qubits_tracks_sequence_length(self, monkeypatch):
+        captured = self._spy_qubits(monkeypatch)
+        _client.post(f"{_BASE}/analyze", json={"sequence": _ATG_STOP})       # 22 nt
+        _client.post(f"{_BASE}/analyze", json={"sequence": _ATG_STOP * 20})  # 440 nt
+        assert captured == [len(_ATG_STOP), len(_ATG_STOP) * 20]
+
+    def test_no_operation_sends_the_old_flat_1023(self, monkeypatch):
+        """Direct regression guard for the K-323-reported bug: none of the
+        4 operations may EVER hand the gate a constant 1023 regardless of
+        input -- that flat value is exactly what made free-tier genomics
+        universally broken."""
+        captured = self._spy_qubits(monkeypatch)
+        _client.post(f"{_BASE}/optimize-codon", json={"sequence": _ATG_STOP, "organism": "ecoli"})
+        _client.post(f"{_BASE}/rna-fold", json={"sequence": "AUGAAAGUUACC"})
+        _client.post(f"{_BASE}/crispr-screen", json={
+            "target_sequence": "ATCGATCGATCGATCGATCG" + "A" * 20 + "TGG",
+        })
+        _client.post(f"{_BASE}/analyze", json={"sequence": _ATG_STOP})
+        assert 1023 not in captured, f"a flat 1023 leaked through: {captured}"

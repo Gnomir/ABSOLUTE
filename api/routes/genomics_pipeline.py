@@ -355,7 +355,14 @@ def _cpg_islands(seq: str, window: int = 200, min_ratio: float = 0.6, min_gc: fl
 class CodonOptRequest(BaseModel):
     sequence: str = Field(..., min_length=3, max_length=50_000)
     organism: str = Field("ecoli")
-    qubits: int = Field(1023, ge=1, le=5_000_000_000)
+    # K-324 (19.09.2026, audit/findings/K.md K-323): was a flat 1023 default
+    # -- the genomics/page.tsx frontend never sends this field at all, so
+    # EVERY free-tier call (limit=100) unconditionally 403'd regardless of
+    # input size; the error's own "reduce batch size" advice was
+    # unactionable since nothing controlled this number. Now derived from
+    # the real sequence -- same pattern chemistry.py's protein_folding
+    # already uses (qubits tied to actual problem size, not a placeholder).
+    qubits: Optional[int] = Field(None, description="Qubit override (ignored — derived from sequence length)")
 
     @field_validator("organism")
     @classmethod
@@ -375,7 +382,8 @@ class CodonOptRequest(BaseModel):
 
 class RNAFoldRequest(BaseModel):
     sequence: str = Field(..., min_length=4, max_length=20_000)
-    qubits: int = Field(1023, ge=1, le=5_000_000_000)
+    # K-324: see CodonOptRequest.qubits's comment -- same fix, same reason.
+    qubits: Optional[int] = Field(None, description="Qubit override (ignored — derived from sequence length)")
 
     @field_validator("sequence")
     @classmethod
@@ -390,7 +398,8 @@ class CRISPRRequest(BaseModel):
     target_sequence: str = Field(..., min_length=23, max_length=10_000)
     pam: str = Field("NGG")
     top_n: int = Field(5, ge=1, le=20)
-    qubits: int = Field(1023, ge=1, le=5_000_000_000)
+    # K-324: see CodonOptRequest.qubits's comment -- same fix, same reason.
+    qubits: Optional[int] = Field(None, description="Qubit override (ignored — derived from sequence length)")
 
     @field_validator("target_sequence")
     @classmethod
@@ -415,7 +424,8 @@ class SequenceAnalysisRequest(BaseModel):
     # (adversarial input with no stop codons in-frame re-scans to EOF from
     # every ATG start) — not just defense-in-depth.
     sequence: str = Field(..., min_length=3, max_length=20_000)
-    qubits: int = Field(1023, ge=1, le=5_000_000_000)
+    # K-324: see CodonOptRequest.qubits's comment -- same fix, same reason.
+    qubits: Optional[int] = Field(None, description="Qubit override (ignored — derived from sequence length)")
 
 
 # ---------------------------------------------------------------------------
@@ -429,8 +439,18 @@ async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
     # went straight into _amplitude() with no check at all. Now wired
     # into the same shared gate as pharma's tools, tool="genomics" so a
     # tier's allowed_tools list actually controls access to this domain.
+    #
+    # K-324 (19.09.2026, audit/findings/K.md K-323): req.qubits used to be
+    # passed straight through here -- but it was always the Pydantic
+    # default (1023), never real input, since the frontend never sends it
+    # (0 references in genomics/page.tsx). Every free-tier call (limit=100)
+    # therefore 403'd unconditionally, for any sequence of any length --
+    # the error's "reduce batch size" advice controlled nothing real.
+    # Derived from the actual sequence now, same as chemistry.py's
+    # protein_folding (qubits = len(sequence) x 6).
+    qubits = max(1, len(req.sequence) // 3)
     await _check_domain_license_or_credit(
-        request, req.qubits, endpoint="/genomics/optimize-codon", tool="genomics"
+        request, qubits, endpoint="/genomics/optimize-codon", tool="genomics"
     )
     dna = req.sequence
     n_codons = len(dna) // 3
@@ -438,7 +458,7 @@ async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
         raise HTTPException(status_code=400, detail="sequence too short — need at least 1 codon (3 nt)")
     dna = dna[:n_codons * 3]
 
-    _, x, y, engine = _amplitude(req.qubits)
+    _, x, y, engine = _amplitude(qubits)
     amp = _dominant(x, y)
 
     opt = _optimize_codons(dna, req.organism)
@@ -474,11 +494,15 @@ async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
 
 @router.post("/genomics/rna-fold")
 async def rna_fold(req: RNAFoldRequest, request: Request) -> dict:
+    # K-324 (19.09.2026, audit/findings/K.md K-323): see optimize_codon's
+    # comment -- same fix, same reason. RNA folding cost scales with
+    # sequence length, so qubits = len(sequence) directly.
+    qubits = max(1, len(req.sequence))
     await _check_domain_license_or_credit(
-        request, req.qubits, endpoint="/genomics/rna-fold", tool="genomics"
+        request, qubits, endpoint="/genomics/rna-fold", tool="genomics"
     )
     rna = _dna_to_rna(req.sequence)
-    _, x, y, engine = _amplitude(req.qubits)
+    _, x, y, engine = _amplitude(qubits)
     amp = _dominant(x, y)
 
     fold = _rna_fold_score(rna)
@@ -505,12 +529,16 @@ async def rna_fold(req: RNAFoldRequest, request: Request) -> dict:
 
 @router.post("/genomics/crispr-screen")
 async def crispr_screen(req: CRISPRRequest, request: Request) -> dict:
+    # K-324 (19.09.2026, audit/findings/K.md K-323): see optimize_codon's
+    # comment -- same fix, same reason. PAM search + guide scoring cost
+    # scales with the target sequence length, so qubits = len(target_sequence).
+    qubits = max(1, len(req.target_sequence))
     await _check_domain_license_or_credit(
-        request, req.qubits, endpoint="/genomics/crispr-screen", tool="genomics"
+        request, qubits, endpoint="/genomics/crispr-screen", tool="genomics"
     )
     seq = req.target_sequence
     pam_positions = _find_pam_sites(seq, req.pam)
-    _, x, y, engine = _amplitude(req.qubits)
+    _, x, y, engine = _amplitude(qubits)
     amp = _dominant(x, y)
 
     guides = []
@@ -547,12 +575,16 @@ async def crispr_screen(req: CRISPRRequest, request: Request) -> dict:
 
 @router.post("/genomics/analyze")
 async def analyze_sequence(req: SequenceAnalysisRequest, request: Request) -> dict:
+    # K-324 (19.09.2026, audit/findings/K.md K-323): see optimize_codon's
+    # comment -- same fix, same reason. Analysis cost scales with sequence
+    # length, so qubits = len(sequence) directly.
+    qubits = max(1, len(req.sequence.strip()))
     await _check_domain_license_or_credit(
-        request, req.qubits, endpoint="/genomics/analyze", tool="genomics"
+        request, qubits, endpoint="/genomics/analyze", tool="genomics"
     )
     seq = req.sequence.strip()
     seq_type = _detect_sequence_type(seq)
-    _, x, y, engine = _amplitude(req.qubits)
+    _, x, y, engine = _amplitude(qubits)
     amp = _dominant(x, y)
 
     analysis: Dict[str, Any] = {
