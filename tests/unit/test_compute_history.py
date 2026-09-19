@@ -179,6 +179,22 @@ class TestSummaryByOperationEndpoint:
         assert "finance" not in stmt_str
         assert "pharma" in stmt_str
 
+    def test_genomics_included_in_by_operation_filter(self, client):
+        """K-324 (19.09.2026, audit/findings/K.md K-323): "genomics" added
+        to _PHARMA_HISTORY_MODULES -- without this, genomics rows would
+        persist fine (K-324's other half) but never surface in the
+        кабінет's "ВИКОРИСТАННЯ ІНСТРУМЕНТІВ" widget, the exact symptom
+        the partner originally reported."""
+        session = _rows_session([])
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+                resp = client.get("/api/v1/history/summary/by-operation")
+        assert resp.status_code == 200
+        stmt = session.execute.call_args[0][0]
+        stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
+        assert "genomics" in stmt_str
+
     def test_does_not_collide_with_module_route(self, client):
         """/summary/by-operation must never be swallowed by GET /{module}
         (which would 422 since "summary" isn't a two-segment match, but a
@@ -220,6 +236,20 @@ class TestValidModuleGuard:
             with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
                 mock_ctx.return_value = _empty_rows_session()
                 resp = client.get("/api/v1/history/pharma_chem")
+        assert resp.status_code == 200
+        assert resp.json() == []
+
+    def test_genomics_is_a_valid_module(self, client):
+        """K-323/K-324 (19.09.2026, audit/findings/K.md): same bug class as
+        pharma_chem above -- api/routes/genomics_pipeline.py never wrote to
+        module_results at all until K-324 wired _persist_genomics_history()
+        in; "genomics" was missing from _VALID_MODULES too, so even after
+        rows existed GET /history/genomics would have 422'd."""
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal") as mock_ctx:
+                mock_ctx.return_value = _empty_rows_session()
+                resp = client.get("/api/v1/history/genomics")
         assert resp.status_code == 200
         assert resp.json() == []
 

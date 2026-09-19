@@ -5,14 +5,18 @@ O(1) amplitude oracle weighting throughout.
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
+import time
 import uuid
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
+
+logger = logging.getLogger(__name__)
 
 try:
     from api.routes._engine_shared import (
@@ -42,6 +46,40 @@ def _fifo_set(jid: str, data: dict) -> None:
     _job_store[jid] = data
     while len(_job_store) > _STORE_MAX:
         _job_store.popitem(last=False)
+
+
+async def _persist_genomics_history(
+    request: "Request", operation: str, label: str, params: Dict, result: Dict,
+    engine: Optional[str], qubits: Optional[int], compute_ms: Optional[float],
+) -> None:
+    """Best-effort save to module_results — mirrors api/routes/chemistry.py::
+    _persist_chemistry_history. K-323/K-324 (19.09.2026, audit/findings/
+    K.md): none of the 4 genomics endpoints ever wrote here at all — every
+    codon-optimize/RNA-fold/CRISPR-screen/analyze run was invisible in a
+    client's own "Історія дій" and in the кабінет's "ВИКОРИСТАННЯ
+    ІНСТРУМЕНТІВ" widget (K-312), unlike pharma/chemistry which both
+    persist. None rather than raising — must stay usable by pure API-key/
+    SDK callers with no JWT/developer-key session at all."""
+    from api.utils.org_manager import resolve_account_id
+    from fastapi import HTTPException as _HTTPException
+
+    try:
+        account_id = await resolve_account_id(request)
+    except _HTTPException:
+        return
+    try:
+        from api.db.database import AsyncSessionLocal
+        from api.db.models import ModuleResult
+        async with AsyncSessionLocal() as session:
+            session.add(ModuleResult(
+                id=uuid.uuid4(), user_id=account_id, module="genomics",
+                operation=operation, label=label, params=params,
+                result=result, amplitude=None, engine=engine,
+                qubits=qubits, compute_ms=compute_ms, verified=False,
+            ))
+            await session.commit()
+    except Exception as exc:
+        logger.debug(f"genomics history persist skipped: {exc}")
 
 
 # ---------------------------------------------------------------------------
@@ -448,6 +486,7 @@ async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
     # the error's "reduce batch size" advice controlled nothing real.
     # Derived from the actual sequence now, same as chemistry.py's
     # protein_folding (qubits = len(sequence) x 6).
+    t0 = time.perf_counter()
     qubits = max(1, len(req.sequence) // 3)
     await _check_domain_license_or_credit(
         request, qubits, endpoint="/genomics/optimize-codon", tool="genomics"
@@ -489,6 +528,11 @@ async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
         "gc_optimized": round(_gc_content(optimized_seq), 4),
     }
     _fifo_set(jid, result)
+    await _persist_genomics_history(
+        request, operation="codon_optimize", label=f"{req.organism}: {dna[:20]}…",
+        params=req.model_dump(exclude_none=True), result=result,
+        engine=engine, qubits=qubits, compute_ms=round((time.perf_counter() - t0) * 1000, 3),
+    )
     return {"status": "ok", "job": result}
 
 
@@ -497,6 +541,7 @@ async def rna_fold(req: RNAFoldRequest, request: Request) -> dict:
     # K-324 (19.09.2026, audit/findings/K.md K-323): see optimize_codon's
     # comment -- same fix, same reason. RNA folding cost scales with
     # sequence length, so qubits = len(sequence) directly.
+    t0 = time.perf_counter()
     qubits = max(1, len(req.sequence))
     await _check_domain_license_or_credit(
         request, qubits, endpoint="/genomics/rna-fold", tool="genomics"
@@ -524,6 +569,11 @@ async def rna_fold(req: RNAFoldRequest, request: Request) -> dict:
         "prediction_confidence": confidence,
     }
     _fifo_set(jid, result)
+    await _persist_genomics_history(
+        request, operation="rna_fold", label=f"{req.sequence[:20]}…",
+        params=req.model_dump(exclude_none=True), result=result,
+        engine=engine, qubits=qubits, compute_ms=round((time.perf_counter() - t0) * 1000, 3),
+    )
     return {"status": "ok", "job": result}
 
 
@@ -532,6 +582,7 @@ async def crispr_screen(req: CRISPRRequest, request: Request) -> dict:
     # K-324 (19.09.2026, audit/findings/K.md K-323): see optimize_codon's
     # comment -- same fix, same reason. PAM search + guide scoring cost
     # scales with the target sequence length, so qubits = len(target_sequence).
+    t0 = time.perf_counter()
     qubits = max(1, len(req.target_sequence))
     await _check_domain_license_or_credit(
         request, qubits, endpoint="/genomics/crispr-screen", tool="genomics"
@@ -570,6 +621,11 @@ async def crispr_screen(req: CRISPRRequest, request: Request) -> dict:
         "high_efficiency_count": sum(1 for g in guides if g["efficiency_class"] == "HIGH"),
     }
     _fifo_set(jid, result)
+    await _persist_genomics_history(
+        request, operation="crispr_screen", label=f"{req.pam}: {seq[:20]}…",
+        params=req.model_dump(exclude_none=True), result=result,
+        engine=engine, qubits=qubits, compute_ms=round((time.perf_counter() - t0) * 1000, 3),
+    )
     return {"status": "ok", "job": result}
 
 
@@ -578,6 +634,7 @@ async def analyze_sequence(req: SequenceAnalysisRequest, request: Request) -> di
     # K-324 (19.09.2026, audit/findings/K.md K-323): see optimize_codon's
     # comment -- same fix, same reason. Analysis cost scales with sequence
     # length, so qubits = len(sequence) directly.
+    t0 = time.perf_counter()
     qubits = max(1, len(req.sequence.strip()))
     await _check_domain_license_or_credit(
         request, qubits, endpoint="/genomics/analyze", tool="genomics"
@@ -638,6 +695,11 @@ async def analyze_sequence(req: SequenceAnalysisRequest, request: Request) -> di
     jid = f"gen-an-{uuid.uuid4().hex[:8]}"
     result = {"job_id": jid, "endpoint": "sequence_analyze", **analysis}
     _fifo_set(jid, result)
+    await _persist_genomics_history(
+        request, operation="sequence_analyze", label=f"{seq_type}: {seq[:20]}…",
+        params=req.model_dump(exclude_none=True), result=result,
+        engine=engine, qubits=qubits, compute_ms=round((time.perf_counter() - t0) * 1000, 3),
+    )
     return {"status": "ok", "job": result}
 
 

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  Beaker, ChevronDown, ChevronUp, Clock, FlaskConical,
+  Beaker, ChevronDown, ChevronUp, Clock, Dna, FlaskConical,
   History as HistoryIcon, Loader2, ShieldCheck, Star, Trash2,
 } from 'lucide-react';
 import { useHistory, type HistoryItem } from '@/hooks/useHistory';
@@ -11,12 +11,14 @@ import { HelpLink } from '@/components/HelpLink';
 // ─── Config ─────────────────────────────────────────────────────────────────
 // The only modules anything in this portal (or a connected MCP agent) ever
 // actually writes to today — see api/routes/pharma.py::_persist_pharma_history,
-// api/routes/pharma_chem.py, api/routes/chemistry.py::_persist_chemistry_history.
+// api/routes/pharma_chem.py, api/routes/chemistry.py::_persist_chemistry_history,
+// api/routes/genomics_pipeline.py::_persist_genomics_history (K-324, 19.09.2026).
 
 const MODULES = [
   { id: 'pharma', label: 'СКРИНІНГ ТА ADMET', icon: FlaskConical },
   { id: 'chemistry', label: 'ХІМІЯ', icon: Beaker },
   { id: 'pharma_chem', label: 'ПОШУК СПОЛУК', icon: HistoryIcon },
+  { id: 'genomics', label: 'ГЕНОМІКА', icon: Dna },
 ] as const;
 
 type ModuleId = typeof MODULES[number]['id'];

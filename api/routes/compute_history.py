@@ -46,6 +46,12 @@ _VALID_MODULES = frozenset({
     # up, un-clickable, in the /history/summary aggregate since that query
     # has no module allowlist).
     "pharma_chem",
+    # K-323/K-324 (19.09.2026, audit/findings/K.md): api/routes/
+    # genomics_pipeline.py never persisted at all until K-324 wired
+    # _persist_genomics_history() into its 4 endpoints -- same bug class
+    # as pharma_chem above (module="genomics" rows would otherwise write
+    # fine but GET /history/genomics would 422).
+    "genomics",
 })
 
 # Modules that actually belong to the medicine/pharma portal's own tools.
@@ -57,7 +63,11 @@ _VALID_MODULES = frozenset({
 # "pharma_discovery" is included defensively even though no current
 # write path uses that literal module string (discovery runs persist
 # under module="pharma" via _persist_pharma_history).
-_PHARMA_HISTORY_MODULES = frozenset({"pharma", "pharma_chem", "chemistry", "pharma_discovery"})
+# K-324 (19.09.2026, audit/findings/K.md K-323): "genomics" added --
+# genomics_pipeline.py's 4 tools (codon optimization, RNA folding, CRISPR
+# guide design, sequence analysis) are as much a real medicine-portal tool
+# as chemistry/pharma; they simply never wrote history at all before this.
+_PHARMA_HISTORY_MODULES = frozenset({"pharma", "pharma_chem", "chemistry", "pharma_discovery", "genomics"})
 
 
 # ---------------------------------------------------------------------------

@@ -17658,6 +17658,83 @@ license key, or reduce batch size."`, БЕЗ жодного зв'язку з р�
 **Файли:** `api/routes/genomics_pipeline.py` (4 моделі + 4 обробники),
 `tests/unit/test_genomics_pipeline.py` (+6 тестів).
 
+## K-325 (19.09.2026) — геноміка тепер зʼявляється в "Історія дій" і "Використання інструментів" — раніше не писала історію взагалі
+
+**Контекст:** партнер, дослівно: "Виправ геноміку-історію" — друга
+побічна знахідка з K-323: `api/routes/genomics_pipeline.py` (усі 4
+ендпоінти — `optimize-codon`, `rna-fold`, `crispr-screen`, `analyze`)
+жодного разу не викликав жоден `_persist_*_history`, на відміну від
+`pharma.py`/`chemistry.py`, які обидва пишуть у спільну таблицю
+`module_results`. Наслідок: результати геноміки ніколи не
+зʼявлялись у "Історія дій" чи в "ВИКОРИСТАННЯ ІНСТРУМЕНТІВ" на
+кабінеті.
+
+**Реалізація — той самий патерн, що вже перевірений
+`chemistry.py::_persist_chemistry_history`:**
+- `api/routes/genomics_pipeline.py` — новий `_persist_genomics_history()`
+  (module="genomics", best-effort — не падає для чистих API-key/SDK
+  викликів без JWT-сесії); викликається наприкінці всіх 4 обробників,
+  з реальним `compute_ms` (новий `time.perf_counter()`-таймер на
+  початку кожного), `qubits` (уже реальний з K-324), `engine`,
+  `label` (перші 20 символів реальної послідовності + контекст —
+  організм/PAM/тип).
+- `api/routes/compute_history.py` — `"genomics"` додано до
+  `_VALID_MODULES` (інакше `GET /history/genomics` 422'в би навіть
+  після появи реальних рядків — той самий клас багу, що вже було
+  знайдено для `pharma_chem`, сесія 238) і до
+  `_PHARMA_HISTORY_MODULES` (інакше рядки писались би, але ніколи не
+  зʼявлялись у `/history/summary/by-operation`, який живить кабінет-
+  віджет).
+- `medicine-portal/components/HistoryPanel.tsx` — нова вкладка
+  `{ id: 'genomics', label: 'ГЕНОМІКА', icon: Dna }` у `MODULES`.
+- `medicine-portal/app/(dashboard)/page.tsx` — 4 нові `OP_META`-записи
+  (`codon_optimize`/`rna_fold`/`crispr_screen`/`sequence_analyze`) з
+  українськими підписами й іконками; **знайдено й виправлено побічний
+  баг**: `evidenceModule`-похідна в `usageByTool.map()` (і сам тип
+  `historyFilter`/`verifyUsage()`) мала union-тип лише `'pharma' |
+  'chemistry' | 'pharma_chem'` — будь-який інший модуль (тепер
+  включно з `'genomics'`) мовчки падав на `'pharma'`-фолбек. Без
+  цього фіксу клік на рядок геноміки в "ВИКОРИСТАННЯ ІНСТРУМЕНТІВ"
+  відкривав би ЧУЖУ (pharma) історію замість geноміки.
+- 2 нові backend-тести (`tests/unit/test_compute_history.py`):
+  `test_genomics_is_a_valid_module`, `test_genomics_included_in_
+  by_operation_filter`. 19→**21/21**. Тести `test_genomics_pipeline.py`
+  лишились зеленими без зміни очікувань (81/81) — `_persist_genomics_
+  history` best-effort і мовчки пропускається в тестовому додатку без
+  JWT-сесії, як і задумано.
+
+**Живо перевірено (рівень 2-4, повний ланцюжок у реальному
+браузері, перезібрані `absolute-api`+`absolute-web`, акаунт
+`obukhivua@gmail.com`):**
+- Реальний виклик "Оптимізація кодонів" (E. coli K-12) → перевірка
+  прямо в Postgres: `module=genomics, operation=codon_optimize,
+  label="ecoli: ATGGCTAAACGTGAACTGAT…", qubits=17, compute_ms=1.226`
+  — рядок реально записаний.
+- Кабінет: "ВИКОРИСТАННЯ ІНСТРУМЕНТІВ" тепер показує "Оптимізація
+  кодонів" (1); "КАРТА ІНСТРУМЕНТІВ" тепер показує повну колонку
+  "ГЕНОМІКА" (усі 4 інструменти) — раніше секція геноміки була
+  відсутня взагалі (нуль записів → нуль агрегатів).
+- Клік на рядок "Оптимізація кодонів" → нова вкладка "ГЕНОМІКА" в
+  "Історія дій", правильно відфільтрована, показує реальний запис
+  `codon_optimize — ecoli: ATGGCTAAACGTGAACTGAT… · rust_native · 17
+  кубітів · 1.2мс`.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **21/21** (`test_compute_history.py`, +2 нових); **81/81** (`test_genomics_pipeline.py`, без регресій) |
+| 2. API живо | ✅ реальний `absolute-api` (перезібраний): `POST /genomics/optimize-codon` → реальний рядок у `module_results` (Postgres підтверджено напряму) |
+| 3. SDK/CLI | — (aqoe-cli/mcp_server не мають genomics-специфічних викликів, не зачеплено) |
+| 4. UI | ✅ живо в браузері (перезібраний `absolute-web`): нова вкладка "ГЕНОМІКА" в Історії дій, нова колонка в Карті інструментів, клікабельний рядок з правильним deep-link (побічний `evidenceModule`-баг також виправлено) |
+
+**Файли:** `api/routes/genomics_pipeline.py` (`_persist_genomics_
+history` + 4 виклики), `api/routes/compute_history.py` (2
+allowlist), `medicine-portal/components/HistoryPanel.tsx` (`MODULES`),
+`medicine-portal/app/(dashboard)/page.tsx` (`OP_META`,
+`historyFilter`/`verifyUsage`/`evidenceModule` типи),
+`tests/unit/test_compute_history.py` (+2 тести).
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

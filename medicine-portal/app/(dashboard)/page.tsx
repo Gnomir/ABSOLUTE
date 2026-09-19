@@ -92,6 +92,14 @@ const OP_META: Record<string, { label: string; icon: typeof FlaskConical; color:
   // operation from POST /pharma/physicochemistry (pKa + LogS profile), had
   // no OP_META entry so it fell back to the raw backend code.
   physicochemistry: { label: 'Фізико-хімічний профіль (pKa/LogS)', icon: Beaker, color: 'var(--amber)' },
+  // K-324 (19.09.2026, audit/findings/K.md K-323): genomics_pipeline.py's
+  // 4 tools never wrote history at all before this — first time these
+  // operation codes exist in opSummary, so their OP_META entries are new
+  // too (not just a missing-translation gap like the ones above).
+  codon_optimize: { label: 'Оптимізація кодонів', icon: Dna, color: '#a78bfa' },
+  rna_fold: { label: 'Згортання РНК', icon: Dna, color: '#a78bfa' },
+  crispr_screen: { label: 'CRISPR-скринінг', icon: Zap, color: '#a78bfa' },
+  sequence_analyze: { label: 'Аналіз послідовності', icon: Microscope, color: '#a78bfa' },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -298,11 +306,14 @@ export default function DashboardPage() {
   // K-313: which tool's evidence to pre-filter HistoryPanel to when a
   // scientist clicks a usage row to verify a count. null = unfiltered.
   const [historyFilter, setHistoryFilter] = useState<{
-    module: 'pharma' | 'chemistry' | 'pharma_chem'; operations: string[]; label: string; total: number;
+    // K-324 (19.09.2026): "genomics" added -- see the same fix's note at
+    // evidenceModule below (usageByTool.map) for why the fallback to
+    // 'pharma' would otherwise silently misfile every genomics click.
+    module: 'pharma' | 'chemistry' | 'pharma_chem' | 'genomics'; operations: string[]; label: string; total: number;
   } | null>(null);
   const historyPanelRef = useRef<HTMLDivElement>(null);
 
-  function verifyUsage(module: 'pharma' | 'chemistry' | 'pharma_chem', operations: string[], label: string, total: number) {
+  function verifyUsage(module: 'pharma' | 'chemistry' | 'pharma_chem' | 'genomics', operations: string[], label: string, total: number) {
     setHistoryFilter({ module, operations, label, total });
     setHistoryExpanded(true);
     requestAnimationFrame(() => historyPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -642,8 +653,13 @@ export default function DashboardPage() {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', columnGap: '1.5rem' }}>
             {usageByTool.map(u => {
-              const evidenceModule: 'pharma' | 'chemistry' | 'pharma_chem' =
-                u.module === 'chemistry' || u.module === 'pharma_chem' ? u.module : 'pharma';
+              // K-324 (19.09.2026, audit/findings/K.md K-323): "genomics"
+              // used to fall through to 'pharma' here (any module besides
+              // chemistry/pharma_chem did) -- clicking a genomics usage row
+              // would deep-link into pharma's history instead of its own,
+              // showing the wrong (or empty) records.
+              const evidenceModule: 'pharma' | 'chemistry' | 'pharma_chem' | 'genomics' =
+                u.module === 'chemistry' || u.module === 'pharma_chem' || u.module === 'genomics' ? u.module : 'pharma';
               return (
                 <UsageRow
                   key={u.label} icon={u.icon} label={u.label} color={u.color} total={u.total}
