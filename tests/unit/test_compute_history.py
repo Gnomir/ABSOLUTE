@@ -76,6 +76,123 @@ class TestAuthRequired:
         assert resp.status_code == 401
 
 
+def _rows_session(rows):
+    """Session whose .execute().all() returns the given fake SQLAlchemy Row
+    objects (any object with matching attributes works — SimpleNamespace)."""
+    exec_result = MagicMock()
+    exec_result.all.return_value = rows
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=exec_result)
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=False)
+    return session
+
+
+class TestSummaryEndpoint:
+    def test_summary_returns_real_per_module_aggregates(self, client):
+        from types import SimpleNamespace
+        from datetime import datetime, timezone
+        rows = [
+            SimpleNamespace(module="pharma", total=12, verified=5, starred=2,
+                             last_computed_at=datetime(2026, 9, 19, 1, 11, tzinfo=timezone.utc)),
+            SimpleNamespace(module="pharma_chem", total=3, verified=0, starred=0,
+                             last_computed_at=None),
+        ]
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal",
+                       return_value=_rows_session(rows)):
+                resp = client.get("/api/v1/history/summary")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body[0] == {
+            "module": "pharma", "total": 12, "verified": 5, "starred": 2,
+            "last_computed_at": "2026-09-19T01:11:00+00:00",
+        }
+        assert body[1]["module"] == "pharma_chem"
+        assert body[1]["last_computed_at"] is None
+
+
+class TestSummaryByOperationEndpoint:
+    """K-312 (2026-09-19): кабінет dashboard needs real per-feature usage
+    numbers — most tools share module="pharma"/"pharma_chem" and are only
+    distinguishable by `operation`, so the module-level /summary above
+    can't drive per-feature widgets on its own."""
+
+    def test_without_jwt_401(self, client):
+        resp = client.get("/api/v1/history/summary/by-operation")
+        assert resp.status_code == 401
+
+    def test_returns_real_per_operation_aggregates(self, client):
+        from types import SimpleNamespace
+        from datetime import datetime, timezone
+        rows = [
+            SimpleNamespace(module="pharma", operation="screen", total=8, verified=3,
+                             last_computed_at=datetime(2026, 9, 19, 1, 11, tzinfo=timezone.utc)),
+            SimpleNamespace(module="pharma", operation="admet", total=4, verified=1,
+                             last_computed_at=datetime(2026, 9, 18, 1, 50)),  # naive
+            SimpleNamespace(module="pharma_chem", operation="lookup", total=2, verified=0,
+                             last_computed_at=None),
+        ]
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal",
+                       return_value=_rows_session(rows)):
+                resp = client.get("/api/v1/history/summary/by-operation")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert len(body) == 3
+        assert body[0] == {
+            "module": "pharma", "operation": "screen", "total": 8, "verified": 3,
+            "last_computed_at": "2026-09-19T01:11:00+00:00",
+        }
+        # naive datetime must be normalized to UTC-aware, not left bare
+        assert body[1]["last_computed_at"] == "2026-09-18T01:50:00+00:00"
+        assert body[2]["last_computed_at"] is None
+
+    def test_query_scoped_to_resolved_user(self, client):
+        session = _rows_session([])
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+                resp = client.get("/api/v1/history/summary/by-operation")
+        assert resp.status_code == 200
+        stmt_str = str(session.execute.call_args[0][0])
+        assert "module_results" in stmt_str
+        assert "GROUP BY" in stmt_str.upper()
+
+    def test_filters_to_pharma_modules_only(self, client):
+        """Live 2026-09-19 finding while building this endpoint: the shared
+        `module_results` table also serves logistics/finance/government/
+        defense (out of this repo's active medicine/pharma scope) -- a
+        real test account's history included a module="finance" "fraud"
+        row that must never reach the medicine-portal dashboard."""
+        session = _rows_session([])
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+                resp = client.get("/api/v1/history/summary/by-operation")
+        assert resp.status_code == 200
+        stmt = session.execute.call_args[0][0]
+        stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
+        assert "IN" in stmt_str.upper()
+        assert "finance" not in stmt_str
+        assert "pharma" in stmt_str
+
+    def test_does_not_collide_with_module_route(self, client):
+        """/summary/by-operation must never be swallowed by GET /{module}
+        (which would 422 since "summary" isn't a two-segment match, but a
+        regression here is exactly the kind of routing-order bug that's
+        bitten this file before -- see TestValidModuleGuard)."""
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal",
+                       return_value=_rows_session([])):
+                resp = client.get("/api/v1/history/summary/by-operation")
+        assert resp.status_code == 200
+        assert resp.json() == []
+
+
 class TestValidModuleGuard:
     def test_unknown_module_422(self, client):
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
@@ -105,6 +222,45 @@ class TestValidModuleGuard:
                 resp = client.get("/api/v1/history/pharma_chem")
         assert resp.status_code == 200
         assert resp.json() == []
+
+
+class TestOperationsFilter:
+    """K-313: real evidence links -- the dashboard's per-tool usage widget
+    deep-links a scientist to GET /history/{module}?operations=a,b so they
+    can see the actual underlying records behind a displayed count."""
+
+    def test_operations_param_filters_query(self, client):
+        session = _empty_rows_session()
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+                resp = client.get("/api/v1/history/pharma", params={"operations": "vqe,vqe_compute"})
+        assert resp.status_code == 200
+        stmt = session.execute.call_args[0][0]
+        stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
+        assert "vqe_compute" in stmt_str
+        assert "vqe" in stmt_str
+
+    def test_without_operations_param_unfiltered(self, client):
+        session = _empty_rows_session()
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+                resp = client.get("/api/v1/history/pharma")
+        assert resp.status_code == 200
+        stmt = session.execute.call_args[0][0]
+        stmt_str = str(stmt.compile(compile_kwargs={"literal_binds": True}))
+        assert "operation IN" not in stmt_str.upper().replace("  ", " ")
+
+    def test_blank_operations_param_ignored(self, client):
+        """?operations= (empty string) must not crash or produce a
+        vacuous `IN ()` that would silently return zero rows."""
+        session = _empty_rows_session()
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=_fake_user_a):
+            with patch("api.routes.compute_history.AsyncSessionLocal", return_value=session):
+                resp = client.get("/api/v1/history/pharma", params={"operations": ""})
+        assert resp.status_code == 200
 
 
 class TestPerUserScoping:

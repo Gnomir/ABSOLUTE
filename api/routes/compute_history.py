@@ -10,6 +10,7 @@ Endpoints:
   DELETE /history/item/{item_id}    — delete a record
   PATCH  /history/item/{item_id}/star — toggle starred
   GET    /history/summary           — per-module stats for current user
+  GET    /history/summary/by-operation — per-operation stats for current user
 
 Author: Inventor Mironov Mykhailo Viktorovych
 Classification: ULTRA-SECRET
@@ -46,6 +47,17 @@ _VALID_MODULES = frozenset({
     # has no module allowlist).
     "pharma_chem",
 })
+
+# Modules that actually belong to the medicine/pharma portal's own tools.
+# GET /summary/by-operation below backs a кабінет dashboard widget that is
+# medicine-portal-only (CLAUDE.md: this repo's active scope is medicine/
+# pharma — logistics/finance/government/defense are legacy, off-limits to
+# touch or blend into medicine UI). "pharma"/"pharma_chem"/"chemistry"
+# cover every real medicine write path found live 2026-09-19 (K-312);
+# "pharma_discovery" is included defensively even though no current
+# write path uses that literal module string (discovery runs persist
+# under module="pharma" via _persist_pharma_history).
+_PHARMA_HISTORY_MODULES = frozenset({"pharma", "pharma_chem", "chemistry", "pharma_discovery"})
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +186,27 @@ class ModuleSummary(BaseModel):
     last_computed_at: Optional[str]
 
 
+class OperationSummary(BaseModel):
+    module: str
+    operation: str
+    total: int
+    verified: int
+    last_computed_at: Optional[str]
+
+
+def _iso_utc(ts: Any) -> Optional[str]:
+    """Normalize a DB timestamp (naive or aware, or already-a-string) to
+    an ISO-8601 UTC string, or None. Shared by every /summary* endpoint
+    below so a future DB-driver timestamp quirk only needs fixing once."""
+    if ts is None:
+        return None
+    if isinstance(ts, datetime):
+        if ts.tzinfo is None:
+            return ts.replace(tzinfo=timezone.utc).isoformat()
+        return ts.isoformat()
+    return str(ts)
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -204,33 +237,79 @@ async def get_history_summary(request: Request):
             )
             rows = (await session.execute(stmt)).all()
 
-        result = []
-        for row in rows:
-            last_ts = None
-            if row.last_computed_at is not None:
-                if isinstance(row.last_computed_at, datetime):
-                    if row.last_computed_at.tzinfo is None:
-                        last_ts = row.last_computed_at.replace(
-                            tzinfo=timezone.utc
-                        ).isoformat()
-                    else:
-                        last_ts = row.last_computed_at.isoformat()
-                else:
-                    last_ts = str(row.last_computed_at)
-
-            result.append(ModuleSummary(
+        return [
+            ModuleSummary(
                 module=row.module,
                 total=row.total or 0,
                 verified=int(row.verified or 0),
                 starred=int(row.starred or 0),
-                last_computed_at=last_ts,
-            ))
-
-        return result
+                last_computed_at=_iso_utc(row.last_computed_at),
+            )
+            for row in rows
+        ]
 
     except Exception as exc:
         logger.error("history_summary error user=%s: %s", user_id, exc, exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to fetch history summary")
+
+
+@router.get("/summary/by-operation", response_model=List[OperationSummary])
+async def get_history_summary_by_operation(request: Request):
+    """
+    Real per-operation breakdown across all the user's modules.
+
+    Motivation (2026-09-19, кабінет redesign): the dashboard used to show
+    a static "what we do" info block (4 generic feature descriptions,
+    zero real numbers) instead of actual usage — most of the platform's
+    distinct tools (screening, ADMET, protein folding, VQE, discovery,
+    cascade screening, chemistry lookup/compare/reaction...) all persist
+    under the SAME module="pharma"/"pharma_chem" bucket, distinguished
+    only by `operation` — so the existing module-level /summary above
+    can't tell them apart. Same aggregation pattern, one extra GROUP BY
+    column.
+
+    Scoped to _PHARMA_HISTORY_MODULES only (unlike /summary above, which
+    has no module filter at all): this same `module_results` table also
+    serves logistics/finance/government/defense, out of this repo's
+    active scope — a live check while building this endpoint found the
+    test account's history genuinely includes a module="finance" "fraud"
+    row, which a medicine-portal dashboard must never surface.
+    """
+    user_id = await _get_user_id(request)
+
+    try:
+        async with AsyncSessionLocal() as session:
+            stmt = (
+                select(
+                    ModuleResult.module,
+                    ModuleResult.operation,
+                    sa_func.count(ModuleResult.id).label("total"),
+                    sa_func.sum(cast(ModuleResult.verified, Integer)).label("verified"),
+                    sa_func.max(ModuleResult.created_at).label("last_computed_at"),
+                )
+                .where(
+                    ModuleResult.user_id == user_id,
+                    ModuleResult.module.in_(_PHARMA_HISTORY_MODULES),
+                )
+                .group_by(ModuleResult.module, ModuleResult.operation)
+                .order_by(sa_func.count(ModuleResult.id).desc())
+            )
+            rows = (await session.execute(stmt)).all()
+
+        return [
+            OperationSummary(
+                module=row.module,
+                operation=row.operation,
+                total=row.total or 0,
+                verified=int(row.verified or 0),
+                last_computed_at=_iso_utc(row.last_computed_at),
+            )
+            for row in rows
+        ]
+
+    except Exception as exc:
+        logger.error("history_summary_by_operation error user=%s: %s", user_id, exc, exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to fetch operation summary")
 
 
 @router.get("/{module}", response_model=List[HistoryItem])
@@ -240,11 +319,21 @@ async def list_module_history(
     limit: int = Query(20, ge=1, le=200),
     offset: int = Query(0, ge=0),
     starred_only: bool = Query(False),
+    operations: Optional[str] = Query(
+        None,
+        description=(
+            "Comma-separated operation values to filter by (K-313: lets "
+            "the кабінет's per-tool usage widget deep-link a scientist "
+            "straight to the real underlying records for a count, e.g. "
+            "?operations=vqe,vqe_compute for a grouped 'VQE' tile)."
+        ),
+    ),
 ):
     """
     Return a list of computation results for a specific module.
 
-    Sorted newest-first. Supports pagination and starred filter.
+    Sorted newest-first. Supports pagination, starred filter, and an
+    optional operation allowlist.
     """
     if module not in _VALID_MODULES:
         raise HTTPException(
@@ -268,6 +357,10 @@ async def list_module_history(
             )
             if starred_only:
                 stmt = stmt.where(ModuleResult.starred == True)  # noqa: E712
+            if operations:
+                op_list = [op.strip() for op in operations.split(",") if op.strip()]
+                if op_list:
+                    stmt = stmt.where(ModuleResult.operation.in_(op_list))
 
             rows = (await session.execute(stmt)).scalars().all()
 

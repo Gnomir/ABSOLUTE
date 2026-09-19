@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Award, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Download, FileCheck2,
   FlaskConical, Loader2, Search, ShieldCheck, X,
@@ -804,7 +805,14 @@ function ValidationTab() {
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function ReportsPage() {
-  const [tab, setTab] = useState<'compliance' | 'validation'>('compliance');
+  // K-314 (19.09.2026): ?tab=compliance|validation lets кабінет's tool
+  // directory deep-link straight to a sub-tool -- same pattern already
+  // used by /screen, /discover, /chem, /genomics, /ask.
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [tab, setTab] = useState<'compliance' | 'validation'>(
+    tabParam === 'validation' ? 'validation' : 'compliance'
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

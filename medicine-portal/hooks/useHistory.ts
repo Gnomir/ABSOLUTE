@@ -41,10 +41,14 @@ export interface SaveHistoryPayload {
   cert_id?: string;
 }
 
-export function useHistory(module: string) {
+export function useHistory(module: string, operations?: string[]) {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState<ModuleSummary | null>(null);
+  // K-313: real evidence links -- when set, the dashboard's per-tool usage
+  // widget can deep-link a scientist to exactly the records behind a
+  // displayed count instead of an unfiltered module-wide list.
+  const operationsKey = operations && operations.length > 0 ? operations.join(',') : undefined;
 
   const fetchHistory = useCallback(async (starredOnly = false) => {
     setLoading(true);
@@ -55,7 +59,7 @@ export function useHistory(module: string) {
       // regardless of real data — the КАБІНЕТ activity widget and any History page
       // built on this hook never showed anything, with no visible error.
       const res = await apiClient.get(`/history/${module}`, {
-        params: { limit: 30, starred_only: starredOnly },
+        params: { limit: 30, starred_only: starredOnly, operations: operationsKey },
       });
       setItems((res.data as HistoryItem[]) ?? []);
     } catch {
@@ -63,7 +67,7 @@ export function useHistory(module: string) {
     } finally {
       setLoading(false);
     }
-  }, [module]);
+  }, [module, operationsKey]);
 
   const fetchSummary = useCallback(async () => {
     try {

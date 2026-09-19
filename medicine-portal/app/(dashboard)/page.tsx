@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity, Atom, Beaker, Building2, CheckCircle2, ChevronDown, ChevronRight,
-  ChevronUp, Clock, Dna, ExternalLink, FlaskConical, Key, Loader2, Mail,
+  Activity, Atom, Beaker, CheckCircle2, ChevronDown, ChevronRight,
+  ChevronUp, Dna, ExternalLink, FlaskConical, Key, Loader2, Mail,
   Microscope, MessageSquare, ShieldCheck, Users, Zap,
 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
@@ -37,6 +37,21 @@ interface AccountProfile {
   full_name: string;
   company: string;
   email: string;
+}
+
+// K-312 (19.09.2026, audit/findings/K.md): real per-operation usage --
+// most of the platform's distinct tools (screening, ADMET, protein
+// folding, VQE, discovery, cascade screening, chemistry lookup/compare/
+// reaction...) persist under the same module="pharma"/"pharma_chem"/
+// "chemistry" bucket, distinguished only by `operation` -- the old
+// module-level /history/summary can't tell them apart, so the кабінет
+// never showed which tools an account actually uses.
+interface OperationSummaryItem {
+  module: string;
+  operation: string;
+  total: number;
+  verified: number;
+  last_computed_at: string | null;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -73,6 +88,10 @@ const OP_META: Record<string, { label: string; icon: typeof FlaskConical; color:
   electronegativity: { label: 'Електронегативність', icon: Zap, color: 'var(--cyan)' },
   ionization_potential: { label: 'Потенціал іонізації', icon: Zap, color: 'var(--cyan)' },
   mol_properties: { label: 'Властивості молекули', icon: Microscope, color: 'var(--text-dim)' },
+  // 2026-09-19 (K-312): found live in the real usage widget -- module="pharma"
+  // operation from POST /pharma/physicochemistry (pKa + LogS profile), had
+  // no OP_META entry so it fell back to the raw backend code.
+  physicochemistry: { label: 'Фізико-хімічний профіль (pKa/LogS)', icon: Beaker, color: 'var(--amber)' },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -99,6 +118,67 @@ const TIER_LABEL: Record<string, string> = {
   starter: 'STARTER', professional: 'PROFESSIONAL', enterprise: 'ENTERPRISE', unlimited: 'UNLIMITED',
 };
 
+// K-314 (19.09.2026): партнерське прохання -- "нові блоки, з посиланнями
+// на той чи інший інструмент", приклад геноміки (ОПТИМІЗАЦІЯ КОДОНІВ/
+// ЗГОРТАННЯ РНК/CRISPR-СКРИНІНГ/АНАЛІЗ ПОСЛІДОВНОСТІ). Кожен пункт --
+// реальна вкладка реальної сторінки (`?tab=...`), перевірена читанням
+// самого коду відповідної сторінки, а не вигадана назва: /screen,
+// /discover, /chem, /ask вже підтримували deep-link через ?tab= до
+// цього; /reports отримав таку саму підтримку в цій же сесії (K-314).
+// /library, /prefilter, /compliance навмисно без під-переліку -- в них
+// немає внутрішніх вкладок, лише один суцільний інструмент.
+const ECOSYSTEM_SECTIONS: { title: string; icon: typeof FlaskConical; tools: { label: string; href: string }[] }[] = [
+  {
+    title: 'СКРИНІНГ ТА ADMET', icon: FlaskConical, tools: [
+      { label: 'Скринінг за мішенню', href: '/screen?tab=screen' },
+      { label: 'Селективність до мішеней', href: '/screen?tab=selectivity' },
+      { label: 'Фізико-хімія (pKa/LogS)', href: '/screen?tab=physchem' },
+      { label: 'SDF-файл', href: '/screen?tab=sdf' },
+      { label: 'Каскадний скринінг', href: '/screen?tab=cascade' },
+      { label: 'Універсальний каскад', href: '/screen?tab=ucf' },
+      { label: 'Бенчмарк каскаду', href: '/screen?tab=cascade_bench' },
+      { label: 'Синтез', href: '/screen?tab=synthesis' },
+    ],
+  },
+  {
+    title: 'DISCOVERY', icon: Zap, tools: [
+      { label: 'Скринінг за мішенню', href: '/discover?tab=screen' },
+      { label: 'O(1) бенчмарк', href: '/discover?tab=benchmark' },
+      { label: 'Розміщення на планшеті', href: '/discover?tab=plate' },
+    ],
+  },
+  {
+    title: 'ХІМІЯ', icon: Atom, tools: [
+      { label: 'Згортання білка', href: '/chem?tab=fold' },
+      { label: 'VQE', href: '/chem?tab=vqe' },
+      { label: 'Universal VQE (ab-initio)', href: '/chem?tab=universal_vqe' },
+      { label: "Зв'язки та кінетика", href: '/chem?tab=bonds' },
+      { label: 'Розширена хімія', href: '/chem?tab=advanced' },
+    ],
+  },
+  {
+    title: 'ГЕНОМІКА', icon: Dna, tools: [
+      { label: 'Оптимізація кодонів', href: '/genomics?tab=codon' },
+      { label: 'Згортання РНК', href: '/genomics?tab=rnafold' },
+      { label: 'CRISPR-скринінг', href: '/genomics?tab=crispr' },
+      { label: 'Аналіз послідовності', href: '/genomics?tab=analyze' },
+    ],
+  },
+  {
+    title: 'ЗАПИТАТИ', icon: MessageSquare, tools: [
+      { label: 'Сполука', href: '/ask?tab=compound' },
+      { label: 'Білок', href: '/ask?tab=protein' },
+      { label: 'Порівняти', href: '/ask?tab=compare' },
+    ],
+  },
+  {
+    title: 'СЕРТИФІКАТИ', icon: ShieldCheck, tools: [
+      { label: 'EU AI Act відповідність', href: '/reports?tab=compliance' },
+      { label: 'Валідація методології', href: '/reports?tab=validation' },
+    ],
+  },
+];
+
 const panelStyle: React.CSSProperties = {
   background: 'var(--bg-panel)',
   border: '1px solid var(--border)',
@@ -107,18 +187,19 @@ const panelStyle: React.CSSProperties = {
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-function StatCard({ label, value, icon: Icon, highlight }: {
-  label: string; value: string; icon: typeof Activity; highlight?: boolean;
+// K-314 (19.09.2026): partner asked to merge every "СТАТИСТИКА АКАУНТА"
+// box into one panel, standard (non-bold) text instead of the previous
+// bordered-card-per-metric look -- the number itself is the emphasis,
+// not a box around it.
+function StatItem({ label, value, highlight }: {
+  label: string; value: string; highlight?: boolean;
 }) {
   return (
-    <div style={{ background: 'var(--bg-void)', border: `1px solid ${highlight ? 'var(--mint)' : 'var(--border)'}`, padding: '0.85rem 1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
-        <Icon size={12} style={{ color: highlight ? 'var(--mint)' : 'var(--text-dim)' }} />
-        <span className="section-label">{label}</span>
-      </div>
-      <p style={{ fontFamily: 'var(--font-mono)', fontSize: '1.3rem', fontWeight: 700, color: highlight ? 'var(--mint)' : 'var(--text-primary)', lineHeight: 1.2 }}>
+    <div style={{ minWidth: '9rem' }}>
+      <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{label}</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: highlight ? 'var(--mint)' : 'var(--text-primary)' }}>
         {value}
-      </p>
+      </div>
     </div>
   );
 }
@@ -148,18 +229,55 @@ function ActivityRow({ item }: { item: HistoryItem }) {
   );
 }
 
-function InfoCard({ icon: Icon, title, children }: { icon: typeof FlaskConical; title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.9rem 1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-        <Icon size={14} style={{ color: 'var(--cyan)' }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</span>
+// K-312/K-313: one row of real tool-usage — icon/label from OP_META (or a
+// dedicated icon for non-ModuleResult sources like library jobs / AI
+// sessions), a real count, a proportional bar against the busiest tool,
+// and how many of those runs carry a verified math certificate. Standard
+// (non-bold) text weight throughout — the number is the emphasis, not
+// the font weight. Clickable (href, for a real page, or onClick, for an
+// in-page evidence deep-link) so a scientist can go verify a count
+// instead of just trusting it.
+function UsageRow({ icon: Icon, label, color, total, verified, maxTotal, href, onClick }: {
+  icon: typeof Activity; label: string; color: string; total: number; verified: number;
+  maxTotal: number; href?: string; onClick?: () => void;
+}) {
+  const pct = maxTotal > 0 ? Math.max(4, Math.round((total / maxTotal) * 100)) : 0;
+  const clickable = !!href || !!onClick;
+  const content = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.4rem 0' }}>
+      <div style={{ width: '1.6rem', height: '1.6rem', flexShrink: 0, border: `1px solid ${color}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Icon size={12} style={{ color }} />
       </div>
-      <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
-        {children}
-      </p>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: clickable ? 'var(--cyan)' : 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {label}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem', flexShrink: 0 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
+              {total.toLocaleString()}
+            </span>
+            {clickable && <ChevronRight size={10} style={{ color: 'var(--text-dim)' }} />}
+          </span>
+        </div>
+        <div style={{ height: '3px', background: 'var(--bg-void)', marginTop: '0.3rem', overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${pct}%`, background: color, opacity: 0.75 }} />
+        </div>
+        {verified > 0 && (
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>
+            {verified} підтверджено сертифікатом
+          </div>
+        )}
+      </div>
     </div>
   );
+  if (href) return <Link href={href} style={{ display: 'block' }}>{content}</Link>;
+  if (onClick) return (
+    <button onClick={onClick} style={{ display: 'block', width: '100%', background: 'transparent', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }} title="Показати реальні записи, що склали цей рахунок">
+      {content}
+    </button>
+  );
+  return content;
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -177,6 +295,24 @@ export default function DashboardPage() {
   // to a separate /license or /history page.
   const [licenseExpanded, setLicenseExpanded] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  // K-313: which tool's evidence to pre-filter HistoryPanel to when a
+  // scientist clicks a usage row to verify a count. null = unfiltered.
+  const [historyFilter, setHistoryFilter] = useState<{
+    module: 'pharma' | 'chemistry' | 'pharma_chem'; operations: string[]; label: string; total: number;
+  } | null>(null);
+  const historyPanelRef = useRef<HTMLDivElement>(null);
+
+  function verifyUsage(module: 'pharma' | 'chemistry' | 'pharma_chem', operations: string[], label: string, total: number) {
+    setHistoryFilter({ module, operations, label, total });
+    setHistoryExpanded(true);
+    requestAnimationFrame(() => historyPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  // K-312: real usage across every tool -- see OperationSummaryItem above.
+  const [opSummary, setOpSummary] = useState<OperationSummaryItem[] | null>(null);
+  const [libraryJobCount, setLibraryJobCount] = useState<number | null>(null);
+  const [assistantSessionCount, setAssistantSessionCount] = useState<number | null>(null);
+  const [loadingUsage, setLoadingUsage] = useState(true);
 
   useEffect(() => {
     apiClient.get('/billing/credits/balance')
@@ -184,6 +320,72 @@ export default function DashboardPage() {
       .catch(() => setBalance({ balance: 0, estimated_calls_remaining: 0, low_balance_warning: false }))
       .finally(() => setLoadingBalance(false));
   }, []);
+
+  useEffect(() => {
+    Promise.allSettled([
+      apiClient.get('/history/summary/by-operation'),
+      // limit=100: an honest "at least this many, capped for a cheap call"
+      // count -- there is no total-count endpoint for library jobs today.
+      apiClient.get('/pharma/library/screen/jobs', { params: { limit: 100 } }),
+      apiClient.get('/lab/sessions'),
+    ]).then(([ops, jobs, sessions]) => {
+      if (ops.status === 'fulfilled') setOpSummary(ops.value.data);
+      else setOpSummary([]);
+      if (jobs.status === 'fulfilled') setLibraryJobCount(jobs.value.data?.jobs?.length ?? 0);
+      if (sessions.status === 'fulfilled') {
+        const list = sessions.value.data?.sessions;
+        setAssistantSessionCount(Array.isArray(list) ? list.length : 0);
+      }
+    }).finally(() => setLoadingUsage(false));
+  }, []);
+
+  // Real per-tool usage, grouped by OP_META's human label so operation-key
+  // synonyms that mean the same thing to a user (e.g. "vqe" and
+  // "vqe_compute", or "fold"/"protein_folding"/"alphafold") collapse into
+  // one row instead of fragmenting the same tool across several bars.
+  const usageByTool = useMemo(() => {
+    // K-313: also collect which real backend `operation` values (and
+    // which single `module`) feed each grouped label, so a click can
+    // deep-link to GET /history/{module}?operations=... and show the
+    // scientist the actual records behind the number.
+    const groups = new Map<string, {
+      icon: typeof Activity; color: string; total: number; verified: number;
+      operations: string[]; module: string;
+    }>();
+    for (const row of opSummary ?? []) {
+      const meta = OP_META[row.operation] ?? { label: row.operation, icon: Activity, color: 'var(--text-dim)' };
+      const g = groups.get(meta.label) ?? { icon: meta.icon, color: meta.color, total: 0, verified: 0, operations: [], module: row.module };
+      g.total += row.total;
+      g.verified += row.verified;
+      g.operations.push(row.operation);
+      groups.set(meta.label, g);
+    }
+    return Array.from(groups.entries())
+      .map(([label, g]) => ({ label, ...g }))
+      .sort((a, b) => b.total - a.total);
+  }, [opSummary]);
+
+  const totalOpsAll = useMemo(
+    () => (opSummary ?? []).reduce((s, r) => s + r.total, 0),
+    [opSummary]
+  );
+  const verifiedOpsAll = useMemo(
+    () => (opSummary ?? []).reduce((s, r) => s + r.verified, 0),
+    [opSummary]
+  );
+  const verifiedPctAll = totalOpsAll > 0 ? Math.round((verifiedOpsAll / totalOpsAll) * 100) : null;
+  const lastActivityAll = useMemo(() => {
+    const timestamps = (opSummary ?? [])
+      .map(r => r.last_computed_at)
+      .filter((t): t is string => !!t);
+    if (timestamps.length === 0) return null;
+    return timestamps.reduce((a, b) => (a > b ? a : b));
+  }, [opSummary]);
+
+  const maxToolTotal = useMemo(
+    () => Math.max(1, ...usageByTool.map(u => u.total), libraryJobCount ?? 0, assistantSessionCount ?? 0),
+    [usageByTool, libraryJobCount, assistantSessionCount]
+  );
 
   // Account statistics — license tier/status, active sessions, profile.
   // /license/* requires a license key (set in Settings → API & Keys); a
@@ -202,10 +404,6 @@ export default function DashboardPage() {
       if (me.status === 'fulfilled') setProfile(me.value.data);
     }).finally(() => setLoadingAccount(false));
   }, []);
-
-  const verifiedPct = historyManager.summary && historyManager.summary.total > 0
-    ? Math.round((historyManager.summary.verified / historyManager.summary.total) * 100)
-    : null;
 
   // Bucket the last 14 days of activity into a daily count trend.
   const activityTrend = useMemo(() => {
@@ -245,99 +443,97 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      {/* Account statistics — license tier/status, sessions, organization */}
+      {/* K-314: one merged "account + usage" panel -- was two separate
+          blocks (a bordered-card grid for license/session/org, and a
+          second bordered-card row for operation totals). Standard text
+          weight, no per-metric box; the usage-derived items (ops/
+          verified/credits/last-activity) don't depend on a bound
+          license key, so they render even when licenseError is true. */}
       <div style={panelStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
           <Key size={13} style={{ color: 'var(--cyan)' }} />
           <span className="section-label">СТАТИСТИКА АКАУНТА</span>
         </div>
-        {loadingAccount ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.75rem 0' }}>
-            <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ЗАВАНТАЖЕННЯ…</span>
-          </div>
-        ) : licenseError ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
-              Ліцензійний ключ не прив&apos;язано — статистика використання недоступна.
-            </span>
-            <Link href="/settings?tab=api" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              Додати ключ у налаштуваннях <ChevronRight size={11} />
-            </Link>
-          </div>
-        ) : (
-          <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
-              <StatCard
-                label="ТАРИФ"
-                value={license ? (TIER_LABEL[license.tier] || license.tier.toUpperCase()) : '—'}
-                icon={Key}
-                highlight
-              />
-              <StatCard
-                label="СТАТУС ЛІЦЕНЗІЇ"
-                value={license ? (license.status === 'active' ? 'АКТИВНА' : license.status.toUpperCase()) : '—'}
-                icon={ShieldCheck}
-                highlight={license?.status === 'active'}
-              />
-              <StatCard
-                label="ДІЄ ДО"
-                value={license ? `${daysUntil(license.expires_at)}д` : '—'}
-                icon={Clock}
-                highlight={license ? daysUntil(license.expires_at) > 60 : false}
-              />
-              <StatCard
-                label="ВСЬОГО ВАЛІДАЦІЙ"
-                value={license ? license.validation_count.toLocaleString() : '—'}
-                icon={Activity}
-              />
-              <StatCard
-                label="АКТИВНІ СЕСІЇ"
-                value={sessionCount !== null ? String(sessionCount) : '—'}
-                icon={Users}
-              />
-              <StatCard
-                label="ОРГАНІЗАЦІЯ"
-                value={profile?.company || profile?.full_name || 'НЕ ВКАЗАНО'}
-                icon={Building2}
-              />
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem 2rem' }}>
+          {loadingAccount ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ЗАВАНТАЖЕННЯ…</span>
             </div>
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '0.75rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)' }}>
-              <button
-                onClick={() => setLicenseExpanded(v => !v)}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-              >
-                Деталі ліцензії та сесій {licenseExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-              </button>
-              <Link href="/billing" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                Підписка та рахунки <ChevronRight size={11} />
+          ) : licenseError ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
+                Ліцензійний ключ не прив&apos;язано.
+              </span>
+              <Link href="/settings?tab=api" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                Додати ключ у налаштуваннях <ChevronRight size={11} />
               </Link>
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              <StatItem
+                label="ТАРИФ"
+                value={license ? (TIER_LABEL[license.tier] || license.tier.toUpperCase()) : '—'}
+                highlight
+              />
+              <StatItem
+                label="СТАТУС ЛІЦЕНЗІЇ"
+                value={license ? (license.status === 'active' ? 'АКТИВНА' : license.status.toUpperCase()) : '—'}
+                highlight={license?.status === 'active'}
+              />
+              <StatItem
+                label="ДІЄ ДО"
+                value={license ? `${daysUntil(license.expires_at)}д` : '—'}
+                highlight={license ? daysUntil(license.expires_at) > 60 : false}
+              />
+              <StatItem
+                label="ВСЬОГО ВАЛІДАЦІЙ"
+                value={license ? license.validation_count.toLocaleString() : '—'}
+              />
+              <StatItem
+                label="АКТИВНІ СЕСІЇ"
+                value={sessionCount !== null ? String(sessionCount) : '—'}
+              />
+              <StatItem
+                label="ОРГАНІЗАЦІЯ"
+                value={profile?.company || profile?.full_name || 'НЕ ВКАЗАНО'}
+              />
+            </>
+          )}
+
+          {/* K-312: totals now cover every tool (pharma + pharma_chem +
+              chemistry), not just the pharma module. */}
+          <StatItem label="ВСЬОГО ОПЕРАЦІЙ" value={loadingUsage ? '…' : String(totalOpsAll)} />
+          <StatItem label="ПІДТВЕРДЖЕНО" value={verifiedPctAll !== null ? `${verifiedPctAll}%` : '—'} highlight={!!verifiedPctAll && verifiedPctAll >= 90} />
+          <StatItem
+            label="ЗАЛИШИЛОСЬ ОПЕРАЦІЙ"
+            value={loadingBalance ? '…' : fmtNum(balance?.balance ?? 0)}
+            highlight={!balance?.low_balance_warning}
+          />
+          <StatItem
+            label="ОСТАННЯ АКТИВНІСТЬ"
+            value={lastActivityAll ? fmtDateTime(lastActivityAll) : 'Ще немає'}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)' }}>
+          <button
+            onClick={() => setLicenseExpanded(v => !v)}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+          >
+            Деталі ліцензії та сесій {licenseExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+          </button>
+          <Link href="/billing" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+            Підписка та рахунки <ChevronRight size={11} />
+          </Link>
+        </div>
       </div>
 
       {/* K-307: license detail, expanded in-place -- was a separate
           /license page linked from the main sidebar menu. LicensePanel
           renders its own bordered sub-panels, so no extra wrapper here. */}
       {licenseExpanded && <LicensePanel />}
-
-      {/* Stat cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-        <StatCard label="ВСЬОГО ОПЕРАЦІЙ" value={String(historyManager.summary?.total ?? 0)} icon={Activity} />
-        <StatCard label="ПІДТВЕРДЖЕНО" value={verifiedPct !== null ? `${verifiedPct}%` : '—'} icon={CheckCircle2} highlight={!!verifiedPct && verifiedPct >= 90} />
-        <StatCard
-          label="ЗАЛИШИЛОСЬ ОПЕРАЦІЙ"
-          value={loadingBalance ? '…' : fmtNum(balance?.balance ?? 0)}
-          icon={Zap}
-          highlight={!balance?.low_balance_warning}
-        />
-        <StatCard
-          label="ОСТАННЯ АКТИВНІСТЬ"
-          value={historyManager.summary?.last_computed_at ? fmtDateTime(historyManager.summary.last_computed_at) : 'Ще немає'}
-          icon={Clock}
-        />
-      </div>
 
       {balance?.low_balance_warning && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(239,68,68,0.08)', border: '1px solid var(--red)', padding: '0.6rem 0.875rem' }}>
@@ -402,38 +598,102 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* K-307: HistoryPanel renders its own bordered sub-panels. */}
-      {historyExpanded && <HistoryPanel />}
+      {/* K-307: HistoryPanel renders its own bordered sub-panels.
+          K-313: historyFilter (set by clicking a usage row below) deep-
+          links it to the real records behind a displayed count -- the
+          `key` forces a clean remount so its internal state matches
+          whichever tool was just clicked. */}
+      <div ref={historyPanelRef}>
+        {historyExpanded && (
+          <HistoryPanel
+            key={historyFilter ? `${historyFilter.module}:${historyFilter.operations.join(',')}` : 'default'}
+            initialModule={historyFilter?.module}
+            initialOperations={historyFilter?.operations}
+            initialFilterLabel={historyFilter?.label}
+            initialFilterTotal={historyFilter?.total}
+          />
+        )}
+      </div>
 
-      {/* Довідка */}
+      {/* K-312: real per-tool usage — replaces a static "what we do"
+          marketing block (4 generic cards, zero real numbers) that used
+          to sit here. Every number below comes from a real backend
+          aggregate (GET /history/summary/by-operation,
+          GET /pharma/library/screen/jobs, GET /lab/sessions) — a tool
+          the account never used simply doesn't appear, rather than
+          showing a fake zero. */}
       <div style={panelStyle}>
-        <div className="section-label" style={{ marginBottom: '0.75rem' }}>ДОВІДКА — ЩО МИ РОБИМО</div>
+        <div className="section-label" style={{ marginBottom: '0.75rem' }}>ВИКОРИСТАННЯ ІНСТРУМЕНТІВ</div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
-          <InfoCard icon={FlaskConical} title="Скринінг сполук">
-            Перевіряємо тисячі-мільйони хімічних сполук на здатність зв&apos;язуватись з обраним білком-мішенню
-            і одразу відсіюємо токсичні або нестабільні варіанти.
-          </InfoCard>
-          <InfoCard icon={Beaker} title="ADMET-аналіз">
-            Прогнозуємо, як речовина поводиться в організмі: всмоктування, розподіл, метаболізм,
-            виведення та токсичність.
-          </InfoCard>
-          <InfoCard icon={Dna} title="Згортання білка">
-            Отримуємо 3D-структуру білка та оцінку впевненості прогнозу — дані з AlphaFold,
-            збагачені нашим верифікаційним шаром.
-          </InfoCard>
-          <InfoCard icon={Atom} title="Квантова хімія (VQE)">
-            Рахуємо енергію основного стану молекули — базові фізичні властивості речовини.
-          </InfoCard>
-        </div>
+        {loadingUsage ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '1.5rem 0', justifyContent: 'center' }}>
+            <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ЗАВАНТАЖЕННЯ…</span>
+          </div>
+        ) : usageByTool.length === 0 && !libraryJobCount && !assistantSessionCount ? (
+          <div style={{ padding: '1.5rem 0', textAlign: 'center' }}>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', marginBottom: '0.75rem' }}>
+              Жоден інструмент ще не використовувався
+            </p>
+            <Link href="/assistant" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', letterSpacing: '0.04em', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              Почати з AI-помічника <ChevronRight size={11} />
+            </Link>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', columnGap: '1.5rem' }}>
+            {usageByTool.map(u => {
+              const evidenceModule: 'pharma' | 'chemistry' | 'pharma_chem' =
+                u.module === 'chemistry' || u.module === 'pharma_chem' ? u.module : 'pharma';
+              return (
+                <UsageRow
+                  key={u.label} icon={u.icon} label={u.label} color={u.color} total={u.total}
+                  verified={u.verified} maxTotal={maxToolTotal}
+                  onClick={() => verifyUsage(evidenceModule, u.operations, u.label, u.total)}
+                />
+              );
+            })}
+            {!!libraryJobCount && (
+              <UsageRow icon={FlaskConical} label="Бібліотека (CSV-скринінг)" color="var(--mint)" total={libraryJobCount} verified={0} maxTotal={maxToolTotal} href="/library" />
+            )}
+            {!!assistantSessionCount && (
+              <UsageRow icon={MessageSquare} label="AI-Помічник (розмови)" color="var(--cyan)" total={assistantSessionCount} verified={0} maxTotal={maxToolTotal} href="/assistant" />
+            )}
+          </div>
+        )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.75rem', marginTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
           <Link href="/assistant" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', letterSpacing: '0.04em' }}>
             <MessageSquare size={12} /> Запитати AI-помічника <ChevronRight size={11} />
           </Link>
           <a href="mailto:contracts@realityforge.ai" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.04em', marginLeft: 'auto' }}>
             <Mail size={12} /> Написати підтримці
           </a>
+        </div>
+      </div>
+
+      {/* K-314: ecosystem tool directory -- real sub-tools per section,
+          each a working deep-link (?tab=...) straight to that specific
+          tool, not a generic marketing description of the section. */}
+      <div style={panelStyle}>
+        <div className="section-label" style={{ marginBottom: '0.9rem' }}>КАРТА ІНСТРУМЕНТІВ</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
+          {ECOSYSTEM_SECTIONS.map(section => (
+            <div key={section.title}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                <section.icon size={13} style={{ color: 'var(--text-dim)' }} />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
+                  {section.title}
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                {section.tools.map(tool => (
+                  <Link key={tool.href} href={tool.href} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--cyan)' }}>
+                    {tool.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

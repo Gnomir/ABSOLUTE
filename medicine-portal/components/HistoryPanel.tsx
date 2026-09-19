@@ -118,10 +118,28 @@ function HistoryRow({ item, onStar, onDelete }: {
   );
 }
 
-export function HistoryPanel() {
-  const [activeModule, setActiveModule] = useState<ModuleId>('pharma');
+// K-313: a scientist needs to verify a displayed usage count is real, not
+// invented -- the dashboard's per-tool usage widget can deep-link straight
+// here with a module + operation filter pre-selected (a "×"-clearable
+// chip below shows which filter is active and lets them go back to the
+// full unfiltered module list).
+export interface HistoryPanelProps {
+  initialModule?: ModuleId;
+  initialOperations?: string[];
+  initialFilterLabel?: string;
+  // The exact count already shown on the dashboard tile the scientist
+  // clicked — /history/summary (module-wide) doesn't know about the
+  // operation filter, so without this the stat card above the list
+  // would show a bigger, unrelated module-wide total instead of
+  // confirming the number they came here to verify.
+  initialFilterTotal?: number;
+}
+
+export function HistoryPanel({ initialModule, initialOperations, initialFilterLabel, initialFilterTotal }: HistoryPanelProps = {}) {
+  const [activeModule, setActiveModule] = useState<ModuleId>(initialModule ?? 'pharma');
   const [starredOnly, setStarredOnly] = useState(false);
-  const history = useHistory(activeModule);
+  const [operationsFilter, setOperationsFilter] = useState<string[] | undefined>(initialOperations);
+  const history = useHistory(activeModule, operationsFilter);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -140,7 +158,7 @@ export function HistoryPanel() {
 
       <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
         {MODULES.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => setActiveModule(id)} style={{
+          <button key={id} onClick={() => { setActiveModule(id); setOperationsFilter(undefined); }} style={{
             padding: '0.55rem 1rem', background: 'transparent',
             border: 'none', borderBottom: activeModule === id ? '2px solid var(--cyan)' : '2px solid transparent',
             color: activeModule === id ? 'var(--cyan)' : 'var(--text-dim)',
@@ -152,9 +170,28 @@ export function HistoryPanel() {
         ))}
       </div>
 
+      {operationsFilter && operationsFilter.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+          <span>Фільтр: <strong style={{ color: 'var(--text-primary)' }}>{initialFilterLabel ?? operationsFilter.join(', ')}</strong> — саме ці записи склали показаний рахунок</span>
+          <button
+            onClick={() => setOperationsFilter(undefined)}
+            style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-dim)', cursor: 'pointer', padding: '0.1rem 0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem' }}
+          >
+            × прибрати фільтр
+          </button>
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
         {[
-          { label: 'ВСЬОГО ЗАПИСІВ', value: String(history.summary?.total ?? 0) },
+          {
+            label: 'ВСЬОГО ЗАПИСІВ',
+            // When a filter came from the dashboard tile, show that
+            // exact number instead of the unrelated module-wide total.
+            value: operationsFilter && initialFilterTotal !== undefined
+              ? String(initialFilterTotal)
+              : String(history.summary?.total ?? 0),
+          },
           { label: 'ПІДТВЕРДЖЕНО', value: String(history.summary?.verified ?? 0) },
           { label: 'ЗІ ЗІРОЧКОЮ', value: String(history.summary?.starred ?? 0) },
           { label: 'ОСТАННЯ ДІЯ', value: history.summary?.last_computed_at ? fmtDateTime(history.summary.last_computed_at) : 'Ще немає' },
@@ -165,6 +202,12 @@ export function HistoryPanel() {
           </div>
         ))}
       </div>
+
+      {operationsFilter && initialFilterTotal !== undefined && initialFilterTotal > history.items.length && (
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', margin: 0 }}>
+          Показано {history.items.length} найновіших з {initialFilterTotal} — решта в базі, поза цим списком.
+        </p>
+      )}
 
       <div style={panelStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.6rem' }}>
