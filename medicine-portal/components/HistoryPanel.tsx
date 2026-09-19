@@ -135,9 +135,19 @@ export interface HistoryPanelProps {
   // would show a bigger, unrelated module-wide total instead of
   // confirming the number they came here to verify.
   initialFilterTotal?: number;
+  // K-331 (20.09.2026, audit/findings/K.md): app/(dashboard)/layout.tsx
+  // already renders its own "ІСТОРІЯ ДІЙ" page header for the /history
+  // route (its pageTitles map) -- this component's own header block
+  // below duplicated it verbatim, stacking two near-identical headers
+  // on the dedicated page. The КАБІНЕТ (/) embedding has no such
+  // duplication (its own outer header says "КАБІНЕТ"), so this only
+  // hides the inner header when the standalone page explicitly asks --
+  // K-313's inline click-through evidence view in the cabinet is
+  // untouched.
+  hideOwnHeader?: boolean;
 }
 
-export function HistoryPanel({ initialModule, initialOperations, initialFilterLabel, initialFilterTotal }: HistoryPanelProps = {}) {
+export function HistoryPanel({ initialModule, initialOperations, initialFilterLabel, initialFilterTotal, hideOwnHeader }: HistoryPanelProps = {}) {
   const [activeModule, setActiveModule] = useState<ModuleId>(initialModule ?? 'pharma');
   const [starredOnly, setStarredOnly] = useState(false);
   const [operationsFilter, setOperationsFilter] = useState<string[] | undefined>(initialOperations);
@@ -145,18 +155,20 @@ export function HistoryPanel({ initialModule, initialOperations, initialFilterLa
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
-          <HistoryIcon size={16} style={{ color: 'var(--mint)' }} />
-          <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ІСТОРІЯ ДІЙ</h1>
-          <span style={{ marginLeft: 'auto' }}>
-            <HelpLink anchor="history" />
-          </span>
+      {!hideOwnHeader && (
+        <div style={{ ...panelStyle, borderLeft: '3px solid var(--mint)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+            <HistoryIcon size={16} style={{ color: 'var(--mint)' }} />
+            <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>ІСТОРІЯ ДІЙ</h1>
+            <span style={{ marginLeft: 'auto' }}>
+              <HelpLink anchor="history" />
+            </span>
+          </div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
+            Усі обчислення, виконані під вашим обліковим записом — з сайту напряму або через AI-агента (MCP), підключеного вашим особистим ключем з розділу РОЗРОБНИКАМ. Двигун, кількість кубітів, час обчислення та короткий підсумок результату — для кожного запису.
+          </p>
         </div>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6, margin: 0 }}>
-          Усі обчислення, виконані під вашим обліковим записом — з сайту напряму або через AI-агента (MCP), підключеного вашим особистим ключем з розділу РОЗРОБНИКАМ. Двигун, кількість кубітів, час обчислення та короткий підсумок результату — для кожного запису.
-        </p>
-      </div>
+      )}
 
       <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
         {MODULES.map(({ id, label, icon: Icon }) => (

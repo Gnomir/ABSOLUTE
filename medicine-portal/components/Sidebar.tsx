@@ -14,6 +14,7 @@ import {
     FlaskConical,
     Gauge,
     HelpCircle,
+    History,
     LayoutDashboard,
     LogOut,
     MessageSquare,
@@ -49,11 +50,14 @@ const navItems: NavItem[] = [
     { href: '/genomics',        label: 'ГЕНОМІКА',      icon: Dna,             tag: 'DNA'  },
     { href: '/reports',         label: 'СЕРТИФІКАТИ',  icon: Award,           tag: 'CERT' },
     { href: '/compliance',      label: 'DRY RUN',       icon: ShieldCheck,     tag: 'EU'   },
-    // K-307 (19.09.2026, audit/findings/K.md): партнерське прохання --
-    // ІСТОРІЯ ДІЙ та ЛІЦЕНЗІЯ прибрані звідси; їхній вміст тепер
-    // рендериться безпосередньо в кабінеті (КАБІНЕТ, href='/', вище в
-    // цьому списку) через LicensePanel/HistoryPanel. Роути /history і
-    // /license лишаються живими (не 404), просто не в головному меню.
+    // K-330 (20.09.2026, audit/findings/K.md): свідомий відкат K-307
+    // (19.09.2026) -- партнер підтвердив: клікабельні докази рахунку в
+    // кабінеті (K-313) лишаються як є, але користувачу окремо потрібна
+    // повноцінна сторінка історії, не лише вбудований у кабінет виріз.
+    // /history жив і повнофункціональний ще з K-307 -- бракувало лише
+    // цього пункту меню. ЛІЦЕНЗІЯ (/license) лишається поза меню --
+    // цього повернення не просили.
+    { href: '/history',         label: 'ІСТОРІЯ',       icon: History,         tag: 'LOG'  },
     { href: '/assistant',       label: 'AI-ПОМІЧНИК',  icon: MessageSquare,   tag: 'AI'   },
     { href: '/integrations',    label: 'ІНТЕГРАЦІЇ',   icon: Puzzle,          tag: 'LAB'  },
     { href: '/developer',       label: 'РОЗРОБНИКАМ',  icon: Code2,           tag: 'API'  },

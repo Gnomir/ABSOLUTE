@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Activity, Atom, Beaker, CheckCircle2, ChevronDown, ChevronRight,
   ChevronUp, Dna, ExternalLink, FlaskConical, Key, Loader2, Mail,
@@ -11,11 +12,12 @@ import apiClient from '@/lib/api-client';
 import { useHistory, type HistoryItem } from '@/hooks/useHistory';
 import { SparkLine } from '@/components/module/MiniChart';
 // K-307 (19.09.2026, audit/findings/K.md): партнерське прохання --
-// /license та /history більше не окремі пункти меню (Sidebar.tsx);
-// їхній детальний вміст рендериться тут же, у кабінеті, компактно й
-// згорнуто за замовчуванням ("мінімалізм до деталей").
+// /license більше не окремий пункт меню (Sidebar.tsx); детальний вміст
+// рендериться тут же, у кабінеті, компактно й згорнуто за замовчуванням.
+// /history пройшов протилежний шлях: K-330 повернув пункт меню, K-332
+// (20.09.2026) прибрав inline-показ доказів (K-313) звідси зовсім --
+// клік на показник тепер веде на саму сторінку /history з фільтром.
 import { LicensePanel } from '@/components/LicensePanel';
-import { HistoryPanel } from '@/components/HistoryPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -300,23 +302,21 @@ export default function DashboardPage() {
   const [sessionCount, setSessionCount] = useState<number | null>(null);
   const [loadingAccount, setLoadingAccount] = useState(true);
   // K-307: collapsed by default -- expand-in-place instead of navigating
-  // to a separate /license or /history page.
+  // to a separate /license page.
   const [licenseExpanded, setLicenseExpanded] = useState(false);
-  const [historyExpanded, setHistoryExpanded] = useState(false);
-  // K-313: which tool's evidence to pre-filter HistoryPanel to when a
-  // scientist clicks a usage row to verify a count. null = unfiltered.
-  const [historyFilter, setHistoryFilter] = useState<{
-    // K-324 (19.09.2026): "genomics" added -- see the same fix's note at
-    // evidenceModule below (usageByTool.map) for why the fallback to
-    // 'pharma' would otherwise silently misfile every genomics click.
-    module: 'pharma' | 'chemistry' | 'pharma_chem' | 'genomics'; operations: string[]; label: string; total: number;
-  } | null>(null);
-  const historyPanelRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
+  // K-313 (19.09.2026) originally expanded HistoryPanel in place here so
+  // a scientist could verify a displayed usage count against real
+  // records. K-332 (20.09.2026, audit/findings/K.md) moved that evidence
+  // view onto its own page (/history, K-330 restored the menu entry) --
+  // navigate there with the same module/operations/label/total filter
+  // instead of expanding inline.
   function verifyUsage(module: 'pharma' | 'chemistry' | 'pharma_chem' | 'genomics', operations: string[], label: string, total: number) {
-    setHistoryFilter({ module, operations, label, total });
-    setHistoryExpanded(true);
-    requestAnimationFrame(() => historyPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const params = new URLSearchParams({
+      module, operations: operations.join(','), label, total: String(total),
+    });
+    router.push(`/history?${params.toString()}`);
   }
 
   // K-312: real usage across every tool -- see OperationSummaryItem above.
@@ -563,14 +563,12 @@ export default function DashboardPage() {
         <div style={panelStyle}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
             <div className="section-label">ОСТАННЯ ДІЯЛЬНІСТЬ</div>
-            {/* K-307: full history, expanded in-place -- was a separate
-                /history page linked from the main sidebar menu. */}
-            <button
-              onClick={() => setHistoryExpanded(v => !v)}
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-            >
-              ПОВНА ІСТОРІЯ {historyExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            </button>
+            {/* K-332 (20.09.2026): real navigation to the dedicated
+                /history page -- was an in-place expand/collapse toggle
+                (K-307) before K-330 restored the menu entry. */}
+            <Link href="/history" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              ПОВНА ІСТОРІЯ <ChevronRight size={11} />
+            </Link>
           </div>
           {historyManager.loading ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '1.5rem 0', justifyContent: 'center' }}>
@@ -607,23 +605,6 @@ export default function DashboardPage() {
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>Немає даних за останні 14 днів</p>
           )}
         </div>
-      </div>
-
-      {/* K-307: HistoryPanel renders its own bordered sub-panels.
-          K-313: historyFilter (set by clicking a usage row below) deep-
-          links it to the real records behind a displayed count -- the
-          `key` forces a clean remount so its internal state matches
-          whichever tool was just clicked. */}
-      <div ref={historyPanelRef}>
-        {historyExpanded && (
-          <HistoryPanel
-            key={historyFilter ? `${historyFilter.module}:${historyFilter.operations.join(',')}` : 'default'}
-            initialModule={historyFilter?.module}
-            initialOperations={historyFilter?.operations}
-            initialFilterLabel={historyFilter?.label}
-            initialFilterTotal={historyFilter?.total}
-          />
-        )}
       </div>
 
       {/* K-312: real per-tool usage — replaces a static "what we do"
