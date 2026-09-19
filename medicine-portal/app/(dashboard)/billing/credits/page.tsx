@@ -202,6 +202,52 @@ function PackageCard({ pkg, onPurchase, purchasing }: { pkg: CreditPackage; onPu
     );
 }
 
+// 2026-09-19 (партнер): "той блок що правий пустий, у ньому розмістити
+// коротко але з повним розумінням. Визначити користувачу, як і що він
+// отримає!" -- balance card used to stretch full-width with empty space
+// beside it; this fills that space with what a credit actually is,
+// grounded in the real deduction logic (api/utils/credit_manager.py::
+// deduct_credit() -- always exactly 1 QC, regardless of endpoint or
+// query complexity; api/routes/_engine_shared.py -- credits are the
+// pay-as-you-go path used only when no subscription plan is active,
+// deducted before compute runs so a failed deduction (402) never
+// charges for a query that didn't happen).
+function CreditsExplainer() {
+    const rows: { label: string; text: string }[] = [
+        {
+            label: '1 CREDIT = 1 ВИКЛИК',
+            text: 'Списується рівно 1 QC за будь-який виклик API — скринінг, ADMET, VQE, згортання білка, геноміка, пошук сполуки чи білка. Складність запиту на ціну не впливає.',
+        },
+        {
+            label: 'ЯКЩО У ВАС Є ПІДПИСКА',
+            text: 'Credits — це pay-as-you-go шлях без підписки. Коли активний тарифний план (Billing → Subscription), використовується його ліміт, а не баланс credits.',
+        },
+        {
+            label: 'КОЛИ САМЕ СПИСУЄТЬСЯ',
+            text: 'Атомарно, до початку обчислення. Якщо балансу не вистачає — запит одразу відхиляється (402), обчислення не запускається, тож оплата за невдалий виклик неможлива.',
+        },
+        {
+            label: 'ТЕРМІН ДІЇ',
+            text: 'Прив’язаний до придбаного пакета (колонка VALIDITY нижче), не до самого балансу — придбані credits не згорають одразу після одного невикористаного пакета.',
+        },
+    ];
+    return (
+        <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <span className="section-label">ЩО ВИ ОТРИМУЄТЕ</span>
+            {rows.map(r => (
+                <div key={r.label}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--cyan)', letterSpacing: '0.06em', marginBottom: '0.2rem' }}>
+                        {r.label}
+                    </div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', lineHeight: 1.55 }}>
+                        {r.text}
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function CreditsPage() {
@@ -324,14 +370,19 @@ export default function CreditsPage() {
                 </p>
             </div>
 
-            {/* Balance */}
+            {/* Balance -- split into 2 blocks (2026-09-19, партнер): the
+                balance card used to stretch full-width with an empty
+                right half; now paired with a real explainer instead. */}
             {loadingBalance ? (
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.1em' }}>LOADING BALANCE…</span>
                 </div>
             ) : balance ? (
-                <BalanceCard data={balance} onRefresh={loadBalance} />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem', alignItems: 'stretch' }}>
+                    <BalanceCard data={balance} onRefresh={loadBalance} />
+                    <CreditsExplainer />
+                </div>
             ) : null}
 
             {/* Purchase success/error */}

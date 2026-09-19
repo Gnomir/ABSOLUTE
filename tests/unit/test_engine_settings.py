@@ -575,6 +575,104 @@ class TestEngineSettingsEndpoints:
         assert "balanced" in preset_names
         assert "max_precision" in preset_names
 
+    def _mock_license_row_session(self, plan_type):
+        """AsyncSessionLocal() context manager whose SELECT returns a fake
+        License row with the given plan_type (a PlanType member or None)."""
+        from types import SimpleNamespace
+        row = SimpleNamespace(plan_type=plan_type) if plan_type is not None else None
+        exec_result = MagicMock()
+        exec_result.scalar_one_or_none.return_value = row
+        session = AsyncMock()
+        session.execute = AsyncMock(return_value=exec_result)
+        session.__aenter__ = AsyncMock(return_value=session)
+        session.__aexit__ = AsyncMock(return_value=False)
+        return session
+
+    def test_available_real_unlimited_key_includes_wasm(self, client):
+        """K-316: /engine-settings is a `public_paths` entry in
+        license_checker.py, so request.state.license is NEVER populated
+        for this route even with a real, valid X-License-Key -- every
+        account silently fell back to "starter" (confirmed live:
+        UNLIMITED-TEST-KEY-DEV -> "starter", WASM missing from MANUAL
+        OVERRIDE). _resolve_tier() must now resolve the real tier from
+        the PostgreSQL License row instead."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session(PlanType.UNLIMITED)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers("UNLIMITED-TEST-KEY-DEV"))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["tier"] == "unlimited"
+        assert "wasm" in data["available_modes"]
+        assert data["engines"]["wasm"]["available"] is True
+
+    def test_available_real_starter_key_excludes_wasm(self, client):
+        """Sanity check: a real STARTER-tier key must still correctly
+        exclude wasm -- this fix must resolve the real tier, not just
+        always grant everything."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session(PlanType.STARTER)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers("STARTER-TEST-KEY-001"))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["tier"] == "starter"
+        assert "wasm" not in data["available_modes"]
+
+    def test_available_no_license_key_falls_back_to_starter(self, client):
+        """No X-License-Key at all (free-tier browser session) must not
+        attempt a DB lookup and must fall back to the "starter" default,
+        same as before this fix."""
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers={"Authorization": "Bearer tok"})
+        assert resp.status_code == 200
+        assert resp.json()["tier"] == "starter"
+
+    def test_available_unknown_license_key_falls_back_to_starter(self, client):
+        """A key with no matching License row (typo, revoked, fake) must
+        fall back to "starter", not crash or silently grant access."""
+        session = self._mock_license_row_session(None)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.get("/api/v1/engine-settings/available",
+                              headers=_auth_headers("NOT-A-REAL-KEY"))
+        assert resp.status_code == 200
+        assert resp.json()["tier"] == "starter"
+
+    def test_put_unlimited_key_can_select_wasm(self, client):
+        """K-316: PUT with mode=wasm must NOT 403 for a real UNLIMITED-tier
+        key -- confirmed live this previously always rejected with
+        "requires Professional tier or above", for every real user."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session(PlanType.UNLIMITED)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session), \
+             patch("api.routes.engine_settings._pg_upsert", new_callable=AsyncMock), \
+             patch("api.routes.engine_settings._set_mode_in_redis"):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "wasm"},
+                              headers=_auth_headers("UNLIMITED-TEST-KEY-DEV"))
+        assert resp.status_code == 200
+        assert resp.json()["mode"] == "wasm"
+
+    def test_put_starter_key_still_rejects_wasm(self, client):
+        """Sanity check: a real STARTER-tier key must still correctly be
+        rejected for wasm -- this fix must resolve the real tier, not
+        just always grant everything."""
+        from api.db.models import PlanType
+        session = self._mock_license_row_session(PlanType.STARTER)
+        with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
+             patch("api.db.database.AsyncSessionLocal", return_value=session):
+            resp = client.put("/api/v1/engine-settings",
+                              json={"mode": "wasm"},
+                              headers=_auth_headers("STARTER-TEST-KEY-001"))
+        assert resp.status_code == 403
+
     def test_license_key_masked_in_response(self, client):
         with patch("api.routes.engine_settings._require_jwt", new_callable=AsyncMock, return_value={"user_id": "u1"}), \
              patch("api.routes.engine_settings._get_mode_from_redis", return_value="rust_native"):

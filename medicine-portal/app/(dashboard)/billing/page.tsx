@@ -259,7 +259,12 @@ export default function BillingPage() {
                 </div>
             </div>
 
-            {/* Invoice History */}
+            {/* Invoice History -- 2026-09-19 (партнер): а client with no
+                subscription and no invoices has nothing to show here yet;
+                an empty "NO INVOICES YET" panel before a first purchase
+                is noise, not information. Real content (subscription OR
+                actual invoices) is required for this block to render. */}
+            {(subscription || invoices.length > 0) && (
             <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
                     <Download size={11} style={{ color: 'var(--cyan)' }} />
@@ -312,6 +317,7 @@ export default function BillingPage() {
                     </div>
                 )}
             </div>
+            )}
         </div>
     );
 }

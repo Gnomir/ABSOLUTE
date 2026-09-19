@@ -97,6 +97,52 @@ def _pseudo_license_key(user_id: str) -> str:
     return f"u_{digest}"
 
 
+async def _resolve_tier(request: Request) -> str:
+    """Resolve the caller's REAL license tier, independent of
+    `request.state.license`.
+
+    2026-09-19 (K-316): `/api/v1/engine-settings` is deliberately listed
+    in `license_checker.py::_is_quantum_endpoint()`'s `public_paths`
+    ("engine preference — JWT-gated, not license-gated") so a missing
+    X-License-Key never 401s here — but that also means the middleware
+    NEVER populates `request.state.license` for this route, even when
+    the caller DOES send a real, valid X-License-Key. Every account,
+    regardless of real tier, silently fell back to the "starter" default
+    below — confirmed live: a real UNLIMITED-tier key
+    (`UNLIMITED-TEST-KEY-DEV`) still returned `"tier": "starter"`, hiding
+    WASM Log-Scalar in the Settings → Compute Engine → MANUAL OVERRIDE
+    list (only AUTO/RUST NATIVE/PYTHON FALLBACK shown) and rejecting a
+    PUT to `mode=wasm` with a bogus 403 "requires Professional tier".
+
+    Resolves the tier directly from the PostgreSQL License row when a
+    real X-License-Key header is present (same pattern as
+    `api/routes/license.py::_get_license_pg`/`_tier_str`), falling back
+    to `request.state.license` (TEST_MODE / dev-mode-safe-path bypass —
+    those DO set it) and finally "starter" only when neither has
+    anything real to offer.
+    """
+    real_key = request.headers.get("X-License-Key", "").strip()
+    if real_key:
+        try:
+            from api.db.database import AsyncSessionLocal
+            from api.db.models import License
+            from sqlalchemy import select
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(
+                    select(License).where(License.license_key == real_key)
+                )
+                row = result.scalar_one_or_none()
+            if row is not None:
+                if row.plan_type is None:
+                    return "free"
+                return row.plan_type.value if hasattr(row.plan_type, "value") else str(row.plan_type).lower()
+        except Exception as e:
+            logger.warning("engine_settings tier resolution DB lookup failed: %s", e)
+
+    license_info = getattr(request.state, "license", {}) or {}
+    return license_info.get("tier", "starter")
+
+
 async def _resolve_identity(request: Request) -> tuple[str, dict]:
     """JWT-authenticated user -> (engine_preferences key, decoded token).
 
@@ -209,8 +255,7 @@ async def get_engine_settings(request: Request):
     # existing endpoint test mocks it out. Confirmed live against the real
     # Docker container before this fix (TypeError: missing 1 required
     # positional argument: 'tier').
-    license_info = getattr(request.state, "license", {}) or {}
-    tier = license_info.get("tier", "starter")
+    tier = await _resolve_tier(request)
     mode = _get_mode_from_redis(license_key, tier)
     source = "redis" if mode else None
     preset_name: Optional[str] = None
@@ -262,8 +307,7 @@ async def update_engine_settings(
         preset_label = body.preset
 
     # Check tier access for wasm
-    license_info = getattr(request.state, "license", {}) or {}
-    tier = license_info.get("tier", "starter")
+    tier = await _resolve_tier(request)
     allowed = _TIER_ENGINES.get(tier, _TIER_ENGINES["starter"])
     if resolved_mode not in allowed:
         raise HTTPException(
@@ -296,35 +340,44 @@ async def update_engine_settings(
 async def get_available_engines(request: Request):
     """Return engines and presets available for this license tier."""
     await _require_jwt(request)
-    license_info = getattr(request.state, "license", {}) or {}
-    tier = license_info.get("tier", "starter")
+    tier = await _resolve_tier(request)
     available_modes = _TIER_ENGINES.get(tier, _TIER_ENGINES["starter"])
 
+    # K-317 (2026-09-19, партнер): throughput figures are the measured
+    # numbers in docs/ARCHITECTURE.md (Rust Native 1.25B avg/1.35B peak,
+    # WASM SIMD128 135M avg/150M peak) -- not the "150-200M" recalled
+    # verbally, which this repo's own benchmark doesn't back. Precision
+    # framing follows core/log_scalar_regime.py's canonical 3-regime
+    # dispatcher: WASM always runs the log-scalar log₂(P_fail) pipeline
+    # (verified 0% error vs a 100-digit Decimal reference,
+    # docs/ARCHITECTURE.md), independent of Poincaré-disk routing --
+    # Auto is what decides Rust-vs-WASM by N; WASM selected directly
+    # never touches that router at all.
     return {
         "tier": tier,
         "available_modes": available_modes,
         "engines": {
             "auto": {
                 "label": "Auto (Poincaré Disk)",
-                "description": "Automatic routing via R(N) = tanh(log₂(N+1)/10). Default.",
+                "description": "Routes by N via the Poincaré-disk metric R(N): N≤1023 → Rust Native, N>1023 → WASM Log-Scalar, no regression at the boundary.",
                 "throughput": "up to 1.35B ops/sec",
                 "available": True,
             },
             "rust_native": {
                 "label": "Rust Native",
-                "description": "Force Rust computation. 1.35B ops/sec. Caps at N=1023.",
-                "throughput": "1.35B ops/sec",
+                "description": "Force Rust computation. 1.25B ops/sec avg (1.35B peak). Caps at N=1023. Maximum speed for interactive/real-time work.",
+                "throughput": "1.25B ops/sec avg (1.35B peak)",
                 "available": "rust_native" in available_modes,
             },
             "wasm": {
                 "label": "WASM Log-Scalar",
-                "description": "Force WASM engine. 150M ops/sec. Handles N > 1023.",
-                "throughput": "150M ops/sec",
+                "description": "Force WASM engine — does NOT use Poincaré-disk routing, always runs the log-scalar log₂(P_fail) pipeline (0% error vs a 100-digit Decimal reference). Handles N > 1023 (up to 5B). Pick this directly when guaranteed precision matters more than raw speed.",
+                "throughput": "135M ops/sec avg (150M peak)",
                 "available": "wasm" in available_modes,
             },
             "python": {
                 "label": "Python Fallback",
-                "description": "Emergency pure-Python O(1). ~1,200 ops/sec. Not recommended.",
+                "description": "Emergency pure-Python O(1) stub, not a separate compute core — used only when Rust/WASM are both unavailable. ~1,200 ops/sec. Not recommended.",
                 "throughput": "~1,200 ops/sec",
                 "available": "python" in available_modes,
             },
@@ -334,21 +387,21 @@ async def get_available_engines(request: Request):
                 "name": "max_speed",
                 "resolves_to": "rust_native",
                 "label": "Max Speed",
-                "description": "Force Rust Native (1.35B ops/sec). Best for emergency/real-time.",
+                "description": "Force Rust Native (1.25B ops/sec avg, 1.35B peak). Best for interactive/real-time work, N≤1023.",
                 "available": "rust_native" in available_modes,
             },
             {
                 "name": "balanced",
                 "resolves_to": "auto",
                 "label": "Balanced",
-                "description": "Auto Poincaré Disk routing (default). Optimal for most workloads.",
+                "description": "Auto Poincaré Disk routing (default): Rust Native for N≤1023, WASM Log-Scalar beyond it. Optimal for most workloads.",
                 "available": True,
             },
             {
                 "name": "max_precision",
                 "resolves_to": "wasm",
                 "label": "Max Precision",
-                "description": "Force WASM Log-Scalar. Best for research, large N > 1023.",
+                "description": "Force WASM Log-Scalar directly (bypasses Poincaré routing). Guaranteed precision, no loss of significant digits — best when correctness matters more than speed.",
                 "available": "wasm" in available_modes,
             },
         ],
@@ -369,8 +422,7 @@ async def reset_engine_settings(request: Request):
     # WRONG key, so a reset call never actually cleared the cached mode
     # (confirmed live: GET after PUT+RESET still returned the pre-reset
     # mode). Aligned to the same resolution PUT/GET already use.
-    license_info = getattr(request.state, "license", {}) or {}
-    tier = license_info.get("tier", "starter")
+    tier = await _resolve_tier(request)
 
     await _pg_delete(license_key)
     _evict_redis(license_key, tier=tier)  # CRITICAL: Pass tier
