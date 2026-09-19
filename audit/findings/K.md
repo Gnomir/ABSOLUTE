@@ -18034,4 +18034,101 @@ last-write-wins (реальний Postgres, 2 сценарії), export
 
 ---
 
+## K-329 (19.09.2026) — Compound Trust Passport: один зведений PDF-документ довіри на сполуку
+
+**Контекст:** партнер запропонував ідею продукту — інструмент, що дає
+малій лабораторії без грошей на "залізо" чи бренд великої pharma-
+компанії той самий рівень довіри до in-silico результату, який зараз
+можуть собі дозволити лише великі гравці. **Перед плануванням
+проведено обов'язковий Етап 3** — виявилось, що ядро ідеї вже майже
+повністю реалізоване: `docs/papers/PAPER_TARGET_TRIAGE_DOSSIER_2026.md`
+формалізує саме цю 7-компонентну методологію, а `DiscoveryResult`
+(`api/routes/pharma_discovery.py`) вже реально повертає ВСІ компоненти
+в ОДНІЙ відповіді. Реальна прогалина — вужча: наявний
+`POST /publish/certificate` (`api/routes/publication_pack.py`) приймає
+лише один хеш + вільний текст до 200 символів, структурно не може
+вмістити повний пакет доказів; `_persist_pharma_history()` зберігає в
+БД лише тонкий підсумок — повний `DiscoveryResult` існує тільки в
+одноразовій HTTP-відповіді.
+
+**Реалізація:**
+- Новий `POST /publish/compound-passport`
+  (`api/routes/publication_pack.py`) — новий `CompoundPassportRequest`
+  (дзеркалить РЕАЛЬНІ JSON-ключі `DiscoveryResult`, не назви полів
+  dataclass — знайдено й виправлено розбіжність: відповідь має
+  `admet_best`, не `admet`; `best_binding_score` як окреме поле не
+  існує взагалі, біндинг береться з `best_compound.binding_affinity_kcal_mol`).
+- `_render_passport_pdf()` — той самий залежний-від-нуля прийом
+  сирого PDF (`_build_pdf_bytes()`), але висота сторінки рахується
+  динамічно від кількості секцій, а не жорстко 850pt.
+- Опційне приєднання **Universal VQE** ab-initio результату тієї ж
+  сполуки за `vqe_job_id` (`api/utils/vqe_jobs.py::get_job()`, та сама
+  IDOR-перевірка `account_id`, що вже має
+  `GET /pharma/ab-initio-vqe/jobs/{job_id}`) — єдиний компонент
+  методології Target Triage Dossier, якого `DiscoveryResult` сам не
+  містить.
+- Новий `medicine-portal/components/CompoundPassportButton.tsx` —
+  окремий від `PublicationPackButtons.tsx` (щоб не ризикувати вже
+  живим кодом), той самий blob+ObjectURL патерн завантаження,
+  опційний `<select>` з реальними завершеними VQE-джобами користувача.
+  Підключено в `discover/page.tsx` поруч з `PublicationPackButtons`.
+
+**Живі баги, знайдені й виправлені під час рендерингу реальних
+даних:** `evidence_package`/`annex_iv_gap_analysis` мають вкладену
+структуру (nested dict/list), яку generic `_fmt_kv_lines()` мовчки
+пропускає — секція виходила порожньою; написано окрему обробку для
+обох. `blockchain_anchor` рендерився як завжди-успішний (`tx_hash`/
+`contract_address`) — реальна форма
+(`pharma_discovery.py::_try_anchor_receipt()`) — це або
+`{anchored: True, tx_hash, contract_address}`, або
+`{anchored: False, reason}`, ніколи разом; виправлено гілкуванням.
+Довгі рядки (`Standards`, `Method`) виходили за межі сторінки —
+додано `textwrap.wrap()`.
+
+**Живо перевірено (усі 4 рівні):**
+1. **Ядро:** 24 нових unit-тести (`tests/unit/test_publication_pack.py`
+   — `_pdf_escape`, `_fmt_kv_lines`, `CompoundPassportRequest`,
+   `_build_passport_sections` (умовні секції, VQE completed/pending,
+   blockchain anchored/not), `_render_passport_pdf`, ендпоінт (200,
+   404 неіснуючий VQE-job, 403 чужий VQE-job — той самий IDOR-тест,
+   що вже має `pharma_vqe_universal.py`)). 32→**56/56**.
+2. **API живо** (реальний перезібраний `absolute-api`): реальний
+   `POST /pharma/discovery/screen` на EGFR (real_compound_library) →
+   реальний `POST /publish/compound-passport` з цим результатом →
+   валідний PDF (4955 байт, підтверджено реальним PDF-рендерером —
+   всі 7 секцій, включно з реальним EU AI Act сертифікатом,
+   Annex IV gap-analysis, reproducibility receipt). Окремо: реальний
+   VQE-джоб на H2 (`[H][H]`, sto-3g) → приєднано за `vqe_job_id` →
+   PDF містить реальні енергії (`E_vqe=-1.13665453`,
+   `E_exact=-1.13665458 Hartree`), паретни в SMILES коректно
+   екрановані (`\(reference\)`).
+3. **SDK/CLI** — не застосовується (веб-only фіча).
+4. **UI живо** (реальний перезібраний `absolute-web`, реальний клік у
+   браузері, admin-акаунт): реальний скринінг EGFR → кнопка "Паспорт"
+   і дропдаун "+ VQE (опційно)" реально рендеряться поруч із PDF/
+   BibTeX → дропдаун реально підвантажив список завершених VQE-джобів
+   користувача (`GET /pharma/ab-initio-vqe/jobs?limit=20`, підтверджено
+   через `read_network_requests` + логи контейнера) → клік "Паспорт"
+   → реальний `POST /publish/compound-passport` → `200 OK` (підтверджено
+   мережевим запитом з реального браузера, не лише curl).
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро | ✅ **56/56** (`tests/unit/test_publication_pack.py`, +24 нових) |
+| 2. API живо | ✅ реальний скринінг + реальний VQE-джоб → реальний PDF, перевірено PDF-рендерером |
+| 3. SDK/CLI | — не застосовується |
+| 4. UI живо | ✅ реальний клік у браузері, реальний мережевий запит підтверджено |
+
+**Файли:** `api/routes/publication_pack.py`
+(`CompoundPassportRequest`, `_pdf_escape`, `_fmt_kv_lines`,
+`_build_passport_sections`, `_render_passport_pdf`,
+`POST /compound-passport`),
+`medicine-portal/components/CompoundPassportButton.tsx` (новий),
+`medicine-portal/app/(dashboard)/discover/page.tsx` (підключення),
+`tests/unit/test_publication_pack.py` (+24 тести).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

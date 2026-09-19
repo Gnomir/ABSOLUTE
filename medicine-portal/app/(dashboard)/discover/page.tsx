@@ -8,6 +8,7 @@ import {
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
+import { CompoundPassportButton } from '@/components/CompoundPassportButton';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
 
@@ -764,11 +765,25 @@ export default function DiscoverPage() {
                     Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
                   </div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
-                  <div style={{ marginLeft: 'auto' }}>
+                  <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                     <PublicationPackButtons
                       certificateHash={result.certificate.immutable_hash}
                       computationType="virtual_screening"
                       resultSummary={result.lead_compounds[0] ? `Top hit: ${result.lead_compounds[0].compound_id}, binding=${result.lead_compounds[0].binding_affinity_kcal_mol} kcal/mol` : undefined}
+                    />
+                    <CompoundPassportButton
+                      pipelineId={result.pipeline_id}
+                      target={result.target}
+                      dataSource={result.data_source}
+                      bestCompound={result.best_compound}
+                      admetBest={result.admet_best}
+                      certificate={result.certificate}
+                      evidencePackage={result.evidence_package}
+                      annexIvGapAnalysis={result.annex_iv_gap_analysis}
+                      methodologyDisclosure={result.methodology_disclosure}
+                      controlledSubstanceNotice={result.controlled_substance_notice}
+                      blockchainAnchor={result.blockchain_anchor}
+                      reproducibilityReceipt={result.reproducibility_receipt}
                     />
                   </div>
                 </div>
