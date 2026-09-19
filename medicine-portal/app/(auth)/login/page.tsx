@@ -104,6 +104,21 @@ export default function LoginPage() {
             if (response.data.csrf_token) {
                 setCSRFToken(response.data.csrf_token);
             }
+            // K-323 (19.09.2026, live-verified): a stale license_key from a
+            // PREVIOUS account on this same browser silently survives a
+            // fresh login unless explicitly cleared here -- logout() already
+            // clears it (auth-context.tsx), but any path that reaches this
+            // form without going through logout first (JWT expiry redirect,
+            // or simply navigating to /login while another session's cookie
+            // is still live -- exactly how this was caught) does not. Without
+            // this, K-322's auto-recovery (app/(dashboard)/layout.tsx) never
+            // even runs, because its guard is "only fetch when localStorage.
+            // license_key is empty" -- it silently keeps sending the WRONG
+            // account's key, and the new account reports things like
+            // "unlimited tier but no credits" instead of its own real state.
+            localStorage.removeItem('license_key');
+            sessionStorage.removeItem('license_key_auto_sync_attempted');
+            sessionStorage.removeItem('license_banner_dismissed');
             toast.success('Authentication successful');
             router.push('/');
         } catch (error: any) {
