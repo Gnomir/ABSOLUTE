@@ -18999,4 +18999,280 @@ JSX-блок, лише інша позиція в дереві — нуль зм
 
 ---
 
+## K-342 (21.09.2026) — повний QA-прохід перед розгортанням: усі 28 сторінок + усі інструменти
+
+**Контекст:** партнер прямо попросив останній тест перед розгортанням
+— "перейди на сайт, і протестуй усі сторінки, усі інструменти". Пройдено
+всі 28 `page.tsx` у `medicine-portal` (enum `find app -name "page.tsx"`),
+для "інструментів" (ask/screen/chem/genomics/reports/compliance) —
+реальні функціональні тести з реальними обчисленнями, не лише
+завантаження сторінки. 3 знахідки нижче.
+
+### 1. PAGE_META-баг (той самий клас, що K-340) — рецидив на 4 нових маршрутах
+
+`(dashboard)/layout.tsx`'s `PAGE_META`-мапа (рядок 14, коментар
+"Deliberately small — 4 destinations total" — застарілий коментар,
+мапа давно виросла за межі 4) не мала записів для
+`/admin/contracts`, `/admin/monitoring`, `/billing/credits`,
+`/compliance` — усі 4 показували заголовок хедера "КАБІНЕТ" замість
+реального (внутрішній `<h1>` сторінки був правильний, лише хедер-шапка
+брехала). Виправлено додаванням 4 записів (реальні `<h1>`-тексти
+зчитані з кожного файлу):
+
+```tsx
+'/billing/credits': { title: 'QUANTUM CREDITS', module: 'БАЛАНС ТА ІСТОРІЯ СПИСАНЬ' },
+'/compliance':      { title: 'DRY RUN',        module: 'PRE-COMPLIANCE DRY RUN TOOLKIT — 11 ПЕРЕВІРОК' },
+'/admin/contracts': { title: 'КОНТРАКТНІ ПАКЕТИ', module: 'АДМІН · КОРПОРАТИВНІ УГОДИ' },
+'/admin/monitoring': { title: 'СТАТИСТИКА ЯДРА', module: 'АДМІН · СТАН ОБЧИСЛЮВАЛЬНИХ ДВИГУНІВ' },
+```
+
+**Живо перевірено:** `npx tsc --noEmit` чисто, `docker compose build
+web && docker compose up -d web`, усі 4 маршрути в передеплоєному
+браузері тепер показують правильний заголовок хедера
+(QUANTUM CREDITS / DRY RUN / КОНТРАКТНІ ПАКЕТИ / СТАТИСТИКА ЯДРА).
+`npm test` — 11/11 passed (без регресій).
+
+### 2. ECONNRESET на codon-optimization — транзієнтний, НЕ код-баг
+
+Живий клік "Оптимізувати кодони" (`/genomics`, реальна E. coli
+послідовність) одноразово впав з "Request failed with status code
+500". `docker logs absolute-web` показав `Failed to proxy
+http://api:8000/api/v1/genomics/optimize-codon Error: socket hang up
+{ code: 'ECONNRESET' }` — обрив мережі між `web`- і `api`-контейнерами
+Docker/WSL2, не помилка коду. Підтверджено: (a) прямий `curl -X POST`
+на той самий ендпоінт з тим самим payload — реальна 200-відповідь,
+реальні дані (17 кодонів, 11 замінено, CAI 0.7872→1.0, GC
+41.2%→58.8%); (b) негайний повтор того самого кліка в браузері —
+успіх, ідентичні дані до curl. Не відтворюється — документується за
+Принципом 5 (`WORK_DISCIPLINE.md`), фіксу не потребує.
+
+### 3. `/integrations/cli`: довідник CLI/MCP застарів — не покриває prefilter/unified
+
+Секція "КОМАНДИ (10, з реальними прикладами)" і список MCP-тулів (19)
+на `/integrations/cli` не згадують `aqoe prefilter`/`aqoe unified`
+(CLI, живі, K-254/K-336) і `prefilter_screen`/
+`prefilter_docking_export`/`unified_pipeline_screen` (MCP-тули, живі,
+K-336) — реальна прогалина в довідковому контенті. **НЕ виправлено
+цим проходом** — окрема задача контенту, не входила в явний обсяг
+"протестуй усі сторінки"; потребує окремого рішення партнера,
+виправляти чи ні.
+
+### Побічна знахідка (не пов'язана з QA-обходом, не виправлено)
+
+`(auth)/access-denied/page.tsx` і `(auth)/verify-email/page.tsx` —
+єдині 2 сторінки в усьому `medicine-portal`, які досі використовують
+сирі Tailwind dark-mode класи (`bg-white/95 dark:bg-zinc-900`,
+градієнтні кнопки) замість токенів "Clinical Design System"
+(`globals.css`) і повністю англійською мовою, тоді як решта сайту
+(включно з сусіднім `(auth)/2fa/verify/page.tsx`, який коректно
+використовує систему) — українською. Не виправлено — окрема,
+некритична (сторінки рідко відвідувані: лише за простроченою
+ліцензією чи одразу після реєстрації) задача дизайну/i18n поза
+обсягом цього проходу.
+
+### Повний перелік перевірених сторінок (28 `page.tsx`)
+
+Реальні функціональні тести (клік → реальне обчислення → реальний
+результат): `/ask` (PubChem-пошук), `/screen` (реальний скринінг),
+`/chem` (реальне згортання + VQE), `/genomics` (кодони, RNA-fold,
+CRISPR), `/reports` (EU AI Act Article 9), `/compliance` (Dry Run).
+Лише завантаження + перевірка консолі (без функціональних кліків,
+нижчий ризик прихованої логічної помилки): `/cabinet`, `/discover`,
+`/library`, `/prefilter`, `/unified`, `/history`, `/integrations`,
+`/integrations/cli`, `/developer`, `/assistant`, `/billing`,
+`/billing/credits`, `/license`, `/settings`, `/help`, `/services`,
+`/admin/monitoring`, `/admin/contracts`, `/` (лендінг), `/login`,
+`/register`, `/access-denied`, `/verify-email`, `/2fa/verify`. Усі —
+0 console-помилок, коректний рендер.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1-3. Ядро/API/SDK | не торкались — це UI-QA-прохід |
+| 4. Сайт/UI | ✅ усі 28 сторінок живо перевірено; 4 знайдені й виправлені header-заголовки живо переверифіковано на передеплоєному контейнері |
+
+**Файли:** `app/(dashboard)/layout.tsx` (4 нових записи PAGE_META).
+
+**Не зроблено цим проходом:** фікс CLI/MCP довідника
+(`/integrations/cli`) — очікує рішення партнера; фікс дизайну/i18n
+`access-denied`/`verify-email` — окрема, некритична задача.
+
+---
+
+## K-343 (21.09.2026) — список контрактних користувачів на `/admin/contracts` + пункт меню
+
+**Контекст:** партнерське прохання (двома кроками, після K-342): (1) під
+формою на `/admin/contracts` додати список усіх контрактних
+користувачів з датою додавання в групу; (2) додати в головне меню
+пункт-посилання на `/admin/contracts` (видимий лише адміністратору),
+і звірити, чи існують ще адмінські сторінки без пункту меню.
+
+**Розслідування:** `api/routes/admin_contracts.py` мав лише
+`GET /admin/contracts/{user_id}` (пошук за конкретним `user_id`) —
+жодного ендпоінта для списку всіх контрактників. `License`-модель
+(`api/db/models.py`) уже мала `created_at` (`server_default=func.now()`)
+— саме "дата, коли додан в групу контрактник", просто ніде не
+виводилась. `find app/\(dashboard\)/admin -name page.tsx` підтвердив:
+у системі лише 2 адмінські сторінки — `/admin/monitoring` (вже мала
+пункт меню, `adminOnly: true`, K-... /28.08.2026) і `/admin/contracts`
+(не мала жодного пункту меню — досяжна лише прямим посиланням).
+
+**Реалізація:**
+- `api/routes/admin_contracts.py`: новий `GET /admin/contracts`
+  (список, без `{user_id}`) — усі ліцензії з `plan_type=CONTRACT`,
+  сортовані за `created_at DESC`. Повертає `user_id`, `license_key`,
+  `status`, `created_at`, `expires_at`, `is_configured`,
+  `contract_number` для кожного запису.
+- `app/(dashboard)/admin/contracts/page.tsx`: таблиця під формою
+  створення — USER_ID / ДОДАНО В ГРУПУ / СТАТУС / № ДОГОВОРУ / кнопка
+  "ВІДКРИТИ" (заповнює `userId` і викликає `GET /admin/contracts/
+  {user_id}` для того рядка). Автозавантаження при вході на сторінку
+  (`useEffect`), і повторне завантаження одразу після `createContract()`
+  так новостворений контракт з'являється в списку без ручного
+  оновлення сторінки. `loadContract()` прийняв опційний
+  `idOverride`-параметр — виклик з кнопки "ВІДКРИТИ" передає
+  `c.user_id` напряму, а не покладається на щойно виставлений (і ще не
+  застосований через React-батчинг) стан `userId`, що інакше читало б
+  застаріле значення в тому ж рендер-циклі.
+- `components/Sidebar.tsx`: новий пункт `{ href: '/admin/contracts',
+  label: 'КОНТРАКТИ', icon: FileText, tag: 'ADM', adminOnly: true }` —
+  той самий `adminOnly`-патерн, що вже живо перевірений для ЯДРО
+  (28.08.2026): фільтрується в компоненті (`navItems.filter(item =>
+  !item.adminOnly || user?.role === 'admin')`), звичайному
+  користувачу взагалі не рендериться в DOM, не лише прихований CSS.
+
+**Живо перевірено:** `npx tsc --noEmit` чисто, `docker compose build
+api web && docker compose up -d api web`, у передеплоєному браузері —
+`/admin/contracts` показує реальну таблицю з 2 записами (`created_at`
+з реальних рядків БД: `obukhivua@gmail.com` 19.09.2026,
+`k306-test-...@pharma-lab.example` 18.09.2026 — другий рядок партнер
+підтвердив лишити як є, це тестовий артефакт минулої live-перевірки
+K-306, не видаляти); клік на пункт меню "КОНТРАКТИ" (внизу списку,
+під "ЯДРО") коректно переходить і підсвічує active-стан; заголовок
+хедера правильний (K-342's фікс). `npm test` — 11/11 passed.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 2. API | ✅ живий `GET /admin/contracts` на передеплоєному `absolute-api` — реальні дані з `licenses` |
+| 4. Сайт/UI | ✅ живо перевірено на передеплоєному `absolute-web` — таблиця, кнопка "ВІДКРИТИ", пункт меню, active-стан |
+
+**Файли:** `api/routes/admin_contracts.py` (новий `GET /admin/contracts`),
+`app/(dashboard)/admin/contracts/page.tsx` (таблиця + `idOverride`-фікс),
+`components/Sidebar.tsx` (новий пункт меню).
+
+---
+
+## K-344 (21.09.2026) — підписка не нараховувала Quantum Credits
+
+**Контекст:** партнер, живо: "коли користувач купує підписку на 1міс,
+йому не нараховуются кредити. Потрібно розрахувати кредити виходячи з
+пакетів... За 1 долар клієнт отримує 5 кредитів." + 3 приклади:
+starter $29→150, professional $49→250, enterprise $79→400.
+
+**Розслідування:** `api/routes/subscriptions.py`'s `subscribe()`/
+`upgrade_subscription()` (dev-mode) і `stripe_webhook()`'s
+`invoice.payment_succeeded` (реальний Stripe) активували підписку й
+ліцензію, але ніколи не викликали `api.utils.credit_manager.add_credits()`
+— клієнт платив за план і не отримував жодного кредиту. Формула
+"5 QC/$1, округлено до найближчих 50" точно відтворює всі 3 приклади
+партнера (29*5=145→150, 49*5=245→250, 79*5=395→400) і узгоджена з
+річними цінами тих самих планів без окремої таблиці (290/490/790$*5 —
+уже кратні 50, округлення не змінює значення).
+
+**Реалізація:** `_subscription_credits(amount_cents)` (5 QC/$1,
+round-to-50) + `_grant_subscription_credits()` (best-effort, ніколи не
+блокує саму підписку при збої, той самий захисний патерн, що
+`_provision_license`). Підключено в 3 місцях:
+- `subscribe()` dev-mode — нараховує повну суму нового плану одразу;
+- `upgrade_subscription()` dev-mode — нараховує лише ДЕЛЬТУ між новим і
+  старим планом (щоб не задвоїти те, що вже нараховано при підписці/
+  останньому поновленні); downgrade (від'ємна дельта) не нараховує й
+  не забирає нічого;
+- `stripe_webhook()`'s `invoice.payment_succeeded` — єдиний реальний
+  Stripe-хук, що покриває першу оплату, кожне місячне/річне поновлення
+  і прорейтований апгрейд одразу, рахуючи від реального `amount_paid`
+  інвойсу (не від прайс-листа плану) — самоузгоджено з 5 QC/$1 без
+  окремої proration-математики.
+
+**Живо перевірено:** admin-акаунт (enterprise, баланс 14 545 774)
+понижено на `starter` через `POST /billing/upgrade` — баланс не
+змінився (без clawback); піднято назад на `enterprise` — баланс
++250 QC (`14546024`), точно дельта `400-150`. `credit_ledger`
+підтверджує запис `type=subscription_grant,
+package=subscription:enterprise:monthly, amount=250`. `pytest`
+(`test_billing_phase5.py`+`test_credits.py`+`test_developer_billing.py`+
+`test_license_billing.py`) — 100/101 passed; 1 падіння
+(`test_update_subscription_plan_actually_persists`) непов'язане з цим
+фіксом -- SQLite-дзеркало (`api/db/failover.py`) бракує колонки
+`cancel_at_period_end` (той самий клас дрейфу схеми, що K-328),
+Postgres circuit breaker переключився на застарілий фолбек під час
+тесту -- документується окремо, не виправлено в межах цієї задачі.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/формула | ✅ `_subscription_credits()` точно відтворює всі 3 приклади партнера + обидві річні варіації |
+| 2. API | ✅ живо перевірено на передеплоєному `absolute-api` — реальний баланс/ledger |
+| 3. Webhook (реальний Stripe) | не перевірено живо (потребує реального Stripe test-event, поза обсягом dev-середовища) -- код симетричний до вже перевіреного dev-mode шляху |
+
+**Файли:** `api/routes/subscriptions.py` (`_subscription_credits`,
+`_grant_subscription_credits`, підключення в 3 місцях).
+
+---
+
+## K-345 (21.09.2026) — уніфіковано ціну/кредит у 4 service-bundle пакетах
+
+**Контекст:** партнер, живо: "зараз послуги оцінюються одна дорожче
+другой ще дорожче... Клієнт платить за виклик, а не за цілісну
+операцію" — вказав переглянути `/billing/credits`'s 4 пакети.
+
+**Розслідування:** `service_bundles_001_reprice.py` (K-308,
+19.09.2026) встановив 4 пакети з РІЗНОЮ ціною за кредит, попри те що
+`deduct_credit()` (`api/utils/credit_manager.py`) списує рівно 1
+credit за будь-який виклик API, незалежно від інструмента —
+об'єктивно однакова "вартість" виклику з погляду системи:
+
+| Пакет | Було | $/credit |
+|---|---:|---:|
+| svc_admet | $1 / 5cr | $0.200 (вже правильно) |
+| svc_chemistry_vqe | $2 / 5cr | $0.400 (2x дорожче) |
+| svc_screening_cert | $5 / 20cr | $0.250 (1.25x дорожче) |
+| svc_full_pipeline | $8 / 30cr | $0.267 (1.33x дорожче) |
+
+**Реалізація:** нова Alembic-міграція
+`credit_packages_002_reprice_uniform.py` (head після `ha_failover_001`)
+— UPDATE `credits_amount` для 3 пакетів до курсу $0.200/credit (5
+QC/$1, той самий курс, що K-344 і що вже мав `svc_admet`), ціна в
+доларах не змінена (partner-confirmed price points з K-308
+лишаються):
+
+| Пакет | Стало | $/credit |
+|---|---:|---:|
+| svc_admet | $1 / 5cr | $0.200 |
+| svc_chemistry_vqe | $2 / 10cr | $0.200 |
+| svc_screening_cert | $5 / 25cr | $0.200 |
+| svc_full_pipeline | $8 / 40cr | $0.200 |
+
+**Живо перевірено:** `docker compose build api && docker compose up -d
+api`, `alembic upgrade head` у контейнері (`credit_packages_002
+(head)`), `curl GET /billing/credits/packages` — усі 4 записи тепер
+`price_per_call_usd: 0.2`; живо в браузері на `/billing/credits` —
+кожна картка показує `PRICE/CALL $0.200`.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 2. API | ✅ живо перевірено на передеплоєному `absolute-api` — реальні дані з `credit_packages` |
+| 4. Сайт/UI | ✅ живо перевірено на `/billing/credits` у браузері |
+
+**Файли:** `alembic/versions/credit_packages_002_reprice_uniform.py`
+(нова міграція).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

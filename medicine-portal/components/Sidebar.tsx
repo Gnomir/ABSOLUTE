@@ -10,6 +10,7 @@ import {
     CreditCard,
     Cpu,
     Dna,
+    FileText,
     Filter,
     FlaskConical,
     Gauge,
@@ -74,6 +75,10 @@ const navItems: NavItem[] = [
     // для адмінів, в мій кабінет") — filtered by role in the component below,
     // not shown to regular users at all.
     { href: '/admin/monitoring', label: 'ЯДРО',        icon: Cpu,             tag: 'SYS', adminOnly: true },
+    // K-343 (21.09.2026, партнерське прохання): та сама adminOnly-логіка
+    // для /admin/contracts — раніше сторінка була досяжна лише прямим
+    // посиланням, без пункту меню.
+    { href: '/admin/contracts',  label: 'КОНТРАКТИ',   icon: FileText,        tag: 'ADM', adminOnly: true },
 ];
 
 function CreditsGlance() {

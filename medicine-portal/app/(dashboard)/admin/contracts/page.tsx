@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-    AlertTriangle, Check, FileText, Loader2, Lock, PlusCircle, Save, Search, ShieldAlert, Unlock,
+    AlertTriangle, Check, FileText, Loader2, Lock, PlusCircle, Save, Search, ShieldAlert, Unlock, Users,
 } from 'lucide-react';
 import { useAuth } from '@/lib/context/auth-context';
 import apiClient, { extractApiError } from '@/lib/api-client';
@@ -55,6 +55,16 @@ interface ContractState {
     notes: string | null;
 }
 
+interface ContractListItem {
+    user_id: string;
+    license_key: string;
+    status: string;
+    created_at: string | null;
+    expires_at: string | null;
+    is_configured: boolean;
+    contract_number: string | null;
+}
+
 const inputStyle: React.CSSProperties = {
     background: 'var(--bg-input, var(--bg-panel))', border: '1px solid var(--border)',
     color: 'var(--text-primary)', padding: '0.5rem 0.6rem', fontFamily: 'var(--font-mono)',
@@ -93,6 +103,25 @@ export default function AdminContractsPage() {
     const [draftConfidentialitySurvives, setDraftConfidentialitySurvives] = useState(true);
     const [saving, setSaving] = useState(false);
 
+    const [allContracts, setAllContracts] = useState<ContractListItem[] | null>(null);
+    const [listLoading, setListLoading] = useState(false);
+    const [listError, setListError] = useState<string | null>(null);
+
+    const loadAllContracts = useCallback(async () => {
+        setListLoading(true);
+        setListError(null);
+        try {
+            const r = await apiClient.get<{ contracts: ContractListItem[] }>('/admin/contracts');
+            setAllContracts(r.data.contracts);
+        } catch (err: unknown) {
+            setListError(extractApiError(err, 'Не вдалося завантажити список контрактників'));
+        } finally {
+            setListLoading(false);
+        }
+    }, []);
+
+    useEffect(() => { loadAllContracts(); }, [loadAllContracts]);
+
     const syncDraftFromContract = useCallback((c: ContractState) => {
         setDraft({
             max_qubits: c.max_qubits?.toString() ?? '',
@@ -117,13 +146,14 @@ export default function AdminContractsPage() {
         setDraftConfidentialitySurvives(c.confidentiality_survives ?? true);
     }, []);
 
-    async function loadContract() {
-        if (!userId.trim()) return;
+    async function loadContract(idOverride?: string) {
+        const id = (idOverride ?? userId).trim();
+        if (!id) return;
         setLoading(true);
         setError(null);
         setInfo(null);
         try {
-            const r = await apiClient.get<ContractState>(`/admin/contracts/${encodeURIComponent(userId.trim())}`);
+            const r = await apiClient.get<ContractState>(`/admin/contracts/${encodeURIComponent(id)}`);
             setContract(r.data);
             syncDraftFromContract(r.data);
         } catch (err: unknown) {
@@ -143,6 +173,7 @@ export default function AdminContractsPage() {
             await apiClient.post('/admin/contracts', { user_id: userId.trim(), notes: notes.trim() || undefined });
             setInfo('Контрактний пакет створено — повний доступ до всіх інструментів надано одразу. Звужте ліміти нижче, якщо договір це передбачає.');
             await loadContract();
+            await loadAllContracts();
         } catch (err: unknown) {
             setError(extractApiError(err, 'Не вдалося створити контрактний пакет'));
         } finally {
@@ -250,7 +281,7 @@ export default function AdminContractsPage() {
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <input style={inputStyle} value={userId} onChange={e => setUserId(e.target.value)}
                         placeholder="contact@university.edu" />
-                    <button onClick={loadContract} disabled={loading || !userId.trim()}
+                    <button onClick={() => loadContract()} disabled={loading || !userId.trim()}
                         style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', color: 'var(--text-primary)', padding: '0.5rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', cursor: 'pointer' }}>
                         <Search size={12} /> ЗНАЙТИ
                     </button>
@@ -261,6 +292,68 @@ export default function AdminContractsPage() {
                 </div>
                 <input style={{ ...inputStyle, marginTop: '0.5rem' }} value={notes} onChange={e => setNotes(e.target.value)}
                     placeholder="Примітка: № договору, дата, обсяг (лише для створення)" />
+            </div>
+
+            <div style={panelStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                    <Users size={13} style={{ color: 'var(--cyan)' }} />
+                    <label style={{ ...labelStyle, margin: 0 }}>
+                        КОНТРАКТНІ КОРИСТУВАЧІ{allContracts ? ` (${allContracts.length})` : ''}
+                    </label>
+                    {listLoading && <Loader2 size={12} style={{ color: 'var(--text-dim)', animation: 'spin 1s linear infinite', marginLeft: 'auto' }} />}
+                </div>
+
+                {listError && (
+                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'flex-start', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--red)' }}>
+                        <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: '0.1rem' }} /> {listError}
+                    </div>
+                )}
+
+                {!listError && allContracts && allContracts.length === 0 && (
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>
+                        Ще немає жодного контрактного користувача.
+                    </span>
+                )}
+
+                {!listError && allContracts && allContracts.length > 0 && (
+                    <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-mono)', fontSize: '0.65rem' }}>
+                            <thead>
+                                <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-dim)' }}>
+                                    <th style={{ padding: '0.4rem 0.5rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>USER_ID</th>
+                                    <th style={{ padding: '0.4rem 0.5rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>ДОДАНО В ГРУПУ</th>
+                                    <th style={{ padding: '0.4rem 0.5rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>СТАТУС</th>
+                                    <th style={{ padding: '0.4rem 0.5rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>№ ДОГОВОРУ</th>
+                                    <th style={{ padding: '0.4rem 0.5rem' }} />
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {allContracts.map(c => (
+                                    <tr key={c.license_key} style={{ borderBottom: '1px solid var(--border)' }}>
+                                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{c.user_id}</td>
+                                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>
+                                            {c.created_at ? new Date(c.created_at).toLocaleDateString('uk-UA') : '—'}
+                                        </td>
+                                        <td style={{ padding: '0.4rem 0.5rem' }}>
+                                            <span style={{ color: c.is_configured ? 'var(--mint)' : 'var(--red)', fontWeight: 700 }}>
+                                                {c.is_configured ? 'НАЛАШТОВАНО' : 'НЕ НАЛАШТОВАНО'}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{c.contract_number ?? '—'}</td>
+                                        <td style={{ padding: '0.4rem 0.5rem', textAlign: 'right' }}>
+                                            <button
+                                                onClick={() => { setUserId(c.user_id); loadContract(c.user_id); }}
+                                                style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--cyan)', padding: '0.25rem 0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', cursor: 'pointer' }}
+                                            >
+                                                ВІДКРИТИ
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
 
             {error && (

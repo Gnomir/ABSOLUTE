@@ -378,6 +378,56 @@ def _get_plan_details(plan: str, billing_cycle: str) -> dict:
     }
 
 
+# K-344 (21.09.2026, партнерське прохання): підписка (starter/professional/
+# enterprise) не нараховувала жодних Quantum Credits -- клієнт платив за
+# план, але не отримував ані єдиного кредиту, тоді як разові пакети
+# (/billing/credits) продають той самий кредит за курсом 5 QC/$1
+# (api/utils/credit_manager.py + credit_packages: ADMET-пакет $1 = 5
+# credits, той самий курс на кожному з 4 пакетів). Партнерська вказівка,
+# дослівно: "За 1 долар клієнт отримує 5 кредитів" + 3 приклади (starter
+# $29->150, professional $49->250, enterprise $79->400). Формула нижче --
+# 5 QC/$, округлено до найближчих 50 -- відтворює УСІ 3 приклади точно
+# (29*5=145->150, 49*5=245->250, 79*5=395->400) і водночас узгоджена з
+# річними цінами того самого плану без потреби в окремій таблиці для них
+# (290*5=1450, 490*5=2450, 790*5=3950 -- усі вже кратні 50, округлення
+# не змінює значення).
+def _subscription_credits(amount_cents: int) -> int:
+    """Credits granted for a subscription charge of `amount_cents`, at the
+    same 5 QC/$1 rate as the standalone credit packages, rounded to the
+    nearest 50 QC for a round number on the invoice/ledger."""
+    raw = amount_cents * 5 // 100
+    return int(round(raw / 50)) * 50
+
+
+async def _grant_subscription_credits(
+    user_id: str, credits: int, plan: str, billing_cycle: str,
+    stripe_payment_id: Optional[str] = None,
+) -> None:
+    """Best-effort credit grant -- a failure here must never block the
+    subscription itself from activating (same defensive pattern as
+    _provision_license's own try/except in the webhook handler below).
+    `credits` is the already-computed QC amount (see _subscription_credits
+    for a fresh subscribe/renewal, or the delta for an upgrade)."""
+    if credits <= 0:
+        return
+    try:
+        from api.utils.credit_manager import add_credits
+        new_balance = await add_credits(
+            user_id=user_id,
+            amount=credits,
+            operation_type="subscription_grant",
+            package_id=f"subscription:{plan}:{billing_cycle}",
+            stripe_payment_id=stripe_payment_id,
+            metadata={"plan": plan, "billing_cycle": billing_cycle},
+        )
+        logger.info(
+            f"Subscription credits granted: user={user_id} plan={plan} "
+            f"+{credits}QC -> balance={new_balance}"
+        )
+    except Exception as e:
+        logger.error(f"Subscription credit grant failed for user {user_id}: {e}")
+
+
 async def _get_user_subscription(user_id: str) -> Optional[dict]:
     """Get user's subscription from database."""
     return await repo.get_subscription(user_id)
@@ -485,6 +535,12 @@ async def subscribe(
                 "billing_cycle": body.billing_cycle,
                 "amount": plan_details["amount"],
             })
+            # K-344: real-Stripe path grants via invoice.payment_succeeded
+            # (below) -- dev mode has no webhook, so grant it here instead.
+            await _grant_subscription_credits(
+                user_id, _subscription_credits(plan_details["amount"]),
+                body.plan, body.billing_cycle,
+            )
             logger.info(f"[dev mode] Subscription created: {user_id} -> {body.plan}")
             # success_url is the frontend's own onboarding/confirmation
             # page (medicine-portal/app/(dashboard)/billing/page.tsx
@@ -629,6 +685,21 @@ async def upgrade_subscription(
                 "billing_cycle": billing_cycle,
                 "amount": plan_details["amount"],
             })
+            # K-344: grant only the DELTA in credits between old and new
+            # plan -- the user already received the old plan's credits at
+            # subscribe()/last renewal, so granting the new plan's FULL
+            # amount again here would double-count. A downgrade (negative
+            # delta) grants nothing -- credits already spent are never
+            # clawed back, matching add_credits()'s amount>0 contract.
+            old_plan_details = _get_plan_details(current_plan, billing_cycle)
+            credits_delta = (
+                _subscription_credits(plan_details["amount"])
+                - _subscription_credits(old_plan_details["amount"])
+            )
+            if credits_delta > 0:
+                await _grant_subscription_credits(
+                    user_id, credits_delta, body.new_plan, billing_cycle,
+                )
             logger.info(f"[dev mode] Subscription upgraded: {user_id} {current_plan} -> {body.new_plan}")
             return CheckoutSession(
                 checkout_url="",  # No redirect needed -- matches the real-Stripe path below
@@ -1062,6 +1133,22 @@ async def stripe_webhook(
                     status="paid",
                     paid_at=datetime.now(timezone.utc).isoformat(),
                     invoice_url=invoice.get("hosted_invoice_url") or "",
+                )
+                # K-344 (21.09.2026): real-Stripe credit grant -- this single
+                # webhook covers the FIRST payment (Checkout's initial
+                # invoice), every monthly/annual RENEWAL, and a prorated
+                # UPGRADE mid-cycle alike, since Stripe always issues a new
+                # invoice.payment_succeeded for each. Uses the invoice's own
+                # amount_paid (not the plan's list price) so a prorated
+                # charge grants a proportionally smaller credit amount --
+                # self-consistent with the 5 QC/$1 rate, no separate
+                # proration math needed.
+                await _grant_subscription_credits(
+                    sub["user_id"],
+                    _subscription_credits(invoice.get("amount_paid", 0)),
+                    sub.get("plan", ""),
+                    sub.get("billing_cycle", "monthly"),
+                    stripe_payment_id=invoice.get("payment_intent") or invoice.id,
                 )
                 # 2026-08-09: was asyncio.create_task(...) with no held
                 # reference — the event loop only weakly tracks such tasks,

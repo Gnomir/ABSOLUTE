@@ -265,6 +265,37 @@ async def create_contract(
     }
 
 
+@router.get("/admin/contracts", summary="List all contract-tier licenses, newest first (admin only)")
+async def list_contracts(admin: dict = Depends(verify_admin)):
+    """Партнер, 21.09.2026: список усіх контрактних користувачів під
+    формою на /admin/contracts, з датою додавання в групу — раніше
+    єдиним способом побачити контрактника було знати його user_id
+    заздалегідь і шукати вручну через GET /admin/contracts/{user_id}."""
+    async with get_resilient_session() as session:
+        result = await session.execute(
+            select(License)
+            .where(License.plan_type == PlanType.CONTRACT)
+            .order_by(License.created_at.desc())
+        )
+        licenses = result.scalars().all()
+    return {
+        "contracts": [
+            {
+                "user_id": lic.user_id,
+                "license_key": lic.license_key,
+                "status": lic.status,
+                "created_at": lic.created_at.isoformat() if lic.created_at else None,
+                "expires_at": lic.expires_at.isoformat() if lic.expires_at else None,
+                "is_configured": all(
+                    getattr(lic, f) is not None for f in _REQUIRED_FIELDS
+                ),
+                "contract_number": lic.contract_number,
+            }
+            for lic in licenses
+        ],
+    }
+
+
 @router.get("/admin/contracts/{user_id}", summary="View a contract license's configuration state (admin only)")
 async def get_contract(user_id: str, admin: dict = Depends(verify_admin)):
     lic = await _get_contract_license(user_id)
