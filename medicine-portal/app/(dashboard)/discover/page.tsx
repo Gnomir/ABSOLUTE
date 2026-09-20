@@ -707,6 +707,43 @@ export default function DiscoverPage() {
                 </div>
               )}
 
+              {/* K-341 (21.09.2026): moved above the (potentially 1000-row,
+                  see TOP-K default "auto") candidate table below -- was
+                  previously rendered AFTER that table, so the Паспорт/PDF/
+                  BibTeX buttons were unreachable without scrolling through
+                  the entire candidate list first. Partner reported not
+                  being able to find the "Паспорт" button at all. */}
+              {result.certificate && (
+                <div style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <Award size={16} style={{ color: 'var(--mint)', flexShrink: 0 }} />
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
+                    Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
+                  </div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
+                  <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <PublicationPackButtons
+                      certificateHash={result.certificate.immutable_hash}
+                      computationType="virtual_screening"
+                      resultSummary={result.lead_compounds[0] ? `Top hit: ${result.lead_compounds[0].compound_id}, binding=${result.lead_compounds[0].binding_affinity_kcal_mol} kcal/mol` : undefined}
+                    />
+                    <CompoundPassportButton
+                      pipelineId={result.pipeline_id}
+                      target={result.target}
+                      dataSource={result.data_source}
+                      bestCompound={result.best_compound}
+                      admetBest={result.admet_best}
+                      certificate={result.certificate}
+                      evidencePackage={result.evidence_package}
+                      annexIvGapAnalysis={result.annex_iv_gap_analysis}
+                      methodologyDisclosure={result.methodology_disclosure}
+                      controlledSubstanceNotice={result.controlled_substance_notice}
+                      blockchainAnchor={result.blockchain_anchor}
+                      reproducibilityReceipt={result.reproducibility_receipt}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div style={panelStyle}>
                 <div className="section-label" style={{ marginBottom: '0.6rem' }}>ТОП-{result.lead_compounds.length} КАНДИДАТІВ</div>
                 <div style={{ overflowX: 'auto' }}>
@@ -757,37 +794,6 @@ export default function DiscoverPage() {
                   </table>
                 </div>
               </div>
-
-              {result.certificate && (
-                <div style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <Award size={16} style={{ color: 'var(--mint)', flexShrink: 0 }} />
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)' }}>
-                    Сертифікат <b>{result.certificate.certificate_id}</b> видано ({result.certificate.compliance_standards.join(', ')})
-                  </div>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{result.certificate.immutable_hash.slice(0, 24)}…</span>
-                  <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <PublicationPackButtons
-                      certificateHash={result.certificate.immutable_hash}
-                      computationType="virtual_screening"
-                      resultSummary={result.lead_compounds[0] ? `Top hit: ${result.lead_compounds[0].compound_id}, binding=${result.lead_compounds[0].binding_affinity_kcal_mol} kcal/mol` : undefined}
-                    />
-                    <CompoundPassportButton
-                      pipelineId={result.pipeline_id}
-                      target={result.target}
-                      dataSource={result.data_source}
-                      bestCompound={result.best_compound}
-                      admetBest={result.admet_best}
-                      certificate={result.certificate}
-                      evidencePackage={result.evidence_package}
-                      annexIvGapAnalysis={result.annex_iv_gap_analysis}
-                      methodologyDisclosure={result.methodology_disclosure}
-                      controlledSubstanceNotice={result.controlled_substance_notice}
-                      blockchainAnchor={result.blockchain_anchor}
-                      reproducibilityReceipt={result.reproducibility_receipt}
-                    />
-                  </div>
-                </div>
-              )}
 
               <ComplianceEvidencePanel
                 evidencePackage={result.evidence_package}
