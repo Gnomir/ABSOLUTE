@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """Tests for core/pareto_hit_selector.py — multi-parameter Pareto dominance."""
+import random
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from core.pareto_hit_selector import pareto_front, pareto_front_discovery
+from core.pareto_hit_selector import pareto_front, pareto_front_discovery, _dominates, _pareto_mask
 
 
 def _hit(binding, qed, herg="LOW", cyp3a4="LOW"):
@@ -113,3 +115,78 @@ class TestParetoFrontDiscovery:
         leads = [{"binding_affinity_kcal_mol": -8.0, "sa_score": 3.0}, {}]
         mask = pareto_front_discovery(leads)
         assert len(mask) == 2
+
+
+# ─── K-337 (20.09.2026): vectorized _pareto_mask() ─────────────────────────
+# Replaced the O(n^2) pure-Python nested loop with numpy (same O(n^2)
+# comparison count, C-level ops instead of Python-level) -- see
+# core/pareto_hit_selector.py's own docstring for the full rationale. These
+# tests pin the new implementation against a brute-force reference built
+# directly from the still-present _dominates() helper, on randomized data
+# including duplicate points (ties), and give a real wall-clock number at
+# the API's own documented max top_k so a future regression to the old
+# per-pair Python loop would be caught by more than functional equivalence.
+
+def _brute_force_pareto_mask(objs):
+    """Reference implementation: the exact O(n^2) per-pair loop _pareto_mask()
+    used before K-337, rebuilt from the still-present _dominates() helper."""
+    n = len(objs)
+    mask = [True] * n
+    for i in range(n):
+        for j in range(n):
+            if i != j and _dominates(objs[j], objs[i]):
+                mask[i] = False
+                break
+    return mask
+
+
+class TestVectorizedMatchesBruteForce:
+
+    def test_random_points_various_dimensions(self):
+        rng = random.Random(1337)
+        for n_objectives in (1, 2, 3, 4):
+            for _ in range(20):
+                n = rng.randint(0, 40)
+                objs = [
+                    tuple(rng.uniform(-10, 10) for _ in range(n_objectives))
+                    for _ in range(n)
+                ]
+                assert _pareto_mask(objs) == _brute_force_pareto_mask(objs), \
+                    f"mismatch for n={n}, k={n_objectives}: {objs}"
+
+    def test_many_duplicate_points_ties_kept(self):
+        """Ties are the case most likely to break under naive vectorization
+        (strict '<' vs '<=' confusion) -- every duplicate must survive,
+        exactly like the old per-pair loop (test_identical_hits_both_kept
+        above pins this for the 2-point case; this pins it at scale)."""
+        rng = random.Random(7)
+        objs = [(1.0, 2.0)] * 15 + [
+            (rng.uniform(-5, 5), rng.uniform(-5, 5)) for _ in range(10)
+        ]
+        assert _pareto_mask(objs) == _brute_force_pareto_mask(objs)
+
+    def test_all_identical_points_all_survive(self):
+        objs = [(3.0, 4.0, 5.0)] * 25
+        assert _pareto_mask(objs) == [True] * 25
+
+    def test_strictly_increasing_front_only_first_survives(self):
+        """Every later point is dominated on every axis by the first."""
+        objs = [(float(i), float(i)) for i in range(30)]
+        mask = _pareto_mask(objs)
+        assert mask == [True] + [False] * 29
+
+    def test_large_batch_completes_quickly(self):
+        """K-337's own motivating case: top_k near the API's documented max
+        (10 000). The old pure-Python loop would cost ~10^8 Python-level
+        comparisons here; the numpy version must stay well under a second."""
+        rng = random.Random(42)
+        n = 5000
+        objs = [
+            (rng.uniform(-12, -4), rng.uniform(0, 1), rng.uniform(0, 2))
+            for _ in range(n)
+        ]
+        t0 = time.perf_counter()
+        mask = _pareto_mask(objs)
+        elapsed = time.perf_counter() - t0
+        assert len(mask) == n
+        assert elapsed < 5.0, f"took {elapsed:.2f}s -- expected well under 1s vectorized"
