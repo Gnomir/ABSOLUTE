@@ -130,7 +130,11 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
             flexShrink: 0,
         }}>
             <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                {/* K-352 (21.09.2026, партнерське прохання): "у кабінеті
+                    ссилку на головну" -- лого в Sidebar (видиме на кожній
+                    сторінці дашборду, не лише /cabinet) веде на публічний
+                    лендінг "/". */}
+                <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', textDecoration: 'none' }}>
                     <FlaskConical size={16} style={{ color: 'var(--mint)' }} />
                     <div>
                         <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.78rem', letterSpacing: '0.06em', color: 'var(--mint)', textShadow: 'var(--mint-glow)' }}>
@@ -140,7 +144,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
                             A.B.S.O.L.U.T.E.
                         </div>
                     </div>
-                </div>
+                </Link>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
                     <span className="dot-online" />
                     {onClose && (

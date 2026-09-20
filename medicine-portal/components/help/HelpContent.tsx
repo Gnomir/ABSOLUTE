@@ -44,6 +44,20 @@ type NoteType = 'recommend' | 'info' | 'caution' | 'warning';
 interface Note { type: NoteType; text: string }
 interface Screenshot { src: string; alt: string; caption: string }
 interface FaqItem { q: string; a: string }
+// K-356 (21.09.2026, партнерське прохання): "опис кожного пакету,
+// плагіну, інтеграції... повна інформація про розширення
+// функціональності, привичної для науковців систем" -- окремий тип
+// для довідникового каталогу 44 інтеграцій (21 SDK + 19 лабораторних
+// плагінів + 4 інструменти), кожна з реальним описом того, ЩО САМЕ
+// з'являється в уже звичному науковцю середовищі. Джерела: реальний
+// GET /api/v1/developer/marketplace (api/routes/developer.py
+// _MARKETPLACE_ITEMS, install_cmd/tests_count) + для 19 лабораторних
+// плагінів -- docs/LAB_INTEGRATION_GUIDE.md (кожна секція має "Для
+// кого"/"Що ви отримуєте" з конкретними цифрами) +, де секції в гайді
+// немає (Galaxy/Jupyter/LabVIEW), прямо з докстрінгів/XML-визначень
+// реального коду пакета (aqoe-galaxy/aqoe-jupyter/aqoe-labview).
+interface CatalogItem { name: string; description: string; install: string; tests: number }
+interface CatalogGroup { group: string; items: CatalogItem[] }
 
 interface ToolDoc {
   id: string;
@@ -59,11 +73,77 @@ interface ToolDoc {
   faq: FaqItem[];
   tryHref?: string;
   plainHref: string;
+  catalog?: CatalogGroup[];
 }
 
 interface ToolCategory { group: string; items: ToolDoc[] }
 
 const N = (type: NoteType, text: string): Note => ({ type, text });
+
+const CI = (name: string, description: string, install: string, tests: number): CatalogItem =>
+  ({ name, description, install, tests });
+
+const INTEGRATIONS_CATALOG: CatalogGroup[] = [
+  {
+    group: 'SDK — 21 МОВА ПРОГРАМУВАННЯ',
+    items: [
+      CI('Python SDK', 'Офіційний клієнт `aqoe.AQOEClient` для скриптів і Jupyter — пакетний скринінг, ADMET, VQE, EU AI Act сертифікат, цитування результату в BibTeX/APA/Vancouver. Нуль зовнішніх залежностей (лише stdlib).', 'pip install aqoe', 148),
+      CI('TypeScript SDK', 'Типобезпечний async/await-клієнт для Node.js і браузера — повний доступ до O(1)-API з автодоповненням типів у редакторі.', 'npm install aqoe-sdk', 37),
+      CI('Go SDK', 'Ідіоматичний Go-клієнт із підтримкою `context` і вбудованою retry-логікою для надійних production-пайплайнів.', 'go get github.com/realityforge/aqoe-go', 25),
+      CI('Java SDK', 'Java 11+ клієнт для Maven чи Gradle, транспорт OkHttp — інтегрується у вже наявний корпоративний JVM-стек.', "implementation 'io.aqoe:aqoe-java:1.0.0'", 25),
+      CI('Rust SDK', 'Асинхронний клієнт без накладних витрат — tokio + serde_json, для систем, де важлива швидкість і безпека пам\'яті.', 'cargo add aqoe', 37),
+      CI('.NET / C# SDK', 'C# 10+ клієнт — async/await, nullable-типи, встановлюється як звичайний NuGet-пакет.', 'dotnet add package Aqoe.Client', 25),
+      CI('Kotlin SDK', 'Coroutine-клієнт для JVM і Android — природний вибір, якщо застосунок чи внутрішній інструмент уже на Kotlin.', "implementation 'io.aqoe:aqoe-kotlin:1.0.0'", 25),
+      CI('Swift SDK', 'Swift 5.9+ async/await, URLSession + Codable — для внутрішніх iOS/macOS-застосунків лабораторії.', '.package(url: "https://github.com/realityforge/aqoe-swift", from: "1.0.0")', 25),
+      CI('Ruby SDK', 'Ідіоматичний Ruby gem на Net::HTTP (опційно Faraday) — для Rails-застосунків і скриптів автоматизації.', 'gem install aqoe', 25),
+      CI('PHP SDK', 'PHP 8.1+ клієнт, Guzzle, PSR-18-сумісний — підключається до будь-якого сучасного PHP-застосунку через Composer.', 'composer require realityforge/aqoe', 26),
+      CI('Dart / Flutter SDK', 'Клієнт на dio-транспорті з готовими прикладами Flutter-віджетів — для мобільних чи десктопних lab-застосунків.', 'dart pub add aqoe_client', 26),
+      CI('R SDK', 'Клієнт для біоінформатичних і дата-сайєнс воркфлоу — викликається прямо з R-скрипта чи RStudio без переходу в інше середовище.', "install.packages('aqoe')", 25),
+      CI('Julia SDK', 'HTTP.jl + JSON3.jl, нативні типи — для наукових обчислень у Julia без ручного парсингу JSON.', 'using Pkg; Pkg.add("AqoeClient")', 25),
+      CI('Scala SDK', 'Scala 3 клієнт для sbt — Akka HTTP або http4s на вибір, інтегрується в наявні JVM-пайплайни.', 'libraryDependencies += "io.aqoe" %% "aqoe-scala" % "1.0.0"', 25),
+      CI('C SDK', 'ANSI C99 + libcurl — працює навіть на bare-metal і embedded-системах без ОС загального призначення.', '# include aqoe.h + libcurl', 25),
+      CI('C++ SDK', 'Header-only C++17 клієнт — CMake FetchContent, libcurl, nlohmann/json, без окремого кроку збірки бібліотеки.', '# cmake FetchContent aqoe-cpp', 25),
+      CI('Lua SDK', 'Lua 5.4 і LuaJIT, luasocket — для вбудованих скриптових середовищ і ігрових/симуляційних движків.', 'luarocks install aqoe', 25),
+      CI('Bash SDK', 'Обгортка на curl+jq для звичайних Unix-конвеєрів — не потребує жодної мови програмування, лише shell.', '# source aqoe.sh', 25),
+      CI('PowerShell SDK', 'Модуль на Invoke-RestMethod — працює однаково на Windows, Linux і macOS.', 'Install-Module AqoeClient', 25),
+      CI('MATLAB SDK', 'Чистий MATLAB без додаткових Toolbox — сумісний і з MATLAB R2019b+, і з безкоштовним GNU Octave 7.0+.', "# addpath('matlab') -- скопіюйте AqoeClient.m у свій MATLAB path", 56),
+      CI('JavaScript SDK', 'Окремий від TypeScript SDK пакет — нативний fetch, 18 індустріальних модулів, Node 18+ або браузер без збірки.', 'npm install absolute-sdk', 54),
+    ],
+  },
+  {
+    group: 'ЛАБОРАТОРНІ ПЛАГІНИ — 19 СИСТЕМ',
+    items: [
+      CI('KNIME Nodes', '4 нативні Python-вузли drag-and-drop (Screen/ADMET/Compute/Health) прямо в KNIME Analytics Platform 5.x — без написання коду. Бібліотека 1000 сполук збагачується полями aqoe_probability/aqoe_ic50_nm/aqoe_qed/aqoe_admet_risk менш ніж за 2 хвилини у вашому воркфлоу.', '# KNIME → Install Extensions → search AQOE', 26),
+      CI('Excel Add-in', 'Формули =AQOE.SCREEN()/=AQOE.QED()/=AQOE.ADMET() прямо в комірках Excel 2016+ (Windows/Mac/web) — результат за 1-3 с на комірку, таблиця 100 сполук ≈2 хвилини, без виходу з Excel.', '# Office Add-ins → Upload Manifest', 35),
+      CI('Pipeline Pilot', '4 нативні компоненти в Category AQOE прямо в Component Library Pipeline Pilot — скринінг 500 000 сполук ≈25 хвилин замість 2-3 днів повного Glide SP (20× прискорення), нуль зовнішніх Python-залежностей на PP Server.', '# Pilot → Install Protocol Bundle', 61),
+      CI('Nextflow Module', 'nf-aqoe — крок у вже наявному DSL2-пайплайні (або Snakemake-альтернатива) для SLURM/LSF-кластерів. 100 000 сполук ≈25 хвилин замість 2-3 днів повного Glide SP; вихід — звичайний CSV для подальшого аналізу в RDKit, Pandas чи Maestro.', "include { AQOE_SCREEN } from 'nf-aqoe'", 39),
+      CI('Schrödinger Suite', 'AQOE-префільтр перед Glide-докінгом прямо в Maestro: зі 100 000 сполук лишає ~500 структурно перспективних хітів (90-99% економії обсягу докінгу), топ-50 Glide XP практично незмінний (94-97% правильного ранжування) + збагачення ADMET через Canvas.', '# Maestro → Plugins → AQOE', 61),
+      CI('LiveDesign + Benchling', 'Топ-100 AQOE-хітів реєструються як рядки у вашій LiveDesign-моделі з live-дескрипторами AQOE_Score/AQOE_Rank, дедуплікуються в Benchling Registry за SMILES, і автоматично створюється ELN-запис із таблицею результатів, ADMET-даними й посиланнями на молекули.', '# LiveDesign → Extensions → AQOE', 70),
+      CI('Spotfire', 'Новий data table AQOE_Results з\'являється прямо у вашому Spotfire-аналізі (~1250 рядків/сек через batch PUT), або JSL-скрипт для SAS JMP 17+, що додає колонки AQOE_Score/AQOE_Rank без жодного рядка Python.', '# Spotfire → Extensions → AQOE Connector', 57),
+      CI('ChemDraw', 'Канонічний SMILES, InChIKey (для дедуплікації), молекулярна маса й формула — прямо зі структур, намальованих у ChemDraw Direct. Повний ланцюжок від віртуального скринінгу до готового до реєстрації запису однією командою.', '# ChemDraw → Plugins → AQOE', 66),
+      CI('StarDrop MPO', 'AQOE-скринінг → StarDrop призначає композитний MPO-скор (0-1) кожному хіту → IDBS ActivityBase отримує і реєстрацію сполуки, і прогнозні скори як assay results — без копіювання вручну; 2-3 години ручної роботи стають 1-хвилинним прогоном.', '# StarDrop → Tools → AQOE Plugin', 34),
+      CI('Dotmatics Studies', 'Топ-хіти AQOE автоматично реєструються в Dotmatics Studies, binding-скори публікуються як assay results — 1-2 години ручного введення даних стають 30-секундним прогоном.', 'python run_aqoe_dotmatics.py --input hits.csv', 21),
+      CI('Genedata Screener', 'Топ-хіти AQOE завантажуються як віртуальний скринінг-експеримент, напряму порівнюваний з wet-lab HTS dose-response результатами — 45 хвилин ручної реєстрації стають прогоном менш ніж за хвилину.', 'python run_aqoe_genedata.py --input hits.csv', 22),
+      CI('OpenBabel Converter', 'Одна команда конвертує топ-хіти AQOE в SDF (для Glide/AutoDock), MOL2 (для AMBER/CHARMM), InChI (для депонування в базу) чи канонічний SMILES (для fingerprint-аналізу) — без ручної конвертації формату.', 'python run_aqoe_openbabel.py --formats sdf,inchi', 21),
+      CI('CDD Vault', 'Топ-хіти AQOE реєструються як молекули в CDD Vault, binding-скори публікуються як run data — готово до dose-response продовження без виходу з платформи; 2-3 години ручного вводу стають прогоном менш ніж за хвилину.', 'python run_aqoe_cdd.py --vault-id 12345', 21),
+      CI('Scilligence ELN', 'Топ-хіти AQOE реєструються як сполуки, ELN-записи створюються автоматично з binding-скорами як assay results прямо в notebook — 45-90 хвилин ручного запису стають прогоном менш ніж за 2 хвилини.', 'python run_aqoe_scilligence.py --notebook-id NB-1', 22),
+      CI('Cresset Flare', 'Топ-хіти AQOE завантажуються як набір лігандів у проект Flare — готові до LeadFinder-докінгу, мапування електростатичного потенціалу й FEP-розрахунків без ручного імпорту SMILES; 30-60 хвилин підготовки стають прогоном менш ніж за 30 секунд.', 'python run_aqoe_flare.py --project-name AQOE_Screen', 23),
+      CI('MCP Server v2', '19 інструментів платформи прямо в розмові з Claude Desktop чи Claude Code: квантова оптимізація, фарма-скринінг, хімія VQE, пошук PubChem (назва/структура/подібність/підструктура), пакетний ADMET, EU AI Act сертифікація, аудит безпеки, універсальний каскадний скринінг, аналіз геноміки — природною мовою, без жодного рядка коду.', '# Claude → Settings → MCP → add aqoe-mcp-server', 95),
+      CI('Galaxy Toolshed', 'Два XML-інструменти (AQOE Pharma Screen — SMILES-вхід + білок-мішень → ранжовані хіти; AQOE Compute) з\'являються як звичайні кроки в будь-якому Galaxy-воркфлоу, поруч з іншими біоінформатичними інструментами.', '# Admin → Tool Shed → search AQOE', 24),
+      CI('Jupyter Magic + Kernel', '%load_ext aqoe_jupyter, далі %aqoe_connect / %aqoe_compute / %%aqoe_screen --target_protein EGFR (клітинка зі списком SMILES) — результат одразу рендериться стилізованою HTML-таблицею прямо в ноутбуці.', 'pip install aqoe-jupyter', 26),
+      CI('LabVIEW HTTP Bridge', 'CLI-міст, викликаний через System Exec VI (ліцензія LabVIEW Python Node НЕ потрібна): 5 режимів (compute/screen/benchmark/certify/health), результат — JSON-файл, що читається назад у блок-діаграму через Read File VI.', 'python run_aqoe_labview.py --preset screen', 26),
+    ],
+  },
+  {
+    group: 'ІНСТРУМЕНТИ — 4',
+    items: [
+      CI('AQOE CLI', 'Команди aqoe screen / aqoe keys / aqoe benchmark прямо в терміналі чи CI/CD-пайплайні — без написання жодного клієнтського коду.', 'pip install aqoe-cli', 29),
+      CI('Postman Collection', 'Готова колекція з 42 запитів — усі ендпоінти платформи з pre-request скриптами для автентифікації, готова до імпорту й негайного тестування.', '# Import aqoe-postman-collection.json', 42),
+      CI('OpenAPI 3.1 Spec', 'Машинозчитувана специфікація API, з якої автоматично генеруються нові SDK, Swagger UI чи мок-сервери для тестування без живого бекенду.', 'curl -O https://api.aqoe.io/openapi.json', 25),
+      CI('SDF File API', 'REST-ендпоінт, що приймає завантажений .sdf-файл і повертає збагачений SDF або CSV — для тулчейнів, що вже працюють з SDF як основним форматом обміну.', 'curl -F file=@compounds.sdf https://api.aqoe.io/api/v1/pharma/screen/sdf', 27),
+    ],
+  },
+];
 
 const TOOLS: ToolCategory[] = [
   {
@@ -859,7 +939,7 @@ const TOOLS: ToolCategory[] = [
       {
         id: 'integrations', title: 'Каталог інтеграцій', page: 'ІНТЕГРАЦІЇ',
         icon: <Puzzle size={14} />,
-        description: 'Каталог готових шляхів під\'єднання: офіційні SDK (Python, TypeScript та інші), плагіни для лабораторних середовищ (Schrödinger, KNIME, Excel, Jupyter), CLI-інструменти.',
+        description: 'Каталог готових шляхів під\'єднання: 21 офіційний SDK, 19 плагінів для лабораторних систем (Schrödinger, KNIME, Excel, Jupyter, Spotfire, ChemDraw та інші), 4 CLI/REST-інструменти — кожен з реальним тестовим покриттям. Повний опис кожного пакету — нижче, за категоріями.',
         whenToUse: ['Уже працюєте в конкретному лабораторному середовищі й хочете під\'єднати платформу без переходу на сайт.'],
         steps: ['Відкрийте ІНТЕГРАЦІЇ.', 'Знайдіть потрібне середовище чи мову за категорією.', 'Скопіюйте команду встановлення.'],
         example: { input: 'категорія SDK', output: 'Python SDK: pip install aqoe, 148 тестів, official' },
@@ -868,6 +948,7 @@ const TOOLS: ToolCategory[] = [
           { q: 'Які мови/середовища підтримуються?', a: 'Офіційні SDK (Python, TypeScript та інші), плагіни для лабораторних середовищ (Schrödinger, KNIME, Excel, Jupyter), CLI-інструменти.' },
         ],
         plainHref: '/integrations',
+        catalog: INTEGRATIONS_CATALOG,
       },
       {
         id: 'developer', title: 'API-ключі та тарифи', page: 'РОЗРОБНИКАМ',
@@ -981,6 +1062,39 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
   return <div><div style={labelStyle}>{label}</div><div style={bodyStyle}>{children}</div></div>;
 }
 
+function CatalogSection({ groups }: { groups: CatalogGroup[] }) {
+  return (
+    <div>
+      <div style={labelStyle}>ПОВНИЙ ОПИС КОЖНОГО ПАКЕТУ ({groups.reduce((n, g) => n + g.items.length, 0)})</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        {groups.map(g => (
+          <div key={g.group}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--cyan)', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>
+              {g.group}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {g.items.map(item => (
+                <div key={item.name} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.8rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>{item.name}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--mint)' }}>{item.tests} тестів</span>
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.66rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '0.35rem' }}>
+                    {item.description}
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', background: 'var(--bg-panel)', padding: '0.3rem 0.5rem', overflowX: 'auto', whiteSpace: 'nowrap' }}>
+                    {item.install}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NoteBlock({ note }: { note: Note }) {
   const s = NOTE_STYLE[note.type];
   return (
@@ -1006,6 +1120,8 @@ function ToolDetail({ tool }: { tool: ToolDoc }) {
       </div>
 
       <Block label="ОПИС">{tool.description}</Block>
+
+      {tool.catalog && <CatalogSection groups={tool.catalog} />}
 
       <Block label="КОЛИ ВИКОРИСТОВУВАТИ">
         <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>

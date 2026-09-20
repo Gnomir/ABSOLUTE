@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2 } from 'lucide-react';
+import { useAuth } from '@/lib/context/auth-context';
 
 interface StatChip {
     value: string;
@@ -34,6 +35,7 @@ interface HeroProps {
 }
 
 export default function Hero({ onRegister }: HeroProps) {
+    const { isAuthenticated } = useAuth();
     return (
         <section style={{ borderBottom: '1px solid var(--border)' }}>
             <div style={{ maxWidth: '1180px', margin: '0 auto', padding: '4rem 1.5rem 3rem' }}>
@@ -58,11 +60,17 @@ export default function Hero({ onRegister }: HeroProps) {
                     ноутбуці — без датацентру, без GPU, без підписки на хмару.
                 </p>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '2.75rem' }}>
-                    <button onClick={onRegister} className="btn-execute" style={{ padding: '0.85rem 2rem', fontSize: '0.8rem' }}>
-                        [ РЕЄСТРАЦІЯ ]
-                    </button>
-                </div>
+                {/* K-353 (21.09.2026, партнерське прохання): "у тілі
+                    сторінки головній прибери для зареєстрованих
+                    РЕЄСТРАЦІЯ" -- продовження K-351 (шапка) на решту
+                    сторінки. */}
+                {!isAuthenticated && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '2.75rem' }}>
+                        <button onClick={onRegister} className="btn-execute" style={{ padding: '0.85rem 2rem', fontSize: '0.8rem' }}>
+                            [ РЕЄСТРАЦІЯ ]
+                        </button>
+                    </div>
+                )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1px', background: 'var(--border)', border: '1px solid var(--border)' }}>
                     {STATS.map((stat) => (

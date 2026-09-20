@@ -1,7 +1,7 @@
 'use client';
 
 import { HelpLink } from '@/components/HelpLink';
-import { Layers, FlaskConical, ShieldCheck, Atom, FileText, Link2, Gauge } from 'lucide-react';
+import { Layers, FlaskConical, ShieldCheck, Atom, FileText, Link2, Gauge, Dna, KeyRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import ValidationBadgeInline from './ValidationBadgeInline';
 
@@ -17,10 +17,11 @@ interface Capability {
     liveMetric?: boolean;
 }
 
-// K-339 (21.09.2026): 7 flagship capabilities with one real, sourced number
-// each — not the full 38-tool catalog (that's /help's job). Every metric
-// below was verified against real code/docs/K-entries before publishing,
-// same discipline as Hero.tsx's stat chips.
+// K-339 (21.09.2026), розширено K-354 (21.09.2026, партнерське прохання):
+// 9 flagship capabilities with one real, sourced number each — not the
+// full 38-tool catalog (that's /help's job). Every metric below was
+// verified against real code/docs/K-entries before publishing, same
+// discipline as Hero.tsx's stat chips.
 const CAPABILITIES: Capability[] = [
     {
         icon: Layers,
@@ -85,6 +86,24 @@ const CAPABILITIES: Capability[] = [
         metricLabel: 'ReceiptRegistry, chain ID 80002 — реальний контракт',
         source: 'license_server/receipt_registry.py',
         helpAnchor: 'compound-passport',
+    },
+    {
+        icon: Dna,
+        title: 'Пряма інтеграція з AlphaFold і PubChem',
+        description: 'Пошук білка живо звертається до AlphaFold DB (DeepMind + EMBL-EBI) через UniProt REST API за структурою й pLDDT-впевненістю; пошук сполуки — до реальної бази PubChem. Не власна копія бази — актуальні зовнішні джерела на кожен запит.',
+        metric: '200М+ / 115М+',
+        metricLabel: 'структур AlphaFold DB / сполук PubChem',
+        source: 'api/utils/alphafold_client.py, живий UniProt+AlphaFold+PubChem запит',
+        helpAnchor: 'ask-protein',
+    },
+    {
+        icon: KeyRound,
+        title: 'BYOK: власний ключ Claude, GPT чи Gemini',
+        description: 'AI-Помічник працює на вашому власному LLM-ключі — Claude (Anthropic), GPT (OpenAI) або Gemini (Google). Ключ шифрується (AES-256), кожен виклик іде за ваш рахунок і ваш бюджет, не платформи.',
+        metric: 'BYOK',
+        metricLabel: 'Claude (Anthropic) · GPT (OpenAI) · Gemini (Google)',
+        source: 'api/routes/lab_assistant.py, CREDENTIAL_ENCRYPTION_KEY (AES-256)',
+        helpAnchor: 'assistant',
     },
 ];
 

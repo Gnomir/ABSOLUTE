@@ -6,6 +6,7 @@ import LandingNav from '@/components/landing/LandingNav';
 import Hero from '@/components/landing/Hero';
 import CapabilitiesGrid from '@/components/landing/CapabilitiesGrid';
 import BenchmarkSection from '@/components/landing/BenchmarkSection';
+import IntegrationsBlock from '@/components/landing/IntegrationsBlock';
 import ComparisonTable from '@/components/landing/ComparisonTable';
 import TrustSection from '@/components/landing/TrustSection';
 import CTASection from '@/components/landing/CTASection';
@@ -25,10 +26,11 @@ export default function LandingPage() {
 
     return (
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-            <LandingNav onLogin={openLogin} onRegister={openRegister} />
+            <LandingNav onLogin={openLogin} />
             <Hero onRegister={openRegister} />
             <CapabilitiesGrid />
             <BenchmarkSection />
+            <IntegrationsBlock />
             <ComparisonTable />
             <TrustSection />
             <CTASection onRegister={openRegister} />

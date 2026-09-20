@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation';
 import {
   Activity, Atom, Beaker, CheckCircle2, ChevronDown, ChevronRight,
   ChevronUp, Dna, ExternalLink, FlaskConical, Key, Loader2, Mail,
-  Microscope, MessageSquare, ShieldCheck, Users, Zap,
+  Microscope, MessageSquare, ShieldCheck, Users, XCircle, Zap,
 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { useHistory, type HistoryItem } from '@/hooks/useHistory';
-import { SparkLine } from '@/components/module/MiniChart';
+import { ActivityTrendChart, type TrendPoint } from '@/components/cabinet/ActivityTrendChart';
 // K-307 (19.09.2026, audit/findings/K.md): партнерське прохання --
 // /license більше не окремий пункт меню (Sidebar.tsx); детальний вміст
 // рендериться тут же, у кабінеті, компактно й згорнуто за замовчуванням.
@@ -197,18 +197,43 @@ const panelStyle: React.CSSProperties = {
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-// K-314 (19.09.2026): partner asked to merge every "СТАТИСТИКА АКАУНТА"
-// box into one panel, standard (non-bold) text instead of the previous
-// bordered-card-per-metric look -- the number itself is the emphasis,
-// not a box around it.
-function StatItem({ label, value, highlight }: {
-  label: string; value: string; highlight?: boolean;
+// K-358 (21.09.2026, партнерське прохання): "чому вона така велика,
+// зроби замість верхнього широкого блоку ідентичні цьому
+// /admin/monitoring" -- свідомий відкат K-314's "один плаский рядок
+// без рамок" назад до компактних карток, той самий exact-патерн, що
+// вже живе на /admin/monitoring (border-left accent + заголовок з
+// бейджем + основний показник + 1-2 рядки статистики) -- партнер
+// прямо попросив саме цю візуальну ідентичність, не абстрактний
+// "компактніше".
+function StatCard({ icon: Icon, title, badge, badgeOk, primary, primaryLabel, lines, accentOk = true }: {
+  icon: typeof Activity; title: string; badge?: string; badgeOk?: boolean;
+  primary: string; primaryLabel: string; lines: { label: string; value: string }[];
+  accentOk?: boolean;
 }) {
   return (
-    <div style={{ minWidth: '9rem' }}>
-      <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.2rem' }}>{label}</div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: highlight ? 'var(--mint)' : 'var(--text-primary)' }}>
-        {value}
+    <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderLeft: `3px solid ${accentOk ? 'var(--mint)' : 'var(--red)'}`, padding: '0.875rem 1rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-primary)' }}>
+          {title}
+        </span>
+        {badge && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontFamily: 'var(--font-mono)', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.08em', color: badgeOk ? 'var(--mint)' : 'var(--red)' }}>
+            {badgeOk ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
+            {badge}
+          </span>
+        )}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
+        <Icon size={11} style={{ color: accentOk ? 'var(--mint)' : 'var(--red)' }} />
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>{primaryLabel}:</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)' }}>{primary}</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+        {lines.map(l => (
+          <div key={l.label} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+            {l.label}: <span style={{ color: 'var(--text-primary)' }}>{l.value}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -417,7 +442,10 @@ export default function DashboardPage() {
   }, []);
 
   // Bucket the last 14 days of activity into a daily count trend.
-  const activityTrend = useMemo(() => {
+  // K-357 (21.09.2026): returns TrendPoint[] (label+value) directly --
+  // ActivityTrendChart (recharts) needs a labeled point per day, not a
+  // bare number array + separately-tracked start/end labels.
+  const activityTrend: TrendPoint[] = useMemo(() => {
     const days = 14;
     const counts = new Array(days).fill(0);
     const now = new Date();
@@ -428,11 +456,11 @@ export default function DashboardPage() {
       const diffDays = Math.round((todayMidnight.getTime() - dayMidnight.getTime()) / 86_400_000);
       if (diffDays >= 0 && diffDays < days) counts[days - 1 - diffDays] += 1;
     }
-    return counts;
+    return counts.map((value, i) => ({
+      label: fmtDay(new Date(todayMidnight.getTime() - (days - 1 - i) * 86_400_000)),
+      value,
+    }));
   }, [historyManager.items]);
-
-  const trendLabelStart = fmtDay(new Date(Date.now() - 13 * 86_400_000));
-  const trendLabelEnd = fmtDay(new Date());
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -460,73 +488,76 @@ export default function DashboardPage() {
           weight, no per-metric box; the usage-derived items (ops/
           verified/credits/last-activity) don't depend on a bound
           license key, so they render even when licenseError is true. */}
-      <div style={panelStyle}>
+      <div style={{ padding: '1.25rem 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
           <Key size={13} style={{ color: 'var(--cyan)' }} />
           <span className="section-label">СТАТИСТИКА АКАУНТА</span>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem 2rem' }}>
-          {loadingAccount ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ЗАВАНТАЖЕННЯ…</span>
-            </div>
-          ) : licenseError ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
-                Ліцензійний ключ не прив&apos;язано.
-              </span>
-              <Link href="/settings?tab=api" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                Додати ключ у налаштуваннях <ChevronRight size={11} />
-              </Link>
-            </div>
-          ) : (
-            <>
-              <StatItem
-                label="ТАРИФ"
-                value={license ? (TIER_LABEL[license.tier] || license.tier.toUpperCase()) : '—'}
-                highlight
-              />
-              <StatItem
-                label="СТАТУС ЛІЦЕНЗІЇ"
-                value={license ? (license.status === 'active' ? 'АКТИВНА' : license.status.toUpperCase()) : '—'}
-                highlight={license?.status === 'active'}
-              />
-              <StatItem
-                label="ДІЄ ДО"
-                value={license ? `${daysUntil(license.expires_at)}д` : '—'}
-                highlight={license ? daysUntil(license.expires_at) > 60 : false}
-              />
-              <StatItem
-                label="ВСЬОГО ВАЛІДАЦІЙ"
-                value={license ? license.validation_count.toLocaleString() : '—'}
-              />
-              <StatItem
-                label="АКТИВНІ СЕСІЇ"
-                value={sessionCount !== null ? String(sessionCount) : '—'}
-              />
-              <StatItem
-                label="ОРГАНІЗАЦІЯ"
-                value={profile?.company || profile?.full_name || 'НЕ ВКАЗАНО'}
-              />
-            </>
-          )}
-
-          {/* K-312: totals now cover every tool (pharma + pharma_chem +
-              chemistry), not just the pharma module. */}
-          <StatItem label="ВСЬОГО ОПЕРАЦІЙ" value={loadingUsage ? '…' : String(totalOpsAll)} />
-          <StatItem label="ПІДТВЕРДЖЕНО" value={verifiedPctAll !== null ? `${verifiedPctAll}%` : '—'} highlight={!!verifiedPctAll && verifiedPctAll >= 90} />
-          <StatItem
-            label="ЗАЛИШИЛОСЬ ОПЕРАЦІЙ"
-            value={loadingBalance ? '…' : fmtNum(balance?.balance ?? 0)}
-            highlight={!balance?.low_balance_warning}
-          />
-          <StatItem
-            label="ОСТАННЯ АКТИВНІСТЬ"
-            value={lastActivityAll ? fmtDateTime(lastActivityAll) : 'Ще немає'}
-          />
-        </div>
+        {loadingAccount ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Loader2 size={13} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>ЗАВАНТАЖЕННЯ…</span>
+          </div>
+        ) : licenseError ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
+              Ліцензійний ключ не прив&apos;язано.
+            </span>
+            <Link href="/settings?tab=api" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              Додати ключ у налаштуваннях <ChevronRight size={11} />
+            </Link>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
+            <StatCard
+              icon={Key}
+              title="ЛІЦЕНЗІЯ"
+              badge={license ? (license.status === 'active' ? 'АКТИВНА' : license.status.toUpperCase()) : '—'}
+              badgeOk={license?.status === 'active'}
+              accentOk={license?.status === 'active'}
+              primaryLabel="ТАРИФ"
+              primary={license ? (TIER_LABEL[license.tier] || license.tier.toUpperCase()) : '—'}
+              lines={[
+                { label: 'ДІЄ ДО', value: license ? `${daysUntil(license.expires_at)}д` : '—' },
+                { label: 'ВСЬОГО ВАЛІДАЦІЙ', value: license ? license.validation_count.toLocaleString() : '—' },
+              ]}
+            />
+            <StatCard
+              icon={Users}
+              title="СЕСІЇ ТА ОРГАНІЗАЦІЯ"
+              primaryLabel="АКТИВНІ СЕСІЇ"
+              primary={sessionCount !== null ? String(sessionCount) : '—'}
+              lines={[
+                { label: 'ОРГАНІЗАЦІЯ', value: profile?.company || profile?.full_name || 'НЕ ВКАЗАНО' },
+              ]}
+            />
+            {/* K-312: totals now cover every tool (pharma + pharma_chem +
+                chemistry), not just the pharma module. */}
+            <StatCard
+              icon={Activity}
+              title="ОПЕРАЦІЇ"
+              badge={verifiedPctAll !== null ? `${verifiedPctAll}% ПІДТВЕРДЖЕНО` : undefined}
+              badgeOk={!!verifiedPctAll && verifiedPctAll >= 90}
+              accentOk={!!verifiedPctAll && verifiedPctAll >= 90}
+              primaryLabel="ВСЬОГО"
+              primary={loadingUsage ? '…' : String(totalOpsAll)}
+              lines={[
+                { label: 'ОСТАННЯ АКТИВНІСТЬ', value: lastActivityAll ? fmtDateTime(lastActivityAll) : 'Ще немає' },
+              ]}
+            />
+            <StatCard
+              icon={Zap}
+              title="БАЛАНС"
+              badge={balance?.low_balance_warning ? 'МАЛО' : 'OK'}
+              badgeOk={!balance?.low_balance_warning}
+              accentOk={!balance?.low_balance_warning}
+              primaryLabel="ЗАЛИШИЛОСЬ"
+              primary={loadingBalance ? '…' : fmtNum(balance?.balance ?? 0)}
+              lines={[]}
+            />
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)' }}>
           <button
@@ -558,10 +589,17 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Activity + trend */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '0.75rem' }}>
+      {/* Activity + trend — K-357 (21.09.2026): партнер повідомив, що
+          старий SparkLine-графік мав фіксовану пікселеву ширину й ламав
+          верстку на вузьких екранах; обрав редизайн у CRM-стилі з
+          реальною б-кою графіків (recharts) замість ручного SVG-фіксу.
+          `repeat(auto-fit, minmax(320px, 1fr))` замість жорсткого
+          `2fr 1fr` -- той самий патерн, що вже в "ВИКОРИСТАННЯ
+          ІНСТРУМЕНТІВ" нижче: природно стає в 1 колонку на вузьких
+          екранах, без окремого media-query. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '0.75rem' }}>
         <div style={panelStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '0.15rem' }}>
             <div className="section-label">ОСТАННЯ ДІЯЛЬНІСТЬ</div>
             {/* K-332 (20.09.2026): real navigation to the dedicated
                 /history page -- was an in-place expand/collapse toggle
@@ -569,6 +607,9 @@ export default function DashboardPage() {
             <Link href="/history" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
               ПОВНА ІСТОРІЯ <ChevronRight size={11} />
             </Link>
+          </div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginBottom: '0.6rem' }}>
+            {activityTrend.reduce((s, p) => s + p.value, 0)} операцій за 14 днів
           </div>
           {historyManager.loading ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '1.5rem 0', justifyContent: 'center' }}>
@@ -591,16 +632,10 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div style={panelStyle}>
+        <div style={{ ...panelStyle, minWidth: 0 }}>
           <div className="section-label" style={{ marginBottom: '0.6rem' }}>АКТИВНІСТЬ ЗА 14 ДНІВ</div>
-          {activityTrend.some(v => v > 0) ? (
-            <>
-              <SparkLine values={activityTrend} width={220} height={64} color="var(--mint)" showDots />
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem' }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{trendLabelStart}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>{trendLabelEnd}</span>
-              </div>
-            </>
+          {activityTrend.some(p => p.value > 0) ? (
+            <ActivityTrendChart data={activityTrend} />
           ) : (
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>Немає даних за останні 14 днів</p>
           )}
