@@ -856,7 +856,7 @@ function ScreeningTab() {
   // intermediate state), permanently losing the minus sign mid-type. Parse only at
   // submit time in runScreen() instead. Found 2026-08-04 via live browser testing:
   // triple-click-select + type "-3" silently produced threshold=+3, not -3.
-  const [threshold, setThreshold] = useState(searchParams.get('threshold') ?? '-7');
+  const [threshold, setThreshold] = useState(searchParams.get('threshold') ?? '-3');
   const [paretoSelect, setParetoSelect] = useState(false);
   const [detectAnomalies, setDetectAnomalies] = useState(false);
   const [beyondRo5Mode, setBeyondRo5Mode] = useState(false);
@@ -1247,7 +1247,7 @@ function SelectivityTab() {
   // 133 curated targets -- 2 of 3 demo rows always showed the non-curated
   // warning. All three below are curated (core/target_reference_screening.py).
   const [targetsText, setTargetsText] = useState('IDH1\nEGFR\nESR1');
-  const [threshold, setThreshold] = useState('-7');
+  const [threshold, setThreshold] = useState('-3');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState<string[]>([]);
