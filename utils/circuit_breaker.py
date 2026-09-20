@@ -65,6 +65,7 @@ class CircuitBreaker:
         recovery_timeout: int = 30,
         success_threshold: int = 3,
         on_recovered: Optional[Callable[[], None]] = None,
+        redis_client_factory: Optional[Callable[[], Any]] = None,
     ):
         """
         Initialize circuit breaker.
@@ -85,24 +86,179 @@ class CircuitBreaker:
                 an asyncio task, don't await real work here) -- any
                 exception it raises is caught and logged, never allowed
                 to break the breaker's own state transition.
+            redis_client_factory: K-335 (20.09.2026, audit/findings/K.md).
+                Optional zero-arg callable returning a redis-py client
+                (e.g. `lambda: core.redis_cache.get_cache().client`).
+                When given, state/counters are shared via Redis instead
+                of staying local to one process -- closes the gap K-328
+                documented: Dockerfile.prod runs 4 independent gunicorn
+                workers, each with its own Python process and therefore
+                its own otherwise-unrelated in-memory breaker, so up to
+                ~4x failure_threshold real failures could occur before
+                every worker started routing to the SQLite mirror. Falls
+                back to plain in-memory behavior (unchanged from before
+                this parameter existed) whenever the factory returns None
+                or raises -- the same best-effort degradation already
+                established for notification_scheduler.py's cross-worker
+                lock. Leave unset for breakers that must NOT depend on
+                Redis, e.g. the `redis` breaker itself (storing Redis's
+                own health state IN Redis would be circular).
         """
         self.name = name
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
         self.success_threshold = success_threshold
         self.on_recovered = on_recovered
+        self._redis_client_factory = redis_client_factory
+        self._redis_key = f"circuitbreaker:{name}"
 
-        self._state = CircuitState.CLOSED
-        self._failure_count = 0
-        self._success_count = 0
-        self._last_failure_time: Optional[float] = None
+        self.__state = CircuitState.CLOSED
+        self.__failure_count = 0
+        self.__success_count = 0
+        self.__last_failure_time: Optional[float] = None
         self._lock = threading.RLock()
 
         logger.info(
             f"CircuitBreaker '{name}' initialized: "
             f"failure_threshold={failure_threshold}, "
             f"recovery_timeout={recovery_timeout}s"
+            + (", Redis-shared across workers" if redis_client_factory else "")
         )
+
+    # ── K-335: Redis-backed shared state (best-effort, see redis_client_factory
+    # above) ─────────────────────────────────────────────────────────────────
+
+    def _redis(self):
+        """Best-effort client resolution -- never raises, callers treat
+        None exactly like "Redis unavailable right now", degrading to
+        this breaker's local cache for that one operation."""
+        if self._redis_client_factory is None:
+            return None
+        try:
+            return self._redis_client_factory()
+        except Exception:
+            return None
+
+    def _redis_load(self) -> None:
+        """Refresh the local cache from Redis (single HGETALL). Any
+        failure leaves the existing local cache untouched -- a Redis
+        blip degrades this one read to per-process state, not a crash."""
+        client = self._redis()
+        if client is None:
+            return
+        try:
+            data = client.hgetall(self._redis_key)
+        except Exception:
+            return
+        if not data:
+            return
+
+        def _d(v):
+            return v.decode() if isinstance(v, bytes) else v
+
+        data = {_d(k): _d(v) for k, v in data.items()}
+        if data.get("state"):
+            try:
+                self.__state = CircuitState(data["state"])
+            except ValueError:
+                pass
+        if data.get("failure_count") not in (None, ""):
+            self.__failure_count = int(data["failure_count"])
+        if data.get("success_count") not in (None, ""):
+            self.__success_count = int(data["success_count"])
+        if data.get("last_failure_time"):
+            self.__last_failure_time = float(data["last_failure_time"])
+
+    def _redis_save(self, **fields) -> None:
+        """Best-effort write-through of absolute (not incremental)
+        values -- safe as a plain HSET since nothing here accumulates."""
+        client = self._redis()
+        if client is None:
+            return
+        mapping = {}
+        for k, v in fields.items():
+            if v is None:
+                mapping[k] = ""
+            elif isinstance(v, CircuitState):
+                mapping[k] = v.value
+            else:
+                mapping[k] = str(v)
+        try:
+            client.hset(self._redis_key, mapping=mapping)
+        except Exception:
+            pass
+
+    def _redis_incr_failure_count(self) -> int:
+        """Atomic HINCRBY -- returns the true, globally-correct count
+        across every worker sharing this key, not a locally-computed
+        `+1` that could lose a concurrent worker's own increment. Falls
+        back to a local `+1` (best-effort, not atomic) only when Redis
+        itself is unreachable for this specific call."""
+        client = self._redis()
+        if client is not None:
+            try:
+                new_val = int(client.hincrby(self._redis_key, "failure_count", 1))
+                self.__failure_count = new_val
+                return new_val
+            except Exception:
+                pass
+        self.__failure_count += 1
+        return self.__failure_count
+
+    def _redis_incr_success_count(self) -> int:
+        """Same as _redis_incr_failure_count(), for success_count."""
+        client = self._redis()
+        if client is not None:
+            try:
+                new_val = int(client.hincrby(self._redis_key, "success_count", 1))
+                self.__success_count = new_val
+                return new_val
+            except Exception:
+                pass
+        self.__success_count += 1
+        return self.__success_count
+
+    @property
+    def _state(self) -> CircuitState:
+        # The one place that refreshes from Redis: every public method
+        # (state/.call()/record_success()/record_failure()/get_stats())
+        # reads self._state first thing, under the lock, so one HGETALL
+        # here keeps failure_count/success_count/last_failure_time fresh
+        # too for the rest of that same call without extra round trips.
+        self._redis_load()
+        return self.__state
+
+    @_state.setter
+    def _state(self, value: CircuitState) -> None:
+        self.__state = value
+        self._redis_save(state=value)
+
+    @property
+    def _failure_count(self) -> int:
+        return self.__failure_count
+
+    @_failure_count.setter
+    def _failure_count(self, value: int) -> None:
+        self.__failure_count = value
+        self._redis_save(failure_count=value)
+
+    @property
+    def _success_count(self) -> int:
+        return self.__success_count
+
+    @_success_count.setter
+    def _success_count(self, value: int) -> None:
+        self.__success_count = value
+        self._redis_save(success_count=value)
+
+    @property
+    def _last_failure_time(self) -> Optional[float]:
+        return self.__last_failure_time
+
+    @_last_failure_time.setter
+    def _last_failure_time(self, value: Optional[float]) -> None:
+        self.__last_failure_time = value
+        self._redis_save(last_failure_time=value)
 
     @property
     def state(self) -> CircuitState:
@@ -194,7 +350,10 @@ class CircuitBreaker:
     def _on_success(self):
         """Record successful execution (must be called with lock held)."""
         if self._state == CircuitState.HALF_OPEN:
-            self._success_count += 1
+            # K-335: atomic HINCRBY when Redis-backed, not a plain += 1 --
+            # a locally-computed increment could lose another worker's
+            # own concurrent success under the shared key.
+            self._redis_incr_success_count()
             if self._success_count >= self.success_threshold:
                 logger.info(
                     f"CircuitBreaker '{self.name}': "
@@ -217,7 +376,9 @@ class CircuitBreaker:
 
     def _on_failure(self):
         """Record failed execution (must be called with lock held)."""
-        self._failure_count += 1
+        # K-335: atomic HINCRBY when Redis-backed -- see _on_success()'s
+        # own comment for why a plain += 1 is unsafe here.
+        self._redis_incr_failure_count()
         self._last_failure_time = time.time()
 
         if self._state == CircuitState.HALF_OPEN:

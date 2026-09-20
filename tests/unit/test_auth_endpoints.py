@@ -1205,7 +1205,7 @@ class TestTrainingConsentBonusOnce:
 
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
-            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.db.failover.get_resilient_session", return_value=ctx):
                 with patch("api.utils.credit_manager.add_credits",
                            AsyncMock()) as mock_add:
                     result = await set_training_consent(
@@ -1234,7 +1234,7 @@ class TestTrainingConsentBonusOnce:
 
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
-            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.db.failover.get_resilient_session", return_value=ctx):
                 with patch("api.utils.credit_manager.add_credits",
                            AsyncMock()) as mock_add:
                     result = await set_training_consent(
@@ -1356,7 +1356,7 @@ class TestVerify2FAEndpoint:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
             with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                with patch("api.db.database.AsyncSessionLocal",
+                with patch("api.db.failover.get_resilient_session",
                            return_value=_fake_session_ctx(mock_session)):
                     body = TwoFactorVerifyRequest(code=real_code)
                     result = await verify_2fa(body=body, request=mock_request)
@@ -1404,7 +1404,7 @@ class TestVerify2FAEndpoint:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
             with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                with patch("api.db.database.AsyncSessionLocal",
+                with patch("api.db.failover.get_resilient_session",
                            return_value=_fake_session_ctx(mock_session)):
                     body = TwoFactorVerifyRequest(code=real_code)
                     with pytest.raises(HTTPException) as exc:
@@ -1457,7 +1457,7 @@ class TestVerify2FAEndpoint:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
             with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                with patch("api.db.database.AsyncSessionLocal",
+                with patch("api.db.failover.get_resilient_session",
                            return_value=_fake_session_ctx(mock_session)):
                     body = TwoFactorVerifyRequest(code="123456")
                     with pytest.raises(HTTPException) as exc:
@@ -1489,7 +1489,7 @@ class TestVerify2FAEndpoint:
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
             with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                with patch("api.db.database.AsyncSessionLocal",
+                with patch("api.db.failover.get_resilient_session",
                            return_value=_fake_session_ctx(mock_session)):
                     body = TwoFactorVerifyRequest(code=real_code)
                     result = await verify_2fa(body=body, request=mock_request)
@@ -1535,7 +1535,7 @@ class TestVerify2FAEndpoint:
             with patch("api.middleware.jwt_auth.get_current_user_from_request",
                        side_effect=fake_get_current_user):
                 with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                    with patch("api.db.database.AsyncSessionLocal",
+                    with patch("api.db.failover.get_resilient_session",
                                side_effect=session_ctxs):
                         body = TwoFactorVerifyRequest(code=backup_code)
                         result = await verify_2fa(body=body, request=mock_request)
@@ -1558,7 +1558,7 @@ class TestVerify2FAEndpoint:
             with patch("api.middleware.jwt_auth.get_current_user_from_request",
                        side_effect=fake_get_current_user):
                 with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                    with patch("api.db.database.AsyncSessionLocal",
+                    with patch("api.db.failover.get_resilient_session",
                                return_value=_fake_session_ctx(mock_session_2)):
                         body = TwoFactorVerifyRequest(code=backup_code)
                         with pytest.raises(HTTPException) as exc:
@@ -1670,7 +1670,7 @@ class TestDeleteAccountEndpoint:
                 mock_cache = MagicMock()
                 mock_cache.delete = MagicMock()
                 with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                    with patch("api.db.database.AsyncSessionLocal",
+                    with patch("api.db.failover.get_resilient_session",
                                return_value=mock_session_ctx):
                         result = await delete_account(body=body, request=mock_request)
 
@@ -1737,7 +1737,7 @@ class TestDeleteAccountEndpoint:
                 mock_cache = MagicMock()
                 mock_cache.delete = MagicMock()
                 with patch("core.redis_cache.get_cache", return_value=mock_cache):
-                    with patch("api.db.database.AsyncSessionLocal",
+                    with patch("api.db.failover.get_resilient_session",
                                return_value=mock_session_ctx):
                         with pytest.raises(HTTPException) as exc:
                             await delete_account(body=body, request=mock_request)

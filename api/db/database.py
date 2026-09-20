@@ -204,6 +204,18 @@ def _trigger_failover_reconciliation() -> None:
         pass
 
 
+def _get_postgres_breaker_redis_client():
+    """K-335 (20.09.2026, audit/findings/K.md): lets the postgresql
+    breaker share its state via Redis across Dockerfile.prod's 4
+    independent gunicorn workers -- see CircuitBreaker's own
+    redis_client_factory docstring for why this was a real gap (each
+    worker previously tracked failure_count in its own process memory).
+    Lazy import, same reasoning as _trigger_failover_reconciliation
+    above: avoid importing core.redis_cache at module load time."""
+    from core.redis_cache import get_cache
+    return get_cache().client
+
+
 if HAS_CIRCUIT_BREAKER and not _IS_SQLITE:
     postgres_circuit_breaker = CircuitBreaker(
         name="postgresql",
@@ -211,6 +223,7 @@ if HAS_CIRCUIT_BREAKER and not _IS_SQLITE:
         recovery_timeout=30,         # Test recovery after 30s
         success_threshold=3,         # Close after 3 consecutive successes
         on_recovered=_trigger_failover_reconciliation,
+        redis_client_factory=_get_postgres_breaker_redis_client,
     )
     logger.info("PostgreSQL Circuit Breaker initialized")
 else:

@@ -138,6 +138,17 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     phone_verified = Column(Boolean, default=False,
                             nullable=False, server_default="false")
+    # K-334 (20.09.2026, audit/findings/K.md): these 5 columns were real,
+    # live on Postgres (alembic/versions/users_002..005) and already used
+    # by api/routes/auth.py via raw SQL, but missing from this ORM model
+    # -- found while investigating K-328's failover mirror, whose schema
+    # is built FROM this model, not from the live Postgres table. Types
+    # copied verbatim from each column's own migration, not guessed.
+    full_name = Column(String(128), nullable=True)
+    company = Column(String(128), nullable=True)
+    backup_codes_hash = Column(JSON, nullable=True)
+    training_consent = Column(Boolean, nullable=False, server_default="false")
+    training_consent_bonus_claimed = Column(Boolean, nullable=False, server_default="false")
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now()

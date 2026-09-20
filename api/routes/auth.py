@@ -474,11 +474,11 @@ async def register(body: RegisterRequest, request: Request, background_tasks: Ba
 async def get_me(request: Request):
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             row = await session.execute(
                 text("SELECT full_name, phone, company FROM users WHERE email = :uid"),
                 {"uid": user_id},
@@ -500,7 +500,7 @@ async def get_me(request: Request):
 async def update_me(body: ProfileUpdateRequest, request: Request):
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
 
     # SECURITY: Whitelist allowed fields to prevent SQL injection
     ALLOWED_PROFILE_FIELDS = {
@@ -513,7 +513,7 @@ async def update_me(body: ProfileUpdateRequest, request: Request):
     user_id = user.get("user_id", user.get("sub", ""))
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             updates = []
             params: dict = {"uid": user_id}
 
@@ -830,7 +830,7 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from core.redis_cache import get_cache
     from sqlalchemy import text, bindparam, JSON
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
     import pyotp
 
     user = await get_current_user(request)
@@ -845,12 +845,13 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
             raise HTTPException(status_code=400, detail="Invalid verification code.")
 
         try:
-            async with AsyncSessionLocal() as session:
-                # NOTE: raw CAST(:b AS json) is Postgres-only syntax — on the
-                # SQLite dev fallback it silently mangled the JSON array into
+            async with get_resilient_session() as session:
+                # NOTE: raw CAST(:b AS json) is Postgres-only syntax — on
+                # SQLite (dev fallback, or the K-328 failover mirror during
+                # a real outage) it silently mangled the JSON array into
                 # the literal string "0" (found live, 2026-08-03). A typed
                 # bindparam lets SQLAlchemy's JSON type adapt correctly to
-                # whichever dialect AsyncSessionLocal is actually pointed at.
+                # whichever dialect this session is actually bound to.
                 update_stmt = text(
                     "UPDATE users SET two_factor_secret = :s, "
                     "two_factor_enabled = TRUE, "
@@ -869,8 +870,8 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
                     # No matching row — report the truth instead of a false
                     # "enabled" (found live: register_user() can leave a user
                     # existing only in JWTAuthManager's in-memory cache /
-                    # PostgreSQL without a mirrored row in the AsyncSessionLocal
-                    # target, e.g. the SQLite dev fallback).
+                    # PostgreSQL without a mirrored row in whichever target
+                    # this session is bound to, e.g. the SQLite dev fallback).
                     raise HTTPException(
                         status_code=404,
                         detail="User record not found — cannot enable 2FA.")
@@ -887,7 +888,7 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
 
     # No pending setup — 2FA must already be enabled for this to succeed.
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             result = await session.execute(
                 text(
                     "SELECT two_factor_secret, backup_codes_hash FROM users "
@@ -920,7 +921,7 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
         if auth.verify_password(body.code, hashed):
             del backup_hashes[i]
             try:
-                async with AsyncSessionLocal() as session:
+                async with get_resilient_session() as session:
                     burn_stmt = text(
                         "UPDATE users SET backup_codes_hash = :b WHERE email = :u"
                     ).bindparams(bindparam("b", type_=JSON))
@@ -944,13 +945,13 @@ async def get_training_consent(request: Request) -> TrainingConsentResponse:
     """
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             result = await session.execute(
                 text("SELECT training_consent FROM users WHERE email = :u"),
                 {"u": user_id},
@@ -982,13 +983,13 @@ async def set_training_consent(
     """
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
 
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             update_result = await session.execute(
                 text("UPDATE users SET training_consent = :v WHERE email = :u"),
                 {"v": body.enabled, "u": user_id},
@@ -1008,7 +1009,7 @@ async def set_training_consent(
     bonus_granted = False
     if body.enabled:
         try:
-            async with AsyncSessionLocal() as session:
+            async with get_resilient_session() as session:
                 claim_result = await session.execute(
                     text(
                         "UPDATE users SET training_consent_bonus_claimed = TRUE "
@@ -1049,7 +1050,7 @@ async def delete_account(body: DeleteAccountRequest, request: Request):
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
     from core.redis_cache import get_cache
     from sqlalchemy import text
-    from api.db.database import AsyncSessionLocal
+    from api.db.failover import get_resilient_session
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
@@ -1069,7 +1070,7 @@ async def delete_account(body: DeleteAccountRequest, request: Request):
     # already deleted by the time the DB call blew up -- the user was kicked
     # out believing their data was erased while the row was still live.
     try:
-        async with AsyncSessionLocal() as session:
+        async with get_resilient_session() as session:
             await session.execute(
                 # 2026-08-04 live find: `licenses` has no `customer_email`
                 # column at all (real column is `user_id`, a VARCHAR holding
