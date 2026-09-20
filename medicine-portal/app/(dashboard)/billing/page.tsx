@@ -54,7 +54,20 @@ export default function BillingPage() {
         setUpgrading(true);
         try {
             const session = await BillingService.upgradeSubscription({ new_plan: plan as any, billing_cycle: subscription?.billing_cycle || 'monthly' });
-            window.location.href = session.checkout_url;
+            // K-327 (19.09.2026, audit/findings/K.md K-323): an upgrade's
+            // checkout_url is deliberately "" -- no Stripe redirect page
+            // needed, the change is already applied server-side (real
+            // Stripe path: proration + webhook; dev mode: applied
+            // directly). `window.location.href = ""` gave the scientist
+            // zero feedback that anything happened -- looked exactly like
+            // the "план не змінюється" symptom that was reported.
+            if (session.checkout_url) {
+                window.location.href = session.checkout_url;
+                return;
+            }
+            const sub = await BillingService.getSubscription().catch(() => null);
+            setSubscription(sub);
+            alert(`Plan switched to ${PLAN_LABELS[plan] || plan.toUpperCase()}.`);
         } catch (e: any) { alert(e?.response?.data?.detail || 'Upgrade failed'); }
         finally { setUpgrading(false); }
     }

@@ -17831,17 +17831,40 @@ dev-режим без Stripe (як в credits.py)") — `subscribe()`/
 `TestUpgradeRequestValidation`, `TestBillingDevModeNoStripe`).
 27→**35/35**.
 
+**Продовження (21.09.2026): фронтенд не показував фідбек при апгрейді
+в dev-режимі.** `BillingService.upgradeSubscription()`'s dev-режим
+(без Stripe) повертає `checkout_url: ""` — реальна зміна плану вже
+застосована на бекенді, редіректити нікуди. Старий
+`window.location.href = session.checkout_url` мовчки переходив на
+порожній URL, користувач не бачив жодного підтвердження — виглядало
+як "план не змінюється", той самий симптом, що партнер повідомив
+спершу. Виправлено `app/(dashboard)/billing/page.tsx`'s
+`handleUpgrade()`: якщо `checkout_url` порожній — перезапит
+`getSubscription()` + `alert()` з назвою нового плану, той самий
+патерн, що вже усталений у `subscribe()`/`cancel()`-гілках цього ж
+файлу (консистентно, не вигадано заново).
+
+**Живо перевірено (21.09.2026, передеплоєний `absolute-web`,
+dev-режим без `STRIPE_SECRET_KEY`):** реальний клік "SWITCH PLAN"
+(PROFESSIONAL → ENTERPRISE) → `alert()` реально спрацював (підтвердив,
+що код дійшов до нової гілки) → незалежна перевірка `curl
+GET /billing/subscription` **до і після** підтвердила реальну зміну
+`"plan":"professional"` → `"plan":"enterprise"` на сервері — не лише
+UI-заглушка.
+
 **Рівень готовності:**
 
 | Рівень | Статус |
 |---|---:|
 | 1. Ядро | ✅ **35/35** (`tests/unit/test_billing_phase5.py`, +8 нових, реальний Postgres) |
-| 2. API живо | — не перевірено живо в браузері (сесія перейшла на K-328 одразу після написання коду); наступному агенту: `curl`/клік на `/billing` з dev-режимом (без `STRIPE_SECRET_KEY`) |
+| 2. API живо | ✅ `curl GET /billing/subscription` до/після підтвердив реальну зміну плану на сервері |
 | 3. SDK/CLI | — не застосовується (веб-only фіча) |
-| 4. UI | — не перевірено живо (див. рівень 2) |
+| 4. UI | ✅ живий клік "SWITCH PLAN" на передеплоєному `absolute-web`, реальний фідбек користувачу |
 
 **Файли:** `api/routes/subscriptions.py`, `api/db/async_repo.py`,
-`tests/unit/test_billing_phase5.py` (+8 тестів).
+`tests/unit/test_billing_phase5.py` (+8 тестів),
+`medicine-portal/app/(dashboard)/billing/page.tsx` (фронтенд-фідбек,
+21.09.2026).
 
 ---
 
