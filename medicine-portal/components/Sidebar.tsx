@@ -40,7 +40,7 @@ interface NavItem {
 
 // Ordered by frequency-of-use in a real research workflow, not by API structure.
 const navItems: NavItem[] = [
-    { href: '/',                label: 'КАБІНЕТ',      icon: LayoutDashboard, tag: 'HOME' },
+    { href: '/cabinet',         label: 'КАБІНЕТ',      icon: LayoutDashboard, tag: 'HOME' },
     { href: '/ask',             label: 'ЗАПИТАТИ',     icon: Search,          tag: 'ASK'  },
     { href: '/screen',          label: 'ДОСЛІДИТИ',    icon: Target,          tag: 'RUN'  },
     { href: '/discover',        label: 'DISCOVERY',    icon: Gauge,           tag: 'O(1)' },

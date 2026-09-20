@@ -28,7 +28,7 @@ export default function Verify2FAPage() {
             setIsLoading(true);
             await apiClient.post('/auth/2fa/verify', { code: data.code });
             toast.success('2FA verified');
-            router.push('/');
+            router.push('/cabinet');
         } catch (error: any) {
             toast.error(error.response?.data?.detail || 'Invalid 2FA code');
         } finally {

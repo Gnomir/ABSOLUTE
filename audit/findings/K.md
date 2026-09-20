@@ -18744,4 +18744,104 @@ K-337's ADMET-фікс: О(n²) кількість порівнянь незмі
 
 ---
 
+## K-339 (21.09.2026) — публічний лендінг на `/` + модальна реєстрація/вхід
+
+**Контекст:** партнер попросив головну (публічну) сторінку порталу у
+вигляді комерційного лендінгу — реальні виміряні можливості,
+порівняння підходу з іншими інструментами, наочні бенчмарки, опис
+інструментів з доказовою користю, реєстрація/вхід у спливаючому вікні.
+
+**Ключова знахідка (Етап 3, до реалізації):** `medicine-portal` не мав
+жодної публічної головної сторінки — `app/` не мав кореневого
+`page.tsx` взагалі, маршрут `/` займала авторизована сторінка КАБІНЕТ
+(`app/(dashboard)/page.tsx`), і `(dashboard)/layout.tsx` миттєво
+редіректив кожного неавторизованого відвідувача на `/login` — жоден
+гість раніше не бачив нічого, крім голої форми входу. Партнер
+підтвердив (AskUserQuestion): лендінг забирає `/`, КАБІНЕТ переїжджає
+на `/cabinet`.
+
+**Побічна знахідка, виправлена як пряма залежність нової фічі:**
+`sonner`'s `<Toaster/>` НІКОЛИ не був змонтований у дереві компонентів
+(`grep -rn "Toaster"` — нуль збігів), попри те що `toast.success()/
+toast.error()` вже викликались на `login`/`register` сторінках —
+кожен виклик був тихим no-op. Додано в `app/providers.tsx` (потрібно
+модалці для видимого success/error feedback).
+
+**Реалізація:**
+1. **Переміщення КАБІНЕТ `/` → `/cabinet`:** `app/(dashboard)/page.tsx`
+   → `app/(dashboard)/cabinet/page.tsx`; `PAGE_META` ключ у
+   `(dashboard)/layout.tsx`; `Sidebar.tsx`'s КАБІНЕТ href;
+   `router.push('/')` → `router.push('/cabinet')` у `login/page.tsx` і
+   `2fa/verify/page.tsx`; `lib/login-license-cleanup.test.ts` (2
+   рядкових асерції) оновлено відповідно. `not-found.tsx`/
+   `access-denied/page.tsx` — без змін (їхні `href="/"` тепер коректно
+   ведуть на новий лендінг).
+2. **`components/AuthModal.tsx`** — спільна модалка вхід/реєстрація,
+   ПОВНІСТЮ повторює бізнес-логіку `login/page.tsx`/`register/page.tsx`
+   (той самий zod, той самий `/auth/login`/`/auth/register`, та сама
+   K-323 license-key очистка, той самий register→`/verify-email` OTP-
+   перехід) — `/login`/`/register` лишаються як окремі сторінки, не
+   видалені.
+3. **`app/page.tsx` + `components/landing/*`** (8 нових файлів):
+   `LandingNav`, `Hero` (3 реальні статчипи), `CapabilitiesGrid` (7
+   флагманських інструментів, кожен з одним реальним числом + джерелом
+   + датою), `ValidationBadgeInline` (живий фетч `/pharma-chem/
+   validate/badge`, той самий, що на `login/page.tsx`),
+   `BenchmarkSection` (log-шкала бари: 3 двигуни + ADMET до/після
+   K-337 + Pareto до/після K-338), `ComparisonTable` (5-рядкова
+   таблиця можливостей/підходу — НЕ вигаданих числових бенчмарків
+   проти названих конкурентів), `TrustSection`, `CTASection`,
+   `LandingFooter`.
+
+**Дисципліна реальних цифр:** усі числа на сторінці мають перевірене
+джерело (ARCHITECTURE.md, K-249..K-252, K-337, K-338,
+PAPER_TARGET_TRIAGE_DOSSIER_2026.md §6.8, core/dili_herg_predictor.py,
+core/cns_penetration_predictor.py, license_server/receipt_registry.py).
+Свідомо НЕ використано 87.5%-дефолтний recall (параграф §6.8 явно
+попереджає про непорівнюваність з академічними бенчмарками через
+інший top_k) — на лендінгу лише чесне 52.1% [95% ДІ Вілсона
+46.9–57.2%]. Архівний `docs/06-archive/COMPETITIVE_ANALYSIS.md`
+(генеричні NP-hard солвери, нічим не підтверджені "літературні"
+цифри) свідомо НЕ використано як джерело.
+
+**Живо перевірено (рівень 4, реальний передеплоєний `absolute-web`):**
+- `/` — 200, рендериться лендінг (не 404, не редірект на /login).
+- Живий фетч `/pharma-chem/validate/badge` реально відпрацював на
+  лендінгу — 69.1% NEEDS REVIEW · N=48, те саме число, що й на
+  `/login` (звірено пліч-о-пліч).
+- Клік "РЕЄСТРАЦІЯ"/"УВІЙТИ" → модалка відкривається; Escape закриває.
+- Реальний логін через модалку (`admin`/`Admin123!`) → toast success
+  реально видимий → редірект на `/cabinet` → КАБІНЕТ рендериться з
+  реальними даними акаунта (UNLIMITED, 847 операцій), Sidebar
+  "КАБІНЕТ" підсвічений active.
+- `/login`, `/register` окремо досяжні напряму — обидва досі
+  працюють, без регресій.
+- Бенчмарк-бари (лог-шкала для 3 двигунів, лінійні для ADMET/Pareto
+  до-після) рендеряться коректно, усі значення читабельні.
+
+**Тести:** `npx tsc --noEmit` чисто; `npm test` (11/11, включно з
+оновленим `login-license-cleanup.test.ts`, що підтверджує редірект
+дійсно змінено в правильному місці з правильним відступом);
+`docker compose build web` — чиста збірка (підтверджує відсутність
+конфлікту маршрутів `/` vs `/cabinet`).
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Типи/тести | ✅ tsc чисто, 11/11 юніт-тестів |
+| 2. Збірка | ✅ чиста Next.js збірка, нуль конфліктів маршрутів |
+| 4. Сайт/UI | ✅ повний живий прохід у браузері: лендінг → модалка → логін → /cabinet, deep-links /login+/register не зламано |
+
+**Файли:** `app/page.tsx` (новий), `components/AuthModal.tsx` (новий),
+`components/landing/{LandingNav,Hero,CapabilitiesGrid,
+ValidationBadgeInline,BenchmarkSection,ComparisonTable,TrustSection,
+CTASection,LandingFooter}.tsx` (нові), `app/providers.tsx` (Toaster),
+`app/(dashboard)/cabinet/page.tsx` (перенесено з `page.tsx`),
+`app/(dashboard)/layout.tsx`, `components/Sidebar.tsx`,
+`app/(auth)/login/page.tsx`, `app/(auth)/2fa/verify/page.tsx`,
+`lib/login-license-cleanup.test.ts`. Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

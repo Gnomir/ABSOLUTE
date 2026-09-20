@@ -12,7 +12,7 @@ import { Menu } from 'lucide-react';
 
 // Deliberately small — 4 destinations total, matching the sidebar.
 const PAGE_META: Record<string, { title: string; module: string }> = {
-    '/':                { title: 'КАБІНЕТ',       module: 'ВАША АКТИВНІСТЬ ТА РЕЗУЛЬТАТИ' },
+    '/cabinet':         { title: 'КАБІНЕТ',       module: 'ВАША АКТИВНІСТЬ ТА РЕЗУЛЬТАТИ' },
     '/ask':             { title: 'ЗАПИТАТИ',      module: 'МИТТЄВИЙ ПРОФІЛЬ СПОЛУКИ ЧИ БІЛКА' },
     '/screen':          { title: 'ДОСЛІДИТИ',     module: 'СКРИНІНГ ПРОТИ БІЛКА-МІШЕНІ + ADMET' },
     '/discover':        { title: 'DISCOVERY',     module: 'O(1) ОРАКУЛ → √N-СЕМПЛІНГ → ADMET → СЕРТИФІКАТ' },
@@ -38,7 +38,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     const pageKey = Object.keys(PAGE_META)
         .sort((a, b) => b.length - a.length)
-        .find(k => k === '/' ? pathname === '/' : pathname.startsWith(k)) ?? '/';
+        .find(k => pathname.startsWith(k)) ?? '/cabinet';
     const { title: pageTitle, module: pageModule } = PAGE_META[pageKey];
 
     useEffect(() => {

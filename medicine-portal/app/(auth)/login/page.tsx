@@ -120,7 +120,7 @@ export default function LoginPage() {
             sessionStorage.removeItem('license_key_auto_sync_attempted');
             sessionStorage.removeItem('license_banner_dismissed');
             toast.success('Authentication successful');
-            router.push('/');
+            router.push('/cabinet');
         } catch (error: any) {
             if (error.response?.status === 401) {
                 toast.error('Invalid credentials');
