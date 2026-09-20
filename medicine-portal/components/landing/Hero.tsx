@@ -62,9 +62,6 @@ export default function Hero({ onRegister }: HeroProps) {
                     <button onClick={onRegister} className="btn-execute" style={{ padding: '0.85rem 2rem', fontSize: '0.8rem' }}>
                         [ РЕЄСТРАЦІЯ ]
                     </button>
-                    <a href="/services" className="btn-ghost" style={{ padding: '0.85rem 1.5rem', fontSize: '0.75rem', textDecoration: 'none' }}>
-                        СПРОБУВАТИ БЕЗ РЕЄСТРАЦІЇ
-                    </a>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1px', background: 'var(--border)', border: '1px solid var(--border)' }}>

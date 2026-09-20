@@ -7,7 +7,7 @@ import { FloatingAssistant } from '@/components/FloatingAssistant';
 import { useAuth } from '@/lib/context/auth-context';
 import apiClient from '@/lib/api-client';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 
 // Deliberately small — 4 destinations total, matching the sidebar.
@@ -34,13 +34,16 @@ const PAGE_META: Record<string, { title: string; module: string }> = {
     '/admin/monitoring': { title: 'СТАТИСТИКА ЯДРА', module: 'АДМІН · СТАН ОБЧИСЛЮВАЛЬНИХ ДВИГУНІВ' },
     '/license':         { title: 'ЛІЦЕНЗІЯ',      module: 'ВАШ ДОСТУП' },
     '/settings':        { title: 'НАЛАШТУВАННЯ',  module: 'ОБЛІКОВИЙ ЗАПИС' },
-    '/help':            { title: 'ДОВІДКА',       module: 'ІНСТРУКЦІЇ ТА ПРИКЛАДИ ДЛЯ КОЖНОГО ІНСТРУМЕНТУ' },
+    // K-347 (21.09.2026): /help переїхав на власний публічний маршрут
+    // (app/help/page.tsx, поза (dashboard)) -- цей layout більше його не
+    // рендерить, запис тут нічого б не робив.
 };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const { user, isAuthenticated, isLoading, isLoggingOut } = useAuth();
     const pathname = usePathname();
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const contentRef = useRef<HTMLDivElement>(null);
 
     const pageKey = Object.keys(PAGE_META)
         .sort((a, b) => b.length - a.length)
@@ -84,6 +87,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }, [isAuthenticated]);
 
     useEffect(() => { setSidebarOpen(false); }, [pathname]);
+
+    // K-348 (21.09.2026, партнерське прохання): контент-панель має ВЛАСНИЙ
+    // scroll-контейнер (overflowY: 'auto' нижче), окремий від Sidebar --
+    // якщо користувач прокрутив меню вниз, клікнув пункт з самого низу
+    // списку, Next.js не скидає прокрутку ЦЬОГО div на клієнтській
+    // навігації (це не window-скрол, автоматичний scroll-restoration
+    // браузера сюди не дотягується). Результат: нова сторінка рендериться,
+    // але користувач і далі бачить стару прокручену позицію -- "порожньо"
+    // або середину чужого контенту, і не розуміє, що треба гортати вгору.
+    // Партнерська вимога, дослівно: рухати не меню, а сторінку -- меню
+    // (і клікнутий пункт) лишається на місці, контент підтягується до
+    // видимої області. Скидання scrollTop саме контент-панелі (не window)
+    // на кожну зміну pathname -- точна реалізація цього запиту.
+    useEffect(() => {
+        contentRef.current?.scrollTo({ top: 0 });
+    }, [pathname]);
 
     if (isLoading) {
         return (
@@ -136,7 +155,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </div>
                 </header>
 
-                <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem' }}>
+                <div ref={contentRef} style={{ flex: 1, overflowY: 'auto', padding: '1.25rem' }}>
                     {children}
                 </div>
             </main>

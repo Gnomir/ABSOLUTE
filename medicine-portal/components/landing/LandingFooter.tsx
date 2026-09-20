@@ -12,9 +12,6 @@ export default function LandingFooter() {
                 </span>
 
                 <nav style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
-                    <a href="/services" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', textDecoration: 'none', letterSpacing: '0.04em' }}>
-                        ПОСЛУГИ БЕЗ РЕЄСТРАЦІЇ
-                    </a>
                     <a href="/help" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', textDecoration: 'none', letterSpacing: '0.04em' }}>
                         ДОВІДКА
                     </a>

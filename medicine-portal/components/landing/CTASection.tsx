@@ -15,8 +15,8 @@ export default function CTASection({ onRegister }: CTASectionProps) {
                     Перший скринінг — за кілька хвилин
                 </h2>
                 <p style={{ fontFamily: 'var(--font-ui)', fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 auto 2rem', maxWidth: '520px', lineHeight: 1.6 }}>
-                    Реєстрація без банківської картки. Потрібна лише одна послуга —
-                    без реєстрації, окремим замовленням.
+                    Реєстрація без банківської картки. Оберіть пакет, що підходить
+                    саме вам, після створення акаунта.
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.85rem' }}>

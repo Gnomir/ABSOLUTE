@@ -66,8 +66,8 @@ function RunButton({ onClick, loading, disabled, label, icon: Icon = ScanSearch 
 }) {
   return (
     <button onClick={onClick} disabled={loading || disabled} style={{
-      padding: '0.6rem 1.3rem', background: 'var(--cyan)', border: '1px solid var(--cyan)',
-      color: '#00110d', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700,
+      padding: '0.6rem 1.3rem', background: 'var(--mint)', border: '1px solid var(--mint)',
+      color: '#FFFFFF', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700,
       cursor: (loading || disabled) ? 'not-allowed' : 'pointer', opacity: (loading || disabled) ? 0.55 : 1,
       display: 'flex', alignItems: 'center', gap: '0.4rem',
     }}>

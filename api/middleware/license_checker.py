@@ -415,11 +415,6 @@ class LicenseValidator:
             "/api/v1/billing/credits/history",    # JWT-gated, not license-gated
             "/api/v1/billing/credits/purchase",   # JWT-gated, Stripe payment
             "/api/v1/billing/credits/promo",      # JWT-gated, promo code redemption
-            # K-308 (19.09.2026): guest service purchase -- genuinely public,
-            # no JWT and no license key (that's the entire point: a visitor
-            # with neither pays for one service bundle and gets an account).
-            "/api/v1/services/catalog",
-            "/api/v1/services/guest-purchase",
         ]
         if any(path.startswith(p) for p in public_paths):
             return False

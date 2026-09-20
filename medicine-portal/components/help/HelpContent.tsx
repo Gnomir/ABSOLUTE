@@ -29,7 +29,7 @@
  * /assistant?q=... з уже вписаним контекстом (назва й розділ
  * інструмента) — партнерова рекомендація з проходу.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   FlaskConical, Dna, ArrowLeftRight, Search, Target, Crosshair, Droplets, Upload, Layers, Gauge,
@@ -1092,8 +1092,9 @@ function ToolDetail({ tool }: { tool: ToolDoc }) {
   );
 }
 
-export default function HelpPage() {
+export default function HelpContent() {
   const [activeId, setActiveId] = useState<string>(ALL_ITEMS[0].id);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function syncFromHash() {
@@ -1104,6 +1105,23 @@ export default function HelpPage() {
     window.addEventListener('hashchange', syncFromHash);
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
+
+  // K-349 (21.09.2026, партнерське прохання, точне уточнення K-348):
+  // клік по пункту з самого низу списку інструментів (ліва колонка,
+  // position: sticky) лише міняв activeId -- вікно/сторінка лишались на
+  // тій самій прокрученій позиції, де користувач щойно клікнув, а нова
+  // стаття (ToolDetail) рендерилась значно вище поточної видимої
+  // області. K-348 виправив АНАЛОГІЧНИЙ баг у (dashboard)-панелі
+  // контенту, але ця сторінка (/help, публічний маршрут поза
+  // (dashboard), K-347) має власний window-рівня скрол, не той div --
+  // окремий фікс. scrollIntoView, не window.scrollTo(0,0): останній
+  // повертав би користувача аж до вступної панелі й списку інструментів
+  // зверху сторінки при КОЖНОМУ кліку, що для людини, яка гортає кілька
+  // статей поспіль, означало б щоразу заново прокручувати вниз до
+  // потрібного пункту -- гірше за сам баг.
+  useEffect(() => {
+    detailRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }, [activeId]);
 
   const active = ALL_ITEMS.find(i => i.id === activeId) ?? ALL_ITEMS[0];
 
@@ -1153,7 +1171,9 @@ export default function HelpPage() {
           ))}
         </div>
 
-        <ToolDetail tool={active} />
+        <div ref={detailRef} style={{ scrollMarginTop: '76px' }}>
+          <ToolDetail tool={active} />
+        </div>
       </div>
     </div>
   );

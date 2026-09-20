@@ -175,13 +175,6 @@ function LoginForm({ onDone }: { onDone: () => void }) {
             <button type="submit" disabled={isLoading} className="btn-execute" style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}>
                 {isLoading ? (<><Loader2 size={12} className="animate-spin" /> AUTHENTICATING...</>) : '[ AUTHENTICATE ]'}
             </button>
-
-            <div style={{ marginTop: '0.25rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>
-                ПОТРІБНА ЛИШЕ ОДНА ПОСЛУГА?{' '}
-                <a href="/services" style={{ color: 'var(--mint)', textDecoration: 'none', fontWeight: 700 }}>
-                    КУПИТИ БЕЗ РЕЄСТРАЦІЇ
-                </a>
-            </div>
         </form>
     );
 }
@@ -245,7 +238,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
                 <input {...register('company')} type="text" style={inputStyle} placeholder="Company / institution name" onFocus={focusInput} onBlur={blurInput} />
             </div>
 
-            <button type="submit" disabled={isLoading} className="btn-execute" style={{ width: '100%', justifyContent: 'center', background: isLoading ? undefined : 'var(--mint)', borderColor: isLoading ? undefined : 'var(--mint)', marginTop: '0.25rem' }}>
+            <button type="submit" disabled={isLoading} className="btn-execute" style={{ width: '100%', justifyContent: 'center', background: isLoading ? undefined : 'var(--cyan)', borderColor: isLoading ? undefined : 'var(--cyan)', marginTop: '0.25rem' }}>
                 {isLoading ? (<><Loader2 size={12} className="animate-spin" /> CREATING ACCESS...</>) : (<><UserPlus size={12} /> [ CREATE ACCESS ]</>)}
             </button>
         </form>
@@ -290,7 +283,7 @@ export default function AuthModal({ open, onClose, initialTab }: AuthModalProps)
                     maxWidth: tab === 'register' ? '460px' : '420px',
                     background: 'var(--bg-panel)',
                     border: '1px solid var(--border)',
-                    borderTop: `3px solid ${tab === 'register' ? 'var(--mint)' : 'var(--cyan)'}`,
+                    borderTop: '3px solid var(--cyan)',
                     padding: '2rem',
                     position: 'relative',
                 }}
@@ -309,10 +302,10 @@ export default function AuthModal({ open, onClose, initialTab }: AuthModalProps)
 
                 <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                        <Terminal size={16} style={{ color: tab === 'register' ? 'var(--mint)' : 'var(--cyan)' }} />
+                        <Terminal size={16} style={{ color: 'var(--cyan)' }} />
                         <span style={{
                             fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 700,
-                            letterSpacing: '0.12em', color: tab === 'register' ? 'var(--mint)' : 'var(--cyan)',
+                            letterSpacing: '0.12em', color: 'var(--cyan)',
                         }}>
                             A.B.S.O.L.U.T.E.
                         </span>
@@ -340,8 +333,8 @@ export default function AuthModal({ open, onClose, initialTab }: AuthModalProps)
                         style={{
                             flex: 1, padding: '0.55rem', cursor: 'pointer', border: 'none',
                             borderLeft: '1px solid var(--border)',
-                            background: tab === 'register' ? 'var(--mint-dim)' : 'transparent',
-                            color: tab === 'register' ? 'var(--mint)' : 'var(--text-dim)',
+                            background: tab === 'register' ? 'var(--cyan-dim)' : 'transparent',
+                            color: tab === 'register' ? 'var(--cyan)' : 'var(--text-dim)',
                         }}
                     >
                         РЕЄСТРАЦІЯ

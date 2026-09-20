@@ -1,13 +1,21 @@
 'use client';
 
 import { Terminal } from 'lucide-react';
+import Link from 'next/link';
+import { useAuth } from '@/lib/context/auth-context';
 
 interface LandingNavProps {
     onLogin: () => void;
     onRegister: () => void;
 }
 
+// K-350 (21.09.2026, партнерське прохання): "на головній скрий від
+// зареєстрованих користувачів, вхід та реєстрація" -- той самий
+// auth-aware патерн, що вже застосований у HelpNav.tsx (K-347):
+// авторизований відвідувач бачить "ДО КАБІНЕТУ" замість УВІЙТИ/
+// РЕЄСТРАЦІЯ, а не порожнє місце.
 export default function LandingNav({ onLogin, onRegister }: LandingNavProps) {
+    const { user, isAuthenticated, isLoading } = useAuth();
     return (
         <header
             style={{
@@ -36,12 +44,20 @@ export default function LandingNav({ onLogin, onRegister }: LandingNavProps) {
                     <a href="/help" className="btn-ghost" style={{ textDecoration: 'none' }}>
                         ДОВІДКА
                     </a>
-                    <button onClick={onLogin} className="btn-ghost">
-                        УВІЙТИ
-                    </button>
-                    <button onClick={onRegister} className="btn-execute">
-                        РЕЄСТРАЦІЯ
-                    </button>
+                    {isLoading ? null : isAuthenticated ? (
+                        <Link href="/cabinet" className="btn-execute" style={{ textDecoration: 'none' }}>
+                            ДО КАБІНЕТУ, {(user?.user_id || 'USER').toUpperCase()}
+                        </Link>
+                    ) : (
+                        <>
+                            <button onClick={onLogin} className="btn-ghost">
+                                УВІЙТИ
+                            </button>
+                            <button onClick={onRegister} className="btn-execute">
+                                РЕЄСТРАЦІЯ
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
         </header>

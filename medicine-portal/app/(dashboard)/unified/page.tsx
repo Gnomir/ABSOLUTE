@@ -503,7 +503,7 @@ export default function UnifiedPipelinePage() {
             disabled={submitting || !!pollingJobId || !selectedFile}
             style={{
               display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem',
-              background: 'var(--cyan)', border: 'none', color: '#FFFFFF',
+              background: 'var(--mint)', border: 'none', color: '#FFFFFF',
               fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700,
               cursor: 'pointer', opacity: (submitting || !!pollingJobId || !selectedFile) ? 0.5 : 1,
             }}
