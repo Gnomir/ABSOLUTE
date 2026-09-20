@@ -758,6 +758,103 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
+            name="unified_pipeline_screen",
+            description=(
+                "Unified 9-Stage Pipeline (K-294/K-304) — real end-to-end screen: "
+                "the Batch Grover Pre-Filter (Stage 0 Zero-IO gate, Stage 1 Hilbert-"
+                "Tree pruning, Stage 2 Entropic Tensor 3D/ΔG refinement) feeding "
+                "directly into the Discovery Pipeline (Stage 3 O(1) oracle amplitude, "
+                "Stage 4 Target-Aware Tanimoto when curated_target is set, Stage 5 "
+                "composite scoring, Stage 6 holomisha Ψ proof, Stage 7 rich ADMET — "
+                "IC50/pIC50/QED/potency-class/hERG/CYP3A4/DILI/BBB, Stage 8 optional "
+                "EU AI Act Article 9 certification) as ONE job, instead of running "
+                "prefilter_screen and a separate Discovery scan by hand and merging "
+                "results yourself. Same underlying cascade as prefilter_screen for "
+                "Stage 0-2 (same min_score/top_k/pharmacophore_dim_n/cascade_depth/"
+                "structural_filter/gate_on_structural_filter/detailed_rejection_log "
+                "semantics), plus curated_target (K-260 catalog) for Stage 4 instead "
+                "of prefilter_screen's free-form reference_active_smiles. Returns "
+                "the Stage 0-2 funnel counts, holomisha_certainty, and per-compound "
+                "results carrying the full ADMET/potency fields — the same shape "
+                "the site and aqoe-cli's 'aqoe unified' command expose."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "compounds": {
+                        "type": "array",
+                        "description": "Compounds to screen (up to 10 000)",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string", "description": "Compound id (auto-generated if omitted)"},
+                                "smiles": {"type": "string", "description": "SMILES string"},
+                                "n": {"type": "number", "description": "Per-compound pharmacophore_dim_n override (defaults to pharmacophore_dim_n)"},
+                            },
+                            "required": ["smiles"],
+                        },
+                        "minItems": 1,
+                        "maxItems": 10000,
+                    },
+                    "curated_target": {
+                        "type": "string",
+                        "description": "OPTIONAL: a real, already-curated target from the ChEMBL potent-actives "
+                                        "set (see GET /pharma/prefilter/curated-targets on the site/CLI) for "
+                                        "Stage 4's Target-Aware Tanimoto ranking. Omit for untargeted scoring only.",
+                    },
+                    "min_score": {
+                        "type": "number", "description": "Minimum Stage 0-2 score to survive into Discovery's Stage 3-8 (default: 0.85)",
+                        "default": 0.85, "minimum": 0.0, "maximum": 1.0,
+                    },
+                    "top_k": {
+                        "type": "integer", "description": "Max Stage-2 survivors carried into Stage 3-8 (default: 100) — bounds ADMET/holomisha/certification cost",
+                        "default": 100, "minimum": 1, "maximum": 10000,
+                    },
+                    "pharmacophore_dim_n": {
+                        "type": "number",
+                        "description": "Default search-space dimensionality n for compounds without their own 'n' (default: 78.0)",
+                        "default": 78.0, "minimum": 1.0, "maximum": 1023.0,
+                    },
+                    "target_pocket_volume_angstrom3": {
+                        "type": "number", "description": "Target binding-pocket volume for Stage 2's steric clash penalty, Å³ (default: 250.0)",
+                        "default": 250.0, "minimum": 1.0,
+                    },
+                    "qubits": {
+                        "type": "integer", "description": "O(1) oracle qubits for Stage 3 (default: 1023)",
+                        "default": 1023, "minimum": 1, "maximum": 5000000000,
+                    },
+                    "structural_filter": {
+                        "type": "string",
+                        "description": "Real, named RDKit FilterCatalog reported on each Stage-2 survivor (default: PAINS).",
+                        "default": "PAINS",
+                    },
+                    "gate_on_structural_filter": {
+                        "type": "boolean",
+                        "description": "When true, Stage 0 actually excludes structural_filter matches, not just annotates them.",
+                        "default": False,
+                    },
+                    "cascade_depth": {
+                        "type": "string",
+                        "enum": ["stage0_only", "stage0_1", "full"],
+                        "description": "Depth of Stage 0-2 (default: full). Stage 3-8 still run on whatever survives.",
+                        "default": "full",
+                    },
+                    "detailed_rejection_log": {
+                        "type": "boolean",
+                        "description": "Record why each excluded Stage 0-2 candidate was dropped, capped at 500 entries.",
+                        "default": False,
+                    },
+                    "certify": {
+                        "type": "boolean",
+                        "description": "Stage 8: run a real EU AI Act Article 9 assessment and issue a real "
+                                        "immutable-hash certificate if compliant. Purely additive, off by default.",
+                        "default": False,
+                    },
+                },
+                "required": ["compounds"],
+            },
+        ),
+        types.Tool(
             name="prefilter_docking_export",
             description=(
                 "K-270 — real RDKit 3D-conformer export of a completed prefilter_"
@@ -1670,6 +1767,88 @@ async def _dispatch_inner(name: str, args: dict) -> dict:  # noqa: C901
             "audit_hash": job.get("audit_hash"),
             "rejection_log": job.get("rejection_log"),
             # K-276: only non-null when certify=True was requested above.
+            "eu_ai_act_certificate": job.get("eu_ai_act_certificate"),
+            "results": job.get("results", []),
+        }
+
+    # ── unified_pipeline_screen — Batch Grover Pre-Filter + Discovery (K-294/K-304) ──
+    if name == "unified_pipeline_screen":
+        compounds = args.get("compounds", [])
+        if not compounds:
+            raise ValueError("compounds must contain at least one {smiles: ...} entry")
+
+        lines = ["id,smiles,n"]
+        for i, c in enumerate(compounds, 1):
+            smiles = (c.get("smiles") or "").strip()
+            if not smiles:
+                continue
+            cid = (c.get("id") or "").strip() or f"CMP_{i:08d}"
+            n_val = c.get("n", "")
+            lines.append(f"{cid},{smiles},{n_val}")
+        if len(lines) == 1:
+            raise ValueError("compounds must contain at least one non-empty smiles")
+        csv_bytes = ("\n".join(lines) + "\n").encode("utf-8")
+
+        upload_data = {
+            "min_score": args.get("min_score", 0.85),
+            "top_k": args.get("top_k", 100),
+            "pharmacophore_dim_n": args.get("pharmacophore_dim_n", 78.0),
+            "target_pocket_volume_angstrom3": args.get("target_pocket_volume_angstrom3", 250.0),
+            "qubits": args.get("qubits", 1023),
+            "structural_filter": args.get("structural_filter", "PAINS"),
+            "cascade_depth": args.get("cascade_depth", "full"),
+        }
+        curated_target = args.get("curated_target")
+        if curated_target:
+            upload_data["target"] = curated_target
+        if args.get("gate_on_structural_filter"):
+            upload_data["gate_on_structural_filter"] = "true"
+        if args.get("detailed_rejection_log"):
+            upload_data["detailed_rejection_log"] = "true"
+        if args.get("certify"):
+            upload_data["certify"] = "true"
+
+        upload = await api.post_multipart(
+            "/pharma/discovery/unified/upload",
+            filename="batch.csv",
+            file_bytes=csv_bytes,
+            data=upload_data,
+        )
+        job_id = upload["job_id"]
+
+        # Stage 0-2 alone runs at tens-of-millions of records/sec (K-250/251/
+        # 252); Stage 3-8's ADMET/holomisha/certification cost scales with
+        # top_k, not raw input size -- 30 attempts * 1s mirrors prefilter_
+        # screen's own headroom above.
+        job: dict = {}
+        for _ in range(30):
+            job = await api.get(f"/pharma/discovery/unified/jobs/{job_id}")
+            if job.get("status") in ("completed", "failed"):
+                break
+            await asyncio.sleep(1.0)
+
+        if job.get("status") not in ("completed", "failed"):
+            return {"status": "timeout", "job_id": job_id,
+                    "note": "Pipeline did not finish within 30s -- poll GET /pharma/discovery/unified/jobs/{job_id} directly"}
+
+        if job.get("status") == "failed":
+            return {"status": "failed", "job_id": job_id, "error": job.get("error")}
+
+        return {
+            "status": "completed",
+            "job_id": job_id,
+            "total_input": job.get("total_input"),
+            "stage0_survivors": job.get("stage0_survivors"),
+            "stage1_survivors": job.get("stage1_survivors"),
+            "stage2_survivors": job.get("stage2_survivors"),
+            "total_retained": job.get("total_retained"),
+            "mean_score": job.get("mean_score"),
+            "p50_score": job.get("p50_score"),
+            "p90_score": job.get("p90_score"),
+            "p99_score": job.get("p99_score"),
+            "holomisha_certainty": job.get("holomisha_certainty"),
+            "audit_hash": job.get("audit_hash"),
+            "rejection_log": job.get("rejection_log"),
             "eu_ai_act_certificate": job.get("eu_ai_act_certificate"),
             "results": job.get("results", []),
         }

@@ -13220,3 +13220,154 @@ Postgres, окремо не бенчмаркований тут):
 | `403 You do not have access to this VQE job` | `vqe_job_id` належить іншому акаунту (той самий IDOR-захист, що й `GET .../jobs/{id}`) | використайте лише свої власні job_id |
 | `422` на `best_compound` | поле обов'язкове — паспорт без жодної сполуки не має сенсу | передайте `best_compound` з відповіді скринінгу як є, без змін |
 | PDF відкривається, але деякі секції відсутні | секції опційні за дизайном — з'являються лише коли відповідне поле реально прийшло від скринінгу | перевірте, чи скринінг був запущений з потрібними прапорцями (`certify`, `include_evidence_package`, `include_gap_analysis`, `anchor_on_chain`) |
+
+## 45. Об'єднаний 9-етапний конвеєр (Batch Grover Pre-Filter + Discovery Pipeline в одному завданні)
+
+**Для кого:** лабораторія, що вже знає обидва наявні інструменти
+(§43 `aqoe prefilter` для швидкого cascade-скринінгу CSV-партії й
+`discover`-сторінку/`/pharma/discovery/screen` для повного ADMET-звіту з
+сертифікацією), але не хоче вручну запускати перший, чекати
+завершення, вручну переносити список survivors у другий і зводити дві
+відповіді докупи. **Що отримуєте:** ОДНЕ асинхронне завдання (K-294),
+що прогонить CSV-партію через усі 9 етапів поспіль — Stage 0-2 (Zero-IO
+структурний гейт → Hilbert-Tree O(log N) звуження → Entropic Tensor 3D-
+уточнення/ΔG, той самий cascade, що й `/pharma/prefilter/upload`) і
+Stage 3-8 (O(1)-оракул амплітуди → опційна Target-Aware Tanimoto →
+композитний скор → holomisha Ψ доказ → повний ADMET, включно з
+IC50/pIC50/QED/potency_class/hERG/CYP3A4/DILI/BBB → опційна EU AI Act
+Стаття 9 сертифікація) — на вижилих кандидатах Stage 0-2, а не на всій
+вхідній партії, що й економить час порівняно з окремим повним
+Discovery-скринінгом усього вхідного списку.
+
+**Чому це важливо:** Stage 0-2 сам по собі вимірювався живо в
+десятках мільйонів записів/сек (K-250/К-251/К-252), тоді як повний
+ADMET-розрахунок Stage 7 (реальні ML-моделі hERG/DILI/BBB) — головна
+вартість Stage 3-8. Об'єднання дозволяє прогнати мільйон сполук через
+дешевий cascade, і лише реально виживших сотню-другу — через дорогий
+повний ADMET/сертифікаційний прохід, замість дорогого проходу по всій
+вхідній партії.
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Бекенд | той самий `absolute-api`, той самий Postgres/SQLite (`unified_pipeline_jobs`/`unified_pipeline_results` таблиці) |
+| Авторизація | `X-License-Key` або Bearer JWT-cookie, той самий облік квоти, що й `/pharma/discovery/screen` |
+| aqoe-cli | `aqoe unified upload/jobs/status` (K-336) |
+| MCP-сервер (Claude Desktop/Code, §12) | інструмент `unified_pipeline_screen` (K-336) |
+| Сайт | наразі немає окремої сторінки UI (лише API/CLI/MCP — див. Troubleshooting) |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `api/routes/pharma_unified_pipeline.py` | `POST /pharma/discovery/unified/upload`, `GET .../jobs`, `GET .../jobs/{job_id}` |
+| `api/utils/unified_pipeline_jobs.py` | `create_job`/`get_job`/`list_jobs`/`run_unified_pipeline_job` — фонове виконання всіх 9 етапів |
+| `aqoe_cli/main.py` | `cmd_unified`, `_cmd_unified_upload/_jobs/_status` (K-336) |
+| `mcp_server/server.py` | інструмент `unified_pipeline_screen` (K-336) |
+| `docs/papers/CANDIDATE_REFERAT_DISCOVERY_ORACLE_ADMET_CERT_2026.md` §1.4 | повний опис архітектури й мотивації об'єднання (K-294) |
+
+### Покроковий швидкий старт
+
+```bash
+# aqoe-cli (реальний прогін, 20.09.2026)
+aqoe unified upload compounds.csv --min-score 0.5 --top-k 10 --certify
+
+# Очікуваний вивід:
+# Uploading compounds.csv (146 bytes) to the unified 9-stage pipeline...
+# job_id: 354bd15d-... -- polling...
+#
+# status              : completed
+# total_input         : 3
+# stage0_survivors    : 2  (Zero-IO gate)
+# stage1_survivors    : 2  (Hilbert-Tree pruning)
+# stage2_survivors    : 2  (Entropic Tensor 3D refinement)
+# total_retained      : 2  (after Discovery Stage 3-8)
+# mean_score          : 0.9382635505530652
+# holomisha_certainty : 0.999
+# eu_ai_act_certificate: 308ce2df... (risk=None, score=None, hash=aa4cba14...)
+#
+# compound_id  score     ic50_nm  pic50  potency_class  qed_score  herg_risk
+# aspirin      0.793823  26.136   7.58   POTENT         0.8        MEDIUM
+# caffeine     0.649743  105.512  6.98   MODERATE       0.588      LOW
+
+# REST напряму (той самий job, curl):
+curl -s -X POST https://<host>/api/v1/pharma/discovery/unified/upload \
+  -H "X-License-Key: <ваш ключ>" \
+  -F "file=@compounds.csv" -F "min_score=0.5" -F "top_k=10" -F "certify=true"
+curl -s https://<host>/api/v1/pharma/discovery/unified/jobs/<job_id> -H "X-License-Key: <ваш ключ>"
+```
+
+Через MCP (Claude Desktop/Code): виклик інструменту `unified_pipeline_screen`
+з `compounds: [{"id": "aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O"}, ...]`
+— сервер сам будує CSV, вивантажує, опитує job і повертає готовий JSON.
+
+### Реальний приклад вхідних даних
+
+```csv
+id,smiles,n
+gefitinib,COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1,78
+aspirin,CC(=O)Oc1ccccc1C(=O)O,78
+caffeine,CN1C=NC2=C1C(=O)N(C)C(=O)N2C,78
+```
+
+### Реальний приклад вихідних даних
+
+Реальна відповідь `GET .../jobs/{job_id}` (перерізана, 20.09.2026):
+
+```json
+{
+  "status": "completed", "total_input": 3,
+  "stage0_survivors": 2, "stage1_survivors": 2, "stage2_survivors": 2,
+  "total_retained": 2, "mean_score": 0.938264, "holomisha_certainty": 0.999,
+  "results": [
+    {"compound_id": "aspirin", "score": 0.793823, "ic50_nm": 26.136,
+     "pic50": 7.58, "potency_class": "POTENT", "qed_score": 0.8,
+     "herg_risk": "MEDIUM", "hepatotoxicity_risk": "HIGH", "p_dili": 0.9,
+     "bbb_class": "CNS+", "p_bbb_plus": 0.758}
+  ]
+}
+```
+
+Примітка: `gefitinib` тут очікувано НЕ потрапляє в `results` — Stage 0's
+дешевий властивісно-орієнтований PAINS-фільтр відхиляє його як
+false positive (K-254/K-256, вже задокументована й підтверджена жива
+поведінка — `compute_smarts_pains_alert()` окремо підтверджує, що
+gefitinib реально PAINS-чистий за точнішим SMARTS-критерієм).
+
+### Емпірична таблиця продуктивності
+
+Виміряно живо на реальному контейнері `absolute-api`, партія з 8 реальних
+препаратів (gefitinib/erlotinib/aspirin/ibuprofen/caffeine/paracetamol/
+imatinib/sildenafil), `certify=true`, 20.09.2026:
+
+| Прохід | prefilter_cascade | amplitude | scoring | holomisha | ADMET (Stage 7) | certification | Разом |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Холодний (перший запуск) | 8.1 мс | 0.09 мс | 0.4 мс | 0.6 мс | **654.1 мс** | 0.3 мс | ~686 мс (load+poll) |
+| Теплий (другий запуск, той самий вхід) | 4.5 мс | 0.06 мс | 0.1 мс | 0.4 мс | **444.2 мс** | 0.2 мс | ~450 мс |
+
+Той самий патерн, що вже задокументований у
+`docs/papers/CANDIDATE_REFERAT_DISCOVERY_ORACLE_ADMET_CERT_2026.md` §3.10
+(674 мс холодний → 60 мс сталий стан на іншому наборі) — Stage 7 (реальні
+ML-моделі hERG/DILI/BBB) домінує в бюджеті часу, а не Stage 0-2 cascade,
+який сам по собі залишається субмілісекундним/однозначно-мілісекундним
+навіть на цій малій партії.
+
+### Таблиця інтерпретації
+
+| Ситуація | Значення |
+|---|---|
+| `stage0_survivors` < `total_input` | Stage 0's структурний гейт (Lipinski/PAINS) щось відхилив — перевірте `rejection_log` (з `detailed_rejection_log=true`), чи це очікувано |
+| `total_retained` < `stage2_survivors` | рідкісний випадок: Stage 3-8 сам по собі нічого не відхиляє далі — розбіжність означає, що `top_k` обрізав список |
+| `holomisha_certainty` відсутній (`null`) | job ще не дійшов до Stage 6 (`status != completed`) — опитайте `GET .../jobs/{job_id}` знову |
+| `eu_ai_act_certificate` відсутній | скринінг було запущено без `certify=true` — не баг, поле опційне |
+
+### Troubleshooting
+
+| Помилка | Причина | Рішення |
+|---|---|---|
+| `400 Невідома курована мішень` | `target`/`curated_target` не входить у реальний ChEMBL-каталог | перевірте `GET /pharma/prefilter/curated-targets` |
+| `400 Невідомий структурний фільтр` | `structural_filter` не входить у `FILTER_CATALOGS` | перевірте `GET /pharma/prefilter/filter-catalogs` |
+| `403 You do not have access to this job` | `job_id` належить іншому акаунту | використайте лише власні job_id (той самий IDOR-захист, що й `/pharma/prefilter/jobs/{id}`) |
+| Job "зависає" на `queued`/`running` довше очікуваного | Stage 7's ADMET-моделі холодно завантажуються при першому виклику контейнера (K-таблиця вище: ~650мс vs ~450мс — а не секунди/хвилини) | опитуйте `GET .../jobs/{job_id}` ще раз через 1-2с; якщо статус не змінюється хвилинами — це вже реальний збій, перевірте логи контейнера |
+| Немає окремої сторінки на сайті для цього конвеєра | свідомо поза обсягом цього проходу (K-336) — партнер попросив лише довідник + CLI + MCP-паритет, UI не запитувався | використайте `/pharma/prefilter` + `/discover` сторінки сайту окремо, або `aqoe unified`/MCP для об'єднаного одного виклику |

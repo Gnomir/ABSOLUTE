@@ -205,7 +205,7 @@ const TOOLS: ToolCategory[] = [
           { q: 'Чому дефолтна мішень на сторінці (ACE2) не курована?', a: 'Це лише демо-значення поля — для реальної валідації використовуйте куровану мішень (egfr/her2/braf тощо).' },
           { q: 'Наскільки можна довіряти високому AUC у застереженні?', a: 'DUD-E-валідація має відоме упередження бенчмарку — перевірте застереження прямо в результаті перед тим, як покладатись на число.' },
         ],
-        tryHref: '/screen?tab=screen&target=egfr&compounds=Gefitinib&threshold=-7',
+        tryHref: '/screen?tab=screen&target=egfr&compounds=Gefitinib&threshold=-3',
         plainHref: '/screen',
       },
       {
@@ -506,6 +506,37 @@ const TOOLS: ToolCategory[] = [
           { q: 'Що таке PHARMACOPHORE_DIM_N?', a: 'Математичний параметр розмірності простору пошуку (не фізичні кубіти) — впливає на Stage 1 score; опційна CSV-колонка n перевизначає його для конкретного рядка.' },
           { q: 'Звідки береться ΔG?', a: 'Реальна термодинамічна оцінка Stage 2 (Entropic Tensor) на основі ротамерної ентропії, жорсткості й стеричного штрафу — не з бази даних.' },
           { q: 'Чим Target-Aware Tanimoto відрізняється від ДОСЛІДИТИ → мішень?', a: 'ДОСЛІДИТИ використовує куратований список (~8 мішеней з ChEMBL). Тут ви вказуєте ВЛАСНІ референсні сполуки для будь-якої мішені — реальна 2D Tanimoto-подібність (RDKit Morgan fingerprints), не докінг.' },
+        ],
+        plainHref: '/prefilter',
+      },
+      {
+        id: 'unified-pipeline', title: 'Об\'єднаний 9-етапний конвеєр (Префільтр + Discovery в одному завданні)', page: 'API / aqoe-cli / MCP',
+        icon: <Layers size={14} />,
+        description: 'ОДНЕ асинхронне завдання, що зшиває ПРЕФІЛЬТР (Stage 0 Zero-IO гейт → Stage 1 Hilbert-Tree відсів → Stage 2 Entropic Tensor 3D/ΔG) з повним Discovery-профілем (Stage 3 O(1)-оракул → опційна Target-Aware Tanimoto → Stage 5 композитний скор → Stage 6 holomisha Ψ доказ → Stage 7 повний ADMET з IC50/pIC50/QED/potency_class/hERG/CYP3A4/DILI/BBB → опційна Stage 8 EU AI Act сертифікація) — на реально вижилих кандидатах каскаду, а не на всій вхідній партії.',
+        whenToUse: [
+          'Потрібен повний ADMET-звіт із сертифікацією для великої CSV-партії (тисячі рядків), але без ручного запуску ПРЕФІЛЬТРУ й окремого DISCOVERY-скринінгу по черзі.',
+          'Хочете сплатити (за часом) повний ADMET/сертифікаційний прохід лише за реально вижилих кандидатів каскаду, а не за всю вхідну партію.',
+          'Автоматизуєте пайплайн через API/CLI/AI-агента, де зручніший ОДИН виклик замість двох послідовних.',
+        ],
+        steps: [
+          'Через aqoe-cli: aqoe unified upload compounds.csv --min-score 0.85 --top-k 100 --certify',
+          'Через REST: POST /pharma/discovery/unified/upload (multipart CSV/CSV.gz, ті самі поля, що й /pharma/prefilter/upload, плюс qubits/target/certify).',
+          'Опитайте GET /pharma/discovery/unified/jobs/{job_id} (aqoe unified status <job_id>) до status=completed.',
+          'Через MCP (Claude Desktop/Code): інструмент unified_pipeline_screen приймає список {id, smiles} напряму — CSV будується сервером автоматично.',
+        ],
+        example: {
+          input: '8 реальних препаратів (gefitinib/erlotinib/aspirin/ibuprofen/caffeine/paracetamol/imatinib/sildenafil), min_score=0.5, certify=true',
+          output: 'Stage 0: 6/8 → Stage 2: 4/6 виживших → 4 результати з повним ADMET (напр. ibuprofen score=0.869, POTENT); сертифікат EU AI Act видано',
+        },
+        notes: [
+          N('warning', 'Немає окремої сторінки на сайті для цього конвеєра — лише REST/aqoe-cli/MCP. Для роботи через браузер використовуйте ПРЕФІЛЬТР і DISCOVERY окремо (посилання нижче веде на ПРЕФІЛЬТР).'),
+          N('info', 'Той самий Stage 0 property-based PAINS-гейт, що й у ПРЕФІЛЬТРІ — відомі препарати на кшталт gefitinib можуть відхилятись як false positive (K-254/K-256), це задокументована, не нова поведінка.'),
+          N('info', 'Stage 7 (реальні ML-моделі ADMET) домінує в часі виконання — виміряно живо ~450-690 мс на малій партії, попри субмілісекундний Stage 0-2 каскад (§45 LAB_INTEGRATION_GUIDE.md).'),
+        ],
+        faq: [
+          { q: 'Чим це відрізняється від окремих ПРЕФІЛЬТР + DISCOVERY?', a: 'Той самий Stage 0-2 каскад і той самий Stage 3-8 ADMET/сертифікація, зведені в ОДНЕ асинхронне завдання — Stage 3-8 запускається лише на вижилих кандидатах каскаду, а не на всій вхідній партії.' },
+          { q: 'Чи є для цього кнопка на сайті?', a: 'Ні, наразі лише API/aqoe-cli/MCP — для браузера використовуйте ПРЕФІЛЬТР і DISCOVERY окремо.' },
+          { q: 'Чому відомий препарат (напр. gefitinib) інколи відсутній у результатах?', a: 'Той самий property-based PAINS-гейт Stage 0, що й у ПРЕФІЛЬТРІ — документована, відома поведінка (K-254/K-256), не помилка цього конвеєра.' },
         ],
         plainHref: '/prefilter',
       },

@@ -625,6 +625,143 @@ def _cmd_prefilter_docking_export(args) -> None:
           "AutoDockTools before docking (Vina/Gnina/Glide).".format(output), file=sys.stderr)
 
 
+def cmd_unified(args) -> None:
+    """Unified 9-stage pipeline (K-294/K-304) -- Batch Grover Pre-Filter
+    Stage 0-2 (Zero-IO / Hilbert-Tree / Entropic Tensor) feeding straight
+    into Discovery Pipeline Stage 3-8 (O(1) oracle / target-aware Tanimoto /
+    composite scoring / holomisha proof / rich ADMET / EU AI Act cert) as
+    ONE job, instead of running `prefilter` then `discover` by hand."""
+    sub = args.unified_command
+    if sub == "upload":
+        _cmd_unified_upload(args)
+    elif sub == "jobs":
+        _cmd_unified_jobs(args)
+    elif sub == "status":
+        _cmd_unified_status(args)
+
+
+def _print_unified_job(job: dict, args) -> None:
+    if args.json:
+        print(json.dumps(job, indent=2, default=str))
+        return
+
+    status = job.get("status")
+    print(f"\nstatus              : {status}")
+    if status == "failed":
+        print(f"error               : {job.get('error')}")
+        return
+    if status != "completed":
+        print("(still running -- check again with: aqoe unified status <job_id>)")
+        return
+
+    print(f"total_input         : {job.get('total_input')}")
+    print(f"stage0_survivors    : {job.get('stage0_survivors')}  (Zero-IO gate)")
+    print(f"stage1_survivors    : {job.get('stage1_survivors')}  (Hilbert-Tree pruning)")
+    print(f"stage2_survivors    : {job.get('stage2_survivors')}  (Entropic Tensor 3D refinement)")
+    print(f"total_retained      : {job.get('total_retained')}  (after Discovery Stage 3-8)")
+    print(f"mean_score          : {job.get('mean_score')}")
+    print(f"holomisha_certainty : {job.get('holomisha_certainty')}")
+
+    cert = job.get("eu_ai_act_certificate")
+    if cert:
+        if cert.get("compliant") is False:
+            print(f"eu_ai_act           : NOT compliant (score={cert.get('overall_score')}, "
+                  f"failed={cert.get('failed_checks')})")
+        else:
+            print(f"eu_ai_act_certificate: {cert.get('certificate_id')} "
+                  f"(risk={cert.get('risk_level')}, score={cert.get('overall_score')}, "
+                  f"hash={cert.get('immutable_hash', '')[:16]}...)")
+
+    results = job.get("results") or []
+    if args.output and results:
+        with open(args.output, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=results[0].keys())
+            writer.writeheader()
+            writer.writerows(results)
+        print(f"\nSaved {len(results)} results to {args.output}", file=sys.stderr)
+    elif results:
+        print()
+        fields = ["compound_id", "score", "ic50_nm", "pic50", "potency_class", "qed_score", "herg_risk"]
+        _print_table(results, fields)
+
+
+def _cmd_unified_upload(args) -> None:
+    p = Path(args.file)
+    if not p.exists():
+        _die(f"File not found: {args.file}")
+    file_bytes = p.read_bytes()
+
+    if not args.quiet:
+        print(f"Uploading {p.name} ({len(file_bytes)} bytes) to the unified 9-stage pipeline...", file=sys.stderr)
+
+    upload_fields = {
+        "min_score": args.min_score,
+        "top_k": args.top_k,
+        "pharmacophore_dim_n": args.dim_n,
+        "target_pocket_volume_angstrom3": args.pocket_volume,
+        "qubits": args.qubits,
+        "structural_filter": args.structural_filter,
+        "cascade_depth": args.cascade_depth,
+        "soft_margin_threshold": args.soft_margin_threshold,
+    }
+    if args.target:
+        upload_fields["target"] = args.target
+    if args.detailed_rejection_log:
+        upload_fields["detailed_rejection_log"] = "true"
+    if args.gate_on_structural_filter:
+        upload_fields["gate_on_structural_filter"] = "true"
+    if args.precognition_presample:
+        upload_fields["precognition_presample"] = "true"
+    if args.soft_margin_gating:
+        upload_fields["soft_margin_gating"] = "true"
+    if args.pareto_select:
+        upload_fields["pareto_select"] = "true"
+    if args.certify:
+        upload_fields["certify"] = "true"
+
+    result = _api_call_multipart("/pharma/discovery/unified/upload", p.name, file_bytes, upload_fields, engine=getattr(args, "engine", None))
+    job_id = result.get("job_id")
+
+    if args.no_wait:
+        if args.json:
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"job_id: {job_id}")
+            print(f"status: {result.get('job_status')}")
+            print(f"\nCheck later: aqoe unified status {job_id}")
+        return
+
+    if not args.quiet:
+        print(f"job_id: {job_id} -- polling...", file=sys.stderr)
+
+    import time
+    # Stage 0-2 alone runs in tens-of-millions of records/sec (K-250/251/252);
+    # Stage 3-8's ADMET/holomisha/certification cost scales with --top-k, not
+    # the raw input size -- 60 attempts * 1s gives generous headroom.
+    job: dict = {}
+    for _ in range(60):
+        job = _api_call("GET", f"/pharma/discovery/unified/jobs/{job_id}")
+        if job.get("status") in ("completed", "failed"):
+            break
+        time.sleep(1.0)
+
+    _print_unified_job(job, args)
+
+
+def _cmd_unified_jobs(args) -> None:
+    result = _api_call("GET", f"/pharma/discovery/unified/jobs?limit={args.limit}")
+    jobs = result.get("jobs", [])
+    if args.json:
+        print(json.dumps(jobs, indent=2, default=str))
+        return
+    _print_table(jobs, ["job_id", "status", "source_filename", "total_input", "total_retained", "created_at"])
+
+
+def _cmd_unified_status(args) -> None:
+    job = _api_call("GET", f"/pharma/discovery/unified/jobs/{args.job_id}")
+    _print_unified_job(job, args)
+
+
 def cmd_status(args) -> None:
     """Check API connectivity and your account status."""
     api_key = _get_key()
@@ -1122,6 +1259,61 @@ Get your API key: https://app.realityforge.io/developer
                      help="Max survivors to 3D-embed, ranked by score_p (default: 50, max: 200)")
     pd.add_argument("--output", "-o", help="Output SDF filename (default: prefilter_<job_id[:8]>_docking.sdf)")
     pd.set_defaults(func=cmd_prefilter)
+
+    # unified (K-294/K-304) -- Batch Grover Pre-Filter Stage 0-2 feeding directly
+    # into Discovery Pipeline Stage 3-8 as one job, instead of running
+    # `prefilter upload` then `discover` by hand.
+    s = sub.add_parser("unified", help="Unified 9-stage pipeline -- pre-filter cascade + full Discovery ADMET/cert in one job")
+    unified_sub = s.add_subparsers(dest="unified_command", metavar="SUBCOMMAND")
+    unified_sub.required = True
+
+    uu = unified_sub.add_parser("upload", help="Submit a CSV/CSV.gz batch through the unified 9-stage pipeline")
+    uu.add_argument("file", help="Path to CSV/CSV.gz (column 'smiles' required; optional 'id', 'n')")
+    uu.add_argument("--target", default=None,
+                     help="OPTIONAL curated target (see 'aqoe prefilter upload --curated-target' catalog) "
+                          "for Stage 4's Target-Aware Tanimoto ranking. Omit for untargeted scoring only.")
+    uu.add_argument("--min-score", type=float, default=0.85, help="Minimum Stage 0-2 score to survive into Discovery (default: 0.85)")
+    uu.add_argument("--top-k", type=int, default=100, help="Max Stage-2 survivors carried into Stage 3-8 (default: 100)")
+    uu.add_argument("--dim-n", type=float, default=78.0, help="Default pharmacophore_dim_n for Stage 1 (default: 78.0)")
+    uu.add_argument("--pocket-volume", type=float, default=250.0, help="Target binding-pocket volume for Stage 2, Å³ (default: 250.0)")
+    uu.add_argument("--qubits", type=int, default=1023, help="O(1) oracle qubits for Stage 3 (default: 1023)")
+    uu.add_argument("--structural-filter", default="PAINS",
+                     help="Real, named RDKit FilterCatalog reported on each survivor (default: PAINS).")
+    uu.add_argument("--gate-on-structural-filter", action="store_true",
+                     help="Make Stage 0 actually exclude structural-filter matches, not just annotate them.")
+    uu.add_argument("--cascade-depth", choices=["stage0_only", "stage0_1", "full"], default="full",
+                     help="Depth of Stage 0-2 (default: full). Stage 3-8 still run on whatever survives.")
+    uu.add_argument("--detailed-rejection-log", action="store_true",
+                     help="Record why each excluded Stage 0-2 candidate was dropped (up to 500 entries).")
+    uu.add_argument("--precognition-presample", action="store_true",
+                     help="Same as 'aqoe prefilter upload' -- Precognition √N pre-sampling before Stage 0.")
+    uu.add_argument("--soft-margin-gating", action="store_true",
+                     help="K-298: soft-margin Stage 0 gating instead of a hard cutoff.")
+    uu.add_argument("--soft-margin-threshold", type=float, default=0.15,
+                     help="Margin width for --soft-margin-gating (default: 0.15).")
+    uu.add_argument("--pareto-select", action="store_true",
+                     help="Stage 5b: multi-parameter Pareto-optimal selection instead of single-score ranking.")
+    uu.add_argument("--certify", action="store_true",
+                     help="Stage 8: run a real EU AI Act Article 9 assessment and issue a certificate "
+                          "if compliant. Purely additive, off by default.")
+    uu.add_argument("--no-wait", action="store_true", help="Print job_id immediately instead of polling for completion")
+    uu.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
+    uu.add_argument("--engine", choices=ENGINE_CHOICES, default=None,
+                     help="Force a specific compute engine for this upload.")
+    uu.add_argument("--json", "-j", action="store_true")
+    uu.add_argument("--quiet", "-q", action="store_true")
+    uu.set_defaults(func=cmd_unified)
+
+    uj = unified_sub.add_parser("jobs", help="List recent unified-pipeline jobs")
+    uj.add_argument("--limit", type=int, default=10, help="Max jobs to list (default: 10)")
+    uj.add_argument("--json", "-j", action="store_true")
+    uj.set_defaults(func=cmd_unified)
+
+    us = unified_sub.add_parser("status", help="Check status/result of a specific unified-pipeline job")
+    us.add_argument("job_id", help="Job ID from 'aqoe unified upload'")
+    us.add_argument("--output", "-o", help="Save surviving-compound results as CSV")
+    us.add_argument("--json", "-j", action="store_true")
+    us.set_defaults(func=cmd_unified)
 
     # status
     s = sub.add_parser("status", help="Check API connectivity and account status")

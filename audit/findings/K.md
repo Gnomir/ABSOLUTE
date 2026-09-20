@@ -18460,4 +18460,113 @@ Redis-backed властивості, атомарні інкременти), `ap
 
 ---
 
+## K-336 (20.09.2026) — Об'єднаний 9-етапний конвеєр (K-294/K-304): паритет aqoe-cli/MCP + довідник
+
+**Контекст:** партнер: "Потрібно протестувати повторно, 9 етапний
+пре-фільтер... та перевірити довідник, який описує ці етапи з
+прикладами." Re-audit (без коду) підтвердив: конвеєр сам по собі
+працює коректно (159/159 тестів, живий curl end-to-end з реальними
+gefitinib/erlotinib/ibuprofen/aspirin/caffeine, ADMET-поля K-304 досі
+заповнюються, gefitinib/erlotinib очікувано відхиляються на Stage 0 —
+той самий вже задокументований property-based PAINS false-positive,
+K-254/K-256, підтверджено живим викликом `compute_smarts_pains_alert()`,
+не нова поведінка), але **документація й клієнтські інтерфейси мали
+нуль покриття**: 0 згадок у `LAB_INTEGRATION_GUIDE.md`, 0 в `/help`,
+0 UI-сторінок. Партнер одразу ж: "так, і одразу перевірь мсп та CLI
+утіліту, в них повинен бути тей самий [паритет]." Перевірка коду
+підтвердила: `mcp_server/server.py` мав лише `prefilter_screen`
+(3-етапний каскад), `aqoe-cli` мав лише `screen`/`prefilter` (обидва
+вужчі за об'єднаний 9-етапний конвеєр) — паритету не було в жодному з
+двох.
+
+**Реалізація (4 поверхні, без зміни самого `api/routes/pharma_unified_pipeline.py`):**
+1. **`aqoe-cli`** — нова команда `aqoe unified upload/jobs/status`
+   (`aqoe_cli/main.py`: `cmd_unified`, `_cmd_unified_upload/_jobs/_status`,
+   `_print_unified_job`) — той самий hand-rolled multipart/polling
+   патерн, що вже є в `cmd_prefilter`, цілив на
+   `/pharma/discovery/unified/upload` замість `/pharma/prefilter/upload`.
+2. **MCP-сервер** — новий інструмент `unified_pipeline_screen`
+   (`mcp_server/server.py`) — той самий CSV-з-структурованого-списку
+   патерн і серверний polling, що вже є в `prefilter_screen`.
+3. **`docs/LAB_INTEGRATION_GUIDE.md` §45** — повний розділ за
+   встановленим форматом (вступ/вимоги/файли/швидкий старт/реальні
+   вхід-вихід/емпірична таблиця продуктивності/інтерпретація/
+   troubleshooting), включно з живо виміряним розкладом Stage-часів
+   (Stage 7 ADMET домінує: 654мс холодний → 444мс теплий на 8
+   препаратах, Stage 0-2 сам по собі залишається однозначно-
+   мілісекундним) — той самий патерн, що вже задокументований у
+   `docs/papers/CANDIDATE_REFERAT_DISCOVERY_ORACLE_ADMET_CERT_2026.md`
+   §3.10.
+4. **`medicine-portal/app/(dashboard)/help/page.tsx`** — новий запис
+   `unified-pipeline` у групі "СКРИНІНГ ТА ВІДКРИТТЯ", чесно позначений
+   як API/CLI/MCP-only (немає власної сторінки — `plainHref` веде на
+   `/prefilter`, `tryHref` свідомо відсутній, той самий підхід, що вже
+   в `compound-passport`/`prefilter-cascade`).
+
+**Свідомо поза обсягом:** окрема сторінка UI для об'єднаного конвеєра —
+партнер просив лише довідник + CLI + MCP-паритет, UI не запитувався
+(Принцип 5, не розширювати мовчки). CLI/MCP також НЕ покривають усі
+компламенс-опції ендпоінту (`include_evidence_package`,
+`include_gap_analysis`, `include_declaration_template`,
+`anchor_on_chain`) — виставлено лише основні знімки параметрів (той
+самий рівень повноти, що вже усталений для `prefilter_screen`/
+`aqoe prefilter`), детальніші compliance-підопції лишаються доступні
+лише через прямий REST-виклик.
+
+**Живо перевірено (усі 4 рівні):**
+1. **Ядро/API (рівень 1-2):** живий `curl` на реальному контейнері
+   (JWT-cookie сесія `admin`, оскільки `X-License-Key` тестові ключі
+   `STARTER-TEST-KEY-001`/`UNLIMITED-TEST-KEY-DEV` самі по собі не
+   валідуються в цьому конкретному Docker-деплої на цьому ендпоінті —
+   те саме вже спостерігалось і на вже живому `/pharma/prefilter/upload`
+   тим самим ключем, отже це наявний розрив тестових фікстур, а не щось
+   нове в цьому проході, задокументовано тут, не виправлено —
+   Принцип 5) — реальна 8-препаратна партія, `certify=true`, реальний
+   EU AI Act сертифікат виданий, поле-в-поле відповідність між
+   response і кодом MCP/CLI.
+2. **CLI (рівень 3):** реальний `aqoe unified upload/jobs/status`
+   проти реального API з реальним розробницьким `aqoe_test_*` ключем
+   (створеним живо через `POST /developer/keys`) — усі 3 підкоманди
+   відпрацювали з реальними даними (ibuprofen POTENT 0.869,
+   paracetamol POTENT 0.800, ...).
+3. **MCP (рівень 3):** реальний виклик `server.call_tool
+   ("unified_pipeline_screen", ...)` in-process проти реального API —
+   ідентична реальна відповідь з повним ADMET/EU AI Act сертифікатом.
+4. **`/help` (рівень 4):** живий Chrome-клік на deep-link
+   `#unified-pipeline` — картка рендериться коректно (опис/кроки/
+   застереження/FAQ/кнопка "ВІДКРИТИ ІНСТРУМЕНТ"), лічильник "N
+   інструментів" автоматично оновився.
+5. **Юніт-тести:** 275/275 (`unified`/`prefilter`/`mcp`-related у
+   `tests/unit/`) без регресій; новий `aqoe-cli/tests/test_cli_unified.py`
+   (17 тестів: парсер, upload/no-wait/polling/forward-params/CSV-вивід,
+   jobs/status) — 150/150 у повному `aqoe-cli`-наборі.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ незмінний (не торкались `pharma_unified_pipeline.py`), 159/159 з попереднього re-audit |
+| 2. API живо | ✅ реальний curl, реальний сертифікат, реальні ADMET-дані |
+| 3. SDK/CLI + MCP | ✅ обидва живо перевірені проти реального API з реальними ключами |
+| 4. Сайт/UI | ✅ довідник (не окрема сторінка інструменту — свідомо поза обсягом) |
+
+**Побічна знахідка (не виправлено, Принцип 5):** тестові ключі
+`STARTER-TEST-KEY-001`/`UNLIMITED-TEST-KEY-DEV` з `docs/TESTING.md` не
+проходять `_check_domain_license_or_credit` (використовується
+`/pharma/prefilter/upload`, `/pharma/discovery/unified/upload` і,
+ймовірно, іншими `/pharma/discovery/*`-ендпоінтами) у цьому конкретно
+Docker-деплої — повертають `{"error":"Invalid or expired license"}`.
+Обхідний шлях (використаний для цього проходу) — реальний JWT-cookie
+або розробницький `aqoe_*`-ключ. Не досліджено, чи це відсутній
+рядок у живій Postgres-БД цього контейнера, чи інша причина —
+потребує окремого проходу, якщо партнер вважає це пріоритетним.
+
+**Файли:** `aqoe-cli/aqoe_cli/main.py` (`cmd_unified` + 3 helper-функції
++ argparse-блок), `aqoe-cli/tests/test_cli_unified.py` (новий, 17
+тестів), `mcp_server/server.py` (`unified_pipeline_screen` — схема +
+handler), `docs/LAB_INTEGRATION_GUIDE.md` (§45),
+`medicine-portal/app/(dashboard)/help/page.tsx` (`unified-pipeline`).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
