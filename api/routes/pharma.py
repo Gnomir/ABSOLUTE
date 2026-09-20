@@ -68,8 +68,8 @@ from core.compound_anomaly_sentinel import detect_anomalies as _detect_anomalies
 from core.pareto_hit_selector import pareto_front as _pareto_front
 from core.budget_hit_selector import select_budget_subset as _select_budget_subset
 from core.aqua_toxicity_predictor import get_predictor as _get_toxicity_predictor
-from core.cns_penetration_predictor import predict as _predict_cns_penetration
-from core.dili_herg_predictor import predict as _predict_dili_herg
+from core.cns_penetration_predictor import predict_batch as _predict_cns_penetration_batch
+from core.dili_herg_predictor import predict_batch as _predict_dili_herg_batch
 from core.target_reference_screening import target_similarity_score as _target_similarity_score
 from core.target_reference_screening import target_similarity_scores_batch as _target_similarity_scores_batch
 from core.target_prefilter_validation import get_validation_status as _target_validation_status
@@ -2418,6 +2418,26 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
         n_ml_sample_skipped = n - len(ml_indices)
 
     def _build_results():
+        # K-337 (20.09.2026): batch the 4 RandomForest models (hERG/DILI/
+        # BBB/P-gp) across every ML-eligible compound in ONE call each,
+        # instead of one predict() call per compound inside the loop below.
+        # Live-measured: 33.5x on 96 real compounds (6080ms -> 182ms),
+        # byte-identical output -- see core/dili_herg_predictor.py::
+        # predict_batch() for the root-cause/measurement. Same eligibility
+        # semantics as before (ml_indices sampling + c.smiles truthy),
+        # just computed once up front instead of per-compound.
+        eligible_indices = [
+            idx for idx, c in enumerate(body.compounds)
+            if (ml_indices is None or idx in ml_indices) and c.smiles
+        ]
+        if eligible_indices:
+            eligible_smiles = [body.compounds[idx].smiles for idx in eligible_indices]
+            dili_herg_by_idx = dict(zip(eligible_indices, _predict_dili_herg_batch(eligible_smiles)))
+            cns_by_idx = dict(zip(eligible_indices, _predict_cns_penetration_batch(eligible_smiles)))
+        else:
+            dili_herg_by_idx = {}
+            cns_by_idx = {}
+
         results = []
         for idx, c in enumerate(body.compounds):
             _ml_eligible = ml_indices is None or idx in ml_indices
@@ -2484,8 +2504,8 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             # batches, only a phi-equidistributed representative subset gets
             # ML; the rest use this same rule fallback (never a hard failure).
             if c.smiles and _ml_eligible:
-                cns_ml = _predict_cns_penetration(c.smiles)
-                if cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
+                cns_ml = cns_by_idx.get(idx)
+                if cns_ml and cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
                     bbb_class = cns_ml["bbb_class"]
                     bbb_source = "ml"
 
@@ -2593,8 +2613,8 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             # not smoothed over.
             dili_herg_ml = None
             if c.smiles and _ml_eligible:
-                dili_herg_ml = _predict_dili_herg(c.smiles)
-                if dili_herg_ml["model_available"]:
+                dili_herg_ml = dili_herg_by_idx.get(idx)
+                if dili_herg_ml and dili_herg_ml["model_available"]:
                     if dili_herg_ml["herg_risk_ml"] is not None:
                         herg_risk = dili_herg_ml["herg_risk_ml"]
                         herg_source = "ml"

@@ -1891,24 +1891,33 @@ class TestADMET:
         performance test but never exercises the expensive path. Here the
         predictor functions themselves are mocked (call-COUNT assertions,
         not wall-clock) so this test stays fast while still pinning that
-        the real bottleneck is bounded regardless of batch size."""
+        the real bottleneck is bounded regardless of batch size.
+
+        K-337 (20.09.2026): predictors are now called once per request as a
+        BATCH (predict_batch, one call for all eligible compounds at once,
+        not one call per compound) -- the assertions below were updated to
+        check the batch SIZE (len of the smiles list passed in) instead of
+        a per-compound call COUNT, same bound (_ML_ADMET_MAX_SAMPLE), same
+        sampling guarantee."""
         import api.routes.pharma as pharma_mod
 
-        calls = {"cns": 0, "dili": 0}
+        calls = {"cns": [], "dili": []}
 
-        def fake_cns(smiles):
-            calls["cns"] += 1
-            return {"model_available": False, "bbb_class": None, "p_bbb_plus": None,
-                    "p_bbb_plus_std": None, "p_pgp_substrate": None, "p_pgp_substrate_std": None}
+        def fake_cns_batch(smiles_list):
+            calls["cns"].append(len(smiles_list))
+            return [{"model_available": False, "bbb_class": None, "p_bbb_plus": None,
+                     "p_bbb_plus_std": None, "p_pgp_substrate": None, "p_pgp_substrate_std": None}
+                    for _ in smiles_list]
 
-        def fake_dili(smiles):
-            calls["dili"] += 1
-            return {"model_available": False, "herg_risk_ml": None, "p_herg_blocker": None,
-                    "p_herg_blocker_std": None, "hepatotoxicity_risk_ml": None,
-                    "p_dili": None, "p_dili_std": None}
+        def fake_dili_batch(smiles_list):
+            calls["dili"].append(len(smiles_list))
+            return [{"model_available": False, "herg_risk_ml": None, "p_herg_blocker": None,
+                     "p_herg_blocker_std": None, "hepatotoxicity_risk_ml": None,
+                     "p_dili": None, "p_dili_std": None}
+                    for _ in smiles_list]
 
-        monkeypatch.setattr(pharma_mod, "_predict_cns_penetration", fake_cns)
-        monkeypatch.setattr(pharma_mod, "_predict_dili_herg", fake_dili)
+        monkeypatch.setattr(pharma_mod, "_predict_cns_penetration_batch", fake_cns_batch)
+        monkeypatch.setattr(pharma_mod, "_predict_dili_herg_batch", fake_dili_batch)
 
         n = 500
         assert n > pharma_mod._ML_ADMET_MAX_SAMPLE, "test assumes n exceeds the sampling threshold"
@@ -1920,10 +1929,12 @@ class TestADMET:
         assert r.status_code == 200
 
         expected_max = pharma_mod._ML_ADMET_MAX_SAMPLE
-        assert calls["cns"] <= expected_max, f"CNS predictor called {calls['cns']}x, expected <= {expected_max}"
-        assert calls["dili"] <= expected_max, f"DILI/hERG predictor called {calls['dili']}x, expected <= {expected_max}"
-        assert calls["cns"] == calls["dili"], "both predictors must sample the exact same compounds"
-        assert calls["cns"] < n, "sampling must actually reduce calls below n, not just cap at n"
+        assert len(calls["cns"]) == 1, "CNS predictor must be batched into exactly 1 call"
+        assert len(calls["dili"]) == 1, "DILI/hERG predictor must be batched into exactly 1 call"
+        assert calls["cns"][0] <= expected_max, f"CNS batch size {calls['cns'][0]}, expected <= {expected_max}"
+        assert calls["dili"][0] <= expected_max, f"DILI/hERG batch size {calls['dili'][0]}, expected <= {expected_max}"
+        assert calls["cns"][0] == calls["dili"][0], "both predictors must sample the exact same compounds"
+        assert calls["cns"][0] < n, "sampling must actually reduce the batch size below n, not just cap at n"
 
         body = r.json()
         assert any("phi-equidistributed representative sample" in note
@@ -1932,17 +1943,22 @@ class TestADMET:
     def test_admet_no_sampling_below_threshold(self, client, monkeypatch):
         """Below the threshold, every compound with a smiles must still get
         ML -- today's behavior, unchanged. This is the realistic common
-        case (interactive small-batch screens) and must never regress."""
+        case (interactive small-batch screens) and must never regress.
+
+        K-337 (20.09.2026): predictor is now called once per request as a
+        BATCH -- asserts the batch size equals n instead of a per-compound
+        call count."""
         import api.routes.pharma as pharma_mod
 
-        calls = {"cns": 0}
+        calls = {"cns": []}
 
-        def fake_cns(smiles):
-            calls["cns"] += 1
-            return {"model_available": False, "bbb_class": None, "p_bbb_plus": None,
-                    "p_bbb_plus_std": None, "p_pgp_substrate": None, "p_pgp_substrate_std": None}
+        def fake_cns_batch(smiles_list):
+            calls["cns"].append(len(smiles_list))
+            return [{"model_available": False, "bbb_class": None, "p_bbb_plus": None,
+                     "p_bbb_plus_std": None, "p_pgp_substrate": None, "p_pgp_substrate_std": None}
+                    for _ in smiles_list]
 
-        monkeypatch.setattr(pharma_mod, "_predict_cns_penetration", fake_cns)
+        monkeypatch.setattr(pharma_mod, "_predict_cns_penetration_batch", fake_cns_batch)
 
         n = min(10, pharma_mod._ML_ADMET_MAX_SAMPLE - 1)
         compounds = [_make_good_compound(i) for i in range(1, n + 1)]
@@ -1951,7 +1967,8 @@ class TestADMET:
 
         r = client.post("/api/v1/pharma/admet", json={"compounds": compounds})
         assert r.status_code == 200
-        assert calls["cns"] == n, "every compound with a smiles must get ML below the sampling threshold"
+        assert len(calls["cns"]) == 1, "CNS predictor must be batched into exactly 1 call"
+        assert calls["cns"][0] == n, "every compound with a smiles must get ML below the sampling threshold"
 
         body = r.json()
         assert not any("phi-equidistributed representative sample" in note

@@ -34,7 +34,7 @@ import json
 import logging
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 import numpy as np
 
@@ -132,6 +132,17 @@ def _rf_predict_proba_and_std(model, features: np.ndarray) -> tuple:
     return float(tree_probs.mean()), float(tree_probs.std())
 
 
+def _rf_predict_proba_and_std_batch(model, features: np.ndarray) -> tuple:
+    """K-337 (20.09.2026): batched version of _rf_predict_proba_and_std --
+    see core/dili_herg_predictor.py's identical helper for the full
+    rationale/measurement (ONE pass over model.estimators_ for the whole
+    batch instead of one pass per compound)."""
+    tree_probs = np.array([
+        est.predict_proba(features)[:, 1] for est in model.estimators_
+    ])  # shape (n_trees, n_compounds)
+    return tree_probs.mean(axis=0), tree_probs.std(axis=0)  # each shape (n_compounds,)
+
+
 def _morgan_fp(mol) -> np.ndarray:
     from rdkit.Chem import rdFingerprintGenerator
     fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
@@ -213,6 +224,89 @@ def predict(smiles: str) -> dict:
             "bbb_class": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],
         }
+
+
+def predict_batch(smiles_list: List[str]) -> List[dict]:
+    """
+    K-337 (20.09.2026): batched CNS-penetration prediction for MANY
+    compounds in ONE pass over each model's tree ensemble, instead of
+    calling predict() once per compound in a Python loop -- see
+    core/dili_herg_predictor.py::predict_batch() for the full rationale.
+    Same return shape as predict(), one dict per input smiles, same
+    order -- a drop-in replacement for `[predict(s) for s in smiles_list]`
+    at every existing call site. Never raises; per-compound featurization
+    failures degrade to that compound's own None-filled dict, same
+    contract as predict().
+    """
+    n = len(smiles_list)
+    out: List[Optional[dict]] = [None] * n
+
+    if not _load_models():
+        unavailable = {
+            "model_available": False,
+            "p_bbb_plus": None, "p_bbb_plus_std": None,
+            "p_pgp_substrate": None, "p_pgp_substrate_std": None,
+            "net_cns_score": None, "bbb_class": None, "methodology_notes": [],
+        }
+        return [dict(unavailable) for _ in range(n)]
+
+    from rdkit import Chem
+
+    valid_idx: List[int] = []
+    bbb_feats: List[np.ndarray] = []
+    pgp_feats: List[np.ndarray] = []
+
+    for i, smiles in enumerate(smiles_list):
+        try:
+            mol = Chem.MolFromSmiles(smiles) if smiles else None
+        except Exception:
+            mol = None
+        if mol is None:
+            out[i] = {
+                "model_available": True,
+                "p_bbb_plus": None, "p_bbb_plus_std": None,
+                "p_pgp_substrate": None, "p_pgp_substrate_std": None,
+                "net_cns_score": None, "bbb_class": None,
+                "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
+            }
+            continue
+        fp = _morgan_fp(mol)
+        bbb_feats.append(np.concatenate([fp, _descriptors_8(mol)]))
+        pgp_feats.append(fp)
+        valid_idx.append(i)
+
+    if valid_idx:
+        try:
+            bbb_matrix = np.stack(bbb_feats)
+            pgp_matrix = np.stack(pgp_feats)
+            p_bbb_arr, bbb_std_arr = _rf_predict_proba_and_std_batch(_bbb_model, bbb_matrix)
+            p_pgp_arr, pgp_std_arr = _rf_predict_proba_and_std_batch(_pgp_model, pgp_matrix)
+            notes = (_metadata or {}).get("known_limitations", [])
+            for pos, i in enumerate(valid_idx):
+                p_bbb, p_pgp = float(p_bbb_arr[pos]), float(p_pgp_arr[pos])
+                net_score = p_bbb * (1.0 - p_pgp)
+                out[i] = {
+                    "model_available": True,
+                    "p_bbb_plus": round(p_bbb, 4),
+                    "p_bbb_plus_std": round(float(bbb_std_arr[pos]), 4),
+                    "p_pgp_substrate": round(p_pgp, 4),
+                    "p_pgp_substrate_std": round(float(pgp_std_arr[pos]), 4),
+                    "net_cns_score": round(net_score, 4),
+                    "bbb_class": "CNS+" if net_score >= 0.5 else "CNS-",
+                    "methodology_notes": notes,
+                }
+        except Exception as e:
+            logger.warning("cns_penetration_predictor: batch prediction failed: %r", e)
+            for i in valid_idx:
+                out[i] = {
+                    "model_available": True,
+                    "p_bbb_plus": None, "p_bbb_plus_std": None,
+                    "p_pgp_substrate": None, "p_pgp_substrate_std": None,
+                    "net_cns_score": None, "bbb_class": None,
+                    "methodology_notes": [f"Batch prediction failed: {e!r}"],
+                }
+
+    return out  # type: ignore[return-value]
 
 
 def _warm_models() -> None:

@@ -22,7 +22,7 @@ import pytest
 
 rdkit = pytest.importorskip("rdkit", reason="rdkit is a Docker-only dependency")
 
-from core.cns_penetration_predictor import predict, models_available
+from core.cns_penetration_predictor import predict, predict_batch, models_available
 
 pytestmark = pytest.mark.skipif(
     not models_available(), reason="requires core/ml_models/*.joblib (run scripts/train_cns_penetration_models.py)"
@@ -129,3 +129,53 @@ class TestInvalidInput:
         assert r["p_bbb_plus_std"] is None
         assert r["p_pgp_substrate_std"] is None
         assert r["methodology_notes"]  # explains why
+
+
+class TestPredictBatch:
+    """K-337 (20.09.2026): predict_batch() -- ONE pass over each model's
+    tree ensemble for the whole batch instead of one predict() call per
+    compound (fixes the ~173ms/compound bottleneck dominating the unified
+    9-stage pipeline's Stage 7, K-336). Must be a byte-identical drop-in
+    replacement for [predict(s) for s in smiles_list]."""
+
+    SMILES_LIST = [CAFFEINE, METFORMIN, GEFITINIB, METHYLDOPA]
+
+    def test_batch_matches_per_compound_predict(self):
+        single = [predict(s) for s in self.SMILES_LIST]
+        batch = predict_batch(self.SMILES_LIST)
+        assert batch == single
+
+    def test_batch_preserves_order_and_length(self):
+        batch = predict_batch(self.SMILES_LIST)
+        assert len(batch) == len(self.SMILES_LIST)
+        assert batch[0]["bbb_class"] == "CNS+"   # caffeine
+        assert batch[1]["bbb_class"] == "CNS-"   # metformin
+
+    def test_batch_handles_invalid_smiles_inline(self):
+        mixed = [CAFFEINE, "not_a_smiles_string_at_all", METFORMIN]
+        batch = predict_batch(mixed)
+        assert batch[0]["model_available"] is True and batch[0]["bbb_class"] == "CNS+"
+        assert batch[1]["model_available"] is True and batch[1]["bbb_class"] is None
+        assert batch[1]["methodology_notes"]
+        assert batch[2]["model_available"] is True and batch[2]["bbb_class"] == "CNS-"
+
+    def test_batch_handles_none_and_empty_smiles(self):
+        batch = predict_batch([CAFFEINE, None, ""])
+        assert batch[0]["bbb_class"] == "CNS+"
+        assert batch[1]["model_available"] is True and batch[1]["bbb_class"] is None
+        assert batch[2]["model_available"] is True and batch[2]["bbb_class"] is None
+
+    def test_empty_list_returns_empty_list(self):
+        assert predict_batch([]) == []
+
+    def test_all_invalid_batch_still_returns_per_item_dicts(self):
+        batch = predict_batch(["garbage1", "garbage2"])
+        assert len(batch) == 2
+        assert all(b["model_available"] is True and b["bbb_class"] is None for b in batch)
+
+    def test_batch_unavailable_when_models_not_loaded(self, monkeypatch):
+        import core.cns_penetration_predictor as mod
+        monkeypatch.setattr(mod, "_load_models", lambda: False)
+        batch = predict_batch([CAFFEINE, METFORMIN])
+        assert len(batch) == 2
+        assert all(b["model_available"] is False for b in batch)

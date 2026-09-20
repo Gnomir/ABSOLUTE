@@ -102,8 +102,8 @@ from api.routes.pharma import (
 from api.utils.cheminformatics import calculate_sa_score as _calculate_sa_score
 from core.approved_drug_novelty import novelty_scores_batch as _novelty_scores_batch
 from core.pareto_hit_selector import pareto_front_discovery as _pareto_front_discovery
-from core.dili_herg_predictor import predict as _predict_dili_herg
-from core.cns_penetration_predictor import predict as _predict_cns_penetration
+from core.dili_herg_predictor import predict_batch as _predict_dili_herg_batch
+from core.cns_penetration_predictor import predict_batch as _predict_cns_penetration_batch
 from core.compound_anomaly_sentinel import (
     detect_anomalies as _detect_compound_anomalies,
     MIN_SAMPLES_FOR_DETECTION as _ANOMALY_MIN_SAMPLES,
@@ -1103,6 +1103,25 @@ async def score_and_enrich_compounds(
         # sees, not a representative sample of the whole batch.
         ml_admet_eligible = min(len(top_compounds), _ML_ADMET_MAX_SAMPLE)
 
+        # K-337 (20.09.2026): batch the 4 RandomForest models (hERG/DILI/
+        # BBB/P-gp) across all ml_admet_eligible compounds in ONE call each,
+        # instead of one predict() call per compound inside the loop below.
+        # Live-measured: 33.5x on 96 real compounds (6080ms -> 182ms),
+        # byte-identical output -- see core/dili_herg_predictor.py::
+        # predict_batch() for the root-cause/measurement. eligible_smiles
+        # mirrors top_compounds[:ml_admet_eligible]'s own order exactly, so
+        # dili_herg_results[i]/cns_results[i] line up with top_compounds[i]
+        # for i < ml_admet_eligible.
+        eligible_smiles = [
+            c.get("smiles") for c in top_compounds[:ml_admet_eligible]
+        ]
+        if any(eligible_smiles):
+            dili_herg_results = _predict_dili_herg_batch(eligible_smiles)
+            cns_results = _predict_cns_penetration_batch(eligible_smiles)
+        else:
+            dili_herg_results = []
+            cns_results = []
+
         # Compute ADMET for each (still calls _admet_score but in batch)
         for i, (c, score) in enumerate(zip(top_compounds, top_scores)):
             admet = _admet_score(
@@ -1155,7 +1174,9 @@ async def score_and_enrich_compounds(
             p_bbb_plus = None
             herg_risk_value = _herg_risk_level(mw_f, logp_f, hbd_i)
             if i < ml_admet_eligible and c.get("smiles"):
-                dili_herg_ml = _predict_dili_herg(c["smiles"])
+                # K-337: read from the pre-computed batch instead of calling
+                # predict() again per-compound.
+                dili_herg_ml = dili_herg_results[i]
                 if dili_herg_ml["model_available"]:
                     if dili_herg_ml["herg_risk_ml"] is not None:
                         herg_risk_value = dili_herg_ml["herg_risk_ml"]
@@ -1164,7 +1185,7 @@ async def score_and_enrich_compounds(
                     if dili_herg_ml["hepatotoxicity_risk_ml"] is not None:
                         hepatotoxicity_risk = dili_herg_ml["hepatotoxicity_risk_ml"]
                         p_dili = dili_herg_ml["p_dili"]
-                cns_ml = _predict_cns_penetration(c["smiles"])
+                cns_ml = cns_results[i]
                 if cns_ml["model_available"] and cns_ml["bbb_class"] is not None:
                     bbb_class = cns_ml["bbb_class"]
                     p_bbb_plus = cns_ml["p_bbb_plus"]

@@ -18569,4 +18569,112 @@ handler), `docs/LAB_INTEGRATION_GUIDE.md` (§45),
 
 ---
 
+## K-337 (20.09.2026) — пакетування ADMET ML-моделей: 33.5x на реальному вимірі
+
+**Контекст:** партнер попросив продумати, які Python-файли варто
+переписати мовою Rust, а де достатньо оптимізувати процес, щоб
+пришвидшити медичні процеси. Перш ніж вгадувати — прочитав реальний
+код. Виявилось, що ця аналітика для пре-фільтра вже зроблена й
+задокументована (K-272/K-273): Stage 0-2 і Target-Aware Tanimoto вже
+numpy/BLAS-векторизовані на C-швидкості, Rust дав би ~0 приросту,
+партнер свідомо погодився пропустити. PAINS SMARTS-гейт — Rust
+визнано непропорційно дорогим, натомість застосовано дешевий-потім-
+дорогий каскад.
+
+Живий профайлінг K-336 (той самий прохід, сьогодні) показав РЕАЛЬНЕ,
+досі невивчене вузьке місце: Discovery Pipeline Stage 7 (ADMET ML) —
+**444-654мс з ~450-690мс загального часу конвеєра, 95%+**. Код сам
+себе вже чесно діагностував (коментарі K-113/K-301 в `pharma_
+discovery.py`): "~173мс/сполуку steady-state, реальний RandomForest
+inference". Причина, підтверджена прямим читанням `core/dili_herg_
+predictor.py`/`core/cns_penetration_predictor.py`: 4 RandomForest-
+моделі (hERG/DILI/BBB/P-gp) викликались **по одній сполуці за раз** у
+Python-циклі (`api/routes/pharma_discovery.py` та `api/routes/
+pharma.py`'s `/pharma/admet`), і кожен виклик додатково вручну
+проганяв усі ~300 дерев ансамблю ОКРЕМИМ Python-циклом
+(`_rf_predict_proba_and_std`) для розрахунку std.
+
+**Вердикт: НЕ Rust-задача.** sklearn/numpy вже C-backed — вузьке
+місце в Python-оркестрації (виклик-на-сполуку), не в самому
+обчисленні. `RandomForestClassifier.predict_proba()` вже векторизований
+по рядках на C-рівні — досить викликати його ОДИН раз на весь батч
+замість N разів.
+
+**Реалізація:** новий `predict_batch(smiles_list)` у обох `core/dili_
+herg_predictor.py` і `core/cns_penetration_predictor.py` — будує одну
+(N×2048) Morgan-фінгерпринт-матрицю на ВСІ eligible-сполуки, викликає
+`model.predict_proba(X_batch)` ОДИН раз на модель; новий `_rf_predict_
+proba_and_std_batch()` проганяє ~300 дерев ансамблю ОДИН раз на весь
+батч (`est.predict_proba(X_batch)[:, 1]`, shape (n_trees, N)) замість N
+окремих проходів. **Дрібно-до-рядка ідентичний контракт** із старим
+`predict()` — той самий формат словника, той самий порядок,
+graceful-degradation при недоступних моделях/невалідних SMILES
+незмінна.
+
+Обидва реальні викликаючі місця переведені на батч:
+- `api/routes/pharma_discovery.py` (Unified Pipeline Stage 7 + флагманська
+  Discovery-сторінка) — один батч-виклик на `top_compounds[:ml_admet_
+  eligible]` перед циклом замість виклику всередині циклу.
+- `api/routes/pharma.py`'s `/pharma/admet` — той самий принцип, але з
+  урахуванням φ-рівномірного (розсіяного) семплінгу великих партій
+  (`ml_indices`, не суцільний зріз): зібрано eligible-індекси+SMILES
+  ПЕРЕД циклом, один батч-виклик кожної моделі, результат індексується
+  назад по оригінальному `idx` всередині циклу.
+
+**Живо перевірено (усі рівні):**
+1. **Коректність (byte-identical):** прямий Python-скрипт підтвердив
+   `predict_batch(smiles) == [predict(s) for s in smiles]` для 4
+   тестових сполук (включно з невалідним SMILES) в обох модулях.
+2. **Продуктивність (ізольований бенчмарк, 96 реальних сполук):**
+   per-compound-цикл — 6079.6мс (63.33мс/сполуку); батч — 181.6мс
+   (1.89мс/сполуку). **33.5x**, вихід ідентичний.
+3. **Живий E2E (передеплоєний `absolute-api`, реальний job):**
+   Unified Pipeline на 4 eligible-сполуках: admet_ms 444-654мс →
+   247-264мс (реальне падіння навіть на цій малій кількості); на 10
+   eligible-сполуках (N=19 вхід) — 263.9мс, тобто лише ~+16мс за
+   додаткові 6 сполук (~1.6-1.9мс/сполуку marginal, той самий темп, що
+   й ізольований бенчмарк — старий код на цьому ж N коштував би
+   ~1730мс). `/pharma/admet` живо перевірено окремо: terfenadine
+   `p_herg_blocker=0.9167` (HIGH), metformin `p_dili=0.4967` (MEDIUM),
+   `*_source: "ml"` підтверджує реальний ML-шлях, ті самі числа, що й
+   ізольований бенчмарк.
+4. **Регресія:** 2 існуючих тести (`test_admet_ml_sampling_caps_calls_
+   on_large_batch`, `test_admet_no_sampling_below_threshold`) оновлено
+   під новий батч-контракт (call-COUNT → batch-SIZE assertions, той
+   самий сенс перевірки). +14 нових тестів `predict_batch()` (byte-
+   identical/порядок/невалідні SMILES/None/порожній список/моделі
+   недоступні) в обох `test_dili_herg_predictor.py`/`test_cns_
+   penetration_predictor.py`. **1100/1100** у повному пов'язаному
+   наборі (`pharma`/`dili_herg`/`cns_penetration`/`unified`), нуль
+   регресій.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ byte-identical до старого `predict()`, 1100/1100, 14 нових тестів |
+| 2. API живо | ✅ обидва реальні ендпоінти (`unified/upload`, `/pharma/admet`) на передеплоєному контейнері |
+| 3. SDK/CLI | — не застосовується (внутрішня оптимізація, не новий контракт) |
+| 4. UI | — не застосовується напряму (прискорює вже наявні discover/screen/admet сторінки прозоро) |
+
+**Ширший висновок для партнера:** у медичному/фарма контурі НЕ
+знайдено жодного CPU-bound чистого Python-циклу, що виправдовує повне
+переписування мовою Rust (VQE — PySCF/OpenFermion, C/Fortran-backed;
+докінг — RDKit ETKDG/MMFF94, той самий принцип; cheminformatics-
+парсинг вже на Rust, K-272). Другорядна, поки не термінова знахідка
+(не виправлено, лише задокументовано): `core/pareto_hit_selector.py::
+_pareto_mask()` — чистий O(n²) Python-цикл, безпечний при дефолтному
+`top_k=100`, потенційно секунди при максимальному `top_k=10000`
+(опційна, вимкнена за замовчуванням фіча `pareto_select`) — вартий
+numpy-векторизації, якщо колись стане реальним шляхом.
+
+**Файли:** `core/dili_herg_predictor.py` (`predict_batch`,
+`_rf_predict_proba_and_std_batch`), `core/cns_penetration_predictor.py`
+(те саме), `api/routes/pharma_discovery.py`, `api/routes/pharma.py`,
+`tests/unit/test_dili_herg_predictor.py`, `tests/unit/test_cns_
+penetration_predictor.py`, `tests/unit/test_pharma.py` (2 тести
+оновлено). Коміт ще не зроблено.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

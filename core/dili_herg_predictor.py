@@ -30,7 +30,7 @@ import json
 import logging
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 import numpy as np
 
@@ -146,6 +146,25 @@ def _rf_predict_proba_and_std(model, features: np.ndarray) -> tuple:
     return float(tree_probs.mean()), float(tree_probs.std())
 
 
+def _rf_predict_proba_and_std_batch(model, features: np.ndarray) -> tuple:
+    """K-337 (20.09.2026): batched version of _rf_predict_proba_and_std --
+    ONE pass over model.estimators_ (~300 trees) scoring the WHOLE batch of
+    N compounds at once, instead of N separate passes of one compound each.
+    Live-profiled root cause (api/routes/pharma_discovery.py's own K-113/
+    K-301 comments): callers previously invoked predict() once per compound
+    in a Python for-loop -- ~173ms/compound steady-state, dominating the
+    unified 9-stage pipeline's wall-clock (K-336: 444-654ms of ~450-690ms
+    total). The per-call cost is Python/sklearn-API overhead re-paid N
+    times, not the actual math -- RandomForestClassifier.predict_proba()
+    is already a vectorized, C-level operation over its input rows.
+    Per-row output is byte-identical to calling _rf_predict_proba_and_std()
+    N times (same trees, same math, live-verified)."""
+    tree_probs = np.array([
+        est.predict_proba(features)[:, 1] for est in model.estimators_
+    ])  # shape (n_trees, n_compounds)
+    return tree_probs.mean(axis=0), tree_probs.std(axis=0)  # each shape (n_compounds,)
+
+
 _RISK_BANDS = (0.3, 0.6)  # p < 0.3 -> LOW, 0.3-0.6 -> MEDIUM, > 0.6 -> HIGH
 
 
@@ -226,6 +245,84 @@ def predict(smiles: str) -> dict:
             "hepatotoxicity_risk_ml": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],
         }
+
+
+def predict_batch(smiles_list: List[str]) -> List[dict]:
+    """
+    K-337 (20.09.2026): batched hERG/DILI prediction for MANY compounds in
+    ONE pass over each model's tree ensemble, instead of calling predict()
+    once per compound in a Python loop (see _rf_predict_proba_and_std_batch
+    for the root-cause measurement). Same return shape as predict(), one
+    dict per input smiles, same order -- a drop-in replacement for
+    `[predict(s) for s in smiles_list]` at every existing call site.
+    Never raises; per-compound featurization failures degrade to that
+    compound's own None-filled dict, same contract as predict().
+    """
+    n = len(smiles_list)
+    out: List[Optional[dict]] = [None] * n
+
+    if not _load_models():
+        unavailable = {
+            "model_available": False,
+            "p_herg_blocker": None, "p_herg_blocker_std": None, "herg_risk_ml": None,
+            "p_dili": None, "p_dili_std": None, "hepatotoxicity_risk_ml": None,
+            "methodology_notes": [],
+        }
+        return [dict(unavailable) for _ in range(n)]
+
+    from rdkit import Chem
+
+    valid_idx: List[int] = []
+    herg_feats: List[np.ndarray] = []
+    dili_feats: List[np.ndarray] = []
+
+    for i, smiles in enumerate(smiles_list):
+        try:
+            mol = Chem.MolFromSmiles(smiles) if smiles else None
+        except Exception:
+            mol = None
+        if mol is None:
+            out[i] = {
+                "model_available": True,
+                "p_herg_blocker": None, "p_herg_blocker_std": None, "herg_risk_ml": None,
+                "p_dili": None, "p_dili_std": None, "hepatotoxicity_risk_ml": None,
+                "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
+            }
+            continue
+        fp = _morgan_fp(mol)
+        herg_feats.append(fp)
+        dili_feats.append(np.concatenate([fp, _descriptors_8(mol)]))
+        valid_idx.append(i)
+
+    if valid_idx:
+        try:
+            herg_matrix = np.stack(herg_feats)
+            dili_matrix = np.stack(dili_feats)
+            p_herg_arr, herg_std_arr = _rf_predict_proba_and_std_batch(_herg_model, herg_matrix)
+            p_dili_arr, dili_std_arr = _rf_predict_proba_and_std_batch(_dili_model, dili_matrix)
+            notes = (_metadata or {}).get("known_limitations", [])
+            for pos, i in enumerate(valid_idx):
+                out[i] = {
+                    "model_available": True,
+                    "p_herg_blocker": round(float(p_herg_arr[pos]), 4),
+                    "p_herg_blocker_std": round(float(herg_std_arr[pos]), 4),
+                    "herg_risk_ml": _risk_band(float(p_herg_arr[pos])),
+                    "p_dili": round(float(p_dili_arr[pos]), 4),
+                    "p_dili_std": round(float(dili_std_arr[pos]), 4),
+                    "hepatotoxicity_risk_ml": _risk_band(float(p_dili_arr[pos])),
+                    "methodology_notes": notes,
+                }
+        except Exception as e:
+            logger.warning("dili_herg_predictor: batch prediction failed: %r", e)
+            for i in valid_idx:
+                out[i] = {
+                    "model_available": True,
+                    "p_herg_blocker": None, "p_herg_blocker_std": None, "herg_risk_ml": None,
+                    "p_dili": None, "p_dili_std": None, "hepatotoxicity_risk_ml": None,
+                    "methodology_notes": [f"Batch prediction failed: {e!r}"],
+                }
+
+    return out  # type: ignore[return-value]
 
 
 def _warm_models() -> None:
