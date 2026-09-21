@@ -279,6 +279,27 @@ class TestRealPipeline:
         assert result.vqe_error_hartree < 1e-4
         assert result.active_space_applied is False
 
+    def test_run_universal_vqe_now_returns_homo_lumo_and_ip(self):
+        """K-372 (21.09.2026, audit/findings/K.md): POST /pharma/ab-initio-vqe/jobs
+        -- the platform's actual real ab-initio pipeline -- used to return
+        ground-state energy only; a real researcher had no way to get
+        HOMO-LUMO gap or ionization potential from it at all (only from the
+        heuristic-only POST /pharma/vqe, which honestly labels itself "not
+        a first-principles computation"). Free byproduct of the same SCF
+        call already made for the Hamiltonian -- live-verified end-to-end
+        through the real HTTP job endpoint, 21.09.2026: water gives
+        homo_lumo_gap_ev=26.8269, koopmans_ip_ev=10.6372, matching
+        compute_ab_initio_homo_lumo_gap() exactly (same underlying SCF)."""
+        from engines.universal_vqe_engine import run_universal_vqe
+
+        result = run_universal_vqe("O", basis_set="sto-3g", qubit_ceiling=12, max_iterations=50)
+        assert result.homo_energy_hartree is not None
+        assert result.homo_energy_hartree < result.lumo_energy_hartree
+        assert result.homo_lumo_gap_ev == pytest.approx(
+            (result.lumo_energy_hartree - result.homo_energy_hartree) * 27.211386245988, abs=1e-3)
+        assert result.koopmans_ip_ev == pytest.approx(
+            -result.homo_energy_hartree * 27.211386245988, abs=1e-3)
+
 
 class TestComputeAbInitioHomoLumoGap:
     """K-364 (21.09.2026, audit/findings/K.md): real RHF/PySCF orbital-energy

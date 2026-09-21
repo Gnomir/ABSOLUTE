@@ -140,6 +140,25 @@ class VQEResult:
     ansatz: str
     computation_time_ms: float
     methodology_notes: List[str] = field(default_factory=list)
+    # K-372 (21.09.2026, audit/findings/K.md): real, canonical-RHF-orbital
+    # HOMO/LUMO/gap/Koopmans-IP -- free byproducts of the SAME SCF call
+    # this function already runs to build the Hamiltonian
+    # (build_molecular_hamiltonian below), previously computed and then
+    # discarded. Before this, POST /pharma/ab-initio-vqe/jobs -- the
+    # platform's actual real ab-initio pipeline -- returned ground-state
+    # energy only; a real researcher had no way to get HOMO-LUMO gap or
+    # ionization potential except via the heuristic-only POST /pharma/vqe
+    # (which honestly labels itself "not a first-principles computation",
+    # K-187/K-188). None-default: this array read can fail for reasons
+    # unrelated to VQE succeeding (open-shell input, an edge-case orbital
+    # count) -- a failure here must never fail the whole VQE job, which is
+    # why it is optional and populated in a separate try/except.
+    homo_energy_hartree: Optional[float] = None
+    lumo_energy_hartree: Optional[float] = None
+    homo_lumo_gap_hartree: Optional[float] = None
+    homo_lumo_gap_ev: Optional[float] = None
+    koopmans_ip_hartree: Optional[float] = None
+    koopmans_ip_ev: Optional[float] = None
 
 
 def _require_deps() -> None:
@@ -755,6 +774,29 @@ def run_universal_vqe(
             "molecule/active-space size."
         )
 
+    # K-372: HOMO/LUMO/gap/Koopmans-IP from the same SCF result -- computed
+    # from molecule.orbital_energies (the FULL canonical RHF orbital set;
+    # active-space reduction, if any, only affects the later UCCSD
+    # Hamiltonian, not this array). Bounds-checked, non-raising: a failure
+    # here (open-shell input reaching this far, an edge-case orbital count)
+    # must never fail a VQE job that otherwise succeeded.
+    homo_energy_hartree = lumo_energy_hartree = None
+    homo_lumo_gap_hartree = homo_lumo_gap_ev = None
+    koopmans_ip_hartree = koopmans_ip_ev = None
+    try:
+        orbital_energies = molecule.orbital_energies
+        homo_idx = molecule.n_electrons // 2 - 1
+        lumo_idx = molecule.n_electrons // 2
+        if multiplicity == 1 and 0 <= homo_idx and lumo_idx < len(orbital_energies):
+            homo_energy_hartree = round(float(orbital_energies[homo_idx]), 6)
+            lumo_energy_hartree = round(float(orbital_energies[lumo_idx]), 6)
+            homo_lumo_gap_hartree = round(lumo_energy_hartree - homo_energy_hartree, 6)
+            homo_lumo_gap_ev = round(homo_lumo_gap_hartree * _HARTREE_TO_EV, 4)
+            koopmans_ip_hartree = round(-homo_energy_hartree, 6)
+            koopmans_ip_ev = round(koopmans_ip_hartree * _HARTREE_TO_EV, 4)
+    except Exception as exc:  # pragma: no cover - defensive, see comment above
+        logger.warning(f"universal_vqe: HOMO/LUMO extraction failed for {smiles}: {exc}")
+
     elapsed_ms = (time.perf_counter() - t0) * 1000
     logger.info(
         f"universal_vqe: {smiles} basis={basis_set} qubits={n_qubits} "
@@ -784,4 +826,10 @@ def run_universal_vqe(
         ansatz="UCCSD_singlet",
         computation_time_ms=round(elapsed_ms, 3),
         methodology_notes=notes,
+        homo_energy_hartree=homo_energy_hartree,
+        lumo_energy_hartree=lumo_energy_hartree,
+        homo_lumo_gap_hartree=homo_lumo_gap_hartree,
+        homo_lumo_gap_ev=homo_lumo_gap_ev,
+        koopmans_ip_hartree=koopmans_ip_hartree,
+        koopmans_ip_ev=koopmans_ip_ev,
     )

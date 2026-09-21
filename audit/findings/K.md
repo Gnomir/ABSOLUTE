@@ -20691,4 +20691,57 @@ compute_ionization_potential`) — `weighted_ip * (0.95 + dominant*0.10)`,
 
 ---
 
+## K-372 (21.09.2026) — реальний ab-initio ендпоінт для КОРИСТУВАЧІВ (не лише валідації) тепер віддає HOMO-LUMO/IP безкоштовно
+
+**Контекст:** партнер: "продовжуємо доопрацьовувати". Перевірив, чи
+ланцюжок K-364-371 (виправлений лише в опційному валідаційному шляху
+`/pharma-chem/validate`) якось торкається того, чим реально
+користуються дослідники. Виявив: `POST /pharma/vqe` вже чесно
+самозадокументований (K-187/K-188, 01.09.2026, ДО цієї сесії) як
+"Heuristic reference-energy proxy, NOT a first-principles VQE" — з
+явним посиланням на `POST /pharma/ab-initio-vqe/jobs` для реальної
+хімії. Нічого виправляти в самому `/pharma/vqe` не було потрібно.
+
+**Реальна прогалина знайдена в іншому місці:** `POST
+/pharma/ab-initio-vqe/jobs` — платформи справжній ab-initio пайплайн
+(той самий `engines/universal_vqe_engine.py`, що я вже розширив у
+K-364/365/371) — **взагалі не повертав HOMO-LUMO gap чи IP
+користувачу**, лише енергію основного стану. Реальний дослідник не
+мав звідки їх узяти — ані з евристичного `/pharma/vqe`, ані зі
+справжнього ab-initio ендпоінта.
+
+**Реалізація:** `run_universal_vqe()` уже обчислює `molecule` (з
+реальними `orbital_energies`/`hf_energy`) як частину побудови
+Гамільтоніана для UCCSD — той самий SCF-виклик, що K-364 вже
+використовує в `compute_ab_initio_homo_lumo_gap()`. Додав 6 нових
+полів до `VQEResult` (`homo_energy_hartree`, `lumo_energy_hartree`,
+`homo_lumo_gap_hartree/_ev`, `koopmans_ip_hartree/_ev`) — усі
+`Optional`, обчислюються в окремому `try/except`, що НІКОЛИ не валить
+уже успішний VQE job лише через крайовий випадок екстракції орбіталей.
+`dataclasses.asdict()` у `api/utils/vqe_jobs.py` автоматично прокидає
+нові поля в JSON-результат job — жодних змін у самому job-обробнику
+чи БД-схемі не потрібно.
+
+**Живо перевірено кінець-в-кінець через реальний HTTP job-ендпоінт**
+(не власний скрипт): `POST /pharma/ab-initio-vqe/jobs` (вода,
+STO-3G) → `GET .../{job_id}` → `homo_lumo_gap_ev=26.8269`,
+`koopmans_ip_ev=10.6372` — точно збігається з
+`compute_ab_initio_homo_lumo_gap()` (той самий SCF, перехресна
+перевірка). `docker exec` з реальним pyscf: **181/181 passed**. На
+хості: без регресій.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ 181/181 (з реальним pyscf у Docker) |
+| 2. API | ✅ живо перевірено повний цикл submit→poll→result через реальний передеплоєний контейнер |
+| 4. Сайт/UI | Поза обсягом — чи виводити нові поля на сторінку `/chem` (Universal VQE) окреме рішення партнера |
+
+**Файли:** `engines/universal_vqe_engine.py` (`VQEResult` +6 полів,
+`run_universal_vqe()` екстракція), `tests/unit/test_universal_vqe_engine.py`
+(+1 тест).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
