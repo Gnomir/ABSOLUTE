@@ -1,0 +1,86 @@
+{
+  "note": "K-380: decisive full-pool recall-at-n_sample test of 0.5*morgan_rank+0.5*pharm_rank fusion on VEGFR2/AR's real, K-376-confirmed genuine-structural-novelty blind spot. NOT a production change -- diagnostic only.",
+  "targets_tested": [
+    "VEGFR2",
+    "AR"
+  ],
+  "n_compounds_tested": 5,
+  "n_rank_improved": 3,
+  "n_now_caught_at_n_sample": 1,
+  "confound_summary": {
+    "VEGFR2": {
+      "n_sample": 88,
+      "n_decoys_in_morgan_top_n_sample": 85,
+      "n_decoys_in_fusion_top_n_sample": 85,
+      "decoy_confound_delta": 0
+    },
+    "AR": {
+      "n_sample": 88,
+      "n_decoys_in_morgan_top_n_sample": 86,
+      "n_decoys_in_fusion_top_n_sample": 87,
+      "decoy_confound_delta": 1
+    }
+  },
+  "rows": [
+    {
+      "target": "VEGFR2",
+      "compound": "NINTEDANIB",
+      "n_sample": 88,
+      "morgan_rank_k177_baseline": 651,
+      "morgan_rank_this_run": 715,
+      "pharm_rank_this_run": 76,
+      "fusion_rank": 99,
+      "fusion_ratio_to_n_sample": 1.12,
+      "improved_vs_morgan": true,
+      "now_caught_at_n_sample": false
+    },
+    {
+      "target": "VEGFR2",
+      "compound": "SUNITINIB",
+      "n_sample": 88,
+      "morgan_rank_k177_baseline": 111,
+      "morgan_rank_this_run": 1,
+      "pharm_rank_this_run": 1,
+      "fusion_rank": 1,
+      "fusion_ratio_to_n_sample": 0.01,
+      "improved_vs_morgan": false,
+      "now_caught_at_n_sample": true
+    },
+    {
+      "target": "AR",
+      "compound": "APALUTAMIDE",
+      "n_sample": 88,
+      "morgan_rank_k177_baseline": 352,
+      "morgan_rank_this_run": 536,
+      "pharm_rank_this_run": 429,
+      "fusion_rank": 427,
+      "fusion_ratio_to_n_sample": 4.85,
+      "improved_vs_morgan": true,
+      "now_caught_at_n_sample": false
+    },
+    {
+      "target": "AR",
+      "compound": "DAROLUTAMIDE",
+      "n_sample": 88,
+      "morgan_rank_k177_baseline": 487,
+      "morgan_rank_this_run": 689,
+      "pharm_rank_this_run": 919,
+      "fusion_rank": 730,
+      "fusion_ratio_to_n_sample": 8.3,
+      "improved_vs_morgan": false,
+      "now_caught_at_n_sample": false
+    },
+    {
+      "target": "AR",
+      "compound": "ENZALUTAMIDE",
+      "n_sample": 88,
+      "morgan_rank_k177_baseline": 113,
+      "morgan_rank_this_run": 120,
+      "pharm_rank_this_run": 198,
+      "fusion_rank": 119,
+      "fusion_ratio_to_n_sample": 1.35,
+      "improved_vs_morgan": true,
+      "now_caught_at_n_sample": false
+    }
+  ]
+}
