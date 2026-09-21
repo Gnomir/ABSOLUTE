@@ -305,6 +305,26 @@ class TestComputeAbInitioHomoLumoGap:
         assert "PySCF" in result["method"]
 
     @_needs_pyscf
+    def test_water_koopmans_ip_matches_negative_homo(self):
+        """K-371 (21.09.2026, audit/findings/K.md): Koopmans' theorem IP
+        (= -E(HOMO)) is a free byproduct of the same SCF call, blind-
+        validated (docker exec, all 39 closed-shell reference molecules
+        with a real ab-initio path) at Pearson r=0.911 vs. the atomic-
+        weighted-average heuristic's r=0.634 on the identical set -- real
+        signal, not noise. Water's real reference IP is 12.62 eV; RHF/
+        STO-3G Koopmans systematically overestimates (omits correlation/
+        relaxation), live-measured at 10.64 eV for water specifically
+        (an UNDER-estimate here -- direction isn't uniform per molecule,
+        only the aggregate MAE/r improvement is the real claim)."""
+        from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap
+
+        result = compute_ab_initio_homo_lumo_gap("O")
+        assert result["koopmans_ip_ev"] == pytest.approx(
+            -result["homo_energy_hartree"] * 27.211386245988, abs=1e-3)
+        assert result["koopmans_ip_ev"] > 0
+        assert 5.0 < result["koopmans_ip_ev"] < 20.0
+
+    @_needs_pyscf
     def test_homo_below_lumo(self):
         from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap
 

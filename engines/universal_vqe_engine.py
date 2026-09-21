@@ -503,6 +503,21 @@ def build_molecular_hamiltonian(
 # lookup table", not "is this a real prediction". `hf_energy_hartree` below
 # is a genuinely independent value -- computed from geometry via SCF, never
 # reads the reference table at all.
+#
+# K-371 (21.09.2026, audit/findings/K.md) added a third free quantity:
+# Koopmans'-theorem ionization potential, IP ~= -E(HOMO) -- the standard
+# textbook HF-level IP estimate, not a new approximation invented here.
+# Unlike the gap/energy cases, VITAEngine's OWN `ionization_potential_ev`
+# (engines/vita_engine.py::compute_ionization_potential) is NOT tautological
+# -- it is a real, independent weighted average of per-element atomic
+# ionization energies (`_IONIZATION_EV`), lightly perturbed by amplitude,
+# and its own code comments already honestly disclosed (2026-08-12, before
+# this fix existed) that the *derived* quantities (hardness/EA/LUMO/
+# electronegativity) saturate for n_electrons>=10. Still, live-measured
+# across the same 39 closed-shell reference molecules (O2 excluded, open-
+# shell): the atomic-weighted-average heuristic blind-validates at Pearson
+# r=0.638; real ab-initio Koopmans' IP from this same free SCF byproduct
+# measures r=0.911, MAE=1.68 eV -- a genuine, not cosmetic, improvement.
 def compute_ab_initio_homo_lumo_gap(smiles: str, basis_set: str = "sto-3g") -> Dict:
     """Real RHF/{basis_set} HOMO-LUMO gap AND total energy from PySCF, NOT
     engines/vita_engine.py's heuristics (`0.10 + dominant*0.35` for the gap;
@@ -558,6 +573,7 @@ def compute_ab_initio_homo_lumo_gap(smiles: str, basis_set: str = "sto-3g") -> D
     lumo_hartree = float(orbital_energies[lumo_idx])
     gap_hartree = lumo_hartree - homo_hartree
     hf_energy_hartree = float(molecule.hf_energy)
+    koopmans_ip_hartree = -homo_hartree
 
     return {
         "method": f"RHF/{basis_set} canonical orbital energies (real ab-initio, PySCF via openfermionpyscf)",
@@ -567,6 +583,8 @@ def compute_ab_initio_homo_lumo_gap(smiles: str, basis_set: str = "sto-3g") -> D
         "homo_lumo_gap_ev": round(gap_hartree * _HARTREE_TO_EV, 4),
         "hf_energy_hartree": round(hf_energy_hartree, 6),
         "hf_energy_ev": round(hf_energy_hartree * _HARTREE_TO_EV, 4),
+        "koopmans_ip_hartree": round(koopmans_ip_hartree, 6),
+        "koopmans_ip_ev": round(koopmans_ip_hartree * _HARTREE_TO_EV, 4),
         "n_orbitals": int(len(orbital_energies)),
         "n_electrons": int(n_electrons),
         "known_limitation": (

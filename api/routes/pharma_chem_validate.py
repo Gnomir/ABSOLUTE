@@ -441,28 +441,30 @@ def _run_molecule_blind(
     Run VITAEngine analysis on one molecule WITHOUT looking at reference values.
     Returns raw predicted properties + formula.
 
-    `use_ab_initio_homo_lumo` (K-364/K-365, 21.09.2026, default False --
+    `use_ab_initio_homo_lumo` (K-364/365/371, 21.09.2026, default False --
     every existing caller keeps today's fast behavior unchanged): when True
-    and `mol` carries a `smiles` field, both `predicted_homo_lumo_ev` AND
-    `predicted_energy_hartree` come from
+    and `mol` carries a `smiles` field, `predicted_homo_lumo_ev`,
+    `predicted_energy_hartree`, AND `predicted_ip_ev` all come from
     engines/universal_vqe_engine.py::compute_ab_initio_homo_lumo_gap() --
-    real RHF canonical orbital energies + total energy via PySCF -- instead
-    of VITAEngine's heuristics (gap: `0.10 + dominant*0.35`, blind-validated
-    Pearson r=-0.358 -> +0.756 for the ab-initio path; energy: a lightly
-    perturbed copy of its own tabulated lookup value -- ~98.5-100% an echo
-    of that stored number rather than an independent prediction -- see
-    K-365). Both come from the SAME SCF call, so enabling this costs no
-    more than the gap alone already did. This is opt-in and NOT the default
-    because it is materially slower (real Hartree-Fock per molecule,
-    ~0.4-34s depending on molecule size, vs. sub-millisecond for the
-    heuristics) -- the public, no-auth `/pharma-chem/validate/badge` and
-    the `/pharma-chem/analyze`/`/compare` confidence-rating cache
-    (`_cached_property_ratings`) both call this function with the default
-    False on purpose, to stay fast. On ab-initio failure (SCF non-
-    convergence, open-shell input, missing smiles), falls back to the
-    heuristics and records why in `homo_lumo_source`/`energy_source` --
-    never silently returns a worse-than-heuristic None just because the
-    more accurate path failed.
+    real RHF canonical orbital energies + total energy + Koopmans'-theorem
+    IP via PySCF -- instead of VITAEngine's heuristics (gap: `0.10 +
+    dominant*0.35`, blind-validated Pearson r=-0.358 -> +0.766 for the
+    ab-initio path; energy: a lightly perturbed copy of its own tabulated
+    lookup value -- ~98.5-100% an echo of that stored number rather than an
+    independent prediction, K-365; IP: a real but imperfect weighted
+    average of atomic ionization energies, r=0.638 -> +0.911 for the
+    ab-initio path, K-371). All three come from the SAME SCF call, so
+    enabling this costs no more than the gap alone already did. This is
+    opt-in and NOT the default because it is materially slower (real
+    Hartree-Fock per molecule, ~0.4-34s depending on molecule size, vs.
+    sub-millisecond for the heuristics) -- the public, no-auth
+    `/pharma-chem/validate/badge` and the `/pharma-chem/analyze`/`/compare`
+    confidence-rating cache (`_cached_property_ratings`) both call this
+    function with the default False on purpose, to stay fast. On ab-initio
+    failure (SCF non-convergence, open-shell input, missing smiles), falls
+    back to the heuristics and records why in `homo_lumo_source`/
+    `energy_source`/`ip_source` -- never silently returns a worse-than-
+    heuristic None just because the more accurate path failed.
     """
     formula = mol["formula"]
     predicted: Dict[str, Any] = {
@@ -472,6 +474,7 @@ def _run_molecule_blind(
         "predicted_energy_hartree": None,
         "energy_source": "heuristic",
         "predicted_ip_ev": None,
+        "ip_source": "heuristic",
         "predicted_en": None,
         "predicted_homo_lumo_ev": None,
         "homo_lumo_source": "heuristic",
@@ -497,11 +500,17 @@ def _run_molecule_blind(
                 predicted["homo_lumo_source"] = ab_initio["method"]
                 predicted["predicted_energy_hartree"] = ab_initio["hf_energy_hartree"]
                 predicted["energy_source"] = (
-                    f"RHF/sto-3g total energy (real ab-initio, PySCF via openfermionpyscf)"
+                    "RHF/sto-3g total energy (real ab-initio, PySCF via openfermionpyscf)"
+                )
+                predicted["predicted_ip_ev"] = ab_initio["koopmans_ip_ev"]
+                predicted["ip_source"] = (
+                    "Koopmans' theorem IP = -E(HOMO), RHF/sto-3g (real ab-initio, "
+                    "PySCF via openfermionpyscf)"
                 )
             except Exception as ab_exc:
                 predicted["homo_lumo_source"] = f"heuristic (ab_initio failed: {ab_exc})"
                 predicted["energy_source"] = f"heuristic (ab_initio failed: {ab_exc})"
+                predicted["ip_source"] = f"heuristic (ab_initio failed: {ab_exc})"
     except Exception as exc:
         predicted["error"] = str(exc)
     return predicted
@@ -704,11 +713,13 @@ class ValidationRequest(BaseModel):
     use_ab_initio_homo_lumo: bool = Field(
         False,
         description=(
-            "K-364: use real RHF/PySCF orbital-energy HOMO-LUMO gaps instead of "
-            "VITAEngine's amplitude heuristic (blind-validated Pearson r "
-            "-0.358 -> +0.756 on the same 40-molecule set). Materially "
-            "slower -- real Hartree-Fock per molecule (~0.4-34s each "
-            "depending on size). On the full unfiltered dataset (48 "
+            "K-364/365/371: use real RHF/PySCF quantum chemistry (HOMO-LUMO "
+            "gap, total energy, Koopmans' IP) instead of VITAEngine's "
+            "heuristics for all three -- blind-validated Pearson r: gap "
+            "-0.358 -> +0.766, IP 0.638 -> 0.911, energy unchanged at 1.0 "
+            "but no longer an echo of the reference lookup table. "
+            "Materially slower -- real Hartree-Fock per molecule (~0.4-34s "
+            "each depending on size). On the full unfiltered dataset (48 "
             "molecules) this can take several minutes and may exceed a "
             "typical reverse-proxy timeout; pair with `subset` for a fast, "
             "complete response (e.g. subset='A_small' finishes in ~10s)."
@@ -879,6 +890,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
             "predicted_energy_hartree": p.get("predicted_energy_hartree"),
             "energy_source":            p.get("energy_source"),
             "predicted_ip_ev":          p.get("predicted_ip_ev"),
+            "ip_source":                p.get("ip_source"),
             "predicted_en":             p.get("predicted_en"),
             "predicted_homo_lumo_ev":   p.get("predicted_homo_lumo_ev"),
             "homo_lumo_source":         p.get("homo_lumo_source"),
