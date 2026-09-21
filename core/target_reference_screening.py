@@ -11,10 +11,14 @@ to fixed generic constants).
 
 This module provides real, ligand-based similarity: 2D Tanimoto
 similarity (Morgan fingerprints) between a candidate compound and a
-curated set of real ChEMBL potent actives (IC50/Ki <= 100nM) for a
-target — NOT physical docking, no receptor 3D structure used or implied.
-Built offline by scripts/build_target_reference_ligands.py, covering 8
-well-documented oncology/kinase targets (see core/ml_models/
+curated set of real ChEMBL potent actives (IC50/Ki/EC50 <= 100nM --
+EC50 added K-376, 21.09.2026, see fetch_potent_activities()'s docstring
+in scripts/build_target_reference_ligands.py for the live-verified root
+cause: excluding EC50 silently dropped allosteric-modulator drug classes
+such as CFTR correctors/potentiators from their own target's reference
+set) for a target — NOT physical docking, no receptor 3D structure used
+or implied. Built offline by scripts/build_target_reference_ligands.py,
+covering 133 curated targets (see core/ml_models/
 target_reference_ligands.joblib's manifest for the exact list).
 
 For any target NOT in the curated set, or when the compound has no

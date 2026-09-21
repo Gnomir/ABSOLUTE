@@ -51,12 +51,24 @@ pytestmark = pytest.mark.skipif(
 # genuine structural generalization. These 9 EGFR inhibitors were checked
 # live and confirmed ABSENT (0 exact matches) from the 150-compound EGFR
 # reference set before being used here.
+#
+# K-376 (21.09.2026, audit/findings/K.md): the reference-set builder's
+# ChEMBL query was widened from IC50/Ki-only to IC50/Ki/EC50 (root-cause
+# fix for a separate, documented CFTR-modulator blind spot -- see
+# scripts/build_target_reference_ligands.py's fetch_potent_activities()
+# docstring). Re-checked all 5 of these compounds against the rebuilt
+# EGFR set afterward: Dacomitinib is now an EXACT match (similarity=1.0,
+# leaked in via a newly-captured EC50 record) and was swapped for
+# Mobocertinib (CHEMBL4650319), live-confirmed absent (similarity=0.3333,
+# not 1.0) from the rebuilt set -- keeping this list genuinely leak-free
+# rather than silently leaving a stale "confirmed absent" claim next to a
+# compound that no longer meets it.
 EGFR_INHIBITORS_LEAK_FREE = {
-    "Vandetanib":  "CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC",
-    "Icotinib":    "C#CC1=CC(=CC=C1)NC2=NC=NC3=CC4=C(C=C32)OCCOCCOCCO4",
-    "Dacomitinib": "COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)NC(=O)/C=C/CN4CCCCC4",
-    "Brigatinib":  "CN1CCN(CC1)C2CCN(CC2)C3=CC(=C(C=C3)NC4=NC=C(C(=N4)NC5=CC=CC=C5P(=O)(C)C)Cl)OC",
-    "Olmutinib":   "CN1CCN(CC1)C2=CC=C(C=C2)NC3=NC4=C(C(=N3)OC5=CC=CC(=C5)NC(=O)C=C)SC=C4",
+    "Vandetanib":   "CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC",
+    "Icotinib":     "C#CC1=CC(=CC=C1)NC2=NC=NC3=CC4=C(C=C32)OCCOCCOCCO4",
+    "Mobocertinib": "C=CC(=O)Nc1cc(Nc2ncc(C(=O)OC(C)C)c(-c3cn(C)c4ccccc34)n2)c(OC)cc1N(C)CCN(C)C",
+    "Brigatinib":   "CN1CCN(CC1)C2CCN(CC2)C3=CC(=C(C=C3)NC4=NC=C(C(=N4)NC5=CC=CC=C5P(=O)(C)C)Cl)OC",
+    "Olmutinib":    "CN1CCN(CC1)C2=CC=C(C=C2)NC3=NC4=C(C(=N3)OC5=CC=CC(=C5)NC(=O)C=C)SC=C4",
 }
 UNRELATED_DRUGS = {
     "Aspirin": "CC(=O)OC1=CC=CC=C1C(=O)O",
@@ -97,9 +109,10 @@ class TestEGFRDifferentiation:
         ]
         assert all(s is not None for s in inhibitor_scores)
         assert all(s is not None for s in unrelated_scores)
-        # Live-verified 2026-08-09: inhibitors 0.30-0.76 (mean 0.57),
-        # unrelated 0.07-0.20 (mean 0.16) — clean, non-overlapping
-        # separation on compounds confirmed absent from the reference set.
+        # Live-verified 2026-09-21 (K-376, post-EC50-fix rebuild):
+        # inhibitors 0.33-0.59 (mean 0.49), unrelated 0.07-0.20 (mean
+        # 0.16) — clean, non-overlapping separation on compounds
+        # confirmed absent from the reference set.
         assert min(inhibitor_scores) > max(unrelated_scores), (
             f"inhibitor_scores={inhibitor_scores} unrelated_scores={unrelated_scores}"
         )

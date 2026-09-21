@@ -19,8 +19,11 @@ from _target_profile()'s SHA-256-seeded synthetic profile), grounded in
 actual ChEMBL bioactivity data for each target.
 
 For each curated target: live ChEMBL search for the human single-protein
-target ID, fetch potent activities (IC50/Ki <= 100nM, human, binding/
-functional assays), canonicalize + dedupe SMILES, keep up to 150 most
+target ID, fetch potent activities (IC50/Ki/EC50 <= 100nM, human, binding/
+functional assays -- EC50 added K-376, 21.09.2026: excluding it silently
+dropped allosteric-modulator drug classes such as CFTR correctors/
+potentiators, see fetch_potent_activities()'s docstring for the live-verified
+root cause), canonicalize + dedupe SMILES, keep up to 150 most
 potent unique reference ligands, precompute Morgan fingerprints (r=2,
 2048 bit, same convention as core/cns_penetration_predictor.py).
 
@@ -74,7 +77,14 @@ TARGETS = {
     # high-confidence ChEMBL potency data, real FDA-approved inhibitors
     # exist for leak-free positive-control testing.
     "alk":    {"search": "ALK", "aliases": ["alk", "anaplastic lymphoma kinase"]},
-    "met":    {"search": "MET", "aliases": ["met", "c-met", "hgfr"]},
+    # Pinned K-376 (21.09.2026): free-text "MET" search resolved to
+    # CHEMBL4523234 "Granzyme M" (first Homo-sapiens SINGLE-PROTEIN hit,
+    # completely unrelated target) -- live-confirmed while rebuilding this
+    # target for the EC50 fix below. Correct human c-MET/HGFR receptor is
+    # CHEMBL3717 "Hepatocyte growth factor receptor" (Homo sapiens, SINGLE
+    # PROTEIN), disambiguated from CHEMBL5585 (Mus musculus) and
+    # CHEMBL2046265 (Canis lupus familiaris) via a full-name search.
+    "met":    {"chembl_id": "CHEMBL3717", "pref_name": "Hepatocyte growth factor receptor", "aliases": ["met", "c-met", "hgfr"]},
     # Added 28.08.2026 (K-148: partner request to expand 10 -> 20 curated
     # targets for a statistically stronger aggregate recall figure).
     # Pinned by chembl_id (see build_target()'s pin path above) -- each ID
@@ -333,13 +343,30 @@ def find_human_target_id(query: str):
 
 
 def fetch_potent_activities(target_id: str):
-    """Paginate IC50/Ki activities, keep only nM-unit, numeric, potent hits."""
+    """Paginate IC50/Ki/EC50 activities, keep only nM-unit, numeric, potent hits.
+
+    K-376 (21.09.2026, audit/findings/K.md): EC50 added after live-confirming
+    the root cause of K-363's documented CFTR blind spot (all 6 modern Vertex
+    CFTR modulators missed, similarity 0.13-0.19 -- PAPER_TARGET_TRIAGE_DOSSIER_2026.md
+    §6.4-6.5). Direct ChEMBL query confirmed Ivacaftor (CHEMBL2010601) has
+    ZERO IC50/Ki activity records against CFTR (CHEMBL4051) -- all 45 of its
+    real activity records are EC50 (channel-potentiation assays) or
+    qualitative "Activity %" readouts, because CFTR correctors/potentiators
+    are allosteric functional modulators, not competitive
+    binders -- IC50/Ki is not how their potency is normally reported. CFTR
+    itself had only 155 IC50/Ki(nM) records total vs 1353 EC50(nM) records
+    (8.7x more) -- the old query silently discarded the majority of this
+    target's real, clinically-relevant pharmacology, not just a CFTR-specific
+    edge case. This affects any target class whose approved drugs work by
+    positive allosteric modulation rather than classic inhibition (e.g. GPCR
+    PAMs, ion channel potentiators) -- CFTR is the one this session has
+    direct empirical evidence for, not necessarily the only one affected."""
     records = []
     offset = 0
     limit = 1000
     while True:
         url = (f"https://www.ebi.ac.uk/chembl/api/data/activity.json"
-               f"?target_chembl_id={target_id}&standard_type__in=IC50,Ki"
+               f"?target_chembl_id={target_id}&standard_type__in=IC50,Ki,EC50"
                f"&standard_units=nM&limit={limit}&offset={offset}")
         try:
             with urllib.request.urlopen(url, timeout=60) as r:
@@ -384,7 +411,7 @@ def _build_from_resolved(key: str, target_id: str, pref_name: str, cfg: dict):
     """Shared tail of build_target(): fetch/filter/fingerprint once a
     target_chembl_id is known, whether via free-text search or a pin."""
     activities = fetch_potent_activities(target_id)
-    log(f"  {len(activities)} total IC50/Ki (nM) records")
+    log(f"  {len(activities)} total IC50/Ki/EC50 (nM) records")
 
     # Per-compound best (lowest = most potent) value, then filter by threshold
     best_by_cid = {}
@@ -458,7 +485,7 @@ def main():
         "methodology": (
             "Ligand-based virtual screening (2D Tanimoto similarity, Morgan "
             "fingerprints r=2/2048bit) against real ChEMBL potent actives "
-            "(IC50/Ki <= 100nM, human single-protein target) per curated "
+            "(IC50/Ki/EC50 <= 100nM, human single-protein target) per curated "
             "target. NOT physical docking — no receptor 3D structure used. "
             "See docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md "
             "sections 4-5, 7.3-7.4 for the root-cause problem this replaces "
