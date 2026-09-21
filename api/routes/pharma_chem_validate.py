@@ -36,6 +36,7 @@ Endpoints:
 """
 from __future__ import annotations
 
+import asyncio
 import functools
 import math
 import time
@@ -104,23 +105,29 @@ def _n_electrons_for_formula(formula: str) -> int:
 
 _REFERENCE_DATASET: List[Dict[str, Any]] = [
     # ── Class A: Small inorganics (STO-3G energies from Szabo & Ostlund) ─────
+    # `smiles` added 21.09.2026 (K-364) -- every one live-verified against
+    # its own `formula` field via RDKit (Chem.AddHs + CalcMolFormula, atom
+    # counts compared, not string equality -- e.g. "NH3" vs RDKit's Hill-
+    # notation "H3N" are the same atoms) before being added here. Powers
+    # compute_ab_initio_homo_lumo_gap() (opt-in, see ValidationRequest.
+    # use_ab_initio_homo_lumo below) -- not used by the default fast path.
     {"formula": "H2",     "mol_class": "A_small",   "n_electrons": 2,
      "ref_energy_hartree": -1.1175,   "ref_ip_ev": 15.43, "ref_homo_lumo_ev": 10.8,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "[H][H]", "drug_name": None, "lipinski_pass": None},
     {"formula": "H2O",    "mol_class": "A_small",   "n_electrons": 10,
      "ref_energy_hartree": -74.9626,  "ref_ip_ev": 12.62, "ref_homo_lumo_ev": 6.9,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "O", "drug_name": None, "lipinski_pass": None},
     {"formula": "NH3",    "mol_class": "A_small",   "n_electrons": 10,
      "ref_energy_hartree": -55.4545,  "ref_ip_ev": 10.07, "ref_homo_lumo_ev": 6.3,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "N", "drug_name": None, "lipinski_pass": None},
     {"formula": "CH4",    "mol_class": "A_small",   "n_electrons": 10,
      "ref_energy_hartree": -39.7268,  "ref_ip_ev": 12.62, "ref_homo_lumo_ev": 12.6,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "C", "drug_name": None, "lipinski_pass": None},
     # HF ref_ip_ev corrected 24.08.2026 (K-102) -- live NIST WebBook
     # (webbook.nist.gov) "IE (evaluated)" is 16.03 eV, not 15.70.
     {"formula": "HF",     "mol_class": "A_small",   "n_electrons": 10,
      "ref_energy_hartree": -98.5706,  "ref_ip_ev": 16.03, "ref_homo_lumo_ev": 9.0,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "F", "drug_name": None, "lipinski_pass": None},
     # N2/CO2/F2/O2 ref_energy_hartree corrected 23.08.2026 (K-97,
     # audit/findings/K.md) -- live cross-checked against NIST CCCBDB
     # (cccbdb.nist.gov), HF/STO-3G total energy, optimized geometry. The
@@ -130,24 +137,26 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     # penalized a correct prediction as if it were wrong.
     {"formula": "N2",     "mol_class": "A_small",   "n_electrons": 14,
      "ref_energy_hartree": -107.500654, "ref_ip_ev": 15.58, "ref_homo_lumo_ev": 10.6,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "N#N", "drug_name": None, "lipinski_pass": None},
     {"formula": "CO",     "mol_class": "A_small",   "n_electrons": 14,
      "ref_energy_hartree": -111.2252, "ref_ip_ev": 14.01, "ref_homo_lumo_ev": 8.5,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "[C-]#[O+]", "drug_name": None, "lipinski_pass": None},
     {"formula": "CO2",    "mol_class": "A_small",   "n_electrons": 22,
      "ref_energy_hartree": -185.068391, "ref_ip_ev": 13.78, "ref_homo_lumo_ev": 8.1,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "O=C=O", "drug_name": None, "lipinski_pass": None},
     {"formula": "F2",     "mol_class": "A_small",   "n_electrons": 18,
      "ref_energy_hartree": -195.981625, "ref_ip_ev": 15.70, "ref_homo_lumo_ev": 4.7,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "FF", "drug_name": None, "lipinski_pass": None},
     {"formula": "O2",     "mol_class": "A_small",   "n_electrons": 16,
      "ref_energy_hartree": -147.634171, "ref_ip_ev": 12.07, "ref_homo_lumo_ev": 1.2,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "O=O", "drug_name": None, "lipinski_pass": None},
 
     # ── Class B: Small organic molecules (estimated STO-3G + NIST IP) ────────
+    # `smiles` added 21.09.2026 (K-364) -- same RDKit atom-count verification
+    # as Class A above.
     {"formula": "C2H4",   "mol_class": "B_organic", "n_electrons": 16,
      "ref_energy_hartree": -77.0739,  "ref_ip_ev": 10.51, "ref_homo_lumo_ev": 7.6,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "C=C", "drug_name": None, "lipinski_pass": None},
     # C2H2/CH2O/CH3OH/C2H5OH/C2H6/C3H6O/HCOOH/C2H4O ref_energy_hartree
     # literals below corrected 24.08.2026 (K-98) -- were off from the real
     # NIST CCCBDB value by 1-66 eV (C3H6O/acetone was the worst: -191.95
@@ -156,33 +165,33 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
     # these literals are kept in sync with it for readability only.
     {"formula": "C2H2",   "mol_class": "B_organic", "n_electrons": 14,
      "ref_energy_hartree": -75.856248, "ref_ip_ev": 11.40, "ref_homo_lumo_ev": 5.6,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "C#C", "drug_name": None, "lipinski_pass": None},
     {"formula": "CH2O",   "mol_class": "B_organic", "n_electrons": 16,
      "ref_energy_hartree": -112.354347, "ref_ip_ev": 10.88, "ref_homo_lumo_ev": 3.5,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "C=O", "drug_name": None, "lipinski_pass": None},
     {"formula": "CH3OH",  "mol_class": "B_organic", "n_electrons": 18,
      "ref_energy_hartree": -113.549193, "ref_ip_ev": 10.84, "ref_homo_lumo_ev": 5.3,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "CO", "drug_name": None, "lipinski_pass": None},
     {"formula": "C2H5OH", "mol_class": "B_organic", "n_electrons": 26,
      "ref_energy_hartree": -152.132675, "ref_ip_ev": 10.48, "ref_homo_lumo_ev": 5.5,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "CCO", "drug_name": None, "lipinski_pass": None},
     {"formula": "C2H6",   "mol_class": "B_organic", "n_electrons": 18,
      "ref_energy_hartree": -78.306180,  "ref_ip_ev": 11.52, "ref_homo_lumo_ev": 10.2,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "CC", "drug_name": None, "lipinski_pass": None},
     {"formula": "C3H6O",  "mol_class": "B_organic", "n_electrons": 32,
      "ref_energy_hartree": -189.536033, "ref_ip_ev":  9.71, "ref_homo_lumo_ev": 4.0,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "CC(=O)C", "drug_name": None, "lipinski_pass": None},
     {"formula": "C6H6",   "mol_class": "B_organic", "n_electrons": 42,
      "ref_energy_hartree": -227.891360, "ref_ip_ev":  9.24, "ref_homo_lumo_ev": 4.9,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "c1ccccc1", "drug_name": None, "lipinski_pass": None},
     {"formula": "HCOOH",  "mol_class": "B_organic", "n_electrons": 24,
      "ref_energy_hartree": -186.217884, "ref_ip_ev": 11.33, "ref_homo_lumo_ev": 4.2,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "OC=O", "drug_name": None, "lipinski_pass": None},
     # C2H4O (acetaldehyde) ref_ip_ev corrected 24.08.2026 (K-102) -- live
     # NIST WebBook "IE (evaluated)" is 10.229 eV, not 10.57.
     {"formula": "C2H4O",  "mol_class": "B_organic", "n_electrons": 24,
      "ref_energy_hartree": -150.945993, "ref_ip_ev": 10.229, "ref_homo_lumo_ev": 4.5,
-     "drug_name": None, "lipinski_pass": None},
+     "smiles": "CC=O", "drug_name": None, "lipinski_pass": None},
 
     # 2026-08-12 (ROADMAP_VALIDATION_DRIVEN_TRUST_2026.md: expand reference
     # dataset for statistical power). ref_ip_ev fetched live from the NIST
@@ -203,38 +212,40 @@ _REFERENCE_DATASET: List[Dict[str, Any]] = [
      "drug_name": "Acetic acid", "lipinski_pass": None},
 
     # ── Class C: Heterocyclic + functional groups (NIST IP only) ─────────────
+    # `smiles` added 21.09.2026 (K-364) -- same RDKit atom-count verification
+    # as Class A above.
     {"formula": "C4H5N",  "mol_class": "C_hetero",  "n_electrons": 36,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.21, "ref_homo_lumo_ev": 5.2,
-     "drug_name": "Pyrrole", "lipinski_pass": None},
+     "smiles": "c1cc[nH]c1", "drug_name": "Pyrrole", "lipinski_pass": None},
     {"formula": "C4H4S",  "mol_class": "C_hetero",  "n_electrons": 44,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.87, "ref_homo_lumo_ev": 5.1,
-     "drug_name": "Thiophene", "lipinski_pass": None},
+     "smiles": "c1ccsc1", "drug_name": "Thiophene", "lipinski_pass": None},
     {"formula": "C4H4O",  "mol_class": "C_hetero",  "n_electrons": 36,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.88, "ref_homo_lumo_ev": 4.8,
-     "drug_name": "Furan", "lipinski_pass": None},
+     "smiles": "c1ccoc1", "drug_name": "Furan", "lipinski_pass": None},
     {"formula": "C5H5N",  "mol_class": "C_hetero",  "n_electrons": 42,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.26, "ref_homo_lumo_ev": 4.5,
-     "drug_name": "Pyridine", "lipinski_pass": None},
+     "smiles": "c1ccncc1", "drug_name": "Pyridine", "lipinski_pass": None},
     {"formula": "C4H9NO", "mol_class": "C_hetero",  "n_electrons": 48,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.87, "ref_homo_lumo_ev": 5.0,
-     "drug_name": "Morpholine", "lipinski_pass": None},
+     "smiles": "C1COCCN1", "drug_name": "Morpholine", "lipinski_pass": None},
     {"formula": "C3H4N2", "mol_class": "C_hetero",  "n_electrons": 36,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.81, "ref_homo_lumo_ev": 4.6,
-     "drug_name": "Imidazole", "lipinski_pass": None},
+     "smiles": "c1c[nH]cn1", "drug_name": "Imidazole", "lipinski_pass": None},
     {"formula": "CH4N2O", "mol_class": "C_hetero",  "n_electrons": 32,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.65, "ref_homo_lumo_ev": 5.8,
-     "drug_name": "Urea", "lipinski_pass": None},
+     "smiles": "NC(=O)N", "drug_name": "Urea", "lipinski_pass": None},
     {"formula": "C4H8O",  "mol_class": "C_hetero",  "n_electrons": 40,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.41, "ref_homo_lumo_ev": 5.3,
-     "drug_name": "THF", "lipinski_pass": None},
+     "smiles": "C1CCOC1", "drug_name": "THF", "lipinski_pass": None},
     {"formula": "C4H4N2", "mol_class": "C_hetero",  "n_electrons": 42,
      "ref_energy_hartree": None,      "ref_ip_ev":  9.40, "ref_homo_lumo_ev": 4.4,
-     "drug_name": "Pyrimidine", "lipinski_pass": None},
+     "smiles": "c1cncnc1", "drug_name": "Pyrimidine", "lipinski_pass": None},
     # Adenine ref_ip_ev corrected 24.08.2026 (K-102) -- live NIST WebBook
     # most-precise value is 8.44 eV (PE vertical, Hush & Cheung 1975), not 8.19.
     {"formula": "C5H5N5", "mol_class": "C_hetero",  "n_electrons": 70,
      "ref_energy_hartree": None,      "ref_ip_ev":  8.44, "ref_homo_lumo_ev": 3.8,
-     "drug_name": "Adenine", "lipinski_pass": None},
+     "smiles": "Nc1ncnc2[nH]cnc12", "drug_name": "Adenine", "lipinski_pass": None},
 
     # 2026-08-12 (same expansion as Class B above) -- NIST WebBook IE-only,
     # matches this class's existing philosophy exactly (already energy-free).
@@ -423,10 +434,35 @@ def _metric_rating(pearson_r: float) -> str:
 
 # ── Blind analysis runner ─────────────────────────────────────────────────────
 
-def _run_molecule_blind(eng: VITAEngine, mol: Dict[str, Any]) -> Dict[str, Any]:
+def _run_molecule_blind(
+    eng: VITAEngine, mol: Dict[str, Any], use_ab_initio_homo_lumo: bool = False,
+) -> Dict[str, Any]:
     """
     Run VITAEngine analysis on one molecule WITHOUT looking at reference values.
     Returns raw predicted properties + formula.
+
+    `use_ab_initio_homo_lumo` (K-364/K-365, 21.09.2026, default False --
+    every existing caller keeps today's fast behavior unchanged): when True
+    and `mol` carries a `smiles` field, both `predicted_homo_lumo_ev` AND
+    `predicted_energy_hartree` come from
+    engines/universal_vqe_engine.py::compute_ab_initio_homo_lumo_gap() --
+    real RHF canonical orbital energies + total energy via PySCF -- instead
+    of VITAEngine's heuristics (gap: `0.10 + dominant*0.35`, blind-validated
+    Pearson r=-0.358 -> +0.756 for the ab-initio path; energy: a lightly
+    perturbed copy of its own tabulated lookup value -- ~98.5-100% an echo
+    of that stored number rather than an independent prediction -- see
+    K-365). Both come from the SAME SCF call, so enabling this costs no
+    more than the gap alone already did. This is opt-in and NOT the default
+    because it is materially slower (real Hartree-Fock per molecule,
+    ~0.4-34s depending on molecule size, vs. sub-millisecond for the
+    heuristics) -- the public, no-auth `/pharma-chem/validate/badge` and
+    the `/pharma-chem/analyze`/`/compare` confidence-rating cache
+    (`_cached_property_ratings`) both call this function with the default
+    False on purpose, to stay fast. On ab-initio failure (SCF non-
+    convergence, open-shell input, missing smiles), falls back to the
+    heuristics and records why in `homo_lumo_source`/`energy_source` --
+    never silently returns a worse-than-heuristic None just because the
+    more accurate path failed.
     """
     formula = mol["formula"]
     predicted: Dict[str, Any] = {
@@ -434,9 +470,11 @@ def _run_molecule_blind(eng: VITAEngine, mol: Dict[str, Any]) -> Dict[str, Any]:
         "mol_class": mol["mol_class"],
         "drug_name": mol.get("drug_name"),
         "predicted_energy_hartree": None,
+        "energy_source": "heuristic",
         "predicted_ip_ev": None,
         "predicted_en": None,
         "predicted_homo_lumo_ev": None,
+        "homo_lumo_source": "heuristic",
         "engine_ok": False,
         "error": None,
     }
@@ -450,6 +488,20 @@ def _run_molecule_blind(eng: VITAEngine, mol: Dict[str, Any]) -> Dict[str, Any]:
         predicted["predicted_ip_ev"] = _safe_float(ionize.get("ionization_potential_ev"))
         predicted["predicted_en"] = _safe_float(electro.get("mean_electronegativity"))
         predicted["engine_ok"] = True
+
+        if use_ab_initio_homo_lumo and mol.get("smiles"):
+            try:
+                from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap
+                ab_initio = compute_ab_initio_homo_lumo_gap(mol["smiles"])
+                predicted["predicted_homo_lumo_ev"] = ab_initio["homo_lumo_gap_ev"]
+                predicted["homo_lumo_source"] = ab_initio["method"]
+                predicted["predicted_energy_hartree"] = ab_initio["hf_energy_hartree"]
+                predicted["energy_source"] = (
+                    f"RHF/sto-3g total energy (real ab-initio, PySCF via openfermionpyscf)"
+                )
+            except Exception as ab_exc:
+                predicted["homo_lumo_source"] = f"heuristic (ab_initio failed: {ab_exc})"
+                predicted["energy_source"] = f"heuristic (ab_initio failed: {ab_exc})"
     except Exception as exc:
         predicted["error"] = str(exc)
     return predicted
@@ -649,6 +701,19 @@ class ValidationRequest(BaseModel):
     )
     basis_set: str = Field("sto-3g", pattern="^(sto-3g|6-31g|cc-pvdz)$")
     certify: bool = Field(False)
+    use_ab_initio_homo_lumo: bool = Field(
+        False,
+        description=(
+            "K-364: use real RHF/PySCF orbital-energy HOMO-LUMO gaps instead of "
+            "VITAEngine's amplitude heuristic (blind-validated Pearson r "
+            "-0.358 -> +0.756 on the same 40-molecule set). Materially "
+            "slower -- real Hartree-Fock per molecule (~0.4-34s each "
+            "depending on size). On the full unfiltered dataset (48 "
+            "molecules) this can take several minutes and may exceed a "
+            "typical reverse-proxy timeout; pair with `subset` for a fast, "
+            "complete response (e.g. subset='A_small' finishes in ~10s)."
+        ),
+    )
 
     def active_dataset(self) -> List[Dict[str, Any]]:
         if self.subset:
@@ -735,11 +800,29 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
     uid = await _user_id(request)
 
     # ── Step 1: Blind run — call VITAEngine on each molecule ──────────────────
-    predictions: List[Dict[str, Any]] = []
-    for mol in dataset:
-        pred = _run_molecule_blind(eng, mol)
-        pred["_ref"] = mol          # attach reference for later comparison
-        predictions.append(pred)
+    # K-368 (21.09.2026, audit/findings/K.md): with use_ab_initio_homo_lumo=
+    # True this loop is genuinely slow (real Hartree-Fock per molecule, up
+    # to ~1.5min for the full 48-molecule set) -- running it inline, as a
+    # plain synchronous loop inside this `async def` handler, blocked the
+    # ENTIRE event loop for that whole duration: live-confirmed via
+    # `curl /health` issued while a slow validate request was in flight --
+    # it did not even get a response until the slow request finished
+    # (~98s later), meaning every other request to this worker (including
+    # its own container health check) would stall too. `asyncio.to_thread`
+    # moves the loop onto a worker thread -- PySCF/NumPy/SciPy release the
+    # GIL during their C-level linear algebra, so the event loop stays free
+    # to serve other requests concurrently while this one runs. Wall-clock
+    # time for THIS request is unchanged; what changes is that it no longer
+    # holds every other request hostage while it runs.
+    def _run_blind_loop() -> List[Dict[str, Any]]:
+        preds: List[Dict[str, Any]] = []
+        for mol in dataset:
+            pred = _run_molecule_blind(eng, mol, use_ab_initio_homo_lumo=body.use_ab_initio_homo_lumo)
+            pred["_ref"] = mol      # attach reference for later comparison
+            preds.append(pred)
+        return preds
+
+    predictions: List[Dict[str, Any]] = await asyncio.to_thread(_run_blind_loop)
 
     n_ok = sum(1 for p in predictions if p.get("engine_ok"))
 
@@ -794,9 +877,11 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
             "drug_name":                p.get("drug_name"),
             "engine_ok":                p.get("engine_ok"),
             "predicted_energy_hartree": p.get("predicted_energy_hartree"),
+            "energy_source":            p.get("energy_source"),
             "predicted_ip_ev":          p.get("predicted_ip_ev"),
             "predicted_en":             p.get("predicted_en"),
             "predicted_homo_lumo_ev":   p.get("predicted_homo_lumo_ev"),
+            "homo_lumo_source":         p.get("homo_lumo_source"),
             "ref_energy_hartree":       ref.get("ref_energy_hartree"),
             "ref_ip_ev":                ref.get("ref_ip_ev"),
             "ref_en":                   ref.get("ref_en"),

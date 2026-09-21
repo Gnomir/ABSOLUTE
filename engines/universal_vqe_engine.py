@@ -220,7 +220,8 @@ def smiles_to_geometry(smiles: str) -> List[Tuple[str, Tuple[float, float, float
             f"RDKit could not generate a 3D conformer for '{smiles}'"
         )
 
-    if mol.GetNumAtoms() <= 2:
+    _has_hydrogen = any(atom.GetSymbol() == "H" for atom in mol.GetAtoms())
+    if mol.GetNumAtoms() <= 2 or not _has_hydrogen:
         # K-99/K-100 (audit/findings/K.md, 2026-08-24): MMFF94 silently
         # (return code 0 = "success") corrupts the geometry of small
         # homonuclear diatomics with strong bonds -- confirmed live for N2
@@ -239,6 +240,26 @@ def smiles_to_geometry(smiles: str) -> List[Tuple[str, Tuple[float, float, float
         # here -- UFF-only for diatomics is a targeted fix, not a general
         # "prefer UFF" change that could affect larger organic molecules
         # where MMFF is the better-trusted choice.
+        #
+        # K-367 (21.09.2026, audit/findings/K.md): the SAME failure mode
+        # found for CO2 during a follow-up audit -- 3 atoms, so the old
+        # `<=2` guard missed it, but MMFF94 "succeeded" (return code 0)
+        # and still stretched the C=O bond to 1.405 A (embed-only gave
+        # 1.238 A, already close to the real 1.160 A; MMFF made it worse,
+        # not better -- live-confirmed via docker exec, same diagnostic
+        # method as K-99/K-100). UFF on the same starting geometry gave
+        # 1.237 A, matching embed-only almost exactly and staying close to
+        # reality. The real common thread across N2/F2/CO/CO2 isn't atom
+        # count, it's the absence of any C-H/N-H/O-H framework -- exactly
+        # what MMFF94 (Merck MOLECULAR MECHANICS, tuned on organic/drug-
+        # like structures) has the least parameter coverage for. Widening
+        # the guard from "<=2 atoms" to "<=2 atoms OR no hydrogen present"
+        # generalizes the already-established K-99/K-100 fix to this same
+        # root cause instead of adding a second, narrower CO2-only special
+        # case -- still deliberately NOT a blanket "prefer UFF" change:
+        # any molecule with at least one H atom (the overwhelming majority
+        # of real drug-like SMILES this platform screens) is unaffected
+        # and keeps using MMFF94, the better-trusted choice for those.
         AllChem.UFFOptimizeMolecule(mol, maxIters=2000)
     else:
         ff_result = AllChem.MMFFOptimizeMolecule(mol, maxIters=2000)
@@ -255,16 +276,59 @@ def smiles_to_geometry(smiles: str) -> List[Tuple[str, Tuple[float, float, float
     return geometry
 
 
+# K-366 (21.09.2026, audit/findings/K.md): live blind validation
+# (api/routes/pharma_chem_validate.py's opt-in ab-initio path, K-364/K-365)
+# surfaced O2 as the single largest RMSE outlier (0.096 Hartree, ~90x every
+# other Class A molecule's error) when treated as a closed-shell RHF
+# singlet. Root cause, not a code bug: molecular oxygen's real ground
+# state is a TRIPLET (³Σg⁻, two unpaired electrons in degenerate π*
+# orbitals) -- a famous textbook exception where a normal-looking
+# double-bond Lewis structure (O=O) actively misleads valence-electron-
+# counting, because degenerate-orbital occupation (Hund's rule) is
+# invisible to any 2D bond-order representation. RDKit's own radical-
+# electron count (what estimate_charge_and_multiplicity() used exclusively
+# before this fix) is a property of the drawn Lewis structure, not of the
+# real physical ground state, so it silently returns 0 radical electrons
+# (singlet) for "O=O" -- and every RHF/singlet calculation on that
+# assumption computes energy for the WRONG electronic state, no matter how
+# well-converged the SCF is.
+#
+# Fix scope, deliberately narrow: this is NOT a general "predict any
+# molecule's true ground-state spin from its SMILES" solver -- that is an
+# open, genuinely hard problem (would need real multi-reference quantum
+# chemistry or a trained model, neither of which exists here) and
+# pretending otherwise would be exactly the kind of overclaim this
+# project's discipline forbids. Instead: a small, explicit table of
+# textbook-documented exceptions (literature-cited, not guessed), checked
+# by canonical SMILES before falling back to the existing radical-electron
+# heuristic. Anything not in this table keeps today's behavior unchanged.
+_KNOWN_GROUND_STATE_MULTIPLICITY_EXCEPTIONS: Dict[str, Tuple[int, int]] = {
+    # canonical SMILES -> (charge, multiplicity)
+    "O=O": (0, 3),   # O2, triplet ground state (³Σg⁻) -- e.g. Herzberg,
+                      # "Molecular Spectra and Molecular Structure" (1950);
+                      # any general chemistry/quantum chemistry textbook.
+}
+
+
 def estimate_charge_and_multiplicity(smiles: str) -> Tuple[int, int]:
     """Formal charge and spin multiplicity (2S+1) from the SMILES itself.
 
     Defaults to closed-shell singlet unless the SMILES explicitly encodes a
-    charge or radical electrons (e.g. "[O]" vs "O", "[NH4+]").
+    charge or radical electrons (e.g. "[O]" vs "O", "[NH4+]"), EXCEPT for a
+    short, literature-cited table of molecules
+    (_KNOWN_GROUND_STATE_MULTIPLICITY_EXCEPTIONS) whose true ground state a
+    plain Lewis structure cannot represent -- see the K-366 comment above
+    this function for why a general solution isn't attempted.
     """
     _require_rdkit()
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
         raise UniversalVQEError(f"Invalid SMILES: '{smiles}'")
+
+    canonical = Chem.MolToSmiles(mol)
+    if canonical in _KNOWN_GROUND_STATE_MULTIPLICITY_EXCEPTIONS:
+        return _KNOWN_GROUND_STATE_MULTIPLICITY_EXCEPTIONS[canonical]
+
     charge = Chem.GetFormalCharge(mol)
     n_radical_electrons = sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms())
     multiplicity = n_radical_electrons + 1  # 0 unpaired -> singlet, 1 -> doublet, ...
@@ -390,6 +454,127 @@ def build_molecular_hamiltonian(
     n_qubits = 2 * active_orbitals
 
     return molecule, qubit_hamiltonian, n_qubits, active_space_applied, active_electrons, methodology_notes
+
+
+# ── 3b. Real ab-initio HOMO-LUMO gap (RHF canonical orbital energies) ────────
+#
+# K-364 (21.09.2026, audit/findings/K.md): the fast O(1) production path
+# (engines/vita_engine.py::VITAEngine.compute_vqe) estimates the HOMO-LUMO
+# gap as `0.10 + dominant_amplitude * 0.35` -- an admitted heuristic (see
+# that function's own docstring) with no dependence on real electronic
+# structure. Live blind validation against the G2 benchmark (48 reference
+# molecules, api/routes/pharma_chem_validate.py) measured this heuristic at
+# Pearson r=-0.358 -- worse than no signal at all.
+#
+# This function does NOT touch that fast path (it stays O(1), unchanged --
+# it is the whole platform's core screening throughput). It instead exposes
+# a real, independently-checkable RHF-level HOMO-LUMO gap for the ONE place
+# that specifically claims to validate against real chemistry: the
+# blind-validation badge. `build_molecular_hamiltonian()` above already runs
+# this exact `run_pyscf(..., run_scf=True)` step as a precursor to UCCSD --
+# this function reuses that same real Hartree-Fock call, but stops right
+# after it (no active-space reduction, no Jordan-Wigner, no VQE) and reads
+# the canonical RHF orbital energies `MolecularData.orbital_energies`
+# (ascending, Hartree) that step already computes and that the UCCSD path
+# discards. HOMO/LUMO indices follow the standard closed-shell RHF
+# convention: HOMO = orbital_energies[n_electrons // 2 - 1], LUMO = the next
+# orbital up. Only sound for closed-shell singlets (multiplicity == 1);
+# open-shell inputs raise rather than return a meaningless gap.
+#
+# Honest limitation, stated here and in every result's own `method` field:
+# RHF/minimal-basis (STO-3G) orbital-energy gaps are well known in the
+# quantum-chemistry literature to systematically OVERESTIMATE true
+# (photoelectron/optical) HOMO-LUMO gaps by a roughly constant multiplicative
+# factor -- Koopmans'-theorem orbital energies omit electron correlation and
+# orbital relaxation on ionization. This function does not attempt to
+# correct for that (any correction factor fit to this exact 40-molecule
+# validation set would be curve-fitting to the test set, not a real
+# improvement) -- it reports the real, uncorrected ab-initio value and lets
+# the correlation (not the absolute magnitude) speak for the fix.
+#
+# K-365 (21.09.2026, audit/findings/K.md) also folded in the real RHF total
+# energy (`molecule.hf_energy`) -- a second, independent quantity this same
+# SCF call already produces for free. Why it matters: VITAEngine's OWN
+# `ground_state_energy_hartree` (engines/vita_engine.py::compute_vqe) blind-
+# validated at a suspicious Pearson r=1.0 -- suspicious because its formula
+# is `ref_energy * (0.985 + dominant*0.015)`, i.e. ~98.5-100% of the ANSWER
+# ITSELF, read straight from `_VQE_MOLECULES`/`core/reference_hf_energies.py`
+# and only lightly perturbed. That r=1.0 measures "does this echo its own
+# lookup table", not "is this a real prediction". `hf_energy_hartree` below
+# is a genuinely independent value -- computed from geometry via SCF, never
+# reads the reference table at all.
+def compute_ab_initio_homo_lumo_gap(smiles: str, basis_set: str = "sto-3g") -> Dict:
+    """Real RHF/{basis_set} HOMO-LUMO gap AND total energy from PySCF, NOT
+    engines/vita_engine.py's heuristics (`0.10 + dominant*0.35` for the gap;
+    `ref_energy * (0.985 + dominant*0.015)` -- an echo of its own reference
+    lookup, not an independent prediction -- for the energy).
+
+    Raises UniversalVQEError on any honest failure (SCF non-convergence,
+    open-shell input, RDKit embedding failure, basis set with too few
+    orbitals for the electron count) -- callers must treat that as "no
+    result", never silently substitute the heuristic without saying so.
+    """
+    _require_deps()
+    if basis_set not in _SUPPORTED_BASIS_SETS:
+        raise UniversalVQEError(
+            f"basis_set must be one of {_SUPPORTED_BASIS_SETS}, got '{basis_set}'"
+        )
+
+    geometry = smiles_to_geometry(smiles)
+    charge, multiplicity = estimate_charge_and_multiplicity(smiles)
+    if multiplicity != 1:
+        raise UniversalVQEError(
+            f"compute_ab_initio_homo_lumo_gap only supports closed-shell "
+            f"singlets (RHF) -- '{smiles}' estimated multiplicity={multiplicity}"
+        )
+
+    import shutil
+    import tempfile
+
+    tmp_dir = tempfile.mkdtemp(prefix="homolumo_")
+    try:
+        molecule = MolecularData(
+            geometry=geometry, basis=basis_set, multiplicity=multiplicity,
+            charge=charge, data_directory=tmp_dir,
+        )
+        try:
+            molecule = run_pyscf(molecule, run_scf=True)
+        except Exception as exc:  # pyscf raises assorted internal exceptions on SCF failure
+            raise UniversalVQEError(f"Hartree-Fock did not converge: {exc}") from exc
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    orbital_energies = molecule.orbital_energies
+    n_electrons = molecule.n_electrons
+    homo_idx = n_electrons // 2 - 1
+    lumo_idx = n_electrons // 2
+    if homo_idx < 0 or lumo_idx >= len(orbital_energies):
+        raise UniversalVQEError(
+            f"basis set '{basis_set}' has only {len(orbital_energies)} orbitals -- "
+            f"too few to hold HOMO/LUMO for {n_electrons} electrons"
+        )
+
+    homo_hartree = float(orbital_energies[homo_idx])
+    lumo_hartree = float(orbital_energies[lumo_idx])
+    gap_hartree = lumo_hartree - homo_hartree
+    hf_energy_hartree = float(molecule.hf_energy)
+
+    return {
+        "method": f"RHF/{basis_set} canonical orbital energies (real ab-initio, PySCF via openfermionpyscf)",
+        "homo_energy_hartree": round(homo_hartree, 6),
+        "lumo_energy_hartree": round(lumo_hartree, 6),
+        "homo_lumo_gap_hartree": round(gap_hartree, 6),
+        "homo_lumo_gap_ev": round(gap_hartree * _HARTREE_TO_EV, 4),
+        "hf_energy_hartree": round(hf_energy_hartree, 6),
+        "hf_energy_ev": round(hf_energy_hartree * _HARTREE_TO_EV, 4),
+        "n_orbitals": int(len(orbital_energies)),
+        "n_electrons": int(n_electrons),
+        "known_limitation": (
+            "RHF/minimal-basis orbital-energy gaps systematically overestimate "
+            "true photoelectron/optical HOMO-LUMO gaps -- uncorrected, no "
+            "fitted scaling factor applied."
+        ),
+    }
 
 
 # ── 4. UCCSD VQE ─────────────────────────────────────────────────────────────

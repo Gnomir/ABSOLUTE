@@ -44,6 +44,27 @@ class TestSmilesToGeometry:
         for _, (x, y, z) in geometry:
             assert all(isinstance(v, float) for v in (x, y, z))
 
+    def test_hydrogen_free_molecule_uses_uff_not_corrupted_mmff(self):
+        """K-367 (21.09.2026, audit/findings/K.md): CO2 (3 atoms -- the
+        pre-existing K-99/K-100 diatomic-only guard did not cover it)
+        silently got a C=O bond stretched to 1.405 A by "successful"
+        (return code 0) MMFF94 optimization -- the real value is ~1.16 A;
+        raw ETKDG embedding alone (1.238 A) was already closer than MMFF's
+        own optimization. Widening the existing UFF-for-diatomics guard to
+        also cover any hydrogen-free molecule fixes this without touching
+        the (much more common) case of organic molecules with real C-H/
+        N-H/O-H content, which keep using MMFF94 unchanged."""
+        import numpy as np
+        geometry = smiles_to_geometry("O=C=O")
+        coords = {i: np.array(xyz) for i, (_, xyz) in enumerate(geometry)}
+        symbols = [sym for sym, _ in geometry]
+        c_idx = symbols.index("C")
+        o_idx = next(i for i, s in enumerate(symbols) if s == "O")
+        bond_length = float(np.linalg.norm(coords[o_idx] - coords[c_idx]))
+        # Real CO2 C=O bond length is ~1.16 A; MMFF94's corrupted result
+        # was 1.405 A (0.24 A off). UFF's result stays much closer.
+        assert 1.10 < bond_length < 1.35
+
     def test_deterministic_across_calls(self):
         # Fixed randomSeed=42 in EmbedMolecule -- same SMILES must give the
         # same geometry every time (reproducibility-receipt discipline).
@@ -108,6 +129,24 @@ class TestChargeAndMultiplicity:
     def test_invalid_smiles_raises(self):
         with pytest.raises(UniversalVQEError):
             estimate_charge_and_multiplicity("not a smiles!!!")
+
+    def test_o2_is_known_triplet_exception(self):
+        """K-366 (21.09.2026, audit/findings/K.md): O=O's Lewis structure
+        looks closed-shell (RDKit reports 0 radical electrons), but real
+        molecular oxygen's ground state is a triplet -- this was silently
+        computed as a wrong-electronic-state RHF singlet before this fix,
+        the single largest error source (0.096 Hartree) in the K-364/K-365
+        blind validation's ab-initio path. Regression pin: must stay 3, not
+        fall back to the generic radical-electron count (which would give
+        1 -- also wrong, just differently wrong)."""
+        charge, mult = estimate_charge_and_multiplicity("O=O")
+        assert (charge, mult) == (0, 3)
+
+    def test_co2_unaffected_stays_singlet(self):
+        """CO2 is genuinely closed-shell -- the O2 exception table must not
+        over-fire on other double-bonded small molecules."""
+        charge, mult = estimate_charge_and_multiplicity("O=C=O")
+        assert (charge, mult) == (0, 1)
 
 
 class TestAutoActiveSpace:
@@ -239,3 +278,71 @@ class TestRealPipeline:
         assert result.converged is True
         assert result.vqe_error_hartree < 1e-4
         assert result.active_space_applied is False
+
+
+class TestComputeAbInitioHomoLumoGap:
+    """K-364 (21.09.2026, audit/findings/K.md): real RHF/PySCF orbital-energy
+    HOMO-LUMO gap, replacing engines/vita_engine.py's `0.10 + dominant*0.35`
+    heuristic for the opt-in validation path
+    (ValidationRequest.use_ab_initio_homo_lumo). Live-verified end-to-end via
+    docker exec against the real 40-molecule reference set: Pearson r
+    improved from -0.358 (heuristic) to +0.756 (this function) -- see the
+    K-364 journal entry for the full number and the live API transcript."""
+
+    @_needs_pyscf
+    def test_water_gap_is_positive_and_real(self):
+        from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap
+
+        result = compute_ab_initio_homo_lumo_gap("O")
+        # Live-measured value (docker exec, 21.09.2026): 26.8269 eV -- RHF/
+        # STO-3G is known to overestimate gaps severalfold vs. the real 6.9
+        # eV reference (G2 benchmark); this asserts "positive and roughly
+        # this order of magnitude", not an exact-match regression pin.
+        assert result["homo_lumo_gap_ev"] > 0
+        assert 15.0 < result["homo_lumo_gap_ev"] < 40.0
+        assert result["n_electrons"] == 10
+        assert "RHF/sto-3g" in result["method"]
+        assert "PySCF" in result["method"]
+
+    @_needs_pyscf
+    def test_homo_below_lumo(self):
+        from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap
+
+        result = compute_ab_initio_homo_lumo_gap("O")
+        assert result["homo_energy_hartree"] < result["lumo_energy_hartree"]
+        gap = result["lumo_energy_hartree"] - result["homo_energy_hartree"]
+        assert gap == pytest.approx(result["homo_lumo_gap_hartree"], abs=1e-6)
+
+    @_needs_pyscf
+    def test_open_shell_rejected(self):
+        from engines.universal_vqe_engine import (
+            compute_ab_initio_homo_lumo_gap, estimate_charge_and_multiplicity, UniversalVQEError,
+        )
+
+        # Methyl radical -- RDKit/estimate_charge_and_multiplicity correctly
+        # reports this as a doublet (multiplicity=2), live-confirmed via
+        # docker exec. This function is RHF-only (closed-shell) and must
+        # raise rather than return a meaningless gap for an open-shell system.
+        assert estimate_charge_and_multiplicity("[CH3]") == (0, 2)
+        with pytest.raises(UniversalVQEError):
+            compute_ab_initio_homo_lumo_gap("[CH3]")
+
+    @_needs_pyscf
+    def test_invalid_basis_set_rejected(self):
+        from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap, UniversalVQEError
+
+        with pytest.raises(UniversalVQEError):
+            compute_ab_initio_homo_lumo_gap("O", basis_set="not-a-real-basis")
+
+    @_needs_pyscf
+    def test_o2_correctly_rejected_not_silently_wrong(self):
+        """K-366: before the multiplicity fix, this silently ran RHF on
+        the WRONG (singlet) electronic state for O2 and returned a
+        plausible-looking but physically wrong energy (0.096 Hartree off
+        the real ground state -- the single biggest error in the K-364/
+        K-365 blind validation). Now correctly refuses rather than
+        guessing."""
+        from engines.universal_vqe_engine import compute_ab_initio_homo_lumo_gap, UniversalVQEError
+
+        with pytest.raises(UniversalVQEError, match="closed-shell singlets"):
+            compute_ab_initio_homo_lumo_gap("O=O")

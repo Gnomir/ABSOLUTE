@@ -2,10 +2,11 @@
 Tests for Pharma-Chem Blind Validation Pipeline — Session 168
 api/routes/pharma_chem_validate.py
 
-47 pytest tests:
+54 pytest tests:
   TestStatFunctions(18) + TestMoleculeHelpers(4) + TestPropertyMetrics(5)
   + TestPerClassMetrics(3) + TestLipinskiValidation(3) + TestOverallScore(3)
   + TestVerdict(3) + TestValidationEndpoint(5) + TestDatasetEndpoint(2) + TestRetrieveEndpoint(1)
+  + TestAbInitioHomoLumoOptIn(7, K-364, 3 skipped without pyscf)
 """
 from __future__ import annotations
 
@@ -611,3 +612,111 @@ class TestPropertyConfidence:
         monkeypatch.setattr(pharma_chem_validate, "_get_engine", _boom)
         ratings = get_property_confidence("sto-3g")
         assert all(v == "UNVALIDATED" for v in ratings.values())
+
+
+# ── TestAbInitioHomoLumoOptIn (7) ─────────────────────────────────────────────
+#
+# K-364 (21.09.2026, audit/findings/K.md): opt-in real RHF/PySCF HOMO-LUMO
+# gap, gated behind ValidationRequest.use_ab_initio_homo_lumo (default
+# False). Live-verified via the real POST /pharma-chem/validate through the
+# full Docker stack: Pearson r -0.358 (heuristic) -> +0.756 (ab-initio) on
+# the same 40-molecule set (see the K-364 journal entry for the full
+# transcript). The tests below are split: default-path regression tests run
+# everywhere (no pyscf needed -- they must never invoke it); the ab-initio
+# path itself is skipped unless pyscf/openfermion are installed (never true
+# on the native Windows host, always true inside absolute-api's Linux
+# container -- same convention as tests/unit/test_universal_vqe_engine.py).
+
+import importlib.util as _importlib_util  # noqa: E402
+
+_needs_pyscf = pytest.mark.skipif(
+    not (
+        _importlib_util.find_spec("pyscf") is not None
+        and _importlib_util.find_spec("openfermion") is not None
+        and _importlib_util.find_spec("openfermionpyscf") is not None
+    ),
+    reason="pyscf/openfermion not installed (Windows dev env)",
+)
+
+
+class TestAbInitioHomoLumoOptIn:
+
+    def test_default_flag_is_false(self):
+        from api.routes.pharma_chem_validate import ValidationRequest
+        assert ValidationRequest().use_ab_initio_homo_lumo is False
+
+    def test_default_path_unaffected_by_new_smiles_field(self):
+        """K-364 added a `smiles` field to every Class A/B/C reference
+        entry (needed for the opt-in ab-initio path) -- this must NOT
+        change default (flag omitted) behavior, which stays the fast
+        VITAEngine heuristic regardless of whether `smiles` is present."""
+        eng = _get_engine()
+        h2o = next(m for m in _REFERENCE_DATASET if m["formula"] == "H2O")
+        assert "smiles" in h2o  # sanity: the field really was added
+        pred = _run_molecule_blind(eng, h2o)
+        assert pred["homo_lumo_source"] == "heuristic"
+
+    def test_flag_true_without_smiles_falls_back_silently(self):
+        """A molecule with no `smiles` (Class C entries without a confirmed
+        G2 gap, ref_homo_lumo_ev=None) must fall back to the heuristic even
+        with the flag on -- never raise just because the opt-in has nothing
+        to opt into."""
+        eng = _get_engine()
+        no_smiles_mol = next(
+            m for m in _REFERENCE_DATASET
+            if "smiles" not in m and m["mol_class"] == "C_hetero"
+        )
+        pred = _run_molecule_blind(eng, no_smiles_mol, use_ab_initio_homo_lumo=True)
+        assert pred["homo_lumo_source"] == "heuristic"
+        assert pred["engine_ok"] is True
+
+    def test_endpoint_default_omits_ab_initio(self):
+        """Omitting use_ab_initio_homo_lumo from the request body must stay
+        on today's fast path -- this is the regression guard against ever
+        silently defaulting the slow path on for the public badge or the
+        confidence-rating cache, both of which call this same endpoint code
+        path indirectly."""
+        resp = _client.post("/pharma-chem/validate", json={"subset": "A_small"})
+        assert resp.status_code == 200
+        molecules = resp.json()["validation"]["molecules"]
+        assert all(m["homo_lumo_source"] == "heuristic" for m in molecules)
+
+    @_needs_pyscf
+    def test_flag_true_uses_real_ab_initio_source(self):
+        eng = _get_engine()
+        h2o = next(m for m in _REFERENCE_DATASET if m["formula"] == "H2O")
+        pred = _run_molecule_blind(eng, h2o, use_ab_initio_homo_lumo=True)
+        assert "RHF/sto-3g" in pred["homo_lumo_source"]
+        assert "PySCF" in pred["homo_lumo_source"]
+        # Live-measured (docker exec, 21.09.2026): 26.8269 eV -- see
+        # TestComputeAbInitioHomoLumoGap in test_universal_vqe_engine.py for
+        # the same assertion range with its full rationale.
+        assert 15.0 < pred["predicted_homo_lumo_ev"] < 40.0
+
+    @_needs_pyscf
+    def test_ab_initio_failure_falls_back_and_says_why(self, monkeypatch):
+        def _boom(smiles, basis_set="sto-3g"):
+            raise RuntimeError("SCF did not converge")
+        monkeypatch.setattr(
+            "engines.universal_vqe_engine.compute_ab_initio_homo_lumo_gap", _boom)
+        eng = _get_engine()
+        h2o = next(m for m in _REFERENCE_DATASET if m["formula"] == "H2O")
+        pred = _run_molecule_blind(eng, h2o, use_ab_initio_homo_lumo=True)
+        # Falls back to the heuristic's own predicted value (engine_ok=True
+        # path already computed it before the opt-in override was attempted)
+        # and records why in homo_lumo_source -- never a silent None.
+        assert pred["predicted_homo_lumo_ev"] is not None
+        assert "ab_initio failed" in pred["homo_lumo_source"]
+
+    @_needs_pyscf
+    def test_endpoint_opt_in_reports_improved_correlation(self):
+        """End-to-end regression pin for the K-364 finding itself: on the
+        real 10-molecule A_small subset, the opt-in path's Pearson r must be
+        positive (the heuristic measured -0.358 on the full 40-molecule
+        set) -- this is the one test that would catch a future silent
+        regression back toward the broken heuristic-equivalent behavior."""
+        resp = _client.post("/pharma-chem/validate", json={
+            "subset": "A_small", "use_ab_initio_homo_lumo": True})
+        assert resp.status_code == 200
+        metrics = resp.json()["validation"]["metrics"]["homo_lumo_gap_ev"]
+        assert metrics["pearson_r"] > 0.3
