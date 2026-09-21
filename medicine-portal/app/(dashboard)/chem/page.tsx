@@ -84,6 +84,16 @@ interface UniversalVQEEngineResult {
   computation_time_ms: number;
   methodology_notes: string[];
   reproducibility_receipt: { receipt_hash: string; code_version: string } | null;
+  // K-372 (21.09.2026, audit/findings/K.md): free byproducts of the same
+  // Hartree-Fock SCF call already made for the UCCSD Hamiltonian above --
+  // null for open-shell inputs (multiplicity != 1), where a closed-shell
+  // HOMO/LUMO index pair is not physically meaningful.
+  homo_energy_hartree: number | null;
+  lumo_energy_hartree: number | null;
+  homo_lumo_gap_hartree: number | null;
+  homo_lumo_gap_ev: number | null;
+  koopmans_ip_hartree: number | null;
+  koopmans_ip_ev: number | null;
 }
 
 interface UniversalVQEJob {
@@ -421,6 +431,18 @@ function UniversalVqeResultCard({ job }: { job: UniversalVQEJob }) {
         <Field label="ЗАРЯД / МУЛЬТИПЛЕТНІСТЬ" value={`${r.charge} / ${r.multiplicity}`} />
         <Field label="ЧАС ОБЧИСЛЕННЯ" value={`${r.computation_time_ms.toFixed(0)} мс`} />
       </div>
+      {r.homo_lumo_gap_ev !== null ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem' }}>
+          <Field label="HOMO" value={`${r.homo_energy_hartree?.toFixed(6)} Ha`} />
+          <Field label="LUMO" value={`${r.lumo_energy_hartree?.toFixed(6)} Ha`} />
+          <Field label="ЗАЗОР HOMO-LUMO" value={`${r.homo_lumo_gap_ev?.toFixed(4)} еВ`} />
+          <Field label="IP (КУПМАНС)" value={`${r.koopmans_ip_ev?.toFixed(4)} еВ`} />
+        </div>
+      ) : (
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+          HOMO/LUMO/IP недоступні для цієї молекули (відкрита оболонка — multiplicity ≠ 1)
+        </div>
+      )}
       {r.active_space_applied && (
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--amber)', border: '1px solid var(--amber)', padding: '0.5rem 0.7rem' }}>
           ⚠ ЗАСТОСОВАНО АКТИВНИЙ ПРОСТІР (не повна молекула)

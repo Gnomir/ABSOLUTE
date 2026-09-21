@@ -20744,4 +20744,110 @@ STO-3G) → `GET .../{job_id}` → `homo_lumo_gap_ev=26.8269`,
 
 ---
 
+## K-373 (21.09.2026) — закрито Рівень 4 K-372: HOMO-LUMO/IP тепер видно на сторінці `/chem`
+
+**Контекст:** партнер: "продовжуємо доопрацьовувати". K-372 сам
+задокументував відкритий пункт — нові поля (`homo_energy_hartree`,
+`lumo_energy_hartree`, `homo_lumo_gap_hartree/_ev`,
+`koopmans_ip_hartree/_ev`) реально повертались API, але вкладка
+"Universal VQE (ab-initio)" на `medicine-portal/app/(dashboard)/chem/page.tsx`
+їх не показувала — реальний користувач не мав звідки їх узяти без
+прямого curl.
+
+**Реалізація:** у `UniversalVQEEngineResult` (TypeScript-інтерфейс
+результату real ab-initio job) додано 6 нових полів (`number | null`,
+`null` — коли `multiplicity != 1`). У `UniversalVqeResultCard`
+(рендер-функція) додано умовний блок: якщо `homo_lumo_gap_ev !== null`
+— 4-польна сітка (HOMO/LUMO/ЗАЗОР HOMO-LUMO/IP (КУПМАНС)); інакше —
+текстове пояснення "недоступні для цієї молекули (відкрита оболонка —
+multiplicity ≠ 1)". `UniversalVQEJob.result` вже був опціональним
+(`result?: ...`) — плейсхолдер у `submit()` змін не потребував.
+
+**Живо перевірено:** `npx tsc --noEmit` — 0 помилок. `docker compose
+build web` + `up -d web` — успішно. Реальний клік у браузері
+(Claude-in-Chrome, `admin`/`Admin123!`): вкладка "UNIVERSAL VQE
+(AB-INITIO)", SMILES `O` (вода), STO-3G → job `COMPLETED` →
+HOMO=-0.390909 Ha, LUMO=0.594960 Ha, **ЗАЗОР HOMO-LUMO=26.8269 еВ**,
+**IP (КУПМАНС)=10.6372 еВ** — точний збіг із K-372's прямим API-тестом.
+Негативний випадок: SMILES `[CH3]` (multiplicity=2) → job `COMPLETED`
+→ коректно рендерить "HOMO/LUMO/IP недоступні... multiplicity ≠ 1"
+замість числових полів, без падінь UI. Консоль браузера — без помилок.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ (успадковано з K-372, без змін) |
+| 2. API | ✅ (успадковано з K-372, без змін) |
+| 4. Сайт/UI | ✅ живо перевірено в браузері — позитивний (вода) і негативний (відкрита оболонка) сценарії |
+
+**Файли:** `medicine-portal/app/(dashboard)/chem/page.tsx`
+(`UniversalVQEEngineResult` +6 полів, `UniversalVqeResultCard` — новий
+умовний блок рендеру).
+
+---
+
+## K-374 (21.09.2026) — закрито останній Рівень 4 з ab-initio валідаційного ланцюжка K-364/365/371: опційний прапорець тепер доступний на сторінці `/reports`
+
+**Контекст:** партнер: "продовжуємо доопрацьовувати". K-364/K-365/K-371
+самі позначили `use_ab_initio_homo_lumo` (реальний PySCF Hartree-Fock,
+вимірювано покращує `homo_lumo_gap_ev` r=-0,358→+0,756 і
+`ionization_potential_ev` r=0,634→0,911) як "Поза обсягом — окреме
+рішення партнера, чи виводити на UI validate-сторінку". Перевірив: така
+сторінка вже існує (`medicine-portal/app/(dashboard)/reports/page.tsx`,
+вкладка "Валідація методології") і реально викликає `POST
+/pharma-chem/validate` — але без цього параметра, тож жоден реальний
+користувач не міг увімкнути точніший режим без прямого curl.
+
+**Знайдена й виправлена побічна проблема (перш ніж вмикати опцію в
+UI):** `medicine-portal/lib/api-client.ts` має спільний `axios`-клієнт з
+`timeout: 10000` (10с) на ВСІ запити. Повний прогін на 48 молекулах з
+ab-initio займає ~98с (K-364) — це впало б і в клієнтський таймаут, і в
+загальний nginx `proxy_read_timeout 60s` (`nginx/nginx.conf`), якби
+просто увімкнути прапорець без цих двох фіксів. Партнерова вимога "не
+нашкодити" ([[feedback_prioritize_non_harm_over_speed]]) застосована
+буквально: не робити швидкий, але такий, що ламається на реалістичному
+вводі UI-виклик.
+
+**Реалізація:**
+1. `nginx/nginx.conf` — новий `location /api/v1/pharma-chem/validate`
+   (nested, той самий патерн, що вже є для `/prefilter/upload` (300s),
+   `/benchmark` (120s), `/lab/` (150s)) — `proxy_read_timeout 200s`.
+   Синтаксис перевірено живо (`docker run nginx:alpine nginx -t` —
+   `syntax is ok`).
+2. `medicine-portal/app/(dashboard)/reports/page.tsx` (`ValidationTab`)
+   — новий чекбокс "РЕАЛЬНИЙ AB-INITIO HOMO-LUMO/IP" з чесним
+   попередженням про час виконання і цифрами покращення; `run()`
+   передає `use_ab_initio_homo_lumo: useAbInitio` в тілі POST і
+   застосовує `{ timeout: 180000 }` (той самий патерн, що вже є в
+   `assistant/page.tsx` для `/lab/session/.../ask`) лише коли прапорець
+   увімкнено — швидкий дефолтний шлях (10с) не зачеплено.
+
+**Живо перевірено:** `npx tsc --noEmit` чисто, `npm test` 11/11
+passed, `docker compose build web && up -d`. Реальний клік у браузері
+(Claude-in-Chrome): підмножина A_small + чекбокс → `PARTIAL, 78.3%,
+10/10 обчислено`, HOMO-LUMO ЗАЗОР r=0,6985, ПОТЕНЦІАЛ ІОНІЗАЦІЇ
+r=0,4788. **Перехресна перевірка через прямий API-виклик** (curl,
+той самий subset/basis_set, heuristic проти ab-initio): евристика
+`homo_lumo_gap_ev` r=**-0,311856**, ab-initio r=**+0,698489** —
+точний збіг знаку й величини з тим, що показав браузер (0,6985), і
+той самий патерн покращення, що K-364 задокументував на повному
+48-молекульному наборі. Консоль браузера — без помилок.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ (успадковано з K-364/K-371, без змін) |
+| 2. API | ✅ (успадковано, без змін) |
+| 2. Інфра (nginx timeout) | ✅ новий `location`-блок, синтаксис живо перевірено |
+| 4. Сайт/UI | ✅ живо перевірено в браузері + перехресна звірка з прямим API-викликом |
+
+**Файли:** `nginx/nginx.conf` (новий `location
+/api/v1/pharma-chem/validate`), `medicine-portal/app/(dashboard)/reports/page.tsx`
+(`ValidationTab` — чекбокс `useAbInitio`, `run()` передає параметр і
+розширений таймаут).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

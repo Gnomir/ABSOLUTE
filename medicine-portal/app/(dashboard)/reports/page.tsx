@@ -600,6 +600,17 @@ function ValidationTab() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ValidationResult | null>(null);
 
+  // K-374 (21.09.2026, audit/findings/K.md): use_ab_initio_homo_lumo existed
+  // on the backend since K-364/K-365/K-371 (real PySCF Hartree-Fock per
+  // molecule, measurably improves homo_lumo_gap_ev and ionization_potential_ev
+  // from POOR/FAIR to FAIR/EXCELLENT -- audit/findings/K.md K-364/K-371) but
+  // was never exposed here, so no real user could ever trigger it. Real SCF
+  // is slow (live-measured: 2.75s for a 10-molecule subset, ~98s for the
+  // full 48) -- the checkbox carries an explicit runtime warning and the
+  // POST below extends the axios timeout accordingly (matches the existing
+  // /lab/session pattern in assistant/page.tsx).
+  const [useAbInitio, setUseAbInitio] = useState(false);
+
   const [datasetOpen, setDatasetOpen] = useState(false);
   const [dataset, setDataset] = useState<ReferenceDataset | null>(null);
   const [datasetLoading, setDatasetLoading] = useState(false);
@@ -622,7 +633,11 @@ function ValidationTab() {
   async function run() {
     setLoading(true); setError(null); setResult(null);
     try {
-      const r = await apiClient.post('/pharma-chem/validate', { subset, basis_set: basisSet });
+      const r = await apiClient.post(
+        '/pharma-chem/validate',
+        { subset, basis_set: basisSet, use_ab_initio_homo_lumo: useAbInitio },
+        useAbInitio ? { timeout: 180000 } : undefined,
+      );
       setResult(r.data.validation);
     } catch (err: unknown) {
       setError(extractApiError(err, 'Не вдалося виконати валідацію'));
@@ -724,7 +739,7 @@ function ValidationTab() {
             }}>{s.label}</button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
           {(['sto-3g', '6-31g', 'cc-pvdz'] as const).map(b => (
             <button key={b} onClick={() => setBasisSet(b)} style={{
               padding: '0.3rem 0.65rem', background: basisSet === b ? 'var(--mint-dim, rgba(28,138,75,0.08))' : 'transparent',
@@ -734,6 +749,18 @@ function ValidationTab() {
             }}>{b}</button>
           ))}
         </div>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', marginBottom: '0.9rem', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={useAbInitio}
+            onChange={e => setUseAbInitio(e.target.checked)}
+            style={{ marginTop: '0.15rem' }}
+          />
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            РЕАЛЬНИЙ AB-INITIO HOMO-LUMO/IP (замість евристики для цих 2 з 4 властивостей) —
+            <span style={{ color: 'var(--text-dim)' }}> повільніше: ~3с на молекулу малого розміру, до ~2 хв на весь набір 48 молекул. Виміряно: зазор HOMO-LUMO r=-0,36→+0,76, IP r=0,63→0,91 (audit/findings/K.md K-364/K-371).</span>
+          </span>
+        </label>
         <button onClick={run} disabled={loading} style={{ padding: '0.6rem 1.4rem', background: 'var(--cyan)', border: '1px solid var(--cyan)', color: '#fff', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           {loading ? <Loader2 size={13} /> : <FlaskConical size={13} />} ЗАПУСТИТИ ВАЛІДАЦІЮ
         </button>
