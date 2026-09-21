@@ -176,6 +176,13 @@ services:
       - POSTGRES_MULTIPLE_DATABASES=absolute_production
     volumes:
       - license-db-data:/var/lib/postgresql/data
+      # K-369 (audit/findings/K.md): POSTGRES_MULTIPLE_DATABASES below is
+      # NOT a real postgres:15-alpine feature by itself -- this script is
+      # what actually implements it (creates absolute_production, which
+      # api-gateway's DATABASE_URL depends on). Must run before init_db.sql
+      # -- filename prefix "00_" enforces that (the official image runs
+      # /docker-entrypoint-initdb.d/* in filename order).
+      - ./license_server/00_init_multiple_databases.sh:/docker-entrypoint-initdb.d/00_init_multiple_databases.sh
       - ./license_server/init_db.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
       - "127.0.0.1:5432:5432"   # localhost only — migration script access
