@@ -1,0 +1,71 @@
+{
+  "config": {
+    "n_train": 6031,
+    "n_holdout": 1508,
+    "seq_len": 3,
+    "split_seed": 42,
+    "epochs": 4500,
+    "lr": 0.001,
+    "l2_values": [
+      0.02,
+      0.05,
+      0.1
+    ],
+    "device": "cpu",
+    "note": "Part 23: l2_lambda sweep at Part 22's full N=6031/1508 scale -- one shared data preparation reused across all three arms"
+  },
+  "part22_reference": {
+    "l2_lambda": 0.05,
+    "epochs": 5000,
+    "holdout_roc_auc": 0.927,
+    "best_epoch": 4063
+  },
+  "sklearn_reference": {
+    "roc_auc": 0.9593,
+    "accuracy": 0.8917
+  },
+  "results": {
+    "0.02": {
+      "elapsed_seconds": 141.0832188129425,
+      "best_epoch": 4110,
+      "best_epoch_train": {
+        "accuracy": 0.8799535632133484,
+        "roc_auc": 0.9565490398219827,
+        "bce": 0.2634967565536499
+      },
+      "best_epoch_holdout": {
+        "accuracy": 0.8561007976531982,
+        "roc_auc": 0.9268968253968254,
+        "bce": 0.3212606608867645
+      }
+    },
+    "0.05": {
+      "elapsed_seconds": 162.69597840309143,
+      "best_epoch": 4063,
+      "best_epoch_train": {
+        "accuracy": 0.8794561624526978,
+        "roc_auc": 0.9563945947106893,
+        "bce": 0.26383277773857117
+      },
+      "best_epoch_holdout": {
+        "accuracy": 0.8567638993263245,
+        "roc_auc": 0.926970238095238,
+        "bce": 0.320848673582077
+      }
+    },
+    "0.1": {
+      "elapsed_seconds": 134.16393065452576,
+      "best_epoch": 3999,
+      "best_epoch_train": {
+        "accuracy": 0.8789587020874023,
+        "roc_auc": 0.9562310397510345,
+        "bce": 0.26435813307762146
+      },
+      "best_epoch_holdout": {
+        "accuracy": 0.8574270606040955,
+        "roc_auc": 0.926984126984127,
+        "bce": 0.32104185223579407
+      }
+    }
+  }
+}

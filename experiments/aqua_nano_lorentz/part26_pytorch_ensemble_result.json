@@ -1,0 +1,36 @@
+{
+  "config": {
+    "n_train": 6031,
+    "n_holdout": 1508,
+    "seq_len": 3,
+    "split_seed": 42,
+    "epochs": 4000,
+    "l2_lambda": 0.05,
+    "seeds": [
+      1337,
+      2024,
+      7,
+      555,
+      99
+    ],
+    "device": "cpu",
+    "note": "Part 26: ensemble of independently-weight-initialized nano-models (same architecture/data as Part 22), averaged holdout probabilities"
+  },
+  "part22_single_model_reference": {
+    "holdout_roc_auc": 0.927
+  },
+  "sklearn_reference": {
+    "roc_auc": 0.9593,
+    "accuracy": 0.8917
+  },
+  "individual_member_aucs": [
+    0.9269623015873016,
+    0.9228859126984127,
+    0.9239206349206349,
+    0.9266974206349207,
+    0.9193789682539683
+  ],
+  "mean_individual_auc": 0.9239690476190476,
+  "ensemble_holdout_roc_auc": 0.9353392857142857,
+  "ensemble_holdout_accuracy": 0.8680371642112732
+}

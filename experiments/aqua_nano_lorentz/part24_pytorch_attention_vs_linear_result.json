@@ -1,0 +1,58 @@
+{
+  "config": {
+    "n_train": 6031,
+    "n_holdout": 1508,
+    "split_seed": 42,
+    "epochs": 4500,
+    "lr": 0.001,
+    "l2_lambda": 0.05,
+    "device": "cpu",
+    "note": "Part 24: attention (seq_len=3) vs linear (seq_len=1) at the full N=6031/1508 scale -- extends Part 18/19's N=2000 comparison"
+  },
+  "part19_n2000_reference": {
+    "A_seq3_attention": {
+      "holdout_roc_auc": 0.9002
+    },
+    "B_seq1_linear": {
+      "holdout_roc_auc": 0.8841
+    }
+  },
+  "sklearn_reference": {
+    "roc_auc": 0.9593,
+    "accuracy": 0.8917
+  },
+  "results": {
+    "A_seq3_attention": {
+      "seq_len": 3,
+      "elapsed_seconds": 137.79881143569946,
+      "best_epoch": 4063,
+      "live_weights": 12353,
+      "best_epoch_train": {
+        "accuracy": 0.8794561624526978,
+        "roc_auc": 0.9563945947106893,
+        "bce": 0.26383277773857117
+      },
+      "best_epoch_holdout": {
+        "accuracy": 0.8567638993263245,
+        "roc_auc": 0.926970238095238,
+        "bce": 0.320848673582077
+      }
+    },
+    "B_seq1_linear": {
+      "seq_len": 1,
+      "elapsed_seconds": 727.4637124538422,
+      "best_epoch": 3933,
+      "live_weights": 12353,
+      "best_epoch_train": {
+        "accuracy": 0.868181049823761,
+        "roc_auc": 0.9487651268730392,
+        "bce": 0.2832399308681488
+      },
+      "best_epoch_holdout": {
+        "accuracy": 0.8468169569969177,
+        "roc_auc": 0.9191289682539683,
+        "bce": 0.33437269926071167
+      }
+    }
+  }
+}

@@ -68,3 +68,64 @@ def prepare_batch_tensors(
     hold_x = torch.tensor(hold_inp, dtype=torch.float32).view(n_ho, seq_len, d_head)
     hold_y = torch.tensor(hold_tgt, dtype=torch.float32).view(n_ho, 1)
     return train_x, train_y, hold_x, hold_y
+
+
+def compute_normalization_stats(seq_len: int = 3, scan_limit: int = 7807):
+    """Recomputes the exact same per-descriptor mean/stdev that
+    prepare_batch_tensors() used internally (prepare_b3db_multitoken.
+    prepare_batch computes them over the FULL scanned+cleaned dataset,
+    before the train/holdout split -- independent of split_seed), so
+    inference on a NEW compound (bbb_screener_tool/predict_smiles.py) can
+    z-score it identically to how the model was trained. Deliberately a
+    separate function rather than changing prepare_batch_tensors()'s return
+    signature -- that signature is already relied on, unchanged, by
+    run_part21-24_*.py's reproducible results.
+    """
+    import math
+    import statistics
+
+    sys.path.insert(0, str(_THIS_DIR.parent))
+    import prepare_b3db_multitoken as _b3db
+    _b3db.B3DB_TSV = resolve_b3db_tsv()
+
+    names = _b3db.descriptor_names_for(seq_len)
+    rows = _b3db.load_valid_rows(limit_scan=scan_limit)
+    desc_matrix = []
+    for row in rows:
+        from rdkit import Chem
+        mol = Chem.MolFromSmiles(row["SMILES"].strip())
+        try:
+            vals = _b3db.compute_descriptors_n(mol, names)
+        except Exception:
+            continue
+        if any(math.isnan(v) or math.isinf(v) or abs(v) > 1e12 for v in vals):
+            continue
+        desc_matrix.append(vals)
+
+    n_total_desc = len(names)
+    means = [statistics.mean(d[i] for d in desc_matrix) for i in range(n_total_desc)]
+    stdevs = [statistics.pstdev(d[i] for d in desc_matrix) or 1.0 for i in range(n_total_desc)]
+    return names, means, stdevs
+
+
+def smiles_to_tensor(smiles: str, seq_len: int, names, means, stdevs) -> torch.Tensor:
+    """Builds ONE compound's (seq_len, D_HEAD) input tensor from a raw
+    SMILES string, using precomputed normalization stats -- the same
+    hyperboloid-embedding logic as prepare_batch_tensors(), factored out
+    for single-molecule inference."""
+    from rdkit import Chem
+    sys.path.insert(0, str(_THIS_DIR.parent))
+    import prepare_b3db_multitoken as _b3db
+
+    mol = Chem.MolFromSmiles(smiles.strip())
+    if mol is None:
+        raise ValueError(f"RDKit could not parse SMILES: {smiles!r}")
+    raw = _b3db.compute_descriptors_n(mol, names)
+    n_total_desc = len(names)
+    normed = [(raw[i] - means[i]) / stdevs[i] for i in range(n_total_desc)]
+
+    tokens = []
+    for t in range(seq_len):
+        group = normed[t * _b3db.N_DESC:(t + 1) * _b3db.N_DESC]
+        tokens.extend(_b3db.hyperboloid_embed(group))
+    return torch.tensor(tokens, dtype=torch.float32).view(1, seq_len, _b3db.D_HEAD)
