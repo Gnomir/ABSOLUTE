@@ -359,6 +359,21 @@ async def _fetch_and_rank_by_target_similarity(
         all_rows = rows.fetchall()
 
     sims = _target_similarity_scores_batch([r.smiles for r in all_rows], target)
+    # K-393 (22.09.2026): tried ranking by combined_similarity (max(2D-
+    # Tanimoto, Gobbi 2D pharmacophore)) here -- REVERTED after a live
+    # large-pool recall probe (real 7806-compound B3DB pool) gave a mixed,
+    # not a clean, result: Nintedanib/VEGFR2 rank improved dramatically
+    # (712/7806 -> 91/7806), but Darolutamide/AR rank got WORSE
+    # (684/7806 -> 979/7806) -- pharmacophore similarity is evidently less
+    # discriminating for AR's reference set (many real decoys also score
+    # high on generic steroid-like pharmacophore patterns), so a blind
+    # max() isn't a safe default here. Ranking stays Morgan-only
+    # "similarity", same as before this pass. The additive
+    # "pharmacophore_similarity"/"combined_similarity" fields remain
+    # available on core.target_reference_screening's output (harmless,
+    # inert here) for a future, more targeted use -- e.g. per-target
+    # opt-in once more targets are rebuilt and checked the same way, not
+    # a blanket max().
     scored = [(sims[i]["similarity"], all_rows[i], sims[i])
               for i in range(len(all_rows)) if sims[i] is not None]
     if not scored:

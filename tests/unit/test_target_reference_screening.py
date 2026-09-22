@@ -180,3 +180,81 @@ class TestBatchedScoringMatchesPerCompound:
     def test_batch_all_invalid_returns_all_none(self):
         actual = target_similarity_scores_batch([None, "", "not_a_real_smiles"], "EGFR")
         assert actual == [None, None, None]
+
+
+class TestPharmacophoreSimilarity:
+    """K-393 (22.09.2026): Gobbi 2D pharmacophore similarity as a SECOND,
+    additive signal alongside 2D-Tanimoto -- direct follow-up to K-379's
+    exploratory finding that it catches real actives 2D-Tanimoto misses
+    (Darolutamide vs AR: 0.1525 -> 0.3252). Only "vegfr2" and "ar" carry
+    pharm_fingerprints as of this pass (see scripts/
+    build_target_reference_ligands.py's K-393 docstring for why a scoped
+    rebuild, not all 135 curated targets) -- "egfr" stays Morgan-only, used
+    here as the backward-compatibility control.
+
+    Real, PubChem-resolved SMILES (api.utils.molecule_resolver) -- same
+    discipline as the rest of this file, no hand-typed complex structures.
+    """
+
+    DAROLUTAMIDE = "C[C@@H](CN1C=CC(=N1)C2=CC(=C(C=C2)C#N)Cl)NC(=O)C3=NNC(=C3)C(C)O"
+    APALUTAMIDE = "CNC(=O)C1=C(C=C(C=C1)N2C(=S)N(C(=O)C23CCC3)C4=CC(=C(N=C4)C#N)C(F)(F)F)F"
+    ASPIRIN = "CC(=O)OC1=CC=CC=C1C(=O)O"
+    CAFFEINE = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+
+    def test_pharmacophore_fields_present_for_rebuilt_target(self):
+        r = target_similarity_score(self.DAROLUTAMIDE, "ar")
+        assert r is not None
+        assert "pharmacophore_similarity" in r
+        assert "combined_similarity" in r
+        assert 0.0 <= r["pharmacophore_similarity"] <= 1.0
+        assert r["combined_similarity"] == round(max(r["similarity"], r["pharmacophore_similarity"]), 4)
+
+    def test_pharmacophore_fields_absent_for_un_rebuilt_target(self):
+        """EGFR was NOT rebuilt this pass -- must stay exactly as before,
+        no new fields silently appearing (backward compatibility)."""
+        r = target_similarity_score(_ALIAS_TEST_COMPOUND, "EGFR")
+        assert r is not None
+        assert "pharmacophore_similarity" not in r
+        assert "combined_similarity" not in r
+
+    def test_pharmacophore_catches_real_active_2d_tanimoto_alone_would_miss(self):
+        """Live-verified 2026-09-22 (K-393): pharmacophore_similarity for
+        Darolutamide vs AR reproduces K-379's exploratory number exactly
+        (0.3252) -- real signal, not a fluke of this particular run."""
+        r = target_similarity_score(self.DAROLUTAMIDE, "ar")
+        assert r["pharmacophore_similarity"] > r["similarity"], (
+            f"expected pharmacophore signal to exceed Morgan-only for this known "
+            f"K-379 blind-spot case, got {r}"
+        )
+
+    def test_negative_control_unrelated_drugs_score_lower_than_known_actives(self):
+        """Same discipline as K-379's own negative control -- pharmacophore
+        similarity must not just be a scale artifact that inflates
+        everything; unrelated real drugs must stay clearly below confirmed
+        AR actives on combined_similarity."""
+        active_scores = [
+            target_similarity_score(smi, "ar")["combined_similarity"]
+            for smi in (self.DAROLUTAMIDE, self.APALUTAMIDE)
+        ]
+        unrelated_scores = [
+            target_similarity_score(smi, "ar")["combined_similarity"]
+            for smi in (self.ASPIRIN, self.CAFFEINE)
+        ]
+        assert min(active_scores) > max(unrelated_scores), (
+            f"active_scores={active_scores} unrelated_scores={unrelated_scores}"
+        )
+
+    def test_batch_pharmacophore_matches_single_compound(self):
+        """Same equivalence discipline as TestBatchedScoringMatchesPerCompound
+        above, extended to the two new pharmacophore fields."""
+        smiles = [self.DAROLUTAMIDE, self.APALUTAMIDE, self.ASPIRIN, self.CAFFEINE, None, "not_a_real_smiles"]
+        expected = [target_similarity_score(s, "ar") for s in smiles]
+        actual = target_similarity_scores_batch(smiles, "ar")
+        assert len(actual) == len(smiles)
+        for e, a in zip(expected, actual):
+            if e is None:
+                assert a is None
+            else:
+                assert a is not None
+                assert a["pharmacophore_similarity"] == e["pharmacophore_similarity"]
+                assert a["combined_similarity"] == e["combined_similarity"]

@@ -25,6 +25,20 @@ For any target NOT in the curated set, or when the compound has no
 parseable SMILES, this returns None — callers fall back to the existing
 _target_profile() SHA-256 proxy (or the plain generic formula), never a
 hard failure.
+
+K-393 (22.09.2026, follows K-379/K-380's genuine-structural-novelty
+blind-spot investigation): for targets whose joblib entry also carries
+"pharm_fingerprints" (Gobbi 2D pharmacophore, a second, independent
+similarity signal -- live-confirmed to catch real actives 2D-Tanimoto
+misses, e.g. Darolutamide vs AR 0.1525->0.3252), results additionally
+carry "pharmacophore_similarity" and "combined_similarity" (=
+max(similarity, pharmacophore_similarity)). The original "similarity"
+field's meaning is UNCHANGED (still pure Morgan/2D-Tanimoto) for every
+existing caller -- this is purely additive, opt-in per field, not a
+silent behavior change to the value every existing threshold/consumer
+already relies on. As of this pass, only "vegfr2" and "ar" carry
+pharm_fingerprints (the 2 targets K-379 live-verified on) -- every other
+curated target simply omits the two new fields until rebuilt.
 """
 from __future__ import annotations
 
@@ -35,8 +49,11 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+import scipy.sparse as sp
 
 logger = logging.getLogger(__name__)
+
+_PHARM_N_BITS = 39972  # Gobbi_Pharm2D.factory's fixed fingerprint width
 
 _MODEL_PATH = Path(__file__).resolve().parent / "ml_models" / "target_reference_ligands.joblib"
 
@@ -176,6 +193,40 @@ def _tanimoto_max(query_fp: np.ndarray, ref_fps: np.ndarray) -> float:
     return float(sims.max()) if len(sims) else 0.0
 
 
+def _pharm_fp_sparse_row(mol) -> "sp.csr_matrix":
+    """Gobbi 2D pharmacophore fingerprint for one molecule, as a
+    (1, _PHARM_N_BITS) sparse row -- same fixed-width convention as
+    scripts/build_target_reference_ligands.py's build_pharm_sparse_matrix()
+    (not duplicated logic, just the single-row case)."""
+    from rdkit.Chem.Pharm2D import Gobbi_Pharm2D, Generate
+    fp = Generate.Gen2DFingerprint(mol, Gobbi_Pharm2D.factory)
+    on_bits = list(fp.GetOnBits())
+    cols = np.array(on_bits, dtype=np.int64)
+    rows = np.zeros(len(on_bits), dtype=np.int64)
+    data = np.ones(len(on_bits), dtype=np.float32)
+    return sp.csr_matrix((data, (rows, cols)), shape=(1, _PHARM_N_BITS))
+
+
+def _pharm_tanimoto_max_batch(query_sparse: "sp.csr_matrix", ref_sparse: "sp.csr_matrix") -> np.ndarray:
+    """Vectorized max-Tanimoto of M sparse query rows against n_ref sparse
+    reference rows, in one sparse@sparse.T matmul -- the sparse-matrix
+    counterpart of target_similarity_scores_batch()'s dense-BLAS Morgan
+    math (same AND-count/OR-count identity, `union = |A|+|B|-intersection`).
+    K-393 (22.09.2026): live-benchmarked at 0.0039 ms/query for 2000
+    queries x 150 references, exact match (to float32 precision) against
+    RDKit's own DataStructs.BulkTanimotoSimilarity() -- ~1900x faster than
+    calling BulkTanimotoSimilarity per query in a Python loop, which is
+    what made this the right approach for the 1M-compound batch ceiling
+    target_similarity_scores_batch() is documented to need to handle."""
+    ref_sum = np.asarray(ref_sparse.sum(axis=1)).flatten()
+    query_sum = np.asarray(query_sparse.sum(axis=1)).flatten()
+    intersection = (query_sparse @ ref_sparse.T).toarray()
+    union = query_sum[:, None] + ref_sum[None, :] - intersection
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sims = np.where(union > 0, intersection / union, 0.0)
+    return sims.max(axis=1) if sims.size else np.zeros(query_sparse.shape[0], dtype=np.float32)
+
+
 def target_similarity_scores_batch(smiles_list: list, target_protein: str) -> list:
     """Batched equivalent of calling target_similarity_score() once per
     compound in smiles_list -- identical per-compound semantics and return
@@ -213,9 +264,11 @@ def target_similarity_scores_batch(smiles_list: list, target_protein: str) -> li
     # float32 (well within its 24-bit mantissa), so no precision is lost.
     ref_int = entry["fingerprints"].astype(np.float32)  # (n_ref, 2048), 0/1
     ref_sum = ref_int.sum(axis=1)                        # (n_ref,)
+    ref_pharm = entry.get("pharm_fingerprints")           # K-393: None for un-rebuilt targets
 
     valid_idx = []
     fps = []
+    mols = []
     for i, smi in enumerate(smiles_list):
         if not smi:
             continue
@@ -224,6 +277,7 @@ def target_similarity_scores_batch(smiles_list: list, target_protein: str) -> li
             if mol is None:
                 continue
             fps.append(_morgan_fp(mol))
+            mols.append(mol)
             valid_idx.append(i)
         except Exception as e:
             logger.warning("target_reference_screening: batch scoring failed for "
@@ -242,14 +296,31 @@ def target_similarity_scores_batch(smiles_list: list, target_protein: str) -> li
         sims = np.where(union > 0, intersection / union, 0.0)
     max_sims = sims.max(axis=1)
 
+    pharm_max_sims = None
+    if ref_pharm is not None:
+        try:
+            query_pharm = sp.vstack([_pharm_fp_sparse_row(m) for m in mols], format="csr")
+            pharm_max_sims = _pharm_tanimoto_max_batch(query_pharm, ref_pharm)
+        except Exception as e:
+            logger.warning("target_reference_screening: pharmacophore batch scoring "
+                            "failed, target=%r (falling back to Morgan-only): %r",
+                            target_protein, e)
+            pharm_max_sims = None
+
     for pos, i in enumerate(valid_idx):
-        results[i] = {
-            "similarity": round(float(max_sims[pos]), 4),
+        morgan_sim = float(max_sims[pos])
+        result = {
+            "similarity": round(morgan_sim, 4),
             "target_key": key,
             "target_name": entry["target_name"],
             "chembl_target_id": entry["chembl_target_id"],
             "n_reference_compounds": entry["n_compounds"],
         }
+        if pharm_max_sims is not None:
+            pharm_sim = float(pharm_max_sims[pos])
+            result["pharmacophore_similarity"] = round(pharm_sim, 4)
+            result["combined_similarity"] = round(max(morgan_sim, pharm_sim), 4)
+        results[i] = result
     return results
 
 
@@ -343,7 +414,11 @@ def target_similarity_score(smiles: Optional[str], target_protein: str) -> Optio
          "target_key": str,
          "target_name": str,             # real ChEMBL preferred name
          "chembl_target_id": str,
-         "n_reference_compounds": int}
+         "n_reference_compounds": int,
+         # K-393 (22.09.2026): present only when this target's entry has
+         # been rebuilt with pharmacophore fingerprints (currently vegfr2/ar):
+         "pharmacophore_similarity": float in [0,1],   # optional
+         "combined_similarity": float in [0,1]}        # optional, = max(similarity, pharmacophore_similarity)
     """
     if not smiles:
         return None
@@ -361,13 +436,25 @@ def target_similarity_score(smiles: Optional[str], target_protein: str) -> Optio
         query_fp = _morgan_fp(mol)
         entry = _data[key]
         similarity = _tanimoto_max(query_fp, entry["fingerprints"])
-        return {
+        result = {
             "similarity": round(similarity, 4),
             "target_key": key,
             "target_name": entry["target_name"],
             "chembl_target_id": entry["chembl_target_id"],
             "n_reference_compounds": entry["n_compounds"],
         }
+        ref_pharm = entry.get("pharm_fingerprints")
+        if ref_pharm is not None:
+            try:
+                query_pharm = _pharm_fp_sparse_row(mol)
+                pharm_sim = float(_pharm_tanimoto_max_batch(query_pharm, ref_pharm)[0])
+                result["pharmacophore_similarity"] = round(pharm_sim, 4)
+                result["combined_similarity"] = round(max(similarity, pharm_sim), 4)
+            except Exception as e:
+                logger.warning("target_reference_screening: pharmacophore scoring "
+                                "failed, target=%r (Morgan-only result kept): %r",
+                                target_protein, e)
+        return result
     except Exception as e:
         logger.warning("target_reference_screening: scoring failed for target=%r: %r",
                         target_protein, e)

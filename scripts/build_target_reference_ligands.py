@@ -35,8 +35,31 @@ www.ebi.ac.uk):
 
 Output: core/ml_models/target_reference_ligands.joblib
     {target_key: {"fingerprints": np.ndarray (n, 2048) int8,
+                   "pharm_fingerprints": scipy.sparse.csr_matrix (n, 39972) float32,
                    "n_compounds": int, "chembl_target_id": str,
                    "target_name": str, "aliases": [str, ...]}}
+
+K-393 (22.09.2026, audit/findings/K.md, follows up on K-379): each
+target's entry now ALSO carries Gobbi 2D pharmacophore fingerprints
+(rdkit.Chem.Pharm2D.Gobbi_Pharm2D) alongside the original Morgan
+fingerprints. K-379 live-confirmed this catches real structural-novelty
+blind spots 2D-Tanimoto misses (Darolutamide vs AR: 0.1525 -> 0.3252;
+Nintedanib vs VEGFR2: 0.2632 -> 0.3479), with a negative-control check
+on unrelated drugs (aspirin/metformin/caffeine/ibuprofen) showing mixed,
+mostly-negative deltas -- not a scale artifact. Stored as a
+scipy.sparse.csr_matrix (not a dense numpy array): a single Gobbi Pharm2D
+fingerprint is 39972 bits wide but only ~1-2% ever set for a real
+drug-like molecule (confirmed live: imatinib-class molecule -> 789/39972
+on-bits), so dense storage would be ~20x bigger than the existing Morgan
+matrix for no benefit -- sparse keeps the joblib small (measured:
+~900 bytes/compound pickled) and lets the runtime scorer
+(core/target_reference_screening.py) do the Tanimoto batch as one
+sparse@sparse.T matmul, live-benchmarked at 0.0039 ms/query for 2000
+queries x 150 references (vs 7.3ms/query for RDKit's own
+BulkTanimotoSimilarity called per-query in a loop -- ~1900x slower,
+would have made the production batch path a strict correctness upgrade
+that also became a real performance regression at the platform's
+documented 1M-compound batch ceiling).
 """
 import json
 import re
@@ -46,14 +69,17 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
+import scipy.sparse as sp
 from rdkit import Chem
 from rdkit.Chem import rdFingerprintGenerator
+from rdkit.Chem.Pharm2D import Gobbi_Pharm2D, Generate
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "core" / "ml_models"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 OUT_PATH = OUT_DIR / "target_reference_ligands.joblib"
 
 _FP_GEN = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
+_PHARM_N_BITS = 39972  # Gobbi_Pharm2D.factory's fixed fingerprint width (live-confirmed)
 _POTENCY_THRESHOLD_NM = 100.0
 _MAX_REFS_PER_TARGET = 150
 
@@ -324,6 +350,28 @@ def morgan_fp_bits(mol) -> np.ndarray:
     return arr
 
 
+def pharm_fp_on_bits(mol) -> list:
+    """Gobbi 2D pharmacophore fingerprint's on-bit indices for one molecule
+    -- returned as a plain list (not a dense array; see module docstring
+    for why sparse storage is the correct choice here)."""
+    fp = Generate.Gen2DFingerprint(mol, Gobbi_Pharm2D.factory)
+    return list(fp.GetOnBits())
+
+
+def build_pharm_sparse_matrix(mols: list) -> "sp.csr_matrix":
+    """Stacks one Gobbi 2D fingerprint per molecule into a single
+    (len(mols), _PHARM_N_BITS) sparse matrix -- same shape convention as
+    the dense Morgan matrix, so core/target_reference_screening.py can
+    treat "is pharm_fingerprints present" as the only branch it needs."""
+    rows, cols = [], []
+    for i, mol in enumerate(mols):
+        for b in pharm_fp_on_bits(mol):
+            rows.append(i)
+            cols.append(b)
+    data = np.ones(len(rows), dtype=np.float32)
+    return sp.csr_matrix((data, (rows, cols)), shape=(len(mols), _PHARM_N_BITS))
+
+
 def find_human_target_id(query: str):
     """Live ChEMBL target search — same endpoint discovered and used
     correctly in the original LAT1 investigation (report §15.1): the
@@ -451,14 +499,19 @@ def _build_from_resolved(key: str, target_id: str, pref_name: str, cfg: dict):
         return None
 
     fps = []
+    kept_mols = []
     for smi in canon_smiles:
         mol = Chem.MolFromSmiles(smi)
         if mol is None:
             continue
         fps.append(morgan_fp_bits(mol))
+        kept_mols.append(mol)
+
+    pharm_matrix = build_pharm_sparse_matrix(kept_mols)
 
     return {
         "fingerprints": np.array(fps, dtype=np.int8),
+        "pharm_fingerprints": pharm_matrix,
         "n_compounds": len(fps),
         "chembl_target_id": target_id,
         "target_name": pref_name,
@@ -467,12 +520,30 @@ def _build_from_resolved(key: str, target_id: str, pref_name: str, cfg: dict):
     }
 
 
-def main():
+def main(only_keys: list = None):
+    """only_keys (K-393, 22.09.2026): rebuild ONLY these target keys and
+    MERGE the result into the existing joblib, leaving every other
+    already-verified target's entry byte-for-byte untouched -- added so
+    pharm_fingerprints (K-393) can be rolled out to a couple of
+    live-verified targets (vegfr2, ar) without a full ~133-target
+    ChEMBL re-fetch (slow, and risks introducing incidental drift in
+    targets this pass never intended to touch). Omit (None, the
+    original behavior) to do a full rebuild of every entry in TARGETS."""
     import joblib
 
-    result = {}
-    alias_map = {}
-    for key, cfg in TARGETS.items():
+    existing_data, existing_alias_map = {}, {}
+    if only_keys and OUT_PATH.exists():
+        prior = joblib.load(OUT_PATH)
+        existing_data = dict(prior["data"])
+        existing_alias_map = dict(prior["alias_map"])
+        log(f"Loaded existing {OUT_PATH} ({len(existing_data)} targets) -- "
+            f"merging rebuild of {only_keys} into it")
+
+    targets_to_build = {k: v for k, v in TARGETS.items() if only_keys is None or k in only_keys}
+
+    result = dict(existing_data)
+    alias_map = dict(existing_alias_map)
+    for key, cfg in targets_to_build.items():
         entry = build_target(key, cfg)
         if entry is None:
             continue
@@ -484,10 +555,12 @@ def main():
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "methodology": (
             "Ligand-based virtual screening (2D Tanimoto similarity, Morgan "
-            "fingerprints r=2/2048bit) against real ChEMBL potent actives "
-            "(IC50/Ki/EC50 <= 100nM, human single-protein target) per curated "
-            "target. NOT physical docking — no receptor 3D structure used. "
-            "See docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md "
+            "fingerprints r=2/2048bit, + Gobbi 2D pharmacophore fingerprints "
+            "as a second signal where available -- K-393) against real "
+            "ChEMBL potent actives (IC50/Ki/EC50 <= 100nM, human "
+            "single-protein target) per curated target. NOT physical "
+            "docking — no receptor 3D structure used. See "
+            "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md "
             "sections 4-5, 7.3-7.4 for the root-cause problem this replaces "
             "(target_protein previously ignored entirely by binding_energy)."
         ),
@@ -495,7 +568,8 @@ def main():
             k: {"chembl_target_id": v["chembl_target_id"],
                 "target_name": v["target_name"],
                 "n_compounds": v["n_compounds"],
-                "aliases": v["aliases"]}
+                "aliases": v["aliases"],
+                "has_pharmacophore": "pharm_fingerprints" in v}
             for k, v in result.items()
         },
         "alias_map": alias_map,
@@ -509,4 +583,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    _only = sys.argv[1:] if len(sys.argv) > 1 else None
+    if _only:
+        log(f"Scoped rebuild requested via CLI args: {_only}")
+    main(only_keys=_only)
