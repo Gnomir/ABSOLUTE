@@ -1,0 +1,56 @@
+{
+  "config": {
+    "n_train": 6031,
+    "n_holdout": 1508,
+    "seq_len": 3,
+    "split_seed": 42,
+    "epochs": 4000,
+    "l2_lambda": 0.05,
+    "seeds": [
+      1337,
+      2024,
+      7,
+      555,
+      99,
+      2,
+      4242,
+      123,
+      777,
+      3141
+    ],
+    "device": "cpu",
+    "note": "Part 27: extends Part 26's 5-member ensemble to 10, reporting incremental ensemble AUC (n=1..10) to see diminishing returns. Reconsidered and explicitly did NOT pursue Part 26's flagged 'grad instability' side-note -- on review it was ordinary fast overfitting already correctly handled by best-epoch snapshotting, not an optimization bug needing gradient clipping."
+  },
+  "part26_reference": {
+    "n_members": 5,
+    "ensemble_holdout_roc_auc": 0.9353
+  },
+  "sklearn_reference": {
+    "roc_auc": 0.9593,
+    "accuracy": 0.8917
+  },
+  "individual_member_aucs": [
+    0.9269623015873016,
+    0.9228859126984127,
+    0.9239206349206349,
+    0.9266974206349207,
+    0.9193789682539683,
+    0.9256626984126984,
+    0.9270198412698413,
+    0.9269107142857143,
+    0.9248095238095239,
+    0.9252976190476191
+  ],
+  "incremental_ensemble_aucs": [
+    0.9269623015873016,
+    0.9333313492063492,
+    0.9332480158730159,
+    0.9328373015873016,
+    0.9353392857142857,
+    0.9346984126984127,
+    0.9342460317460317,
+    0.9336984126984127,
+    0.9331825396825397,
+    0.9350178571428571
+  ]
+}
