@@ -308,17 +308,20 @@ async def upload_prefilter_batch(
                      "is returned separately as precognition_original_total.",
     ),
     soft_margin_gating: bool = Form(
-        False,
-        description="OPTIONAL (K-298): replaces Stage 0's hard Lipinski "
+        True,
+        description="K-298/K-384: replaces Stage 0's hard Lipinski "
                      "MW/LogP/HBD/HBA cutoff with a continuous penalty "
                      "multiplier (core/zero_io_prefilter.py::"
                      "soft_margin_multiplier) — a compound a few units past "
                      "the boundary survives with a real, disclosed score "
                      "penalty (soft_margin_multiplier on each result) instead "
-                     "of being dropped outright. K-290/291 measured this hard "
-                     "cutoff costing ~27% of true actives on a real blind "
-                     "test. Off by default — reproduces today's exact "
-                     "hard-cutoff behavior unless enabled.",
+                     "of being dropped outright. K-290/291 measured the old "
+                     "hard cutoff costing ~27% of true actives on a real "
+                     "blind test; K-298 live-verified +358 real compounds "
+                     "(+6.2%) rescued on the real 7831-compound Tox21 "
+                     "library with no measured downside. Default TRUE since "
+                     "K-384 (22.09.2026) -- pass False to reproduce the old "
+                     "hard-cutoff behavior.",
     ),
     soft_margin_threshold: float = Form(
         0.15, ge=0.0, le=1.0,

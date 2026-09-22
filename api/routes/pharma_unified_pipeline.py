@@ -104,7 +104,7 @@ async def upload_unified_pipeline_batch(
                      "runs, but Stage 3-8 still run on whatever survives.",
     ),
     precognition_presample: bool = Form(False, description="Same as /pharma/prefilter/upload"),
-    soft_margin_gating: bool = Form(False, description="Same as /pharma/prefilter/upload (K-298)"),
+    soft_margin_gating: bool = Form(True, description="Same as /pharma/prefilter/upload (K-298/K-384) -- default TRUE since K-384"),
     soft_margin_threshold: float = Form(0.15, ge=0.0, le=1.0, description="Same as /pharma/prefilter/upload (K-298)"),
     pareto_select: bool = Form(False, description="Stage 5b: multi-parameter Pareto selection"),
     include_evidence_package: bool = Form(False, description="Stage 8 opt-in (requires certify=True)"),

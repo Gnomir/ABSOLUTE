@@ -1,0 +1,16 @@
+{
+  "no_param_default": {
+    "stage0_survivors": 6133,
+    "total_retained": 6133
+  },
+  "explicit_false": {
+    "stage0_survivors": 5775,
+    "total_retained": 5775
+  },
+  "explicit_true": {
+    "stage0_survivors": 6133,
+    "total_retained": 6133
+  },
+  "default_matches_explicit_true": true,
+  "recovered_vs_old_default": 358
+}

@@ -386,7 +386,7 @@ async def run_cascade_stages(
     gate_on_structural_filter: bool = False,
     cascade_depth: str = "full",
     precognition_presample: bool = False,
-    soft_margin_gating: bool = False,
+    soft_margin_gating: bool = True,  # K-384 (22.09.2026): default flipped from False, see run_cascade_stages docstring
     soft_margin_threshold: float = 0.15,
     log_label: str = "prefilter cascade",
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -409,13 +409,16 @@ async def run_cascade_stages(
     mark_completed() expects EXCEPT eu_ai_act_certificate (a job-level
     concern -- system_id=job_id -- left to the caller to attach).
 
-    soft_margin_gating (K-298, 18.09.2026, audit/findings/K.md): opt-in,
-    off by default -- reproduces today's exact hard-Lipinski-cutoff
-    behavior unless a caller sets this True. K-290/291 measured the real
-    cost of that hard cutoff: ~27% of true actives get dropped by Stage 0's
-    binary bit1 check before they ever reach target-aware scoring, purely
-    for sitting a few Da/LogP units past a fixed line. When enabled, bit1
-    is set from a continuous penalty (core/zero_io_prefilter.py::
+    soft_margin_gating (K-298, 18.09.2026; default flipped to True in
+    K-384, 22.09.2026, audit/findings/K.md): pass False to reproduce the
+    old hard-Lipinski-cutoff behavior. K-290/291 measured the real cost of
+    that hard cutoff: ~27% of true actives get dropped by Stage 0's binary
+    bit1 check before they ever reach target-aware scoring, purely for
+    sitting a few Da/LogP units past a fixed line. K-298 live-verified
+    +358 real compounds (+6.2%) rescued on the real 7831-compound Tox21
+    library with no measured downside -- K-384 made this the default for
+    every caller instead of requiring an explicit opt-in. When enabled,
+    bit1 is set from a continuous penalty (core/zero_io_prefilter.py::
     soft_margin_multiplier) instead of a pass/fail check -- a compound
     survives Stage 0 if its multiplier >= soft_margin_threshold, and that
     real multiplier is carried forward and applied to its Stage 1/2 score
@@ -944,7 +947,7 @@ async def run_prefilter_job(
     cascade_depth: str = "full",
     certify: bool = False,
     precognition_presample: bool = False,
-    soft_margin_gating: bool = False,
+    soft_margin_gating: bool = True,  # K-384 (22.09.2026): default flipped from False
     soft_margin_threshold: float = 0.15,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was

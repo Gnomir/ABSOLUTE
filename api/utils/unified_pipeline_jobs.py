@@ -360,7 +360,7 @@ async def run_unified_pipeline_job(
     qubits: int,
     certify: bool,
     system_id: str,
-    soft_margin_gating: bool = False,
+    soft_margin_gating: bool = True,  # K-384 (22.09.2026): default flipped from False
     soft_margin_threshold: float = 0.15,
     pareto_select: bool = False,
     include_evidence_package: bool = False,
