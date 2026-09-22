@@ -8,8 +8,11 @@ USAGE:
 
 Prints a BBB+ probability (0-1) per compound: higher = more likely to
 cross the blood-brain barrier, per the model's real, measured accuracy
-(holdout ROC-AUC ~0.93 -- see README.md; this is a research screening
-signal, not a clinical or regulatory determination).
+(holdout ROC-AUC ~0.93, ~0.933 if trained with --ensemble 2 -- see
+README.md; this is a research screening signal, not a clinical or
+regulatory determination). Works with weights from either
+`train_bbb_screener.py` (single model) or `--ensemble N` (averages each
+member's probability, same method as RESULTS.md Part 26/27).
 """
 from __future__ import annotations
 
@@ -44,12 +47,21 @@ def main():
 
     ckpt = torch.load(weights_path, map_location="cpu", weights_only=False)
     seq_len = ckpt["seq_len"]
-    print(f"[model] {weights_path} (seq_len={seq_len}, "
+    # "state_dicts" (list, always) is the current format; "state_dict"
+    # (singular) is kept readable for weights saved before the ensemble
+    # option was added -- wrapped in a list so the rest of this script
+    # doesn't need two code paths.
+    state_dicts = ckpt["state_dicts"] if "state_dicts" in ckpt else [ckpt["state_dict"]]
+    n_members = len(state_dicts)
+    print(f"[model] {weights_path} (seq_len={seq_len}, {n_members} member(s), "
           f"holdout roc_auc={ckpt['holdout_metrics']['roc_auc']:.4f} at training time)")
 
-    model = LorentzNanoAttention(seq_len=seq_len, num_labels=1)
-    model.load_state_dict(ckpt["state_dict"])
-    model.eval()
+    models = []
+    for sd in state_dicts:
+        m = LorentzNanoAttention(seq_len=seq_len, num_labels=1)
+        m.load_state_dict(sd)
+        m.eval()
+        models.append(m)
 
     print("[prep] computing normalization statistics from the real B3DB training set "
           "(same as training -- required for a correct z-score)...")
@@ -63,9 +75,14 @@ def main():
             print(f"  {smi[:40]:40s} -> SKIPPED ({exc})")
             continue
         with torch.no_grad():
-            prob = torch.sigmoid(model(x)).item()
+            # Ensemble = mean of each member's sigmoid probability (same
+            # method as RESULTS.md Part 26/27, K-390/K-391) -- for
+            # n_members=1 this is just that one model's probability.
+            probs = [torch.sigmoid(m(x)).item() for m in models]
+            prob = sum(probs) / len(probs)
         verdict = "BBB+ (likely crosses)" if prob >= 0.5 else "BBB- (likely does not cross)"
-        print(f"  {smi[:40]:40s} -> p(BBB+)={prob:.3f}  {verdict}")
+        detail = f" (members: {[round(p, 3) for p in probs]})" if n_members > 1 else ""
+        print(f"  {smi[:40]:40s} -> p(BBB+)={prob:.3f}  {verdict}{detail}")
 
 
 if __name__ == "__main__":

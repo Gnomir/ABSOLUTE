@@ -28,7 +28,8 @@ out and never seen during training.
 
 | | Holdout ROC-AUC | Holdout accuracy | Training compute |
 |---|---:|---:|---|
-| **This tool** (default settings) | **0.927** | 0.857 | ~5 min, one CPU core, no GPU |
+| **This tool** (default, 1 model) | **0.927** | 0.857 | ~5 min, one CPU core, no GPU |
+| **This tool** (`--ensemble 2`) | **0.933** | 0.869 | ~10 min, one CPU core, no GPU |
 | Reference: sklearn RandomForest on 2048-bit Morgan fingerprints | ~0.959 | ~0.892 | full sklearn + fingerprinting pipeline |
 
 **This tool is not the most accurate option available.** It trades some
@@ -37,6 +38,15 @@ retrain it from zero, on your own machine, in the time it takes to get
 coffee, and understand every line of what it's doing. If you need the
 best possible accuracy and already have the RandomForest/fingerprinting
 pipeline running, use that instead.
+
+**Ensembling (`--ensemble N`, N=2-5):** trains N independently-initialized
+models and averages their predictions — a standard variance-reduction
+technique (the same idea a RandomForest itself relies on). Measured live
+(RESULTS.md Part 27, K-391): almost the entire real gain arrives at
+**2 members** (+0.0063 ROC-AUC over a single model); going to 5 or 10
+members buys nothing further (0.9328-0.9353, no clear trend). `--ensemble
+2` is the only value worth the extra ~5 minutes; higher values are
+offered for completeness, not because they measurably help.
 
 Two sanity-checked, textbook examples (not cherry-picked beyond being
 well-known): caffeine (well-documented CNS penetrant) scores 0.72
@@ -92,6 +102,21 @@ python predict_smiles.py "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
 #   CN1C=NC2=C1C(=O)N(C(=O)N2C)C             -> p(BBB+)=0.722  BBB+ (likely crosses)
 
 python predict_smiles.py --file my_compounds.smi   # one SMILES per line
+```
+
+Or train the 2-model ensemble for the accuracy bump above (real console
+output from a real run):
+
+```bash
+python train_bbb_screener.py --ensemble 2
+# ...
+# [ensemble] 2 members: solo AUCs = [0.927, 0.9229]
+# [result] HONEST holdout metrics (never seen during training):
+#            accuracy = 0.8694
+#            roc_auc  = 0.9333
+
+python predict_smiles.py "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+#   CN1C=NC2=C1C(=O)N(C(=O)N2C)C  -> p(BBB+)=0.857  BBB+ (likely crosses) (members: [0.722, 0.992])
 ```
 
 ## How it works (for the curious)
