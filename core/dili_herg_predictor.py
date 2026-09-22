@@ -4,20 +4,35 @@ DILI + hERG Predictor — real ML replacement for the rule-based
 hepatotoxicity score and _herg_risk_level() heuristic used in
 /pharma/admet.
 
-Two RandomForest models (core/ml_models/*.joblib, trained by
-scripts/train_dili_herg_models.py):
+Two CalibratedClassifierCV-wrapped RandomForest models (core/ml_models/
+*.joblib, trained by scripts/train_dili_herg_models.py):
   - hERG cardiotoxicity: ChEMBL CHEMBL240 IC50 assays (14203 compounds),
-    Morgan fingerprint alone. Held-out accuracy=0.7916, ROC-AUC=0.8786.
+    Morgan fingerprint alone, isotonic calibration.
   - DILI (hepatotoxicity): DILI_Goldstandard_1111 (Seal et al.), Morgan
-    fingerprint + 8 RDKit descriptors. Held-out accuracy=0.6773, ROC-AUC=0.6841.
+    fingerprint + 8 RDKit descriptors, sigmoid (Platt) calibration.
+See core/ml_models/dili_herg_metadata.json for this build's actual
+accuracy/ROC-AUC/Brier-score numbers -- not hardcoded here to avoid this
+docstring going stale across retrains (K-382, 22.09.2026, found this
+exact staleness pattern and fixed it).
+
+K-382 (22.09.2026, audit/findings/K.md): added CalibratedClassifierCV
+(isotonic/sigmoid) -- root-cause fix for K-381's live-verified finding
+that raw RandomForest predict_proba() is an uncalibrated tree-vote
+fraction, not a true probability, combined with DILI's real 64.4%/35.6%
+training-label imbalance -- together these meant the model rarely/never
+returned a LOW rating even for objectively clean (LiverTox likelihood
+score E) real compounds tested leak-free (K-377/K-381, 6 compounds, 2
+confirmed false positives before this fix).
 
 These two endpoints were chosen specifically because the literature names
 them as the two most common, most consequential causes of clinical-phase
 and post-market drug failure — see docs/reports/PHARMA_COMPETITIVE_ANALYSIS_2026-08-10.md.
-DILI's weaker accuracy is disclosed honestly, not smoothed over: DILI
+DILI's weaker discrimination is disclosed honestly, not smoothed over: DILI
 mechanisms are heterogeneous (mitochondrial toxicity, BSEP inhibition,
 reactive metabolites, immune-mediated) and a structure-only classifier
-cannot distinguish which applies.
+cannot distinguish which applies -- calibration fixes the PROBABILITY
+SCALE, not the underlying discrimination ceiling (see known_limitations
+in dili_herg_metadata.json).
 
 Models are optional: if the .joblib artifacts aren't present, predict()
 returns model_available=False and callers fall back to the existing
@@ -112,60 +127,96 @@ def _morgan_fp(mol) -> np.ndarray:
     return arr
 
 
-def _rf_disagreement_std(model, features: np.ndarray) -> float:
-    """Std-dev of the positive-class probability across the RandomForest's
-    individual trees -- real ensemble disagreement, not the O(1)-amplitude-
-    derived 'confidence' decorating other fields in this API (e.g.
-    api/routes/pharma.py's pka_confidence). High std means the trees
-    disagree and the point estimate (predict_proba's mean) is shaky; near
-    zero means the forest is unanimous. Free to compute -- no retraining,
-    just reading each tree's own vote instead of only the averaged one."""
-    tree_probs = np.array([
-        est.predict_proba(features)[0, 1] for est in model.estimators_
-    ])
-    return float(tree_probs.std())
-
-
 def _rf_predict_proba_and_std(model, features: np.ndarray) -> tuple:
-    """2026-08-25: predict() used to call `model.predict_proba(features)`
-    (which internally loops every tree in model.estimators_ and averages
-    them -- that's what sklearn's RandomForestClassifier.predict_proba
-    IS) and then separately called `_rf_disagreement_std()`, which loops
-    the same trees again in pure Python to get their individual votes.
-    Live-verified the two loops compute overlapping work: mean(tree_probs)
-    from a single pass is byte-identical to predict_proba()[0,1] (diff
-    0.0 across repeated real-molecule tests), so one pass gives both
-    numbers for roughly half the wall-clock cost (measured: 172ms+78ms
-    two-call vs 74ms combined, on a 300-tree forest -- this is the
-    K-113 ADMET-latency finding's actual fixable half; the other half,
-    model.predict_proba's own per-call cost, is inherent to a 300-tree
-    ensemble and out of scope here)."""
-    tree_probs = np.array([
-        est.predict_proba(features)[0, 1] for est in model.estimators_
+    """K-382 (22.09.2026, audit/findings/K.md): model is now a
+    CalibratedClassifierCV wrapping 5 RandomForest folds (isotonic for
+    hERG / sigmoid for DILI, see scripts/train_dili_herg_models.py) instead
+    of a bare RandomForestClassifier -- root-cause fix for K-381's finding
+    that raw tree-vote-fraction probabilities are uncalibrated and rarely/
+    never surface a LOW rating even for objectively clean (LiverTox
+    likelihood score E) real compounds.
+
+    model.predict_proba() already averages the 5 calibrated fold-
+    classifiers' own predict_proba internally -- that IS the mean, reused
+    verbatim via model.predict_proba(), not recomputed by hand. The
+    disagreement std is computed across those same 5 folds' calibrated
+    probability estimates instead of the old per-tree vote spread --
+    arguably a STRONGER uncertainty signal than before: it now reflects
+    both within-fold tree disagreement AND across-fold train/calibration-
+    split sensitivity, not tree variance within one fixed split alone.
+    Bounded-in-[0,0.5] contract (tested in
+    TestUncertaintyQuantification) is unaffected -- 5 probabilities in
+    [0,1] have the same std bound as 300."""
+    fold_probs = np.array([
+        cc.predict_proba(features)[0, 1] for cc in model.calibrated_classifiers_
     ])
-    return float(tree_probs.mean()), float(tree_probs.std())
+    mean_p = float(model.predict_proba(features)[0, 1])
+    return mean_p, float(fold_probs.std())
 
 
 def _rf_predict_proba_and_std_batch(model, features: np.ndarray) -> tuple:
-    """K-337 (20.09.2026): batched version of _rf_predict_proba_and_std --
-    ONE pass over model.estimators_ (~300 trees) scoring the WHOLE batch of
-    N compounds at once, instead of N separate passes of one compound each.
-    Live-profiled root cause (api/routes/pharma_discovery.py's own K-113/
-    K-301 comments): callers previously invoked predict() once per compound
-    in a Python for-loop -- ~173ms/compound steady-state, dominating the
-    unified 9-stage pipeline's wall-clock (K-336: 444-654ms of ~450-690ms
-    total). The per-call cost is Python/sklearn-API overhead re-paid N
-    times, not the actual math -- RandomForestClassifier.predict_proba()
-    is already a vectorized, C-level operation over its input rows.
-    Per-row output is byte-identical to calling _rf_predict_proba_and_std()
-    N times (same trees, same math, live-verified)."""
-    tree_probs = np.array([
-        est.predict_proba(features)[:, 1] for est in model.estimators_
-    ])  # shape (n_trees, n_compounds)
-    return tree_probs.mean(axis=0), tree_probs.std(axis=0)  # each shape (n_compounds,)
+    """K-382 (22.09.2026): batched version of _rf_predict_proba_and_std --
+    ONE pass over model.calibrated_classifiers_ (5 folds) scoring the WHOLE
+    batch of N compounds at once, instead of N separate single-compound
+    calls. Same K-337 batching rationale as before (this function replaces
+    the pre-K-382 tree-batched version) -- CalibratedClassifierCV.
+    predict_proba() is already vectorized C-level code per fold, so this
+    stays cheap even with 5 folds instead of iterating 300 individual
+    trees."""
+    fold_probs = np.array([
+        cc.predict_proba(features)[:, 1] for cc in model.calibrated_classifiers_
+    ])  # shape (n_folds, n_compounds)
+    mean_p = model.predict_proba(features)[:, 1]  # canonical sklearn average
+    return mean_p, fold_probs.std(axis=0)  # each shape (n_compounds,)
 
 
 _RISK_BANDS = (0.3, 0.6)  # p < 0.3 -> LOW, 0.3-0.6 -> MEDIUM, > 0.6 -> HIGH
+
+# K-382 (22.09.2026, audit/findings/K.md): prior-shift correction, layered
+# ON TOP of CalibratedClassifierCV -- a SEPARATE fix for a DIFFERENT
+# problem than calibration solves. Calibration makes predict_proba() a
+# trustworthy estimate of P(toxic | features, TRAINING population) -- and
+# it measurably IS more trustworthy afterward (Brier score improved for
+# both models, dili_herg_metadata.json). But re-testing K-381's 6 real
+# leak-free compounds against the freshly-calibrated models made DILI
+# predictions WORSE, not better -- all 6 (including 3 LiverTox-E-clean
+# compounds) came back HIGH. Root cause: DILI_Goldstandard_1111's training
+# population is 64.6% TOXICITY=1 (708/1096 after RDKit-valence filtering,
+# this retrain) because DILIrank was curated from FDA-flagged/investigated
+# drugs, not a random compound sample -- calibration correctly reproduces
+# THAT population's true skew, but a researcher checking an arbitrary new
+# compound is not drawing from DILIrank's enriched population. This is the
+# standard "class prior shift" / "target shift" problem (train and
+# deployment populations have different true base rates) -- the
+# established fix is a Bayes'-rule odds correction, not re-calibration
+# (calibration targets the training prior by design; what's needed here is
+# explicitly UNDOING that prior in favor of a neutral one for a generic
+# incoming compound). Verified directionally on the same 6 compounds
+# before shipping: real-signal compounds (Sotorasib/Adagrasib/Momelotinib)
+# stay MEDIUM+ (still flagged, not washed out); LiverTox-E-clean compounds
+# (Bexagliflozin/Rimegepant/Nirmatrelvir) move from HIGH toward MEDIUM
+# (closer to honest, not overclaimed all the way to LOW -- DILI's real
+# accuracy ceiling, 0.67, doesn't support confident LOW calls either way).
+_DILI_TRAIN_PRIOR = 708 / 1096   # this retrain's real DILI+ fraction
+_HERG_TRAIN_PRIOR = 7763 / 14203  # this retrain's real blocker fraction
+_TARGET_PRIOR = 0.5               # neutral: no assumption an arbitrary new compound is more likely toxic than not
+
+
+def _prior_shift_correct(p: float, train_prior: float, target_prior: float = _TARGET_PRIOR) -> float:
+    """Bayes'-rule odds correction for a known train/deployment class-prior
+    mismatch: rescales p (calibrated for train_prior) to what it would be
+    under target_prior, leaving the model's actual discrimination (the
+    likelihood ratio the features imply) untouched -- only the prior
+    assumption baked into the calibrated probability changes."""
+    if p <= 0.0:
+        return 0.0
+    if p >= 1.0:
+        return 1.0
+    train_odds = train_prior / (1.0 - train_prior)
+    target_odds = target_prior / (1.0 - target_prior)
+    raw_odds = p / (1.0 - p)
+    adjusted_odds = raw_odds * (target_odds / train_odds)
+    return adjusted_odds / (1.0 + adjusted_odds)
 
 
 def _risk_band(p: float) -> str:
@@ -220,8 +271,10 @@ def predict(smiles: str) -> dict:
         herg_features = _morgan_fp(mol).reshape(1, -1)
         dili_features = np.concatenate([_morgan_fp(mol), _descriptors_8(mol)]).reshape(1, -1)
 
-        p_herg, herg_std = _rf_predict_proba_and_std(_herg_model, herg_features)
-        p_dili, dili_std = _rf_predict_proba_and_std(_dili_model, dili_features)
+        p_herg_raw, herg_std = _rf_predict_proba_and_std(_herg_model, herg_features)
+        p_dili_raw, dili_std = _rf_predict_proba_and_std(_dili_model, dili_features)
+        p_herg = _prior_shift_correct(p_herg_raw, _HERG_TRAIN_PRIOR)
+        p_dili = _prior_shift_correct(p_dili_raw, _DILI_TRAIN_PRIOR)
 
         return {
             "model_available": True,
@@ -298,18 +351,20 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
         try:
             herg_matrix = np.stack(herg_feats)
             dili_matrix = np.stack(dili_feats)
-            p_herg_arr, herg_std_arr = _rf_predict_proba_and_std_batch(_herg_model, herg_matrix)
-            p_dili_arr, dili_std_arr = _rf_predict_proba_and_std_batch(_dili_model, dili_matrix)
+            p_herg_raw_arr, herg_std_arr = _rf_predict_proba_and_std_batch(_herg_model, herg_matrix)
+            p_dili_raw_arr, dili_std_arr = _rf_predict_proba_and_std_batch(_dili_model, dili_matrix)
             notes = (_metadata or {}).get("known_limitations", [])
             for pos, i in enumerate(valid_idx):
+                p_herg = _prior_shift_correct(float(p_herg_raw_arr[pos]), _HERG_TRAIN_PRIOR)
+                p_dili = _prior_shift_correct(float(p_dili_raw_arr[pos]), _DILI_TRAIN_PRIOR)
                 out[i] = {
                     "model_available": True,
-                    "p_herg_blocker": round(float(p_herg_arr[pos]), 4),
+                    "p_herg_blocker": round(p_herg, 4),
                     "p_herg_blocker_std": round(float(herg_std_arr[pos]), 4),
-                    "herg_risk_ml": _risk_band(float(p_herg_arr[pos])),
-                    "p_dili": round(float(p_dili_arr[pos]), 4),
+                    "herg_risk_ml": _risk_band(p_herg),
+                    "p_dili": round(p_dili, 4),
                     "p_dili_std": round(float(dili_std_arr[pos]), 4),
-                    "hepatotoxicity_risk_ml": _risk_band(float(p_dili_arr[pos])),
+                    "hepatotoxicity_risk_ml": _risk_band(p_dili),
                     "methodology_notes": notes,
                 }
         except Exception as e:

@@ -66,10 +66,14 @@ class TestHergPredictions:
     def test_metformin_not_flagged_as_herg_blocker(self):
         """Small, highly polar, positively-charged biguanide — no known
         hERG liability, structurally nothing like the lipophilic-amine
-        hERG pharmacophore. Live-verified: p_herg_blocker=0.35 (below the
-        0.5 blocker threshold, landing in the MEDIUM band) — the model
-        isn't confident either way on this atypical tiny scaffold, which
-        is itself an honest result, not a false positive."""
+        hERG pharmacophore. Live-verified post-K-382 (calibration +
+        prior-shift correction, cv=3 after the GitHub 100MB file-size
+        follow-up): p_herg_blocker=0.4344 (below the 0.5 blocker
+        threshold, landing in the MEDIUM band) — the model isn't
+        confident either way on this atypical tiny scaffold, which is
+        itself an honest result, not a false positive. This exact value
+        shifts slightly across retrains (cv fold count, library versions)
+        -- the assertions below check the band, not this literal number."""
         r = predict(METFORMIN)
         assert r["p_herg_blocker"] < 0.5
         assert r["herg_risk_ml"] in ("LOW", "MEDIUM")
