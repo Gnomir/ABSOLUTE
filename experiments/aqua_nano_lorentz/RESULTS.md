@@ -1065,6 +1065,77 @@ LR-стеля — реальний, але, ймовірно, не єдиний 
 ідентифікована причина, специфічна для Gauss-Seidel-динаміки саме
 при більшому N.
 
+## Частина 21 — PyTorch/CUDA-порт: Colab GPU-підготовка + жива CPU-перевірка (22.09.2026)
+
+**Джерело:** партнер: "можливо продовжити навчання моделі, як на сайті
+Google (Colab)... підготуй для Colab з GPU CUDA. Та запускати онлайн на
+CPU." Rust-крейт (`src/lib.rs`) навчається через blocked Gauss-Seidel
+(по-вагова greedy пошукова процедура — для кожного chunk ваг повний
+прямий прохід по всьому батчу на кожен кандидат +lr/-lr, паралельно
+Rayon-потоками по CPU-ядрах). Це CPU-cache-орієнтований алгоритм:
+паралелізм тут — "багато незалежних повних-батч обчислень", не "один
+великий матричний добуток" — тому він НЕ пришвидшується на GPU без зміни
+самого оптимізатора. Свідоме, задокументоване рішення: справжній
+градієнтний спуск (autograd + Adam) — природний спосіб отримати вигоду
+від GPU для ТІЄЇ Ж архітектури прямого проходу (Lorentz-добуток,
+динамічна beta, Taylor-sparsemax, сферична L2-нормалізація токена,
+лінійна readout-голова — відтворені з `lib.rs` рядок-в-рядок,
+`colab/aqua_lorentz_pytorch.py`). Це чесна заміна оптимізатора, не тиха
+підміна того, що вимірюється.
+
+**Реалізація:** `colab/aqua_lorentz_pytorch.py` (модель+тренування,
+device-agnostic), `colab/prepare_b3db_pytorch.py` (ті самі RDKit-фічі,
+що `prepare_b3db_multitoken.py`, з автозавантаженням реального B3DB TSV
+з публічного джерела, якщо локальної копії немає — портативність під
+Colab), `colab/AQUA_Nano_Lorentz_Colab.ipynb` (самодостатній ноутбук:
+не клонує приватний репозиторій — лише публічний датасет + вбудований
+код моделі, з огляду на позначку `ГРИФ: ЦІЛКОМ ТАЄМНО` у `lib.rs`).
+
+### Живо перевірено — локально, CPU, той самий спліт що Частина 19/20
+
+Той самий B3DB seq_len=3 спліт (n_train=2000, n_holdout=500,
+split_seed=42, l2_lambda=0.05), архітектура ідентична Rust-версії.
+
+| Прогін | Оптимізатор | Епох | Час | Holdout AUC | Best epoch |
+|---|---|---|---|---|---|
+| Частина 19 (Rust GS) | Gauss-Seidel | 60 | ~65 хв | **0.9002** | 8/60 |
+| Частина 21 (PyTorch/Adam, короткий) | Adam | 60 | **0.9с** | 0.8929 (ще зростає) | 60/60 |
+| **Частина 21 (PyTorch/Adam, повний)** | Adam | 2000 | **20.4с** | **0.9015** | 138/2000 |
+| sklearn RandomForest (N=7803) | — | — | — | 0.9593 | — |
+
+**Чесний висновок: дві повністю різні оптимізаційні процедури (по-вагова
+Gauss-Seidel і backprop+Adam) на ідентичній архітектурі сходяться до
+практично однієї стелі holdout AUC (~0.90)** — сильний доказ, що ця
+стеля (проти sklearn RF 0.9593) є властивістю класу моделі/фіч, а не
+артефактом конкретного оптимізатора чи випадковим недотюнінгом Rust-версії.
+Після epoch 138 модель монотонно перенавчається (train BCE 0.10-0.13,
+holdout BCE зростає до 0.7+) — той самий early-stopping урок, що
+Частина 19 вже задокументувала для Gauss-Seidel-версії, підтверджений
+незалежно другим оптимізатором.
+
+**Практичний бонус, не заявлений заздалегідь:** той самий масштаб
+(N=2000/500) — 20.4с на CPU у PyTorch/Adam проти ~65 хв у Rust GS —
+приблизно **190× швидше на тому самому CPU**, ще до GPU. Причина
+очевидна з опису вище: Adam — O(1) матричних множень за епоху,
+Gauss-Seidel — O(кількість_ваг × розмір_батчу) окремих оцінок. Це
+відкриває реальну можливість повторити Частину 15/16 (N=6240, де
+Gauss-Seidel дав контрінтуїтивну регресію) за секунди-хвилини замість
+98 хвилин — не зроблено в цьому проході, залишено як наступний крок.
+
+**Чесна межа: GPU-прогін НЕ виконано** (немає GPU в цій машині/сесії —
+`torch.cuda.is_available() == False` тут, підтверджено живо). Ноутбук
+підготовлений і структурно ідентичний CPU-версії (`resolve_device()`
+автоматично бере CUDA, коли є) — але сам факт "працює на GPU так само
+коректно" не перевірено, лише логічно випливає з device-agnostic коду
+й того, що PyTorch-операції (`einsum`, `acosh`, `clamp`) реалізовані
+на CUDA ідентично до CPU. Партнер (чи наступна сесія з доступом до
+Colab) має реально запустити ноутбук на GPU-рантаймі, щоб закрити цю
+верифікацію.
+
+**Файли:** `colab/aqua_lorentz_pytorch.py`, `colab/prepare_b3db_pytorch.py`,
+`colab/AQUA_Nano_Lorentz_Colab.ipynb`, `run_part21_pytorch_port.py`,
+`part21_pytorch_gpu_port_result.json`.
+
 ## Як відтворити
 
 ```bash
@@ -1123,4 +1194,14 @@ train_inp, train_tgt, train_msk, n_train, hold_inp, hold_tgt, hold_msk, n_hold =
 history, w_q, w_k, w_v, w_out, b_out = aqua_nano_lorentz.run_readout_head_training_gs(60, 0.05, train_inp, train_tgt, train_msk, 1, 0.05, 128)
 print('train:', aqua_nano_lorentz.evaluate_holdout_v2(w_q, w_k, w_v, w_out, b_out, train_inp, train_tgt, train_msk, 1))
 print('holdout:', aqua_nano_lorentz.evaluate_holdout_v2(w_q, w_k, w_v, w_out, b_out, hold_inp, hold_tgt, hold_msk, 1))
+
+# PyTorch/CUDA порт (Частина 21) -- ЛОКАЛЬНО, CPU (device auto-detect, бере
+# CUDA сам, якщо є):
+cd "D:\A.B.S.O.L.U.T.E\experiments\aqua_nano_lorentz"
+PYTHONIOENCODING=utf-8 "D:\A.B.S.O.L.U.T.E\.venv\Scripts\python.exe" run_part21_pytorch_port.py
+
+# PyTorch/CUDA порт -- COLAB (GPU CUDA, якщо в сесії підключено GPU, інакше
+# сам працює на CPU-рантаймі Colab): завантажити
+# colab/AQUA_Nano_Lorentz_Colab.ipynb на https://colab.research.google.com/,
+# Runtime > Change runtime type > GPU (T4, безкоштовно), Runtime > Run all.
 ```
