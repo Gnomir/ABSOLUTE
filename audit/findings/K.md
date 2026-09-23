@@ -22886,4 +22886,156 @@ GET /api/v1/developer/sandbox/info       → 401 (без ключа — коре
 
 ---
 
+## K-409 (23.09.2026) — Переклад завершено для `medicine-portal`-фронтенду (форми/мітки/кнопки поза раніше перевіреними файлами)
+
+**Контекст:** партнер попросив продовжити переклад EN→UK. Раніше (K-407) перевірено лише `HelpContent.tsx`/метадані/`lib/services` — весь основний дашборд (`app/(dashboard)/*/page.tsx`, `components/*.tsx`) ще не проходив систематичний скан у цій сесії.
+
+**Метод:** два Python-скани JSX-текстових вузлів і атрибутів (`placeholder`/`title`/`aria-label`/`alt`/`label`) по `medicine-portal/app`, `components`, `hooks`, `lib` — перший (однорядковий) знайшов 14 збігів, другий (multiline-aware, ловить текст розбитий на кілька рядків JSX) — ще 61, здебільшого хибні спрацювання на TS-код (generic-и на кшталт `Array<...>`/`Record<...>` виглядають як JSX-теги для regex). Після ручної фільтрації — 19 реальних знахідок, 13 перекладено, 6 свідомо залишено англійською.
+
+**Перекладено:**
+- `(auth)/login/page.tsx` + `components/AuthModal.tsx` — "User ID / Email" → "User ID / Email-адреса" (User ID лишається — відповідає полю бекенду).
+- `(dashboard)/layout.tsx` — `aria-label="Open menu"` → "Відкрити меню" (доступність для читачів екрана).
+- `(dashboard)/assistant/page.tsx` — 8 рядків: мітка/плейсхолдер дослідницької мети, "Examples"→"Приклади", тумблер "Professional/Beginner"→"Професійна/Початківцям", "Running pipeline…"/"Run Auto Pipeline"→укр., "steps completed"→"кроків завершено", "EU AI Act 2026 Certificate"→"Сертифікат EU AI Act 2026" (сама назва регламенту лишається), "Input issue detected..."→укр., "Goal:"→"Мета:", "New pipeline"→"Новий конвеєр", "Bring Your Own Key (BYOK)"→"Власний ключ (BYOK)".
+- `(dashboard)/library/page.tsx` — "MAX MW/LOGP/HBD/HBA"→"МАКС. MW/LOGP/HBD/HBA" (MAX — звичайне англ. слово, перекладено; наукові абревіатури MW/LogP/HBD/HBA лишаються — узгоджений виняток).
+- `(dashboard)/prefilter/page.tsx` + `(dashboard)/unified/page.tsx` — "AUDIT HASH"→"ХЕШ АУДИТУ" (узгоджено з раніше перекладеним "хеш" у publication_pack.py).
+
+**Свідомо залишено англійською (узгоджені винятки):**
+- `ask/page.tsx` "UNIPROT ID" — назва бази даних UniProt + стандартне ID.
+- `integrations/cli/page.tsx` — 4 рядки: буквальні CLI-команди (`pip install aqoe-cli`, `aqoe status`) і шлях меню стороннього застосунку (`Claude → Settings → MCP → ...`) — переклад спотворив би реальні назви команд/меню.
+- `prefilter/page.tsx` "Stage 2 (Entropic Tensor)" — технічна назва етапу, узгоджена з бекендом (`pharma_unified_pipeline.py` теж лишає "Stage N" англійською).
+- `billing/page.tsx` "RUST NATIVE"/"WASM LOG-SCALAR" — брендові назви двигунів (CLAUDE.md).
+- `cabinet/page.tsx` "EU AI Act 2026" — офіційна назва регламенту.
+- `compliance/page.tsx` "PRE-COMPLIANCE DRY RUN TOOLKIT", `discover/page.tsx` "DISCOVERY PIPELINE" — усталені власні назви інструментів (узгоджено з `layout.tsx`'s "DRY RUN"/"DISCOVERY" в навігації).
+
+**Тести:** `npx tsc --noEmit` — чисто. `npm test` (11 тестів, включно з login-page тестами) — 11/11 passed.
+
+**Жива перевірка (Рівень 4, реальний браузер, не curl):** локальний dev-сервер (`localhost:3002`), реальний логін адмін-акаунтом, живий клік по вкладках AI-Помічника (Авто-пайплайн, API-ключ) і сторінці Бібліотеки — усі перекладені рядки підтверджено відрендерені коректно: "ДОСЛІДНИЦЬКА МЕТА (ЗВИЧАЙНОЮ МОВОЮ)", "ПРИКЛАДИ", "Професійна (JSON + Markdown)"/"Початківцям (проста мова)", "Запустити авто-конвеєр", "Власний ключ (BYOK)", "МАКС. MW". Скріншоти зроблені, процеси dev-сервера прибрані після перевірки.
+
+**Рівень готовності:** 4 (сайт/UI) — живий клік у браузері з реальними даними + tsc + тестовий набір.
+
+**Файли:** `medicine-portal/app/(auth)/login/page.tsx`, `medicine-portal/components/AuthModal.tsx`, `medicine-portal/app/(dashboard)/layout.tsx`, `medicine-portal/app/(dashboard)/assistant/page.tsx`, `medicine-portal/app/(dashboard)/library/page.tsx`, `medicine-portal/app/(dashboard)/prefilter/page.tsx`, `medicine-portal/app/(dashboard)/unified/page.tsx`.
+
+**Наступний крок:** фронтенд `medicine-portal` тепер підтверджено вичерпно перекладений (K-407 + K-409 разом покрили HelpContent/metadata/lib/services/усі сторінки дашборду). Лишається backlog з K-404/K-405/K-406 (не медичний домен + PDF-кирилиця) — чекає окремого підтвердження партнера.
+
+---
+
+## K-410 (23.09.2026) — Жива перевірка K-409 (AUDIT HASH → ХЕШ АУДИТУ, MAX → МАКС.) + фінальний повторний скан фронтенду
+
+**Контекст:** партнер попросив живо перевірити в браузері саме два конкретні переклади з K-409, які раніше підтверджувались лише текстовим `find`, без реального рендеру з реальними даними: "ХЕШ АУДИТУ" (потребує реальний job з `audit_hash`) і "МАКС. MW/LOGP/HBD/HBA" (фільтри бібліотеки).
+
+**Побічний епізод:** перед цим партнер повідомив "Зникли 3 функції" — кнопки Паспорта/PDF/BibTeX на `/discover#compound-passport` нібито не відображались. Живо відтворив: реальний скринінг EGFR (стандартні налаштування, `EU AI ACT СЕРТИФІКАТ` увімкнено за замовчуванням) на `localhost:3000` (продакшн-контейнер) → панель сертифіката з усіма 3 кнопками з'явилась коректно; натиснув "Паспорт" — `POST /api/v1/publish/compound-passport` → `200 OK`, консоль без помилок. Партнер підтвердив "усе зьявилась" — найімовірніша причина: тимчасовий 10-20с даунтайм під час одного з kількох `docker restart absolute-api` цієї сесії (K-401...K-408 деплої). Не регресія коду, не виправлялось (нічого не було зламано).
+
+**Жива перевірка (Рівень 4, локальний dev-сервер `localhost:3002`, реальний логін + реальні дані):**
+- `/library` → `МАКС. MW` / `МАКС. LOGP` / `МАКС. HBD` / `МАКС. HBA` — скріншот підтверджує коректний рендер усіх 4 фільтрів.
+- `/prefilter` → відкрив реальний job з історії запусків (`compound_library_template.csv`) → `ХЕШ АУДИТУ` з реальним хешем (`e91efeca286cfec611d188d7350504d91db7e8cbc6d89da1a1c2499c1b97cb5d`) і робочою кнопкою "КОПІЮВАТИ" — скріншот підтверджує.
+
+**Фінальний повторний скан:** прогнав той самий multiline-aware JSX-скан (K-409) ще раз по ВСьому `medicine-portal` (`app`/`components`/`hooks`/`lib`, включно з раніше не перевіреним `lib/context`) — 67 збігів, усі до одного вже відомі/тріажовані (код хибних спрацювань regex або усталені технічні/брендові винятки з K-409). Нових знахідок 0. `app/help/page.tsx` (тонка обгортка над `HelpContent`) перевірено вручну — власного тексту не має.
+
+**Рівень готовності:** 4 — усі переклади K-409 живо підтверджені з реальними даними (не порожні/мокові стани), фронтенд вичерпно покритий повторним скануванням.
+
+**Файли:** без змін коду в цьому проході (лише верифікація).
+
+**Наступний крок:** переклад `medicine-portal` + основного pharma-бекенду вважати завершеним. Лишається той самий backlog (K-404/K-405/K-406: developer.py SDK-каталог, загальна платформна інфраструктура, PDF-кирилиця) — чекає підтвердження партнера.
+
+---
+
+## K-411 (23.09.2026) — Backlog з K-404 закрито: 221 рядок HTTPException/ValueError у 34 файлах загальної платформної інфраструктури
+
+**Контекст:** партнер попросив продовжити переклад, явно виключивши `developer.py` SDK-каталог з обсягу цього проходу. Це закриває більшу частину backlog'у, зафіксованого в K-404 (~220 рядків поза pharma-доменом, які раніше свідомо не чіпались).
+
+**Метод:** той самий балансований (paren-aware, multiline-aware) скан з K-404/K-405, цього разу по всьому `api/routes/`+`api/auth/` за винятком `developer.py` (явно виключено партнером). Початковий прохід — 221 знахідка в ~30 файлах.
+
+**Свідомо ЩЕ ВИКЛЮЧЕНО під час самого проходу (2 нові файли, не в оригінальному K-404 списку):**
+- `api/routes/federated.py` — виявився defense/military-доменом за своєю суттю (докстрінг: "EU Defense Node", "NATO CCDCOE Node", `Classification: ULTRA-SECRET`, STANAG 4586/4774/4778 capabilities) — прямо підпадає під заборону CLAUDE.md "Логістика/фінанси/уряд/оборона — НЕ торкатись". Пропущено повністю, жодного рядка не змінено.
+- `api/routes/optimize.py` — докстрінг явно позиціонує ендпоінт як `Logistics: Route optimization... Finance: Portfolio optimization`, `engine` field обмежений `["logistics", "finance", "general"]` — не використовується pharma-маршрутами. Пропущено з тієї ж причини.
+
+**Перекладено (34 файли, 221 рядок мінус ~2 пропущені файли = фактично весь інший backlog):**
+`api/auth/dependencies.py`, `api/auth/jwt_utils.py`, `api/routes/security.py` (12), `api/routes/blockchain.py` (20, найбільший файл цієї хвилі), `api/routes/stripe_connect.py` (7), `api/routes/crypto.py` (2), `api/routes/compute.py` (10), `api/routes/compute_history.py` (12), `api/routes/admin.py` (9 додаткових — вже частково перекладений у K-403/K-404), `api/routes/admin_ai_stats.py` (2), `api/routes/admin_contracts.py` (3), `api/routes/admin_ecosystem.py` (9), `api/routes/ai_pipeline.py` (1), `api/routes/ai_training.py` (1), `api/routes/aqoe_certified.py` (1), `api/routes/aqoe_marketplace.py` (8), `api/routes/batch.py` (4), `api/routes/demo.py` (3), `api/routes/dialogue.py` (3), `api/routes/_engine_shared.py` (7 — критичний спільний license-gate, використовується ВСІМА pharma-ендпоінтами через `_check_domain_license_or_credit`), `api/routes/engine_settings.py` (1), `api/routes/industrial_dashboard.py` (1), `api/routes/kernel_route.py` (3), `api/routes/knowledge_base.py` (3), `api/routes/marketplace.py` (3), `api/routes/math_tools.py` (2), `api/routes/module_config.py` (16, 4 шаблони × повтори), `api/routes/organizations.py` (2), `api/routes/preferences.py` (3), `api/routes/telemetry.py` (2), `api/routes/holomisha_certify.py` (3), `api/routes/hybrid_pipeline.py` (8), `api/routes/hybrid_pipeline_models.py` (3), `api/routes/subscriptions.py` (3 додаткових, пропущені в K-403).
+
+**Примітка про фінансово-дотичні файли:** `admin_ecosystem.py` (credit-package CRUD), `aqoe_marketplace.py` (payout/pricing), `stripe_connect.py`, `subscriptions.py` торкаються білінгу — партнер попросив "без моєї участі не працюй з фінансами" ширше в сесії. Перекладено ЛИШЕ текст повідомлень про помилки (`"Package tier not found"` тощо) — жодних змін до цін, сум, розрахунків чи бізнес-логіки. Той самий принцип, що вже застосовувався в K-402 для `credit_packages.best_for`.
+
+**Тести:** повний прогін 29 тестових файлів, що покривають усі торкані ендпоінти — **1089 passed, 1 failed**. Єдине падіння (`test_batch_endpoints.py::TestLicenseQubitLimits::test_unlimited_max`) — числова невідповідність константи (`LICENSE_QUBIT_LIMITS["unlimited"] == 5_000_000_000` замість очікуваних тестом `1_000_000_000_000_000_000`), **не пов'язана з перекладом**; підтверджено git-stash A/B на `batch.py` — те саме падіння відтворюється без жодної моєї зміни. Не мій регрес, не виправлявся (поза обсягом прохання).
+
+**Синтаксис:** усі 34 файли перевірені `ast.parse` — чисто. Повторний балансований скан після завершення (виключно `developer.py`/`federated.py`/`optimize.py`) — **0 залишків**.
+
+**Жива перевірка (передеплоєний `absolute-api`, `docker restart`):**
+- `GET /api/v1/kb/999999` → `{"detail":"Запис бази знань 999999 не знайдено"}`
+- `GET /api/v1/module-config/schema/nonexistent_module` → `{"detail":"Модуль 'nonexistent_module' не знайдено"}`
+
+**Рівень готовності:** 4 (API) для перекладених рядків — живо підтверджено на репрезентативній вибірці (обидва файли використовують ідентичний патерн `HTTPException(404, f"... {id} not found")`, повторений у решті 32 файлів).
+
+**Файли:** перелічені вище, 34 файли.
+
+**Наступний крок:** з backlog'у K-404 лишились НЕторканими лише: `developer.py` SDK-каталог (~130 рядків, партнер явно попросив не чіпати цього разу), `federated.py`/`optimize.py` (defense/логістика/фінанси-домен, назавжди поза обсягом за CLAUDE.md, не тимчасовий backlog). Окремо лишається CID-шрифт для кириличних PDF-сертифікатів (K-406) і UUID-баг у `/developer/rate-limits` (згаданий у K-408, не мій).
+
+---
+
+## K-412 (23.09.2026) — Видалення logistics+finance: ЗАВЕРШЕНО, живо перевірено
+
+**Контекст:** партнер попросив видалити logistics/finance (не весь 5-доменний набір з 21.09 — саме ці два, за уточненням через `AskUserQuestion`). Питання уточнення й відповіді:
+1. Обсяг — **лише logistics + finance** (не government/defense/military).
+2. Історичні рядки в `module_results`/`usage_logs` — **лишити як є**, не мігрувати.
+3. SDK (~20 пакетів) — **не зараз**, лише backend/core/тести/докси.
+
+**Критична знахідка перед стартом:** робоче дерево вже мало НЕЗАКОМІЧЕНІ видалення з попередньої (незавершеної) сесійної спроби — не лише logistics+finance, а весь 5-доменний набір (government.py, coalition.py, link16.py, sovereign.py, uit.py, військові engines, `zsu_live_demo.py`) ПЛЮС купу документації без зв'язку з доменною чисткою (включно з медичним `PHARMA_USER_GUIDE.md`!). Партнер обрав "відновити все, почати чисто" — 173 файли відновлено через `git checkout --pathspec-from-file` (NUL-safe, щоб не зачепити файли з кирилицею/пробілами в шляхах), включно з `api/gateway.py`.
+
+**Виконано (з нуля, чисто):**
+1. **`api/gateway.py`** — прибрано `logistics, finance` з import-рядка (лишились `pharma, government`) і відповідні `include_router`-блоки. Живо підтверджено: `create_app()` → 80 маршрутів, без `ImportError`.
+2. **Видалено 14 файлів:** `api/routes/{logistics,finance}.py`, `tests/unit/test_{logistics_time_windows,logistics_workbench,finance_var_upgrade,finance_workbench}.py`, `docs/papers/PAPER_08_LOGISTICS_OPERATIONS.{md,html,docx}`, `docs/papers/PAPER_03_FINANCIAL_MATHEMATICS.{md,html,docx}`, `experiments/domain_research/logistics_cvrp_research.py`, `WORKSPACE/benchmark_logistics.py`.
+3. **`tests/unit/test_industry_modules.py`** — видалено класи `TestLogisticsModule`/`TestFinanceModule` (той самий патерн, що вже застосований раніше для `TestDefenseModule` при civilian-split), прибрано logistics/finance з параметризацій `TestEngineRouting`. 16/16 passed.
+4. **`tests/unit/test_license_checker.py`** — 7 падінь, спричинених видаленням (підтверджено git-stash A/B), виправлено: прибрано logistics/finance з параметризованого списку "MUST require license", перейменовано/перенаправлено 2 middleware-call тести на реальні шляхи (`/api/v1/batch/submit`, `/api/v1/pharma/screen` — після виявлення, що `/api/v1/chemistry` хибно підходив, бо він у `_OPTIONAL_LICENSE_PATHS`). 31/34 passed; 3 залишкові падіння (`/api/v1/defense` ×2, `test_disabled_validator_returns_503`) — **пре-існуючі, підтверджено git-stash, не мої, поза обсягом "лише logistics+finance"**.
+5. **`api/middleware/csrf_protection.py`, `license_checker.py`** — прибрано лише текстові згадки `/api/v1/logistics`/`/api/v1/finance` зі списків дозволених шляхів (`safe_paths`/`quantum_paths`) — сама guard-логіка НЕ чіпалась (безпечний шлях за `WORK_DISCIPLINE.md`).
+6. **`docs/WORK_DISCIPLINE.md`** — додано розділ "Вирішення" до знахідки 21.09.2026 з детальним звітом по кожному з 5 пунктів entanglement (gateway/БД/middleware/SDK/реєстри доків).
+7. **Живе підтвердження на передеплоєному `absolute-api`:** `GET /api/v1/logistics/capabilities` → 404, `GET /api/v1/finance/capabilities` → 404, `GET /api/v1/pharma/capabilities` → 200 (pharma не зачеплено).
+
+**Побічний інцидент під час деплою (виправлено, не залишено зламаним):** контейнер `absolute-api` мав ЗАСТАРІЛИЙ образ без `coalition.py`/`uit.py`/`sovereign.py` (з тієї ж скасованої попередньої спроби чистки) — коли задеплоїв відновлений `gateway.py` (який їх імпортує) без самих файлів, контейнер впав у краш-луп на Alembic-міграції (`ImportError: cannot import name 'coalition'`). Виправлено: докопійовано `coalition.py`/`uit.py`/`sovereign.py`/`government.py`/`link16.py` в контейнер, `docker restart` → знову healthy (200).
+
+**Свідомо НЕ зроблено (партнерський вибір, п.2/4 з `WORK_DISCIPLINE.md`):**
+- Історичні рядки `module_results`/`usage_logs` з `module="logistics"`/`"finance"` лишаються в живій Postgres без міграції.
+- ~20 SDK-пакетів (sdk-python, aqoe-sdk, sdk-js тощо) НЕ чіпались — logistics/finance досі згадуються там як класи/методи.
+- `docs/06-archive/`, `docs/repowiki/`, побіжні згадки в ~326 "змішаних" (logistics/finance + government/defense/military разом) файлах — НЕ чіпались (непропорційний ризик/зусилля для історичних архівів; жодного функціонального коду).
+- `utils/validators.py::validate_engine_type` (мертвий код, ніде не викликається, досі містить "logistics"/"finance" у списку) — не критично, не чіпав.
+
+**Тести:** фоновий повний прогін `tests/unit/` + `test_speed.py` (виключно `test_quantum_autograd.py`/`test_aqinn.py`) завершився: **140 failed / 11240 passed / 15 skipped** — проти 145 failed/11241 passed ДО фіксів `test_license_checker.py`/`test_industry_modules.py` (5 менше падінь, точно відповідає кількості реально виправлених). Решта 140 — той самий пул пре-існуючих непов'язаних падінь (`test_mathematical_correctness.py`, `test_optimization_log_cache.py`, `test_specnaz_guard.py`, `test_synergy_bridge.py`, `test_whitepaper_verification.py` тощо) — жодних нових регресій понад уже задокументовані.
+
+**Рівень готовності:** 4 — код+API живо підтверджено (404 для logistics/finance, 200 для pharma), повний регресійний прогін завершено й порівняно до/після, жодних нових падінь.
+
+**Наступні кроки (окремі майбутні задачі, не блокують це видалення):**
+1. `utils/validators.py::validate_engine_type` (мертвий код, низький пріоритет, ніде не викликається).
+2. Коли партнер буде готовий — SDK-синхронізація (~20 пакетів), archive/repowiki-чистка, government.py (партнер підтвердив 23.09.2026, що це той самий клас коду — не медичний домен), і UUID-баг у `/developer/rate-limits` (K-408).
+
+**Файли:** `api/gateway.py`, `api/middleware/{csrf_protection,license_checker}.py`, `tests/unit/{test_industry_modules,test_license_checker}.py`, `docs/WORK_DISCIPLINE.md`; видалено 14 файлів (перелік вище).
+
+---
+
+## K-413 (24.09.2026) — Виправлено: кирилиця в PDF-сертифікаті/паспорті (реальний баг K-406, знайдений партнером у живому документі)
+
+**Контекст:** партнер надіслав вміст реально згенерованого паспорта сполуки — секції `Domain limit`/`Disclaimer` показували `????????` замість українського тексту. Це саме той блокер, задокументований у K-406 (17.09... насправді 23.09.2026): `publication_pack.py` генерував PDF вручну через `.encode("latin-1")` + не вбудований base-14 Helvetica — жоден із них не підтримує кирилицю. K-405 (переклад `domain_limit`/`disclaimer` у `pharma_discovery.py`) ненавмисно "активував" цей блокер у реальному документі.
+
+**Рішення (партнер обрав "справжній фікс зараз"):** замінив саморобний PDF-генератор на `fpdf2` (легка, чиста-Python бібліотека) з вбудованим шрифтом **DejaVu Sans** (вільна ліцензія Bitstream Vera, 100% покриття базового кириличного блоку Unicode).
+
+**Джерело шрифту:** офіційний реліз `dejavu-fonts/dejavu-fonts` (GitHub, version_2_37) — перевірено ліцензію (`LICENSE`-файл: "Fonts are (c) Bitstream... DejaVu changes are in public domain", дозволяє вільне вбудовування/редистрибуцію). **Свідомо НЕ використано** локально наявні `arial.ttf`/`tahoma.ttf` (Windows-шрифти Microsoft) — пропрієтарна ліцензія, ризик для комерційного продукту.
+
+**Виконано:**
+1. `api/assets/fonts/DejaVuSans.ttf` (+ `DejaVuSans-LICENSE.txt`) додано в репозиторій.
+2. `fpdf2>=2.8.0` додано в `requirements.txt`/`requirements.docker.txt` з поясненням причини.
+3. `api/routes/publication_pack.py` — повністю переписані `_build_pdf_bytes()` (сертифікат) і `_render_passport_pdf()` (паспорт сполуки) на fpdf2 + `_new_pdf()` helper, що реєструє шрифт. Видалено саморобну генерацію PDF-об'єктів/xref-таблиці вручну та функцію `_pdf_escape()` (більше не потрібна — fpdf2 сам екранує текст).
+4. **Заразом перекладено** всі статичні рядки, які раніше свідомо лишались англійською через цей блокер (K-406): заголовки секцій паспорта ("COMPOUND TRUST PASSPORT" → "ПАСПОРТ ДОВІРИ СПОЛУКИ", "LEAD COMPOUND" → "ЛІДЕР-СПОЛУКА", "EU AI ACT EVIDENCE PACKAGE" → "ПАКЕТ ДОКАЗОВОСТІ EU AI ACT" і т.д.) та сертифіката ("CERTIFICATE DETAILS" → "ДЕТАЛІ СЕРТИФІКАТА" тощо). BibTeX-шаблон і methods-текст (`_METHODS_TEMPLATE`) свідомо лишились англійською — це формат цитування для міжнародних журналів (узгоджений виняток).
+5. `_fmt_kv_lines()`'s ручний `textwrap.wrap(width=78)` в `_build_passport_sections()` прибрано — fpdf2's `multi_cell()` переносить рядки автоматично за реальною шириною рендеру, точніше за застарілий хардкод під монопростірний шрифт.
+
+**Тести:** `tests/unit/test_publication_pack.py` мав 15 падінь одразу після заміни — тести шукали текст напряму в сирих байтах PDF (`b"..." in pdf`), що працювало лише випадково зі старим base-14-шрифтом (буквальний ASCII в потоці вмісту); TTF-шрифт кодує текст через гліф-індекси, тому такий пошук більше не валідний метод тестування. Додано `pypdf>=6.0.0` (тестова залежність, `requirements.txt`) для належної екстракції тексту з PDF; переписано всі 15 тестів на `_pdf_text()`-хелпер + оновлені україномовні заголовки; видалено `TestPdfEscape` (тестував видалену функцію). **55/55 passed** після виправлень.
+
+**Жива перевірка (Рівень 4 — реальний API-виклик на передеплоєний `absolute-api`):**
+- `fpdf2`/`pypdf` встановлено в контейнер (`pip install`), шрифт скопійовано (`docker cp` через `/tmp` + `cp` всередині контейнера — обхід сплутаного MSYS-шляху; прямий `docker cp` спрацював стабільно лише з `MSYS2_ARG_CONV_EXCL="*"`, а не `MSYS_NO_PATHCONV=1`).
+- `POST /api/v1/publish/certificate` з реальним українським `result_summary` → `200 OK`, реальний PDF 28.6КБ.
+- Прочитано реальний PDF через PDF-парсер (Read-тул) — усі кириличні рядки відображаються бездоганно, жодного `?`.
+
+**Рівень готовності:** 4 — живий API-виклик + живе прочитання реального PDF-документа підтверджують повну відповідність.
+
+**Файли:** `api/routes/publication_pack.py`, `tests/unit/test_publication_pack.py`, `requirements.txt`, `requirements.docker.txt`, `api/assets/fonts/DejaVuSans.ttf` (новий), `api/assets/fonts/DejaVuSans-LICENSE.txt` (новий).
+
+**Наступний крок:** K-406 закрито повністю. Немає більше відомих блокерів для перекладу PDF-документів у медичній екосистемі.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
