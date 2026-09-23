@@ -3,12 +3,24 @@ Tests for Publication Pack — PDF certificate + BibTeX generation.
 Session 69 — Publication Pack (Session 74 roadmap item).
 """
 import importlib.util
+import io
 import sys
 import types
 from pathlib import Path
 from unittest.mock import MagicMock, AsyncMock
 
 import pytest
+from pypdf import PdfReader
+
+
+def _pdf_text(pdf_bytes: bytes) -> str:
+    """Extract all text from a generated PDF (K-413, audit/findings/K.md:
+    the previous hand-rolled base-14-Helvetica generator wrote literal
+    ASCII into the content stream, so raw-byte substring search happened
+    to work; fpdf2's embedded-TTF output encodes text via glyph indices
+    instead, so tests need to go through a real PDF text extractor)."""
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    return "\n".join(page.extract_text() for page in reader.pages)
 
 # ---------------------------------------------------------------------------
 # Load module via spec_from_file_location (avoids full app import chain)
@@ -126,7 +138,7 @@ class TestPdfGeneration:
     def test_contains_certificate_hash(self):
         req = self._make_req(certificate_hash="b" * 64)
         pdf = pub._build_pdf_bytes(req, "2026-01-01 12:00 UTC")
-        assert b"b" * 48 in pdf
+        assert "b" * 48 in _pdf_text(pdf)
 
     def test_empty_journal_no_crash(self):
         req = self._make_req(journal="")
@@ -146,12 +158,12 @@ class TestPdfGeneration:
     def test_contains_come_back_alive(self):
         req = self._make_req()
         pdf = pub._build_pdf_bytes(req, "2026-01-01 12:00 UTC")
-        assert b"Come Back Alive" in pdf
+        assert "Повернись живим" in _pdf_text(pdf)
 
     def test_contains_realityforge(self):
         req = self._make_req()
         pdf = pub._build_pdf_bytes(req, "2026-01-01 12:00 UTC")
-        assert b"realityforge" in pdf
+        assert "realityforge" in _pdf_text(pdf)
 
 
 # ---------------------------------------------------------------------------
@@ -263,12 +275,6 @@ class TestEndpointHandlers:
 CompoundPassportRequest = pub.CompoundPassportRequest
 
 
-class TestPdfEscape:
-    def test_escapes_parens_and_backslash(self):
-        assert pub._pdf_escape("CC(=O)O") == "CC\\(=O\\)O"
-        assert pub._pdf_escape("a\\b") == "a\\\\b"
-
-
 class TestFmtKvLines:
     def test_skips_nested_dict_and_list_values(self):
         lines = pub._fmt_kv_lines({"a": 1, "nested": {"x": 1}, "lst": [1, 2], "b": "ok"})
@@ -325,18 +331,18 @@ class TestBuildPassportSections:
         req = self._make_req()
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
         headings = [h for h, _ in sections]
-        assert "COMPOUND TRUST PASSPORT" in headings
-        assert "LEAD COMPOUND" in headings
+        assert "ПАСПОРТ ДОВІРИ СПОЛУКИ" in headings
+        assert "ЛІДЕР-СПОЛУКА" in headings
         # optional sections must NOT appear when the field wasn't sent
-        assert "ADMET SCORE BREAKDOWN" not in headings
-        assert "EU AI ACT ARTICLE 9 CERTIFICATE" not in headings
-        assert "AB INITIO VQE ELECTRONIC STRUCTURE" not in headings
-        assert "CONTROLLED SUBSTANCE NOTICE" not in headings
+        assert "РОЗБИВКА БАЛУ ADMET" not in headings
+        assert "СЕРТИФІКАТ СТАТТІ 9 EU AI ACT" not in headings
+        assert "ELECTRONIC STRUCTURE AB INITIO VQE" not in headings
+        assert "ПРИМІТКА ЩОДО КОНТРОЛЬОВАНОЇ РЕЧОВИНИ" not in headings
 
     def test_admet_section_appears_when_present(self):
         req = self._make_req(admet_best={"overall": 0.82, "toxicity": 0.1})
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
-        assert "ADMET SCORE BREAKDOWN" in [h for h, _ in sections]
+        assert "РОЗБИВКА БАЛУ ADMET" in [h for h, _ in sections]
 
     def test_evidence_package_section_appears_when_present(self):
         req = self._make_req(evidence_package={
@@ -345,8 +351,8 @@ class TestBuildPassportSections:
         })
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
         headings = [h for h, _ in sections]
-        assert "EU AI ACT EVIDENCE PACKAGE" in headings
-        ep_lines = dict(sections)["EU AI ACT EVIDENCE PACKAGE"]
+        assert "ПАКЕТ ДОКАЗОВОСТІ EU AI ACT" in headings
+        ep_lines = dict(sections)["ПАКЕТ ДОКАЗОВОСТІ EU AI ACT"]
         assert any("amplitude_oracle" in line for line in ep_lines)
 
     def test_annex_iv_gap_analysis_section_appears_when_present(self):
@@ -355,20 +361,20 @@ class TestBuildPassportSections:
             "summary": {"total": 10, "covered": 6, "partial": 3, "requires_manufacturer_input": 1},
         })
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
-        gap_lines = dict(sections)["ANNEX IV GAP ANALYSIS"]
-        assert any("6 covered" in line for line in gap_lines)
+        gap_lines = dict(sections)["ANNEX IV GAP-АНАЛІЗ"]
+        assert any("6 покрито" in line for line in gap_lines)
 
     def test_blockchain_anchor_not_anchored_shows_reason(self):
         req = self._make_req(blockchain_anchor={"anchored": False, "reason": "not configured"})
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
-        ba_lines = dict(sections)["BLOCKCHAIN REPRODUCIBILITY ANCHOR"]
+        ba_lines = dict(sections)["БЛОКЧЕЙН-ЯКІР ВІДТВОРЮВАНОСТІ"]
         assert any("not configured" in line for line in ba_lines)
-        assert not any("tx hash" in line.lower() and "-" not in line for line in ba_lines)
+        assert not any("хеш транзакції" in line.lower() and "-" not in line for line in ba_lines)
 
     def test_controlled_substance_notice_hidden_when_not_flagged(self):
         req = self._make_req(controlled_substance_notice={"flagged": False})
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
-        assert "CONTROLLED SUBSTANCE NOTICE" not in [h for h, _ in sections]
+        assert "ПРИМІТКА ЩОДО КОНТРОЛЬОВАНОЇ РЕЧОВИНИ" not in [h for h, _ in sections]
 
     def test_controlled_substance_notice_shown_when_flagged(self):
         req = self._make_req(controlled_substance_notice={
@@ -376,7 +382,7 @@ class TestBuildPassportSections:
             "explanation": "test", "legal_basis": "test", "reference": "ref",
         })
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
-        assert "CONTROLLED SUBSTANCE NOTICE" in [h for h, _ in sections]
+        assert "ПРИМІТКА ЩОДО КОНТРОЛЬОВАНОЇ РЕЧОВИНИ" in [h for h, _ in sections]
 
     def test_vqe_completed_job_renders_energy_lines(self):
         req = self._make_req()
@@ -387,15 +393,15 @@ class TestBuildPassportSections:
             "job_id": "vqe-1",
         }
         sections = pub._build_passport_sections(req, vqe_job, "2026-01-01 12:00 UTC")
-        vqe_section = dict(sections)["AB INITIO VQE ELECTRONIC STRUCTURE"]
-        assert any("ground-state energy" in line for line in vqe_section)
+        vqe_section = dict(sections)["ELECTRONIC STRUCTURE AB INITIO VQE"]
+        assert any("Енергія основного стану" in line for line in vqe_section)
 
     def test_vqe_pending_job_renders_status_only(self):
         req = self._make_req()
         vqe_job = {"status": "running", "job_id": "vqe-2"}
         sections = pub._build_passport_sections(req, vqe_job, "2026-01-01 12:00 UTC")
-        vqe_section = dict(sections)["AB INITIO VQE ELECTRONIC STRUCTURE"]
-        assert any("not yet complete" in line for line in vqe_section)
+        vqe_section = dict(sections)["ELECTRONIC STRUCTURE AB INITIO VQE"]
+        assert any("ще не завершено" in line for line in vqe_section)
 
     def test_blockchain_anchor_takes_priority_over_receipt(self):
         req = self._make_req(
@@ -404,8 +410,8 @@ class TestBuildPassportSections:
         )
         sections = pub._build_passport_sections(req, None, "2026-01-01 12:00 UTC")
         headings = [h for h, _ in sections]
-        assert "BLOCKCHAIN REPRODUCIBILITY ANCHOR" in headings
-        assert not any("not yet anchored" in h for h in headings)
+        assert "БЛОКЧЕЙН-ЯКІР ВІДТВОРЮВАНОСТІ" in headings
+        assert not any("ще не закріплена" in h for h in headings)
 
 
 class TestRenderPassportPdf:
@@ -426,7 +432,7 @@ class TestRenderPassportPdf:
         sections = [("SMILES", ["CC(=O)Oc1ccccc1C(=O)O"])]
         pdf = pub._render_passport_pdf(sections, "T", "S")
         assert pdf.startswith(b"%PDF-")
-        assert b"CC\\(=O\\)Oc1ccccc1C\\(=O\\)O" in pdf
+        assert "CC(=O)Oc1ccccc1C(=O)O" in _pdf_text(pdf)
 
 
 class TestCompoundPassportEndpoint:
@@ -465,7 +471,7 @@ class TestCompoundPassportEndpoint:
 
         resp = await pub.generate_compound_passport(req, mock_request)
         assert resp.status_code == 200
-        assert b"AB INITIO VQE" in resp.body
+        assert "AB INITIO VQE" in _pdf_text(resp.body)
 
     @pytest.mark.asyncio
     async def test_404_when_vqe_job_not_found(self, monkeypatch):

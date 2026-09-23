@@ -20,6 +20,10 @@ pytest>=8.3.0           # Testing framework
 pytest-cov>=6.0.0       # Test coverage
 pytest-asyncio>=0.24.0  # Async test support
 pytest-timeout>=2.3.0   # Per-test timeout guard (prevents CI hangs)
+pypdf>=6.0.0             # tests/unit/test_publication_pack.py — proper text
+                         # extraction from fpdf2-embedded-TTF PDFs (K-413);
+                         # raw-byte substring search doesn't work once text is
+                         # encoded via glyph indices instead of literal ASCII
 
 # Production (optional)
 redis>=5.2.0            # Rate limiting (security patches)
@@ -99,3 +103,12 @@ structlog>=23.2.0
 # started per-worker would fire the same job 4x. Guarded with a Redis lock
 # (SET NX) so only one worker's timer actually executes each run.
 apscheduler>=3.10.0,<4.0.0
+
+# PDF generation with embedded Unicode/Cyrillic font support
+# (api/routes/publication_pack.py — certificate + compound-passport PDFs).
+# Replaces the old hand-rolled base-14-Helvetica/latin-1 generator, which
+# silently corrupted every Cyrillic character to "?" (K-406/K-413,
+# audit/findings/K.md) once methodology_disclosure fields were translated
+# to Ukrainian. Embeds api/assets/fonts/DejaVuSans.ttf (free/Bitstream Vera
+# license, 100% base Cyrillic block coverage).
+fpdf2>=2.8.0

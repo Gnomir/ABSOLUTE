@@ -93,6 +93,11 @@ openfermionpyscf>=0.5
 web3>=7.0.0
 eth-account>=0.13.0
 
+# PDF generation with embedded Unicode/Cyrillic font support
+# (api/routes/publication_pack.py). See requirements.txt for the full
+# K-406/K-413 rationale.
+fpdf2>=2.8.0
+
 # Testing (needed for healthcheck scripts)
 pytest>=8.3.0
 pytest-asyncio>=0.24.0

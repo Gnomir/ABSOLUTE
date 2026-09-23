@@ -29,6 +29,7 @@ EU AI Act Article 9 compliant — SHA-256 immutable chain included in PDF.
 import hashlib
 import textwrap
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -112,12 +113,40 @@ class CompoundPassportRequest(BaseModel):
     vqe_job_id: Optional[str] = None
 
 
+_FONT_PATH = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "DejaVuSans.ttf"
+
+
+def _new_pdf() -> "FPDF":
+    """A single-family PDF with the embedded DejaVu Sans font registered,
+    so every .set_font() call below can render Cyrillic correctly.
+
+    K-406/K-413 (audit/findings/K.md): the previous hand-rolled PDF
+    builder wrote text into a content stream via .encode("latin-1"),
+    using the un-embedded base-14 Helvetica font -- Latin-1 has no
+    Cyrillic code points and Helvetica (as referenced here, without an
+    embedded font file) has no Cyrillic glyphs either way, so every
+    Ukrainian character silently corrupted to "?" once
+    methodology_disclosure's domain_limit/disclaimer fields were
+    translated (K-405). Switched to fpdf2 + an embedded DejaVu Sans
+    (free Bitstream Vera license, 100% base Cyrillic block coverage,
+    api/assets/fonts/DejaVuSans.ttf) instead of hand-rolling PDF object
+    syntax."""
+    from fpdf import FPDF
+    pdf = FPDF(format="Letter")
+    pdf.set_auto_page_break(auto=True, margin=36)
+    pdf.add_page()
+    pdf.add_font("DejaVu", "", str(_FONT_PATH))
+    pdf.add_font("DejaVu", "B", str(_FONT_PATH))
+    pdf.set_font("DejaVu", size=10)
+    return pdf
+
+
 def _build_pdf_bytes(req: CertificateRequest, issued_at: str) -> bytes:
-    """Build a minimal valid PDF with the certificate data."""
+    """Build the certificate PDF with the embedded Cyrillic-capable font."""
     cert_short = req.certificate_hash[:16] + "..."
-    author = (req.author_name or "—").replace("(", "\\(").replace(")", "\\)")
-    institution = (req.institution or "RealityForge").replace("(", "\\(").replace(")", "\\)")
-    journal = (req.journal or "").replace("(", "\\(").replace(")", "\\)")
+    author = req.author_name or "—"
+    institution = req.institution or "RealityForge"
+    journal = req.journal or ""
     comp_type = req.computation_type.replace("_", " ").upper()
     summary = (req.result_summary or "")[:200]
 
@@ -127,131 +156,56 @@ def _build_pdf_bytes(req: CertificateRequest, issued_at: str) -> bytes:
         date=issued_at[:10],
     )
 
-    # Pre-compute conditional PDF lines (backslash not allowed inside f-string expressions)
-    journal_line = "0 -14 Td\n(" + journal[:60] + ") Tj" if journal else ""
-    summary_line2 = "0 -14 Td\n(" + summary[90:180] + ") Tj" if len(summary) > 90 else ""
+    pdf = _new_pdf()
 
-    page_content = f"""\
-BT
-/F1 18 Tf
-50 780 Td
-(AQOE COMPUTATION CERTIFICATE) Tj
-/F1 10 Tf
-0 -30 Td
-(EU AI Act Article 9 Compliance Certificate) Tj
-0 -20 Td
-(RealityForge AQOE  |  O(1) Amplitude Oracle  |  P = cos2(2*epsilon*theta)) Tj
+    pdf.set_font("DejaVu", "B", 18)
+    pdf.cell(0, 24, "СЕРТИФІКАТ ОБЧИСЛЕННЯ AQOE", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", size=10)
+    pdf.cell(0, 14, "Сертифікат відповідності статті 9 EU AI Act", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 14, "RealityForge AQOE | O(1)-амплітудний оракул | P = cos2(2*epsilon*theta)", new_x="LMARGIN", new_y="NEXT")
 
-/F1 12 Tf
-0 -35 Td
-(CERTIFICATE DETAILS) Tj
-/F1 9 Tf
-0 -18 Td
-(Hash: {req.certificate_hash[:48]}) Tj
-0 -14 Td
-(     {req.certificate_hash[48:]}) Tj
-0 -14 Td
-(Type: {comp_type}) Tj
-0 -14 Td
-(Issued: {issued_at}) Tj
-0 -14 Td
-(Author: {author[:60]}) Tj
-0 -14 Td
-(Institution: {institution[:60]}) Tj
-{journal_line}
+    pdf.ln(6)
+    pdf.set_font("DejaVu", "B", 12)
+    pdf.cell(0, 16, "ДЕТАЛІ СЕРТИФІКАТА", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", size=9)
+    pdf.cell(0, 12, f"Хеш: {req.certificate_hash[:48]}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, f"     {req.certificate_hash[48:]}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, f"Тип: {comp_type}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, f"Видано: {issued_at}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, f"Автор: {author[:60]}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, f"Установа: {institution[:60]}", new_x="LMARGIN", new_y="NEXT")
+    if journal:
+        pdf.cell(0, 12, f"Журнал: {journal[:60]}", new_x="LMARGIN", new_y="NEXT")
 
-/F1 12 Tf
-0 -30 Td
-(RESULT SUMMARY) Tj
-/F1 9 Tf
-0 -18 Td
-({summary[:90]}) Tj
-{summary_line2}
+    pdf.ln(6)
+    pdf.set_font("DejaVu", "B", 12)
+    pdf.cell(0, 16, "ЗВЕДЕННЯ РЕЗУЛЬТАТУ", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", size=9)
+    pdf.multi_cell(0, 12, summary or "—")
 
-/F1 12 Tf
-0 -30 Td
-(BIBTEX CITATION) Tj
-/F1 8 Tf
-0 -18 Td
-(@software{{mironov2026aqoe,) Tj
-0 -12 Td
-(  author = {{{{{author[:50]}}}}},) Tj
-0 -12 Td
-(  title  = {{AQOE: {comp_type[:40]}}},) Tj
-0 -12 Td
-(  year   = {{2026}}, publisher = {{RealityForge}},) Tj
-0 -12 Td
-(  note   = {{cert: {cert_short}}},) Tj
-0 -12 Td
-(}}) Tj
+    pdf.ln(4)
+    pdf.set_font("DejaVu", "B", 12)
+    pdf.cell(0, 16, "BIBTEX-ЦИТАТА", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", size=8)
+    for line in bibtex.split("\n"):
+        pdf.cell(0, 10, line, new_x="LMARGIN", new_y="NEXT")
 
-/F1 12 Tf
-0 -30 Td
-(MATHEMATICAL FOUNDATION) Tj
-/F1 9 Tf
-0 -18 Td
-(P = cos2(2*epsilon*theta)  [closed-form Grover amplitude]) Tj
-0 -14 Td
-(epsilon = k - k_raw  in [-0.5, 0.5]  [rounding overshoot]) Tj
-0 -14 Td
-(theta = arcsin(2^(-N/2))  [rotation angle]) Tj
-0 -14 Td
-(Engine: Rust Native 1.35B ops/sec  |  WASM 150M ops/sec  |  zero hardware) Tj
-0 -14 Td
-(Verification: holomisha Psi O(sqrt(N))  certainty >= 0.995  Decimal(50)) Tj
+    pdf.ln(6)
+    pdf.set_font("DejaVu", "B", 12)
+    pdf.cell(0, 16, "МАТЕМАТИЧНА ОСНОВА", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", size=9)
+    pdf.cell(0, 12, "P = cos2(2*epsilon*theta)  [замкнена форма амплітуди Гровера]", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "epsilon = k - k_raw  в [-0.5, 0.5]  [похибка округлення]", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "theta = arcsin(2^(-N/2))  [кут повороту]", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "Двигун: Rust Native 1.35B оп/с | WASM 150M оп/с | без апаратного забезпечення", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "Верифікація: holomisha Psi O(sqrt(N))  впевненість >= 0.995  Decimal(50)", new_x="LMARGIN", new_y="NEXT")
 
-/F1 9 Tf
-0 -40 Td
-(60% of revenue -> Come Back Alive Foundation (Ukrainian Armed Forces)) Tj
-0 -14 Td
-(Inventor: Mironov Mykhailo Viktorovych  |  realityforge.io) Tj
-ET"""
+    pdf.ln(10)
+    pdf.set_font("DejaVu", size=9)
+    pdf.cell(0, 12, "60% доходу -> Фонд \"Повернись живим\" (Збройні сили України)", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "Винахідник: Миронов Михайло Вікторович | realityforge.io", new_x="LMARGIN", new_y="NEXT")
 
-    # Build minimal PDF structure
-    obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-    obj2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
-    obj3 = b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 850]\n   /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
-    stream = page_content.encode("latin-1", errors="replace")
-    obj4 = (
-        b"4 0 obj\n<< /Length " + str(len(stream)).encode() + b" >>\nstream\n"
-        + stream
-        + b"\nendstream\nendobj\n"
-    )
-    obj5 = b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-
-    header = b"%PDF-1.4\n"
-    body = obj1 + obj2 + obj3 + obj4 + obj5
-
-    # Cross-reference table
-    offsets = []
-    pos = len(header)
-    for obj in [obj1, obj2, obj3, obj4, obj5]:
-        offsets.append(pos)
-        pos += len(obj)
-
-    xref_start = len(header) + len(body)
-    xref = b"xref\n0 6\n0000000000 65535 f \n"
-    for o in offsets:
-        xref += f"{o:010d} 00000 n \n".encode()
-
-    trailer = (
-        b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"
-        + str(xref_start).encode()
-        + b"\n%%EOF\n"
-    )
-
-    return header + body + xref + trailer
-
-
-def _pdf_escape(text: str) -> str:
-    """Escape the 3 characters a PDF literal string ('(' ... ')') treats
-    specially. _build_pdf_bytes() above only escapes a couple of
-    caller-controlled fields by hand; the passport renders far more
-    dynamic text (SMILES routinely contain '(' ')', e.g. "CC(=O)O") so
-    every line goes through this before being written into the content
-    stream -- an unescaped paren doesn't just render wrong, it breaks
-    the PDF string literal's own delimiter matching."""
-    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    return bytes(pdf.output())
 
 
 def _fmt_kv_lines(d: Dict[str, Any], max_items: int = 8, width: int = 78) -> List[str]:
@@ -278,63 +232,61 @@ def _build_passport_sections(
     anchor. Optional fields that weren't sent are simply skipped, not
     rendered as empty/placeholder sections."""
     sections: List[tuple] = [
-        ("COMPOUND TRUST PASSPORT", [
+        ("ПАСПОРТ ДОВІРИ СПОЛУКИ", [
             f"Pipeline ID: {req.pipeline_id}",
-            f"Target: {req.target}",
-            f"Data source: {req.data_source}",
-            f"Issued: {issued_at}",
+            f"Мішень: {req.target}",
+            f"Джерело даних: {req.data_source}",
+            f"Видано: {issued_at}",
         ]),
     ]
 
     bc = req.best_compound or {}
     binding = bc.get("binding_affinity_kcal_mol", bc.get("score", "-"))
-    lead_lines = [f"Best binding affinity: {binding} kcal/mol"]
+    lead_lines = [f"Найкраща спорідненість зв'язування: {binding} ккал/моль"]
     for key in ("smiles", "compound_id", "mw", "logp", "sa_score", "ic50_nm", "pic50",
                 "potency_class", "qed_score", "herg_risk", "cyp3a4_risk", "lipinski_compliant"):
         if bc.get(key) is not None:
             lead_lines.append(f"{key}: {bc[key]}")
-    sections.append(("LEAD COMPOUND", lead_lines))
+    sections.append(("ЛІДЕР-СПОЛУКА", lead_lines))
 
     if req.admet_best:
-        sections.append(("ADMET SCORE BREAKDOWN", _fmt_kv_lines(req.admet_best)))
+        sections.append(("РОЗБИВКА БАЛУ ADMET", _fmt_kv_lines(req.admet_best)))
 
     if req.certificate:
         cert = req.certificate
-        cert_lines = [f"Certificate ID: {cert.get('certificate_id', '-')}"]
-        cert_lines.extend(textwrap.wrap(
-            f"Standards: {', '.join(cert.get('compliance_standards') or [])}", width=78,
-        ))
-        cert_lines.append(f"Immutable hash: {cert.get('immutable_hash', '-')}")
-        cert_lines.append(f"Issued: {cert.get('issued_at', '-')}")
-        sections.append(("EU AI ACT ARTICLE 9 CERTIFICATE", cert_lines))
+        cert_lines = [f"ID сертифіката: {cert.get('certificate_id', '-')}"]
+        cert_lines.append(f"Стандарти: {', '.join(cert.get('compliance_standards') or [])}")
+        cert_lines.append(f"Незмінний хеш: {cert.get('immutable_hash', '-')}")
+        cert_lines.append(f"Видано: {cert.get('issued_at', '-')}")
+        sections.append(("СЕРТИФІКАТ СТАТТІ 9 EU AI ACT", cert_lines))
 
     if req.evidence_package:
         ep = req.evidence_package
         ep_lines: List[str] = []
         legal = ep.get("legalStatus") or {}
         if legal.get("note"):
-            ep_lines.extend(textwrap.wrap(f"Legal status: {legal['note']}", width=78))
+            ep_lines.append(f"Правовий статус: {legal['note']}")
         for comp in (ep.get("aiComponents") or [])[:6]:
             ep_lines.append(
-                f"Component {comp.get('componentId', '-')}: "
-                f"held-out accuracy={comp.get('heldOutAccuracy', '-')}, "
+                f"Компонент {comp.get('componentId', '-')}: "
+                f"точність на відкладеній вибірці={comp.get('heldOutAccuracy', '-')}, "
                 f"ROC-AUC={comp.get('heldOutRocAuc', '-')}"
             )
         if ep_lines:
-            sections.append(("EU AI ACT EVIDENCE PACKAGE", ep_lines))
+            sections.append(("ПАКЕТ ДОКАЗОВОСТІ EU AI ACT", ep_lines))
 
     if req.annex_iv_gap_analysis:
         gap = req.annex_iv_gap_analysis
         summary = gap.get("summary") or {}
-        gap_lines = [f"Annex reference: {gap.get('annexReference', '-')}"]
+        gap_lines = [f"Посилання на Annex: {gap.get('annexReference', '-')}"]
         if summary:
             gap_lines.append(
-                f"Sections: {summary.get('total', '-')} total, "
-                f"{summary.get('covered', '-')} covered, "
-                f"{summary.get('partial', '-')} partial, "
-                f"{summary.get('requires_manufacturer_input', '-')} need manufacturer input"
+                f"Розділи: {summary.get('total', '-')} всього, "
+                f"{summary.get('covered', '-')} покрито, "
+                f"{summary.get('partial', '-')} частково, "
+                f"{summary.get('requires_manufacturer_input', '-')} потребують введення від виробника"
             )
-        sections.append(("ANNEX IV GAP ANALYSIS", gap_lines))
+        sections.append(("ANNEX IV GAP-АНАЛІЗ", gap_lines))
 
     if req.blockchain_anchor:
         ba = req.blockchain_anchor
@@ -343,146 +295,101 @@ def _build_passport_sections(
         # {anchored: False, reason} -- never both tx_hash and reason.
         if ba.get("anchored"):
             ba_lines = [
-                "Anchored: yes (Polygon)",
-                f"Tx hash: {ba.get('tx_hash', '-')}",
-                f"Contract: {ba.get('contract_address', '-')}",
+                "Закріплено: так (Polygon)",
+                f"Хеш транзакції: {ba.get('tx_hash', '-')}",
+                f"Контракт: {ba.get('contract_address', '-')}",
             ]
         else:
             ba_lines = [
-                "Anchored: no",
-                f"Reason: {ba.get('reason', '-')}",
+                "Закріплено: ні",
+                f"Причина: {ba.get('reason', '-')}",
             ]
-        sections.append(("BLOCKCHAIN REPRODUCIBILITY ANCHOR", ba_lines))
+        sections.append(("БЛОКЧЕЙН-ЯКІР ВІДТВОРЮВАНОСТІ", ba_lines))
     elif req.reproducibility_receipt:
         sections.append((
-            "REPRODUCIBILITY RECEIPT (not yet anchored on-chain)",
+            "РОЗПИСКА ВІДТВОРЮВАНОСТІ (ще не закріплена в блокчейні)",
             _fmt_kv_lines(req.reproducibility_receipt),
         ))
 
     if vqe_job is not None:
         if vqe_job.get("status") == "completed":
-            sections.append(("AB INITIO VQE ELECTRONIC STRUCTURE", [
+            sections.append(("ELECTRONIC STRUCTURE AB INITIO VQE", [
                 f"SMILES: {vqe_job.get('smiles', '-')}",
-                f"Basis set: {vqe_job.get('basis_set', '-')}",
-                f"Qubits used: {vqe_job.get('n_qubits_used', '-')}",
-                f"VQE ground-state energy: {vqe_job.get('ground_state_energy_hartree', '-')} Hartree",
-                f"Exact (reference) energy: {vqe_job.get('exact_ground_state_energy_hartree', '-')} Hartree",
-                f"VQE error: {vqe_job.get('vqe_error_hartree', '-')} Hartree",
+                f"Базисний набір: {vqe_job.get('basis_set', '-')}",
+                f"Використано кубітів: {vqe_job.get('n_qubits_used', '-')}",
+                f"Енергія основного стану VQE: {vqe_job.get('ground_state_energy_hartree', '-')} Хартрі",
+                f"Точна (еталонна) енергія: {vqe_job.get('exact_ground_state_energy_hartree', '-')} Хартрі",
+                f"Похибка VQE: {vqe_job.get('vqe_error_hartree', '-')} Хартрі",
             ]))
         else:
-            sections.append(("AB INITIO VQE ELECTRONIC STRUCTURE", [
-                f"VQE job {vqe_job.get('job_id', '-')} status: {vqe_job.get('status')} "
-                f"(attached but not yet complete)",
+            sections.append(("ELECTRONIC STRUCTURE AB INITIO VQE", [
+                f"Завдання VQE {vqe_job.get('job_id', '-')}, статус: {vqe_job.get('status')} "
+                f"(додано, але ще не завершено)",
             ]))
 
     if req.methodology_disclosure:
         md = req.methodology_disclosure
         md_lines: List[str] = []
         if md.get("method"):
-            md_lines.extend(textwrap.wrap(f"Method: {md['method']}", width=78))
+            md_lines.append(f"Метод: {md['method']}")
         recall = md.get("measured_recall_at_default_settings") or {}
         if recall:
             md_lines.append(
-                f"Measured recall: curated {recall.get('curated_targets_pct', '-')}% / "
-                f"random {recall.get('random_targets_pct', '-')}% / "
-                f"combined {recall.get('combined_pct', '-')}%"
+                f"Виміряна повнота: куровані {recall.get('curated_targets_pct', '-')}% / "
+                f"випадкові {recall.get('random_targets_pct', '-')}% / "
+                f"сукупно {recall.get('combined_pct', '-')}%"
             )
         if md.get("domain_limit"):
-            md_lines.extend(textwrap.wrap(f"Domain limit: {md['domain_limit']}", width=78))
+            md_lines.append(f"Межа домену: {md['domain_limit']}")
         if md.get("disclaimer"):
-            md_lines.extend(textwrap.wrap(f"Disclaimer: {md['disclaimer']}", width=78))
+            md_lines.append(f"Застереження: {md['disclaimer']}")
         if md_lines:
-            sections.append(("METHODOLOGY DISCLOSURE", md_lines))
+            sections.append(("РОЗКРИТТЯ МЕТОДОЛОГІЇ", md_lines))
 
     if req.controlled_substance_notice and req.controlled_substance_notice.get("flagged"):
         csn = req.controlled_substance_notice
-        csn_lines = [f"Target class: {csn.get('target_class', '-')}"]
+        csn_lines = [f"Клас мішені: {csn.get('target_class', '-')}"]
         if csn.get("explanation"):
-            csn_lines.extend(textwrap.wrap(str(csn["explanation"]), width=78))
+            csn_lines.append(str(csn["explanation"]))
         if csn.get("legal_basis"):
-            csn_lines.append(f"Legal basis: {csn['legal_basis']} ({csn.get('reference', '')})")
-        sections.append(("CONTROLLED SUBSTANCE NOTICE", csn_lines))
+            csn_lines.append(f"Правова підстава: {csn['legal_basis']} ({csn.get('reference', '')})")
+        sections.append(("ПРИМІТКА ЩОДО КОНТРОЛЬОВАНОЇ РЕЧОВИНИ", csn_lines))
 
     sections.append(("", [
-        "60% of revenue -> Come Back Alive Foundation (Ukrainian Armed Forces)",
-        "Inventor: Mironov Mykhailo Viktorovych  |  realityforge.io",
-        "This document bundles computational evidence already produced by",
-        "the AQOE pipeline; it is not itself a regulatory approval or a",
-        "substitute for wet-lab validation.",
+        "60% доходу -> Фонд \"Повернись живим\" (Збройні сили України)",
+        "Винахідник: Миронов Михайло Вікторович | realityforge.io",
+        "Цей документ зводить воєдино обчислювальні докази, вже отримані",
+        "пайплайном AQOE; сам по собі він не є регуляторним схваленням ані",
+        "заміною валідації в мокрій лабораторії.",
     ]))
 
     return sections
 
 
 def _render_passport_pdf(sections: List[tuple], title_line: str, subtitle_line: str) -> bytes:
-    """Same zero-dependency raw-PDF technique as _build_pdf_bytes() above
-    (one /Contents stream, hand-written xref table, no reportlab/
-    weasyprint) -- but the page height is computed from how much content
-    this specific passport actually has, instead of the fixed 850pt
-    /certificate uses. A fixed height would silently clip a passport
-    that has a VQE section plus every compliance section attached."""
-    total_lines = 2  # title + subtitle
-    for _, lines in sections:
-        total_lines += 2 + len(lines)  # heading line + inter-section gap + body
-    page_height = 140 + total_lines * 14
+    """Same fpdf2 + embedded DejaVu Sans technique as _build_pdf_bytes()
+    above (K-406/K-413) -- auto page break handles
+    passports with a VQE section plus every compliance section attached;
+    the old fixed-page-height hand-rolled generator this replaced had to
+    precompute page_height itself to avoid silently clipping long
+    passports, fpdf2 does this for free."""
+    pdf = _new_pdf()
 
-    stream_lines = [
-        "BT",
-        "/F1 18 Tf",
-        f"50 {page_height - 60} Td",
-        f"({_pdf_escape(title_line)}) Tj",
-        "/F1 10 Tf",
-        "0 -20 Td",
-        f"({_pdf_escape(subtitle_line)}) Tj",
-    ]
+    pdf.set_font("DejaVu", "B", 18)
+    pdf.multi_cell(0, 22, title_line, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", size=10)
+    pdf.multi_cell(0, 14, subtitle_line, new_x="LMARGIN", new_y="NEXT")
+
     for heading, lines in sections:
+        pdf.ln(6)
         if heading:
-            stream_lines.append("/F1 12 Tf")
-            stream_lines.append("0 -28 Td")
-            stream_lines.append(f"({_pdf_escape(heading)}) Tj")
-        stream_lines.append("/F1 9 Tf")
+            pdf.set_font("DejaVu", "B", 12)
+            pdf.multi_cell(0, 16, heading, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("DejaVu", size=9)
         for line in lines:
-            stream_lines.append("0 -14 Td")
-            stream_lines.append(f"({_pdf_escape(line)}) Tj")
-    stream_lines.append("ET")
-    page_content = "\n".join(stream_lines)
+            pdf.multi_cell(0, 12, line, new_x="LMARGIN", new_y="NEXT")
 
-    obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-    obj2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
-    obj3 = (
-        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 "
-        + str(page_height).encode()
-        + b"]\n   /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
-    )
-    stream = page_content.encode("latin-1", errors="replace")
-    obj4 = (
-        b"4 0 obj\n<< /Length " + str(len(stream)).encode() + b" >>\nstream\n"
-        + stream
-        + b"\nendstream\nendobj\n"
-    )
-    obj5 = b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-
-    header = b"%PDF-1.4\n"
-    body = obj1 + obj2 + obj3 + obj4 + obj5
-
-    offsets = []
-    pos = len(header)
-    for obj in [obj1, obj2, obj3, obj4, obj5]:
-        offsets.append(pos)
-        pos += len(obj)
-
-    xref_start = len(header) + len(body)
-    xref = b"xref\n0 6\n0000000000 65535 f \n"
-    for o in offsets:
-        xref += f"{o:010d} 00000 n \n".encode()
-
-    trailer = (
-        b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"
-        + str(xref_start).encode()
-        + b"\n%%EOF\n"
-    )
-
-    return header + body + xref + trailer
+    return bytes(pdf.output())
 
 
 @router.post("/certificate")
@@ -526,7 +433,7 @@ async def generate_compound_passport(req: CompoundPassportRequest, request: Requ
     sections = _build_passport_sections(req, vqe_job, issued_at)
     pdf_bytes = _render_passport_pdf(
         sections,
-        title_line="AQOE COMPOUND TRUST PASSPORT",
+        title_line="AQOE ПАСПОРТ ДОВІРИ СПОЛУКИ",
         subtitle_line=f"{req.target} | pipeline {req.pipeline_id} | issued {issued_at}",
     )
 
