@@ -1,5 +1,6 @@
 """
-Unit tests for industry modules: Logistics, Finance, Defense, Pharma
+Unit tests for industry modules: Pharma (Logistics/Finance/Defense removed,
+medicine/pharma-only scope)
 
 Tests verify:
 - Module imports and router registration
@@ -20,178 +21,15 @@ from tests.test_utils import grover_amplitude_stub as _fake_amplitude
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# LOGISTICS
+# LOGISTICS — removed from this repo (medicine/pharma-only scope, partner
+# directive 23.09.2026); api/routes/logistics.py no longer exists.
 # ──────────────────────────────────────────────────────────────────────────────
-
-class TestLogisticsModule:
-
-    def test_import(self):
-        from api.routes import logistics
-        assert hasattr(logistics, "router")
-
-    def test_router_paths(self):
-        from api.routes.logistics import router
-        paths = {r.path for r in router.routes}
-        assert "/logistics/route" in paths
-        assert "/logistics/fleet" in paths
-        assert "/logistics/forecast" in paths
-        assert "/logistics/capabilities" in paths
-
-    def test_amplitude_helper_small(self):
-        from api.routes.logistics import _amplitude
-        prob, x, y, label = _amplitude(10)
-        assert 0.0 <= prob <= 1.0
-        assert isinstance(label, str)
-
-    def test_amplitude_helper_medium(self):
-        from api.routes.logistics import _amplitude
-        prob, x, y, label = _amplitude(512)
-        assert 0.0 <= prob <= 1.0
-
-    def test_dominant_amp_y_dominated(self):
-        from api.routes.logistics import _dominant
-        result = _dominant(x=0.001, y=0.999)
-        assert result == pytest.approx(0.999, abs=1e-9)
-
-    def test_dominant_amp_x_dominated(self):
-        from api.routes.logistics import _dominant
-        result = _dominant(x=0.8, y=0.2)
-        assert result == pytest.approx(0.8, abs=1e-9)
-
-    def test_route_request_model(self):
-        from api.routes.logistics import RouteRequest, Location
-        req = RouteRequest(
-            locations=[
-                Location(lat=50.45, lon=30.52, label="Kyiv"),
-                Location(lat=49.84, lon=24.03, label="Lviv"),
-                Location(lat=46.97, lon=31.99, label="Mykolaiv"),
-            ],
-            num_vehicles=2,
-            optimize_for="balanced",
-        )
-        assert req.num_vehicles == 2
-        assert len(req.locations) == 3
-
-    def test_fleet_request_model(self):
-        from api.routes.logistics import FleetRequest, VehicleData
-        req = FleetRequest(
-            vehicles=[
-                VehicleData(
-                    vehicle_id="truck1",
-                    mileage_km=150_000,
-                    last_service_km=145_000,
-                    fuel_consumption_l_100km=12.5,
-                    avg_load_pct=80.0,
-                )
-            ],
-            forecast_days=30,
-        )
-        assert len(req.vehicles) == 1
-        assert req.forecast_days == 30
-
-    def test_forecast_request_model(self):
-        from api.routes.logistics import ForecastRequest, DemandPoint
-        req = ForecastRequest(
-            history=[
-                DemandPoint(period="2026-01", value=120.0),
-                DemandPoint(period="2026-02", value=135.0),
-                DemandPoint(period="2026-03", value=110.0),
-            ],
-            horizon=7,
-        )
-        assert req.horizon == 7
-
-    @patch("api.routes.logistics._amplitude", side_effect=_fake_amplitude)
-    def test_capabilities_endpoint(self, _):
-        from api.routes.logistics import logistics_capabilities
-        result = asyncio.run(logistics_capabilities())
-        assert "module" in result
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# FINANCE
+# FINANCE — removed from this repo (medicine/pharma-only scope, partner
+# directive 23.09.2026); api/routes/finance.py no longer exists.
 # ──────────────────────────────────────────────────────────────────────────────
-
-class TestFinanceModule:
-
-    def test_import(self):
-        from api.routes import finance
-        assert hasattr(finance, "router")
-
-    def test_router_paths(self):
-        from api.routes.finance import router
-        paths = {r.path for r in router.routes}
-        assert "/finance/fraud" in paths
-        assert "/finance/portfolio" in paths
-        assert "/finance/risk" in paths
-        assert "/finance/capabilities" in paths
-
-    def test_amplitude_helper_large(self):
-        from api.routes.finance import _amplitude
-        prob, x, y, label = _amplitude(1000)
-        assert 0.0 <= prob <= 1.0
-        assert label in (
-            "rust_native", "wasm_log_tensor",
-            "wasm_unlimited_sovereign", "python_fallback",
-            "asymptotic_crossover",
-        )
-
-    def test_dominant_amp(self):
-        from api.routes.finance import _dominant
-        assert _dominant(0.0, 1.0) == pytest.approx(1.0)
-        assert _dominant(1.0, 0.0) == pytest.approx(1.0)
-        assert _dominant(0.6, 0.8) == pytest.approx(0.8)
-
-    def test_fraud_request_model(self):
-        from api.routes.finance import FraudRequest, Transaction
-        req = FraudRequest(
-            transactions=[
-                Transaction(
-                    tx_id="tx001",
-                    amount=1500.0,
-                    merchant_category="electronics",
-                    country_code="UA",
-                    hour_of_day=2,
-                    is_online=True,
-                )
-            ],
-            sensitivity="balanced",
-        )
-        assert len(req.transactions) == 1
-
-    def test_portfolio_request_model(self):
-        from api.routes.finance import PortfolioRequest, Asset
-        req = PortfolioRequest(
-            assets=[
-                Asset(symbol="AAPL", expected_return_pct=12.0,
-                      volatility_pct=20.0),
-                Asset(symbol="MSFT", expected_return_pct=15.0,
-                      volatility_pct=22.0),
-            ],
-            budget=100_000.0,
-            risk_tolerance="moderate",
-        )
-        assert len(req.assets) == 2
-
-    def test_risk_request_model(self):
-        from api.routes.finance import RiskRequest, RiskPosition
-        req = RiskRequest(
-            positions=[
-                RiskPosition(symbol="BTC", weight_pct=30.0,
-                             volatility_pct=80.0, beta=1.5),
-                RiskPosition(symbol="ETH", weight_pct=70.0,
-                             volatility_pct=90.0, beta=1.8),
-            ],
-            portfolio_value=1_000_000.0,
-            confidence_level_pct=95.0,
-        )
-        assert req.confidence_level_pct == 95.0
-
-    @patch("api.routes.finance._amplitude", side_effect=_fake_amplitude)
-    def test_capabilities_endpoint(self, _):
-        from api.routes.finance import finance_capabilities
-        result = asyncio.run(finance_capabilities())
-        assert "module" in result
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -320,8 +158,6 @@ class TestEngineRouting:
     """Verify all modules use consistent engine thresholds."""
 
     @pytest.mark.parametrize("module_name,rust_attr,wasm_attr", [
-        ("api.routes.logistics", "_RUST_MAX_QUBITS", "_WASM_MAX_QUBITS"),
-        ("api.routes.finance",   "_RUST_MAX_QUBITS", "_WASM_MAX_QUBITS"),
         ("api.routes.pharma",    "_RUST_MAX",        "_WASM_MAX"),
     ])
     def test_rust_threshold(self, module_name, rust_attr, wasm_attr):
@@ -330,8 +166,6 @@ class TestEngineRouting:
         assert getattr(mod, rust_attr) == 1_023
 
     @pytest.mark.parametrize("module_name,rust_attr,wasm_attr", [
-        ("api.routes.logistics", "_RUST_MAX_QUBITS", "_WASM_MAX_QUBITS"),
-        ("api.routes.finance",   "_RUST_MAX_QUBITS", "_WASM_MAX_QUBITS"),
         ("api.routes.pharma",    "_RUST_MAX",        "_WASM_MAX"),
     ])
     def test_wasm_threshold(self, module_name, rust_attr, wasm_attr):
@@ -340,8 +174,6 @@ class TestEngineRouting:
         assert getattr(mod, wasm_attr) == 5_000_000_000
 
     @pytest.mark.parametrize("module_name", [
-        "api.routes.logistics",
-        "api.routes.finance",
         "api.routes.pharma",
     ])
     def test_amplitude_returns_tuple_of_4(self, module_name):

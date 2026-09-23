@@ -53,11 +53,6 @@ class TestIsQuantumEndpoint:
         "/api/v1/chemistry",
         "/api/v1/batch",
         "/api/v1/benchmark",
-        "/api/v1/logistics",
-        "/api/v1/logistics/route",
-        "/api/v1/logistics/fleet",
-        "/api/v1/finance",
-        "/api/v1/finance/portfolio",
         "/api/v1/defense",
         "/api/v1/defense/trajectory",
         "/api/v1/pharma",
@@ -132,9 +127,9 @@ class TestLicenseMiddlewareCall:
         assert resp.status_code == 401
         call_next.assert_not_called()
 
-    def test_missing_license_key_on_logistics_returns_401(self):
-        """Newly added logistics path without license → 401."""
-        req = _make_request("/api/v1/logistics/route", license_key=None)
+    def test_missing_license_key_on_batch_returns_401(self):
+        """Quantum-gated, non-optional path without license → 401."""
+        req = _make_request("/api/v1/batch/submit", license_key=None)
         call_next = AsyncMock()
         resp = self._run(self.validator(req, call_next))
         assert resp.status_code == 401
@@ -145,7 +140,7 @@ class TestLicenseMiddlewareCall:
         # Use _cache_license to properly populate BoundedDict (sets _insert_times)
         self.validator._cache_license(
             key, {"tier": "professional", "valid": True})
-        req = _make_request("/api/v1/finance/portfolio", license_key=key)
+        req = _make_request("/api/v1/pharma/screen", license_key=key)
         call_next = AsyncMock(return_value=MagicMock(status_code=200))
         resp = self._run(self.validator(req, call_next))
         call_next.assert_called_once()

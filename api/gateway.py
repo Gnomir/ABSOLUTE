@@ -82,7 +82,7 @@ from api.routes import roi
 from api.routes import license as license_routes
 from api.routes import publication_pack as publication_pack_routes
 from api.routes import auth, compute, subscriptions, admin, admin_contracts
-from api.routes import logistics, finance, pharma, government
+from api.routes import pharma, government
 from api.routes import kernel_route, demo
 from api.routes import optimize, chemistry, benchmark, batch, blockchain
 from api.routes import climate  # Climate Prediction & Optimization Module
@@ -546,12 +546,6 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         demo.router, prefix="/api/v1", tags=["demo"]
-    )
-    app.include_router(
-        logistics.router, prefix="/api/v1", tags=["logistics"]
-    )
-    app.include_router(
-        finance.router, prefix="/api/v1", tags=["finance"]
     )
     app.include_router(
         climate.router, prefix="/api/v1", tags=["climate"]

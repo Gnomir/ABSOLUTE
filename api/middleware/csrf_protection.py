@@ -182,8 +182,6 @@ _EXEMPT_PATHS = frozenset({
     # Industry endpoints authenticate via X-License-Key, not Bearer token
     "/api/v1/optimize",
     "/api/v1/chemistry",
-    "/api/v1/finance",
-    "/api/v1/logistics",
     "/api/v1/pharma",
     "/api/v1/government",
     "/api/v1/benchmark",

@@ -185,8 +185,7 @@ class LicenseValidator:
                 "/api/v1/auth/", "/api/v1/benchmark/",
                 "/api/v1/blockchain/health",
                 # Industry endpoints (don't require license in dev mode)
-                "/api/v1/government/", "/api/v1/logistics/",
-                "/api/v1/finance/",
+                "/api/v1/government/",
                 "/api/v1/pharma/", "/api/v1/roi/",
                 "/api/v1/demo/", "/api/v1/kernel/",
                 "/api/v1/chemistry", "/api/v1/pharma-chem",
@@ -424,8 +423,6 @@ class LicenseValidator:
             "/api/v1/chemistry",
             "/api/v1/batch",
             "/api/v1/benchmark",
-            "/api/v1/logistics",
-            "/api/v1/finance",
             "/api/v1/pharma",
             "/api/v1/government",
             "/api/v1/compute",
