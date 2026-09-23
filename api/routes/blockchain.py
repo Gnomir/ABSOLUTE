@@ -80,8 +80,8 @@ def get_blockchain_registry():
     if not _BLOCKCHAIN_REGISTRY_AVAILABLE:
         raise HTTPException(
             status_code=503,
-            detail="Blockchain module unavailable: license_server dependency "
-                   "not installed in this deployment.",
+            detail="Модуль blockchain недоступний: залежність license_server "
+                   "не встановлена в цьому розгортанні.",
         )
 
     if blockchain_registry is None:
@@ -102,8 +102,8 @@ def get_receipt_registry():
     if not _RECEIPT_REGISTRY_AVAILABLE:
         raise HTTPException(
             status_code=503,
-            detail="Receipt registry module unavailable: license_server "
-                   "dependency not installed in this deployment.",
+            detail="Модуль реєстру розписок недоступний: залежність license_server "
+                   "не встановлена в цьому розгортанні.",
         )
 
     if receipt_registry is None:
@@ -228,7 +228,7 @@ async def get_blockchain_status(
         logger.error(f"Blockchain status check failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Failed to get blockchain status. Please try again later."
+            detail="Не вдалося отримати стан blockchain. Спробуйте пізніше."
         )
 
 
@@ -261,13 +261,13 @@ async def register_license(
         logger.error(f"Blockchain not configured: {e}")
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except Exception as e:
         logger.error(f"License registration failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="License registration failed. Please try again later."
+            detail="Не вдалося зареєструвати ліцензію. Спробуйте пізніше."
         )
 
 
@@ -320,13 +320,13 @@ async def validate_license(
         logger.error(f"Blockchain not configured: {e}")
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except Exception as e:
         logger.error(f"License validation failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="License validation failed. Please try again later."
+            detail="Не вдалося перевірити ліцензію. Спробуйте пізніше."
         )
 
 
@@ -357,13 +357,13 @@ async def suspend_license(
             f"Blockchain not configured for suspend: {e}", exc_info=True)
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except Exception as e:
         logger.error(f"License suspension failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="License suspension failed. Please try again later."
+            detail="Не вдалося призупинити ліцензію. Спробуйте пізніше."
         )
 
 
@@ -394,13 +394,13 @@ async def revoke_license(
             f"Blockchain not configured for revoke: {e}", exc_info=True)
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except Exception as e:
         logger.error(f"License revocation failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="License revocation failed. Please try again later."
+            detail="Не вдалося відкликати ліцензію. Спробуйте пізніше."
         )
 
 
@@ -432,13 +432,13 @@ async def record_usage(
             f"Blockchain not configured for usage: {e}", exc_info=True)
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except Exception as e:
         logger.error(f"Usage recording failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Usage recording failed. Please try again later."
+            detail="Не вдалося записати використання. Спробуйте пізніше."
         )
 
 
@@ -457,7 +457,7 @@ async def get_transaction_details(
     if not re.match(r'^0x[0-9a-fA-F]{64}$', tx_hash):
         raise HTTPException(
             status_code=400,
-            detail="Invalid transaction hash format (expected 0x + 64 hex chars)"
+            detail="Недійсний формат хешу транзакції (очікується 0x + 64 hex-символи)"
         )
 
     try:
@@ -484,7 +484,7 @@ async def get_transaction_details(
             f"Transaction lookup failed for {tx_hash[:10]}...: {e}", exc_info=True)
         raise HTTPException(
             status_code=404,
-            detail="Transaction not found or unavailable."
+            detail="Транзакцію не знайдено або вона недоступна."
         )
 
 
@@ -511,13 +511,13 @@ async def anchor_receipt(
     if not _RECEIPT_HASH_RE.match(request.receipt_hash):
         raise HTTPException(
             status_code=400,
-            detail="Invalid receipt_hash format (expected 64 hex chars, "
-                   "optionally 0x-prefixed -- a SHA-256 digest)."
+            detail="Недійсний формат receipt_hash (очікується 64 hex-символи, "
+                   "опційно з префіксом 0x -- дайджест SHA-256)."
         )
     if not request.method or len(request.method) > 128:
         raise HTTPException(
             status_code=400,
-            detail="method must be a non-empty string of at most 128 characters."
+            detail="method має бути непорожнім рядком довжиною не більше 128 символів."
         )
 
     try:
@@ -536,7 +536,7 @@ async def anchor_receipt(
         logger.error(f"Blockchain not configured for receipt anchor: {e}")
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except ValueError as e:
         # 2026-08-19: live-verified on Polygon Amoy -- the contract's own
@@ -548,13 +548,13 @@ async def anchor_receipt(
         logger.info(f"Receipt already anchored: {e}")
         raise HTTPException(
             status_code=409,
-            detail="This receipt_hash is already anchored on-chain."
+            detail="Цей receipt_hash вже закріплено в блокчейні."
         )
     except Exception as e:
         logger.error(f"Receipt anchoring failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Receipt anchoring failed. Please try again later."
+            detail="Не вдалося закріпити розписку. Спробуйте пізніше."
         )
 
 
@@ -573,8 +573,8 @@ async def verify_receipt(
     if not _RECEIPT_HASH_RE.match(receipt_hash):
         raise HTTPException(
             status_code=400,
-            detail="Invalid receipt_hash format (expected 64 hex chars, "
-                   "optionally 0x-prefixed -- a SHA-256 digest)."
+            detail="Недійсний формат receipt_hash (очікується 64 hex-символи, "
+                   "опційно з префіксом 0x -- дайджест SHA-256)."
         )
 
     try:
@@ -595,13 +595,13 @@ async def verify_receipt(
         logger.error(f"Blockchain not configured for receipt verify: {e}")
         raise HTTPException(
             status_code=503,
-            detail="Blockchain service unavailable. Please contact support."
+            detail="Сервіс blockchain недоступний. Зверніться до підтримки."
         )
     except Exception as e:
         logger.error(f"Receipt verification failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Receipt verification failed. Please try again later."
+            detail="Не вдалося перевірити розписку. Спробуйте пізніше."
         )
 
 

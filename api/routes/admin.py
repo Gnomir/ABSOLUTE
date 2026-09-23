@@ -103,7 +103,7 @@ async def verify_admin(request: Request) -> dict:
     except Exception:
         raise HTTPException(
             status_code=401,
-            detail="Authentication required"
+            detail="Потрібна автентифікація"
         )
 
     # SEC: handle both JWT claim formats (user_id and sub)
@@ -140,7 +140,7 @@ class AdminLicenseCreate(BaseModel):
     def validate_tier(cls, v: str) -> str:
         if v not in _VALID_TIERS:
             raise ValueError(
-                f"Invalid tier. Must be one of: {sorted(_VALID_TIERS)}")
+                f"Недійсний tier. Має бути одним з: {sorted(_VALID_TIERS)}")
         return v
 
 
@@ -226,10 +226,10 @@ async def admin_list_licenses(
     # SEC-HIGH-002: validate enum filters before hitting DB
     if status_filter and status_filter not in _VALID_LICENSE_STATUSES:
         raise HTTPException(
-            status_code=400, detail="Invalid status_filter value")
+            status_code=400, detail="Недійсне значення status_filter")
     if tier_filter and tier_filter not in _VALID_TIERS:
         raise HTTPException(
-            status_code=400, detail="Invalid tier_filter value")
+            status_code=400, detail="Недійсне значення tier_filter")
 
     try:
         async with AsyncSessionLocal() as session:
@@ -398,13 +398,13 @@ async def admin_suspend_license(
             if not license_data:
                 raise HTTPException(
                     status_code=404,
-                    detail="License not found"
+                    detail="Ліцензію не знайдено"
                 )
 
             if license_data.status == 'suspended':
                 raise HTTPException(
                     status_code=400,
-                    detail="License already suspended"
+                    detail="Ліцензію вже призупинено"
                 )
 
             # Update status
@@ -460,13 +460,13 @@ async def admin_reactivate_license(
             if not license_data:
                 raise HTTPException(
                     status_code=404,
-                    detail="License not found"
+                    detail="Ліцензію не знайдено"
                 )
 
             if license_data.status != 'suspended':
                 raise HTTPException(
                     status_code=400,
-                    detail="License is not suspended"
+                    detail="Ліцензія не призупинена"
                 )
 
             license_data.status = 'active'
@@ -509,7 +509,7 @@ async def admin_delete_license(
             if not license_data:
                 raise HTTPException(
                     status_code=404,
-                    detail="License not found"
+                    detail="Ліцензію не знайдено"
                 )
 
             await session.delete(license_data)
@@ -558,7 +558,7 @@ async def admin_list_users(
     """List all users with optional status filter, search, and pagination."""
     if status_filter and status_filter not in _VALID_USER_STATUSES:
         raise HTTPException(
-            status_code=400, detail="Invalid status_filter value")
+            status_code=400, detail="Недійсне значення status_filter")
     try:
         async with AsyncSessionLocal() as session:
             stmt = select(User).order_by(User.created_at.desc())
@@ -626,7 +626,7 @@ async def admin_get_user(
             if not user:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"User {user_id} not found"
+                    detail=f"Користувача {user_id} не знайдено"
                 )
 
             # Get user's licenses from PostgreSQL
@@ -700,7 +700,7 @@ async def admin_suspend_user(
             if not user:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"User {user_id} not found"
+                    detail=f"Користувача {user_id} не знайдено"
                 )
 
             user.is_active = False
@@ -744,13 +744,13 @@ async def admin_activate_user(
             if not user:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"User {user_id} not found"
+                    detail=f"Користувача {user_id} не знайдено"
                 )
 
             if user.is_active:
                 raise HTTPException(
                     status_code=400,
-                    detail="User is already active"
+                    detail="Користувач вже активний"
                 )
 
             user.is_active = True
@@ -791,7 +791,7 @@ async def admin_list_jobs(
     """List all compute jobs with server-side filters, search, and pagination."""
     if status_filter and status_filter not in _VALID_JOB_STATUSES:
         raise HTTPException(
-            status_code=400, detail="Invalid status_filter value")
+            status_code=400, detail="Недійсне значення status_filter")
     try:
         from api.db.database import get_db_context
         from api.db.models import ComputeJob

@@ -81,7 +81,7 @@ async def kernel_compute(
     if not kernel_processor:
         raise HTTPException(
             status_code=503,
-            detail="KERNEL not initialized"
+            detail="KERNEL не ініціалізовано"
         )
 
     # Get license info from middleware
@@ -89,7 +89,7 @@ async def kernel_compute(
     if not license_key:
         raise HTTPException(
             status_code=401,
-            detail="License key required in X-License-Key header"
+            detail="Потрібен ліцензійний ключ у заголовку X-License-Key"
         )
 
     # Get or create session
@@ -123,7 +123,7 @@ async def kernel_compute(
         )
         raise HTTPException(
             status_code=500,
-            detail="Computation failed"
+            detail="Обчислення не вдалося"
         )
 
 
@@ -135,7 +135,7 @@ async def kernel_status(request: Request):
     if not kernel_processor:
         raise HTTPException(
             status_code=503,
-            detail="KERNEL not initialized"
+            detail="KERNEL не ініціалізовано"
         )
 
     return kernel_processor.get_kernel_status()

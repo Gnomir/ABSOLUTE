@@ -260,7 +260,7 @@ async def get_history_summary(request: Request):
 
     except Exception as exc:
         logger.error("history_summary error user=%s: %s", user_id, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to fetch history summary")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати зведення історії")
 
 
 @router.get("/summary/by-operation", response_model=List[OperationSummary])
@@ -319,7 +319,7 @@ async def get_history_summary_by_operation(request: Request):
 
     except Exception as exc:
         logger.error("history_summary_by_operation error user=%s: %s", user_id, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to fetch operation summary")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати зведення операції")
 
 
 @router.get("/{module}", response_model=List[HistoryItem])
@@ -348,7 +348,7 @@ async def list_module_history(
     if module not in _VALID_MODULES:
         raise HTTPException(
             status_code=422,
-            detail=f"Unknown module '{module}'. Valid: {sorted(_VALID_MODULES)}",
+            detail=f"Невідомий модуль '{module}'. Допустимі: {sorted(_VALID_MODULES)}",
         )
 
     user_id = await _get_user_id(request)
@@ -382,7 +382,7 @@ async def list_module_history(
         logger.error(
             "list_history error user=%s module=%s: %s", user_id, module, exc, exc_info=True
         )
-        raise HTTPException(status_code=500, detail="Failed to fetch history")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати історію")
 
 
 @router.post("/{module}", response_model=SaveResultResponse, status_code=201)
@@ -400,7 +400,7 @@ async def save_module_result(
     if module not in _VALID_MODULES:
         raise HTTPException(
             status_code=422,
-            detail=f"Unknown module '{module}'. Valid: {sorted(_VALID_MODULES)}",
+            detail=f"Невідомий модуль '{module}'. Допустимі: {sorted(_VALID_MODULES)}",
         )
 
     user_id = await _get_user_id(request)
@@ -448,7 +448,7 @@ async def save_module_result(
         logger.error(
             "save_history error user=%s module=%s: %s", user_id, module, exc, exc_info=True
         )
-        raise HTTPException(status_code=500, detail="Failed to save result")
+        raise HTTPException(status_code=500, detail="Не вдалося зберегти результат")
 
 
 @router.delete("/item/{item_id}", status_code=204)
@@ -467,7 +467,7 @@ async def delete_history_item(
     try:
         record_uuid = uuid.UUID(item_id)
     except ValueError:
-        raise HTTPException(status_code=422, detail="Invalid item_id format (must be UUID)")
+        raise HTTPException(status_code=422, detail="Недійсний формат item_id (має бути UUID)")
 
     try:
         async with get_resilient_session() as session:
@@ -484,7 +484,7 @@ async def delete_history_item(
             await session.commit()
 
         if deleted is None:
-            raise HTTPException(status_code=404, detail="Record not found or access denied")
+            raise HTTPException(status_code=404, detail="Запис не знайдено або доступ заборонено")
 
         logger.info("history_deleted user=%s id=%s", user_id, item_id)
         # 204 No Content — no body returned
@@ -495,7 +495,7 @@ async def delete_history_item(
         logger.error(
             "delete_history error user=%s id=%s: %s", user_id, item_id, exc, exc_info=True
         )
-        raise HTTPException(status_code=500, detail="Failed to delete record")
+        raise HTTPException(status_code=500, detail="Не вдалося видалити запис")
 
 
 @router.patch("/item/{item_id}/star", response_model=Dict[str, Any])
@@ -513,7 +513,7 @@ async def toggle_star(
     try:
         record_uuid = uuid.UUID(item_id)
     except ValueError:
-        raise HTTPException(status_code=422, detail="Invalid item_id format (must be UUID)")
+        raise HTTPException(status_code=422, detail="Недійсний формат item_id (має бути UUID)")
 
     try:
         async with get_resilient_session() as session:
@@ -525,7 +525,7 @@ async def toggle_star(
             row = (await session.execute(stmt)).scalars().first()
 
             if row is None:
-                raise HTTPException(status_code=404, detail="Record not found or access denied")
+                raise HTTPException(status_code=404, detail="Запис не знайдено або доступ заборонено")
 
             new_starred = not bool(row.starred)
             row.starred = new_starred
@@ -540,4 +540,4 @@ async def toggle_star(
         logger.error(
             "star_history error user=%s id=%s: %s", user_id, item_id, exc, exc_info=True
         )
-        raise HTTPException(status_code=500, detail="Failed to toggle star")
+        raise HTTPException(status_code=500, detail="Не вдалося перемкнути позначку")

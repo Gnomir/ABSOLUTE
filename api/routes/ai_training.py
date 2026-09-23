@@ -260,7 +260,7 @@ class HyperParam(BaseModel):
     @classmethod
     def validate_choices(cls, v):
         if v is not None and len(v) < 2:
-            raise ValueError("choices must have at least 2 values")
+            raise ValueError("choices має містити щонайменше 2 значення")
         return v
 
 

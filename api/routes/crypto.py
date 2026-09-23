@@ -195,7 +195,7 @@ async def signature(body: SignatureRequest) -> Dict[str, Any]:
         if not body.signature:
             raise HTTPException(
                 status_code=400,
-                detail="'signature' field required for verify action",
+                detail="Для дії verify потрібне поле 'signature'",
             )
         result = _digital_sig.verify(
             message=body.message,
@@ -208,7 +208,7 @@ async def signature(body: SignatureRequest) -> Dict[str, Any]:
     else:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown action: {body.action}. Valid: 'sign', 'verify'",
+            detail=f"Невідома дія: {body.action}. Допустимі: 'sign', 'verify'",
         )
     return result.to_dict()
 

@@ -91,7 +91,7 @@ class JobRequest(BaseModel):
         ]
         if v.lower() not in allowed:
             raise ValueError(
-                f"Invalid problem_type. Allowed: {allowed}"
+                f"Недійсний problem_type. Допустимі: {allowed}"
             )
         return v.lower()
 
@@ -101,7 +101,7 @@ class JobRequest(BaseModel):
         allowed = ["speed", "accuracy", "balanced"]
         if v not in allowed:
             raise ValueError(
-                f"Invalid priority. Allowed: {allowed}"
+                f"Недійсний priority. Допустимі: {allowed}"
             )
         return v
 
@@ -111,8 +111,8 @@ class JobRequest(BaseModel):
         """CRIT-202 FIX: Validate qubit count is within engine capabilities."""
         if v > 5_000_000_000:
             raise ValueError(
-                "qubit_count exceeds maximum supported value (5 billion). "
-                "For larger computations, contact support."
+                "qubit_count перевищує максимальне підтримуване значення (5 мільярдів). "
+                "Для більших обчислень зверніться до підтримки."
             )
         return v
 
@@ -123,14 +123,14 @@ class JobRequest(BaseModel):
         # Limit number of keys
         if len(v) > 50:
             raise ValueError(
-                "algorithm_params must have at most 50 keys"
+                "algorithm_params може мати не більше 50 ключів"
             )
 
         # Limit nesting depth (prevent dict bombs)
         def check_depth(obj, depth=0):
             if depth > 5:
                 raise ValueError(
-                    "algorithm_params nesting depth must be ≤ 5 levels"
+                    "Глибина вкладеності algorithm_params має бути ≤ 5 рівнів"
                 )
             if isinstance(obj, dict):
                 for val in obj.values():
@@ -148,8 +148,8 @@ class JobRequest(BaseModel):
                     check_strings(val, f"{path}.{key}")
             elif isinstance(obj, str) and len(obj) > 1000:
                 raise ValueError(
-                    f"String value at algorithm_params{path} "
-                    f"must be ≤ 1000 characters (got {len(obj)})"
+                    f"Рядкове значення algorithm_params{path} "
+                    f"має бути ≤ 1000 символів (отримано {len(obj)})"
                 )
             elif isinstance(obj, (list, tuple)):
                 for i, item in enumerate(obj):
@@ -474,7 +474,7 @@ async def get_job(job_id: str) -> JobStatus:
     if not job_data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job {job_id} not found"
+            detail=f"Завдання {job_id} не знайдено"
         )
 
     return JobStatus(
@@ -512,13 +512,13 @@ async def cancel_job(job_id: str) -> dict:
     if not job_data:
         raise HTTPException(
             status_code=404,
-            detail=f"Job {job_id} not found"
+            detail=f"Завдання {job_id} не знайдено"
         )
 
     if job_data["status"] in ["completed", "failed", "cancelled"]:
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot cancel job with status: {job_data['status']}"
+            detail=f"Неможливо скасувати завдання зі статусом: {job_data['status']}"
         )
 
     # Cancel job in database (async)
@@ -527,7 +527,7 @@ async def cancel_job(job_id: str) -> dict:
     if not success:
         raise HTTPException(
             status_code=500,
-            detail="Failed to cancel job"
+            detail="Не вдалося скасувати завдання"
         )
 
     logger.info(f"Job {job_id} cancelled")

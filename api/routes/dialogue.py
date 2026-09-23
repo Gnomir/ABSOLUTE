@@ -55,7 +55,7 @@ def get_agent(key: str):
     if not _TORCH_AVAILABLE:
         raise HTTPException(
             status_code=503,
-            detail="Dialogue agent requires PyTorch. Install with: pip install torch"
+            detail="Діалоговий агент потребує PyTorch. Встановіть через: pip install torch"
         )
     if key not in _agents:
         if len(_agents) >= _MAX_AGENTS:
@@ -78,7 +78,7 @@ def _require_license_key(request: Request) -> str:
     # this is the second rail, not the only one.
     key = getattr(request.state, "license_key", None)
     if not key:
-        raise HTTPException(status_code=401, detail="X-License-Key required for /dialogue/*")
+        raise HTTPException(status_code=401, detail="Для /dialogue/* потрібен X-License-Key")
     return key
 
 # --- Request / Response Models ---
@@ -108,7 +108,7 @@ async def add_message(body: MessageRequest, request: Request):
     Calculates Grover amplitude and triggers O(1) eviction of low-amplitude (irrelevant) tokens.
     """
     if not body.tokens:
-        raise HTTPException(status_code=400, detail="Tokens list cannot be empty.")
+        raise HTTPException(status_code=400, detail="Список токенів не може бути порожнім.")
 
     key = _require_license_key(request)
     agent = get_agent(key)

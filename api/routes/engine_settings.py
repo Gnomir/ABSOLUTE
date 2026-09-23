@@ -333,7 +333,7 @@ async def update_engine_settings(
     if resolved_mode not in allowed:
         raise HTTPException(
             status_code=403,
-            detail=f"Engine '{resolved_mode}' requires Professional tier or above",
+            detail=f"Двигун '{resolved_mode}' потребує тарифу Professional або вищого",
         )
 
     try:

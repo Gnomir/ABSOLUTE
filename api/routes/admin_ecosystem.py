@@ -148,7 +148,7 @@ async def get_package(
     await config_manager.refresh()
     pkg = config_manager.get(f"packages.{tier.lower()}")
     if not pkg:
-        raise HTTPException(status_code=404, detail=f"Package tier '{tier}' not found")
+        raise HTTPException(status_code=404, detail=f"Тарифний пакет '{tier}' не знайдено")
     return {"tier": tier, "package": pkg}
 
 
@@ -164,7 +164,7 @@ async def update_package(
     await config_manager.refresh()
     pkg = config_manager.get(f"packages.{tier}")
     if not pkg:
-        raise HTTPException(status_code=404, detail=f"Package tier '{tier}' not found")
+        raise HTTPException(status_code=404, detail=f"Тарифний пакет '{tier}' не знайдено")
 
     # Merge only fields that were explicitly provided in the request body
     patch = update.model_dump(exclude_unset=True)
@@ -189,7 +189,7 @@ async def create_package(
     tier = req.tier.lower().replace(" ", "_")
     existing = config_manager.get(f"packages.{tier}")
     if existing:
-        raise HTTPException(status_code=409, detail=f"Package tier '{tier}' already exists")
+        raise HTTPException(status_code=409, detail=f"Тарифний пакет '{tier}' вже існує")
 
     pkg = req.model_dump(exclude={"tier"})
     pkg["currency"] = "USD"
@@ -232,7 +232,7 @@ async def list_credit_packages(
         }
     except Exception as e:
         logger.error("Failed to list credit packages: %s", e)
-        raise HTTPException(status_code=500, detail="Failed to list credit packages")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати список кредитних пакетів")
 
 
 @router.put("/admin/ecosystem/credit-package/{package_id}", tags=["admin_ecosystem"])
@@ -251,7 +251,7 @@ async def update_credit_package(
             )
             pkg = result.scalar_one_or_none()
             if not pkg:
-                raise HTTPException(status_code=404, detail=f"Credit package '{package_id}' not found")
+                raise HTTPException(status_code=404, detail=f"Кредитний пакет '{package_id}' не знайдено")
 
             patch = {k: v for k, v in update.model_dump().items() if v is not None}
             for field, value in patch.items():
@@ -264,7 +264,7 @@ async def update_credit_package(
         raise
     except Exception as e:
         logger.error("Failed to update credit package: %s", e)
-        raise HTTPException(status_code=500, detail="Failed to update credit package")
+        raise HTTPException(status_code=500, detail="Не вдалося оновити кредитний пакет")
 
 
 @router.post("/admin/ecosystem/credit-package", tags=["admin_ecosystem"])
@@ -281,7 +281,7 @@ async def create_credit_package(
                 select(CreditPackage).where(CreditPackage.id == req.id)
             )
             if existing.scalar_one_or_none():
-                raise HTTPException(status_code=409, detail=f"Credit package '{req.id}' already exists")
+                raise HTTPException(status_code=409, detail=f"Кредитний пакет '{req.id}' вже існує")
 
             pkg = CreditPackage(
                 id=req.id,
@@ -302,7 +302,7 @@ async def create_credit_package(
         raise
     except Exception as e:
         logger.error("Failed to create credit package: %s", e)
-        raise HTTPException(status_code=500, detail="Failed to create credit package")
+        raise HTTPException(status_code=500, detail="Не вдалося створити кредитний пакет")
 
 
 # ─── Feature Flags ────────────────────────────────────────────────────────────
@@ -709,10 +709,10 @@ async def admin_assistant_chat(
         import anthropic
         client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY", ""))
     except ImportError:
-        raise HTTPException(status_code=503, detail="Anthropic SDK not installed")
+        raise HTTPException(status_code=503, detail="SDK Anthropic не встановлено")
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise HTTPException(status_code=503, detail="ANTHROPIC_API_KEY not configured")
+        raise HTTPException(status_code=503, detail="ANTHROPIC_API_KEY не налаштовано")
 
     # Build message list: prior history + current message
     prior = []

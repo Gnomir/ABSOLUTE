@@ -197,7 +197,7 @@ async def run_security_audit(request: Request, body: SecurityAuditRequest):
     license_info = getattr(request.state, "license", None)
     if not license_info:
         raise HTTPException(
-            status_code=401, detail="License validation required")
+            status_code=401, detail="Потрібна перевірка ліцензії")
 
     t0 = time.perf_counter()
     ecosystem = _collect_ecosystem_state(request)
@@ -345,17 +345,17 @@ async def manual_coalition_activate(
             if claims.get("role") != "admin":
                 from fastapi import HTTPException
                 raise HTTPException(
-                    status_code=403, detail="Admin role required")
+                    status_code=403, detail="Потрібна роль адміністратора")
             user_id = claims.get("sub", "")
         else:
             from fastapi import HTTPException
             raise HTTPException(
-                status_code=401, detail="Bearer token required")
+                status_code=401, detail="Потрібен Bearer-токен")
     except HTTPException:
         raise
     except Exception:
         from fastapi import HTTPException
-        raise HTTPException(status_code=401, detail="Authentication failed")
+        raise HTTPException(status_code=401, detail="Помилка автентифікації")
 
     result = await activate_guard_coalition({
         "alliance":      body.alliance,
@@ -523,7 +523,7 @@ async def run_heal(request: Request, body: HealRequest):
     license_info = getattr(request.state, "license", None)
     if not license_info:
         raise HTTPException(
-            status_code=401, detail="License validation required")
+            status_code=401, detail="Потрібна перевірка ліцензії")
 
     user_id = license_info.get("license_key", "")[:16] if license_info else ""
 
@@ -597,14 +597,14 @@ async def get_audit_log(
             request.headers.get("authorization", "").removeprefix("Bearer ").strip()
         )
         if not token:
-            raise HTTPException(status_code=401, detail="Bearer token required")
+            raise HTTPException(status_code=401, detail="Потрібен Bearer-токен")
         claims = auth.verify_token(token)
         if claims.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="Admin role required")
+            raise HTTPException(status_code=403, detail="Потрібна роль адміністратора")
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=401, detail="Authentication failed")
+        raise HTTPException(status_code=401, detail="Помилка автентифікації")
 
     limit = max(1, min(limit, 200))
     entries = get_memory_log(
@@ -646,14 +646,14 @@ async def verify_audit_chain(request: Request):
             request.headers.get("authorization", "").removeprefix("Bearer ").strip()
         )
         if not token:
-            raise HTTPException(status_code=401, detail="Bearer token required")
+            raise HTTPException(status_code=401, detail="Потрібен Bearer-токен")
         claims = auth.verify_token(token)
         if claims.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="Admin role required")
+            raise HTTPException(status_code=403, detail="Потрібна роль адміністратора")
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=401, detail="Authentication failed")
+        raise HTTPException(status_code=401, detail="Помилка автентифікації")
 
     result = verify_memory_chain()
     return {
@@ -687,14 +687,14 @@ async def export_audit_log(request: Request):
             request.headers.get("authorization", "").removeprefix("Bearer ").strip()
         )
         if not token:
-            raise HTTPException(status_code=401, detail="Bearer token required")
+            raise HTTPException(status_code=401, detail="Потрібен Bearer-токен")
         claims = auth.verify_token(token)
         if claims.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="Admin role required")
+            raise HTTPException(status_code=403, detail="Потрібна роль адміністратора")
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=401, detail="Authentication failed")
+        raise HTTPException(status_code=401, detail="Помилка автентифікації")
 
     entries = get_memory_log(limit=MAX_EXPORT_ENTRIES)
 

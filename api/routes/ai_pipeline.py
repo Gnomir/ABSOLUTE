@@ -334,7 +334,7 @@ class PipelineRequest(BaseModel):
     @classmethod
     def validate_domain(cls, v: str) -> str:
         if v not in _VALID_DOMAINS:
-            raise ValueError(f"domain must be one of {sorted(_VALID_DOMAINS)}")
+            raise ValueError(f"domain має бути одним з {sorted(_VALID_DOMAINS)}")
         return v
 
 

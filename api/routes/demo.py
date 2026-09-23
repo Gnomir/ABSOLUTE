@@ -189,14 +189,14 @@ async def demo_compute(request: DemoComputeRequest):
             computations_remaining=(
                 session.max_computations - session.computations_count
             ),
-            message="Demo computation completed successfully!"
+            message="Демонстраційне обчислення успішно завершено!"
         )
 
     except Exception as e:
         logger.error(f"Demo computation failed: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Demo computation failed. Please try again."
+            detail="Демонстраційне обчислення не вдалося. Спробуйте ще раз."
         )
 
 
@@ -212,7 +212,7 @@ async def get_demo_status(session_id: str):
     if not session:
         raise HTTPException(
             status_code=404,
-            detail="Demo session not found"
+            detail="Демонстраційну сесію не знайдено"
         )
 
     status = session.get_status()
@@ -251,7 +251,7 @@ async def end_demo_session(session_id: str):
     if not session:
         raise HTTPException(
             status_code=404,
-            detail="Demo session not found"
+            detail="Демонстраційну сесію не знайдено"
         )
 
     # Remove session

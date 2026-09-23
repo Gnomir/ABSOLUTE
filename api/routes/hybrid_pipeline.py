@@ -123,7 +123,7 @@ async def create_training_job(
     if not _ensure_hybrid_imported():
         raise HTTPException(
             status_code=503,
-            detail="Hybrid Pipeline module not available. Install experiments.silicon_monolith_v2"
+            detail="Модуль Hybrid Pipeline недоступний. Встановіть experiments.silicon_monolith_v2"
         )
     
     # Generate job ID
@@ -239,7 +239,7 @@ async def get_job_status(job_id: str):
     Get training job status and progress.
     """
     if job_id not in training_jobs:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+        raise HTTPException(status_code=404, detail=f"Завдання {job_id} не знайдено")
 
     job = training_jobs[job_id]
 
@@ -262,18 +262,18 @@ async def get_job_result(job_id: str):
     Get complete training results (only for completed jobs).
     """
     if job_id not in training_jobs:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+        raise HTTPException(status_code=404, detail=f"Завдання {job_id} не знайдено")
 
     job = training_jobs[job_id]
 
     if job["status"] != TrainingStatus.COMPLETED:
         raise HTTPException(
             status_code=400,
-            detail=f"Job not completed. Current status: {job['status']}"
+            detail=f"Завдання не завершено. Поточний статус: {job['status']}"
         )
 
     if not job["result"]:
-        raise HTTPException(status_code=500, detail="Job result not found")
+        raise HTTPException(status_code=500, detail="Результат завдання не знайдено")
 
     result = job["result"]
 
@@ -313,7 +313,7 @@ async def predict(request: ModelPredictionRequest):
     if request.model_id not in trained_models:
         raise HTTPException(
             status_code=404,
-            detail=f"Model {request.model_id} not found. Train a model first."
+            detail=f"Модель {request.model_id} не знайдено. Спершу навчіть модель."
         )
 
     model_data = trained_models[request.model_id]
@@ -347,15 +347,15 @@ async def export_model(request: ModelExportRequest):
     job_id = request.job_id
 
     if job_id not in training_jobs:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+        raise HTTPException(status_code=404, detail=f"Завдання {job_id} не знайдено")
 
     job = training_jobs[job_id]
 
     if job["status"] != TrainingStatus.COMPLETED:
-        raise HTTPException(status_code=400, detail="Job not completed")
+        raise HTTPException(status_code=400, detail="Завдання не завершено")
 
     if job_id not in trained_models:
-        raise HTTPException(status_code=500, detail="Model data not found")
+        raise HTTPException(status_code=500, detail="Дані моделі не знайдено")
 
     model_data = trained_models[job_id]
 
@@ -381,13 +381,13 @@ async def cancel_job(job_id: str):
     Cancel a training job (only for pending/training jobs).
     """
     if job_id not in training_jobs:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+        raise HTTPException(status_code=404, detail=f"Завдання {job_id} не знайдено")
 
     job = training_jobs[job_id]
 
     if job["status"] in [TrainingStatus.COMPLETED, TrainingStatus.FAILED]:
         raise HTTPException(
-            status_code=400, detail=f"Cannot cancel job with status: {job['status']}")
+            status_code=400, detail=f"Неможливо скасувати завдання зі статусом: {job['status']}")
 
     job["status"] = TrainingStatus.CANCELLED
 

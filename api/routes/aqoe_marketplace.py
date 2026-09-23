@@ -116,7 +116,7 @@ class SolutionSubmitRequest(BaseModel):
     @classmethod
     def _val_category(cls, v: str) -> str:
         if v not in _VALID_CATEGORIES:
-            raise ValueError(f"category must be one of: {sorted(_VALID_CATEGORIES)}")
+            raise ValueError(f"category має бути одним з: {sorted(_VALID_CATEGORIES)}")
         return v
 
     @field_validator("sdk_languages", mode="before")
@@ -124,14 +124,14 @@ class SolutionSubmitRequest(BaseModel):
     def _val_langs(cls, v: list) -> list:
         bad = [l for l in v if l not in _VALID_SDK_LANGS]
         if bad:
-            raise ValueError(f"Unknown sdk_languages: {bad}")
+            raise ValueError(f"Невідомі sdk_languages: {bad}")
         return v
 
     @field_validator("pricing_model")
     @classmethod
     def _val_pricing(cls, v: str) -> str:
         if v not in _VALID_PRICING_MODELS:
-            raise ValueError(f"pricing_model must be one of: {sorted(_VALID_PRICING_MODELS)}")
+            raise ValueError(f"pricing_model має бути одним з: {sorted(_VALID_PRICING_MODELS)}")
         return v
 
     @field_validator("price_usd")
@@ -168,7 +168,7 @@ class AdminReviewRequest(BaseModel):
     @classmethod
     def _val_decision(cls, v: str) -> str:
         if v not in ("approve", "reject", "feature"):
-            raise ValueError("decision must be 'approve', 'reject', or 'feature'")
+            raise ValueError("decision має бути 'approve', 'reject' або 'feature'")
         return v
 
 
@@ -539,7 +539,7 @@ def update_solution(
     if sol["status"] == "rejected":
         raise HTTPException(
             status_code=409,
-            detail={"error": "SOLUTION_REJECTED", "message": "Re-submit as a new listing."},
+            detail={"error": "SOLUTION_REJECTED", "message": "Подайте повторно як новий лістинг."},
         )
 
     updates = body.model_dump(exclude_none=True)
@@ -571,8 +571,8 @@ def withdraw_solution(
             status_code=409,
             detail={
                 "error": "FEATURED_SOLUTION_LOCKED",
-                "message": "Featured solutions cannot be withdrawn directly. "
-                           "Contact admin to remove from featured first.",
+                "message": "Рекомендовані рішення не можна відкликати напряму. "
+                           "Спершу зверніться до адміністратора, щоб зняти позначку 'рекомендоване'.",
             },
         )
     del _solutions[solution_id]
@@ -593,7 +593,7 @@ def record_install(
         raise HTTPException(
             status_code=403,
             detail={"error": "SELF_INSTALL_FORBIDDEN",
-                    "message": "Solution owners cannot record install events on their own listings."},
+                    "message": "Власники рішень не можуть реєструвати встановлення у власних лістингах."},
         )
 
     event_id = f"evt_{uuid.uuid4().hex[:16]}"
@@ -694,8 +694,8 @@ def request_payout(
                 "error": "BELOW_PAYOUT_THRESHOLD",
                 "available_usd": available,
                 "threshold_usd": _PAYOUT_THRESHOLD_USD,
-                "message": f"Minimum payout is ${_PAYOUT_THRESHOLD_USD:.0f}. "
-                           f"You have ${available:.2f} available.",
+                "message": f"Мінімальна виплата — ${_PAYOUT_THRESHOLD_USD:.0f}. "
+                           f"У вас доступно ${available:.2f}.",
             },
         )
 

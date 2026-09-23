@@ -76,7 +76,7 @@ def _create_stripe_transfer(destination: str, amount_usd: float) -> dict:
             ))
         except Exception as exc:
             logger.error("Stripe Transfer failed: %s", exc)
-            raise HTTPException(status_code=502, detail=f"Stripe error: {exc}")
+            raise HTTPException(status_code=502, detail=f"Помилка Stripe: {exc}")
     return _stripe_transfer_stub(destination, amount_cents)
 
 
@@ -91,7 +91,7 @@ class StripeConnectRequest(BaseModel):
     @classmethod
     def validate_account_id(cls, v: str) -> str:
         if not v.startswith("acct_"):
-            raise ValueError("Stripe account ID must start with 'acct_'")
+            raise ValueError("ID акаунту Stripe має починатись з 'acct_'")
         return v
 
 
@@ -196,7 +196,7 @@ def stripe_connect_disconnect(
     """Unlink Stripe Connect account."""
     partner_id = _pid(current_user)
     if partner_id not in _connect_accounts:
-        raise HTTPException(status_code=404, detail="No Stripe Connect account linked.")
+        raise HTTPException(status_code=404, detail="Акаунт Stripe Connect не прив'язано.")
     del _connect_accounts[partner_id]
     return {"connected": False, "message": "Stripe Connect account unlinked."}
 
@@ -225,7 +225,7 @@ def admin_list_payouts(
 ):
     """Admin: list all payout requests enriched with Stripe Connect status."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin role required.")
+        raise HTTPException(status_code=403, detail="Потрібна роль адміністратора.")
     try:
         from api.routes.aqoe_marketplace import _payout_requests  # type: ignore
     except ImportError:
@@ -257,19 +257,19 @@ def admin_trigger_transfer(
 ):
     """Admin: trigger Stripe Transfer for a payout request."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin role required.")
+        raise HTTPException(status_code=403, detail="Потрібна роль адміністратора.")
     try:
         from api.routes.aqoe_marketplace import _payout_requests  # type: ignore
     except ImportError:
-        raise HTTPException(status_code=503, detail="Marketplace module not available.")
+        raise HTTPException(status_code=503, detail="Модуль marketplace недоступний.")
 
     payout = _payout_requests.get(payout_id)
     if not payout:
-        raise HTTPException(status_code=404, detail="Payout request not found.")
+        raise HTTPException(status_code=404, detail="Запит на виплату не знайдено.")
     if payout.get("status") not in ("pending", "approved"):
         raise HTTPException(
             status_code=409,
-            detail=f"Payout status '{payout['status']}' is not transferable.",
+            detail=f"Статус виплати '{payout['status']}' не дозволяє переказ.",
         )
 
     partner_id = payout.get("partner_id", "")

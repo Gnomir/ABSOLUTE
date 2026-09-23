@@ -274,7 +274,7 @@ class SubscribeRequest(BaseModel):
         valid_plans = ["starter", "professional", "enterprise"]
         if v not in valid_plans:
             raise ValueError(
-                f"Invalid plan: {v}. Must be one of {valid_plans}"
+                f"Недійсний тариф: {v}. Має бути одним з {valid_plans}"
             )
         return v
 
@@ -283,7 +283,7 @@ class SubscribeRequest(BaseModel):
     def validate_billing_cycle(cls, v):
         if v not in ["monthly", "annual"]:
             raise ValueError(
-                f"Invalid billing cycle: {v}. Must be 'monthly' or 'annual'"
+                f"Недійсний цикл оплати: {v}. Має бути 'monthly' або 'annual'"
             )
         return v
 
@@ -305,7 +305,7 @@ class UpgradeRequest(BaseModel):
         valid_plans = ["starter", "professional", "enterprise"]
         if v not in valid_plans:
             raise ValueError(
-                f"Invalid plan: {v}. Must be one of {valid_plans}"
+                f"Недійсний тариф: {v}. Має бути одним з {valid_plans}"
             )
         return v
 

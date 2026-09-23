@@ -95,7 +95,7 @@ class ProfileCreateRequest(BaseModel):
     @classmethod
     def name_not_blank(cls, v: str) -> str:
         if not v.strip():
-            raise ValueError("profile_name must not be blank")
+            raise ValueError("profile_name не може бути порожнім")
         return v.strip()
 
 
@@ -202,7 +202,7 @@ async def get_all_schemas():
 async def get_module_schemas(module: str, request: Request):
     """All configurable parameters for a module, filtered by caller's tier."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
 
     tier = getattr(request.state, "license_tier", "starter") or "starter"
     tier_idx_val = _tier_idx(tier)
@@ -224,7 +224,7 @@ async def get_module_schemas(module: str, request: Request):
 async def get_endpoint_schemas(module: str, endpoint: str, request: Request):
     """Parameters for a specific module/endpoint combination."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
 
     tier = getattr(request.state, "license_tier", "starter") or "starter"
     tier_idx_val = _tier_idx(tier)
@@ -288,7 +288,7 @@ async def list_all_profiles(request: Request):
 async def list_module_profiles(module: str, request: Request):
     """Profiles for a specific module."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
 
@@ -325,7 +325,7 @@ async def list_module_profiles(module: str, request: Request):
 async def create_profile(module: str, body: ProfileCreateRequest, request: Request):
     """Create a new parameter profile for a module."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
     tier = getattr(request.state, "license_tier", "starter") or "starter"
@@ -342,7 +342,7 @@ async def create_profile(module: str, body: ProfileCreateRequest, request: Reque
         if existing.fetchone():
             raise HTTPException(
                 status_code=409,
-                detail=f"Profile {body.profile_name!r} already exists for module {module!r}",
+                detail=f"Профіль {body.profile_name!r} вже існує для модуля {module!r}",
             )
 
         # If setting as default, clear existing default
@@ -384,7 +384,7 @@ async def create_profile(module: str, body: ProfileCreateRequest, request: Reque
 async def get_profile(module: str, profile_id: int, request: Request):
     """Get a profile with all its saved parameter values."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
 
@@ -400,7 +400,7 @@ async def get_profile(module: str, profile_id: int, request: Request):
         )
         row = pr.fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Profile not found")
+            raise HTTPException(status_code=404, detail="Профіль не знайдено")
 
         vals = await db.execute(
             text("""
@@ -438,7 +438,7 @@ async def update_profile(
 ):
     """Update profile metadata (name, description, shared flag)."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
 
@@ -448,7 +448,7 @@ async def update_profile(
             {"pid": profile_id, "uid": user_id, "module": module},
         )
         if not pr.fetchone():
-            raise HTTPException(status_code=404, detail="Profile not found")
+            raise HTTPException(status_code=404, detail="Профіль не знайдено")
 
         updates = {}
         if body.profile_name is not None:
@@ -474,7 +474,7 @@ async def update_profile(
 async def delete_profile(module: str, profile_id: int, request: Request):
     """Delete a profile and all its values (cascade)."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
 
@@ -484,7 +484,7 @@ async def delete_profile(module: str, profile_id: int, request: Request):
             {"pid": profile_id, "uid": user_id, "module": module},
         )
         if not pr.fetchone():
-            raise HTTPException(status_code=404, detail="Profile not found")
+            raise HTTPException(status_code=404, detail="Профіль не знайдено")
 
         await db.execute(
             text("DELETE FROM module_parameter_profiles WHERE id = :pid"),
@@ -497,7 +497,7 @@ async def delete_profile(module: str, profile_id: int, request: Request):
 async def activate_profile(module: str, profile_id: int, request: Request):
     """Set a profile as the default for this module."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
 
@@ -507,7 +507,7 @@ async def activate_profile(module: str, profile_id: int, request: Request):
             {"pid": profile_id, "uid": user_id, "module": module},
         )
         if not pr.fetchone():
-            raise HTTPException(status_code=404, detail="Profile not found")
+            raise HTTPException(status_code=404, detail="Профіль не знайдено")
 
         await db.execute(
             text("UPDATE module_parameter_profiles SET is_default = FALSE WHERE user_id = :uid AND module = :module"),
@@ -533,7 +533,7 @@ async def set_profile_values(
     Fixed constants are rejected. Tier access is enforced.
     """
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     user = await _require_jwt(request)
     user_id = user["user_id"]
     tier = getattr(request.state, "license_tier", "starter") or "starter"
@@ -568,7 +568,7 @@ async def set_profile_values(
             {"pid": profile_id, "uid": user_id, "module": module},
         )
         if not pr.fetchone():
-            raise HTTPException(status_code=404, detail="Profile not found")
+            raise HTTPException(status_code=404, detail="Профіль не знайдено")
 
         for param_key, value, schema in valid_entries:
             schema_row = await db.execute(
@@ -623,7 +623,7 @@ async def set_profile_values(
 async def get_platform_defaults(module: str, request: Request):
     """Current platform-level defaults for a module (admin view includes all)."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
 
     async with AsyncSessionLocal() as db:
         result = await db.execute(
@@ -661,7 +661,7 @@ async def update_platform_defaults(
 ):
     """Update platform defaults for a module (admin only)."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     admin = await _require_admin(request)
     admin_email = admin.get("email") or admin.get("username") or "admin"
 
@@ -735,7 +735,7 @@ async def update_platform_defaults(
 async def reset_platform_defaults(module: str, request: Request):
     """Remove all platform overrides for a module — revert to schema defaults."""
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     await _require_admin(request)
 
     async with AsyncSessionLocal() as db:
@@ -767,7 +767,7 @@ async def validate_params(module: str, body: ValidationRequest, request: Request
     Returns per-key validation results.
     """
     if module not in _VALID_MODULES:
-        raise HTTPException(status_code=404, detail=f"Module {module!r} not found")
+        raise HTTPException(status_code=404, detail=f"Модуль {module!r} не знайдено")
     await _require_jwt(request)
     tier = getattr(request.state, "license_tier", "starter") or "starter"
     tier_idx_val = _tier_idx(tier)

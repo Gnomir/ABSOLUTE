@@ -302,7 +302,7 @@ async def get_knowledge_entry(kb_id: int):
 
             if not row:
                 raise HTTPException(
-                    status_code=404, detail=f"Knowledge entry {kb_id} not found")
+                    status_code=404, detail=f"Запис бази знань {kb_id} не знайдено")
 
             return {
                 "id": row[0],
@@ -341,7 +341,7 @@ async def update_knowledge_entry(kb_id: int, request: Request, body: KBAddReques
             existing = result.fetchone()
             if not existing:
                 raise HTTPException(
-                    status_code=404, detail=f"Knowledge entry {kb_id} not found")
+                    status_code=404, detail=f"Запис бази знань {kb_id} не знайдено")
 
             # Re-generate embedding if content changed
             embedding = None
@@ -413,7 +413,7 @@ async def delete_knowledge_entry(kb_id: int):
 
             if result.rowcount == 0:
                 raise HTTPException(
-                    status_code=404, detail=f"Knowledge entry {kb_id} not found")
+                    status_code=404, detail=f"Запис бази знань {kb_id} не знайдено")
 
         return {
             "success": True,

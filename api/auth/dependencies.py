@@ -30,7 +30,7 @@ class AuthDependency:
         if not credentials or not credentials.credentials:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
+                detail="Не автентифіковано",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -41,7 +41,7 @@ class AuthDependency:
             logger.error(f"Authentication failed: {e}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication credentials",
+                detail="Недійсні облікові дані автентифікації",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -55,7 +55,7 @@ class AuthDependency:
         if not credentials or not credentials.credentials:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
+                detail="Не автентифіковано",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -66,7 +66,7 @@ class AuthDependency:
             logger.error(f"Failed to get user ID: {e}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication credentials",
+                detail="Недійсні облікові дані автентифікації",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -80,7 +80,7 @@ class AuthDependency:
         if not credentials or not credentials.credentials:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
+                detail="Не автентифіковано",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -91,7 +91,7 @@ class AuthDependency:
             logger.error(f"Failed to get user role: {e}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication credentials",
+                detail="Недійсні облікові дані автентифікації",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -105,7 +105,7 @@ class AuthDependency:
         if not credentials or not credentials.credentials:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
+                detail="Не автентифіковано",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -130,7 +130,7 @@ class AuthDependency:
         if not credentials or not credentials.credentials:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
+                detail="Не автентифіковано",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -141,7 +141,7 @@ class AuthDependency:
             logger.error(f"Admin/Superadmin authorization failed: {e}")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Admin or Superadmin privileges required",
+                detail="Потрібні права адміністратора або суперадміністратора",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -156,7 +156,7 @@ class AuthDependency:
         if not credentials or not credentials.credentials:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
+                detail="Не автентифіковано",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -167,7 +167,7 @@ class AuthDependency:
             logger.error(f"Authentication failed: {e}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication credentials",
+                detail="Недійсні облікові дані автентифікації",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 

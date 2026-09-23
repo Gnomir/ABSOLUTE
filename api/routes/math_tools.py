@@ -50,7 +50,7 @@ async def poincare_engine_selection(qubits: int):
     R(N) = tanh(log₂(N+1) / log₂(1024)) — logarithmic compactification, no discontinuities.
     """
     if qubits < 1 or qubits > 5_000_000_000:
-        raise HTTPException(status_code=422, detail="qubits must be in [1, 5_000_000_000]")
+        raise HTTPException(status_code=422, detail="qubits має бути в діапазоні [1, 5_000_000_000]")
 
     R = _poincare_radius(qubits)
     engine = _engine_from_radius(R)
@@ -93,7 +93,7 @@ async def ricci_smooth(body: RicciRequest):
     """
     rows, cols = body.grid_size[0], body.grid_size[1]
     if rows < 2 or rows > 512 or cols < 2 or cols > 512:
-        raise HTTPException(status_code=422, detail="grid dimensions must be in [2, 512]")
+        raise HTTPException(status_code=422, detail="розміри сітки мають бути в діапазоні [2, 512]")
 
     rng = random.Random(42)
     g = [[rng.gauss(0.5, 0.3) for _ in range(cols)] for _ in range(rows)]

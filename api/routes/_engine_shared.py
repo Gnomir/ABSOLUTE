@@ -1131,8 +1131,8 @@ def _check_license(request: Request, qubits: int) -> str:
         raise HTTPException(
             status_code=401,
             detail=(
-                "License validation required. "
-                "Provide X-License-Key header."
+                "Потрібна перевірка ліцензії. "
+                "Надайте заголовок X-License-Key."
             ),
         )
     tier = info.get("tier", "starter")
@@ -1141,8 +1141,8 @@ def _check_license(request: Request, qubits: int) -> str:
         raise HTTPException(
             status_code=403,
             detail=(
-                f"Qubit count {qubits:,} exceeds {tier} tier limit "
-                f"of {limit:,}. Upgrade your license."
+                f"Кількість кубітів {qubits:,} перевищує ліміт тарифу {tier} "
+                f"({limit:,}). Оновіть тариф."
             ),
         )
     return tier
@@ -1161,8 +1161,8 @@ def _check_domain_license(request: Request, qubits: int) -> str:
         raise HTTPException(
             status_code=401,
             detail=(
-                "License validation required. "
-                "Provide X-License-Key header."
+                "Потрібна перевірка ліцензії. "
+                "Надайте заголовок X-License-Key."
             ),
         )
     tier = info.get("tier", "starter")
@@ -1171,8 +1171,8 @@ def _check_domain_license(request: Request, qubits: int) -> str:
         raise HTTPException(
             status_code=403,
             detail=(
-                f"Problem size requires {qubits:,} compute units but "
-                f"{tier} domain limit is {limit:,}. Upgrade your license."
+                f"Розмір задачі потребує {qubits:,} обчислювальних одиниць, але "
+                f"ліміт домену для тарифу {tier} — {limit:,}. Оновіть тариф."
             ),
         )
     return tier
@@ -1235,8 +1235,8 @@ async def _check_domain_license_or_credit(
             raise HTTPException(
                 status_code=403,
                 detail=(
-                    f"Problem size requires {qubits:,} compute units but "
-                    f"{license.tier} domain limit is {limit:,}. Upgrade your license."
+                    f"Розмір задачі потребує {qubits:,} обчислювальних одиниць, але "
+                    f"ліміт домену для тарифу {license.tier} — {limit:,}. Оновіть тариф."
                 ),
             )
 
@@ -1259,9 +1259,9 @@ async def _check_domain_license_or_credit(
         raise HTTPException(
             status_code=403,
             detail=(
-                f"Problem size requires {qubits:,} compute units but "
-                f"the free tier limit is {limit:,}. "
-                "Add a license key, or reduce batch size."
+                f"Розмір задачі потребує {qubits:,} обчислювальних одиниць, але "
+                f"ліміт безкоштовного тарифу — {limit:,}. "
+                "Додайте ліцензійний ключ або зменшіть розмір пакета."
             ),
         )
 
@@ -1274,8 +1274,8 @@ async def _check_domain_license_or_credit(
         raise HTTPException(
             status_code=402,
             detail=(
-                "Free tier credit balance is 0. "
-                "Add a license key, or top up credits at /billing/credits."
+                "Баланс кредитів безкоштовного тарифу — 0. "
+                "Додайте ліцензійний ключ або поповніть кредити на /billing/credits."
             ),
         )
     return "free"

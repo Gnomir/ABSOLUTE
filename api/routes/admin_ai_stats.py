@@ -139,7 +139,7 @@ async def get_ai_training_statistics(
     except Exception as e:
         logger.error(f"Failed to get AI training statistics: {e}")
         raise HTTPException(
-            status_code=500, detail=f"Statistics retrieval failed: {str(e)}")
+            status_code=500, detail=f"Не вдалося отримати статистику: {str(e)}")
 
 
 @router.get("/admin/ai/recent-jobs")
@@ -376,4 +376,4 @@ async def get_recent_training_jobs(
         logger.error(f"Failed to get recent jobs: {e}")
         # Generic error message to prevent information leakage
         raise HTTPException(
-            status_code=500, detail="Failed to retrieve jobs. Please try again later.")
+            status_code=500, detail="Не вдалося отримати завдання. Спробуйте пізніше.")

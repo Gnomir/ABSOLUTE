@@ -62,7 +62,7 @@ class PipelineConfigRequest(BaseModel):
         levels = 2 ** v
         if levels > 65536:
             raise ValueError(
-                f"2^{v} = {levels} levels is too large (max 65536)")
+                f"2^{v} = {levels} рівнів — це забагато (макс. 65536)")
         return v
 
 
@@ -211,7 +211,7 @@ class ModelPredictionRequest(BaseModel):
         import math
         for i, val in enumerate(v):
             if not math.isfinite(val):
-                raise ValueError(f"Feature {i} is not finite: {val}")
+                raise ValueError(f"Ознака {i} не є скінченним числом: {val}")
         return v
 
 
@@ -248,7 +248,7 @@ class ModelExportRequest(BaseModel):
     @classmethod
     def validate_format(cls, v):
         if v not in ['json', 'numpy']:
-            raise ValueError(f"Unsupported format: {v}. Use 'json' or 'numpy'")
+            raise ValueError(f"Непідтримуваний формат: {v}. Використайте 'json' або 'numpy'")
         return v
 
 

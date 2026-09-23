@@ -49,7 +49,7 @@ def get_password_hash(password: str) -> str:
         logger.error(f"Password hashing failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to hash password"
+            detail="Не вдалося хешувати пароль"
         )
 
 
@@ -71,7 +71,7 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
         logger.error(f"Failed to create access token: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create access token"
+            detail="Не вдалося створити access-токен"
         )
 
 
@@ -94,7 +94,7 @@ def create_refresh_token(data: Dict[str, Any], expires_delta: Optional[timedelta
         logger.error(f"Failed to create refresh token: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create refresh token"
+            detail="Не вдалося створити refresh-токен"
         )
 
 
@@ -109,21 +109,21 @@ def decode_token(token: str) -> Dict[str, Any]:
         logger.warning("Token has expired")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has expired",
+            detail="Термін дії токена сплив",
             headers={"WWW-Authenticate": "Bearer"},
         )
     except (jwt.InvalidTokenError, jwt.DecodeError, jwt.ExpiredSignatureError) as e:
         logger.warning(f"Invalid token: {e}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
+            detail="Недійсний токен",
             headers={"WWW-Authenticate": "Bearer"},
         )
     except Exception as e:
         logger.error(f"Token decoding failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token validation failed",
+            detail="Не вдалося перевірити токен",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -137,7 +137,7 @@ def get_current_user_id(token: str) -> int:
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User ID not found in token",
+            detail="ID користувача не знайдено в токені",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user_id
@@ -152,7 +152,7 @@ def get_current_user_role(token: str) -> str:
     if not role:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Role not found in token",
+            detail="Роль не знайдено в токені",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return role
@@ -182,7 +182,7 @@ def require_admin_or_superadmin_role(token: str) -> Dict[str, Any]:
     if not role or role not in ["admin", "superadmin"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin or Superadmin privileges required",
+            detail="Потрібні права адміністратора або суперадміністратора",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return payload
@@ -202,7 +202,7 @@ def get_user_from_token(token: str) -> UserInDB:
     if not user_id or not username:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User information not found in token",
+            detail="Інформацію про користувача не знайдено в токені",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

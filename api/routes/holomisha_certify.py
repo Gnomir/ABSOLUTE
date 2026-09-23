@@ -219,7 +219,7 @@ async def certify_code(req: CertifyRequest) -> CertifyResponse:
         return resp
 
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"ISTINICertifier error: {exc}")
+        raise HTTPException(status_code=500, detail=f"Помилка ISTINICertifier: {exc}")
 
 
 @router.get(
@@ -312,7 +312,7 @@ async def certify_and_heal(req: CertifyRequest) -> HealResponse:
                     engine                 = "ISTINICertifier_v1_no_heal",
                 )
             except Exception as exc:
-                raise HTTPException(status_code=500, detail=f"certify error: {exc}")
+                raise HTTPException(status_code=500, detail=f"Помилка certify: {exc}")
         else:
             # full stub
             import hashlib as _hl
@@ -363,4 +363,4 @@ async def certify_and_heal(req: CertifyRequest) -> HealResponse:
             engine                 = result["engine"],
         )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"ISTINISelfHeal error: {exc}")
+        raise HTTPException(status_code=500, detail=f"Помилка ISTINISelfHeal: {exc}")

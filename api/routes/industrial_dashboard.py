@@ -333,7 +333,7 @@ async def get_module_config(
     ).first()
 
     if not config:
-        raise HTTPException(status_code=404, detail="Configuration not found")
+        raise HTTPException(status_code=404, detail="Конфігурацію не знайдено")
 
     return ModuleConfigResponse(
         id=config.id, user_id=config.user_id, module=config.module, endpoint=config.endpoint,

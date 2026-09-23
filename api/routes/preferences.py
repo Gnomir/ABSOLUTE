@@ -45,7 +45,7 @@ class PreferencesUpdate(BaseModel):
     @classmethod
     def validate_theme(cls, v):
         if v is not None and v not in _VALID_THEMES:
-            raise ValueError(f"theme must be one of {sorted(_VALID_THEMES)}")
+            raise ValueError(f"theme має бути одним з {sorted(_VALID_THEMES)}")
         return v
 
 
@@ -70,7 +70,7 @@ async def _resolve_user_pk(session, email: str) -> int:
         {"email": email},
     )).fetchone()
     if row is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="Користувача не знайдено")
     return row.id
 
 
@@ -138,7 +138,7 @@ async def update_preferences(body: PreferencesUpdate, request: Request):
             await session.commit()
         except Exception as e:
             logger.error("preferences update failed: %s", e)
-            raise HTTPException(status_code=500, detail="Failed to update preferences")
+            raise HTTPException(status_code=500, detail="Не вдалося оновити налаштування")
 
         await session.refresh(row)
         return _to_dict(row)

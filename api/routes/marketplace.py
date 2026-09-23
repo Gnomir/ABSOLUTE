@@ -254,7 +254,7 @@ async def consume_search_credit(body: ConsumeRequest, request: Request):
             status_code=429,
             detail={
                 "error": "search_credits_exhausted",
-                "message": "No search credits remaining. Purchase more at /marketplace/packages.",
+                "message": "Кредити пошуку вичерпано. Придбайте більше на /marketplace/packages.",
                 "upgrade_url": "/marketplace/tiers",
             },
         )
@@ -287,7 +287,7 @@ async def consume_verify_credit(body: ConsumeRequest, request: Request):
             status_code=429,
             detail={
                 "error": "verify_credits_exhausted",
-                "message": "No verify credits remaining. Purchase more at /marketplace/packages.",
+                "message": "Кредити перевірки вичерпано. Придбайте більше на /marketplace/packages.",
             },
         )
 
@@ -319,7 +319,7 @@ async def consume_cert_credit(body: ConsumeRequest, request: Request):
             status_code=429,
             detail={
                 "error": "cert_credits_exhausted",
-                "message": "No certificate credits remaining. Purchase at /marketplace/packages.",
+                "message": "Кредити сертифікатів вичерпано. Придбайте на /marketplace/packages.",
                 "cert_price_usd": 49.00,
             },
         )

@@ -125,7 +125,7 @@ class AdminContractUpdate(BaseModel):
         unknown = set(v) - set(ALL_TOOLS)
         if unknown:
             raise ValueError(
-                f"Unknown tool(s) {sorted(unknown)}. Valid: {ALL_TOOLS}"
+                f"Невідомі інструменти {sorted(unknown)}. Допустимі: {ALL_TOOLS}"
             )
         return v
 
@@ -142,8 +142,8 @@ async def _get_contract_license(user_id: str) -> License:
         if lic is None:
             raise HTTPException(
                 status_code=404,
-                detail=f"No contract license found for user_id={user_id!r}. "
-                       "Create one first via POST /admin/contracts.",
+                detail=f"Контрактну ліцензію для user_id={user_id!r} не знайдено. "
+                       "Спершу створіть її через POST /admin/contracts.",
             )
         return lic
 
@@ -207,9 +207,9 @@ async def create_contract(
         if existing.scalar_one_or_none() is not None:
             raise HTTPException(
                 status_code=409,
-                detail=f"user_id={body.user_id!r} already has a contract "
-                       "license. Use PATCH /admin/contracts/{user_id} to "
-                       "update it.",
+                detail=f"user_id={body.user_id!r} вже має контрактну "
+                       "ліцензію. Використайте PATCH /admin/contracts/{user_id} "
+                       "для її оновлення.",
             )
 
         license_key = _generate_contract_license_key()

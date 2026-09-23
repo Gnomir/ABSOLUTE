@@ -301,7 +301,7 @@ def start_exam(current_user: dict = Depends(get_current_user)):
     if attempts["remaining"] < 1:
         raise HTTPException(status_code=402, detail={
             "code": "NO_EXAM_ATTEMPTS",
-            "message": "No exam attempts remaining. Contact admin or purchase an attempt.",
+            "message": "Спроби складання іспиту вичерпано. Зверніться до адміністратора або придбайте спробу.",
         })
 
     # Deduct attempt and create session

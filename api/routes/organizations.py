@@ -61,11 +61,11 @@ async def get_organization(org_id: str, request: Request):
     user_id = await _current_user_id(request)
     role = await org_manager.get_role(org_id, user_id)
     if role is None:
-        raise HTTPException(403, "You are not a member of this organization")
+        raise HTTPException(403, "Ви не є учасником цієї організації")
 
     org = await org_manager.get_organization(org_id)
     if org is None:
-        raise HTTPException(404, "Organization not found")
+        raise HTTPException(404, "Організацію не знайдено")
 
     members = await org_manager.list_members(org_id)
     return {"status": "ok", **org, "your_role": role, "members": members}
@@ -92,7 +92,7 @@ async def get_organization_credits(org_id: str, request: Request):
     user_id = await _current_user_id(request)
     role = await org_manager.get_role(org_id, user_id)
     if role is None:
-        raise HTTPException(403, "You are not a member of this organization")
+        raise HTTPException(403, "Ви не є учасником цієї організації")
 
     balance = await get_balance(org_manager.org_account_id(org_id))
     return {"status": "ok", "org_id": org_id, "balance": balance}

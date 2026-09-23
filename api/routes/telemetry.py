@@ -188,7 +188,7 @@ def _require_license_key(request: Request) -> str:
     if not key:
         raise HTTPException(
             status_code=401,
-            detail="X-License-Key header required",
+            detail="Потрібен заголовок X-License-Key",
         )
     return key
 
@@ -301,7 +301,7 @@ async def sdk_report(body: ReportRequest, request: Request):
 
     row = _get_license_row(license_key)
     if not row:
-        raise HTTPException(status_code=403, detail="Invalid or inactive license")
+        raise HTTPException(status_code=403, detail="Недійсна або неактивна ліцензія")
 
     accepted = 0
     failed = 0
@@ -355,7 +355,7 @@ async def sdk_error(body: ErrorReport, request: Request):
 
     row = _get_license_row(license_key)
     if not row:
-        raise HTTPException(status_code=403, detail="Invalid or inactive license")
+        raise HTTPException(status_code=403, detail="Недійсна або неактивна ліцензія")
 
     logger.error(
         f"SDK ERROR report: key={license_key[:8]}… "

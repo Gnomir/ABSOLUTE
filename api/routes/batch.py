@@ -74,12 +74,12 @@ class BatchRequest(BaseModel):
         """SECURITY FIX #6: Validate batch size limits"""
         if len(v) > MAX_BATCH_SIZE:
             raise ValueError(
-                f"Batch size {len(v)} exceeds maximum limit of {MAX_BATCH_SIZE}. "
-                f"Please split into smaller batches."
+                f"Розмір пакета {len(v)} перевищує максимальний ліміт {MAX_BATCH_SIZE}. "
+                f"Розділіть на менші пакети."
             )
         if len(v) < MIN_BATCH_SIZE:
             raise ValueError(
-                f"Batch must contain at least {MIN_BATCH_SIZE} item"
+                f"Пакет має містити щонайменше {MIN_BATCH_SIZE} елемент"
             )
         return v
 
@@ -131,8 +131,8 @@ async def run_batch_optimization(
         raise HTTPException(
             status_code=401,
             detail=(
-                "License validation required. "
-                "Please provide valid license key."
+                "Потрібна перевірка ліцензії. "
+                "Надайте дійсний ліцензійний ключ."
             )
         )
 
@@ -153,8 +153,8 @@ async def run_batch_optimization(
             raise HTTPException(
                 status_code=403,
                 detail=(
-                    f"Item {idx}: Qubit count {item.qubit_count} exceeds "
-                    f"{license_tier} tier limit of {max_qubits}"
+                    f"Елемент {idx}: кількість кубітів {item.qubit_count} перевищує "
+                    f"ліміт тарифу {license_tier} у {max_qubits}"
                 )
             )
 
