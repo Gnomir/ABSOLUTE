@@ -38,6 +38,15 @@ _DEV_KEY_PATHS = ("/api/v1/developer/sandbox",)
 # Paths that are managed by developer-key routes but use JWT instead
 _DEV_JWT_PATHS = ("/api/v1/developer/keys",)
 
+# Public exception within _DEV_KEY_PATHS: the sandbox catalog itself
+# (api/routes/developer.py::sandbox_responses()) is deliberately public --
+# it is what lets a prospective developer see what's available BEFORE
+# they have a key, and its own handler never calls _require_dev_key().
+# Without this exclusion, the blanket "/api/v1/developer/sandbox" prefix
+# match below 401s it too, pre-empting the handler before its code ever
+# runs (found live 2026-09-23, audit/findings/K.md K-405/K-408).
+_DEV_KEY_PUBLIC_EXCEPTIONS = ("/api/v1/developer/sandbox/responses",)
+
 # Tier → (calls/min, calls/day)
 _TIER_LIMITS = {
     "free":       (10,     1_000),
@@ -64,6 +73,8 @@ def _extract_raw_key(request: Request) -> Optional[str]:
 
 
 def _needs_dev_auth(path: str) -> bool:
+    if any(path == p or path.startswith(p + "/") for p in _DEV_KEY_PUBLIC_EXCEPTIONS):
+        return False
     return any(path.startswith(p) for p in _DEV_KEY_PATHS)
 
 

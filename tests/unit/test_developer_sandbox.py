@@ -38,27 +38,43 @@ _DEV_KEY_STATE = {
 _REQUIRED_CATALOG_KEYS = {"slug", "endpoint", "category", "description", "example_input", "mock_response"}
 
 
+_FAKE_DEV_KEY = "aqoe_test_faketestkey123"
+
+
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     pytest.importorskip("numpy", reason="numpy required for full app")
     from api.gateway import create_app
     from api.middleware.jwt_auth import get_current_user
+    import api.middleware.developer_key_auth as dev_key_auth
+
+    # Exercise the REAL developer_key_middleware (Redis/Postgres lookup,
+    # rate-limit check, request.state population) instead of bypassing it --
+    # monkeypatch only its DB/Redis lookup so _FAKE_DEV_KEY resolves without
+    # a live database. K-408 (audit/findings/K.md): the old bypass injected
+    # request.state directly via a decoy middleware, which meant this suite
+    # never actually exercised developer_key_middleware's own gating and
+    # missed that it 401s the whole /developer/sandbox/* prefix regardless
+    # of what a route handler's own _require_dev_key() sees.
+    async def _fake_lookup_key(raw_key: str):
+        if raw_key == _FAKE_DEV_KEY:
+            return {
+                "key_id":  _DEV_KEY_STATE["developer_key_id"],
+                "user_id": "sb_user",
+                "tier":    _DEV_KEY_STATE["developer_tier"],
+                "env":     "test",
+                "rpm":     1000,
+                "daily":   100_000,
+            }
+        return None
+
+    monkeypatch.setattr(dev_key_auth, "_lookup_key", _fake_lookup_key)
 
     _app = create_app()
     _app.dependency_overrides[get_current_user] = lambda: {"user_id": "sb_user", "sub": "sb_user", "role": "user"}
 
-    # Inject developer key state via middleware bypass
-    from starlette.middleware.base import BaseHTTPMiddleware
-    from starlette.requests import Request as StarRequest
-
-    class _InjectDevKey(BaseHTTPMiddleware):
-        async def dispatch(self, request: StarRequest, call_next):
-            request.state.developer_key_id = _DEV_KEY_STATE["developer_key_id"]
-            request.state.developer_tier   = _DEV_KEY_STATE["developer_tier"]
-            return await call_next(request)
-
-    _app.add_middleware(_InjectDevKey)
     with TestClient(_app, raise_server_exceptions=False) as c:
+        c.headers.update({"X-API-Key": _FAKE_DEV_KEY})
         yield c
 
 
