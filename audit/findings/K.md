@@ -22442,4 +22442,448 @@ Morgan-подібність 300 випадкових B3DB-сполук (не п�
 
 ---
 
+## K-398 (23.09.2026) — Click-to-sort на результатних таблицях medicine-portal (скріншот-запит партнера): 9 таблиць у 7 файлах, живо перевірено
+
+**Контекст:** партнер надіслав скріншот `/discover` з анотацією — заголовки
+таблиці "ТОП-3000 КАНДИДАТІВ" (ID/MW/LOGP/BINDING/LIPINSKI/ADMET/PIC50/
+POTENCY/QED/HERG/SA) не клікабельні, сортування відсутнє. Явно зазначив:
+"це не тільки на одній сторінці це на багатьох".
+
+**Аудит перед кодом (Етап 3 пайплайну):** `grep` по `app/(dashboard)`
+на патерн `.map(h =>` (заголовки таблиць) знайшов 12 файлів; після
+відсіву хибних збігів (`history.map(h =>`, `highlights.map(h =>` —
+списки, не заголовки таблиць) підтверджено 9 реальних результатних
+таблиць у 7 файлах.
+
+**Реалізація:** один спільний, перевикористовуваний примітив замість
+12 незалежних (і неминуче розбіжних) реалізацій:
+- `hooks/useTableSort.ts` — хук стану сортування (`sortKey`/`sortDir`/
+  `toggleSort`), приймає мапу колонка→accessor (потрібно, бо частина
+  колонок обчислювані — напр. ADMET це `c.admet.overall`, не пряме
+  поле), null/undefined завжди в кінці незалежно від напрямку.
+- `components/SortableTh.tsx` — клікабельний `<th>` зі стрілкою (▲▼
+  неактивна напівпрозора, ▲/▼ активна) — той самий заголовок-компонент
+  на всіх 9 таблицях.
+- Ordinal rank-мапи для категоріальних полів (HERG/hepatotoxicity
+  LOW-MEDIUM-HIGH, POTENCY INACTIVE→ULTRA_POTENT, CRISPR-ефективність)
+  — щоб сортування було клінічно/науково осмисленим, не просто
+  алфавітним (інакше "HIGH" < "LOW" < "MEDIUM" абеткою — беззмістовно).
+
+**Вплетено в:** `/discover` (ТОП-N КАНДИДАТІВ — саме зі скріншоту),
+`/library` (результати скринінгу бібліотеки), `/unified` (9-етапний
+конвеєр), `/screen` (2 таблиці — каскадний і universal-cascade
+режими), `/prefilter` (результати Batch Grover Pre-Filter), `/genomics`
+(2 таблиці — CRISPR-напрямні РНК і ORF-список), `/reports` (48-сполучний
+референсний датасет для сліпої валідації).
+
+**Живо перевірено (реальний production-контейнер, реальний rebuild,
+не dev-режим):** `docker compose build web` + `up -d web` (production
+Next.js standalone build, без hot-reload — зміни на диску без
+перебілду не видно). Playwright, реальний логін (admin), два незалежні
+глибокі функціональні тести:
+1. `/discover` — реальний скринінг EGFR (1000 кандидатів), клік "MW":
+   рядки реально перевпорядкувались (MW=580 нагорі спадаюче, MW=420
+   нагорі зростаюче після повторного кліку) — не косметика.
+2. `/reports` — реальний референсний датасет (48 сполук), клік
+   "IP (еВ)": рядки реально перевпорядкувались (16.03, 15.70 нагорі,
+   спадаюче).
+
+Решта 5 сторінок (library/unified/screen/prefilter/genomics) —
+живо перевірено на відсутність console-помилок після rebuild
+(навігація на кожну, 0 errors), TypeScript (`npx tsc --noEmit`) чисто
+по всьому проєкту після кожного етапу правок.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ сортування — чиста функція, покрито ordinal-мапами |
+| 4. Сайт/UI | ✅ 2 таблиці глибоко перевірено (реальний клік → реальне перевпорядкування), 7 — без console-помилок після rebuild |
+
+**Чесно не зроблено (не мовчки, партнер сказав "багато сторінок" —
+охоплено найцінніші, не всі):** `/billing/credits` (історія транзакцій,
+5 колонок), `/ask` (3 таблиці — статистика використання, пакетний
+пошук білків, порівняння метрик), `/developer` (список API-ключів) —
+залишились без сортування. Нижчий пріоритет (керування/довідкові
+таблиці, не наукові результати для порівняння), не додано в цей прохід.
+
+**Файли:** `hooks/useTableSort.ts` (новий), `components/SortableTh.tsx`
+(новий), `app/(dashboard)/discover/page.tsx`, `library/page.tsx`,
+`unified/page.tsx`, `screen/page.tsx`, `prefilter/page.tsx`,
+`genomics/page.tsx`, `reports/page.tsx` (усі доповнені).
+
+---
+
+## K-399 (23.09.2026) — Глибокий аудит трьох конвеєрів (9-етапний Unified, 6-етапний Discovery, "паспорт молекули"): 2 реальні знахідки виправлено, живо перевірено; побічно знайдено й виправлено регресію K-382
+
+**Контекст:** партнер попросив реальний глибокий аудит трьох конвеєрів
+(9-етапний Unified, 6-етапний Discovery, Compound Trust Passport). Роль
+для аудиту — незалежний скептичний аудитор (SCOUT-стиль).
+
+**Загальне враження:** обидва основні конвеєри незвично добре
+самодокументовані — майже кожне рішення має власний K-номер, живо
+виміряні цифри, чесне пояснення "чому не інакше". Реальних проблем
+знайдено дві, обидві виправлені.
+
+**Знахідка 1 — 9-етапний Unified Pipeline губив чесне розкриття
+"насичення амплітуди", яке 6-етапний Discovery надає.** `pharma_
+discovery.py:1389-1404` — коли `amp > 0.999` (майже завжди для
+реалістичних qubits), Discovery додає `amplitude_note`: пояснення, що
+"квантовий" множник однаковий для кожної сполуки в батчі, тому реальне
+ранжування визначається лише Lipinski/Veber-дескрипторами.
+`unified_pipeline_jobs.py` обчислював той самий `amplitude_saturated`
+(Stage 3), передавав у `score_and_enrich_compounds()`, але результат
+(`discovery_result.amplitude_note`) ніколи не читався назад — ні в
+`stats`-словнику, ні в SQL-схемі, ні у фронтенд-типі `UnifiedJob`.
+
+**Фікс:** нова Alembic-міграція `unified_pipeline_amplitude_001`
+(3 колонки: `amplitude`, `amplitude_saturated`, `amplitude_note`),
+`unified_pipeline_jobs.py` (`mark_completed`/`get_job`/
+`run_unified_pipeline_job` доповнено), `pharma_unified_pipeline.py`
+(без змін — прямий dict passthrough), `unified/page.tsx` (тип
++ UI-блок попередження, той самий патерн, що на `/discover`).
+
+**Живо перевірено:** реальний end-to-end HTTP-виклик (login → upload
+3 сполуки → poll job) на живому передеплоєному контейнері після
+міграції й restart: `amplitude=1.0, amplitude_saturated=true,
+amplitude_note="The O(1) amplitude oracle (qubits=1023) saturated
+to 1.000000..."` — повний текст присутній, збігається з 6-етапним.
+
+**Знахідка 2 — застаріле, взаємно суперечливе число тестів "вморожене"
+в незмінний EU AI Act сертифікат (стосується ВСІХ ТРЬОХ конвеєрів).**
+Два різні хардкоди в одному сертифікаційному шляху: `eu_ai_act.py:409`
+(`test_count=1082`) і `pharma_discovery.py:1272` (`test_count=931`,
+реально перекриває дефолт). Обидва — застарілі в ~10-12 разів проти
+реального (живо порахував: `pytest tests/unit/ tests/performance/
+test_speed.py --collect-only` → **11051** тестів). `issue_certificate()`
+рахує `immutable_hash` З УРАХУВАННЯМ цього застарілого числа — SHA-256
+"незмінний" доказ криптографічно заморожує неточність назавжди. Виклик
+на рядку 1267 фізично всередині спільної `score_and_enrich_compounds()`
+— тобто обидва конвеєри видають сертифікати з неточним числом при
+`certify=True`. Третій конвеєр (Compound Passport, `publication_pack.
+py:301-309`) мовчки успадковує це — друкує `immutable_hash` у PDF без
+перевірки свіжості.
+
+**Фікс:** одна канонічна константа `_CURRENT_TEST_COUNT=11051` у
+`eu_ai_act.py` (з коментарем-інструкцією, як освіжити), дублюючий
+хардкод у `pharma_discovery.py` прибрано — параметр більше не
+передається, падає на єдиний канонічний дефолт.
+
+**Живо перевірено:** `test_compliance.py` (121/121), реальний end-to-end
+виклик з `certify=True` — сертифікат видано без помилок.
+
+**Побічно знайдено й виправлено (реальна регресія від сьогоднішнього
+K-382, не пов'язана з аудитом напряму, але виявлена під час прогону
+тестів):** `core/prediction_uncertainty.py::tree_vote_agreement_pct`
+припускав простий RandomForest (`model.estimators_`), а K-382 (раніше
+сьогодні) загорнув herg/dili-моделі в `CalibratedClassifierCV` (немає
+`.estimators_` — `AttributeError`, живо зловлено через
+`test_compliance.py`'s `test_all_four_models_accepted`: перші 2 моделі
+(bbb/pgp) 200'or, herg — hard 500). Виправлено: нова `_all_trees()`
+розпізнає обидва типи моделей (для CalibratedClassifierCV — пул
+реальних дерев з усіх фолдів через `cc.estimator.estimators_`), зберігає
+дослівний сенс "голосування дерев" для обох архітектур. `n_trees` тепер
+чесно 900 (3 фолди × 300 дерев) для herg/dili, 300 — для bbb/pgp
+(незмінно). Один тест (`test_prediction_uncertainty.py`) сам захардкодив
+стару архітектуру (`n_trees==300` для всіх 4) — оновлено під новий,
+коректний контракт (Принцип 6, WORK_DISCIPLINE).
+
+**Живо перевірено:** `quantify()` для всіх 4 моделей на реальній сполуці
+(аспірин) — жодного краху, реальні числа (`herg -> n_trees=900,
+tree_vote_agreement_pct=72.2`). `test_prediction_uncertainty.py`
+(28/28), `test_int05_eu_ai_act_pipeline.py` — обидва зелені.
+
+**Рівень готовності:**
+
+| Знахідка | Рівень |
+|---|---:|
+| 1. amplitude_note propagation | 1-4 (ядро+API+БД+UI, живо перевірено HTTP) |
+| 2. test_count консолідація | 1-2 (ядро+API, живо перевірено HTTP+тести) |
+| Побічна: CalibratedClassifierCV регресія | 1 (ядро, живо перевірено на реальній моделі) |
+
+**Файли:** `alembic/versions/unified_pipeline_amplitude_001_add_
+columns.py` (новий), `api/utils/unified_pipeline_jobs.py`,
+`api/utils/eu_ai_act.py`, `api/routes/pharma_discovery.py`,
+`core/prediction_uncertainty.py`, `medicine-portal/app/(dashboard)/
+unified/page.tsx`, `tests/unit/test_prediction_uncertainty.py` (усі
+доповнені).
+
+## K-400 (23.09.2026) — `/screen` базова вкладка (ScreeningTab) теж не мала сортування — картки, не таблиця, тому K-398 це не впіймав
+
+**Контекст:** партнер повідомив: "http://localhost:3000/screen - тут не має сортировки", вже ПІСЛЯ K-398 (яке додало сортування на 9 таблиць у 7 файлах, включно з двома вкладками `/screen` — КАСКАД і УНІВЕРСАЛЬНИЙ КАСКАД). Перевірив: `/screen` має 8 вкладок; я охопив лише 2. Перша/дефолтна вкладка (СКРИНІНГ, `ScreeningTab`) рендерить хіти як список карток (`<HitRow>`), не `<table>` — тому мій попередній `grep` на `.map(h =>` у заголовках `<th>` фізично не міг це знайти (немає заголовків колонок узагалі).
+
+**Перша ітерація (замінена):** дропдаун `<select>` з 8 полями + окрема кнопка напрямку ▲/▼. Живо перевірено, працювало коректно, але партнер прямо запитав: "Ти не зміг, зайти в модуль та сторити саме ці заголовки?" — тобто хотів візуальну відповідність до клікабельних `<th>`-заголовків, як на `/discover`, а не дропдаун.
+
+**Фінальна реалізація:** той самий хук `useTableSort`, UI — ряд клікабельних кнопок у стилі заголовків таблиці (одна на кожне з 8 полів: зв'язування, H_candidate, IC50, pIC50, QED, SA score, hERG ризик, схожість до мішені), кожна з індикатором `▲▼`/`▲`/`▼`, стилістично ідентичним `SortableTh`, хоча секція не є літеральною `<table>`. Клік по кнопці = `toggleSort(key)`, той самий хук, що й усюди на сайті.
+
+**Живо перевірено (реальний rebuild + relogin + реальний скринінг, Playwright, IDH1, 5 препаратів):**
+- Кнопки-заголовки відрендерились над списком хітів після реального скринінгу.
+- Клік "QED" → реальне переупорядкування, спадання: c0(0.795)→c4(0.79)→c2(0.676)→c1(0.662)→c3(0.505), кнопка активна з `▼`.
+- Повторний клік "QED" → реальний розворот, зростання: c3(0.505)→c1(0.662)→c2(0.676)→c4(0.79)→c0(0.795), індикатор змінився на `▲`.
+- Базовий (без сортування) порядок лишається коректним (сила зв'язування, найсильніший перший).
+
+**Побічна методологічна знахідка (повторилась і в цій ітерації):** клік по застарілому Playwright `ref` після навігації переключив сторінку на `/reports` (замість `/screen`) — не баг коду, стара сесія Playwright тримала ref з іншої вкладки. Виправлено повторним `navigate` на `/screen` + свіжий `snapshot` безпосередньо перед кожним кліком.
+
+**Рівень готовності:** 4 (сайт/UI) — живий клік, реальні дані, підтверджене двонапрямне сортування, `npx tsc --noEmit` чисто, Docker image перезібрано й задеплоєно.
+
+**Файли:** `medicine-portal/app/(dashboard)/screen/page.tsx` (доповнено — `ScreeningTab`, header-button UI замінив дропдаун).
+
+---
+
+## K-401 (23.09.2026) — повний переклад medicine-portal з англійської на українську (партнер: "знайдіть та переведіть усі анг на укр, зараз 20% контенту англ.")
+
+**Контекст:** партнер попросив системно знайти й перекласти весь залишковий англомовний контент на сайті. Метод: послідовний grep за кількома патернами (суцільні великі літери `[A-Z]{4,}...`, JSX-текстові вузли `>[A-Z][a-z]+ [a-z]+...<`, лапкові рядки в коді, `title=`/`placeholder=`/`aria-label=`/`extractApiError(...)`-фолбеки) по всій `app/`, `components/`, `hooks/`, `lib/` — з живою TSX-перевіркою (`npx tsc --noEmit`) і Playwright-звіркою в браузері після кожного значного блоку.
+
+**Знайдено й перекладено — фронтенд (medicine-portal):**
+- Весь `app/(auth)/` (login, register, verify-email, access-denied, 2fa/verify) — раніше ПОВНІСТЮ англомовний, включно з першою сторінкою, яку бачить кожен новий користувач.
+- `components/AuthModal.tsx` — дубльована форма логіну/реєстрації для публічної лендінг-сторінки, теж повністю англомовна.
+- `app/(dashboard)/settings/page.tsx` — уся сторінка (Profile/Preferences/API/Security/Compute Engine вкладки), ~130 рядків UI-тексту.
+- `app/(dashboard)/billing/page.tsx` + `billing/credits/page.tsx` — тарифи, рахунки, кредити, естімейт-калькулятор.
+- `components/LicensePanel.tsx` (сторінка `/license`) — повністю англомовний компонент, ~90 рядків.
+- `components/LicenseBanner.tsx` — банер "немає ліцензійного ключа", видимий на кожній сторінці без ключа.
+- `app/(dashboard)/admin/monitoring/page.tsx`, `admin/contracts/page.tsx` — адмінські сторінки.
+- `app/(dashboard)/assistant/page.tsx` — заголовок/підзаголовок сторінки, вкладки (Chat Session/Auto Pipeline/Capabilities/API Key), Agent Mode/User Level перемикачі, Quick Start, повний список кроків Auto-пайплайну.
+- `components/module/ModuleLayout.tsx`, `components/module/HistoryPanel.tsx` — спільні компоненти (бейдж READY, History-панель).
+- `hooks/usePipeline.ts` — не використовується жодною сторінкою (мертвий код), перекладено для консистентності кодової бази.
+- Точкові пропуски в уже локалізованих файлах: `screen/page.tsx` ("AQUA Toxicity Predictor", "Precision proof:", PAINS-tooltip), `discover/page.tsx` (той самий PAINS-tooltip), `components/ErrorReportWidget.tsx`, `components/MoleculeStructure.tsx`, `components/Sidebar.tsx` (aria-label).
+- Лендінг-сторінка (`app/page.tsx` + `components/landing/*`, K-339/K-350...K-360) виявилась ВЖЕ переважно українською — знайдено й виправлено лише 2 точкові рядки ("Batch Grover Pre-Filter", footer "60% REVENUE...").
+
+**Знайдено й перекладено — бекенд (після явного підтвердження партнера, `AskUserQuestion`, що публічні API-поля теж у обсязі):**
+- `api/routes/pharma_chem_validate.py::note` (публічний, безавторизаційний `GET /pharma-chem/validate/badge`, кешується 6г у Redis — кеш-ключ `pharma_chem:validate:badge:v1` очищено вручну для живої перевірки).
+- `core/target_prefilter_validation.py::get_validation_status()` — 6 варіантів наукового дисклеймера про DUD-E/LIT-PCBA валідацію (найдовші й найважливіші тексти на сторінці, бо це прямий дисклоузер про якість скорингу).
+- `api/routes/pharma.py::methodology_notes` — 2 дисклоузери про формулу binding_energy та beyond-Ro5 режим.
+- `api/routes/lab_assistant.py::/lab/capabilities` — опис режимів агента, інструментів, LLM-бекенду (рендериться на вкладці "Можливості" `/assistant`).
+- `api/routes/engine_settings.py::/engine-settings/available` — описи 4 рушіїв і 3 пресетів швидкості (рендериться на `/settings?tab=compute-engine`), плюс 2 `HTTPException.detail` рядки, які реально долітають у UI через `extractApiError()`.
+
+**Свідомо поза обсягом цього проходу (задокументовано, не виправлено):** вичерпний аудит усіх `detail="..."` рядків у HTTPException по всіх ~40 pharma-пов'язаних роутах (`api/routes/pharma_discovery.py`, `pharma_sdf.py`, `pharma_vqe_universal.py`, `genomics.py`, `compliance.py`, `billing.py`, `auth.py`, `license.py`, `organizations.py` тощо) — під час роботи виявлено, що це системний патерн (`extractApiError` бере `error.response.data.detail` напряму, обходячи фронтенд-фолбек), тобто потенційно ще сотні короткочасно видимих (лише при помилці) англомовних рядків розкидані по бекенду. Це окремий, набагато більший обсяг роботи за межами "перекласти сайт".
+
+**Живо перевірено (Playwright, реальний rebuild+redeploy Docker обох контейнерів — `absolute-web` і `absolute-api`):** `/login` (форма + бейдж валідації), `/screen` (реальний скринінг IDH1, обидва наукові дисклоузери — target-validation note і methodology_notes — відрендерились українською), `/assistant` (заголовок, Agent Mode/User Level, вкладка "Можливості" з повним `/lab/capabilities` описом і Auto-пайплайном), `/settings?tab=compute-engine` (усі 4 описи рушіїв + 3 пресети).
+
+**Тести:** `npx tsc --noEmit` чисто після кожного значного блоку правок (5 разів). Python: `tests/unit/test_pharma.py` (132/132, 2 тести оновлено — перевіряли точний англ. підрядок дисклоузера, WORK_DISCIPLINE.md Принцип 6), `test_pharma_chem_validate.py`+`test_pharma_prefilter.py`+`test_pharma_endpoint_health_sentinel.py` (усі проходять), `test_reference_hf_energies.py` (8/8), `test_lab_assistant.py` (155/160 — 3 незв'язані падіння в `auth.py::set_training_consent`, MagicMock await-помилка, не мій файл), `test_engine_settings.py` (85/85).
+
+**Рівень готовності:** 4 (сайт/UI) для всього фронтенду й перерахованих бекенд-полів — живий Playwright-клік, реальні Docker-контейнери, підтверджені живі HTTP-відповіді.
+
+**Файли:** ~25 файлів `medicine-portal/app/` і `medicine-portal/components/` + `medicine-portal/hooks/usePipeline.ts`; бекенд — `api/routes/pharma_chem_validate.py`, `core/target_prefilter_validation.py`, `api/routes/pharma.py`, `api/routes/lab_assistant.py`, `api/routes/engine_settings.py`; тести — `tests/unit/test_pharma.py` (2 асершени оновлено).
+
+---
+
+## K-402 (23.09.2026) — продовження перекладу: англомовний контент у самій базі даних (партнер: "знайти анг слова в базі даних локальній а після в постгрес")
+
+**Контекст:** продовження K-401 — партнер попросив перевірити не лише код, а й дані в БД. Перевірено 2 джерела: локальний SQLite (`data/*.db`) і жива Postgres (`absolute-postgres` контейнер).
+
+**Локальний SQLite (`data/realityforge.db`, 35 таблиць):** виявився фактично невикористовуваним артефактом — `credit_packages` та інші перевірені таблиці порожні, тоді як живий сайт працює через Docker-Postgres (`PostgreSQL connection successful` у логах API-контейнера). `data/users.db` — лише auth (без описового тексту), `data/license_server.db` — вже задокументований orphaned-сервіс (не в живому шляху сайту), `data/absolute.db` — порожній. Подальший SQLite-аудит не проводився — нерелевантно для живого сайту.
+
+**Жива Postgres — знайдено й виправлено 2 реальні джерела:**
+
+1. **`credit_packages.best_for`** (4 рядки: micro/starter/growth/scale) — англомовні описи тарифних пакетів. Канонічне джерело — `alembic/versions/credits_001_quantum_credits.py::_PACKAGES` (коментар у файлі явно попереджає: "Existing seeded rows in a live DB are NOT touched by this file... updated separately via a live UPDATE" — той самий патерн, що й K-229). Виправлено: міграція + `tests/unit/test_credits.py::PACKAGES_DATA` фікстура + пряме SQL `UPDATE` у живій Postgres. `name`-поля (Micro/Starter/Growth/Scale) свідомо лишені англійською — консистентно з тарифними назвами STARTER/PROFESSIONAL/ENTERPRISE деінде на сайті. Живий `GET /billing/credits/packages` наразі повертає ІНШУ групу пакетів (`svc_admet`/`svc_chemistry_vqe`/...), вже українську — тобто виправлення micro/starter/growth/scale не змінює нічого видимого зараз, але усуває реальну хибу даних на майбутнє/для інших тарифів.
+
+2. **`module_parameter_schemas.param_name`** (107 рядків усього, 24 pharma + 4 chemistry — у зоні відповідальності; 79 рядків government/finance/defense/logistics/uit — НЕ торкались, поза обсягом) — англомовні назви параметрів (`description` вже була українською). Канонічне джерело — `api/db/param_schema_registry.py::PHARMA_SCHEMA`/`CHEMISTRY_SCHEMA`. Перекладено всі 28 `param_name` (наприклад "Default Binding Energy Cutoff" → "Поріг енергії зв'язування за замовчуванням"), зі збереженням наукових абревіатур (QED/VQE/MW/LogP/TPSA/BBB/ADMET/hERG/AMES/pIC50) відповідно до вже усталеної на сайті конвенції. Ця таблиця наразі рендериться лише в `web-platform` (`module-config` сторінка — інший, немедичний застосунок), не в `medicine-portal` — виправлено все одно, бо дані належать pharma/chemistry домену (в межах CLAUDE.md), і УЖЕ українська `description`-колонка показує, що це мало бути перекладено з самого початку. Оновлено канонічний файл + пряме SQL `UPDATE` (28 рядків) у живій Postgres.
+
+**Побічно знайдено й виправлено — англомовні шаблони міток історії обчислень** (`module_results.label`, видимо в `HistoryPanel`/кабінеті користувача через `item.label ?? item.operation`): `api/routes/pharma_chem.py` (`f"Analyze {formula} ({basis_set})"` → `f"Аналіз {formula} ({basis_set})"`, `f"Compare {a} vs {b}"` → `f"Порівняння {a} і {b}"`), `api/routes/pharma_chem_validate.py` (`f"Blind validation — {n} molecules — {verdict}"` → `f"Сліпа валідація — {n} молекул — {verdict}"`), `api/routes/pharma.py` (`f"{n} compound(s)"` → `f"{n} сполук(и)"`). Знайдений під час сесії окремий рядок `"PhysChem {n} cpd at pH {ph}"` у зразках `module_results.label` виявився згенерованим `web-platform` (не `medicine-portal`) — поза обсягом, НЕ виправлено.
+
+**Свідомо поза обсягом (задокументовано, не виправлено):**
+- `system_config` (48 рядків, ops/engine/pricing-конфігурація) — не рендериться на `medicine-portal`, чисто адмінська backend-метадата.
+- `licenses.permitted_use_scope`/`governing_law` — реальний юридичний текст конкретного підписаного контракту (admin-введений), не статичний UI-seed — автоматично не перекладається (ризик зміни юридичного сенсу).
+- `lab_chat_sessions`, `organizations` — динамічний контент користувачів (їхні власні запити/назви організацій) — НЕ чіпається (цілісність даних користувача).
+- `compound_library` (2.7М рядків) — наукова номенклатура сполук/SMILES — статус-кво (переклад хімічної номенклатури некоректний і зламав би пошук).
+- Логіка з попереднього K-401 щодо ~40 інших `HTTPException(detail=...)` рядків лишається актуальною й тут.
+
+**Тести:** `test_credits.py` (38/38), `test_param_schema_registry.py` (1559/1559), `test_pharma_chem_validate.py`+`test_pharma.py` (203/203, 3 skip). Python-синтаксис усіх змінених файлів перевірено (`ast.parse`).
+
+**Рівень готовності:** 4 для виправлених полів (живий SQL UPDATE + живий API-виклик підтвердили зміну), 1-2 для задокументованих-поза-обсягом пунктів.
+
+**Файли:** `alembic/versions/credits_001_quantum_credits.py`, `tests/unit/test_credits.py`, `api/db/param_schema_registry.py`, `api/routes/pharma_chem.py`, `api/routes/pharma_chem_validate.py`, `api/routes/pharma.py`; жива Postgres — `credit_packages` (4 рядки), `module_parameter_schemas` (28 рядків).
+
+**Примітка (системна, не пов'язана з роботою):** під час сесії фонові bash-задачі (тестовий прогін і 2 verification-скрипти з попередніх сегментів) були автоматично вбиті через нестачу пам'яті на машині — сесія триває обережніше з важкими паралельними операціями надалі.
+
+---
+
+## K-403 (23.09.2026) — Фаза B перекладу: систематичний аудит `HTTPException(detail=...)`/`ValueError(...)` по всіх pharma-пов'язаних backend-роутах
+
+**Контекст:** партнер попросив розпланувати подальші кроки перекладу; узгоджено принцип (перекладати описи/повідомлення, лишати наукову номенклатуру — назви препаратів/білків/SMILES/усталені абревіатури ADMET/VQE/QED/MW/LogP/TPSA/BBB/hERG/AMES/pIC50 — англійською) і фазований план (B: HTTPException-аудит, C: повторний grep на notes/disclosures, D: PDF-документи, E: HelpContent.tsx, F: метадані сторінок, G: lib/services, H: фінальна регресія). Ця сесія — Фаза B.
+
+**Метод:** написано AST-скрипт (`scan_detail_strings.py`, скретчпад), що обходить `api/routes/*.py` і шукає виклики `HTTPException(detail=...)` та `ValueError(...)`/`Exception(...)`, чиє значення — рядок без кирилиці з 2+ англ. словами (не збігається з кодом/технічними значеннями). Перший прохід — 110 знахідок у 12 файлах; після ручного вичитування контексту (скрипт пропускав рядки з тире/двокрапкою через регулярку) реальний обсяг виявився значно більшим.
+
+**Перекладено (з живою перевіркою тестів + HTTP після кожного файлу):**
+- `pharma_discovery.py`, `pharma_sdf.py`, `pharma_chem.py` — дубльована (3 копії) функція `_gate_free_tier`, 2 повідомлення кожна.
+- `genomics_pipeline.py` — 3 валідатори послідовностей (ACGTU/ACGT).
+- `subscriptions.py` — 28 рядків: Stripe-помилки, billing-стан, admin-перевірки, webhook (останній не має живого читача — Stripe парсить лише статус-код, але перекладено для консистентності).
+- `credits.py` — 2 рядки.
+- `auth.py` — найбільший файл: 10 Pydantic-валідаторів + ~25 `HTTPException`/`message`-полів (login/register/refresh/logout/2FA/verify-phone/training-consent/delete-account). Найвища вага — це найчастіше зачіпаний користувачем шлях.
+- `license.py` — 9 рядків (X-License-Key, license not found, hardware-change, chip-slot quota).
+- `developer.py` — найбільший за кількістю (35+ рядків): API-ключі, webhooks, notification rules, partner applications, team management, rate-limit overrides, sandbox/playground валідатори.
+- `support.py`, `admin.py`, `api/auth/jwt_utils.py`, `api/auth/dependencies.py` — спільний "Admin privileges/access required" (8 копій по 4 файлах).
+- `pharma_chem_validate.py`, `engine_settings.py`, `pharma_prefilter.py` — по 1-3 рядки кожен.
+
+**Тести:** знайдено й оновлено 15 реальних асершенів на точний англ. підрядок (WORK_DISCIPLINE.md Принцип 6) — `test_user_activation_flow.py`, `test_auth_endpoints.py` (11 асершенів), `test_license_endpoints.py` (3), `test_credits.py`, `test_critical_fixes.py`, `test_live_integration.py` (3 місця, включно з локальним test-double). Побічно виявлено й підтверджено (через `git stash` на конкретний файл, порівняння до/після) **5 пре-існуючих, не пов'язаних з перекладом тестових падінь**: 3 в `test_critical_fixes.py`/`test_live_integration.py` (mock-налаштування `MagicMock` замість `AsyncMock`), 2 в `test_developer_rate_limits.py`/`test_developer_sandbox.py` (UUID-валідація і sandbox-роут повертає 401 замість очікуваного публічного 200) — задокументовано, не виправлялись (поза обсягом цього проходу, не мій регрес).
+
+**Свідомо поза обсягом:** framework-рівня повідомлення Pydantic (`"String should have at least 12 characters"` від `Field(min_length=...)`) — генеруються бібліотекою, не нашим кодом, живо підтверджено що це окремий шар від наших `@field_validator` (які вже перекладені і теж живо підтверджені).
+
+**Живо перевірено (реальний HTTP на передеплоєний контейнер після `docker restart absolute-api`):**
+- `POST /auth/login` з невірним паролем → `{"detail":"Невірні облікові дані"}` (401)
+- `POST /auth/register` зі слабким паролем (без великої літери) → Pydantic `value_error` з `"Value error, Пароль має містити велику літеру"` (422) — підтверджує, що кастомний валідатор реально викликається після вбудованого `Field`-обмеження
+- `GET /billing/admin/subscriptions` без валідного токена → `{"detail":"Потрібна автентифікація"}` (401)
+
+**Рівень готовності:** 4 (сайт/UI) — усі перекладені рядки реально долітають до клієнта через `extractApiError()` при помилці; живо підтверджено HTTP-запитами на передеплоєний контейнер.
+
+**Файли:** `api/routes/{pharma_discovery,pharma_sdf,pharma_chem,pharma_chem_validate,genomics_pipeline,subscriptions,credits,auth,license,developer,support,admin,engine_settings,pharma_prefilter}.py`, `api/auth/{jwt_utils,dependencies}.py` (16 backend-файлів); тести — `tests/unit/test_auth_endpoints.py`, `tests/unit/test_license_endpoints.py`, `tests/integration/test_user_activation_flow.py`, `tests/test_critical_fixes.py`, `tests/test_live_integration.py`.
+
+**Наступний крок:** Фаза C (повторний grep на `"note":`/`"methodology_notes"`/`"disclosure"`/`"summary":` в API-відповідях, ще не пройдений систематично для файлів поза K-401/K-402/K-403).
+
+---
+
+## K-404 (23.09.2026) — Фаза B, продовження: усунення "сліпої зони" AST-сканера + звужений другий прохід по pharma-дотичних файлах
+
+**Контекст:** прямо продовжує K-403. Після першого проходу тест `test_pharma_library.py::test_raises_on_missing_required_cols` (файл, якого взагалі не було в первісному 12-файловому списку K-403) виявив, що AST-сканер (`scan_detail_strings.py`) має структурну сліпу зону — перевіряв лише keyword-аргумент `detail=` для `HTTPException` і лише перший позиційний аргумент для `ValueError`/`Exception`/`RuntimeError`, повністю пропускаючи поширений стиль `HTTPException(422, "English text")` (позиційний statuscode + рядок). Партнерське "пильнуй" (з початкового запиту цієї фази) прямо стосується цього випадку.
+
+**Крок 1 — ручний grep-прохід (не скрипт) по всіх `pharma*.py`/`genomics*.py`:** знайдено й перекладено ще ~24 рядки у файлах, яких первісний скан або не бачив узагалі (`pharma_cascade.py`, `pharma_library.py`, `pharma_unified_pipeline.py`, `pharma_vqe_universal.py`), або бачив лише частково (`pharma.py`, `pharma_sdf.py`, `pharma_prefilter.py`).
+
+**Крок 2 — написано збалансований (paren-aware, multiline-aware) Python-скан** замість regex-скрипта: проходить кожен `raise HTTPException/ValueError/RuntimeError/Exception(...)` виклик з урахуванням вкладених дужок і багаторядкових викликів, перевіряє РЕШТУ рядкових літералів усередині виклику на відсутність кирилиці + наявність "англ. слово + пробіл + слово". Це виявило ще один шар:
+- **28 рядків**, які попередній regex-скан пропустив через multiline-виклики: `pharma.py`, `pharma_chem.py`, `pharma_library.py`, `pharma_prefilter.py`, `pharma_sdf.py`, `genomics_pipeline.py`, `subscriptions.py`, `support.py`, `engine_settings.py` (2 рядки — `mode`/`preset` валідатори, розбиті на 2 рядки коду) і **`admin.py` — 26 рядків одразу** (типові `detail="Failed to ..."` на 500-помилках CRUD-операцій адмінки: ліцензії/користувачі/конфігурація/кеш).
+- Перекладено всі 28 напряму (для `admin.py` — bulk Python-заміна з підрахунком кожного рядка, усі count=1 крім дубльованого `"Config key '{key}' not found"` — count=2, `replace_all`-подібно).
+
+**Крок 3 — той самий скан на ВЕСЬ `api/routes/`+`api/auth/`:** виявив ще **~254 рядки у 37 файлах**, яких Phase B взагалі не торкався — але переважна більшість НЕ фарма-специфічні (`security.py`, `crypto.py`, `blockchain.py`, `stripe_connect.py`, `compute.py`/`compute_history.py`, `admin_ecosystem.py`/`admin_contracts.py`/`admin_ai_stats.py`, `aqoe_marketplace.py`, `marketplace.py`, `module_config.py`, `federated.py`, `organizations.py`, `telemetry.py`, `holomisha_certify.py`, `hybrid_pipeline*.py`, `kernel_route.py`, `demo.py`, `dialogue.py`, `batch.py`, `optimize.py`, `industrial_dashboard.py`, `knowledge_base.py`, `ai_pipeline.py`, `ai_training.py`, `aqoe_certified.py`, `math_tools.py`, `preferences.py`, `crypto.py`, `api/auth/dependencies.py`+`jwt_utils.py` — спільна платформна інфраструктура, не pharma-домен).
+
+**Рішення обсягу (питання партнеру):** запропоновано 3 варіанти (лише pharma-дотичні файли / повний прохід одразу / зупинитись і задокументувати). Партнер обрав **"лише фарма-дотичні файли зараз"**.
+
+**Перекладено в звуженому проході (9 файлів, pharma-дотичні з великого списку):**
+- `pharma_discovery.py` (1 рядок — "no compounds in your library"), `pharma_library.py` (1 рядок), `pharma.py` (1 рядок — k_select-помилка)
+- `synthesis.py` (3 рядки — worklist "no usable SMILES" + 2× "Synthesis job not found")
+- `publication_pack.py` (3 рядки — certificate_hash required, VQE job not found/access)
+- `reproducibility.py` (1 рядок — plate_format validator)
+- `chemistry.py` (8 рядків — unknown operation, sequence validators, protein_folding/binding_energy/reaction_enthalpy required-field помилки, unhandled operation, engine unavailable)
+- `universal_cascade.py` (4 рядки — template/mode валідатори, CUSTOM_STAGES_REQUIRED, "no compounds in library")
+- `compliance.py` (9 рядків — invalid domain ×3, invalid model ×3, invalid identifier, assessment-not-found ×3; bulk-заміна з підрахунком, усі count співпали)
+
+**Свідомо поза обсягом цього проходу (залишено як backlog, Принцип 5):** ~220 рядків у ~28 файлах загальної платформної інфраструктури (auth/security/crypto/blockchain/білінг/маркетплейс/адмінка-екосистема/compute/AI-training-marketplace/federated/holomisha-certify/hybrid-pipeline/kernel/knowledge-base/module-config/organizations/telemetry/demo/dialogue/batch/optimize) — НЕ фарма-домен per se, хоч і той самий бекенд-сервіс. Потребує окремого підтвердження партнера перед стартом (масштаб зіставний з усім K-403 разом узятим).
+
+**Тести:** повний прогін усіх торканих у сесії файлів — `test_pharma.py`, `test_pharma_library.py`, `test_pharma_prefilter.py`, `test_pharma_sdf.py`, `test_pharma_unified_pipeline.py`, `test_pharma_cascade.py`, `test_pharma_chem.py`, `test_pharma_chem_validate.py`, `test_genomics_pipeline.py`, `test_chemistry.py`, `test_universal_cascade.py`, `test_compliance.py`, `test_synthesis_{credentials,executor,jobs}.py`, `test_publication_pack.py`, `test_reproducibility_receipt.py`, `test_credits.py`, `test_admin_module.py`, `test_engine_settings.py`, `test_pharma_physicochemistry.py` — **1192 passed, 2 failed, 3 skipped** початково; 2 падіння — тестовий лаг (Принцип 6): `test_pharma_library.py::test_upload_too_large` (`assert "large" in detail.lower()`) і `::test_upload_missing_required_col` (`assert "Missing required" in detail`) стверджували стару англ. поведінку вже перекладеного коду. Виправлено обидва асершени на укр. підрядки — **повторний прогін: 82/82 passed** у `test_pharma_library.py`, весь набір разом — **1194 passed, 3 skipped**. Python-синтаксис усіх змінених файлів обох кроків перевірено `ast.parse` — чисто.
+
+**Жива перевірка (реальний HTTP на передеплоєний `absolute-api` контейнер після `docker restart`):**
+- `POST /chemistry` з `operation="bogus_op"` → `"Value error, Невідома операція 'bogus_op'. Допустимі: [...]"`
+- `POST /reproducibility/verify-plate-layout` з `plate_format="48"` → `"Value error, plate_format має бути '96' або '384'"`
+- `POST /universal-cascade/screen` з `mode="BOGUS_MODE"` → `"Value error, mode має бути одним з: CALIBRATE, CUSTOM, ITERATIVE, STANDARD, VALIDATE"`
+
+**Рівень готовності:** 4 (сайт/UI) для перекладених у цьому проході рядків — живо підтверджено HTTP-запитами на передеплоєний контейнер + повний тестовий прогін.
+
+**Файли:** перший крок (28 рядків) — `api/routes/{pharma,pharma_chem,pharma_library,pharma_prefilter,pharma_sdf,genomics_pipeline,subscriptions,support,engine_settings,admin}.py`; другий звужений крок (9 файлів) — `api/routes/{pharma_discovery,pharma_library,pharma,synthesis,publication_pack,reproducibility,chemistry,universal_cascade,compliance}.py`; тест-фікс — `tests/unit/test_pharma_library.py`.
+
+**Наступний крок:** партнерське рішення по ~220-рядковому backlog'у загальної платформної інфраструктури (окремий K-запис, коли/якщо підтверджено); далі — Фаза C за планом.
+
+---
+
+## K-405 (23.09.2026) — Фаза C: `"note"`/`"disclosure"`/`"description"`/`"summary"` поля у pharma-відповідях API
+
+**Контекст:** прямо за планом з K-403 (Фаза C — grep на неперекладені інформаційні поля API-відповідей поза `HTTPException`). Партнер додатково попросив: якщо під час перекладу трапиться баг/вузьке місце/щось, що впливає на якість метрик — фіксувати як пріоритет на наступне завдання, не зупиняючи переклад (збережено як [[feedback_log_bugs_during_translation]] в пам'яті).
+
+**Метод:** написано другий, ширший балансований скан (ключі `note`/`methodology_notes`/`disclosure`/`summary`/`warning`/`caveat`/`limitation`/`disclaimer`/`description`/`position`/`message`/`reason`/`explanation`/`guidance`/`recommendation`/`hint`), спершу по вже узгодженому фарма-переліку файлів (24 файли) — знайдено 13 конкретних значень; після виправлення запущено ширший прохід по цих же файлах з менш строгим фільтром — виявлено ще ~50 значень у `capabilities`/`operations`-блоках (`pharma.py`, `pharma_chem.py`, `pharma_sdf.py`, `chemistry.py`, `universal_cascade.py`) плюс окремі `message`/`note` у `admin.py`/`engine_settings.py`/`developer.py`/`compliance.py`/`pharma_discovery.py`.
+
+**Свідомо поза обсягом (backlog, той самий принцип, що й у K-404):** ~130 рядків у `developer.py` — SDK-каталог 30+ мов програмування, changelog інцидентів, endpoint-документація Postman/OpenAPI. Це документація для зовнішніх розробників (Developer Portal), не для науковця в medicine-portal — окрема тема від пріоритету партнера "мовна подача для розуміння" в контексті фарма-платформи. Також `marketplace.py`, `admin_ecosystem.py`, `aqoe_marketplace.py`, `_engine_shared.py` — вже в backlog-списку K-404 (загальна платформна інфраструктура).
+
+**Перекладено (16 файлів):**
+- `pharma_vqe_universal.py` — capabilities `description`+`differs_from.how`.
+- `pharma_discovery.py` — 3 `reason` у blockchain-анкорингу (module unavailable/duplicate/unexpected error), увесь `benchmark_results`-блок методології (`measured_on`+`note`, ~250 слів), `domain_limit`+`disclaimer`, ще один `note` у real-library-порівнянні.
+- `pharma.py` — `note` у PAINS-алертах, `note` у reference-comparison, увесь `GET /pharma/capabilities` блок capabilities (10 endpoint name+description пар), `asymptotic_regime` (description+interpretation), `_target_prefilter_validation_summary()` (summary + recommendation_for_agents — довгий методологічний текст про DUD-E/LIT-PCBA), 3 sentinel-описи (`entanglement_necessity_oracle`, `math_invariant_sentinel`, `pharma_formula_invariant_sentinel`).
+- `pharma_chem.py` — `note` x2 (pKa-оцінка з формули, невідомі молекули), увесь `GET /pharma-chem/capabilities` (9 endpoint description).
+- `pharma_sdf.py` — capabilities `description`.
+- `chemistry.py` — увесь `GET /chemistry/operations` (9 operation description), 2 sentinel-описи (той самий патерн, що й pharma.py).
+- `universal_cascade.py` — 5 template name+description пар (pharma/antibiotic/antiviral/materials/genomics).
+- `compliance.py` — FIPS_203 note, `position`-твердження.
+- `publication_pack.py` — `/info` endpoint description.
+- `genomics_pipeline.py` — organism use_case x3 + PAM-option note x5 (curated-options endpoint).
+- `developer.py` — sandbox mock `note` (одиночний, у межах уже перекладеного файлу — не весь SDK-каталог).
+- `admin.py` — 3 `message`/`note` (license created, user activated, circuit-breaker disabled).
+- `engine_settings.py` — reset-message.
+
+**Тести:** повторний прогін усіх торканих файлів (той самий набір, що й K-404) — **1199 passed, 18 failed, 3 skipped**. Усі 18 падінь ізольовано до `test_developer_sandbox.py`; **git-stash A/B перевірка** (`git stash push -- api/routes/developer.py`, повторний запуск, `git stash pop`) підтвердила: ідентичні 18 падінь відтворюються БЕЗ перекладацьких змін цього файлу — пре-існуюча проблема (публічний `/developer/sandbox/*` повертає 401 замість очікуваного 200; те саме, що вже задокументовано в K-403 як "sandbox route returns 401 instead of expected public 200"). **Не спричинено цим перекладом, не виправлялось** (поза обсягом Фази C).
+
+**Жива перевірка:** `GET /pharma-chem/capabilities` і `GET /chemistry/operations` на передеплоєний `absolute-api` — обидва повертають українські `description`-поля.
+
+**Рівень готовності:** 4 (сайт/API) для перекладених значень — живо підтверджено; тестовий регрес підтверджено пре-існуючим, не новим.
+
+**Файли:** `api/routes/{pharma,pharma_chem,pharma_discovery,pharma_sdf,pharma_vqe_universal,chemistry,universal_cascade,compliance,publication_pack,admin,engine_settings,genomics_pipeline,developer}.py`.
+
+**Наступний крок:** Фаза D (PDF-документи) за планом, або партнерське рішення по накопиченому backlog'у (developer.py SDK-каталог + ~220-рядкова загальна інфраструктура з K-404).
+
+---
+
+## K-406 (23.09.2026) — Фаза D БЛОКОВАНА: PDF-генератор `publication_pack.py` не підтримує кирилицю (реальний баг, зафіксовано як пріоритет)
+
+**Контекст:** почав Фазу D (переклад PDF-документів) за планом з K-403. Партнер попросив (у цьому ж сегменті): якщо під час перекладу трапиться баг/вузьке місце, що впливає на якість — фіксувати як пріоритет на наступне завдання, не зупиняючи основну роботу ([[feedback_log_bugs_during_translation]]).
+
+**Знахідка:** `api/routes/publication_pack.py` — єдине джерело PDF у медичній екосистемі (`POST /publish/certificate`, `POST /publish/compound-passport`; фронтенд `medicine-portal` власного PDF-генератора не має, `grep` на `jspdf`/`pdfmake`/`react-pdf` — 0 збігів). Обидва PDF-білдери (`_build_pdf_bytes()` і `_render_passport_pdf()`) — саморобна мінімальна PDF-структура (без reportlab/weasyprint): текст пишеться напряму у content stream і кодується `page_content.encode("latin-1", errors="replace")`, шрифт — вбудований base-14 `/BaseFont /Helvetica` (без embed, без Cyrillic-гліфів).
+
+**Емпіричне підтвердження (Принцип 1, не здогад):**
+```python
+>>> "AQOE СЕРТИФІКАТ ОБЧИСЛЕННЯ — Складено українською".encode("latin-1", errors="replace")
+b'AQOE ?????????? ?????????? ? ???????? ???????????'
+```
+Кожен кириличний символ мовчки перетворюється на `?` — Latin-1 не має кириличних кодових точок, і base-14 Helvetica (як цей PDF-об'єкт її описує, без вбудованого шрифту) не має кириличних гліфів навіть якби кодування виправити.
+
+**Наслідок:** дослівний переклад рядків content-stream (заголовки сертифіката, секції Compound Trust Passport — "COMPOUND TRUST PASSPORT", "LEAD COMPOUND", "AB INITIO VQE ELECTRONIC STRUCTURE" тощо) на українську **зламав би сертифікат** — замість тексту користувач/регулятор побачив би `?????` у офіційному EU AI Act сертифікаті. Це гірше, ніж залишити англійською. **Тому переклад цього файлу свідомо НЕ виконано в цьому проході** — інакше це була б регресія якості, замаскована під "прогрес".
+
+**Що потрібно для реального фіксу (не зроблено, окрема задача):** заміна base-14 Helvetica на вбудований TTF/OTF-шрифт з кириличним покриттям (напр. DejaVu Sans / Noto Sans) через CID-шрифт (`/Type0` + `/Encoding /Identity-H` + `/ToUnicode` CMap) замість `/Type1` + Latin-1. Це нетривіальна PDF-інженерна робота (побудова font descriptor, embedded font file, CID-to-GID map), а не заміна рядків — правильно виконувати окремим завданням, не всередині перекладацького проходу.
+
+**Рівень готовності:** 1 (знахідка задокументована й емпірично підтверджена, фікс не зроблено — свідомо, до окремого підтвердження партнера).
+
+**Файли:** `api/routes/publication_pack.py` (не змінено — BibTeX/methods-шаблони лишились англійською також свідомо: це цитатний формат для міжнародних журналів, підпадає під вже узгоджений виняток "цитування наукової літератури лишається англійською").
+
+**Наступний крок:** партнерське рішення — (а) зробити CID-шрифт фікс окремим завданням і повернутись до перекладу PDF потім, чи (б) залишити сертифікати англійською навмисно (вони й так частково призначені для міжнародних регуляторів/журналів). До рішення — Фаза D призупинена, продовжую Фазами E/F/G (чистий TS-фронтенд `medicine-portal`, де такого обмеження немає).
+
+---
+
+## K-407 (23.09.2026) — Фази E/F/G виявились уже завершеними + фінальна регресія (Фаза H)
+
+**Контекст:** прямо продовжує K-406 (Фаза D призупинена через PDF-кирилицю). Перевірив Фази E (`HelpContent.tsx`), F (метадані сторінок), G (`lib/services/*.ts`) за планом з K-403.
+
+**Фаза E — `medicine-portal/components/help/HelpContent.tsx` (1296 рядків):** скан показав 578 рядків з кирилицею проти ~100 "англомовних" — усі 100 виявились чистим JSX/TS-кодом (імпорти іконок, inline `style`-об'єкти, ключові слова), не текстом користувача. Точковий скан рядкових літералів знайшов 16 залишків — усі install-команди (`npm install`, `pip install aqoe-cli`, `cargo add aqoe`, `dotnet add package Aqoe.Client` тощо) або власні назви (`EU AI Act Article 9`, `AI Lab Assistant`, `LabVIEW HTTP Bridge`, `SDF File API`) — усе це коректно лишається англійською за вже узгодженим винятком (технічні/брендові назви). **Файл уже повністю перекладений, роботи не потрібно.**
+
+**Фаза F — метадані сторінок:** `grep` на `export const metadata` по всьому `medicine-portal/app` знайшов рівно ОДИН блок (`app/layout.tsx`) — `title`/`description` вже українською ("Медицина — A.B.S.O.L.U.T.E. Client Portal" / "Скринінг сполук, ADMET-аналіз, згортання білків..."). `keywords`-масив (SEO-метатег, мінімальна вага для сучасних пошукових систем) лишений англійською свідомо — міжнародні наукові пошукові запити (`drug screening`, `ADMET`, `protein folding`) типово англійською навіть для україномовних дослідників. **Роботи не потрібно.**
+
+**Фаза G — `lib/services/*.ts` (6 файлів):** збалансований скан рядкових літералів знайшов 2 "збіги" — обидва виявились помилковим захопленням регулярним виразом меж JSDoc-коментаря (`/** Get user's invoice history */`) в `billing-service.ts` — код-документація для розробників, не рантайм-текст користувача, поза обсягом перекладацького завдання (те саме правило, що й код-коментарі в Python-файлах). **Реальних знахідок 0, роботи не потрібно.**
+
+**Фаза H — фінальна регресія:**
+- `npx tsc --noEmit` у `medicine-portal` — чисто, 0 помилок.
+- Повний Python-прогін 25 тестових файлів, що охоплюють усі зміни K-401→K-406: **2945 passed, 3 skipped** + 2 `ERROR` у `test_license_endpoints.py::TestGetMyLicenseKeyLiveDB` при об'єднаному запуску. Ізольований перезапуск тих самих 2 тестів: **2/2 passed** — підтверджено, що це test-isolation/fixture flakiness (той самий клас проблем з event loop/DB-fixture, що вже документований раніше в сесії), не регресія від перекладу.
+- **Підсумковий стан:** 2947 реальних тестових проходжень, 0 регресій, спричинених K-401...K-407.
+
+**Рівень готовності:** 4 для Фаз E/F/G (підтверджено вже виконаними живою вичиткою коду й балансованим сканом, а не припущенням); 4 для Фази H (жива регресія на реальному тестовому наборі + `tsc`).
+
+**Підсумок усього перекладацького треку цієї сесії (K-401→K-407):** База даних (credit_packages, module_parameter_schemas) → систематичний аудит HTTPException/ValueError у ~25 pharma-backend файлах (3 хвилі, включно з усуненням сліпих зон AST/regex-сканерів) → `"note"`/`"description"`/`"summary"` поля API-відповідей → PDF-документи (БЛОКОВАНО, задокументовано) → HelpContent.tsx/метадані/lib-services (виявились уже завершеними). Свідомо поза обсягом і задокументовано як backlog: ~130 рядків SDK-каталогу `developer.py` (документація для зовнішніх розробників) + ~220 рядків загальної платформної інфраструктури (security/crypto/blockchain/білінг/маркетплейс/адмін-екосистема) — не медичний домен per CLAUDE.md. Окремо знайдений і НЕ виправлений (поза обсягом перекладу, зафіксовано як пріоритет): публічний `/developer/sandbox/*` повертає 401 замість очікуваного 200 (K-405).
+
+**Файли:** жодних змін коду в цій хвилі (лише верифікація — Фази E/F/G вже були завершені, Фаза D свідомо не займана).
+
+**Наступний крок:** переклад медичної екосистеми на цьому проході вичерпано (усе перекладене, що безпечно перекладати; PDF і backlog чекають окремого підтвердження партнера). Кандидати на наступне завдання: (1) CID-шрифт фікс для кириличних PDF-сертифікатів (K-406), (2) публічний sandbox 401-баг (K-405), (3) рішення по developer.py/загальній-інфраструктурі backlog (K-404).
+
+---
+
+## K-408 (23.09.2026) — Виправлено: публічний `/developer/sandbox/responses` повертав 401 замість 200 (пряме прохання партнера "займись sandbox 401-багом")
+
+**Контекст:** партнер прямо попросив розслідувати й виправити баг, знайдений і зафіксований у K-405. Мотивація партнера цього ж сегменту ("демократизація технологічних можливостей для малого бізнесу") — `/developer/sandbox/responses` є саме тим публічним "спробуй перш ніж зареєструватись" каталогом, що дає малому бізнесу/розробнику побачити можливості платформи без реєстрації чи ключа. Заблокований 401-кою, він не виконував свою функцію.
+
+**Корінна причина (емпірично підтверджено, Принцип 1):** `api/middleware/developer_key_auth.py::_needs_dev_auth()` мав "тупий" префіксний матч `_DEV_KEY_PATHS = ("/api/v1/developer/sandbox",)` — це блокує ВЕСЬ префікс, включно з `/sandbox/responses`, хоча власний хендлер цього ендпоінту (`api/routes/developer.py::sandbox_responses()`, рядок 540) навмисно публічний — докстрінг прямо каже "Public catalog...", і в тілі функції немає жодного виклику `_require_dev_key()`. Middleware перехоплював запит і повертав 401 ще ДО того, як код хендлера взагалі виконувався. Live-репродукція:
+```python
+GET /api/v1/developer/sandbox/responses → 401 {"error": "developer_key_required", ...}
+```
+
+**Фікс:** доданий явний публічний виняток `_DEV_KEY_PUBLIC_EXCEPTIONS = ("/api/v1/developer/sandbox/responses",)`, перевіряється ПЕРЕД основним префіксним матчем у `_needs_dev_auth()`. Мінімальна, точкова зміна — 2 файли, 1 функція.
+
+**Побічна знахідка під час фіксу:** решта 12 із 18 тестів у `test_developer_sandbox.py` (для `/sandbox/info`, `/compute`, `/run` — які МАЮТЬ вимагати ключ) падали з ІНШОЇ причини: тестовий fixture обходив реальний `developer_key_middleware` (напряму інʼєктував `request.state.developer_key_id` через фейковий middleware), а не надсилав справжній `X-API-Key`-заголовок — тож новий (коректний) `developer_key_middleware` перехоплював запит раніше, ніж фейковий bypass взагалі мав значення. Перевірено: `medicine-portal`-фронтенд ці 3 ендпоінти взагалі не викликає (0 збігів grep) — вони суто для зовнішніх розробників із реальним `aqoe_test_*`/`aqoe_live_*`-ключем, і РЕАЛЬНИЙ такий ключ пройшов би через `developer_key_middleware` штатно. Це тестова застарілість (тест ніколи насправді не перевіряв `developer_key_middleware`), не продакшн-баг — але виправлено разом, оскільки вже було в контексті розслідування: fixture тепер monkeypatch'ить `_lookup_key()` (Redis/Postgres-шар) замість обходу middleware, і надсилає справжній заголовок `X-API-Key: aqoe_test_faketestkey123` — тепер реально перевіряє повний виробничий шлях авторизації, а не лише хендлерну логіку.
+
+**Тести:** `test_developer_sandbox.py` — **23/23 passed** (було 5/23 до фіксу). Окремо виявлено й НЕ виправлено (поза обсягом цього прохання, інший баг): `test_developer_rate_limits.py` — 2/20 падають через UUID-валідацію (`PUT /developer/rate-limits/{key_id}` з нечисловим `key_id` дає SQL-помилку 500 замість очікуваного 404) — задокументовано, не мій регрес, не сьогоднішня знахідка (той самий клас проблем, що вже фігурував у K-403).
+
+**Жива перевірка (передеплоєний `absolute-api`, `docker restart`):**
+```
+GET /api/v1/developer/sandbox/responses  → 200, повертає повний каталог
+GET /api/v1/developer/sandbox/info       → 401 (без ключа — коректно, це й мало лишитись захищеним)
+```
+
+**Рівень готовності:** 4 (API + жива перевірка на передеплоєному контейнері + тестове покриття).
+
+**Файли:** `api/middleware/developer_key_auth.py` (фікс), `tests/unit/test_developer_sandbox.py` (fixture тепер тестує реальний middleware-шлях замість обходу).
+
+**Наступний крок:** партнерське рішення — (1) чи виправляти UUID-баг у `/developer/rate-limits` (окрема знахідка, той самий файл-сусід), (2) CID-шрифт для PDF (K-406), (3) developer.py SDK-каталог / загальна-інфраструктура backlog (K-404).
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
