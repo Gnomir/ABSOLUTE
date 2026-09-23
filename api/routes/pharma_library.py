@@ -122,7 +122,7 @@ def _parse_csv(content: bytes) -> tuple[List[dict], bool]:
     if not _REQUIRED_COLS.issubset(cols):
         missing = _REQUIRED_COLS - cols
         raise ValueError(
-            f"Missing required columns: {missing}. Required: name, smiles")
+            f"Відсутні обов'язкові колонки: {missing}. Потрібні: name, smiles")
 
     rows = []
     truncated = False
@@ -150,21 +150,21 @@ async def upload_compound_library(
     user_id = await resolve_account_id(request)
 
     if not file.filename or not file.filename.lower().endswith((".csv", ".tsv", ".txt")):
-        raise HTTPException(400, "Only CSV/TSV files are supported")
+        raise HTTPException(400, "Підтримуються лише файли CSV/TSV")
 
     content = await file.read()
     if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(400, "File too large (max 10 MB)")
+        raise HTTPException(400, "Файл завеликий (макс. 10 МБ)")
 
     try:
         rows, truncated = _parse_csv(content)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        raise HTTPException(400, f"Failed to parse file: {e}")
+        raise HTTPException(400, f"Не вдалося розібрати файл: {e}")
 
     if not rows:
-        raise HTTPException(400, "No valid rows found in file")
+        raise HTTPException(400, "У файлі не знайдено валідних рядків")
 
     library_id = str(uuid.uuid4())[:8]
 
@@ -325,7 +325,7 @@ async def delete_compound(compound_id: int, request: Request):
         await session.commit()
         deleted = result.fetchone()
     if not deleted:
-        raise HTTPException(404, "Compound not found or access denied")
+        raise HTTPException(404, "Сполуку не знайдено або доступ заборонено")
     return {"status": "ok", "deleted_id": compound_id}
 
 
@@ -460,7 +460,7 @@ async def submit_screen_library_job(payload: ScreenLibraryJobRequest,
         row_count = count_row.scalar() or 0
 
     if row_count == 0:
-        raise HTTPException(404, "No compounds found for this library")
+        raise HTTPException(404, "Для цієї бібліотеки не знайдено сполук")
 
     qubits = min(row_count * 5, 1_000_000_000_000_000_000)
     await _check_domain_license_or_credit(
@@ -503,9 +503,9 @@ async def get_screen_library_job(job_id: str, request: Request):
 
     job = await get_job(job_id)
     if job is None:
-        raise HTTPException(404, "Job not found")
+        raise HTTPException(404, "Завдання не знайдено")
     if job["account_id"] != account_id:
-        raise HTTPException(403, "You do not have access to this job")
+        raise HTTPException(403, "У вас немає доступу до цього завдання")
 
     return {"status": "ok", **job}
 
@@ -544,8 +544,8 @@ async def similar_compounds(payload: SimilarCompoundsRequest, request: Request):
 
     if payload.compound_id is None and payload.molecular_weight is None:
         raise HTTPException(
-            400, "Provide either compound_id or at least molecular_weight/logp/"
-                 "hbd/hba/rotatable_bonds to define the query compound.")
+            400, "Вкажіть compound_id або принаймні molecular_weight/logp/"
+                 "hbd/hba/rotatable_bonds, щоб визначити шукану сполуку.")
 
     conditions = ["user_id = :user_id"]
     params: dict = {"user_id": user_id}
@@ -566,7 +566,7 @@ async def similar_compounds(payload: SimilarCompoundsRequest, request: Request):
             """), {**params, "cid": payload.compound_id})
             record = row.fetchone()
             if not record:
-                raise HTTPException(404, "compound_id not found in your library")
+                raise HTTPException(404, "compound_id не знайдено у вашій бібліотеці")
             query_compound = {
                 "molecular_weight": record.mw, "logp": record.logp,
                 "hbd": record.hbd, "hba": record.hba,
@@ -742,9 +742,9 @@ async def get_compound_structure(
         rec = row.fetchone()
 
     if not rec:
-        raise HTTPException(404, "Compound not found or access denied")
+        raise HTTPException(404, "Сполуку не знайдено або доступ заборонено")
     if not rec.smiles:
-        raise HTTPException(422, "This compound has no SMILES on record")
+        raise HTTPException(422, "Для цієї сполуки немає запису SMILES")
 
     try:
         image_bytes = render_structure_2d(rec.smiles, fmt=format, width=width, height=height)

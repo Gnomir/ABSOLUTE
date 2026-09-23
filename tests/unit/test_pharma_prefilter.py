@@ -118,7 +118,7 @@ class TestParsePrefilterCsv:
     def test_no_valid_rows_raises(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = b"id,smiles\n"
-        with pytest.raises(ValueError, match="No valid rows"):
+        with pytest.raises(ValueError, match="Не знайдено жодного валідного рядка"):
             _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
 
 

@@ -37,7 +37,7 @@ class VerifyPlateLayoutRequest(BaseModel):
     @classmethod
     def _validate_plate_format(cls, v):
         if v not in ("96", "384"):
-            raise ValueError("plate_format must be '96' or '384'")
+            raise ValueError("plate_format має бути '96' або '384'")
         return v
 
 

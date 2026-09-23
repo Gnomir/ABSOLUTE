@@ -119,7 +119,7 @@ class LoginRequest(BaseModel):
     def no_whitespace(cls, v: str) -> str:
         if v != v.strip():
             raise ValueError(
-                "user_id must not have leading/trailing whitespace")
+                "user_id не повинен мати пробілів на початку/в кінці")
         return v
 
 
@@ -159,18 +159,18 @@ class RegisterRequest(BaseModel):
     def validate_email(cls, v: str) -> str:
         import re
         if not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', v):
-            raise ValueError("Invalid email format")
+            raise ValueError("Некоректний формат email")
         return v.lower()
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
         if not any(c.isupper() for c in v):
-            raise ValueError("Password must contain uppercase letter")
+            raise ValueError("Пароль має містити велику літеру")
         if not any(c.isdigit() for c in v):
-            raise ValueError("Password must contain number")
+            raise ValueError("Пароль має містити цифру")
         if not any(c in "!@#$%^&*()_+-=[]{}|;:,.<>?" for c in v):
-            raise ValueError("Password must contain special character")
+            raise ValueError("Пароль має містити спецсимвол")
         return v
 
     @field_validator("phone")
@@ -178,7 +178,7 @@ class RegisterRequest(BaseModel):
     def validate_phone(cls, v: str) -> str:
         import re
         if not re.match(r'^\+?[1-9]\d{9,14}$', v):
-            raise ValueError("Invalid phone number format")
+            raise ValueError("Некоректний формат номера телефону")
         return v
 
 
@@ -203,11 +203,11 @@ class ChangePasswordRequest(BaseModel):
     def validate_new_password(cls, v: str) -> str:
         import re
         if not re.search(r'[A-Z]', v):
-            raise ValueError("Must contain uppercase letter")
+            raise ValueError("Має містити велику літеру")
         if not re.search(r'[0-9]', v):
-            raise ValueError("Must contain digit")
+            raise ValueError("Має містити цифру")
         if not re.search(r'[^a-zA-Z0-9]', v):
-            raise ValueError("Must contain special character")
+            raise ValueError("Має містити спецсимвол")
         return v
 
 
@@ -219,7 +219,7 @@ class SendVerificationRequest(BaseModel):
     def validate_phone(cls, v: str) -> str:
         import re
         if not re.match(r'^\+?[1-9]\d{6,14}$', v):
-            raise ValueError("Invalid phone number format")
+            raise ValueError("Некоректний формат номера телефону")
         return v
 
 
@@ -300,16 +300,16 @@ async def login(body: LoginRequest, request: Request, response: Response) -> Tok
     client_ip = request.client.host if request.client else "unknown"
     if not _check_auth_rate_limit(client_ip, body.user_id):
         raise HTTPException(
-            status_code=429, detail="Too many login attempts. Please try again later.")
+            status_code=429, detail="Забагато спроб входу. Спробуйте пізніше.")
 
     auth = _get_auth()
     try:
         stored_hash = auth._get_user_hash(body.user_id)
         if stored_hash is None:
             auth.hash_password("dummy-constant-time-work")
-            raise HTTPException(status_code=401, detail="Invalid credentials")
+            raise HTTPException(status_code=401, detail="Невірні облікові дані")
         if not auth.verify_password(body.password, stored_hash):
-            raise HTTPException(status_code=401, detail="Invalid credentials")
+            raise HTTPException(status_code=401, detail="Невірні облікові дані")
 
         role = auth.get_user_role(body.user_id)
         claims = {**(body.extra_claims or {}), "role": role}
@@ -328,7 +328,7 @@ async def login(body: LoginRequest, request: Request, response: Response) -> Tok
     except Exception as e:
         logger.error(f"Login failed: {e}", exc_info=True)
         raise HTTPException(
-            status_code=500, detail="Authentication failed. Please try again later.")
+            status_code=500, detail="Помилка автентифікації. Спробуйте пізніше.")
 
 
 @router.post("/auth/refresh", response_model=AccessTokenResponse, summary="Rotate access token")
@@ -340,12 +340,12 @@ async def refresh(body: RefreshRequest, request: Request, response: Response) ->
     client_ip = request.client.host if request.client else "unknown"
     if not _check_auth_rate_limit(client_ip):
         raise HTTPException(
-            status_code=429, detail="Too many refresh attempts. Please try again later.")
+            status_code=429, detail="Забагато спроб оновлення. Спробуйте пізніше.")
 
     # Accept refresh token from body or HttpOnly cookie (SPA cookie flow)
     token_value = body.refresh_token or request.cookies.get("refresh_token")
     if not token_value:
-        raise HTTPException(status_code=401, detail="Refresh token required")
+        raise HTTPException(status_code=401, detail="Потрібен refresh-токен")
 
     auth = _get_auth()
     try:
@@ -355,7 +355,7 @@ async def refresh(body: RefreshRequest, request: Request, response: Response) ->
     except Exception as exc:
         logger.error(f"Token refresh failed: {exc}", exc_info=True)
         raise HTTPException(
-            status_code=401, detail="Token refresh failed. Please try again.")
+            status_code=401, detail="Не вдалося оновити токен. Спробуйте ще раз.")
 
     response.set_cookie(
         key="access_token",
@@ -407,7 +407,7 @@ async def logout(
 
     if not token:
         raise HTTPException(
-            status_code=400, detail="Authorization header with Bearer token required")
+            status_code=400, detail="Потрібен заголовок Authorization з Bearer-токеном")
 
     auth = _get_auth()
     auth.revoke_token(token)
@@ -421,7 +421,7 @@ async def logout(
             secure=_secure,
         )
 
-    return LogoutResponse(revoked=True, message="Token revoked successfully")
+    return LogoutResponse(revoked=True, message="Токен успішно відкликано")
 
 
 @router.post("/auth/register", response_model=RegisterResponse, summary="Register new user account")
@@ -430,13 +430,13 @@ async def register(body: RegisterRequest, request: Request, background_tasks: Ba
     client_ip = request.client.host if request.client else "unknown"
     if not _check_auth_rate_limit(client_ip):
         raise HTTPException(
-            status_code=429, detail="Too many registration attempts. Please try again later.")
+            status_code=429, detail="Забагато спроб реєстрації. Спробуйте пізніше.")
 
     auth = _get_auth()
     try:
         if auth._get_user_hash(body.email) is not None:
             raise HTTPException(
-                status_code=400, detail="User with this email already exists")
+                status_code=400, detail="Користувач із цим email вже існує")
         auth.register_user(body.email, body.password, role="user")
         logger.info(f"New user registered: {body.email}")
 
@@ -458,7 +458,7 @@ async def register(body: RegisterRequest, request: Request, background_tasks: Ba
         )
 
         return RegisterResponse(
-            message="Registration successful. Please verify your email.",
+            message="Реєстрація успішна. Підтвердіть свій email.",
             user_id=body.email,
             requires_verification=True,
         )
@@ -467,7 +467,7 @@ async def register(body: RegisterRequest, request: Request, background_tasks: Ba
     except Exception as e:
         logger.error(f"Registration failed: {e}", exc_info=True)
         raise HTTPException(
-            status_code=500, detail="Registration failed. Please try again later.")
+            status_code=500, detail="Помилка реєстрації. Спробуйте пізніше.")
 
 
 @router.get("/auth/me", summary="Get current user profile")
@@ -544,8 +544,8 @@ async def update_me(body: ProfileUpdateRequest, request: Request):
                 logger.info(f"Profile updated for user {user_id}")
     except Exception as e:
         logger.error(f"Profile update failed: {e}")
-        raise HTTPException(status_code=500, detail="Failed to update profile")
-    return {"message": "Profile updated", "user_id": user_id}
+        raise HTTPException(status_code=500, detail="Не вдалося оновити профіль")
+    return {"message": "Профіль оновлено", "user_id": user_id}
 
 
 @router.post("/auth/change-password", summary="Change account password")
@@ -562,7 +562,7 @@ async def change_password(body: ChangePasswordRequest, request: Request):
     stored_hash = auth._get_user_hash(user_id)
     if not stored_hash or not auth.verify_password(body.current_password, stored_hash):
         raise HTTPException(
-            status_code=400, detail="Current password is incorrect")
+            status_code=400, detail="Поточний пароль неправильний")
 
     new_hash = auth.hash_password(body.new_password)
 
@@ -582,12 +582,12 @@ async def change_password(body: ChangePasswordRequest, request: Request):
     except Exception as e:
         logger.error(f"Failed to persist password change: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to update password. Please try again.")
+            status_code=500, detail="Не вдалося оновити пароль. Спробуйте ще раз.")
 
     with auth._users_lock:
         auth._users[user_id] = new_hash
 
-    return {"message": "Password updated successfully"}
+    return {"message": "Пароль успішно оновлено"}
 
 
 @router.post("/auth/send-verification", response_model=SendVerificationResponse,
@@ -622,12 +622,12 @@ async def send_verification(body: SendVerificationRequest, request: Request) -> 
             client.verify.v2.services(twilio_service).verifications.create(
                 to=body.phone, channel="sms"
             )
-            return SendVerificationResponse(message="Verification code sent via SMS.")
+            return SendVerificationResponse(message="Код підтвердження надіслано через SMS.")
         except Exception as e:
             logger.error(f"Twilio send failed: {e}")
 
     return SendVerificationResponse(
-        message="Dev mode: code returned. Set TWILIO_* env vars for production SMS.",
+        message="Dev-режим: код повернуто у відповіді. Встановіть змінні TWILIO_* для реального SMS у продакшені.",
         dev_code=otp,
     )
 
@@ -727,14 +727,14 @@ async def verify_phone(body: VerifyPhoneRequest, request: Request):
 
     if stored is None:
         raise HTTPException(
-            status_code=400, detail="No pending verification code.")
+            status_code=400, detail="Немає коду підтвердження в очікуванні.")
 
     stored_otp = stored.get("otp") if isinstance(stored, dict) else stored
     phone = stored.get("phone") if isinstance(stored, dict) else None
 
     if not secrets.compare_digest(str(stored_otp), str(body.code)):
         raise HTTPException(
-            status_code=400, detail="Invalid verification code.")
+            status_code=400, detail="Невірний код підтвердження.")
 
     cache.delete(f"phone_otp:{user_id}")
 
@@ -756,7 +756,7 @@ async def verify_phone(body: VerifyPhoneRequest, request: Request):
         free_trial_granted = await _grant_free_trial_if_new_phone(user_id, phone)
 
     return {
-        "message": "Phone verified successfully.",
+        "message": "Телефон успішно підтверджено.",
         "phone_verified": True,
         "free_trial_credits_granted": free_trial_granted,
     }
@@ -842,7 +842,7 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
     if pending is not None:
         secret = pending["secret"]
         if not pyotp.TOTP(secret).verify(body.code, valid_window=1):
-            raise HTTPException(status_code=400, detail="Invalid verification code.")
+            raise HTTPException(status_code=400, detail="Невірний код підтвердження.")
 
         try:
             async with get_resilient_session() as session:
@@ -874,17 +874,17 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
                     # this session is bound to, e.g. the SQLite dev fallback).
                     raise HTTPException(
                         status_code=404,
-                        detail="User record not found — cannot enable 2FA.")
+                        detail="Запис користувача не знайдено — неможливо увімкнути 2FA.")
                 await session.commit()
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Failed to persist 2FA enablement: {e}")
             raise HTTPException(
-                status_code=500, detail="Failed to enable 2FA. Please try again.")
+                status_code=500, detail="Не вдалося увімкнути 2FA. Спробуйте ще раз.")
 
         cache.delete(f"totp_pending:{user_id}")
-        return TwoFactorVerifyResponse(success=True, enabled=True, message="2FA enabled.")
+        return TwoFactorVerifyResponse(success=True, enabled=True, message="2FA увімкнено.")
 
     # No pending setup — 2FA must already be enabled for this to succeed.
     try:
@@ -900,10 +900,10 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
     except Exception as e:
         logger.error(f"Failed to load 2FA state: {e}")
         raise HTTPException(
-            status_code=500, detail="2FA verification failed. Please try again.")
+            status_code=500, detail="Помилка перевірки 2FA. Спробуйте ще раз.")
 
     if row is None or row[0] is None:
-        raise HTTPException(status_code=400, detail="2FA is not enabled for this account.")
+        raise HTTPException(status_code=400, detail="2FA не увімкнено для цього акаунта.")
 
     secret = row[0]
     raw_backup = row[1]
@@ -915,7 +915,7 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
         backup_hashes = list(raw_backup or [])
 
     if pyotp.TOTP(secret).verify(body.code, valid_window=1):
-        return TwoFactorVerifyResponse(success=True, enabled=True, message="Code verified.")
+        return TwoFactorVerifyResponse(success=True, enabled=True, message="Код підтверджено.")
 
     for i, hashed in enumerate(backup_hashes):
         if auth.verify_password(body.code, hashed):
@@ -930,9 +930,9 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
             except Exception as e:
                 logger.error(f"Failed to burn used backup code: {e}")
             return TwoFactorVerifyResponse(
-                success=True, enabled=True, message="Backup code accepted.")
+                success=True, enabled=True, message="Резервний код прийнято.")
 
-    raise HTTPException(status_code=400, detail="Invalid verification code.")
+    raise HTTPException(status_code=400, detail="Невірний код підтвердження.")
 
 
 @router.get("/auth/training-consent", response_model=TrainingConsentResponse,
@@ -960,7 +960,7 @@ async def get_training_consent(request: Request) -> TrainingConsentResponse:
     except Exception as e:
         logger.error(f"Failed to load training_consent: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to load training consent. Please try again.")
+            status_code=500, detail="Не вдалося завантажити налаштування згоди на навчання. Спробуйте ще раз.")
 
     return TrainingConsentResponse(training_consent=bool(row[0]) if row else False)
 
@@ -997,14 +997,14 @@ async def set_training_consent(
             if update_result.rowcount == 0:
                 raise HTTPException(
                     status_code=404,
-                    detail="User record not found — cannot set training consent.")
+                    detail="Запис користувача не знайдено — неможливо встановити згоду на навчання.")
             await session.commit()
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Failed to persist training_consent: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to update training consent. Please try again.")
+            status_code=500, detail="Не вдалося оновити згоду на навчання. Спробуйте ще раз.")
 
     bonus_granted = False
     if body.enabled:
@@ -1058,7 +1058,7 @@ async def delete_account(body: DeleteAccountRequest, request: Request):
 
     stored_hash = auth._get_user_hash(user_id)
     if not stored_hash or not auth.verify_password(body.password, stored_hash):
-        raise HTTPException(status_code=400, detail="Incorrect password")
+        raise HTTPException(status_code=400, detail="Невірний пароль")
 
     # GDPR: anonymise + delete in one transaction. Done BEFORE revoking the
     # JWT / clearing the Redis OTP (2026-08-04 fix, was previously ordered
@@ -1089,7 +1089,7 @@ async def delete_account(body: DeleteAccountRequest, request: Request):
     except Exception as e:
         logger.error(f"Failed to erase account for {user_id}: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to delete account. Please try again.")
+            status_code=500, detail="Не вдалося видалити акаунт. Спробуйте ще раз.")
 
     # Only revoke the session / clear OTP once the DB erasure actually succeeded.
     authorization = request.headers.get("Authorization", "")
@@ -1104,9 +1104,9 @@ async def delete_account(body: DeleteAccountRequest, request: Request):
         auth._users.pop(user_id, None)
 
     return {
-        "message": "Account deleted successfully.",
+        "message": "Акаунт успішно видалено.",
         "gdpr_note": (
-            "Financial records anonymised per Art.17(3)(e) legal retention obligation. "
-            "Personal identifiers removed."
+            "Фінансові записи анонімізовано згідно зі Ст.17(3)(e) юридичного обов'язку "
+            "зберігання. Особисті ідентифікатори видалено."
         ),
     }

@@ -489,7 +489,7 @@ def _render_passport_pdf(sections: List[tuple], title_line: str, subtitle_line: 
 async def generate_certificate(req: CertificateRequest, request: Request):
     """Generate a PDF EU AI Act Article 9 compliance certificate."""
     if not req.certificate_hash or len(req.certificate_hash) < 8:
-        raise HTTPException(status_code=422, detail="certificate_hash is required")
+        raise HTTPException(status_code=422, detail="Потрібен certificate_hash")
 
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     pdf_bytes = _build_pdf_bytes(req, issued_at)
@@ -518,9 +518,9 @@ async def generate_compound_passport(req: CompoundPassportRequest, request: Requ
         account_id = await resolve_account_id(request)
         vqe_job = await get_vqe_job(req.vqe_job_id)
         if vqe_job is None:
-            raise HTTPException(status_code=404, detail="VQE job not found")
+            raise HTTPException(status_code=404, detail="Завдання VQE не знайдено")
         if vqe_job.get("account_id") != account_id:
-            raise HTTPException(status_code=403, detail="You do not have access to this VQE job")
+            raise HTTPException(status_code=403, detail="У вас немає доступу до цього завдання VQE")
 
     issued_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     sections = _build_passport_sections(req, vqe_job, issued_at)
@@ -563,9 +563,9 @@ async def publication_info():
     return {
         "name": "AQOE Publication Pack",
         "description": (
-            "EU AI Act Article 9 compliant certificates for every computation. "
-            "SHA-256 immutable hash, PDF certificate, BibTeX citation, and "
-            "ready-to-paste methods section."
+            "Сертифікати відповідності статті 9 EU AI Act для кожного обчислення. "
+            "Незмінний SHA-256-хеш, PDF-сертифікат, BibTeX-цитата та "
+            "готовий до вставки розділ методів."
         ),
         "pricing": {
             "per_certificate": "€49",

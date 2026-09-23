@@ -76,7 +76,7 @@ class AssessRequest(BaseModel):
     def validate_domain(cls, v: str) -> str:
         valid = {d.value for d in AISystemDomain}
         if v not in valid:
-            raise ValueError(f"Invalid domain '{v}'. Valid: {sorted(valid)}")
+            raise ValueError(f"Недійсний домен '{v}'. Допустимі: {sorted(valid)}")
         return v
 
 
@@ -148,8 +148,8 @@ class PipelineDriftScanRequest(BaseModel):
         for name in v:
             if not re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", name):
                 raise ValueError(
-                    f"'{name}' is not a valid identifier -- variable names "
-                    f"must match [a-zA-Z_][a-zA-Z0-9_]*")
+                    f"'{name}' не є допустимим ідентифікатором -- імена змінних "
+                    f"мають відповідати [a-zA-Z_][a-zA-Z0-9_]*")
         return v
 
 
@@ -269,7 +269,7 @@ class DataProvenanceCheckRequest(BaseModel):
     def validate_domain(cls, v: str) -> str:
         valid = {d.value for d in AISystemDomain}
         if v not in valid:
-            raise ValueError(f"Invalid domain '{v}'. Valid: {sorted(valid)}")
+            raise ValueError(f"Недійсний домен '{v}'. Допустимі: {sorted(valid)}")
         return v
 
 
@@ -317,7 +317,7 @@ class HumanOversightCheckRequest(BaseModel):
     def validate_domain(cls, v: str) -> str:
         valid = {d.value for d in AISystemDomain}
         if v not in valid:
-            raise ValueError(f"Invalid domain '{v}'. Valid: {sorted(valid)}")
+            raise ValueError(f"Недійсний домен '{v}'. Допустимі: {sorted(valid)}")
         return v
 
 
@@ -367,7 +367,7 @@ class UncertaintyQuantificationRequest(BaseModel):
     @classmethod
     def validate_model(cls, v: str) -> str:
         if v not in SUPPORTED_MODELS:
-            raise ValueError(f"Invalid model '{v}'. Valid: {list(SUPPORTED_MODELS)}")
+            raise ValueError(f"Недійсна модель '{v}'. Допустимі: {list(SUPPORTED_MODELS)}")
         return v
 
 
@@ -447,7 +447,7 @@ class RepresentationRobustnessRequest(BaseModel):
     @classmethod
     def validate_model(cls, v: str) -> str:
         if v not in SUPPORTED_MODELS:
-            raise ValueError(f"Invalid model '{v}'. Valid: {list(SUPPORTED_MODELS)}")
+            raise ValueError(f"Недійсна модель '{v}'. Допустимі: {list(SUPPORTED_MODELS)}")
         return v
 
 
@@ -483,7 +483,7 @@ class FeatureAttributionRequest(BaseModel):
     @classmethod
     def validate_model(cls, v: str) -> str:
         if v not in SUPPORTED_MODELS:
-            raise ValueError(f"Invalid model '{v}'. Valid: {list(SUPPORTED_MODELS)}")
+            raise ValueError(f"Недійсна модель '{v}'. Допустимі: {list(SUPPORTED_MODELS)}")
         return v
 
 
@@ -638,7 +638,7 @@ async def article9_report(assessment_id: str) -> Dict[str, Any]:
     if not cached:
         raise HTTPException(
             status_code=404,
-            detail=f"Assessment '{assessment_id}' not found. Run POST /compliance/article9/assess first.",
+            detail=f"Оцінку '{assessment_id}' не знайдено. Спершу виконайте POST /compliance/article9/assess.",
         )
 
     return format_compliance_report(cached["assessment"])
@@ -663,7 +663,7 @@ async def article9_gap_analysis(assessment_id: str) -> Dict[str, Any]:
     if not cached:
         raise HTTPException(
             status_code=404,
-            detail=f"Assessment '{assessment_id}' not found. Run POST /compliance/article9/assess first.",
+            detail=f"Оцінку '{assessment_id}' не знайдено. Спершу виконайте POST /compliance/article9/assess.",
         )
     return analyze_annex_iv_gap(cached["assessment"])
 
@@ -695,7 +695,7 @@ async def article9_certify(req: CertifyRequest, request: Request):
     if not cached:
         raise HTTPException(
             status_code=404,
-            detail=f"Assessment '{req.assessment_id}' not found. Run /assess first.",
+            detail=f"Оцінку '{req.assessment_id}' не знайдено. Спершу виконайте /assess.",
         )
 
     await _check_domain_license_or_credit(
@@ -1409,13 +1409,14 @@ async def list_standards() -> Dict[str, Any]:
                 "id": "FIPS_203_KYBER_READY",
                 "name": "FIPS 203 CRYSTALS-Kyber — Post-Quantum Cryptography Ready",
                 "mandatory_for": [],
-                "note": "Upgrade path prepared; current implementation uses SHA-256 + HS256",
+                "note": "Шлях апгрейду підготовлено; поточна реалізація використовує SHA-256 + HS256",
             },
         ],
         "certifier": "RealityForge Ω-7 MAXIMA / A.B.S.O.L.U.T.E.",
         "position": (
-            "First platform with formally verified AI Act Article 9 compliance "
-            "for high-risk AI systems using O(1) analytical amplitude amplification"
+            "Перша платформа з формально верифікованою відповідністю статті 9 "
+            "AI Act для високоризикових AI-систем на основі O(1) аналітичного "
+            "підсилення амплітуди"
         ),
     }
 

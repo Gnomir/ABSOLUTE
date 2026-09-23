@@ -122,7 +122,7 @@ class ChemistryRequest(BaseModel):
     def validate_operation(cls, v: str) -> str:
         if v not in _VALID_OPERATIONS:
             raise ValueError(
-                f"Unknown operation '{v}'. Valid: {sorted(_VALID_OPERATIONS)}"
+                f"Невідома операція '{v}'. Допустимі: {sorted(_VALID_OPERATIONS)}"
             )
         return v
 
@@ -133,12 +133,12 @@ class ChemistryRequest(BaseModel):
             return v
         v = v.strip().upper()
         if not v:
-            raise ValueError("Sequence cannot be empty")
+            raise ValueError("Послідовність не може бути порожньою")
         if len(v) > 5000:
-            raise ValueError(f"Sequence too long: {len(v)} residues (max 5000)")
+            raise ValueError(f"Послідовність задовга: {len(v)} залишків (макс. 5000)")
         invalid = set(v) - set("ACDEFGHIKLMNPQRSTVWY")
         if invalid:
-            raise ValueError(f"Invalid amino acids: {invalid}. Valid: ACDEFGHIKLMNPQRSTVWY")
+            raise ValueError(f"Недопустимі амінокислоти: {invalid}. Допустимі: ACDEFGHIKLMNPQRSTVWY")
         return v
 
 
@@ -240,7 +240,7 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
         # ── Protein folding (canonical + legacy alias) ───────────────────────
         elif op in ("protein_folding", "fold"):
             if not body.sequence:
-                raise HTTPException(status_code=422, detail="sequence required for protein_folding")
+                raise HTTPException(status_code=422, detail="Для protein_folding потрібна sequence")
             result = engine.fold_protein(body.sequence)
             qubits_used = result.get("qubits_used", 0)
             confidence = result.get("confidence", 0.95)
@@ -258,7 +258,7 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
         # ── Binding energy (legacy) ──────────────────────────────────────────
         elif op == "binding_energy":
             if not body.molecule1 or not body.molecule2:
-                raise HTTPException(status_code=422, detail="molecule1 and molecule2 required")
+                raise HTTPException(status_code=422, detail="Потрібні molecule1 і molecule2")
             result = engine.calculate_binding_energy(body.molecule1, body.molecule2)
 
             # Paper #19 (Entanglement Necessity Oracle), molecular-like archetype.
@@ -291,7 +291,7 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
         elif op == "reaction_enthalpy":
             if not body.reactants or not body.products:
                 raise HTTPException(
-                    status_code=422, detail="reactants and products lists required"
+                    status_code=422, detail="Потрібні списки reactants і products"
                 )
             result = engine.compute_reaction_enthalpy(body.reactants, body.products)
             qubits_used = result.get("qubits_used", 0)
@@ -347,7 +347,7 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
             }
 
         else:
-            raise HTTPException(status_code=422, detail=f"Unhandled operation: {op}")
+            raise HTTPException(status_code=422, detail=f"Необроблена операція: {op}")
 
     except HTTPException:
         raise
@@ -355,7 +355,7 @@ async def run_chemistry(request: Request, response: Response, body: ChemistryReq
         raise HTTPException(status_code=422, detail=str(exc))
     except RuntimeError as exc:
         logger.error(f"Chemistry engine error ({op}): {exc}")
-        raise HTTPException(status_code=503, detail="Chemistry engine temporarily unavailable")
+        raise HTTPException(status_code=503, detail="Хімічний двигун тимчасово недоступний")
 
     elapsed = time.perf_counter() - t0
     # Inject timing into result if engine didn't set it
@@ -400,7 +400,7 @@ async def list_operations():
         "operations": [
             {
                 "name": "vqe_compute",
-                "description": "VQE ground-state energy + HOMO-LUMO gap (24 molecules, 3 basis sets)",
+                "description": "Енергія основного стану VQE + розрив HOMO-LUMO (24 молекули, 3 базисні набори)",
                 "requires": ["molecule"],
                 "optional": ["basis_set"],
                 "supported_molecules": [
@@ -412,7 +412,7 @@ async def list_operations():
             },
             {
                 "name": "bond_analysis",
-                "description": "Bond length (Å), dissociation energy (kcal/mol)",
+                "description": "Довжина зв'язку (Å), енергія дисоціації (ккал/моль)",
                 "requires": ["molecule"],
                 "supported_molecules": [
                     "H2", "N2", "O2", "CO", "HCl", "HF", "F2", "Cl2", "NO",
@@ -422,7 +422,7 @@ async def list_operations():
             },
             {
                 "name": "reaction_kinetics",
-                "description": "Arrhenius rate constant, half-life, ΔG (Haber-Bosch, combustion…)",
+                "description": "Константа швидкості Арреніуса, період напіврозпаду, ΔG (Габер-Бош, горіння…)",
                 "requires": ["reaction"],
                 "optional": ["temperature_k"],
                 "supported_reactions": [
@@ -432,32 +432,32 @@ async def list_operations():
             },
             {
                 "name": "protein_folding",
-                "description": "Protein secondary structure prediction via Chou-Fasman + amplitude",
+                "description": "Прогноз вторинної структури білка через Chou-Fasman + амплітуду",
                 "requires": ["sequence"],
             },
             {
                 "name": "reaction_enthalpy",
-                "description": "ΔH via Hess's Law + quantum ZPE correction",
+                "description": "ΔH за законом Гесса + квантова поправка ZPE",
                 "requires": ["reactants", "products"],
             },
             {
                 "name": "electronegativity",
-                "description": "Pauling EN analysis, polarity index, bond character",
+                "description": "Аналіз ЕН за Полінгом, індекс полярності, характер зв'язку",
                 "requires": ["molecule"],
             },
             {
                 "name": "ionization_potential",
-                "description": "First IP (eV), electron affinity, chemical hardness (Koopmans)",
+                "description": "Перший потенціал іонізації (еВ), спорідненість до електрона, хімічна твердість (Купманс)",
                 "requires": ["molecule"],
             },
             {
                 "name": "binding_energy",
-                "description": "Quantum binding energy between two molecules (kcal/mol)",
+                "description": "Квантова енергія зв'язування між двома молекулами (ккал/моль)",
                 "requires": ["molecule1", "molecule2"],
             },
             {
                 "name": "dynamics",
-                "description": "Molecular dynamics trajectory (Grover phase evolution)",
+                "description": "Траєкторія молекулярної динаміки (еволюція фази Гровера)",
                 "optional": ["time_steps"],
             },
         ],
@@ -495,7 +495,7 @@ def _chemistry_math_certification() -> Dict:
             },
             "entanglement_necessity_oracle": {
                 "paper": 19,
-                "description": "Classifies whether a given problem needs quantum hardware or not",
+                "description": "Класифікує, чи потребує дана задача квантового апаратного забезпечення",
             },
         }
         try:
@@ -503,9 +503,9 @@ def _chemistry_math_certification() -> Dict:
             mis = compute_fingerprint()
             result["math_invariant_sentinel"] = {
                 "paper": 14,
-                "description": "Verifies the core amplitude-engine invariants "
-                                "(_amplitude()/_dominant()) that every chemistry "
-                                "computation on this page depends on",
+                "description": "Перевіряє ключові інваріанти амплітудного двигуна "
+                                "(_amplitude()/_dominant()), від яких залежить "
+                                "кожне обчислення chemistry на цій сторінці",
                 "all_passed": mis.all_passed,
                 "fingerprint": mis.fingerprint,
                 "n_probes": len(mis.probes),

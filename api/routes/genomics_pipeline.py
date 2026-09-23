@@ -406,7 +406,7 @@ class CodonOptRequest(BaseModel):
     @classmethod
     def validate_organism(cls, v: str) -> str:
         if v not in _CODON_TABLES:
-            raise ValueError(f"organism must be one of: {list(_CODON_TABLES)}")
+            raise ValueError(f"organism має бути одним з: {list(_CODON_TABLES)}")
         return v
 
     @field_validator("sequence")
@@ -414,7 +414,7 @@ class CodonOptRequest(BaseModel):
     def validate_sequence(cls, v: str) -> str:
         clean = _normalize_dna(v)
         if not all(c in "ACGT" for c in clean):
-            raise ValueError("sequence must contain only ACGTU characters")
+            raise ValueError("sequence має містити лише символи ACGTU")
         return clean
 
 
@@ -428,7 +428,7 @@ class RNAFoldRequest(BaseModel):
     def validate_sequence(cls, v: str) -> str:
         clean = v.upper().strip()
         if not all(c in "ACGTU" for c in clean):
-            raise ValueError("sequence must contain only ACGTU characters")
+            raise ValueError("sequence має містити лише символи ACGTU")
         return clean
 
 
@@ -444,7 +444,7 @@ class CRISPRRequest(BaseModel):
     def validate_sequence(cls, v: str) -> str:
         clean = _normalize_dna(v)
         if not all(c in "ACGT" for c in clean):
-            raise ValueError("target_sequence must be DNA (ACGT only)")
+            raise ValueError("target_sequence має бути ДНК (лише ACGT)")
         return clean
 
     @field_validator("pam")
@@ -453,7 +453,7 @@ class CRISPRRequest(BaseModel):
         allowed = {"NGG", "NAG", "NGA", "NNGRRT", "TTTN"}
         v = v.upper()
         if v not in allowed:
-            raise ValueError(f"pam must be one of: {allowed}")
+            raise ValueError(f"pam має бути одним з: {allowed}")
         return v
 
 
@@ -494,7 +494,7 @@ async def optimize_codon(req: CodonOptRequest, request: Request) -> dict:
     dna = req.sequence
     n_codons = len(dna) // 3
     if n_codons < 1:
-        raise HTTPException(status_code=400, detail="sequence too short — need at least 1 codon (3 nt)")
+        raise HTTPException(status_code=400, detail="sequence закоротка — потрібен щонайменше 1 кодон (3 нт)")
     dna = dna[:n_codons * 3]
 
     _, x, y, engine = _amplitude(qubits)
@@ -707,16 +707,16 @@ async def analyze_sequence(req: SequenceAnalysisRequest, request: Request) -> di
 async def list_organisms() -> dict:
     return {
         "organisms": [
-            {"id": "ecoli",  "name": "E. coli K-12",  "use_case": "Bacterial protein expression"},
-            {"id": "human",  "name": "Homo sapiens",   "use_case": "Mammalian/therapeutic proteins"},
-            {"id": "yeast",  "name": "S. cerevisiae",  "use_case": "Eukaryotic expression systems"},
+            {"id": "ecoli",  "name": "E. coli K-12",  "use_case": "Експресія бактеріальних білків"},
+            {"id": "human",  "name": "Homo sapiens",   "use_case": "Ссавцеві/терапевтичні білки"},
+            {"id": "yeast",  "name": "S. cerevisiae",  "use_case": "Еукаріотичні системи експресії"},
         ],
         "pam_options": [
-            {"pam": "NGG",    "cas": "SpCas9",   "note": "Most common (~1 site / 8 nt)"},
-            {"pam": "NAG",    "cas": "SpCas9",   "note": "Lower efficiency variant"},
-            {"pam": "NGA",    "cas": "SpRY",     "note": "Near-PAMless variant"},
-            {"pam": "NNGRRT", "cas": "SaCas9",   "note": "Smaller Cas9, AAV delivery"},
-            {"pam": "TTTN",   "cas": "AsCas12a", "note": "T-rich PAM, AT-rich genomes"},
+            {"pam": "NGG",    "cas": "SpCas9",   "note": "Найпоширеніший (~1 сайт / 8 нт)"},
+            {"pam": "NAG",    "cas": "SpCas9",   "note": "Варіант нижчої ефективності"},
+            {"pam": "NGA",    "cas": "SpRY",     "note": "Практично без обмежень PAM"},
+            {"pam": "NNGRRT", "cas": "SaCas9",   "note": "Менший Cas9, доставка AAV"},
+            {"pam": "TTTN",   "cas": "AsCas12a", "note": "AT-збагачений PAM, AT-збагачені геноми"},
         ],
     }
 
@@ -724,5 +724,5 @@ async def list_organisms() -> dict:
 @router.get("/genomics/job/{job_id}")
 async def get_job(job_id: str) -> dict:
     if job_id not in _job_store:
-        raise HTTPException(status_code=404, detail=f"job '{job_id}' not found")
+        raise HTTPException(status_code=404, detail=f"завдання '{job_id}' не знайдено")
     return {"status": "ok", "job": _job_store[job_id]}

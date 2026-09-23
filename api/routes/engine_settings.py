@@ -75,7 +75,7 @@ class EngineSettingsUpdate(BaseModel):
     @classmethod
     def validate_mode(cls, v):
         if v is not None and v not in _VALID_MODES:
-            raise ValueError(f"mode must be one of: {sorted(_VALID_MODES)}")
+            raise ValueError(f"mode має бути одним з: {sorted(_VALID_MODES)}")
         return v
 
     @field_validator("preset")
@@ -83,7 +83,7 @@ class EngineSettingsUpdate(BaseModel):
     def validate_preset(cls, v):
         if v is not None and v not in _VALID_PRESETS:
             raise ValueError(
-                f"preset must be one of: {sorted(_VALID_PRESETS)}")
+                f"preset має бути одним з: {sorted(_VALID_PRESETS)}")
         return v
 
 
@@ -177,7 +177,7 @@ async def _resolve_identity(request: Request) -> tuple[str, dict]:
     if not key:
         user_id = user.get("sub") or user.get("user_id") or ""
         if not user_id:
-            raise HTTPException(status_code=401, detail="Could not resolve account identity")
+            raise HTTPException(status_code=401, detail="Не вдалося визначити обліковий запис")
         key = _pseudo_license_key(user_id)
     return key, user
 
@@ -317,7 +317,7 @@ async def update_engine_settings(
     if body.mode is None and body.preset is None:
         raise HTTPException(
             status_code=422,
-            detail="Provide at least one of: mode, preset",
+            detail="Вкажіть хоча б одне з: mode, preset",
         )
 
     if body.mode is not None:
@@ -341,7 +341,7 @@ async def update_engine_settings(
     except Exception as e:
         logger.error("update_engine_settings DB write failed: %s", e)
         raise HTTPException(
-            status_code=500, detail="Failed to persist engine preference")
+            status_code=500, detail="Не вдалося зберегти налаштування рушія")
 
     # Same missing-arg bug as get_engine_settings above -- _set_mode_in_redis
     # is (license_key, tier, mode); `tier` is already resolved above.
@@ -353,7 +353,7 @@ async def update_engine_settings(
         "preset":         preset_label,
         "effective_mode": resolved_mode,
         "ttl_seconds":    _ENGINE_PREF_TTL,
-        "message":        f"Engine mode set to '{resolved_mode}'",
+        "message":        f"Режим рушія встановлено на '{resolved_mode}'",
     }
 
 
@@ -380,26 +380,26 @@ async def get_available_engines(request: Request):
         "engines": {
             "auto": {
                 "label": "Auto (Poincaré Disk)",
-                "description": "Routes by N via the Poincaré-disk metric R(N): N≤1023 → Rust Native, N>1023 → WASM Log-Scalar, no regression at the boundary.",
-                "throughput": "up to 1.35B ops/sec",
+                "description": "Маршрутизує за N через метрику диска Пуанкаре R(N): N≤1023 → Rust Native, N>1023 → WASM Log-Scalar, без регресії на межі.",
+                "throughput": "до 1.35 млрд оп/сек",
                 "available": True,
             },
             "rust_native": {
                 "label": "Rust Native",
-                "description": "Force Rust computation. 1.23B ops/sec avg (1.35B peak, measured). Caps at N=1023. Maximum speed for interactive/real-time work.",
-                "throughput": "1.23B ops/sec avg (1.35B peak)",
+                "description": "Примусово Rust-обчислення. 1.23 млрд оп/сек в середньому (пік 1.35 млрд, виміряно). Обмежено N=1023. Максимальна швидкість для інтерактивної роботи в реальному часі.",
+                "throughput": "1.23 млрд оп/сек в середньому (пік 1.35 млрд)",
                 "available": "rust_native" in available_modes,
             },
             "wasm": {
                 "label": "WASM Log-Scalar",
-                "description": "Force WASM engine — does NOT use Poincaré-disk routing, always runs the log-scalar log₂(P_fail) pipeline (0% error vs a 100-digit Decimal reference). Handles N > 1023 up to 5 billion qubits. Pick this directly when guaranteed precision matters more than raw speed.",
-                "throughput": "121M ops/sec avg (134M peak, measured)",
+                "description": "Примусово WASM-рушій — НЕ використовує маршрутизацію через диск Пуанкаре, завжди виконує log-scalar пайплайн log₂(P_fail) (0% похибки проти 100-значного Decimal-еталону). Обробляє N > 1023 до 5 мільярдів кубітів. Обирайте напряму, коли гарантована точність важливіша за швидкість.",
+                "throughput": "121 млн оп/сек в середньому (пік 134 млн, виміряно)",
                 "available": "wasm" in available_modes,
             },
             "wasm_unlimited": {
                 "label": "WASM Unlimited (BigDecimal)",
-                "description": "Force WASM Unlimited Sovereign — for N beyond 5 billion qubits, where even WASM Log-Scalar's own cap ends. Mantissa Horizon regime: probability is mathematically exactly 1.0 (not approximate), independently verified against a 100-digit Decimal reference for N up to 1 trillion (benchmark_wasm_heavy.py). Enterprise/Unlimited tier — for genuinely massive-scale research problems, not everyday screening.",
-                "throughput": "~98-125M ops/sec (measured, N=5-10B)",
+                "description": "Примусово WASM Unlimited Sovereign — для N понад 5 мільярдів кубітів, за межею навіть власного ліміту WASM Log-Scalar. Режим Mantissa Horizon: ймовірність математично рівно 1.0 (не приблизно), незалежно перевірено проти 100-значного Decimal-еталону для N аж до 1 трильйона (benchmark_wasm_heavy.py). Тариф Enterprise/Unlimited — для справді масштабних наукових задач, не для щоденного скринінгу.",
+                "throughput": "~98-125 млн оп/сек (виміряно, N=5-10 млрд)",
                 "available": "wasm_unlimited" in available_modes,
             },
         },
@@ -408,21 +408,21 @@ async def get_available_engines(request: Request):
                 "name": "max_speed",
                 "resolves_to": "rust_native",
                 "label": "Max Speed",
-                "description": "Force Rust Native (1.23B ops/sec avg, 1.35B peak). Best for interactive/real-time work, N≤1023.",
+                "description": "Примусово Rust Native (1.23 млрд оп/сек в середньому, пік 1.35 млрд). Найкраще для інтерактивної роботи в реальному часі, N≤1023.",
                 "available": "rust_native" in available_modes,
             },
             {
                 "name": "balanced",
                 "resolves_to": "auto",
                 "label": "Balanced",
-                "description": "Auto Poincaré Disk routing (default): Rust Native for N≤1023, WASM Log-Scalar beyond it. Optimal for most workloads.",
+                "description": "Автомаршрутизація через диск Пуанкаре (за замовчуванням): Rust Native для N≤1023, WASM Log-Scalar понад цим. Оптимально для більшості задач.",
                 "available": True,
             },
             {
                 "name": "max_precision",
                 "resolves_to": "wasm",
                 "label": "Max Precision",
-                "description": "Force WASM Log-Scalar directly (bypasses Poincaré routing). Guaranteed precision, no loss of significant digits — best when correctness matters more than speed.",
+                "description": "Примусово WASM Log-Scalar напряму (в обхід маршрутизації через диск Пуанкаре). Гарантована точність, без втрати значущих розрядів — найкраще, коли коректність важливіша за швидкість.",
                 "available": "wasm" in available_modes,
             },
         ],
@@ -451,5 +451,5 @@ async def reset_engine_settings(request: Request):
     return {
         "license_key": license_key[:8] + "...",
         "mode":        "auto",
-        "message":     "Engine preference reset to auto (Poincaré Disk routing)",
+        "message":     "Налаштування двигуна скинуто на auto (маршрутизація Poincaré Disk)",
     }

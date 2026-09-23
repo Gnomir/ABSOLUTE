@@ -139,7 +139,7 @@ async def purchase_credits(
     packages = await get_packages()
     pkg = next((p for p in packages if p["id"] == body.package_id), None)
     if not pkg:
-        raise HTTPException(status_code=404, detail="Package not found")
+        raise HTTPException(status_code=404, detail="Пакет не знайдено")
 
     # Dev mode — no Stripe
     stripe_secret = os.getenv("STRIPE_SECRET_KEY", "")
@@ -181,7 +181,7 @@ async def purchase_credits(
             automatic_payment_methods={"enabled": True, "allow_redirects": "never"},
         )
         if intent.status != "succeeded":
-            raise HTTPException(status_code=402, detail="Payment not completed")
+            raise HTTPException(status_code=402, detail="Оплату не завершено")
 
         expires_at = datetime.now(timezone.utc) + timedelta(days=pkg["validity_days"])
         new_balance = await add_credits(

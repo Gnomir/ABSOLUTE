@@ -127,7 +127,7 @@ async def list_error_reports(
     """Admin-only — same role check pattern as every other admin-gated
     route in this codebase (current_user.get("role") != "admin" -> 403)."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
+        raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора")
 
     stmt = select(ClientErrorReport).order_by(ClientErrorReport.created_at.desc()).limit(limit)
     if status_filter:
@@ -169,12 +169,12 @@ async def update_error_report_status(
     db: AsyncSession = Depends(get_db),
 ) -> ErrorReportListItem:
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
+        raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора")
 
     result = await db.execute(select(ClientErrorReport).where(ClientErrorReport.id == report_id))
     report = result.scalar_one_or_none()
     if report is None:
-        raise HTTPException(status_code=404, detail="Report not found")
+        raise HTTPException(status_code=404, detail="Звіт не знайдено")
 
     report.status = body.status
     await db.commit()

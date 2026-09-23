@@ -805,7 +805,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
     dataset = body.active_dataset()
 
     if not dataset:
-        raise HTTPException(status_code=400, detail="No molecules in selected subset.")
+        raise HTTPException(status_code=400, detail="У обраній підмножині немає молекул.")
 
     eng = _get_engine()
     uid = await _user_id(request)
@@ -935,7 +935,7 @@ async def validate_pipeline(request: Request, body: ValidationRequest):
     await _persist(
         user_id=uid,
         operation="validate",
-        label=f"Blind validation — {len(dataset)} molecules — {verdict}",
+        label=f"Сліпа валідація — {len(dataset)} молекул — {verdict}",
         params={"subset": body.subset, "basis_set": body.basis_set, "n": len(dataset)},
         result={
             "verdict": verdict,
@@ -1016,10 +1016,10 @@ async def validate_badge():
         "cache_hit": False,
         "methodology_url": "/pharma-chem/validate/dataset",
         "note": (
-            "Blind validation against 48 named reference compounds "
-            "(Szabo & Ostlund 1989, NIST WebBook, G2 benchmark, Pauling "
-            "scale). Per-property accuracy varies -- see per_property_summary, "
-            "not a single blanket number."
+            "Сліпа валідація проти 48 названих референсних сполук "
+            "(Szabo & Ostlund 1989, NIST WebBook, G2 benchmark, шкала "
+            "Полінга). Точність по кожній властивості різна — див. "
+            "per_property_summary, не єдине узагальнене число."
         ),
     })
 

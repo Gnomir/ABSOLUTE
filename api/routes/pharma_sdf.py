@@ -82,7 +82,7 @@ async def _gate_free_tier(
     if uid is None:
         raise HTTPException(
             status_code=401,
-            detail="License validation required, or sign in for the free credit tier.",
+            detail="Потрібна валідна ліцензія або вхід для безкоштовного кредитного тарифу.",
         )
     from api.utils.credit_manager import deduct_credit
 
@@ -91,8 +91,8 @@ async def _gate_free_tier(
         raise HTTPException(
             status_code=402,
             detail=(
-                "Free tier credit balance is 0. "
-                "Add a license key, or top up credits at /billing/credits."
+                "Баланс кредитів безкоштовного тарифу — 0. "
+                "Додайте ліцензійний ключ або поповніть кредити на /billing/credits."
             ),
         )
 
@@ -370,15 +370,15 @@ async def screen_sdf(
 
     raw = await file.read()
     if len(raw) > _MAX_SDF_BYTES:
-        raise HTTPException(413, f"SDF file exceeds {_MAX_SDF_BYTES // 1_048_576} MB limit")
+        raise HTTPException(413, f"SDF-файл перевищує ліміт {_MAX_SDF_BYTES // 1_048_576} МБ")
 
     sdf_text = raw.decode("utf-8", errors="replace")
     molecules = parse_sdf_molecules(sdf_text)
 
     if not molecules:
-        raise HTTPException(422, "No molecules with valid SMILES found in SDF file. "
-                                 "Ensure SMILES is stored as a property (> <SMILES>) "
-                                 "or that mol blocks are V2000/V3000 parsable by RDKit.")
+        raise HTTPException(422, "У SDF-файлі не знайдено молекул з валідним SMILES. "
+                                 "Переконайтесь, що SMILES збережено як властивість (> <SMILES>), "
+                                 "або що mol-блоки у форматі V2000/V3000, придатному для RDKit.")
 
     # Gated after parsing (K-245 follow-up) so the qubit ceiling reflects
     # the real batch size, matching /pharma/screen's n_compounds x 5 --
@@ -435,13 +435,13 @@ async def admet_sdf(
 
     raw = await file.read()
     if len(raw) > _MAX_SDF_BYTES:
-        raise HTTPException(413, "SDF file too large")
+        raise HTTPException(413, "SDF-файл завеликий")
 
     sdf_text = raw.decode("utf-8", errors="replace")
     molecules = parse_sdf_molecules(sdf_text)
 
     if not molecules:
-        raise HTTPException(422, "No molecules with valid SMILES found in SDF file.")
+        raise HTTPException(422, "У SDF-файлі не знайдено молекул з валідним SMILES.")
 
     # Gated after parsing (K-245 follow-up), matching /pharma/admet's
     # n_compounds x 4 qubit formula.
@@ -490,7 +490,7 @@ async def sdf_capabilities():
         "smiles_sources":   list(_SMILES_KEYS) + ["rdkit_mol_block"],
         "sdf_versions":     ["V2000", "V3000"],
         "description": (
-            "Native SDF file integration for KNIME, Pipeline Pilot, "
-            "Schrödinger, and other cheminformatics tools."
+            "Нативна інтеграція SDF-файлів для KNIME, Pipeline Pilot, "
+            "Schrödinger та інших хемоінформатичних інструментів."
         ),
     }

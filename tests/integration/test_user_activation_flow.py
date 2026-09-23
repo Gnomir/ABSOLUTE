@@ -126,7 +126,7 @@ class TestUserActivationFlow:
             )
 
             assert response.status_code == 403
-            assert "Admin privileges required" in response.json()["detail"]
+            assert "Потрібні права адміністратора" in response.json()["detail"]
 
     def test_activate_nonexistent_user(self, admin_token):
         """Test activating a user that doesn't exist"""

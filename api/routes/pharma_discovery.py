@@ -125,7 +125,7 @@ async def _try_anchor_receipt(receipt: Dict) -> Dict:
     try:
         from api.routes.blockchain import get_receipt_registry
     except ImportError:
-        return {"anchored": False, "reason": "blockchain module unavailable in this deployment"}
+        return {"anchored": False, "reason": "модуль blockchain недоступний у цьому розгортанні"}
 
     try:
         registry = get_receipt_registry()
@@ -146,11 +146,11 @@ async def _try_anchor_receipt(receipt: Dict) -> Dict:
         # was already anchored (by this or a prior run of the same
         # deterministic inputs). Not a failure: the proof-of-existence
         # already exists on-chain from the earlier anchor.
-        return {"anchored": False, "reason": "already anchored on-chain (duplicate receipt_hash)"}
+        return {"anchored": False, "reason": "вже закріплено в блокчейні (дубльований receipt_hash)"}
     except RuntimeError as e:
         return {"anchored": False, "reason": str(e)}
     except Exception as e:
-        return {"anchored": False, "reason": f"unexpected error: {e}"}
+        return {"anchored": False, "reason": f"неочікувана помилка: {e}"}
 
 
 async def _gate_free_tier(request: Request, endpoint: str, tool: str = "screening") -> None:
@@ -174,7 +174,7 @@ async def _gate_free_tier(request: Request, endpoint: str, tool: str = "screenin
     if uid is None:
         raise HTTPException(
             status_code=401,
-            detail="License validation required, or sign in for the free credit tier.",
+            detail="Потрібна валідна ліцензія або вхід для безкоштовного кредитного тарифу.",
         )
     from api.utils.credit_manager import deduct_credit
 
@@ -183,8 +183,8 @@ async def _gate_free_tier(request: Request, endpoint: str, tool: str = "screenin
         raise HTTPException(
             status_code=402,
             detail=(
-                "Free tier credit balance is 0. "
-                "Add a license key, or top up credits at /billing/credits."
+                "Баланс кредитів безкоштовного тарифу — 0. "
+                "Додайте ліцензійний ключ або поповніть кредити на /billing/credits."
             ),
         )
 
@@ -420,37 +420,37 @@ _METHODOLOGY_DISCLOSURE = {
         "random_targets_pct": 85.8,
         "combined_pct": 87.5,
         "measured_on": (
-            "111 real ChEMBL targets, ~7800-compound library scale, "
-            "top_k=None + sample_multiplier=32x (this endpoint's default "
-            "since K-182 -- returns every candidate Stage 2's target-"
-            "similarity filter judged relevant from a 32x-widened pool, "
-            "~2825 for a library this size, capped at 3000), ~3.0s avg"
+            "111 реальних цілей ChEMBL, масштаб бібліотеки ~7800 сполук, "
+            "top_k=None + sample_multiplier=32x (значення за замовчуванням "
+            "цього ендпоінту з K-182 -- повертає кожного кандидата, якого "
+            "фільтр цільової схожості Stage 2 визнав релевантним із 32x-розширеного "
+            "пулу, ~2825 для бібліотеки такого розміру, обмежено до 3000), ~3.0с у середньому"
         ),
         "note": (
-            "Passing an explicit smaller top_k/sample_multiplier re-"
-            "truncates this same ranking and measurably lowers recall -- "
-            "30.9% combined at the original fixed top_k=30 (pre-K-178), "
-            "77.1% at the interim 8x default (K-181). The full measured "
-            "recall/latency curve: 51.3% (1x, ~2.1s) -> 77.1% (8x, ~2.4s) "
-            "-> 87.5% (32x, today's default, ~3.0s) -> 94.9% (64x, ~4.3s, "
-            "opt-in via sample_multiplier, returns ~72% of the library -- "
-            "barely a 'shortlist' at that point). This large a candidate-"
-            "list fraction is NOT directly comparable to academic virtual-"
-            "screening benchmarks (DUD/MUV/MDDR), which typically report "
-            "recall at a 1-5% library cutoff -- a much harder bar. See "
+            "Передача меншого явного top_k/sample_multiplier повторно "
+            "обрізає цей же ранжований список і вимірювано знижує повноту -- "
+            "30.9% сукупно при початковому фіксованому top_k=30 (до K-178), "
+            "77.1% при проміжному значенні 8x за замовчуванням (K-181). Повна виміряна "
+            "крива повнота/затримка: 51.3% (1x, ~2.1с) -> 77.1% (8x, ~2.4с) "
+            "-> 87.5% (32x, поточне значення за замовчуванням, ~3.0с) -> 94.9% (64x, ~4.3с, "
+            "опційно через sample_multiplier, повертає ~72% бібліотеки -- "
+            "на цьому етапі це вже ледь є 'шортлистом'). Така велика частка "
+            "списку кандидатів НЕ порівнянна напряму з академічними бенчмарками "
+            "віртуального скринінгу (DUD/MUV/MDDR), які зазвичай звітують "
+            "повноту при обрізанні бібліотеки 1-5% -- значно суворіша планка. Див. "
             "K-177..K-182."
         ),
     },
     "domain_limit": (
-        "31.8% of real approved drug-target pairs in the validation study were "
-        "biologics (antibodies, peptides, gene therapy) -- structurally outside "
-        "this method's 2D small-molecule domain by design, not a defect."
+        "31.8% реальних пар затверджений препарат-мішень у валідаційному дослідженні були "
+        "біологічними препаратами (антитіла, пептиди, генна терапія) -- структурно поза "
+        "доменом малих 2D-молекул цього методу за задумом, а не дефект."
     ),
     "disclaimer": (
-        "This is a probabilistic pre-filter over YOUR library, not a guarantee "
-        "of finding an active compound. A compound absent from lead_compounds "
-        "does not mean no active exists in your library -- only that it did "
-        "not rank highly enough by this method's similarity/property scoring."
+        "Це ймовірнісний попередній фільтр над ВАШОЮ бібліотекою, а не гарантія "
+        "знаходження активної сполуки. Відсутність сполуки в lead_compounds "
+        "не означає відсутність активної сполуки у вашій бібліотеці -- лише те, що вона "
+        "не набрала достатньо високого рангу за схожістю/властивостями цього методу."
     ),
     "reference": "audit/findings/K.md K-151..K-169; docs/papers/PAPER_TARGET_TRIAGE_DOSSIER_2026.md",
 }
@@ -944,9 +944,9 @@ async def run_discovery_pipeline(
                 }
         else:
             raise HTTPException(
-                404, "No compounds found in your compound_library — "
-                     "upload one via POST /pharma/library/upload first, "
-                     "or omit user_id/library_id for the synthetic demonstration mode.")
+                404, "У вашій compound_library не знайдено сполук — "
+                     "спершу завантажте її через POST /pharma/library/upload, "
+                     "або не вказуйте user_id/library_id для синтетичного демонстраційного режиму.")
     else:
         n_sample = _precognition_sample(n_compounds, amp)
         compounds = _generate_compound_library(n_sample, amp, seed_smiles)
@@ -1268,8 +1268,14 @@ async def score_and_enrich_compounds(
             system_id=system_id, domain="pharma",
             amplitude_proof=proof["proof_hash"],
             holomisha_certainty=certainty,
+            # K-399 (23.09.2026): test_count deliberately NOT passed here --
+            # this used to hardcode its own stale "931" separately from
+            # eu_ai_act.py's own default (1082 at the time), two different
+            # wrong numbers for the same fact in one certification path.
+            # Omitting it lets assess_article9's single canonical
+            # _CURRENT_TEST_COUNT apply -- one place to keep current, not two.
             system_params={"qubits": qubits, "has_logging": True,
-                           "has_human_oversight": True, "test_count": 931},
+                           "has_human_oversight": True},
         )
         if assessment.compliant:
             cert = issue_certificate(
@@ -1682,10 +1688,10 @@ async def discovery_benchmark(
                 "best_binding_kcal": r_real.best_compound["binding_affinity_kcal_mol"],
                 "best_compound_id": r_real.best_compound.get("compound_id"),
                 "note": (
-                    "Same O(√M) pipeline as benchmark_results above, run on your REAL "
-                    "uploaded compounds instead of synthesized stand-ins — compare "
-                    "amplitude_ms directly against the synthetic rows: it should be "
-                    "just as constant, since the oracle step doesn't depend on data source."
+                    "Той самий пайплайн O(√M), що й benchmark_results вище, запущений на ВАШИХ "
+                    "реально завантажених сполуках замість синтезованих замінників — порівняйте "
+                    "amplitude_ms напряму з синтетичними рядками: значення має бути "
+                    "так само сталим, оскільки крок оракула не залежить від джерела даних."
                 ),
             }
         except HTTPException as e:
@@ -1791,7 +1797,7 @@ class PlateLayoutRequest(BaseModel):
     @classmethod
     def _validate_plate_format(cls, v):
         if v not in ("96", "384"):
-            raise ValueError("plate_format must be '96' or '384'")
+            raise ValueError("plate_format має бути '96' або '384'")
         return v
 
 

@@ -55,7 +55,7 @@ class TestSQLInjectionPrevention:
             result = await update_me(body, mock_request)
 
             # Verify success
-            assert result["message"] == "Profile updated"
+            assert result["message"] == "Профіль оновлено"
 
             # Verify SQL was executed
             assert mock_db.execute.called

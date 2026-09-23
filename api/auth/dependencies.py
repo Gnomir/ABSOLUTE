@@ -116,7 +116,7 @@ class AuthDependency:
             logger.error(f"Admin authorization failed: {e}")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Admin privileges required",
+                detail="Потрібні права адміністратора",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 

@@ -113,7 +113,7 @@ async def verify_admin(request: Request) -> dict:
     if role != 'admin':
         raise HTTPException(
             status_code=403,
-            detail="Admin privileges required"
+            detail="Потрібні права адміністратора"
         )
 
     return {
@@ -287,7 +287,7 @@ async def admin_list_licenses(
     except Exception as e:
         logger.error(f"Failed to list licenses: {e}", exc_info=True)
         raise HTTPException(
-            status_code=500, detail="Failed to retrieve licenses")
+            status_code=500, detail="Не вдалося отримати ліцензії")
 
 
 @router.post(
@@ -353,7 +353,7 @@ async def admin_create_license(
                     f"License created: {license_key} for user {body.user_id}")
 
                 return {
-                    "message": "License created successfully",
+                    "message": "Ліцензію успішно створено",
                     "license_key": license_key,
                     "user_id": body.user_id,
                     "tier": body.tier,
@@ -367,7 +367,7 @@ async def admin_create_license(
         raise
     except Exception as e:
         logger.error(f"Failed to create license: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to create license")
+        raise HTTPException(status_code=500, detail="Не вдалося створити ліцензію")
 
 
 @router.post(
@@ -437,7 +437,7 @@ async def admin_suspend_license(
     except Exception as e:
         logger.error(f"Failed to suspend license: {e}", exc_info=True)
         raise HTTPException(
-            status_code=500, detail="Failed to suspend license")
+            status_code=500, detail="Не вдалося призупинити ліцензію")
 
 
 @router.post(
@@ -486,7 +486,7 @@ async def admin_reactivate_license(
     except Exception as e:
         logger.error(f"Failed to reactivate license: {e}", exc_info=True)
         raise HTTPException(
-            status_code=500, detail="Failed to reactivate license")
+            status_code=500, detail="Не вдалося поновити ліцензію")
 
 
 @router.delete(
@@ -535,7 +535,7 @@ async def admin_delete_license(
         raise
     except Exception as e:
         logger.error(f"Failed to delete license: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to delete license")
+        raise HTTPException(status_code=500, detail="Не вдалося видалити ліцензію")
 
 
 # ============================================================================
@@ -602,7 +602,7 @@ async def admin_list_users(
         raise
     except Exception as e:
         logger.error(f"Failed to list users: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to retrieve users")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати користувачів")
 
 
 @router.get(
@@ -676,7 +676,7 @@ async def admin_get_user(
         raise
     except Exception as e:
         logger.error(f"Failed to get user details: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to retrieve user")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати користувача")
 
 
 @router.post(
@@ -717,7 +717,7 @@ async def admin_suspend_user(
         raise
     except Exception as e:
         logger.error(f"Failed to suspend user: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to suspend user")
+        raise HTTPException(status_code=500, detail="Не вдалося призупинити користувача")
 
 
 @router.post(
@@ -759,7 +759,7 @@ async def admin_activate_user(
         logger.info(f"User {user_id} activated by admin {admin['user_id']}")
 
         return {
-            "message": f"User {user_id} activated successfully",
+            "message": f"Користувача {user_id} успішно активовано",
             "user_id": user_id,
             "status": "active"
         }
@@ -768,7 +768,7 @@ async def admin_activate_user(
         raise
     except Exception as e:
         logger.error(f"Failed to activate user: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to activate user")
+        raise HTTPException(status_code=500, detail="Не вдалося активувати користувача")
 
 
 # ============================================================================
@@ -846,7 +846,7 @@ async def admin_list_jobs(
         raise
     except Exception as e:
         logger.error(f"Failed to list jobs: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to retrieve jobs")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати завдання")
 
 
 @router.get(
@@ -876,7 +876,7 @@ async def admin_get_job_stats(
         logger.error(f"Failed to get job stats: {e}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve stats"
+            detail="Не вдалося отримати статистику"
         )
 
 
@@ -934,7 +934,7 @@ async def admin_list_subscriptions(
         logger.error(f"Failed to list subscriptions: {e}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve subscriptions"
+            detail="Не вдалося отримати підписки"
         )
 
 
@@ -963,7 +963,7 @@ async def admin_get_revenue_stats(
         logger.error(f"Failed to get revenue stats: {e}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve revenue stats"
+            detail="Не вдалося отримати статистику доходів"
         )
 
 
@@ -1068,7 +1068,7 @@ async def admin_system_health(
         logger.error(f"Failed to get system health: {e}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve system health"
+            detail="Не вдалося отримати стан системи"
         )
 
 
@@ -1147,7 +1147,7 @@ async def admin_analytics_overview(
         logger.error(f"Failed to get analytics: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve analytics"
+            detail="Не вдалося отримати аналітику"
         )
 
 
@@ -1247,7 +1247,7 @@ async def admin_charity_stats(
         logger.error(f"Failed to get charity stats: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve charity stats"
+            detail="Не вдалося отримати статистику благодійності"
         )
 
 
@@ -1314,7 +1314,7 @@ async def admin_get_settings(
         logger.error(f"Failed to get settings: {e}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve settings"
+            detail="Не вдалося отримати налаштування"
         )
 
 
@@ -1352,7 +1352,7 @@ async def admin_toggle_maintenance_mode(
         )
         raise HTTPException(
             status_code=500,
-            detail="Failed to toggle maintenance mode"
+            detail="Не вдалося перемкнути режим обслуговування"
         )
 
 
@@ -1427,7 +1427,7 @@ async def admin_list_config(
         raise
     except Exception as e:
         logger.error(f"Failed to list config: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to list config entries")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати список конфігурації")
 
 
 @router.get(
@@ -1444,13 +1444,13 @@ async def admin_get_config(
         from api.db.config_manager import config_manager
         value = config_manager.get(key)
         if value is None:
-            raise HTTPException(status_code=404, detail=f"Config key '{key}' not found")
+            raise HTTPException(status_code=404, detail=f"Ключ конфігурації '{key}' не знайдено")
         return {"key": key, "value": value, "category": key.split(".")[0] if "." in key else "general"}
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Failed to get config key {key}: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to get config entry")
+        raise HTTPException(status_code=500, detail="Не вдалося отримати запис конфігурації")
 
 
 @router.put(
@@ -1469,7 +1469,7 @@ async def admin_update_config(
         # Validate key exists in defaults or PG
         current = config_manager.get(key)
         if current is None:
-            raise HTTPException(status_code=404, detail=f"Config key '{key}' not found")
+            raise HTTPException(status_code=404, detail=f"Ключ конфігурації '{key}' не знайдено")
 
         await config_manager.set(key, body.value)
 
@@ -1492,7 +1492,7 @@ async def admin_update_config(
         raise
     except Exception as e:
         logger.error(f"Failed to update config key {key}: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to update config entry")
+        raise HTTPException(status_code=500, detail="Не вдалося оновити запис конфігурації")
 
 
 @router.post(
@@ -1519,7 +1519,7 @@ async def admin_reload_config(
         return {"message": "Configuration reloaded", "entries": len(config_manager._cache)}
     except Exception as e:
         logger.error(f"Failed to reload config: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to reload configuration")
+        raise HTTPException(status_code=500, detail="Не вдалося перезавантажити конфігурацію")
 
 
 # ============================================================================
@@ -1619,7 +1619,7 @@ async def admin_clear_cache(
         logger.error(f"Failed to clear cache: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail="Failed to clear cache"
+            detail="Не вдалося очистити кеш"
         )
 
 
@@ -1684,9 +1684,9 @@ async def admin_grant_credits(
     reason  = body.get("reason", "admin_grant")
 
     if not user_id:
-        raise HTTPException(status_code=400, detail="user_id required")
+        raise HTTPException(status_code=400, detail="Потрібен user_id")
     if amount <= 0:
-        raise HTTPException(status_code=400, detail="amount must be positive")
+        raise HTTPException(status_code=400, detail="amount має бути додатним")
 
     new_balance = await add_credits(
         user_id, amount, operation_type="admin_grant",
@@ -1762,7 +1762,7 @@ async def admin_db_failover_status(admin: dict = Depends(verify_admin)):
     breaker_info = (
         postgres_circuit_breaker.get_stats()
         if postgres_circuit_breaker is not None
-        else {"state": "disabled", "note": "circuit breaker not active (SQLite dev DB)"}
+        else {"state": "disabled", "note": "запобіжник не активний (дев-БД SQLite)"}
     )
 
     try:

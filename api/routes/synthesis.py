@@ -99,10 +99,10 @@ async def submit_worklist(body: WorklistRequest, request: Request) -> Dict[str, 
     if built["n_entries"] == 0:
         raise HTTPException(
             422,
-            f"No candidate had a usable SMILES ({built['n_skipped_no_smiles']} "
-            f"skipped) — pass compounds from a real-library screen "
-            f"(pharma_discovery_screen with use_real_library=True, or "
-            f"list_my_compounds), not a synthetic-demonstration result.",
+            f"Жоден кандидат не мав придатного SMILES (пропущено "
+            f"{built['n_skipped_no_smiles']}) — передайте сполуки з реального "
+            f"скринінгу бібліотеки (pharma_discovery_screen з use_real_library=True, "
+            f"або list_my_compounds), а не результат синтетичної демонстрації.",
         )
 
     receipt = compute_receipt(
@@ -151,7 +151,7 @@ async def get_worklist_job(job_id: str, request: Request) -> Dict[str, Any]:
     account_id = await resolve_account_id(request)
     job = await get_job(job_id, account_id)
     if not job:
-        raise HTTPException(404, "Synthesis job not found")
+        raise HTTPException(404, "Завдання синтезу не знайдено")
     return {"status": "ok", "job": job}
 
 
@@ -160,7 +160,7 @@ async def export_worklist(job_id: str, request: Request) -> StreamingResponse:
     account_id = await resolve_account_id(request)
     job = await get_job(job_id, account_id)
     if not job:
-        raise HTTPException(404, "Synthesis job not found")
+        raise HTTPException(404, "Завдання синтезу не знайдено")
 
     rows = job["worklist"]
     output = io.StringIO()

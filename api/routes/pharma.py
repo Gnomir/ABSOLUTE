@@ -327,12 +327,11 @@ def _candidate_score(
 # ─────────────────────────────────────────────────────────────────────────────
 # H_bind — ligand binding Hamiltonian, hamiltonian_v1 (2026-08-04)
 # ─────────────────────────────────────────────────────────────────────────────
-# Perekvalifikatsiya of the additive-decomposition pattern from the orphaned
-# military engines/quantum_battlefield_hamiltonian.py (H = H_terrain+H_forces+
-# H_threats+H_logistics+H_weather+H_morale) into a ligand-binding Hamiltonian
-# H_bind = H_conf + H_inter + H_solv + H_entropy + H_env, per a formal ТЗ
-# (see plan history) that tested each term as a falsifiable hypothesis before
-# writing any code:
+# Additive-decomposition pattern repurposed into a ligand-binding Hamiltonian
+# H_bind = H_conf + H_inter + H_solv + H_entropy + H_env. The idea is the
+# generic physics of a sum of independent energy contributions; it is re-derived
+# here purely for ligand binding, per a formal ТЗ (see plan history) that tested
+# each term as a falsifiable hypothesis before writing any code:
 #
 #   H_inter (electrostatics/vdW) and H_solv (desolvation/GB-SA) are NOT
 #   implemented here. Real physics for both already exists, unused, in
@@ -538,7 +537,7 @@ def _pains_alert(mw: float, logp: float, hbd: int, hba: int, rotb: int) -> Dict:
         "type": alerts[0],
         "count": len(alerts),
         "details": alerts,
-        "note": "Property-based approximation — confirm with SMARTS/RDKit"
+        "note": "Наближення на основі властивостей — підтвердьте через SMARTS/RDKit"
     }
 
 
@@ -1315,28 +1314,27 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         target_match=target_match_info,
         methodology_notes=(
             [
-                f"binding_energy_kcal_mol is scaled by structural (2D Tanimoto, "
-                f"Morgan fingerprint) similarity to {target_match_info['n_reference_compounds']} "
-                f"real ChEMBL-documented potent actives ({target_match_info['chembl_target_id']}, "
-                f"{target_match_info['target_name']}, IC50/Ki<=100nM) — ligand-based virtual "
-                f"screening, NOT physical docking (no receptor 3D structure used). See "
-                f"docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md sections 4-5, 7.3-7.4 "
-                f"for why this replaces the previous target-blind formula.",
+                f"binding_energy_kcal_mol зважений за структурною (2D Tanimoto, "
+                f"Morgan fingerprint) подібністю до {target_match_info['n_reference_compounds']} "
+                f"реальних, задокументованих у ChEMBL потужних активних сполук ({target_match_info['chembl_target_id']}, "
+                f"{target_match_info['target_name']}, IC50/Ki<=100nM) — ligand-based віртуальний "
+                f"скринінг, НЕ фізичний докінг (3D-структура рецептора не використовується). Див. "
+                f"docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md розділи 4-5, 7.3-7.4 "
+                f"чому це замінює попередню, сліпу до мішені формулу.",
             ] if target_match_info is not None else
             [
-                f"target_protein='{body.target_protein}' did not match any of the curated "
-                f"targets with real reference-ligand data (see core/target_reference_screening."
-                f"known_targets()) or no compound had a real, parseable smiles — binding_energy "
-                f"uses the generic MW/logP-proxy formula, which does NOT differentiate between "
-                f"targets. Do not read hits as target-specific unless target_match is present "
-                f"in this response.",
+                f"target_protein='{body.target_protein}' не збігся з жодною з курованих "
+                f"мішеней із реальними даними референсних лігандів (див. core/target_reference_screening."
+                f"known_targets()), або жодна сполука не мала реального, розпізнаваного smiles — binding_energy "
+                f"використовує загальну MW/logP-проксі-формулу, яка НЕ розрізняє "
+                f"мішені. Не читайте хіти як специфічні до мішені, якщо у відповіді немає target_match.",
             ]
         ) + (
             [
-                "beyond_ro5_mode=true: drug-likeness penalty used the beyond-Rule-of-5 "
-                "bounds (Doak, Over, Giordanetto & Kihlberg, J.Med.Chem. 2016 — "
-                "MW<=1000, logP -2..10, HBD<=6, HBA<=15), not classic Lipinski Ro5. "
-                "lipinski_compliant reflects THIS threshold set, not the original Ro5.",
+                "beyond_ro5_mode=true: штраф за drug-likeness використав межі beyond-Rule-of-5 "
+                "(Doak, Over, Giordanetto & Kihlberg, J.Med.Chem. 2016 — "
+                "MW<=1000, logP -2..10, HBD<=6, HBA<=15), не класичний Lipinski Ro5. "
+                "lipinski_compliant відображає САМЕ ЦІ пороги, не оригінальний Ro5.",
             ] if body.beyond_ro5_mode else []
         ),
         eu_ai_act_cert=eu_ai_act_cert,
@@ -1396,7 +1394,7 @@ async def selectivity_screening(request: Request, response: Response,
     n = len(body.compounds)
     targets = list(dict.fromkeys(body.targets))  # de-dup, preserve order
     if len(targets) < 2:
-        raise HTTPException(422, "Provide at least 2 distinct targets to compare selectivity")
+        raise HTTPException(422, "Вкажіть щонайменше 2 різні мішені для порівняння селективності")
 
     qubits = min(n * len(targets) * 5, 1_000_000_000_000_000_000)
     await _check_domain_license_or_credit(
@@ -1557,7 +1555,7 @@ async def select_budget(request: Request, body: BudgetSelectRequest):
     if body.k_select > len(body.hits):
         raise HTTPException(
             status_code=422,
-            detail=f"k_select={body.k_select} exceeds compounds_considered={len(body.hits)}",
+            detail=f"k_select={body.k_select} перевищує compounds_considered={len(body.hits)}",
         )
 
     # Offloaded to a thread (2026-08-13): the simulated-annealing search
@@ -1826,7 +1824,7 @@ class VQERequest(BaseModel):
     @classmethod
     def validate_basis(cls, v):
         if v not in ("sto-3g", "6-31g", "cc-pvdz"):
-            raise ValueError("basis_set must be: sto-3g, 6-31g, cc-pvdz")
+            raise ValueError("basis_set має бути: sto-3g, 6-31g, cc-pvdz")
         return v
 
 
@@ -2040,10 +2038,10 @@ async def variational_quantum_eigensolver(request: Request, response: Response, 
             "initial_phase_angle_rad": round(phi_start, 6),
             "final_epsilon": eps,
             "gradient_source": "core.gradient_branchless.compute_gradient_branchless",
-            "note": "Simulates the classical VQE optimizer loop on A.B.S.O.L.U.T.E.'s "
-                    "own O(1) analytical gradient. Does NOT include the classical "
-                    "electronic-integral term d(epsilon)/d(omega) (O(M^4), requires "
-                    "external quantum-chemistry packages) — see endpoint docstring.",
+            "note": "Симулює цикл класичного VQE-оптимізатора на власному O(1) "
+                    "аналітичному градієнті A.B.S.O.L.U.T.E. НЕ включає класичний "
+                    "член електронних інтегралів d(epsilon)/d(omega) (O(M^4), потребує "
+                    "зовнішніх пакетів квантової хімії) — див. докстрінг ендпоінту.",
         }
     else:
         # Certainty regime (qubits > Mantissa Horizon): P -> 1.0 analytically,
@@ -2818,7 +2816,7 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
     # certified or not, was invisible to /history/pharma and the account
     # dashboard's activity feed and "ПІДТВЕРДЖЕНО" stat.
     await _persist_pharma_history(
-        request, operation="admet", label=f"{n} compound(s)",
+        request, operation="admet", label=f"{n} сполук(и)",
         params={"compounds": n},
         result={"compounds_analyzed": n,
                 "top_drug_likeness": results[0]["overall_drug_likeness"] if results else None},
@@ -3104,7 +3102,7 @@ async def selectivity_screening_smiles(request: Request, response: Response,
             hbd=desc["hbd"], hba=desc["hba"], rotatable_bonds=desc["rotatable_bonds"],
         ))
     if not compounds:
-        raise HTTPException(422, "No valid SMILES provided")
+        raise HTTPException(422, "Не надано жодного валідного SMILES")
 
     sel_body = SelectivityScreenRequest(
         compounds=compounds, targets=body.targets,
@@ -3497,7 +3495,7 @@ async def physicochemistry_smiles(request: Request, body: PhysChemSmilesRequest)
         ))
         smiles_map[cid] = smi
     if not compounds:
-        raise HTTPException(422, "No valid SMILES provided")
+        raise HTTPException(422, "Не надано жодного валідного SMILES")
 
     physchem_body = PhysChemRequest(compounds=compounds, ph_target=body.ph_target)
     resp = await physicochemistry_profile(request, physchem_body)
@@ -3583,8 +3581,8 @@ async def pharma_capabilities():
         "capabilities": [
             {
                 "endpoint": "POST /api/v1/pharma/screen",
-                "name": "Virtual Drug Screening",
-                "description": "Holographic shadow screening — projects compound library onto receptor plane in O(1). Returns laboratory-grade metrics.",
+                "name": "Віртуальний скринінг препаратів",
+                "description": "Голографічний тіньовий скринінг — проєктує бібліотеку сполук на площину рецептора за O(1). Повертає метрики лабораторного рівня.",
                 "max_compounds": 1_000_000,
                 "throughput": "1M compounds < 60 sec",
                 "speedup_vs_classical": "1000-10000x vs Schrödinger Glide",
@@ -3605,36 +3603,36 @@ async def pharma_capabilities():
             },
             {
                 "endpoint": "POST /api/v1/pharma/export",
-                "name": "Hit Export — CSV/TSV (Reality Upgrade v3.0)",
-                "description": "Exports screening hit list as flat CSV or TSV file (StreamingResponse). Flattens pains_alert dict → pains_type column.",
+                "name": "Експорт результатів — CSV/TSV (Reality Upgrade v3.0)",
+                "description": "Експортує список результатів скринінгу як плоский CSV- або TSV-файл (StreamingResponse). Розгортає словник pains_alert у колонку pains_type.",
                 "max_hits": 10_000,
                 "formats": ["csv", "tsv"],
                 "columns": "id, binding_energy, IC50, pIC50, potency_class, QED, Lipinski, drug_size, oral_BA, SI, hERG, CYP3A4, TPSA, pains_type"
             },
             {
                 "endpoint": "POST /api/v1/pharma/fold",
-                "name": "Enhanced Protein Folding",
-                "description": "Topological energy funnel for efficient protein conformation search",
+                "name": "Розширене згортання білка",
+                "description": "Топологічна енергетична вирва для ефективного пошуку конформації білка",
                 "max_sequence_length": 5000,
                 "outputs": ["energy", "secondary_structure", "Tm", "pH_stability"]
             },
             {
                 "endpoint": "POST /api/v1/pharma/vqe",
-                "name": "VQE Reference-Energy Proxy (heuristic, NOT ab initio)",
-                "description": "Tabulated STO-3G reference-energy lookup by molecular formula (8 molecules), refined by A.B.S.O.L.U.T.E.'s O(1) amplitude value -- no electronic integrals, no Hamiltonian, no quantum circuit. For a real Hartree-Fock + UCCSD ab initio pipeline on an arbitrary SMILES, use POST /pharma/ab-initio-vqe/jobs instead (K-187/K-188/K-189, see docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md).",
+                "name": "VQE Reference-Energy Proxy (евристика, НЕ ab initio)",
+                "description": "Табульований пошук еталонної енергії STO-3G за молекулярною формулою (8 молекул), уточнений O(1)-амплітудним значенням A.B.S.O.L.U.T.E. -- без електронних інтегралів, без гамільтоніана, без квантового кола. Для реального ab initio пайплайну Хартрі-Фока + UCCSD на довільному SMILES використовуйте натомість POST /pharma/ab-initio-vqe/jobs (K-187/K-188/K-189, див. docs/roadmaps/ROADMAP_MEDICINE_TERMINOLOGY_HONESTY_2026.md).",
                 "molecules": ["H2", "LiH", "H2O", "BeH2", "NH3", "CO", "N2"],
                 "basis_sets": ["sto-3g", "6-31g", "cc-pvdz"]
             },
             {
                 "endpoint": "POST /api/v1/pharma/ab-initio-vqe/jobs",
-                "name": "Ab Initio Universal VQE (real Hartree-Fock + UCCSD)",
-                "description": "Real ab initio ground-state energy for an arbitrary SMILES: RDKit geometry -> PySCF Hartree-Fock -> OpenFermion Jordan-Wigner -> UCCSD-singlet VQE (classically simulated, no quantum hardware) + exact diagonalization reference. Async job -- seconds to minutes. See GET /pharma/ab-initio-vqe/capabilities.",
+                "name": "Ab Initio Universal VQE (реальний Хартрі-Фок + UCCSD)",
+                "description": "Реальна ab initio енергія основного стану для довільного SMILES: геометрія RDKit -> Хартрі-Фок PySCF -> Джордан-Вігнер OpenFermion -> UCCSD-singlet VQE (класично симульовано, без квантового апаратного забезпечення) + еталон точної діагоналізації. Асинхронне завдання -- від секунд до хвилин. Див. GET /pharma/ab-initio-vqe/capabilities.",
                 "basis_sets": ["sto-3g", "6-31g", "cc-pvdz"]
             },
             {
                 "endpoint": "POST /api/v1/pharma/physicochemistry",
-                "name": "Physicochemistry Profiling — pKa + LogS (Reality Upgrade v2.1)",
-                "description": "Henderson-Hasselbalch pKa estimation + ESOL aqueous solubility (Delaney 2004). Replaces ACD/pKa ($35K/yr) for routine screening.",
+                "name": "Профілювання фізхімії — pKa + LogS (Reality Upgrade v2.1)",
+                "description": "Оцінка pKa за Гендерсоном-Гассельбахом + водна розчинність ESOL (Delaney 2004). Замінює ACD/pKa ($35K/рік) для рутинного скринінгу.",
                 "max_compounds": 10_000,
                 "output_metrics": [
                     "pKa_acid — carboxylic/phenol pKa (Settimo 2014 QSAR)",
@@ -3652,8 +3650,8 @@ async def pharma_capabilities():
             },
             {
                 "endpoint": "POST /api/v1/pharma/admet",
-                "name": "ADMET Property Prediction (Reality Upgrade v2.0)",
-                "description": "Full ADMET panel with classified outputs and actionable improvement suggestions",
+                "name": "Прогнозування властивостей ADMET (Reality Upgrade v2.0)",
+                "description": "Повна панель ADMET із класифікованими виходами та практичними рекомендаціями щодо покращення",
                 "max_compounds": 100_000,
                 "output_metrics": [
                     "caco2_class — HIGH/MEDIUM/LOW (Papp nm/s, Artursson 1991)",
@@ -3677,29 +3675,29 @@ async def pharma_capabilities():
             # GET /pharma/capabilities had no way to discover them.
             {
                 "endpoint": "POST /api/v1/pharma/screen-smiles",
-                "name": "SMILES-native Screening (SDK-facing)",
-                "description": "Screen a list of raw SMILES strings against a target — descriptors computed server-side, no cheminformatics library needed on the client.",
+                "name": "SMILES-скринінг (для SDK)",
+                "description": "Скринінг списку сирих рядків SMILES проти мішені — дескриптори обчислюються на сервері, клієнту не потрібна хемоінформатична бібліотека.",
                 "max_compounds": 1_000_000,
             },
             {
                 "endpoint": "POST /api/v1/pharma/admet-smiles",
-                "name": "SMILES-native ADMET (SDK-facing)",
-                "description": "ADMET profile for a single molecule given as a raw SMILES string — descriptors computed server-side.",
+                "name": "SMILES-ADMET (для SDK)",
+                "description": "Профіль ADMET для однієї молекули, заданої сирим рядком SMILES — дескриптори обчислюються на сервері.",
             },
             {
                 "endpoint": "POST /api/v1/pharma/screen/selectivity",
-                "name": "Multi-Target Selectivity Screening",
-                "description": "Screens compounds against multiple targets and reports which target each compound is most selective for (SHA-256-derived per-target binding profile — mathematical proxy, not real docking data).",
+                "name": "Скринінг селективності за кількома мішенями",
+                "description": "Перевіряє сполуки проти кількох мішеней і повідомляє, до якої мішені кожна сполука найбільш селективна (профіль зв'язування за мішенню, похідний від SHA-256 — математичний проксі, не реальні дані докінгу).",
             },
             {
                 "endpoint": "POST /api/v1/pharma/screen/select-budget",
-                "name": "Diversity-Penalized Budget Selection",
-                "description": "Selects exactly K hits from a screening result, trading off desirability against structural diversity (pairwise-similarity penalty) for a fixed synthesis/testing budget.",
+                "name": "Відбір з бюджетом і штрафом за різноманітність",
+                "description": "Відбирає рівно K результатів зі скринінгу, балансуючи бажаність проти структурного різноманіття (штраф за парну схожість) для фіксованого бюджету синтезу/тестування.",
             },
             {
                 "endpoint": "POST /api/v1/pharma/toxicity-predict",
-                "name": "Tox21 Toxicity Prediction (real trained model)",
-                "description": "Predicts all 12 Tox21 toxicity endpoints using a real trained AQUA (GroverMultiHeadAttention) transformer classifier — distinct from every other endpoint above, which are closed-form QSAR heuristics, not learned models.",
+                "name": "Прогнозування токсичності Tox21 (реально навчена модель)",
+                "description": "Прогнозує всі 12 кінцевих точок токсичності Tox21 за допомогою реально навченого трансформер-класифікатора AQUA (GroverMultiHeadAttention) — на відміну від усіх інших ендпоінтів вище, які є замкнено-формними QSAR-евристиками, а не навченими моделями.",
             },
         ],
         "gradient_stability": {
@@ -3709,8 +3707,8 @@ async def pharma_capabilities():
         },
         "asymptotic_regime": {
             "name": "Computational Event Horizon (N ≥ 1023)",
-            "description": "IEEE 754 underflow optimization, NOT mathematical certainty",
-            "interpretation": "Topological Postulate of Unobservability - amplitude crosses information horizon"
+            "description": "Оптимізація underflow IEEE 754, а НЕ математична визначеність",
+            "interpretation": "Топологічний постулат неспостережуваності - амплітуда перетинає інформаційний горизонт"
         },
         "mathematical_certification": _pharma_math_certification(),
         "engines": build_engine_info(),
@@ -3741,32 +3739,32 @@ def _target_prefilter_validation_summary() -> Dict:
     return {
         "status": "ok",
         "summary": (
-            f"{n_dude} of {n_curated} curated targets externally validated "
-            f"against DUD-E; {n_litpcba} of those {n_dude} cross-validated "
-            f"against LIT-PCBA (a less-biased benchmark). Only {n_litpcba_positive} "
-            f"of {n_litpcba} retained even a modest real positive signal on "
-            "LIT-PCBA (the rest were at or below random) -- DUD-E's own "
-            "documented decoy-construction bias (Chen et al. 2019, PLoS ONE) "
-            "means a high DUD-E score alone should NOT be read as proof of "
-            "real screening quality for an untested target."
+            f"{n_dude} з {n_curated} курованих мішеней зовнішньо валідовано "
+            f"проти DUD-E; {n_litpcba} з цих {n_dude} перехресно валідовано "
+            f"проти LIT-PCBA (менш упереджений бенчмарк). Лише {n_litpcba_positive} "
+            f"з {n_litpcba} зберегли хоча б скромний реальний позитивний сигнал на "
+            "LIT-PCBA (решта були на рівні випадковості або нижче) -- задокументоване "
+            "упередження побудови decoy-сполук у DUD-E (Chen et al. 2019, PLoS ONE) "
+            "означає, що високий бал DUD-E сам по собі НЕ слід сприймати як доказ "
+            "реальної якості скринінгу для неперевіреної мішені."
         ),
         "n_curated_targets": n_curated,
         "n_dude_validated": n_dude,
         "n_litpcba_cross_validated": n_litpcba,
         "recommendation_for_agents": (
-            "Before relying on a target_match similarity score for ranking "
-            "decisions, check target_match.validation.externally_validated. "
-            "If true and 'LIT-PCBA' is in benchmarks_tested, treat it as a "
-            "real (if benchmark-dependent) signal. If true but only "
-            "'DUD-E' is in benchmarks_tested, treat the score as unverified "
-            "against realistic data -- DUD-E alone has repeatedly "
-            "overstated real quality in this project's own testing "
-            "(AUC 0.95 on DUD-E corresponded to 0.37-0.61 on LIT-PCBA for "
-            "the same 3 targets checked). If externally_validated is false, "
-            "the score is a real similarity computation but its ranking "
-            "quality is completely unverified -- use it only as one weak "
-            "signal among several, never as a sole gate for an expensive "
-            "downstream decision (synthesis, wet-lab assay spend)."
+            "Перш ніж покладатись на бал схожості target_match для рішень "
+            "щодо ранжування, перевірте target_match.validation.externally_validated. "
+            "Якщо true і 'LIT-PCBA' є в benchmarks_tested, вважайте це "
+            "реальним (хоч і залежним від бенчмарку) сигналом. Якщо true, але лише "
+            "'DUD-E' є в benchmarks_tested, вважайте бал неперевіреним "
+            "на реалістичних даних -- сам DUD-E неодноразово "
+            "завищував реальну якість у власному тестуванні цього проєкту "
+            "(AUC 0.95 на DUD-E відповідав 0.37-0.61 на LIT-PCBA для "
+            "тих самих 3 перевірених мішеней). Якщо externally_validated — false, "
+            "бал є реальним обчисленням схожості, але якість його ранжування "
+            "повністю неперевірена -- використовуйте його лише як один слабкий "
+            "сигнал серед інших, ніколи як єдиний фільтр для дорогого "
+            "подальшого рішення (синтез, витрати на wet-lab аналіз)."
         ),
         "paper": "docs/papers/PAPER_PREFILTER_INVENTION_2026.md",
         "agent_guide": "mcp_server/AGENT_GUIDE.md",
@@ -3811,7 +3809,7 @@ def _pharma_math_certification() -> Dict:
             },
             "entanglement_necessity_oracle": {
                 "paper": 19,
-                "description": "Classifies whether a given problem needs quantum hardware or not",
+                "description": "Класифікує, чи потребує дана задача квантового апаратного забезпечення",
             },
         }
         try:
@@ -3819,9 +3817,9 @@ def _pharma_math_certification() -> Dict:
             mis = compute_fingerprint()
             result["math_invariant_sentinel"] = {
                 "paper": 14,
-                "description": "Verifies the core amplitude-engine invariants "
-                                "(_amplitude()/_dominant()) that every pharma "
-                                "computation on this page depends on",
+                "description": "Перевіряє ключові інваріанти амплітудного двигуна "
+                                "(_amplitude()/_dominant()), від яких залежить "
+                                "кожне обчислення pharma на цій сторінці",
                 "all_passed": mis.all_passed,
                 "fingerprint": mis.fingerprint,
                 "n_probes": len(mis.probes),
@@ -3832,13 +3830,13 @@ def _pharma_math_certification() -> Dict:
             from core.pharma_formula_invariant_sentinel import run_sentinel as _run_formula_sentinel
             formula_report = _run_formula_sentinel()
             result["pharma_formula_invariant_sentinel"] = {
-                "description": "Verifies the QSAR/pharmacology formula layer "
-                                "(Cheng-Prusoff IC50<->pIC50 identity, binding-"
-                                "potency monotonicity, QED bounds, potency-class "
-                                "thresholds) -- a different layer than the "
-                                "amplitude-engine sentinels above; added "
-                                "2026-08-04 after confirming neither existing "
-                                "sentinel covers it",
+                "description": "Перевіряє шар формул QSAR/фармакології "
+                                "(тотожність IC50<->pIC50 за Ченгом-Прусоффом, "
+                                "монотонність зв'язування-потужності, межі QED, "
+                                "пороги класу потужності) -- інший шар, ніж "
+                                "амплітудні вартові вище; додано "
+                                "04.08.2026 після підтвердження, що жоден наявний "
+                                "вартовий цього не покриває",
                 "all_passed": formula_report.all_passed,
                 "fingerprint": formula_report.fingerprint,
             }

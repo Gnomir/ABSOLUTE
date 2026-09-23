@@ -15,13 +15,13 @@ from fastapi.testclient import TestClient
 
 PACKAGES_DATA = [
     {"id": "micro",   "name": "Micro",   "credits": 1_000,       "price_usd": 50.0,
-     "price_per_call_usd": 0.05, "validity_days": 90,  "best_for": "Prototype / PoC"},
+     "price_per_call_usd": 0.05, "validity_days": 90,  "best_for": "Прототип / PoC"},
     {"id": "starter", "name": "Starter", "credits": 10_000,      "price_usd": 400.0,
-     "price_per_call_usd": 0.04, "validity_days": 180, "best_for": "Small production workload"},
+     "price_per_call_usd": 0.04, "validity_days": 180, "best_for": "Невелике продакшн-навантаження"},
     {"id": "growth",  "name": "Growth",  "credits": 100_000,     "price_usd": 2500.0,
-     "price_per_call_usd": 0.025,"validity_days": 365, "best_for": "Mid-scale production"},
+     "price_per_call_usd": 0.025,"validity_days": 365, "best_for": "Продакшн середнього масштабу"},
     {"id": "scale",   "name": "Scale",   "credits": 1_000_000,   "price_usd": 20000.0,
-     "price_per_call_usd": 0.02, "validity_days": 365, "best_for": "Enterprise / integrator"},
+     "price_per_call_usd": 0.02, "validity_days": 365, "best_for": "Enterprise / інтегратор"},
 ]
 
 

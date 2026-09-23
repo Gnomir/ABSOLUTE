@@ -97,17 +97,17 @@ def _parse_prefilter_csv(
         try:
             content = gzip.decompress(content)
         except OSError as exc:
-            raise ValueError(f"Failed to decompress .gz file: {exc}")
+            raise ValueError(f"Не вдалося розпакувати .gz файл: {exc}")
 
     text_content = content.decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(text_content))
     if not reader.fieldnames:
-        raise ValueError("Empty or invalid CSV file")
+        raise ValueError("Порожній або некоректний CSV-файл")
 
     fieldnames_lower = {fn.strip().lower(): fn for fn in reader.fieldnames if fn}
     smiles_key = fieldnames_lower.get("smiles")
     if smiles_key is None:
-        raise ValueError("Missing required column: smiles")
+        raise ValueError("Відсутня обов'язкова колонка: smiles")
     id_key = fieldnames_lower.get("id") or fieldnames_lower.get("compound_id")
     n_key = fieldnames_lower.get("n") or fieldnames_lower.get("pharmacophore_dim_n")
 
@@ -132,7 +132,7 @@ def _parse_prefilter_csv(
         candidates.append((compound_id, smiles, dim_n))
 
     if not candidates:
-        raise ValueError("No valid rows with a non-empty 'smiles' column found")
+        raise ValueError("Не знайдено жодного валідного рядка з непорожньою колонкою 'smiles'")
     return candidates
 
 
@@ -339,11 +339,11 @@ async def upload_prefilter_batch(
     account_id = await resolve_account_id(request)
 
     if not file.filename or not file.filename.lower().endswith((".csv", ".csv.gz", ".gz", ".txt")):
-        raise HTTPException(400, "Only .csv, .csv.gz, or .txt files are supported")
+        raise HTTPException(400, "Підтримуються лише файли .csv, .csv.gz або .txt")
 
     content = await file.read()
     if len(content) > _MAX_UPLOAD_BYTES:
-        raise HTTPException(400, f"File exceeds {_MAX_UPLOAD_BYTES // 1_048_576} MB limit")
+        raise HTTPException(400, f"Файл перевищує ліміт {_MAX_UPLOAD_BYTES // 1_048_576} МБ")
 
     try:
         candidates = _parse_prefilter_csv(content, file.filename, pharmacophore_dim_n)
@@ -432,9 +432,9 @@ async def get_prefilter_job(
     job = await get_job(job_id, results_limit=max(1, min(results_limit, 1000)),
                          results_offset=max(0, results_offset))
     if job is None:
-        raise HTTPException(404, "Job not found")
+        raise HTTPException(404, "Завдання не знайдено")
     if job["account_id"] != account_id:
-        raise HTTPException(403, "You do not have access to this job")
+        raise HTTPException(403, "У вас немає доступу до цього завдання")
 
     return {"status": "ok", **job}
 
@@ -458,15 +458,15 @@ async def export_prefilter_job_for_docking(
 
     job = await get_job(job_id, results_limit=top_n, results_offset=0)
     if job is None:
-        raise HTTPException(404, "Job not found")
+        raise HTTPException(404, "Завдання не знайдено")
     if job["account_id"] != account_id:
-        raise HTTPException(403, "You do not have access to this job")
+        raise HTTPException(403, "У вас немає доступу до цього завдання")
     if job["status"] != "completed":
         raise HTTPException(
-            400, f"Job status is '{job['status']}', not 'completed' -- "
-                 f"docking export requires a finished cascade run.")
+            400, f"Статус завдання — '{job['status']}', а не 'completed' -- "
+                 f"експорт для докінгу потребує завершеного прогону каскаду.")
     if not job["results"]:
-        raise HTTPException(400, "This job has no surviving compounds to export.")
+        raise HTTPException(400, "У цього завдання немає сполук, що вижили, для експорту.")
 
     # Gated on the real number of compounds actually being 3D-embedded
     # (top_n after the DB's own LIMIT), same _check_domain_license_or_credit

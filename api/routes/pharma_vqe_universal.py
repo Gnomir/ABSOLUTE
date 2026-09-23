@@ -105,7 +105,7 @@ class UniversalVQERequest(BaseModel):
     @classmethod
     def validate_basis(cls, v):
         if v not in _SUPPORTED_BASIS_SETS:
-            raise ValueError(f"basis_set must be one of {_SUPPORTED_BASIS_SETS}")
+            raise ValueError(f"basis_set має бути одним з {_SUPPORTED_BASIS_SETS}")
         return v
 
 
@@ -139,9 +139,9 @@ async def get_universal_vqe_job(job_id: str, request: Request):
 
     job = await get_job(job_id)
     if job is None:
-        raise HTTPException(404, "Job not found")
+        raise HTTPException(404, "Завдання не знайдено")
     if job["account_id"] != account_id:
-        raise HTTPException(403, "You do not have access to this job")
+        raise HTTPException(403, "У вас немає доступу до цього завдання")
 
     return {"status": "ok", **job}
 
@@ -169,21 +169,21 @@ async def universal_vqe_capabilities():
         "canonical_endpoint_prefix": "/pharma/ab-initio-vqe",
         "legacy_endpoint_prefix_deprecated": "/pharma/vqe/universal",
         "description": (
-            "Real ab initio ground-state energy: SMILES -> RDKit 3D geometry "
-            "-> PySCF Hartree-Fock -> OpenFermion Jordan-Wigner mapping -> "
-            "UCCSD-singlet VQE (classically simulated via scipy.sparse, no "
-            "quantum hardware) + exact diagonalization as an independent "
-            "ground-truth reference."
+            "Реальна ab initio енергія основного стану: SMILES -> 3D-геометрія RDKit "
+            "-> Хартрі-Фок PySCF -> відображення Джордана-Вігнера OpenFermion -> "
+            "UCCSD-singlet VQE (класично симулюється через scipy.sparse, без "
+            "квантового апаратного забезпечення) + точна діагоналізація як незалежний "
+            "еталон достовірності."
         ),
         "differs_from": {
             "endpoint": "POST /pharma/vqe",
             "how": (
-                "That endpoint takes a molecular FORMULA (e.g. 'H2O') and "
-                "looks up one of 8 tabulated reference energies, modulated "
-                "by the O(1) amplitude formula — no electronic integrals, "
-                "no Hamiltonian, no real optimization (by its own "
-                "docstring). This endpoint takes a SMILES string and "
-                "actually computes the electronic structure."
+                "Той ендпоінт приймає молекулярну ФОРМУЛУ (напр. 'H2O') і "
+                "шукає одну з 8 табульованих еталонних енергій, модульовану "
+                "формулою O(1)-амплітуди — без електронних інтегралів, "
+                "без гамільтоніана, без реальної оптимізації (за власним "
+                "докстрінгом). Цей ендпоінт приймає рядок SMILES і "
+                "справді обчислює електронну структуру."
             ),
         },
         "ansatz": "UCCSD_singlet",

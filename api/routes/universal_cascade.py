@@ -73,8 +73,8 @@ _job_store: OrderedDict[str, dict] = OrderedDict()
 
 _TEMPLATES: Dict[str, Dict[str, Any]] = {
     "pharma": {
-        "name": "Pharmaceutical Drug Discovery",
-        "description": "Standard sector-prune/RO5/ADMET/VQE cascade for oral drug-like molecules",
+        "name": "Фармацевтичний пошук препаратів",
+        "description": "Стандартний каскад sector-prune/RO5/ADMET/VQE для пероральних drug-like молекул",
         "stages": [
             {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
             {"stage_type": "lipinski",     "min_score": 0.50, "top_k_pct": 50.0},
@@ -90,8 +90,8 @@ _TEMPLATES: Dict[str, Dict[str, Any]] = {
         "target_hit_pct": 0.3,
     },
     "antibiotic": {
-        "name": "Antibiotic Discovery",
-        "description": "Looser Lipinski (permits larger/polar compounds), tighter ADMET for gut safety",
+        "name": "Пошук антибіотиків",
+        "description": "М'якший Lipinski (дозволяє більші/полярні сполуки), жорсткіший ADMET для безпеки ШКТ",
         "stages": [
             {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
             {"stage_type": "lipinski",     "min_score": 0.35, "top_k_pct": 60.0},
@@ -105,8 +105,8 @@ _TEMPLATES: Dict[str, Dict[str, Any]] = {
         "target_hit_pct": 0.25,
     },
     "antiviral": {
-        "name": "Antiviral Drug Discovery",
-        "description": "Binding affinity priority; strong VQE composite threshold",
+        "name": "Пошук противірусних препаратів",
+        "description": "Пріоритет спорідненості зв'язування; строгий композитний поріг VQE",
         "stages": [
             {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
             {"stage_type": "lipinski",     "min_score": 0.40, "top_k_pct": 55.0},
@@ -117,8 +117,8 @@ _TEMPLATES: Dict[str, Dict[str, Any]] = {
         "target_hit_pct": 0.28,
     },
     "materials": {
-        "name": "Materials Science",
-        "description": "2-stage filter (Lipinski + ADMET only); no VQE — optimised for non-drug compounds",
+        "name": "Матеріалознавство",
+        "description": "2-етапний фільтр (лише Lipinski + ADMET); без VQE — оптимізовано для сполук, що не є препаратами",
         "stages": [
             {"stage_type": "lipinski", "min_score": 0.30, "top_k_pct": 70.0},
             {"stage_type": "admet",    "min_score": 0.35, "top_k_pct": 40.0},
@@ -126,8 +126,8 @@ _TEMPLATES: Dict[str, Dict[str, Any]] = {
         "target_hit_pct": 15.0,
     },
     "genomics": {
-        "name": "Genomics / Nucleotide Analogs",
-        "description": "Nucleoside/nucleotide analog discovery; moderate Lipinski, balanced VQE",
+        "name": "Геноміка / нуклеотидні аналоги",
+        "description": "Пошук нуклеозидних/нуклеотидних аналогів; помірний Lipinski, збалансований VQE",
         "stages": [
             {"stage_type": "sector_prune", "min_score": 0.50, "top_k_pct": 20.0},
             {"stage_type": "lipinski",     "min_score": 0.45, "top_k_pct": 55.0},
@@ -328,7 +328,7 @@ class UCFRequest(BaseModel):
     @classmethod
     def _val_template(cls, v: str) -> str:
         if v not in _TEMPLATES:
-            raise ValueError(f"template must be one of: {', '.join(_TEMPLATES)}")
+            raise ValueError(f"template має бути одним з: {', '.join(_TEMPLATES)}")
         return v
 
     @field_validator("mode")
@@ -336,7 +336,7 @@ class UCFRequest(BaseModel):
     def _val_mode(cls, v: str) -> str:
         v_up = v.upper()
         if v_up not in _MODES:
-            raise ValueError(f"mode must be one of: {', '.join(sorted(_MODES))}")
+            raise ValueError(f"mode має бути одним з: {', '.join(sorted(_MODES))}")
         return v_up
 
 
@@ -385,7 +385,7 @@ async def universal_screen(body: UCFRequest, request: Request):
         raise HTTPException(
             status_code=400,
             detail={"error": "CUSTOM_STAGES_REQUIRED",
-                    "message": "custom_stages must be provided for CUSTOM mode."},
+                    "message": "Для режиму CUSTOM потрібно надати custom_stages."},
         )
 
     # ── O(1) amplitude oracle ─────────────────────────────────────────────────
@@ -400,9 +400,9 @@ async def universal_screen(body: UCFRequest, request: Request):
         real_total, real_compounds = await _fetch_real_library_sample(user_id, body.library_id)
         if real_total == 0:
             raise HTTPException(
-                404, "No compounds found in your compound_library — "
-                     "upload one via POST /pharma/library/upload first, "
-                     "or omit use_real_library for the synthetic demonstration mode.")
+                404, "У вашій compound_library не знайдено сполук — "
+                     "спершу завантажте її через POST /pharma/library/upload, "
+                     "або не вказуйте use_real_library для синтетичного демонстраційного режиму.")
         n_compounds = real_total          # honest: real count, not the request's guess
         compounds = real_compounds
         n_sample = len(real_compounds)

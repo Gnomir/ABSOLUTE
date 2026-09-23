@@ -167,7 +167,7 @@ def require_admin_role(token: str) -> Dict[str, Any]:
     if not role or role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin privileges required",
+            detail="Потрібні права адміністратора",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return payload

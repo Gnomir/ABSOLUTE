@@ -119,11 +119,11 @@ async def upload_unified_pipeline_batch(
     account_id = await resolve_account_id(request)
 
     if not file.filename or not file.filename.lower().endswith((".csv", ".csv.gz", ".gz", ".txt")):
-        raise HTTPException(400, "Only .csv, .csv.gz, or .txt files are supported")
+        raise HTTPException(400, "Підтримуються лише файли .csv, .csv.gz або .txt")
 
     content = await file.read()
     if len(content) > _MAX_UPLOAD_BYTES:
-        raise HTTPException(400, f"File exceeds {_MAX_UPLOAD_BYTES // 1_048_576} MB limit")
+        raise HTTPException(400, f"Файл перевищує ліміт {_MAX_UPLOAD_BYTES // 1_048_576} МБ")
 
     try:
         candidates = _parse_prefilter_csv(content, file.filename, pharmacophore_dim_n)
@@ -207,8 +207,8 @@ async def get_unified_pipeline_job(
     job = await get_job(job_id, results_limit=max(1, min(results_limit, 1000)),
                          results_offset=max(0, results_offset))
     if job is None:
-        raise HTTPException(404, "Job not found")
+        raise HTTPException(404, "Завдання не знайдено")
     if job["account_id"] != account_id:
-        raise HTTPException(403, "You do not have access to this job")
+        raise HTTPException(403, "У вас немає доступу до цього завдання")
 
     return {"status": "ok", **job}

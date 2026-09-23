@@ -176,14 +176,14 @@ class CreateKeyRequest(BaseModel):
     @classmethod
     def validate_env(cls, v: str) -> str:
         if v not in ("live", "test"):
-            raise ValueError("environment must be 'live' or 'test'")
+            raise ValueError("environment має бути 'live' або 'test'")
         return v
 
     @field_validator("tier")
     @classmethod
     def validate_tier(cls, v: str) -> str:
         if v not in _TIER_CONFIG:
-            raise ValueError(f"tier must be one of: {list(_TIER_CONFIG)}")
+            raise ValueError(f"tier має бути одним з: {list(_TIER_CONFIG)}")
         return v
 
 
@@ -217,7 +217,7 @@ class UpdateWebhookRequest(BaseModel):
     @classmethod
     def validate_url(cls, v: Optional[str]) -> Optional[str]:
         if v and not v.startswith("https://"):
-            raise ValueError("webhook_url must use HTTPS")
+            raise ValueError("webhook_url має використовувати HTTPS")
         return v
 
 
@@ -230,7 +230,7 @@ class SandboxComputeRequest(BaseModel):
     def validate_targets(cls, v: List[float]) -> List[float]:
         for t in v:
             if not (0.0 < t < 1.0):
-                raise ValueError("Each target must be in (0, 1)")
+                raise ValueError("Кожен target має бути в (0, 1)")
         return v
 
 
@@ -243,7 +243,7 @@ class SandboxRunRequest(BaseModel):
     def validate_slug(cls, v: str) -> str:
         valid = {e["slug"] for e in _SANDBOX_CATALOG}
         if v not in valid:
-            raise ValueError(f"Unknown sandbox slug. Valid: {sorted(valid)}")
+            raise ValueError(f"Невідомий sandbox slug. Допустимі: {sorted(valid)}")
         return v
 
 
@@ -301,7 +301,7 @@ async def create_key(
         if active_count >= _MAX_KEYS_PER_USER:
             raise HTTPException(
                 status_code=400,
-                detail=f"Max {_MAX_KEYS_PER_USER} active keys per account.",
+                detail=f"Максимум {_MAX_KEYS_PER_USER} активних ключів на акаунт.",
             )
 
         raw_key = _generate_raw_key(body.environment)
@@ -385,7 +385,7 @@ async def revoke_key(
         )
         row = result.scalars().first()
         if not row:
-            raise HTTPException(status_code=404, detail="Key not found.")
+            raise HTTPException(status_code=404, detail="Ключ не знайдено.")
         row.is_active = False
         await session.commit()
 
@@ -453,7 +453,7 @@ async def set_webhook(
         )
         row = result.scalars().first()
         if not row:
-            raise HTTPException(status_code=404, detail="Key not found.")
+            raise HTTPException(status_code=404, detail="Ключ не знайдено.")
         row.webhook_url = body.webhook_url
         row.webhook_secret = body.webhook_secret
         await session.commit()
@@ -533,7 +533,7 @@ async def sandbox_run(body: SandboxRunRequest, request: Request):
         "params_received":  body.params,
         "response":         entry["mock_response"],
         "sandbox":          True,
-        "note":             "Deterministic mock. No credits consumed. Not legally binding.",
+        "note":             "Детермінований мок. Кредити не витрачаються. Юридичної сили не має.",
     }
 
 
@@ -558,7 +558,7 @@ async def admin_overview(
 ):
     """Admin: all developer keys + usage totals."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required.")
+        raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора.")
 
     from api.db.database import AsyncSessionLocal
     from api.db.models import DeveloperApiKey
@@ -1034,7 +1034,7 @@ class NotificationRuleCreate(BaseModel):
     @classmethod
     def _chk_trigger(cls, v: str) -> str:
         if v not in _VALID_TRIGGERS:
-            raise ValueError(f"trigger_type must be one of {sorted(_VALID_TRIGGERS)}")
+            raise ValueError(f"trigger_type має бути одним з {sorted(_VALID_TRIGGERS)}")
         return v
 
     @field_validator("threshold")
@@ -1043,17 +1043,17 @@ class NotificationRuleCreate(BaseModel):
         trigger = (info.data or {}).get("trigger_type", "")
         if trigger in ("usage_pct", "error_rate", "daily_limit"):
             if not (0.0 <= v <= 100.0):
-                raise ValueError("threshold must be in [0, 100] for this trigger type")
+                raise ValueError("threshold має бути в [0, 100] для цього типу тригера")
         elif trigger == "calls_spike":
             if v < 1:
-                raise ValueError("threshold must be >= 1 for calls_spike")
+                raise ValueError("threshold має бути >= 1 для calls_spike")
         return v
 
     @field_validator("channel")
     @classmethod
     def _chk_channel(cls, v: str) -> str:
         if v not in _VALID_CHANNELS:
-            raise ValueError(f"channel must be one of {sorted(_VALID_CHANNELS)}")
+            raise ValueError(f"channel має бути одним з {sorted(_VALID_CHANNELS)}")
         return v
 
     @field_validator("destination")
@@ -1062,10 +1062,10 @@ class NotificationRuleCreate(BaseModel):
         channel = (info.data or {}).get("channel", "")
         if channel == "email":
             if "@" not in v or "." not in v.split("@")[-1]:
-                raise ValueError("destination must be a valid email address")
+                raise ValueError("destination має бути дійсною email-адресою")
         elif channel == "webhook":
             if not (v.startswith("http://") or v.startswith("https://")):
-                raise ValueError("destination must be a valid http(s) URL for webhook channel")
+                raise ValueError("destination має бути дійсним http(s) URL для webhook-каналу")
         return v
 
 
@@ -1100,7 +1100,7 @@ async def delete_notification(rule_id: str, current_user: dict = Depends(get_cur
     rules = _NOTIFICATION_RULES.get(user_id, [])
     updated = [r for r in rules if r["id"] != rule_id]
     if len(updated) == len(rules):
-        raise HTTPException(status_code=404, detail="Notification rule not found")
+        raise HTTPException(status_code=404, detail="Правило сповіщень не знайдено")
     _NOTIFICATION_RULES[user_id] = updated
 
 
@@ -1111,7 +1111,7 @@ async def toggle_notification(rule_id: str, current_user: dict = Depends(get_cur
         if rule["id"] == rule_id:
             rule["enabled"] = not rule["enabled"]
             return rule
-    raise HTTPException(status_code=404, detail="Notification rule not found")
+    raise HTTPException(status_code=404, detail="Правило сповіщень не знайдено")
 
 
 # ── Partner Program (in-memory MVP) ──────────────────────────────────────────
@@ -1146,14 +1146,14 @@ class PartnerApplicationCreate(BaseModel):
     @classmethod
     def _chk_tier(cls, v: str) -> str:
         if v not in _VALID_PARTNER_TIERS:
-            raise ValueError(f"partner_tier must be one of {sorted(_VALID_PARTNER_TIERS)}")
+            raise ValueError(f"partner_tier має бути одним з {sorted(_VALID_PARTNER_TIERS)}")
         return v
 
     @field_validator("website")
     @classmethod
     def _chk_website(cls, v: str) -> str:
         if not (v.startswith("http://") or v.startswith("https://")):
-            raise ValueError("website must be a valid http(s) URL")
+            raise ValueError("website має бути дійсним http(s) URL")
         return v
 
 
@@ -1165,7 +1165,7 @@ class PartnerReviewAction(BaseModel):
     @classmethod
     def _chk_action(cls, v: str) -> str:
         if v not in ("approve", "reject"):
-            raise ValueError("action must be 'approve' or 'reject'")
+            raise ValueError("action має бути 'approve' або 'reject'")
         return v
 
 
@@ -1177,7 +1177,7 @@ async def partner_apply(
     user_id = current_user.get("user_id") or current_user.get("sub")
     existing = _PARTNER_APPS.get(user_id)
     if existing and existing["status"] != "rejected":
-        raise HTTPException(status_code=409, detail="Application already exists. Delete or wait for review.")
+        raise HTTPException(status_code=409, detail="Заявка вже існує. Видаліть або дочекайтесь розгляду.")
     record = {
         "id":                      secrets.token_hex(8),
         "user_id":                 user_id,
@@ -1202,14 +1202,14 @@ async def partner_status(current_user: dict = Depends(get_current_user)):
     user_id = current_user.get("user_id") or current_user.get("sub")
     app = _PARTNER_APPS.get(user_id)
     if not app:
-        raise HTTPException(status_code=404, detail="No partner application found")
+        raise HTTPException(status_code=404, detail="Заявку партнера не знайдено")
     return app
 
 
 @router.get("/developer/partners")
 async def partner_list_all(current_user: dict = Depends(get_current_user)):
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
+        raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора")
     return {"applications": list(_PARTNER_APPS.values()), "total": len(_PARTNER_APPS)}
 
 
@@ -1220,10 +1220,10 @@ async def partner_review(
     current_user: dict = Depends(get_current_user),
 ):
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
+        raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора")
     app = _PARTNER_APPS.get(applicant_user_id)
     if not app:
-        raise HTTPException(status_code=404, detail="Application not found")
+        raise HTTPException(status_code=404, detail="Заявку не знайдено")
     app["status"] = "approved" if review.action == "approve" else "rejected"
     app["review_reason"] = review.reason
     app["reviewed_at"] = datetime.now(timezone.utc).isoformat()
@@ -1315,7 +1315,7 @@ async def set_rate_limit_override(
     if body.rpm > tier_max:
         raise HTTPException(
             status_code=400,
-            detail=f"rpm {body.rpm} exceeds tier ceiling {tier_max} for tier '{row.tier}'",
+            detail=f"rpm {body.rpm} перевищує стелю тарифу {tier_max} для тарифу '{row.tier}'",
         )
     _RATE_LIMIT_OVERRIDES[key_id] = {
         "rpm":         body.rpm,
@@ -1328,7 +1328,7 @@ async def set_rate_limit_override(
         "rpm":       body.rpm,
         "daily_limit": body.daily_limit,
         "note":      body.note,
-        "status":    "override set",
+        "status":    "перевизначення встановлено",
     }
 
 
@@ -1341,7 +1341,7 @@ async def clear_rate_limit_override(
     user_id = current_user.get("user_id") or current_user.get("sub")
     await _fetch_owned_key(key_id, user_id)
     if key_id not in _RATE_LIMIT_OVERRIDES:
-        raise HTTPException(status_code=404, detail="No override found for this key")
+        raise HTTPException(status_code=404, detail="Перевизначення для цього ключа не знайдено")
     del _RATE_LIMIT_OVERRIDES[key_id]
 
 
@@ -1556,14 +1556,14 @@ class TeamInviteRequest(BaseModel):
     @classmethod
     def _chk_email(cls, v: str) -> str:
         if "@" not in v or "." not in v.split("@")[-1]:
-            raise ValueError("email must be a valid address")
+            raise ValueError("email має бути дійсною адресою")
         return v.lower().strip()
 
     @field_validator("role")
     @classmethod
     def _chk_role(cls, v: str) -> str:
         if v not in _VALID_ROLES:
-            raise ValueError(f"role must be one of {sorted(_VALID_ROLES)}")
+            raise ValueError(f"role має бути одним з {sorted(_VALID_ROLES)}")
         return v
 
 
@@ -1574,7 +1574,7 @@ class TeamRoleUpdate(BaseModel):
     @classmethod
     def _chk_role(cls, v: str) -> str:
         if v not in _VALID_ROLES:
-            raise ValueError(f"role must be one of {sorted(_VALID_ROLES)}")
+            raise ValueError(f"role має бути одним з {sorted(_VALID_ROLES)}")
         return v
 
 
@@ -1595,7 +1595,7 @@ async def invite_team_member(
     user_id = current_user.get("user_id") or current_user.get("sub")
     existing = _TEAM_MEMBERS.get(user_id, [])
     if any(m["email"] == body.email for m in existing):
-        raise HTTPException(status_code=409, detail="Member already invited.")
+        raise HTTPException(status_code=409, detail="Учасника вже запрошено.")
     member = {
         "id":          secrets.token_hex(8),
         "email":       body.email,
@@ -1619,7 +1619,7 @@ async def remove_team_member(
     members = _TEAM_MEMBERS.get(user_id, [])
     updated = [m for m in members if m["id"] != member_id]
     if len(updated) == len(members):
-        raise HTTPException(status_code=404, detail="Member not found.")
+        raise HTTPException(status_code=404, detail="Учасника не знайдено.")
     _TEAM_MEMBERS[user_id] = updated
 
 
@@ -1635,7 +1635,7 @@ async def update_team_role(
         if m["id"] == member_id:
             m["role"] = body.role
             return m
-    raise HTTPException(status_code=404, detail="Member not found.")
+    raise HTTPException(status_code=404, detail="Учасника не знайдено.")
 
 
 # ── Playground (interactive API tester) ──────────────────────────────────────
@@ -1754,7 +1754,7 @@ class PlaygroundRunRequest(BaseModel):
     def _chk_slug(cls, v: str) -> str:
         valid = {e["slug"] for e in _PLAYGROUND_ENDPOINTS}
         if v not in valid:
-            raise ValueError(f"Unknown endpoint slug: {v!r}")
+            raise ValueError(f"Невідомий endpoint slug: {v!r}")
         return v
 
 
@@ -1885,21 +1885,21 @@ class DeveloperSettingsUpdate(BaseModel):
         if v == "":
             return v                        # empty = use account email
         if "@" not in v or "." not in v.split("@")[-1]:
-            raise ValueError("notification_email must be a valid email or empty string")
+            raise ValueError("notification_email має бути дійсним email або порожнім рядком")
         return v.lower()
 
     @field_validator("default_engine")
     @classmethod
     def _chk_engine(cls, v: str) -> str:
         if v not in _VALID_ENGINES:
-            raise ValueError(f"default_engine must be one of {sorted(_VALID_ENGINES)}")
+            raise ValueError(f"default_engine має бути одним з {sorted(_VALID_ENGINES)}")
         return v
 
     @field_validator("timezone")
     @classmethod
     def _chk_tz(cls, v: str) -> str:
         if v not in _VALID_TIMEZONES:
-            raise ValueError(f"timezone must be one of {sorted(_VALID_TIMEZONES)}")
+            raise ValueError(f"timezone має бути одним з {sorted(_VALID_TIMEZONES)}")
         return v
 
 
@@ -2508,7 +2508,7 @@ def _require_dev_key(request: Request) -> None:
     if not getattr(request.state, "developer_key_id", None):
         raise HTTPException(
             status_code=401,
-            detail="Valid AQOE developer API key required (X-API-Key or Authorization: Bearer aqoe_*).",
+            detail="Потрібен дійсний AQOE developer API-ключ (X-API-Key або Authorization: Bearer aqoe_*).",
         )
 
 
@@ -2526,5 +2526,5 @@ async def _fetch_owned_key(key_id: str, user_id: str):
         )
         row = result.scalars().first()
         if not row:
-            raise HTTPException(status_code=404, detail="Key not found.")
+            raise HTTPException(status_code=404, detail="Ключ не знайдено.")
         return row

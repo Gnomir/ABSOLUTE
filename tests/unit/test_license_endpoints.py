@@ -475,7 +475,7 @@ class TestRevokeSession:
         with patch("api.routes.license.get_current_user", new=AsyncMock(return_value=mock_user)):
             result = await revoke_session(session_id="revoke-me", request=mock_request)
 
-        assert "revocation" in result["message"].lower() or "acknowledged" in result["message"].lower()
+        assert "відклик" in result["message"].lower() or "підтверджено" in result["message"].lower()
 
     @pytest.mark.asyncio
     async def test_revoke_requires_license_key_header(self):
@@ -544,7 +544,7 @@ class TestGetComplianceScore:
 
         assert len(result.recommendations) > 0
         combined = " ".join(result.recommendations).lower()
-        assert "no issues" in combined or "good standing" in combined
+        assert "проблем не виявлено" in combined or "в порядку" in combined
 
     @pytest.mark.asyncio
     async def test_raises_404_for_unknown_key(self):
@@ -579,7 +579,7 @@ class TestRequestHardwareChange:
             with patch("api.routes.license._get_license_pg", new=AsyncMock(return_value=mock_row)):
                 result = await request_hardware_change(body=body, request=mock_request)
 
-        assert "submitted" in result["message"].lower()
+        assert "надіслано" in result["message"].lower()
         assert result["license_key"] == "TEST-STARTER-KEY-001"
         assert result["reason"] == "Replaced motherboard"
 

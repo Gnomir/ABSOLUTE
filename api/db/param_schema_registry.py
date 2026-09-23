@@ -62,7 +62,7 @@ PHARMA_SCHEMA: List[Dict] = [
     # ── Drug Screening ────────────────────────────────────────────────
     _p("pharma", "screen",
        "pharma.screen.default_binding_threshold_kcal_mol",
-       "Default Binding Energy Cutoff",
+       "Поріг енергії зв'язування за замовчуванням",
        "Мінімальна енергія зв'язування ΔG для Drug Hit. Нижче = сильніше зв'язування. "
        "Онкологія (кінази): -9.0 до -12.0. Anti-infective: -7.0 до -9.0. CNS: -8.5 до -10.5. "
        "Fragment screening: -5.0 до -7.0.",
@@ -72,7 +72,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "screen",
        "pharma.screen.qubits_per_compound",
-       "Qubits per Compound",
+       "Кубітів на сполуку",
        "Розмірність AQOE простору на одну молекулу при скринінгу. "
        "Вище = більша точність, більше ресурсів. Типово 5 (MW/logP/HBD/HBA/TPSA). "
        "Для 3D-скринінгу збільшіть до 8-10.",
@@ -81,7 +81,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "screen",
        "pharma.screen.amplitude_multiplier",
-       "Binding Energy Amplitude Multiplier",
+       "Множник амплітуди енергії зв'язування",
        "Коефіцієнт масштабування AQOE-амплітуди до енергії зв'язування. "
        "Вище значення = більший динамічний діапазон скорингу. "
        "Змінюйте тільки при калібруванні на відомі ліганди.",
@@ -90,7 +90,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "screen",
        "pharma.screen.lipinski.max_mw_daltons",
-       "Lipinski Rule of 5: Max Molecular Weight",
+       "Правило 5 Ліпінскі: макс. молекулярна маса",
        "Верхня межа MW для oral bioavailability filter. "
        "Стандарт Ro5: 500 Da. PROTACs/Macrocycles: 1000 Da. Fragment-based: 300 Da. "
        "Beyond-Ro5 (BRo5) сполуки: 700-1200 Da.",
@@ -100,7 +100,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "screen",
        "pharma.screen.lipinski.max_logp",
-       "Lipinski Rule of 5: Max LogP",
+       "Правило 5 Ліпінскі: макс. LogP",
        "Верхня межа ліпофільності для oral bioavailability. "
        "Стандарт: 5. CNS drugs: ≤ 3 (Pajouhesh 2004). GPCR ліганди: 3-5.",
        "float", 5.0, -2.0, 10.0, unit=None,
@@ -109,7 +109,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "screen",
        "pharma.screen.potency_thresholds.ultra_potent",
-       "pIC50 Threshold: ULTRA_POTENT",
+       "Поріг pIC50: ULTRA_POTENT",
        "Мінімальний pIC50 для класу ULTRA_POTENT (IC50 < 1 nM). "
        "Стандарт: 9.0. Для lead optimization: знизити до 8.5.",
        "float", 9.0, 7.0, 12.0, unit="pIC50",
@@ -118,7 +118,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "screen",
        "pharma.screen.potency_thresholds.potent",
-       "pIC50 Threshold: POTENT",
+       "Поріг pIC50: POTENT",
        "Мінімальний pIC50 для класу POTENT (IC50 10-100 nM). "
        "Стандарт: 7.0. Ранній hit finding: 6.0.",
        "float", 7.0, 5.0, 10.0, unit="pIC50",
@@ -127,7 +127,7 @@ PHARMA_SCHEMA: List[Dict] = [
     # ── ADMET ────────────────────────────────────────────────────────
     _p("pharma", "admet",
        "pharma.admet.verdict_thresholds.promising",
-       "ADMET Overall Score: PROMISING threshold",
+       "Загальний бал ADMET: поріг PROMISING",
        "Мінімальний загальний ADMET score для вердикту PROMISING. "
        "Стандарт: 0.55 (загальний скринінг). Lead optimization: 0.65. "
        "First-in-class exploratory: 0.45.",
@@ -136,7 +136,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.verdict_thresholds.borderline",
-       "ADMET Overall Score: BORDERLINE threshold",
+       "Загальний бал ADMET: поріг BORDERLINE",
        "Мінімальний score для вердикту BORDERLINE (потребує оптимізації). "
        "Нижче = POOR (відхилено).",
        "float", 0.30, 0.1, 0.7, unit=None,
@@ -144,7 +144,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.caco2.high_threshold",
-       "Caco-2 Permeability: HIGH threshold",
+       "Проникність Caco-2: поріг HIGH",
        "Поріг Papp для HIGH intestinal permeability. "
        "Стандарт: 0.65 (score). Artursson 1991: Papp > 10 nm/s = добра абсорбція. "
        "Для BCS Class I: збільшіть до 0.75.",
@@ -154,7 +154,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.bbb.tpsa_threshold_angstrom2",
-       "BBB Permeability: TPSA Threshold",
+       "Проникність ГЕБ (BBB): поріг TPSA",
        "Максимальна TPSA для класифікації CNS+ (Blood-Brain Barrier permeable). "
        "Стандарт: 90 Å². CNS оптимізований: 60 Å² (Pajouhesh 2004). "
        "Загальний oral: 140 Å².",
@@ -164,7 +164,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.bbb.max_mw_daltons",
-       "BBB Permeability: Max MW",
+       "Проникність ГЕБ (BBB): макс. MW",
        "Максимальна молекулярна маса для CNS+. "
        "Стандарт: 450 Da. Жорсткий CNS drug-like: 400 Da.",
        "float", 450.0, 200.0, 700.0, unit="Da",
@@ -172,7 +172,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.herg_risk.high_logp_threshold",
-       "hERG Risk: HIGH LogP Threshold",
+       "Ризик hERG: поріг LogP для HIGH",
        "LogP поріг для HIGH hERG cardiotoxicity risk. "
        "Стандарт: 4.5. Менш суворий (early discovery): 5.0. "
        "Дуже суворий (safety-critical): 3.5.",
@@ -182,7 +182,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.overall_weights.caco2",
-       "ADMET Overall: Caco-2 Weight",
+       "Загальний ADMET: вага Caco-2",
        "Вага Caco-2 permeability у загальному ADMET score. "
        "Збільшіть для oral drug programs. Зменшіть для IV/topical.",
        "float", 0.8, 0.1, 2.0, unit=None,
@@ -190,7 +190,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.overall_weights.herg",
-       "ADMET Overall: hERG Weight",
+       "Загальний ADMET: вага hERG",
        "Вага hERG risk у загальному ADMET score. "
        "Збільшіть для safety-critical programs (серцеві препарати).",
        "float", 0.9, 0.1, 2.0, unit=None,
@@ -198,7 +198,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "admet",
        "pharma.admet.overall_weights.ames",
-       "ADMET Overall: AMES Mutagenicity Weight",
+       "Загальний ADMET: вага мутагенності AMES",
        "Вага AMES mutagenicity у загальному ADMET score. "
        "1.0 = повна вага (стандарт). Знизьте до 0.5 для non-drug cosmetics.",
        "float", 1.0, 0.1, 2.0, unit=None,
@@ -207,7 +207,7 @@ PHARMA_SCHEMA: List[Dict] = [
     # ── QED Weights ─────────────────────────────────────────────────
     _p("pharma", None,
        "pharma.qed.weights.mw",
-       "QED: Molecular Weight Weight",
+       "QED: вага молекулярної маси",
        "Вага MW у функції QED (Bickerton 2012). "
        "Стандарт: 0.66. Fragment-based: підвищіть до 1.0 (легші молекули бажані). "
        "PROTACs: знизьте до 0.3.",
@@ -217,7 +217,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", None,
        "pharma.qed.weights.logp",
-       "QED: LogP Weight",
+       "QED: вага LogP",
        "Вага ліпофільності у QED. Стандарт: 0.84.",
        "float", 0.84, 0.05, 2.0, unit=None,
        scientific_ref="Bickerton GR (2012) Nature Chem 4:90-98.",
@@ -225,7 +225,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", None,
        "pharma.qed.weights.tpsa",
-       "QED: TPSA Weight",
+       "QED: вага TPSA",
        "Вага TPSA у QED. CNS programs: збільшіть (полярність важлива для BBB).",
        "float", 0.67, 0.05, 2.0, unit=None,
        scientific_ref="Bickerton GR (2012) Nature Chem 4:90-98.",
@@ -233,7 +233,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", None,
        "pharma.qed.gaussian.mw_center",
-       "QED Gaussian: MW Center",
+       "QED Gaussian: центр MW",
        "Центр Gaussian desirability функції для MW. "
        "Стандарт: 335.35 Da (FDA drug median). Fragment libraries: 200 Da. "
        "Macrocycles: 500 Da.",
@@ -243,7 +243,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", None,
        "pharma.qed.gaussian.logp_center",
-       "QED Gaussian: LogP Center",
+       "QED Gaussian: центр LogP",
        "Центр Gaussian функції для logP. "
        "Стандарт: 2.5 (Rule of 5). CNS: 1.5-2.5. GPCR ліганди: 3.0-4.0.",
        "float", 2.5, -1.0, 6.0, unit=None,
@@ -252,7 +252,7 @@ PHARMA_SCHEMA: List[Dict] = [
     # ── VQE ─────────────────────────────────────────────────────────
     _p("pharma", "vqe",
        "pharma.vqe.convergence_threshold",
-       "VQE Convergence Threshold",
+       "Поріг збіжності VQE",
        "Допуск збіжності для VQE (Variational Quantum Eigensolver). "
        "Стандарт: 1e-6 Hartree. Швидкий скринінг: 1e-4. "
        "Публікаційна точність: 1e-8.",
@@ -262,7 +262,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "vqe",
        "pharma.vqe.max_iterations",
-       "VQE Max Iterations",
+       "Макс. ітерацій VQE",
        "Максимальна кількість ітерацій оптимізатора VQE. "
        "Стандарт: 100. Для складних молекул (>10 атомів): 200-500.",
        "int", 100, 5, 1000, unit=None,
@@ -270,7 +270,7 @@ PHARMA_SCHEMA: List[Dict] = [
 
     _p("pharma", "fold",
        "pharma.folding.temperature_kelvin",
-       "Protein Folding Reference Temperature",
+       "Референсна температура згортання білка",
        "Температура для розрахунків folding stability ΔG. "
        "Стандарт: 310.15 K (37°C, фізіологічна). "
        "Термофільні білки: 328-370 K. Кріофільні: 277-283 K.",
@@ -907,7 +907,7 @@ CHEMISTRY_SCHEMA: List[Dict] = [
 
     _p("chemistry", "vqe_compute",
        "chemistry.vqe.convergence_threshold",
-       "VQE Convergence Threshold",
+       "Поріг збіжності VQE",
        "Допуск збіжності VQE в одиницях Hartree. "
        "Стандарт: 1e-6. Точний (публікації): 1e-8. Швидкий: 1e-4.",
        "float", 1e-6, 1e-10, 1e-3, unit="Hartree",
@@ -916,7 +916,7 @@ CHEMISTRY_SCHEMA: List[Dict] = [
 
     _p("chemistry", "reaction_kinetics",
        "chemistry.kinetics.reference_temperature_kelvin",
-       "Reaction Kinetics: Reference Temperature",
+       "Кінетика реакції: референсна температура",
        "Температура для Arrhenius розрахунків. "
        "Стандарт: 298.15 K (25°C). Промислові реактори: 500-1000 K. "
        "Біохімічні: 310.15 K (37°C).",
@@ -926,7 +926,7 @@ CHEMISTRY_SCHEMA: List[Dict] = [
 
     _p("chemistry", "bond_analysis",
        "chemistry.bond.energy_tolerance_kj_mol",
-       "Bond Analysis: Energy Tolerance",
+       "Аналіз зв'язків: допуск енергії",
        "Допуск для порівняння енергій зв'язку. "
        "Стандарт: 5.0 kJ/mol (~1 kcal/mol). Суворий: 1.0 kJ/mol.",
        "float", 5.0, 0.1, 50.0, unit="kJ/mol",
@@ -934,7 +934,7 @@ CHEMISTRY_SCHEMA: List[Dict] = [
 
     _p("chemistry", "electronegativity",
        "chemistry.en.polarity_ionic_threshold",
-       "Electronegativity: Ionic Bond Threshold",
+       "Електронегативність: поріг іонного зв'язку",
        "Різниця EN вище якої зв'язок класифікується як IONIC (Pauling scale). "
        "Стандарт Pauling: 1.7. Строгий: 2.0.",
        "float", 1.7, 1.0, 3.0, unit="Pauling",

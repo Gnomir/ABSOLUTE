@@ -115,7 +115,7 @@ class TestPostgreSQLLive:
 
             result = await update_me(body, mock_request)
 
-            assert result["message"] == "Profile updated"
+            assert result["message"] == "Профіль оновлено"
             print(f"[PASS] Profile update successful for legitimate data")
 
         # Test 2: SQL injection attempt (should be safely parameterized)
@@ -131,7 +131,7 @@ class TestPostgreSQLLive:
             # This should NOT crash or execute malicious SQL - company field will be safely parameterized
             result = await update_me(malicious_body, mock_request)
 
-            assert result["message"] == "Profile updated"
+            assert result["message"] == "Профіль оновлено"
             print(f"[PASS] SQL injection attempt safely handled")
 
         # Cleanup test user
@@ -439,7 +439,7 @@ async def update_company(body, request):
             )
             await session.commit()
 
-    return {"message": "Profile updated", "user_id": user_id}
+    return {"message": "Профіль оновлено", "user_id": user_id}
 
 
 # ============================================================================

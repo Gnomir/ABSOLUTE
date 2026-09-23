@@ -169,7 +169,7 @@ async def _gate_free_tier(request: Request, endpoint: str, tool: str = "chemistr
     if uid is None:
         raise HTTPException(
             status_code=401,
-            detail="License validation required, or sign in for the free credit tier.",
+            detail="Потрібна валідна ліцензія або вхід для безкоштовного кредитного тарифу.",
         )
     from api.utils.credit_manager import deduct_credit
 
@@ -178,8 +178,8 @@ async def _gate_free_tier(request: Request, endpoint: str, tool: str = "chemistr
         raise HTTPException(
             status_code=402,
             detail=(
-                "Free tier credit balance is 0. "
-                "Add a license key, or top up credits at /billing/credits."
+                "Баланс кредитів безкоштовного тарифу — 0. "
+                "Додайте ліцензійний ключ або поповніть кредити на /billing/credits."
             ),
         )
 
@@ -205,7 +205,7 @@ class MoleculeInput(BaseModel):
             return v
         invalid = set(v) - _SMILES_ALLOWED
         if invalid:
-            raise ValueError(f"Invalid SMILES characters: {invalid}")
+            raise ValueError(f"Недопустимі символи SMILES: {invalid}")
         return v
 
     @field_validator("basis_set")
@@ -369,7 +369,7 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
             "hba_estimate": hba,
             "lipinski_pass": mw < 500 and logp < 5 and hbd <= 5 and hba <= 10,
             "ionization_state": ionization_state,
-            "note": "Estimates from formula + Henderson-Hasselbalch ionization — provide measured descriptors for precision",
+            "note": "Оцінки з формули + іонізація Гендерсона-Гассельбаха — для точності надайте виміряні дескриптори",
         }
 
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -449,7 +449,7 @@ async def analyze_molecule(request: Request, body: AnalyzeRequest):
     await _persist(
         user_id=uid,
         operation="analyze",
-        label=f"Analyze {mol.formula} ({mol.basis_set})",
+        label=f"Аналіз {mol.formula} ({mol.basis_set})",
         params={"formula": mol.formula,
                 "basis_set": mol.basis_set, "smiles": mol.smiles},
         result=profile,
@@ -554,7 +554,7 @@ async def compare_molecules(request: Request, body: CompareRequest):
     await _persist(
         user_id=uid,
         operation="compare",
-        label=f"Compare {fa} vs {fb}",
+        label=f"Порівняння {fa} і {fb}",
         params={"formula_a": fa, "formula_b": fb},
         result=comparison,
         amplitude=(vqe_a["amplitude"] + vqe_b["amplitude"]) / 2,
@@ -655,7 +655,7 @@ async def list_molecules():
     return {
         "count": len(molecules),
         "molecules": molecules,
-        "note": "Unknown molecules are estimated via atomic number sum",
+        "note": "Невідомі молекули оцінюються за сумою атомних номерів",
     }
 
 
@@ -973,27 +973,27 @@ async def capabilities():
     """PharmaChem module capabilities and shared algorithm documentation."""
     return {
         "module": "pharma_chem",
-        "description": "Unified molecular intelligence — shared VITAEngine oracle for pharma + chemistry",
-        "shared_core": "VITAEngine → A.B.S.O.L.U.T.E. O(1) amplitude oracle",
+        "description": "Уніфікований молекулярний інтелект — спільний оракул VITAEngine для pharma + chemistry",
+        "shared_core": "VITAEngine → амплітудний оракул A.B.S.O.L.U.T.E. O(1)",
         "endpoints": [
             {"path": "/pharma-chem/analyze",       "method": "POST",
-                "description": "Full molecular profile"},
+                "description": "Повний молекулярний профіль"},
             {"path": "/pharma-chem/compare",       "method": "POST",
-                "description": "Side-by-side comparison"},
+                "description": "Порівняння сполук пліч-о-пліч"},
             {"path": "/pharma-chem/reaction",      "method": "POST",
-                "description": "Reaction ΔH + kinetics"},
+                "description": "ΔH реакції + кінетика"},
             {"path": "/pharma-chem/lookup",        "method": "POST",
-                "description": "Name/SMILES/formula → PubChem profile"},
+                "description": "Назва/SMILES/формула → профіль PubChem"},
             {"path": "/pharma-chem/batch-lookup",  "method": "POST",
-                "description": "Batch molecule screening (up to 200)"},
+                "description": "Пакетний скринінг молекул (до 200)"},
             {"path": "/pharma-chem/protein",       "method": "POST",
-                "description": "Protein name/UniProt ID → AlphaFold structure"},
+                "description": "Назва білка/UniProt ID → структура AlphaFold"},
             {"path": "/pharma-chem/protein-batch", "method": "POST",
-                "description": "Batch protein lookup (up to 50)"},
+                "description": "Пакетний пошук білків (до 50)"},
             {"path": "/pharma-chem/molecules",     "method": "GET",
-                "description": "Extended molecule library"},
+                "description": "Розширена бібліотека молекул"},
             {"path": "/pharma-chem/stats",         "method": "GET",
-                "description": "DB analytics"},
+                "description": "Аналітика БД"},
         ],
         "algorithms": {
             "vqe": "Jordan-Wigner mapping, 2 qubits/electron, 24 molecules, 3 basis sets",

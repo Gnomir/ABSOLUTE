@@ -119,7 +119,7 @@ class TestParseCsv:
         from api.routes.pharma_library import _parse_csv
         rows = [{"name": "X", "formula": "C6H12"}]   # missing smiles
         content = _make_csv(rows)
-        with pytest.raises(ValueError, match="Missing required"):
+        with pytest.raises(ValueError, match="Відсутні обов'язкові"):
             _parse_csv(content)
 
     def test_respects_max_rows(self):
@@ -277,13 +277,13 @@ class TestUploadEndpoint:
         big = b"name,smiles\n" + b"x," * (6 * 1024 * 1024)
         resp = self._upload(client, big)
         assert resp.status_code == 400
-        assert "large" in resp.json()["detail"].lower()
+        assert "завеликий" in resp.json()["detail"].lower()
 
     def test_upload_missing_required_col(self, client):
         bad_csv = b"name,formula\nTest,C6H12\n"
         resp = self._upload(client, bad_csv)
         assert resp.status_code == 400
-        assert "Missing required" in resp.json()["detail"]
+        assert "Відсутні обов'язкові" in resp.json()["detail"]
 
     def test_upload_empty_file(self, client):
         empty = b"name,smiles\n"   # header only, no data rows

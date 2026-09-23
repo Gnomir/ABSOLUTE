@@ -17,11 +17,15 @@ down_revision = "engine_pref_001_add_engine_preferences"
 branch_labels = None
 depends_on = None
 
+# K-229 (03.09.2026): price_cents halved for market fit vs comparable
+# cheminformatics tools — see audit/findings/K.md. Existing seeded rows
+# in a live DB are NOT touched by this file (ON CONFLICT DO NOTHING
+# below) — updated separately via a live UPDATE against the running DB.
 _PACKAGES = [
-    ("micro",   "Micro",       1_000,       5_000,  90,  "Prototype / PoC"),
-    ("starter", "Starter",    10_000,      40_000, 180,  "Small production workload"),
-    ("growth",  "Growth",    100_000,     250_000, 365,  "Mid-scale production"),
-    ("scale",   "Scale",   1_000_000,   2_000_000, 365,  "Enterprise / integrator"),
+    ("micro",   "Micro",       1_000,       2_500,  90,  "Прототип / PoC"),
+    ("starter", "Starter",    10_000,      20_000, 180,  "Невелике продакшн-навантаження"),
+    ("growth",  "Growth",    100_000,     125_000, 365,  "Продакшн середнього масштабу"),
+    ("scale",   "Scale",   1_000_000,   1_000_000, 365,  "Enterprise / інтегратор"),
 ]
 
 

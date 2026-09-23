@@ -118,7 +118,7 @@ class StageConfig(BaseModel):
     def _val_stage_type(cls, v: str) -> str:
         if v not in ("sector_prune", "lipinski", "admet", "vqe"):
             raise ValueError(
-                "stage_type must be 'sector_prune', 'lipinski', 'admet', or 'vqe'")
+                "stage_type має бути 'sector_prune', 'lipinski', 'admet' або 'vqe'")
         return v
 
 
@@ -558,7 +558,7 @@ def _analyze_landscape_smoothness(top_candidates: List[dict]) -> Optional[dict]:
 
     return {
         "method": "ricci_flow_landscape_smoothing",
-        "note": "Diagnostic only -- does not change which compounds were selected.",
+        "note": "Лише діагностика -- не змінює те, які сполуки було відібрано.",
         "grid_size": f"{grid_n}x{grid_n}",
         "descriptor_axes": ["mw", "logp"],
         "iterations": iterations,
@@ -601,7 +601,7 @@ async def _gate_free_tier(
     if uid is None:
         raise HTTPException(
             status_code=401,
-            detail="License validation required, or sign in for the free credit tier.",
+            detail="Потрібна валідна ліцензія або вхід для безкоштовного кредитного тарифу.",
         )
     from api.utils.credit_manager import deduct_credit
 
@@ -610,8 +610,8 @@ async def _gate_free_tier(
         raise HTTPException(
             status_code=402,
             detail=(
-                "Free tier credit balance is 0. "
-                "Add a license key, or top up credits at /billing/credits."
+                "Баланс кредитів безкоштовного тарифу — 0. "
+                "Додайте ліцензійний ключ або поповніть кредити на /billing/credits."
             ),
         )
 

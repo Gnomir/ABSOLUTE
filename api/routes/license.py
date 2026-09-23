@@ -63,7 +63,7 @@ _TIER_DEFAULT_MODULES: Dict[str, List[str]] = {
 def _license_key_from_request(request: Request) -> str:
     key = request.headers.get("X-License-Key", "").strip()
     if not key:
-        raise HTTPException(status_code=400, detail="X-License-Key header is required")
+        raise HTTPException(status_code=400, detail="Потрібен заголовок X-License-Key")
     return key
 
 
@@ -164,7 +164,7 @@ async def get_license_info(request: Request):
 
     row = await _get_license_pg(key)
     if not row:
-        raise HTTPException(status_code=404, detail="License not found")
+        raise HTTPException(status_code=404, detail="Ліцензію не знайдено")
 
     tier = _tier_str(row)
     limits = _TIER_LIMITS.get(tier, {})
@@ -256,7 +256,7 @@ async def get_usage_stats(request: Request):
 
     row = await _get_license_pg(key)
     if not row:
-        raise HTTPException(status_code=404, detail="License not found")
+        raise HTTPException(status_code=404, detail="Ліцензію не знайдено")
 
     tier = _tier_str(row)
     limits = _TIER_LIMITS.get(tier, {})
@@ -305,7 +305,7 @@ async def revoke_session(session_id: str, request: Request):
     """Acknowledge session revocation (forwarded to license server in production)."""
     await get_current_user(request)
     _license_key_from_request(request)
-    return {"message": "Session revocation acknowledged", "session_id": session_id}
+    return {"message": "Відкликання сесії підтверджено", "session_id": session_id}
 
 
 @router.get(
@@ -320,7 +320,7 @@ async def get_compliance_score(request: Request):
 
     row = await _get_license_pg(key)
     if not row:
-        raise HTTPException(status_code=404, detail="License not found")
+        raise HTTPException(status_code=404, detail="Ліцензію не знайдено")
 
     # Fraud scoring requires the license-server DB; default to clean state here.
     return ComplianceScore(
@@ -328,7 +328,7 @@ async def get_compliance_score(request: Request):
         hardware_binding_score=100.0,
         geographic_consistency=True,
         session_activity_status="nominal",
-        recommendations=["No issues detected — license is in good standing"],
+        recommendations=["Проблем не виявлено — ліцензія в порядку"],
     )
 
 
@@ -343,11 +343,11 @@ async def request_hardware_change(body: HardwareChangeRequest, request: Request)
 
     row = await _get_license_pg(key)
     if not row:
-        raise HTTPException(status_code=404, detail="License not found")
+        raise HTTPException(status_code=404, detail="Ліцензію не знайдено")
 
     logger.info("Hardware change request for license %s: %s", key, body.reason)
     return {
-        "message": "Hardware change request submitted. Support will review within 24h.",
+        "message": "Запит на зміну обладнання надіслано. Підтримка розгляне протягом 24 год.",
         "license_key": key,
         "reason": body.reason,
     }
@@ -381,7 +381,7 @@ async def get_verify_quota(request: Request):
 
     license_info = getattr(request.state, "license", None)
     if not license_info:
-        raise HTTPException(status_code=401, detail="License not found in request state")
+        raise HTTPException(status_code=401, detail="Ліцензію не знайдено в стані запиту")
 
     lic = LicenseV2.from_state(license_info)
     quota = await _get_quota(key, lic)
@@ -425,7 +425,7 @@ async def consume_chip_slot(request: Request, body: ConsumeChipSlotRequest):
 
     license_info = getattr(request.state, "license", None)
     if not license_info:
-        raise HTTPException(status_code=401, detail="License not found in request state")
+        raise HTTPException(status_code=401, detail="Ліцензію не знайдено в стані запиту")
 
     lic = LicenseV2.from_state(license_info)
     allowed, remaining, reason = await check_and_consume_chip_slot(key, lic, body.chip_tier)
@@ -433,7 +433,7 @@ async def consume_chip_slot(request: Request, body: ConsumeChipSlotRequest):
     if not allowed:
         raise HTTPException(
             status_code=429,
-            detail=f"Chip slot quota exceeded: {reason}",
+            detail=f"Перевищено квоту чіп-слотів: {reason}",
             headers={"X-Chip-Slots-Remaining": "0"},
         )
 

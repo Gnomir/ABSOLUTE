@@ -356,7 +356,7 @@ def _get_plan_details(plan: str, billing_cycle: str) -> dict:
     """Get plan details including Stripe price ID."""
     plan_data = PLANS.get(plan)
     if not plan_data:
-        raise ValueError(f"Invalid plan: {plan}")
+        raise ValueError(f"Недійсний тариф: {plan}")
 
     price_id = (
         plan_data[f"stripe_price_id_{billing_cycle}"]
@@ -521,8 +521,8 @@ async def subscribe(
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "You already have an active subscription. "
-                    "Use /billing/upgrade to change plans."
+                    "У вас уже є активна підписка. "
+                    "Використайте /billing/upgrade, щоб змінити тариф."
                 ),
             )
 
@@ -558,7 +558,7 @@ async def subscribe(
             raise HTTPException(
                 status_code=500,
                 detail=(
-                    f"Price ID not configured for "
+                    f"Price ID не налаштовано для "
                     f"{body.plan}/{body.billing_cycle}"
                 ),
             )
@@ -618,13 +618,13 @@ async def subscribe(
         logger.error(f"Stripe error: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Payment processing failed",
+            detail="Помилка обробки платежу",
         )
     except Exception as e:
         logger.error(f"Unexpected error in subscribe: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Internal server error",
+            detail="Внутрішня помилка сервера",
         )
 
 
@@ -663,14 +663,14 @@ async def upgrade_subscription(
         if not current_sub or current_sub.get("status") != "active":
             raise HTTPException(
                 status_code=400,
-                detail="No active subscription found. Use /billing/subscribe first.",
+                detail="Активної підписки не знайдено. Спочатку скористайтесь /billing/subscribe.",
             )
 
         current_plan = current_sub.get("plan")
         if body.new_plan == current_plan:
             raise HTTPException(
                 status_code=400,
-                detail="New plan is the same as current plan.",
+                detail="Новий тариф збігається з поточним.",
             )
 
         # Get new plan details
@@ -713,7 +713,7 @@ async def upgrade_subscription(
         if not stripe_subscription_id:
             raise HTTPException(
                 status_code=500,
-                detail="Stripe subscription ID not found.",
+                detail="Stripe subscription ID не знайдено.",
             )
 
         # Update subscription with new price (Stripe handles proration)
@@ -762,13 +762,13 @@ async def upgrade_subscription(
         logger.error(f"Stripe error during upgrade: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Plan upgrade failed",
+            detail="Не вдалося змінити тариф",
         )
     except Exception as e:
         logger.error(f"Unexpected error in upgrade: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Internal server error",
+            detail="Внутрішня помилка сервера",
         )
 
 
@@ -799,7 +799,7 @@ async def cancel_subscription(request: Request):
         if not current_sub or current_sub.get("status") != "active":
             raise HTTPException(
                 status_code=400,
-                detail="No active subscription found.",
+                detail="Активної підписки не знайдено.",
             )
 
         if _dev_mode:
@@ -814,7 +814,7 @@ async def cancel_subscription(request: Request):
             period_end = current_sub.get("current_period_end", "unknown")
             logger.info(f"[dev mode] Subscription cancelled: {user_id}, access until {period_end}")
             return CancelSubscriptionResponse(
-                message="Subscription will cancel at end of billing period",
+                message="Підписку буде скасовано наприкінці розрахункового періоду",
                 subscription_id=current_sub.get("stripe_subscription_id") or "dev_no_stripe_id",
                 cancel_at=period_end,
                 access_until=period_end,
@@ -824,7 +824,7 @@ async def cancel_subscription(request: Request):
         if not stripe_subscription_id:
             raise HTTPException(
                 status_code=500,
-                detail="Stripe subscription ID not found.",
+                detail="Stripe subscription ID не знайдено.",
             )
 
         # Cancel at period end
@@ -850,7 +850,7 @@ async def cancel_subscription(request: Request):
         )
 
         return CancelSubscriptionResponse(
-            message="Subscription will cancel at end of billing period",
+            message="Підписку буде скасовано наприкінці розрахункового періоду",
             subscription_id=stripe_subscription_id,
             cancel_at=period_end,
             access_until=period_end,
@@ -862,13 +862,13 @@ async def cancel_subscription(request: Request):
         logger.error(f"Stripe error during cancellation: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Subscription cancellation failed",
+            detail="Не вдалося скасувати підписку",
         )
     except Exception as e:
         logger.error(f"Unexpected error in cancel: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Internal server error",
+            detail="Внутрішня помилка сервера",
         )
 
 
@@ -951,7 +951,7 @@ async def get_subscription(request: Request):
         raise
     except Exception as e:
         logger.error(f"Error getting subscription: {str(e)}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail="Внутрішня помилка сервера")
 
 
 @router.get(
@@ -964,7 +964,7 @@ async def get_invoices(request: Request):
     if not stripe.api_key:
         raise HTTPException(
             status_code=503,
-            detail="Stripe not configured. Contact support.",
+            detail="Stripe не налаштовано. Зверніться до підтримки.",
         )
 
     try:
@@ -977,14 +977,14 @@ async def get_invoices(request: Request):
         if not subscription:
             raise HTTPException(
                 status_code=404,
-                detail="No subscription found.",
+                detail="Підписку не знайдено.",
             )
 
         customer_id = subscription.get("stripe_customer_id")
         if not customer_id:
             raise HTTPException(
                 status_code=404,
-                detail="Stripe customer ID not found.",
+                detail="Stripe customer ID не знайдено.",
             )
 
         # Retrieve invoices from Stripe
@@ -1016,13 +1016,13 @@ async def get_invoices(request: Request):
         logger.error(f"Stripe error getting invoices: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Failed to retrieve invoices",
+            detail="Не вдалося отримати рахунки",
         )
     except Exception as e:
         logger.error(f"Error getting invoices: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Internal server error",
+            detail="Внутрішня помилка сервера",
         )
 
 
@@ -1043,13 +1043,13 @@ async def stripe_webhook(
     if not stripe.api_key:
         raise HTTPException(
             status_code=503,
-            detail="Stripe not configured.",
+            detail="Stripe не налаштовано.",
         )
 
     if not STRIPE_WEBHOOK_SECRET:
         raise HTTPException(
             status_code=500,
-            detail="Webhook secret not configured.",
+            detail="Webhook secret не налаштовано.",
         )
 
     try:
@@ -1063,10 +1063,10 @@ async def stripe_webhook(
             )
         except ValueError as e:
             logger.error(f"Invalid webhook payload: {str(e)}")
-            raise HTTPException(status_code=400, detail="Invalid payload")
+            raise HTTPException(status_code=400, detail="Некоректний payload")
         except stripe.error.SignatureVerificationError as e:
             logger.error(f"Webhook signature verification failed: {str(e)}")
-            raise HTTPException(status_code=401, detail="Invalid signature")
+            raise HTTPException(status_code=401, detail="Некоректний підпис")
 
         # Handle specific event types
         event_type = event.type
@@ -1238,7 +1238,7 @@ async def stripe_webhook(
         logger.error(f"Webhook processing error: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Webhook processing failed",
+            detail="Помилка обробки webhook",
         )
 
 
@@ -1256,7 +1256,7 @@ async def get_my_license(request: Request):
     current_user = await get_current_user(request)
     user_id = str(current_user.get("user_id", current_user.get("sub", "")))
     if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail="Потрібна автентифікація")
 
     db_path = _license_db_path()
     if not Path(db_path).exists():
@@ -1340,7 +1340,7 @@ class AdminGrantSubscriptionRequest(BaseModel):
     def validate_plan(cls, v: str) -> str:
         if v not in PLANS:
             raise ValueError(
-                f"Invalid plan. Choose from: {list(PLANS.keys())}")
+                f"Некоректний тариф. Оберіть з: {list(PLANS.keys())}")
         return v
 
 
@@ -1366,11 +1366,11 @@ async def admin_grant_subscription(
     try:
         admin_user = await get_current_user_from_request(request)
     except Exception:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail="Потрібна автентифікація")
 
     if admin_user.get("role") != "admin":
         raise HTTPException(
-            status_code=403, detail="Admin privileges required")
+            status_code=403, detail="Потрібні права адміністратора")
 
     plan_info = PLANS[body.plan]
     now = datetime.now(timezone.utc)
@@ -1414,7 +1414,7 @@ async def admin_grant_subscription(
     )
 
     return {
-        "message": "Subscription granted successfully",
+        "message": "Підписку успішно надано",
         "user_id": body.user_id,
         "plan": body.plan,
         "billing_cycle": body.billing_cycle,
@@ -1440,11 +1440,11 @@ async def admin_list_all_subscriptions(
     try:
         admin_user = await get_current_user_from_request(request)
     except Exception:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail="Потрібна автентифікація")
 
     if admin_user.get("role") != "admin":
         raise HTTPException(
-            status_code=403, detail="Admin privileges required")
+            status_code=403, detail="Потрібні права адміністратора")
 
     try:
         from api.db.database import get_db_context
@@ -1477,4 +1477,4 @@ async def admin_list_all_subscriptions(
     except Exception as e:
         logger.error(f"Failed to list subscriptions: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to retrieve subscriptions")
+            status_code=500, detail="Не вдалося отримати список підписок")

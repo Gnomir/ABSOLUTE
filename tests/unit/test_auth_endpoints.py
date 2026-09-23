@@ -227,7 +227,7 @@ class TestChangePasswordEndpoint:
                            return_value=mock_session_ctx):
                     result = await change_password(body=body, request=mock_request)
 
-        assert "successfully" in result["message"].lower()
+        assert "успішно" in result["message"].lower()
         mock_session.commit.assert_called_once()
 
         sql_text = str(mock_session.execute.call_args.args[0])
@@ -397,7 +397,7 @@ class TestLoginEndpoint:
             with pytest.raises(HTTPException) as exc:
                 await login(body=body, request=mock_request, response=mock_response)
         assert exc.value.status_code == 401
-        assert exc.value.detail == "Invalid credentials"
+        assert exc.value.detail == "Невірні облікові дані"
 
     @pytest.mark.asyncio
     async def test_login_user_not_found(self):
@@ -418,7 +418,7 @@ class TestLoginEndpoint:
             with pytest.raises(HTTPException) as exc:
                 await login(body=body, request=mock_request, response=mock_response)
         assert exc.value.status_code == 401
-        assert exc.value.detail == "Invalid credentials"
+        assert exc.value.detail == "Невірні облікові дані"
 
     @pytest.mark.asyncio
     async def test_login_rate_limited(self):
@@ -720,7 +720,7 @@ class TestRegisterEndpoint:
             with pytest.raises(HTTPException) as exc:
                 await register(body=body, request=mock_request, background_tasks=BackgroundTasks())
         assert exc.value.status_code == 400
-        assert "already exists" in exc.value.detail
+        assert "вже існує" in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_register_rate_limited(self):
@@ -952,7 +952,7 @@ class TestSendVerificationEndpoint:
                 with patch("core.redis_cache.get_cache", return_value=mock_cache):
                     result = await send_verification(body=body, request=mock_request)
 
-        assert result.message.lower().startswith("dev mode")
+        assert result.message.lower().startswith("dev-режим")
         assert result.dev_code is not None
         assert len(result.dev_code) == 6
         assert result.dev_code.isdigit()
@@ -989,7 +989,7 @@ class TestVerifyPhoneEndpoint:
                 with pytest.raises(HTTPException) as exc:
                     await verify_phone(body=body, request=mock_request)
         assert exc.value.status_code == 400
-        assert "Invalid" in exc.value.detail
+        assert "Невірний" in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_no_pending_code_raises_400(self):
@@ -1010,7 +1010,7 @@ class TestVerifyPhoneEndpoint:
                 with pytest.raises(HTTPException) as exc:
                     await verify_phone(body=body, request=mock_request)
         assert exc.value.status_code == 400
-        assert "No pending" in exc.value.detail
+        assert "Немає коду" in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_success_persists_phone_and_email_column(self):
@@ -1463,7 +1463,7 @@ class TestVerify2FAEndpoint:
                     with pytest.raises(HTTPException) as exc:
                         await verify_2fa(body=body, request=mock_request)
         assert exc.value.status_code == 400
-        assert "not enabled" in exc.value.detail.lower()
+        assert "не увімкнено" in exc.value.detail.lower()
 
     @pytest.mark.asyncio
     async def test_live_totp_code_accepted_when_already_enabled(self):
@@ -1494,7 +1494,7 @@ class TestVerify2FAEndpoint:
                     body = TwoFactorVerifyRequest(code=real_code)
                     result = await verify_2fa(body=body, request=mock_request)
         assert result.success is True
-        assert result.message == "Code verified."
+        assert result.message == "Код підтверджено."
 
     @pytest.mark.asyncio
     async def test_backup_code_is_single_use(self):
@@ -1541,7 +1541,7 @@ class TestVerify2FAEndpoint:
                         result = await verify_2fa(body=body, request=mock_request)
 
         assert result.success is True
-        assert "Backup code" in result.message
+        assert "Резервний код" in result.message
         # The UPDATE removed the used code from the persisted list (bound
         # as a native list via a typed JSON bindparam, not a JSON string —
         # see api/routes/auth.py's bindparam("b", type_=JSON) usage).
@@ -1632,7 +1632,7 @@ class TestDeleteAccountEndpoint:
                     await delete_account(body=body, request=mock_request)
 
         assert exc.value.status_code == 400
-        assert "Incorrect password" in exc.value.detail
+        assert "Невірний пароль" in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_success_returns_gdpr_note(self):
@@ -1674,7 +1674,7 @@ class TestDeleteAccountEndpoint:
                                return_value=mock_session_ctx):
                         result = await delete_account(body=body, request=mock_request)
 
-        assert "deleted" in result["message"].lower()
+        assert "видалено" in result["message"].lower()
         assert "gdpr_note" in result
         # Verify both DB operations were dispatched
         assert mock_session.execute.call_count == 2  # UPDATE licenses + DELETE user
