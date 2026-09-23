@@ -10,6 +10,10 @@ import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
+
+const HERG_RISK_RANK: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
 
 // ─── Types (matching api/routes/pharma_library.py response shapes exactly) ───
 
@@ -217,6 +221,19 @@ export default function LibraryPage() {
   const [screenLoading, setScreenLoading] = useState(false);
   const [screenError, setScreenError] = useState<string | null>(null);
   const [screenResult, setScreenResult] = useState<LibraryScreenResponse | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const hitAccessors: Record<string, SortAccessor<LibraryHit>> = {
+    НАЗВА: h => h.id,
+    BINDING: h => h.binding_energy_kcal_mol,
+    MW: h => h.mw,
+    LOGP: h => h.logp,
+    PIC50: h => h.pic50,
+    POTENCY: h => h.potency_class,
+    QED: h => h.qed_score,
+    HERG: h => HERG_RISK_RANK[h.herg_risk] ?? -1,
+  };
+  const hitSort = useTableSort<LibraryHit>(screenResult?.hits.slice(0, 50) ?? [], hitAccessors);
 
   const [jobHistory, setJobHistory] = useState<ScreenJobHistoryEntry[] | null>(null);
   const [jobHistoryLoading, setJobHistoryLoading] = useState(false);
@@ -675,19 +692,19 @@ export default function LibraryPage() {
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.6rem', marginBottom: '0.75rem' }}>
           <div>
-            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX MW</div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>МАКС. MW</div>
             <input type="number" value={screenMaxMw} onChange={e => setScreenMaxMw(e.target.value)} style={inputStyle} />
           </div>
           <div>
-            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX LOGP</div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>МАКС. LOGP</div>
             <input type="number" value={screenMaxLogp} onChange={e => setScreenMaxLogp(e.target.value)} style={inputStyle} />
           </div>
           <div>
-            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX HBD</div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>МАКС. HBD</div>
             <input type="number" value={screenMaxHbd} onChange={e => setScreenMaxHbd(e.target.value)} style={inputStyle} />
           </div>
           <div>
-            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>MAX HBA</div>
+            <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>МАКС. HBA</div>
             <input type="number" value={screenMaxHba} onChange={e => setScreenMaxHba(e.target.value)} style={inputStyle} />
           </div>
           <div>
@@ -783,12 +800,16 @@ export default function LibraryPage() {
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border)' }}>
                       {['НАЗВА', 'BINDING', 'MW', 'LOGP', 'PIC50', 'POTENCY', 'QED', 'HERG'].map(h => (
-                        <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                        <SortableTh
+                          key={h} label={h} sortKey={h}
+                          activeKey={hitSort.sortKey} dir={hitSort.sortDir} onSort={hitSort.toggleSort}
+                          style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                        />
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {screenResult.hits.slice(0, 50).map(h => (
+                    {hitSort.sorted.map(h => (
                       <tr key={h.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>
                           {h.id}

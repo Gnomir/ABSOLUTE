@@ -20,6 +20,8 @@ import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
 
 // ─── Types (matching api/routes/pharma_prefilter.py + api/utils/prefilter_jobs.py exactly) ───
 
@@ -178,6 +180,20 @@ export default function PrefilterPage() {
   const [pollingJobId, setPollingJobId] = useState<string | null>(null);
   const [pollingStatus, setPollingStatus] = useState<string | null>(null);
   const [job, setJob] = useState<PrefilterJob | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const prefilterResultAccessors: Record<string, SortAccessor<PrefilterResult>> = {
+    ID: r => r.compound_id,
+    SCORE_P: r => r.score_p,
+    MW: r => r.mw,
+    LOGP: r => r.logp,
+    'ROT.BONDS': r => r.rotatable_bonds,
+    'ΔG (KCAL/MOL)': r => r.delta_g_kcal_mol,
+    'PAINS (ВЛАСТИВОСТІ)': r => r.pains_alert?.type ?? null,
+    'PAINS (SMARTS)': r => r.pains_smarts_alert?.type ?? null,
+    'TARGET SIM': r => r.target_similarity,
+  };
+  const prefilterResultSort = useTableSort<PrefilterResult>(job?.results ?? [], prefilterResultAccessors);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [history, setHistory] = useState<PrefilterJobHistoryEntry[] | null>(null);
@@ -651,7 +667,7 @@ export default function PrefilterPage() {
                 fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', cursor: 'help',
               }}
             >
-              <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>AUDIT HASH</span>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>ХЕШ АУДИТУ</span>
               <span style={{ wordBreak: 'break-all' }}>{job.audit_hash}</span>
               <button
                 onClick={() => navigator.clipboard?.writeText(job.audit_hash ?? '')}
@@ -730,12 +746,20 @@ export default function PrefilterPage() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
                     {headers.map(h => (
-                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      h === '' || !prefilterResultAccessors[h] ? (
+                        <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      ) : (
+                        <SortableTh
+                          key={h} label={h} sortKey={h}
+                          activeKey={prefilterResultSort.sortKey} dir={prefilterResultSort.sortDir} onSort={prefilterResultSort.toggleSort}
+                          style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                        />
+                      )
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {job.results.map(r => (
+                  {prefilterResultSort.sorted.map(r => (
                     <tr key={r.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.3rem 0.5rem' }}>
                         <MoleculeStructure

@@ -32,26 +32,26 @@ interface AuthModalProps {
 
 const loginSchema = z.object({
     user_id: z.string()
-        .min(1, 'User ID required')
-        .max(128, 'User ID too long')
-        .refine(val => val === val.trim(), 'No leading/trailing whitespace'),
-    password: z.string().min(1, 'Password required').max(256),
+        .min(1, "Потрібен User ID")
+        .max(128, 'User ID занадто довгий')
+        .refine(val => val === val.trim(), 'Без пробілів на початку/в кінці'),
+    password: z.string().min(1, 'Потрібен пароль').max(256),
 });
 type LoginFormData = z.infer<typeof loginSchema>;
 
 const registerSchema = z.object({
-    email: z.string().email('Invalid email address'),
+    email: z.string().email('Некоректна email-адреса'),
     password: z.string()
-        .min(12, 'Password must be at least 12 characters')
-        .regex(/[A-Z]/, 'Must contain uppercase letter')
-        .regex(/[0-9]/, 'Must contain number')
-        .regex(/[^A-Za-z0-9]/, 'Must contain special character (!@#$%^&*...)'),
+        .min(12, 'Пароль має містити щонайменше 12 символів')
+        .regex(/[A-Z]/, 'Має містити велику літеру')
+        .regex(/[0-9]/, 'Має містити цифру')
+        .regex(/[^A-Za-z0-9]/, 'Має містити спецсимвол (!@#$%^&*...)'),
     confirmPassword: z.string(),
     phone: z.string()
-        .regex(/^\+?[1-9]\d{1,14}$/, 'Invalid phone number (e.g., +380XXXXXXXXX)'),
+        .regex(/^\+?[1-9]\d{1,14}$/, 'Некоректний номер телефону (напр., +380XXXXXXXXX)'),
     company: z.string().min(2).optional().or(z.literal('')),
 }).refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: "Паролі не збігаються",
     path: ["confirmPassword"],
 });
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -125,16 +125,16 @@ function LoginForm({ onDone }: { onDone: () => void }) {
             localStorage.removeItem('license_key');
             sessionStorage.removeItem('license_key_auto_sync_attempted');
             sessionStorage.removeItem('license_banner_dismissed');
-            toast.success('Authentication successful');
+            toast.success('Автентифікація успішна');
             onDone();
             router.push('/cabinet');
         } catch (error: any) {
             if (error.response?.status === 401) {
-                toast.error('Invalid credentials');
+                toast.error('Невірні облікові дані');
             } else if (error.response?.status === 429) {
-                toast.error('Too many attempts — retry in 60s');
+                toast.error('Забагато спроб — повторіть через 60с');
             } else {
-                toast.error('Authentication failed');
+                toast.error('Помилка автентифікації');
             }
         } finally {
             setIsLoading(false);
@@ -144,12 +144,12 @@ function LoginForm({ onDone }: { onDone: () => void }) {
     return (
         <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-                <label style={labelStyle}>User ID / Email</label>
+                <label style={labelStyle}>User ID / Email-адреса</label>
                 <input
                     {...register('user_id')}
                     type="text"
                     style={inputStyle}
-                    placeholder="Enter user ID or email"
+                    placeholder="Введіть User ID або email"
                     autoComplete="username"
                     autoFocus
                     onFocus={focusInput}
@@ -159,12 +159,12 @@ function LoginForm({ onDone }: { onDone: () => void }) {
             </div>
 
             <div>
-                <label style={labelStyle}>Password</label>
+                <label style={labelStyle}>Пароль</label>
                 <input
                     {...register('password')}
                     type="password"
                     style={inputStyle}
-                    placeholder="Enter password"
+                    placeholder="Введіть пароль"
                     autoComplete="current-password"
                     onFocus={focusInput}
                     onBlur={blurInput}
@@ -173,7 +173,7 @@ function LoginForm({ onDone }: { onDone: () => void }) {
             </div>
 
             <button type="submit" disabled={isLoading} className="btn-execute" style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}>
-                {isLoading ? (<><Loader2 size={12} className="animate-spin" /> AUTHENTICATING...</>) : '[ AUTHENTICATE ]'}
+                {isLoading ? (<><Loader2 size={12} className="animate-spin" /> АВТЕНТИФІКАЦІЯ...</>) : '[ УВІЙТИ ]'}
             </button>
         </form>
     );
@@ -195,12 +195,12 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
                 phone: data.phone,
                 company: data.company || undefined,
             });
-            toast.success('Registration successful — check your phone for verification code');
+            toast.success('Реєстрація успішна — перевірте телефон на код підтвердження');
             const encodedPhone = encodeURIComponent(data.phone);
             onDone();
             router.push(`/verify-email?phone=${encodedPhone}`);
         } catch (error: any) {
-            toast.error(error.response?.data?.detail || 'Registration failed');
+            toast.error(error.response?.data?.detail || 'Помилка реєстрації');
         } finally {
             setIsLoading(false);
         }
@@ -215,31 +215,31 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
             </div>
 
             <div>
-                <label style={labelStyle}>Password *</label>
-                <input {...register('password')} type="password" style={inputStyle} placeholder="Min 12 chars, uppercase, number, special" onFocus={focusInput} onBlur={blurInput} />
+                <label style={labelStyle}>Пароль *</label>
+                <input {...register('password')} type="password" style={inputStyle} placeholder="Мін. 12 символів, велика літера, цифра, спецсимвол" onFocus={focusInput} onBlur={blurInput} />
                 {errors.password && <div style={errorStyle}>▲ {errors.password.message}</div>}
-                <div style={hintStyle}>REQUIREMENTS: 12+ CHARS · UPPERCASE · NUMBER · SPECIAL CHAR</div>
+                <div style={hintStyle}>ВИМОГИ: 12+ СИМВОЛІВ · ВЕЛИКА ЛІТЕРА · ЦИФРА · СПЕЦСИМВОЛ</div>
             </div>
 
             <div>
-                <label style={labelStyle}>Confirm Password *</label>
-                <input {...register('confirmPassword')} type="password" style={inputStyle} placeholder="Repeat password" onFocus={focusInput} onBlur={blurInput} />
+                <label style={labelStyle}>Підтвердження пароля *</label>
+                <input {...register('confirmPassword')} type="password" style={inputStyle} placeholder="Повторіть пароль" onFocus={focusInput} onBlur={blurInput} />
                 {errors.confirmPassword && <div style={errorStyle}>▲ {errors.confirmPassword.message}</div>}
             </div>
 
             <div>
-                <label style={labelStyle}>Phone *</label>
+                <label style={labelStyle}>Телефон *</label>
                 <input {...register('phone')} type="tel" style={inputStyle} placeholder="+380XXXXXXXXX" onFocus={focusInput} onBlur={blurInput} />
                 {errors.phone && <div style={errorStyle}>▲ {errors.phone.message}</div>}
             </div>
 
             <div>
-                <label style={labelStyle}>Company <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(optional)</span></label>
-                <input {...register('company')} type="text" style={inputStyle} placeholder="Company / institution name" onFocus={focusInput} onBlur={blurInput} />
+                <label style={labelStyle}>Компанія <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(необов'язково)</span></label>
+                <input {...register('company')} type="text" style={inputStyle} placeholder="Назва компанії / установи" onFocus={focusInput} onBlur={blurInput} />
             </div>
 
             <button type="submit" disabled={isLoading} className="btn-execute" style={{ width: '100%', justifyContent: 'center', background: isLoading ? undefined : 'var(--cyan)', borderColor: isLoading ? undefined : 'var(--cyan)', marginTop: '0.25rem' }}>
-                {isLoading ? (<><Loader2 size={12} className="animate-spin" /> CREATING ACCESS...</>) : (<><UserPlus size={12} /> [ CREATE ACCESS ]</>)}
+                {isLoading ? (<><Loader2 size={12} className="animate-spin" /> СТВОРЕННЯ ДОСТУПУ...</>) : (<><UserPlus size={12} /> [ СТВОРИТИ ДОСТУП ]</>)}
             </button>
         </form>
     );
@@ -311,7 +311,7 @@ export default function AuthModal({ open, onClose, initialTab }: AuthModalProps)
                         </span>
                     </div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
-                        REALITYFORGE Ω-7 MAXIMA · ANALYTICAL COMPUTE PLATFORM
+                        REALITYFORGE Ω-7 MAXIMA · АНАЛІТИЧНА ОБЧИСЛЮВАЛЬНА ПЛАТФОРМА
                     </div>
                 </div>
 
@@ -344,7 +344,7 @@ export default function AuthModal({ open, onClose, initialTab }: AuthModalProps)
                 {tab === 'login' ? <LoginForm onDone={onClose} /> : <RegisterForm onDone={onClose} />}
 
                 <div style={{ marginTop: '1.25rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--border)', letterSpacing: '0.08em' }}>
-                    60% REVENUE → COME BACK ALIVE FOUNDATION · ЗСУ
+                    60% ПРИБУТКУ → ФОНД "ПОВЕРНИСЬ ЖИВИМ" · ЗСУ
                 </div>
             </div>
         </div>,

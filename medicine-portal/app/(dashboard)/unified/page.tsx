@@ -23,6 +23,10 @@ import apiClient, { extractApiError } from '@/lib/api-client';
 import { MoleculeStructure } from '@/components/MoleculeStructure';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
+
+const RISK_RANK: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
 
 // ─── Types (matching api/routes/pharma_unified_pipeline.py + api/utils/unified_pipeline_jobs.py exactly) ───
 
@@ -91,6 +95,14 @@ interface UnifiedJob {
   precognition_applied?: boolean;
   pareto_optimal_count?: number | null;
   stage_times_ms?: Record<string, number> | null;
+  // K-399 (23.09.2026, audit/findings/K.md): score_and_enrich_compounds()
+  // (shared with /discover's Discovery Pipeline) always computes these --
+  // this job record previously discarded them, so this pipeline's callers
+  // never got the same honest "amplitude term doesn't discriminate
+  // between compounds" disclosure /discover already shows.
+  amplitude?: number | null;
+  amplitude_saturated?: boolean | null;
+  amplitude_note?: string | null;
   // K-340: unified pipeline reuses Discovery's own cert shape (api/routes/
   // pharma_discovery.py::cert_dict), NOT prefilter's richer risk_level/
   // overall_score/failed_checks shape -- only ever populated when the
@@ -180,6 +192,23 @@ export default function UnifiedPipelinePage() {
   const [pollingJobId, setPollingJobId] = useState<string | null>(null);
   const [pollingStatus, setPollingStatus] = useState<string | null>(null);
   const [job, setJob] = useState<UnifiedJob | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const resultAccessors: Record<string, SortAccessor<UnifiedResult>> = {
+    ID: r => r.compound_id,
+    SCORE: r => r.score,
+    'BINDING (KCAL/MOL)': r => r.binding_affinity_kcal_mol,
+    'IC50 (NM)': r => r.ic50_nm,
+    PIC50: r => r.pic50,
+    'ПОТЕНЦІЯ': r => r.potency_class,
+    QED: r => r.qed_score,
+    hERG: r => (r.herg_risk ? RISK_RANK[r.herg_risk] ?? -1 : null),
+    'ГЕПАТОТОКС.': r => (r.hepatotoxicity_risk ? RISK_RANK[r.hepatotoxicity_risk] ?? -1 : null),
+    'ГЕБ': r => r.bbb_class,
+    'TARGET SIM': r => r.target_similarity,
+    PARETO: r => r.is_pareto_optimal,
+  };
+  const resultSort = useTableSort<UnifiedResult>(job?.results ?? [], resultAccessors);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [history, setHistory] = useState<UnifiedJobHistoryEntry[] | null>(null);
@@ -560,7 +589,7 @@ export default function UnifiedPipelinePage() {
                 fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', cursor: 'help',
               }}
             >
-              <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>AUDIT HASH</span>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>ХЕШ АУДИТУ</span>
               <span style={{ wordBreak: 'break-all' }}>{job.audit_hash}</span>
               <button
                 onClick={() => navigator.clipboard?.writeText(job.audit_hash ?? '')}
@@ -590,6 +619,12 @@ export default function UnifiedPipelinePage() {
             </div>
           )}
 
+          {job.amplitude_note && (
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', lineHeight: 1.6, padding: '0.5rem 0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>
+              ⚠ {job.amplitude_note}
+            </div>
+          )}
+
           {job.results && job.results.length > 0 ? (() => {
             const showTargetSim = !!job.target;
             const showPareto = job.pareto_optimal_count != null;
@@ -602,12 +637,20 @@ export default function UnifiedPipelinePage() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
                     {headers.map(h => (
-                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      h === '' ? (
+                        <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }} />
+                      ) : (
+                        <SortableTh
+                          key={h} label={h} sortKey={h}
+                          activeKey={resultSort.sortKey} dir={resultSort.sortDir} onSort={resultSort.toggleSort}
+                          style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                        />
+                      )
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {job.results.map(r => (
+                  {resultSort.sorted.map(r => (
                     <tr key={r.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.3rem 0.5rem' }}>
                         <MoleculeStructure smiles={r.smiles} size={36} title={r.compound_id} />

@@ -135,7 +135,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     justifyContent: 'space-between', flexShrink: 0, gap: '1rem',
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-                        <button onClick={() => setSidebarOpen(true)} className="hide-lg" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', padding: '0.35rem', cursor: 'pointer', flexShrink: 0 }} aria-label="Open menu">
+                        <button onClick={() => setSidebarOpen(true)} className="hide-lg" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', padding: '0.35rem', cursor: 'pointer', flexShrink: 0 }} aria-label="Відкрити меню">
                             <Menu size={14} />
                         </button>
                         <div style={{ minWidth: 0 }}>

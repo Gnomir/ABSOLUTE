@@ -310,7 +310,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
           setMessages([{ role: 'assistant', content: activeSession!.greeting, timestamp: Date.now() }]);
         }
       } catch (e: unknown) {
-        setError(extractApiError(e, 'Failed to start session'));
+        setError(extractApiError(e, 'Не вдалося розпочати сесію'));
         setLoading(false);
         setInput(text);
         return;
@@ -328,7 +328,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
       const data = res.data;
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: data.response ?? data.message ?? '(no response)',
+        content: data.response ?? data.message ?? '(немає відповіді)',
         error_detected: data.error_detected === true,
         turn: data.turn,
         timestamp: Date.now(),
@@ -337,9 +337,9 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
       }]);
       if (data.turn === 1) fetchPastSessions();  // this chat just earned its title
     } catch (e: unknown) {
-      const detail = extractApiError(e, 'Request failed');
+      const detail = extractApiError(e, 'Помилка запиту');
       setError(detail);
-      setMessages(prev => [...prev, { role: 'assistant', content: `Error: ${detail}`, timestamp: Date.now() }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: `Помилка: ${detail}`, timestamp: Date.now() }]);
     } finally {
       setLoading(false);
       setTimeout(() => inputRef.current?.focus(), 50);
@@ -359,8 +359,8 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
   }
 
   const modeLabel: Record<AgentMode, string> = {
-    manual: 'Manual — Expert mode',
-    semi_auto: 'Semi-Auto — Active partner',
+    manual: 'Manual — режим експерта',
+    semi_auto: 'Semi-Auto — активний партнер',
   };
 
   return (
@@ -412,7 +412,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
               {/* Mode */}
               <div>
-                <label style={labelStyle}>Agent Mode</label>
+                <label style={labelStyle}>Режим агента</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   {(['manual', 'semi_auto'] as AgentMode[]).map(m => (
                     <button key={m} onClick={() => setSessionMode(m)} style={{
@@ -431,7 +431,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
 
               {/* User level */}
               <div>
-                <label style={labelStyle}>User Level</label>
+                <label style={labelStyle}>Рівень користувача</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   {(['professional', 'beginner'] as UserLevel[]).map(l => (
                     <button key={l} onClick={() => setUserLevel(l)} style={{
@@ -441,12 +441,12 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
                         ? { background: 'rgba(28,138,75,0.15)', color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)' }
                         : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
                     }}>
-                      {l.charAt(0).toUpperCase() + l.slice(1)}
+                      {l === 'professional' ? 'Professional' : 'Beginner'}
                     </button>
                   ))}
                 </div>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: '0.375rem' }}>
-                  {userLevel === 'professional' ? 'JSON-first, no greeting, technical' : 'Plain language, guided explanations'}
+                  {userLevel === 'professional' ? 'JSON, без привітання, технічно' : 'Проста мова, покрокові пояснення'}
                 </p>
               </div>
             </div>
@@ -466,7 +466,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
 
             {/* Quick templates */}
             <div>
-              <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Quick Start</p>
+              <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Швидкий старт</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                 {CHAT_TEMPLATES.map(t => (
                   <button key={t.label} onClick={() => applyTemplate(t)} style={{
@@ -505,7 +505,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <div style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', background: 'var(--mint)', animation: 'pulse 2s ease-in-out infinite' }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-primary)' }}>Session active</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-primary)' }}>Сесія активна</span>
             <span style={{
               fontFamily: 'var(--font-mono)', fontSize: '0.65rem',
               padding: '0.1rem 0.5rem', borderRadius: '4px',
@@ -631,7 +631,7 @@ function ChatTab({ onSessionActiveChange }: { onSessionActiveChange?: (active: b
                   {msg.error_detected && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', color: 'var(--amber)', fontSize: '0.65rem', marginBottom: '0.375rem', fontWeight: 500 }}>
                       <AlertCircle size={12} />
-                      Input issue detected — see correction below
+                      Виявлено проблему у введенні — див. виправлення нижче
                     </div>
                   )}
                   {msg.role === 'assistant'
@@ -765,7 +765,7 @@ function AutoTab() {
       const res = await apiClient.post('/lab/auto/run', { goal: goal.trim(), user_level: userLevel });
       setResult(res.data);
     } catch (e: unknown) {
-      const detail = extractApiError(e, 'Pipeline failed');
+      const detail = extractApiError(e, 'Помилка пайплайну');
       setError(detail);
     } finally {
       setLoading(false);
@@ -784,11 +784,11 @@ function AutoTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={panelStyle}>
         <div>
-          <label style={labelStyle}>Research Goal (natural language)</label>
+          <label style={labelStyle}>Дослідницька мета (звичайною мовою)</label>
           <textarea
             value={goal}
             onChange={e => setGoal(e.target.value)}
-            placeholder="Describe your research goal in plain language…"
+            placeholder="Опишіть вашу дослідницьку мету звичайною мовою…"
             rows={3}
             style={{
               width: '100%', background: 'var(--bg-void)', border: '1px solid var(--border)',
@@ -800,7 +800,7 @@ function AutoTab() {
         </div>
 
         <div>
-          <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Examples</p>
+          <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Приклади</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
             {AUTO_TEMPLATES.map((t, i) => (
               <button key={i} onClick={() => setGoal(t)} style={{
@@ -816,7 +816,7 @@ function AutoTab() {
         </div>
 
         <div>
-          <label style={labelStyle}>Report Language</label>
+          <label style={labelStyle}>Мова звіту</label>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             {(['professional', 'beginner'] as UserLevel[]).map(l => (
               <button key={l} onClick={() => setUserLevel(l)} style={{
@@ -826,7 +826,7 @@ function AutoTab() {
                   ? { background: 'rgba(28,138,75,0.15)', color: 'var(--mint)', border: '1px solid rgba(28,138,75,0.4)' }
                   : { background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)' }),
               }}>
-                {l === 'professional' ? 'Professional (JSON + Markdown)' : 'Beginner (Plain language)'}
+                {l === 'professional' ? 'Професійна (JSON + Markdown)' : 'Початківцям (проста мова)'}
               </button>
             ))}
           </div>
@@ -842,8 +842,8 @@ function AutoTab() {
           cursor: loading || !goal.trim() ? 'not-allowed' : 'pointer',
         }}>
           {loading
-            ? <><Loader2 size={16} style={{ animation: 'spin 0.8s linear infinite' }} />Running pipeline…</>
-            : <><Sparkles size={16} />Run Auto Pipeline</>}
+            ? <><Loader2 size={16} style={{ animation: 'spin 0.8s linear infinite' }} />Виконання конвеєра…</>
+            : <><Sparkles size={16} />Запустити авто-конвеєр</>}
         </button>
 
         {error && (
@@ -874,7 +874,7 @@ function AutoTab() {
               </span>
             </div>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>
-              {result.steps_completed} steps completed
+              {result.steps_completed} кроків завершено
             </span>
           </div>
 
@@ -886,7 +886,7 @@ function AutoTab() {
             }}>
               <Award size={20} style={{ color: 'var(--mint)', flexShrink: 0 }} />
               <div>
-                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--mint)', fontWeight: 600 }}>EU AI Act 2026 Certificate</p>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--mint)', fontWeight: 600 }}>Сертифікат EU AI Act 2026</p>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--mint)', marginTop: '0.125rem' }}>{result.certificate_id}</p>
               </div>
             </div>
@@ -899,10 +899,10 @@ function AutoTab() {
                 padding: '0.625rem 1rem', borderBottom: '1px solid var(--border)', background: 'var(--bg-elevated)',
               }}>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  Research Report
+                  Дослідницький звіт
                 </span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
-                  Goal: {result.goal?.slice(0, 60)}
+                  Мета: {result.goal?.slice(0, 60)}
                 </span>
               </div>
               <div style={{ padding: '1rem', maxHeight: '500px', overflowY: 'auto' }}>
@@ -918,7 +918,7 @@ function AutoTab() {
             fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)',
             background: 'none', border: 'none', cursor: 'pointer',
           }}>
-            <RefreshCw size={14} />New pipeline
+            <RefreshCw size={14} />Новий конвеєр
           </button>
         </div>
       )}
@@ -936,7 +936,7 @@ function CapabilitiesTab() {
   useEffect(() => {
     apiClient.get('/lab/capabilities')
       .then(r => setCaps(r.data))
-      .catch(() => setError('Could not load capabilities'))
+      .catch(() => setError('Не вдалося завантажити можливості'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -956,9 +956,9 @@ function CapabilitiesTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
         {[
-          { label: 'Module', value: caps.module },
-          { label: 'Version', value: caps.version },
-          { label: 'LLM Backend', value: caps.llm_backend },
+          { label: 'Модуль', value: caps.module },
+          { label: 'Версія', value: caps.version },
+          { label: 'LLM-бекенд', value: caps.llm_backend },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderRadius: '0.5rem', padding: '0.75rem 1rem' }}>
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.25rem' }}>{s.label}</p>
@@ -969,7 +969,7 @@ function CapabilitiesTab() {
 
       <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1rem' }}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <MessageSquare size={14} style={{ color: ACCENT }} />Agent Modes
+          <MessageSquare size={14} style={{ color: ACCENT }} />Режими агента
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           {Object.entries(caps.modes).map(([mode, info]) => (
@@ -986,7 +986,7 @@ function CapabilitiesTab() {
 
       <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1rem' }}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Wrench size={14} style={{ color: ACCENT }} />Available Tools ({caps.tools.length})
+          <Wrench size={14} style={{ color: ACCENT }} />Доступні інструменти ({caps.tools.length})
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
           {caps.tools.map(t => (
@@ -1000,16 +1000,16 @@ function CapabilitiesTab() {
 
       <div style={{ background: 'rgba(28,138,75,0.06)', border: '1px solid rgba(28,138,75,0.25)', borderRadius: '0.75rem', padding: '1rem' }}>
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', fontWeight: 600, color: ACCENT, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Zap size={14} />Full Pipeline (Auto Mode)
+          <Zap size={14} />Повний пайплайн (режим Auto)
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
           {[
-            '1. Natural language goal → molecule/task detection',
-            '2. PubChem lookup (115M compounds) → SMILES + MW + formula',
-            '3. AlphaFold lookup (200M proteins) → pLDDT confidence score',
-            '4. AQOE cos²(2εθ) O(1) engine → ground_state_energy + ADMET',
-            '5. EU AI Act Article 9 certification → SHA-256 certificate',
-            '6. Markdown report (professional: JSON; beginner: plain language)',
+            '1. Ціль природною мовою → визначення молекули/завдання',
+            '2. Пошук у PubChem (115М сполук) → SMILES + MW + формула',
+            '3. Пошук у AlphaFold (200М білків) → показник впевненості pLDDT',
+            '4. Рушій AQOE cos²(2εθ) O(1) → ground_state_energy + ADMET',
+            '5. Сертифікація EU AI Act Стаття 9 → SHA-256 сертифікат',
+            '6. Markdown-звіт (professional: JSON; beginner: проста мова)',
           ].map(step => (
             <div key={step} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)' }}>
               <span style={{ color: ACCENT, fontWeight: 700 }}>→</span>
@@ -1092,7 +1092,7 @@ function SettingsTab() {
         <ShieldCheck size={18} style={{ color: ACCENT, flexShrink: 0, marginTop: '0.1rem' }} />
         <div>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
-            Bring Your Own Key (BYOK)
+            Власний ключ (BYOK)
           </p>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
             Ваш ключ шифрується (AES-256-GCM) і використовується лише для ваших власних запитів до Lab Assistant.
@@ -1262,26 +1262,26 @@ export default function LabPage() {
 
   return (
     <ModuleLayout
-      title="Lab Assistant"
-      subtitle="AI-powered research assistant — 3 modes: Manual · Semi-Auto · Auto pipeline · NLP → PubChem → AlphaFold → AQOE → EU AI Act"
+      title="Лабораторний асистент"
+      subtitle="AI-асистент для досліджень — 3 режими: Manual · Semi-Auto · Auto pipeline · NLP → PubChem → AlphaFold → AQOE → EU AI Act"
       accentColor="mint"
       icon={<FlaskConical size={20} />}
       badge="LAB BRIDGE"
       stats={[
-        { label: 'PubChem DB', value: '115M', delta: 'compounds' },
-        { label: 'AlphaFold DB', value: '200M', delta: 'proteins' },
+        { label: 'PubChem DB', value: '115M', delta: 'сполук' },
+        { label: 'AlphaFold DB', value: '200M', delta: 'білків' },
         {
-          label: 'Engine Speed',
+          label: 'Швидкість рушія',
           value: benchLoading ? '…' : (engineOps > 0 ? fmtOps(engineOps) : '—'),
-          delta: engineOps > 0 ? 'ops/sec (last measured)' : 'not yet benchmarked',
+          delta: engineOps > 0 ? 'оп/сек (останній замір)' : 'ще не заміряно',
         },
-        { label: 'Agent Modes', value: modeCount != null ? String(modeCount) : '…', delta: 'manual · semi · auto' },
+        { label: 'Режими агента', value: modeCount != null ? String(modeCount) : '…', delta: 'manual · semi · auto' },
       ]}
       tabs={[
-        { id: 'chat', label: 'Chat Session', icon: <MessageSquare size={14} />, content: <ChatTab /> },
-        { id: 'auto', label: 'Auto Pipeline', icon: <Sparkles size={14} />, content: <AutoTab /> },
-        { id: 'capabilities', label: 'Capabilities', icon: <Wrench size={14} />, content: <CapabilitiesTab /> },
-        { id: 'settings', label: 'API Key', icon: <Key size={14} />, content: <SettingsTab /> },
+        { id: 'chat', label: 'Чат-сесія', icon: <MessageSquare size={14} />, content: <ChatTab /> },
+        { id: 'auto', label: 'Авто-пайплайн', icon: <Sparkles size={14} />, content: <AutoTab /> },
+        { id: 'capabilities', label: 'Можливості', icon: <Wrench size={14} />, content: <CapabilitiesTab /> },
+        { id: 'settings', label: 'API-ключ', icon: <Key size={14} />, content: <SettingsTab /> },
       ]}
     >
       {/* K-309 (19.09.2026, audit/findings/K.md): this used to render a

@@ -30,19 +30,25 @@ const VERDICT_COLOR: Record<ValidationBadge['verdict'], string> = {
     NEEDS_REVIEW: 'var(--red)',
 };
 
+const VERDICT_LABEL: Record<ValidationBadge['verdict'], string> = {
+    VALIDATED: 'ПІДТВЕРДЖЕНО',
+    PARTIAL: 'ЧАСТКОВО',
+    NEEDS_REVIEW: 'ПОТРЕБУЄ ПЕРЕВІРКИ',
+};
+
 const PROPERTY_LABELS: Record<string, string> = {
-    ground_state_energy_hartree: 'Ground-state energy',
-    ionization_potential_ev: 'Ionization potential',
-    homo_lumo_gap_ev: 'HOMO-LUMO gap',
-    mean_electronegativity: 'Electronegativity',
+    ground_state_energy_hartree: 'Енергія основного стану',
+    ionization_potential_ev: 'Потенціал іонізації',
+    homo_lumo_gap_ev: 'Розрив HOMO-LUMO',
+    mean_electronegativity: 'Електронегативність',
 };
 
 const loginSchema = z.object({
     user_id: z.string()
-        .min(1, 'User ID required')
-        .max(128, 'User ID too long')
-        .refine(val => val === val.trim(), 'No leading/trailing whitespace'),
-    password: z.string().min(1, 'Password required').max(256),
+        .min(1, "Потрібен User ID")
+        .max(128, 'User ID занадто довгий')
+        .refine(val => val === val.trim(), 'Без пробілів на початку/в кінці'),
+    password: z.string().min(1, 'Потрібен пароль').max(256),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -119,15 +125,15 @@ export default function LoginPage() {
             localStorage.removeItem('license_key');
             sessionStorage.removeItem('license_key_auto_sync_attempted');
             sessionStorage.removeItem('license_banner_dismissed');
-            toast.success('Authentication successful');
+            toast.success('Автентифікація успішна');
             router.push('/cabinet');
         } catch (error: any) {
             if (error.response?.status === 401) {
-                toast.error('Invalid credentials');
+                toast.error('Невірні облікові дані');
             } else if (error.response?.status === 429) {
-                toast.error('Too many attempts — retry in 60s');
+                toast.error('Забагато спроб — повторіть через 60с');
             } else {
-                toast.error('Authentication failed');
+                toast.error('Помилка автентифікації');
             }
         } finally {
             setIsLoading(false);
@@ -159,7 +165,7 @@ export default function LoginPage() {
                     </span>
                 </div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
-                    REALITYFORGE Ω-7 MAXIMA · ANALYTICAL COMPUTE PLATFORM
+                    REALITYFORGE Ω-7 MAXIMA · АНАЛІТИЧНА ОБЧИСЛЮВАЛЬНА ПЛАТФОРМА
                 </div>
                 <div style={{
                     marginTop: '0.75rem',
@@ -171,19 +177,19 @@ export default function LoginPage() {
                 }}>
                     <Lock size={9} style={{ color: 'var(--mint)' }} />
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--mint)', letterSpacing: '0.1em' }}>
-                        SECURE AUTH · JWT+CSRF+BCRYPT
+                        ЗАХИЩЕНА АВТЕНТИФІКАЦІЯ · JWT+CSRF+BCRYPT
                     </span>
                 </div>
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div>
-                    <label style={labelStyle}>User ID / Email</label>
+                    <label style={labelStyle}>User ID / Email-адреса</label>
                     <input
                         {...register('user_id')}
                         type="text"
                         style={inputStyle}
-                        placeholder="Enter user ID or email"
+                        placeholder="Введіть User ID або email"
                         autoComplete="username"
                         onFocus={e => (e.target as HTMLElement).style.borderColor = 'var(--cyan)'}
                         onBlur={e => (e.target as HTMLElement).style.borderColor = 'var(--border)'}
@@ -192,12 +198,12 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                    <label style={labelStyle}>Password</label>
+                    <label style={labelStyle}>Пароль</label>
                     <input
                         {...register('password')}
                         type="password"
                         style={inputStyle}
-                        placeholder="Enter password"
+                        placeholder="Введіть пароль"
                         autoComplete="current-password"
                         onFocus={e => (e.target as HTMLElement).style.borderColor = 'var(--cyan)'}
                         onBlur={e => (e.target as HTMLElement).style.borderColor = 'var(--border)'}
@@ -229,23 +235,23 @@ export default function LoginPage() {
                     {isLoading ? (
                         <>
                             <Loader2 size={12} className="spin" />
-                            AUTHENTICATING...
+                            АВТЕНТИФІКАЦІЯ...
                         </>
                     ) : (
-                        '[ AUTHENTICATE ]'
+                        '[ УВІЙТИ ]'
                     )}
                 </button>
             </form>
 
             <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>
-                    NO ACCOUNT?{' '}
+                    НЕМАЄ ОБЛІКОВОГО ЗАПИСУ?{' '}
                     <a href="/register" style={{ color: 'var(--cyan)', textDecoration: 'none', fontWeight: 700 }}>
-                        CREATE ACCESS
+                        СТВОРИТИ ДОСТУП
                     </a>
                 </div>
                 <div style={{ marginTop: '0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--border)', letterSpacing: '0.08em' }}>
-                    60% REVENUE → COME BACK ALIVE FOUNDATION · ЗСУ
+                    60% ПРИБУТКУ → ФОНД "ПОВЕРНИСЬ ЖИВИМ" · ЗСУ
                 </div>
             </div>
 
@@ -261,10 +267,10 @@ export default function LoginPage() {
                             letterSpacing: '0.08em', color: VERDICT_COLOR[badge.verdict],
                             border: `1px solid ${VERDICT_COLOR[badge.verdict]}`, padding: '0.15rem 0.5rem',
                         }}>
-                            {badge.verdict.replace('_', ' ')}
+                            {VERDICT_LABEL[badge.verdict]}
                         </span>
                         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--text-dim)' }}>
-                            LIVE ACCURACY: {(badge.overall_score * 100).toFixed(1)}% · N={badge.n_molecules}
+                            ЖИВА ТОЧНІСТЬ: {(badge.overall_score * 100).toFixed(1)}% · N={badge.n_molecules}
                         </span>
                     </div>
                     <div style={{
