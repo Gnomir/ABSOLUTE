@@ -1,0 +1,52 @@
+[
+  {
+    "source": "rdkit",
+    "seed": 1337,
+    "holdout_roc_auc": 0.926970238095238,
+    "holdout_accuracy": 0.8567638993263245,
+    "best_epoch": 4063,
+    "elapsed_seconds": 152.09438371658325,
+    "note": "from Part 22 (already run, not re-run)"
+  },
+  {
+    "source": "mordred",
+    "seed": 1337,
+    "holdout_roc_auc": 0.9248208475271711,
+    "holdout_accuracy": 0.8415119647979736,
+    "best_epoch": 4973,
+    "elapsed_seconds": 135.0715618133545,
+    "note": "from Part 32 (already run, not re-run)"
+  },
+  {
+    "source": "rdkit",
+    "seed": 42,
+    "holdout_roc_auc": 0.9265575396825397,
+    "holdout_accuracy": 0.8561007976531982,
+    "best_epoch": 3430,
+    "elapsed_seconds": 156.80378890037537
+  },
+  {
+    "source": "rdkit",
+    "seed": 7,
+    "holdout_roc_auc": 0.9239206349206349,
+    "holdout_accuracy": 0.8561007976531982,
+    "best_epoch": 3125,
+    "elapsed_seconds": 157.15250182151794
+  },
+  {
+    "source": "mordred",
+    "seed": 42,
+    "holdout_roc_auc": 0.9243284764167597,
+    "holdout_accuracy": 0.8408488035202026,
+    "best_epoch": 4943,
+    "elapsed_seconds": 156.75832152366638
+  },
+  {
+    "source": "mordred",
+    "seed": 7,
+    "holdout_roc_auc": 0.9260460500577296,
+    "holdout_accuracy": 0.8441644310951233,
+    "best_epoch": 4998,
+    "elapsed_seconds": 155.96251845359802
+  }
+]
