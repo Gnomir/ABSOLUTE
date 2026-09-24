@@ -72,6 +72,15 @@ ortools>=9.11.0,<9.15.0     # CP-SAT + routing engine — real comparison baseli
 # math-precision-sensitive core (cos²(2εθ), Decimal-precision paths) has
 # never been verified against it.
 
+# Free, CPU-only molecular descriptor calculator (JCheminf 2018) — strict
+# superset of RDKit (1613 2D descriptors vs RDKit's 217), used ONLY in
+# experiments/aqua_nano_lorentz/ (K-414/415/416, ROADMAP_PHASES.md priority
+# #3 research: alternative chemical-feature source for the AQUA Nano-Core
+# BBB screener). Not imported by api/ or core/ — research-sandbox dependency
+# only. Pins networkx to 2.* (own transitive dependency) — confirmed no
+# production code imports networkx (only one unrelated experiment file did).
+mordred>=1.2.0
+
 # Cheminformatics (2D structure rendering — api/utils/cheminformatics.py::render_structure_2d;
 # also activates the previously-dormant RDKit "Core A" descriptor path in parse_smiles(),
 # which had been silently falling back to the pure-Python "Core B" engine — rdkit was
