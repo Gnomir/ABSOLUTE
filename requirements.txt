@@ -81,6 +81,14 @@ ortools>=9.11.0,<9.15.0     # CP-SAT + routing engine — real comparison baseli
 # production code imports networkx (only one unrelated experiment file did).
 mordred>=1.2.0
 
+# Open tabular foundation model (soda-inria/tabicl, ICML 2026), BSD-3-Clause
+# code AND weights, no license gate/account needed (confirmed live, K-421) —
+# used ONLY in experiments/aqua_nano_lorentz/run_part36_tabicl_vs_lorentz.py
+# as a research-only comparison baseline. NOT used in production: CPU-only
+# inference measured at 42.7 min for 1508 molecules (K-421), incompatible
+# with this project's no-GPU/no-datacenter accessibility mission.
+tabicl>=2.2.0
+
 # Cheminformatics (2D structure rendering — api/utils/cheminformatics.py::render_structure_2d;
 # also activates the previously-dormant RDKit "Core A" descriptor path in parse_smiles(),
 # which had been silently falling back to the pure-Python "Core B" engine — rdkit was

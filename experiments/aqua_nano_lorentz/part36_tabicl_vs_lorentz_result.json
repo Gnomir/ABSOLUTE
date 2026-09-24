@@ -1,0 +1,23 @@
+{
+  "config": {
+    "n_train": 6031,
+    "n_holdout": 1508,
+    "split_seed": 42,
+    "model": "TabICLv2 (soda-inria/tabicl, BSD-3-Clause, no license gate)",
+    "feature_source": "same 189 RDKit descriptors as Part 22, hyperboloid x_0 dropped",
+    "fit_seconds": 3.0397520065307617,
+    "predict_seconds": 2560.0361936092377,
+    "note": "Part 36: research-only comparison, K-420 follow-up. TabPFN-3.5 (Prior Labs) requires a non-commercial license + account/API-key login, explicitly declined by partner -- TabICLv2 is the fully open (code+weights, BSD-3-Clause, no gate) alternative found instead, confirmed live via an unauthenticated HF download"
+  },
+  "part22_lorentz_reference": {
+    "holdout_roc_auc": 0.927
+  },
+  "sklearn_reference": {
+    "roc_auc": 0.9593,
+    "accuracy": 0.8917
+  },
+  "result": {
+    "holdout_accuracy": 0.8806366047745358,
+    "holdout_roc_auc": 0.9540119047619048
+  }
+}
