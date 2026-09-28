@@ -350,42 +350,6 @@ DOMAIN_DRUG_DISCOVERY = DomainImplementation(
 )
 
 
-# ── Domain 3: Financial Mathematics (Paper 03) ─────────────────────────────
-
-def _portfolio_risk_encoder(state, context):
-    """ε from portfolio risk-return deviation from efficient frontier."""
-    sharpe = context.get("sharpe_ratio", 0.0)
-    target_sharpe = context.get("target_sharpe", 2.0)
-    margin = sharpe / target_sharpe - 1.0
-    return encode_classification_margin(margin)
-
-
-DOMAIN_FINANCE = DomainImplementation(
-    name="financial_mathematics",
-    paper_reference="Paper 03",
-    mapper=DomainMapper(
-        name="financial_mathematics",
-        paper_reference="Paper 03",
-        state_description="Portfolio allocation vector across N assets",
-        epsilon_encoding_description="Sharpe ratio deviation from efficient frontier",
-        verified_performance="253–3,714× speedup over classical QP",
-    ),
-    encoding=AmplitudeEncoding(
-        name="finance_amplitude",
-        n_qubits=10_000,  # 10K assets
-        epsilon_components=[("risk_return", 0.6),
-                            ("constraint_violation", 0.4)],
-    ),
-    epsilon_encoders=[
-        ("risk_return", _portfolio_risk_encoder, 0.6),
-        ("constraint_violation", lambda s, c: encode_constraint_violation(
-            c.get("budget_violations", 0), 1), 0.4),
-    ],
-    verified_performance="Analytical VaR: 4,200ms → 0.8ms (Paper 03)",
-    benchmark_n=10_000,
-)
-
-
 # ── Domain 4: Machine Learning / NAS (Paper 04) ────────────────────────────
 
 def _nas_gradient_encoder(state, context):
@@ -537,48 +501,6 @@ DOMAIN_CYBERSECURITY = DomainImplementation(
 )
 
 
-# ── Domain 8: Logistics / VRP (Paper 08) ───────────────────────────────────
-
-def _logistics_cost_encoder(state, context):
-    """ε from route cost deviation from optimum."""
-    return _make_cost_encoder("route_cost")(state, context)
-
-
-def _logistics_capacity_encoder(state, context):
-    """ε from capacity constraint violations."""
-    return encode_constraint_violation(
-        context.get("capacity_violations", 0),
-        context.get("total_vehicles", 1))
-
-
-DOMAIN_LOGISTICS = DomainImplementation(
-    name="logistics_operations",
-    paper_reference="Paper 08",
-    mapper=DomainMapper(
-        name="logistics_operations",
-        paper_reference="Paper 08",
-        state_description="Vehicle routing plan: fleet assignment + stop sequence",
-        epsilon_encoding_description="Route cost deviation + capacity/time window violations",
-        verified_performance="1,000 vehicles / 50,000 stops in 2.4s",
-    ),
-    encoding=AmplitudeEncoding(
-        name="logistics_amplitude",
-        n_qubits=50_000,  # 50K stops
-        epsilon_components=[("route_cost", 0.5), ("capacity", 0.3),
-                            ("time_windows", 0.2)],
-    ),
-    epsilon_encoders=[
-        ("route_cost", _logistics_cost_encoder, 0.5),
-        ("capacity", _logistics_capacity_encoder, 0.3),
-        ("time_windows", lambda s, c: encode_constraint_violation(
-            c.get("late_deliveries", 0),
-            c.get("total_deliveries", 1)), 0.2),
-    ],
-    verified_performance="50K stops in 2.4s, 0.0–5.3% optimality gap (Paper 08)",
-    benchmark_n=50_000,
-)
-
-
 # ── Domain 9: Public Administration (Paper 10) ─────────────────────────────
 
 def _budget_gap_encoder(state, context):
@@ -664,18 +586,16 @@ DOMAIN_TOPOLOGICAL = DomainImplementation(
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# PART 4: DOMAIN REGISTRY — All 10 Implementations
+# PART 4: DOMAIN REGISTRY — All 8 Implementations
 # ══════════════════════════════════════════════════════════════════════════════
 
 ALL_DOMAINS: List[DomainImplementation] = [
     DOMAIN_CORE_MATH,          # Paper 01
     DOMAIN_DRUG_DISCOVERY,     # Paper 02
-    DOMAIN_FINANCE,            # Paper 03
     DOMAIN_ML_NAS,             # Paper 04
     DOMAIN_EMBEDDED,           # Paper 05
     DOMAIN_ENERGY,             # Paper 06
     DOMAIN_CYBERSECURITY,      # Paper 07
-    DOMAIN_LOGISTICS,          # Paper 08
     DOMAIN_PUBLIC_ADMIN,       # Paper 10
     DOMAIN_TOPOLOGICAL,        # Paper 11
 ]
@@ -914,9 +834,6 @@ def _make_good_context(domain_name: str) -> Dict:
             "binding_affinity_kcal": -11.0, "best_affinity_kcal": -12.0,
             "worst_affinity_kcal": 0.0, "lipinski_violations": 0,
         },
-        "financial_mathematics": {
-            "sharpe_ratio": 1.9, "target_sharpe": 2.0, "budget_violations": 0,
-        },
         "ml_neural_architecture_search": {
             "gradient_norm": 0.9, "target_gradient_norm": 1.0,
             "val_loss": 0.1, "val_loss_worst": 2.0, "val_loss_best": 0.0,
@@ -932,11 +849,6 @@ def _make_good_context(domain_name: str) -> Dict:
         "cybersecurity_defense": {
             "threat_score": 0.05, "threat_threshold": 1.0,
             "weak_crypto_count": 0, "total_crypto_ops": 100,
-        },
-        "logistics_operations": {
-            "route_cost": 850.0, "route_cost_worst": 2000.0,
-            "route_cost_best": 800.0, "capacity_violations": 0,
-            "total_vehicles": 100, "late_deliveries": 0, "total_deliveries": 1000,
         },
         "public_administration": {
             "allocation_gap_percent": 2.0, "gini_coefficient": 0.26,
@@ -959,9 +871,6 @@ def _make_bad_context(domain_name: str) -> Dict:
             "binding_affinity_kcal": -1.0, "best_affinity_kcal": -12.0,
             "worst_affinity_kcal": 0.0, "lipinski_violations": 5,
         },
-        "financial_mathematics": {
-            "sharpe_ratio": 0.1, "target_sharpe": 2.0, "budget_violations": 1,
-        },
         "ml_neural_architecture_search": {
             "gradient_norm": 5.0, "target_gradient_norm": 1.0,
             "val_loss": 1.8, "val_loss_worst": 2.0, "val_loss_best": 0.0,
@@ -977,11 +886,6 @@ def _make_bad_context(domain_name: str) -> Dict:
         "cybersecurity_defense": {
             "threat_score": 5.0, "threat_threshold": 1.0,
             "weak_crypto_count": 50, "total_crypto_ops": 100,
-        },
-        "logistics_operations": {
-            "route_cost": 1900.0, "route_cost_worst": 2000.0,
-            "route_cost_best": 800.0, "capacity_violations": 80,
-            "total_vehicles": 100, "late_deliveries": 500, "total_deliveries": 1000,
         },
         "public_administration": {
             "allocation_gap_percent": 50.0, "gini_coefficient": 0.6,

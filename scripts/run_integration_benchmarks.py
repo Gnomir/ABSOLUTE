@@ -257,18 +257,6 @@ def benchmark_industrial_scales():
             "claimed_time": "80ms",
         },
         {
-            "domain": "Logistics/VRP (Paper 08)",
-            "description": "50,000 stops / 1,000 vehicles",
-            "n": 50_000,
-            "claimed_time": "2.4s",
-        },
-        {
-            "domain": "Financial Mathematics (Paper 03)",
-            "description": "10,000 asset portfolio",
-            "n": 10_000,
-            "claimed_time": "0.8ms (VaR)",
-        },
-        {
             "domain": "Cybersecurity (Paper 07)",
             "description": "1 million events threat assessment",
             "n": 1_000_000,

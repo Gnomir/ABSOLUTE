@@ -445,12 +445,13 @@ class TestDomainEncoderPerformance:
             assert total_weight > 0, f"{domain.name} weights sum to {total_weight}"
 
     def test_domain_resolution_for_all_problem_types(self):
-        """All QUBO problem types resolve to a domain."""
+        """MaxCut/GraphColoring resolve to core_mathematics; TSP/SetCover
+        resolve to no domain (logistics removed, K-412)."""
         solver = QUBOSolver(max_passes=5, seed=42)
         for pt, expected_domain in [
-            ("tsp", "logistics_operations"),
+            ("tsp", ""),
             ("maxcut", "core_mathematics"),
-            ("setcover", "logistics_operations"),
+            ("setcover", ""),
             ("graphcoloring", "core_mathematics"),
         ]:
             name = solver._resolve_domain_name(pt)

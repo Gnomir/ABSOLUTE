@@ -331,9 +331,9 @@ class QUBOSolver:
     def _resolve_domain_name(problem_type: str) -> str:
         """Map QUBO problem_type to domain registry name."""
         mapping = {
-            "tsp": "logistics_operations",
+            "tsp": "",
             "maxcut": "core_mathematics",
-            "setcover": "logistics_operations",
+            "setcover": "",
             "graphcoloring": "core_mathematics",
             "custom": "",
         }

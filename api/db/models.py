@@ -810,7 +810,8 @@ class ModuleResult(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(String(255), nullable=False, index=True)
-    # pharma, finance, logistics...
+    # pharma, government, defense, chemistry, uit... (logistics/finance
+    # removed K-412 -- historical rows with those values remain, untouched)
     module = Column(String(50), nullable=False, index=True)
     # screen, fraud, route...
     operation = Column(String(100), nullable=False)
@@ -848,10 +849,10 @@ class IndustrialModuleConfig(Base):
 
     Stores all parameters for industrial module executions:
     - Pharma (drug screening, protein folding, VQE, ADMET)
-    - Logistics (route optimization, fleet management, forecasting)
-    - Finance (fraud detection, risk analysis, portfolio optimization)
     - Government (budget allocation, policy simulation)
     - Defense (threat analysis, resource allocation)
+
+    (Logistics/Finance modules removed -- K-412, medicine/pharma-only scope)
     """
     __tablename__ = "industrial_module_configs"
 
@@ -860,9 +861,9 @@ class IndustrialModuleConfig(Base):
     # User & Module Identification
     user_id = Column(Integer, ForeignKey("users.id"),
                      nullable=False, index=True)
-    # pharma, logistics, finance, government, defense
+    # pharma, government, defense
     module = Column(String(50), nullable=False, index=True)
-    # screen, fold, vqe, admet, route, fleet, etc.
+    # screen, fold, vqe, admet, etc.
     endpoint = Column(String(100), nullable=False)
 
     # Execution Metadata
@@ -1481,7 +1482,7 @@ class ModuleParameterSchema(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Identity
-    module   = Column(String(50),  nullable=False)   # pharma, logistics, finance, defense, government, chemistry, uit
+    module   = Column(String(50),  nullable=False)   # pharma, defense, government, chemistry, uit
     endpoint = Column(String(100), nullable=True)    # screen, admet, var, sitrep — NULL = module-wide
     param_key = Column(String(200), nullable=False)  # 'pharma.screen.default_binding_threshold_kcal_mol'
 

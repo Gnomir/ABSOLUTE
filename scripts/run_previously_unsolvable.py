@@ -317,8 +317,6 @@ def certify_industrial_scales():
     industrial_problems = [
         ("Drug Discovery", 100_000_000, "100M compounds", "Paper 02"),
         ("Energy Grid", 10_000_000, "10M grid nodes", "Paper 06"),
-        ("Logistics VRP", 50_000, "50K stops", "Paper 08"),
-        ("Portfolio Opt.", 10_000, "10K assets", "Paper 03"),
         ("Threat Detection", 1_000_000, "1M events", "Paper 07"),
         ("Neural Arch. Search", 100_000_000, "10^8 architectures", "Paper 04"),
         ("Climate Model", 10_000_000, "10M grid cells", "Paper 10"),

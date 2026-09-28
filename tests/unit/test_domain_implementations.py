@@ -29,12 +29,10 @@ from core.domain_implementations import (
     DOMAIN_REGISTRY,
     DOMAIN_CORE_MATH,
     DOMAIN_DRUG_DISCOVERY,
-    DOMAIN_FINANCE,
     DOMAIN_ML_NAS,
     DOMAIN_EMBEDDED,
     DOMAIN_ENERGY,
     DOMAIN_CYBERSECURITY,
-    DOMAIN_LOGISTICS,
     DOMAIN_PUBLIC_ADMIN,
     DOMAIN_TOPOLOGICAL,
     # Validation functions
@@ -205,12 +203,13 @@ class TestEEncoders:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestDomainRegistry:
-    """Tests for the 10-domain implementation registry."""
+    """Tests for the 8-domain implementation registry (logistics/finance
+    removed -- medicine/pharma-only scope, K-412)."""
 
-    def test_all_ten_domains_registered(self):
-        """All 10 paper domains must be in the registry."""
-        assert len(ALL_DOMAINS) == 10
-        assert len(DOMAIN_REGISTRY) == 10
+    def test_all_domains_registered(self):
+        """All 8 remaining paper domains must be in the registry."""
+        assert len(ALL_DOMAINS) == 8
+        assert len(DOMAIN_REGISTRY) == 8
 
     def test_domain_names_unique(self):
         """Domain names must be unique."""
@@ -218,10 +217,10 @@ class TestDomainRegistry:
         assert len(names) == len(set(names))
 
     def test_paper_references_cover_all(self):
-        """Papers 01–11 must be represented."""
+        """Papers 01-02, 04-07, 10-11 must be represented (03/08 removed)."""
         papers = {d.paper_reference for d in ALL_DOMAINS}
-        expected = {"Paper 01", "Paper 02", "Paper 03", "Paper 04",
-                    "Paper 05", "Paper 06", "Paper 07", "Paper 08",
+        expected = {"Paper 01", "Paper 02", "Paper 04",
+                    "Paper 05", "Paper 06", "Paper 07",
                     "Paper 10", "Paper 11"}
         assert papers == expected
 
@@ -339,7 +338,7 @@ class TestFullValidation:
         """Domain universality validation must pass."""
         result = validate_domain_universality()
         assert result["pass"], f"Universality failed: {result}"
-        assert result["domains_tested"] == 10
+        assert result["domains_tested"] == 8
 
     def test_osqrt_complexity_validation(self):
         """O(sqrt(N)) system complexity validation must pass."""
@@ -357,7 +356,7 @@ class TestFullValidation:
         result = run_full_validation()
         assert result["status"] == "PASS", \
             f"Full validation failed: {result}"
-        assert result["domains_covered"] == 10
+        assert result["domains_covered"] == 8
         assert len(result["theorems_validated"]) == 6
         assert len(result["axioms_verified"]) == 2
 
@@ -380,22 +379,6 @@ class TestSpecificDomains:
         assert DOMAIN_DRUG_DISCOVERY.encoding.n_qubits == 100_000_000
         regime = compute_regime(DOMAIN_DRUG_DISCOVERY.encoding.n_qubits)
         assert regime == NumericalRegime.CERTAINTY
-
-    def test_finance_sharpe_encoding(self):
-        """Finance domain: high Sharpe → low ε → high amplitude.
-        Uses small N (50) to ensure amplitude sensitivity to ε differences."""
-        from core.domain_implementations import _make_good_context, _make_bad_context
-        good_ctx = _make_good_context("financial_mathematics")
-        bad_ctx = _make_bad_context("financial_mathematics")
-        # Compute composite ε for each context
-        eps_good = sum(w * fn(None, good_ctx)
-                       for _, fn, w in DOMAIN_FINANCE.epsilon_encoders)
-        eps_bad = sum(w * fn(None, bad_ctx)
-                      for _, fn, w in DOMAIN_FINANCE.epsilon_encoders)
-        # Use small N for amplitude sensitivity (at N=10000, θ→0, all A→1.0)
-        a_good = compute_amplitude_universal(50, eps_good)
-        a_bad = compute_amplitude_universal(50, eps_bad)
-        assert a_good >= a_bad - 1e-10
 
     def test_embedded_small_state_space(self):
         """Embedded systems domain uses small N (≤1000)."""

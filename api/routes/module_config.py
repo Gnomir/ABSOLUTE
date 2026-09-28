@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _VALID_MODULES = {
-    "pharma", "logistics", "finance", "defense",
+    "pharma", "defense",
     "government", "chemistry", "uit",
 }
 _TIER_ORDER = ["free", "starter", "professional", "enterprise", "unlimited"]

@@ -37,8 +37,6 @@ class RiskLevel(str, Enum):
 
 
 class AISystemDomain(str, Enum):
-    LOGISTICS        = "logistics"
-    FINANCE          = "finance"
     DEFENSE          = "defense"
     PHARMA           = "pharma"
     GOVERNMENT       = "government"
@@ -47,16 +45,30 @@ class AISystemDomain(str, Enum):
     GENERIC          = "generic"
 
 
+# K-399 (23.09.2026, audit/findings/K.md): the ONLY place a "current test
+# count" number lives for Article 9 evidence -- assess_article9() used to
+# default to 1082 here while api/routes/pharma_discovery.py's real call site
+# separately hardcoded 931, two different stale numbers in the same
+# certification path, neither anywhere close to the platform's real test
+# count. Live-counted (not guessed) 23.09.2026: `pytest tests/unit/
+# tests/performance/test_speed.py --collect-only -q` -> 11051 tests
+# collected -- both old hardcodes were understating this by roughly 10-12x,
+# baked permanently into every certificate's SHA-256 immutable_hash issued
+# since. This number is a manually-refreshed snapshot (tests/ is
+# .dockerignore'd, so it can't be live-counted from inside the deployed
+# container at request time) -- re-run the command above and update this
+# constant when it drifts meaningfully; do NOT add a second hardcode
+# elsewhere for the same fact.
+_CURRENT_TEST_COUNT = 11051
+
 # Annex III mapping: which domains are high-risk by default
 _HIGH_RISK_DOMAINS = {
-    AISystemDomain.FINANCE,
     AISystemDomain.DEFENSE,
     AISystemDomain.PHARMA,
     AISystemDomain.GOVERNMENT,
 }
 
 _LIMITED_RISK_DOMAINS = {
-    AISystemDomain.LOGISTICS,
     AISystemDomain.CHEMISTRY,
     AISystemDomain.NEURAL_ARCH,
 }
@@ -187,13 +199,7 @@ def _get_article9_requirements(domain: AISystemDomain) -> List[Dict[str, str]]:
         },
     ]
 
-    if domain == AISystemDomain.FINANCE:
-        base.append({
-            "id": "ART9-F1",
-            "article": "Art. 9 + Annex III §5(b)",
-            "description": "Credit scoring, risk assessment and fraud detection accuracy thresholds met",
-        })
-    elif domain == AISystemDomain.DEFENSE:
+    if domain == AISystemDomain.DEFENSE:
         base.append({
             "id": "ART9-D1",
             "article": "Art. 9 + NATO STANAG",
@@ -333,14 +339,6 @@ def _collect_platform_evidence(
             None,
         ),
         # Domain-specific
-        "ART9-F1": (
-            holomisha_certainty >= 0.99,
-            f"Finance accuracy: holomisha Ψ certainty={holomisha_certainty:.4f} ≥ 0.99 threshold. "
-            f"Fraud detection via amplitude-weighted scoring. "
-            f"Portfolio optimization via O(1) Grover amplitude.",
-            None if holomisha_certainty >= 0.99 else
-            f"Increase holomisha verification depth. Current certainty: {holomisha_certainty:.4f}",
-        ),
         "ART9-D1": (
             has_human_oversight,
             "Defense: Human oversight enforced via mandatory license validation on every request. "
@@ -389,7 +387,7 @@ def assess_article9(
 
     Args:
         system_id: Unique identifier for the AI system being assessed
-        domain: AISystemDomain value (e.g. "finance", "defense")
+        domain: AISystemDomain value (e.g. "pharma", "defense")
         amplitude_proof: SHA-256 proof from A.B.S.O.L.U.T.E. O(1) engine
         holomisha_certainty: Certainty score from holomisha Ψ O(√N) verification
         system_params: Optional dict with: qubits, has_logging, has_human_oversight,
@@ -406,7 +404,7 @@ def assess_article9(
     params = system_params or {}
     params.setdefault("has_logging", True)
     params.setdefault("has_human_oversight", True)
-    params.setdefault("test_count", 1082)  # actual platform test count
+    params.setdefault("test_count", _CURRENT_TEST_COUNT)
     params.setdefault("energy_kwh", 0.0001)
     params.setdefault("qubits", 1023)
 

@@ -200,7 +200,7 @@ def _engine_from_poincare_radius(qubits: int) -> str:
 
 
 # ── linear_math_lib precision proof (holomisha Ψ integration) ─────────────────
-# Used for final output values in finance/pharma/government to produce
+# Used for final output values in pharma/government to produce
 # a Decimal-precision SHA-256 audit proof without HTTP latency.
 # Falls back gracefully when holomisha is not on sys.path.
 _LML_AVAILABLE = False
@@ -552,7 +552,7 @@ _MANTISSA_HORIZON: int = _poincare_MANTISSA_HORIZON_N
 # FIX: Import centralized LICENSE_LIMITS from kernel/types.py
 # Single source of truth - prevents duplicate definitions across 4 files
 
-# Domain-specific APIs (pharma, logistics, finance, government, defense,
+# Domain-specific APIs (pharma, government, defense,
 # energy_grid, military) compute qubits internally from problem size.
 # All tiers include Rust Native for ≤1023; higher tiers extend WASM range.
 #
@@ -562,8 +562,8 @@ _MANTISSA_HORIZON: int = _poincare_MANTISSA_HORIZON_N
 # types.py's LICENSE_LIMITS, and subscriptions.py's PLANS/_PLAN_MAX_QUBITS
 # all carrying their own copies of the same numbers. Kept as a plain
 # module-level dict (not a live import reference) so DOMAIN_LICENSE_LIMITS
-# stays a cheap `.get()` target for the many unrelated domains (logistics/
-# finance/government/climate) that still use the static per-tier
+# stays a cheap `.get()` target for the many unrelated domains (government/
+# climate) that still use the static per-tier
 # _check_domain_license() path unchanged; pharma's _check_domain_license_or_
 # credit() below additionally uses the per-ACCOUNT LicenseV2.max_qubits
 # (so an admin-configured "contract" override actually takes effect,
@@ -1149,7 +1149,7 @@ def _check_license(request: Request, qubits: int) -> str:
 
 
 def _check_domain_license(request: Request, qubits: int) -> str:
-    """License check for domain APIs (pharma, logistics, finance, etc.).
+    """License check for domain APIs (pharma, government, defense, etc.).
 
     Uses DOMAIN_LICENSE_LIMITS where professional/enterprise/unlimited
     can access the full WASM/Unlimited range (up to 1Q+), because
@@ -1193,7 +1193,7 @@ async def _check_domain_license_or_credit(
          hasn't filled in yet -- blocks everything with a clear 403.
       2. check_tool_allowed(license, tool) when a caller passes `tool`
          (pharma.py/genomics/compliance route handlers pass their own
-         tool name; logistics/finance/government/climate never pass one
+         tool name; government/climate never pass one
          and are unaffected).
       3. qubits <= license.max_qubits (the account's own value, falling
          back to its tier's default -- see LicenseV2.from_state).

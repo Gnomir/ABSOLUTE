@@ -52,10 +52,6 @@ def client(app):
 # ── eu_ai_act module unit tests ───────────────────────────────────────────────
 
 class TestRiskClassification:
-    def test_finance_is_high_risk(self):
-        from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
-        assert AISystemDomain.FINANCE in _HIGH_RISK_DOMAINS
-
     def test_defense_is_high_risk(self):
         from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
         assert AISystemDomain.DEFENSE in _HIGH_RISK_DOMAINS
@@ -68,9 +64,9 @@ class TestRiskClassification:
         from api.utils.eu_ai_act import AISystemDomain, _HIGH_RISK_DOMAINS
         assert AISystemDomain.GOVERNMENT in _HIGH_RISK_DOMAINS
 
-    def test_logistics_is_limited_risk(self):
+    def test_chemistry_is_limited_risk(self):
         from api.utils.eu_ai_act import AISystemDomain, _LIMITED_RISK_DOMAINS
-        assert AISystemDomain.LOGISTICS in _LIMITED_RISK_DOMAINS
+        assert AISystemDomain.CHEMISTRY in _LIMITED_RISK_DOMAINS
 
     def test_invalid_domain_falls_back_to_generic(self):
         from api.utils.eu_ai_act import assess_article9
@@ -82,14 +78,8 @@ class TestRiskClassification:
 class TestArticle9Requirements:
     def test_base_requirements_count(self):
         from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
-        reqs = _get_article9_requirements(AISystemDomain.LOGISTICS)
+        reqs = _get_article9_requirements(AISystemDomain.CHEMISTRY)
         assert len(reqs) == 12  # 12 base requirements
-
-    def test_finance_has_extra_requirement(self):
-        from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
-        reqs = _get_article9_requirements(AISystemDomain.FINANCE)
-        ids = [r["id"] for r in reqs]
-        assert "ART9-F1" in ids
 
     def test_defense_has_oversight_requirement(self):
         from api.utils.eu_ai_act import _get_article9_requirements, AISystemDomain
@@ -113,19 +103,19 @@ class TestArticle9Requirements:
 
 
 class TestAssessArticle9:
-    def test_assess_finance_returns_high_risk(self):
+    def test_assess_government_returns_high_risk(self):
         from api.utils.eu_ai_act import assess_article9, RiskLevel
-        a = assess_article9("fin-001", "finance")
+        a = assess_article9("gov-001", "government")
         assert a.risk_level == RiskLevel.HIGH
 
-    def test_assess_logistics_returns_limited(self):
+    def test_assess_chemistry_returns_limited(self):
         from api.utils.eu_ai_act import assess_article9, RiskLevel
-        a = assess_article9("log-001", "logistics")
+        a = assess_article9("chem-001", "chemistry")
         assert a.risk_level == RiskLevel.LIMITED
 
-    def test_assess_finance_is_compliant_default_params(self):
+    def test_assess_government_is_compliant_default_params(self):
         from api.utils.eu_ai_act import assess_article9
-        a = assess_article9("fin-002", "finance", holomisha_certainty=0.999)
+        a = assess_article9("gov-002", "government", holomisha_certainty=0.999)
         assert a.compliant is True
         assert a.overall_score >= 0.9
 
@@ -146,7 +136,7 @@ class TestAssessArticle9:
 
     def test_assess_has_risk_lists(self):
         from api.utils.eu_ai_act import assess_article9
-        a = assess_article9("test-001", "finance")
+        a = assess_article9("test-001", "government")
         assert len(a.known_risks) > 0
         assert len(a.residual_risks) > 0
         assert len(a.mitigation_measures) > 0
@@ -159,7 +149,7 @@ class TestAssessArticle9:
     def test_no_logging_fails_art9_7(self):
         from api.utils.eu_ai_act import assess_article9
         a = assess_article9(
-            "nolog-001", "finance",
+            "nolog-001", "government",
             system_params={"has_logging": False, "test_count": 200}
         )
         art9_7 = next((c for c in a.checks if c.requirement_id == "ART9-7"), None)
@@ -169,7 +159,7 @@ class TestAssessArticle9:
     def test_energy_kwh_high_fails_art72(self):
         from api.utils.eu_ai_act import assess_article9
         a = assess_article9(
-            "energy-001", "finance",
+            "energy-001", "government",
             system_params={"energy_kwh": 5.0}  # > 1.0 threshold
         )
         art72 = next((c for c in a.checks if c.requirement_id == "ART72"), None)
@@ -181,7 +171,7 @@ class TestIssueCertificate:
     def _get_compliant_assessment(self):
         from api.utils.eu_ai_act import assess_article9
         return assess_article9(
-            "cert-test-001", "finance",
+            "cert-test-001", "government",
             amplitude_proof="abc123" * 10,
             holomisha_certainty=0.999,
         )
@@ -202,7 +192,7 @@ class TestIssueCertificate:
     def test_immutable_hash_is_deterministic(self):
         from api.utils.eu_ai_act import issue_certificate, assess_article9
         # Same inputs → different certificate_id (random) but hash covers all fields
-        a = assess_article9("hash-test", "finance", holomisha_certainty=0.999)
+        a = assess_article9("hash-test", "government", holomisha_certainty=0.999)
         cert = issue_certificate(a, "fixed-proof", 0.999)
         # Verify hash manually
         body = {
@@ -251,7 +241,7 @@ class TestIssueCertificate:
     def test_raises_for_non_compliant_system(self):
         from api.utils.eu_ai_act import assess_article9, issue_certificate
         a = assess_article9(
-            "bad-001", "finance",
+            "bad-001", "government",
             system_params={"has_logging": False, "test_count": 0, "energy_kwh": 10.0}
         )
         if not a.compliant:
@@ -279,7 +269,7 @@ class TestFormatComplianceReport:
 
     def test_report_summary_math(self):
         from api.utils.eu_ai_act import assess_article9, format_compliance_report
-        a = assess_article9("rep-002", "finance")
+        a = assess_article9("rep-002", "government")
         report = format_compliance_report(a)
         s = report["summary"]
         assert s["passed"] + s["failed"] == s["total"]
@@ -447,12 +437,12 @@ class TestComplianceEndpoints:
         assert r.status_code == 200
         body = r.json()
         assert "domains" in body
-        assert len(body["domains"]) >= 7
+        assert len(body["domains"]) >= 6
 
-    def test_assess_finance(self, client):
+    def test_assess_government_domain(self, client):
         r = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "test-finance-001",
-            "domain": "finance",
+            "system_id": "test-government-001",
+            "domain": "government",
             "qubits": 512,
         })
         assert r.status_code == 200
@@ -473,10 +463,10 @@ class TestComplianceEndpoints:
         body = r.json()
         assert body["risk_level"] == "high"
 
-    def test_assess_logistics(self, client):
+    def test_assess_chemistry_domain(self, client):
         r = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "test-logistics-001",
-            "domain": "logistics",
+            "system_id": "test-chemistry-001",
+            "domain": "chemistry",
         })
         assert r.status_code == 200
         body = r.json()
@@ -492,7 +482,7 @@ class TestComplianceEndpoints:
     def test_assess_empty_system_id_rejected(self, client):
         r = client.post("/api/v1/compliance/article9/assess", json={
             "system_id": "",
-            "domain": "finance",
+            "domain": "government",
         })
         assert r.status_code == 422
 
@@ -518,7 +508,7 @@ class TestComplianceEndpoints:
     def test_full_pipeline_assess_then_certify(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
             "system_id": "cert-pipeline-001",
-            "domain": "finance",
+            "domain": "government",
             "qubits": 512,
             "has_logging": True,
             "has_human_oversight": True,
@@ -546,7 +536,7 @@ class TestComplianceEndpoints:
         43, Module B/D, Annex VII). evidence_package is opt-in and, when
         omitted, must be absent, not a half-filled placeholder."""
         r1 = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "evidence-default-001", "domain": "finance", "qubits": 512,
+            "system_id": "evidence-default-001", "domain": "government", "qubits": 512,
         })
         assessment_id = r1.json()["assessment_id"]
         r2 = client.post("/api/v1/compliance/article9/certify", json={
@@ -603,7 +593,7 @@ class TestComplianceEndpoints:
         tamper-evident evidence for a client's regulatory-commission
         submission), was the one caller missing it."""
         r1 = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "anchor-default-001", "domain": "finance", "qubits": 512,
+            "system_id": "anchor-default-001", "domain": "government", "qubits": 512,
         })
         assessment_id = r1.json()["assessment_id"]
         r2 = client.post("/api/v1/compliance/article9/certify", json={
@@ -616,7 +606,7 @@ class TestComplianceEndpoints:
 
     def test_certify_anchor_on_chain_true_calls_registry(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "anchor-true-001", "domain": "finance", "qubits": 512,
+            "system_id": "anchor-true-001", "domain": "government", "qubits": 512,
         })
         assessment_id = r1.json()["assessment_id"]
 
@@ -644,7 +634,7 @@ class TestComplianceEndpoints:
         (default) has no receipt to anchor -- must stay a harmless no-op,
         not a 500."""
         r1 = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "anchor-noreceipt-001", "domain": "finance", "qubits": 512,
+            "system_id": "anchor-noreceipt-001", "domain": "government", "qubits": 512,
         })
         assessment_id = r1.json()["assessment_id"]
         r2 = client.post("/api/v1/compliance/article9/certify", json={
@@ -660,7 +650,7 @@ class TestComplianceEndpoints:
         mock_registry.contract_address = "0x" + "3" * 40
         with patch("api.routes.blockchain.get_receipt_registry", return_value=mock_registry):
             r = client.post("/api/v1/compliance/article9/full-package", json={
-                "system_id": "fp-anchor-001", "domain": "finance", "qubits": 512,
+                "system_id": "fp-anchor-001", "domain": "government", "qubits": 512,
                 "anchor_on_chain": True,
             })
         assert r.status_code == 200
@@ -675,7 +665,7 @@ class TestComplianceEndpoints:
         analysis) -- anchor_on_chain must not attempt to anchor a receipt
         that was never computed."""
         r = client.post("/api/v1/compliance/article9/full-package", json={
-            "system_id": "fp-anchor-noncompliant-001", "domain": "finance",
+            "system_id": "fp-anchor-noncompliant-001", "domain": "government",
             "qubits": 1, "has_logging": False, "has_human_oversight": False,
             "energy_kwh": 10.0, "anchor_on_chain": True,
         })
@@ -689,7 +679,7 @@ class TestComplianceEndpoints:
 
     def test_gap_analysis_covers_all_9_annex_iv_sections(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "gap-001", "domain": "finance", "qubits": 512,
+            "system_id": "gap-001", "domain": "government", "qubits": 512,
             "has_logging": True, "has_human_oversight": True,
         })
         assessment_id = r1.json()["assessment_id"]
@@ -730,7 +720,7 @@ class TestComplianceEndpoints:
 
     def test_declaration_template_off_by_default(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
-            "system_id": "decl-default-001", "domain": "finance", "qubits": 512,
+            "system_id": "decl-default-001", "domain": "government", "qubits": 512,
         })
         assessment_id = r1.json()["assessment_id"]
         r2 = client.post("/api/v1/compliance/article9/certify", json={
@@ -770,7 +760,7 @@ class TestComplianceEndpoints:
     def test_certify_system_id_mismatch_rejected(self, client):
         r1 = client.post("/api/v1/compliance/article9/assess", json={
             "system_id": "real-system",
-            "domain": "finance",
+            "domain": "government",
         })
         assessment_id = r1.json()["assessment_id"]
 
@@ -887,12 +877,12 @@ class TestFullPackageEndpoint:
     of /assess + /gap-analysis + /certify's evidence_package and
     declaration_template options. No new compliance logic -- these tests
     check the composition wiring, not the underlying eu_ai_act.py logic
-    (already covered by test_assess_finance etc. and TestIssueCertificate)."""
+    (already covered by test_assess_government_domain etc. and TestIssueCertificate)."""
 
     def test_compliant_system_returns_full_package(self, client):
         r = client.post("/api/v1/compliance/article9/full-package", json={
             "system_id": "full-pkg-compliant-001",
-            "domain": "finance",
+            "domain": "government",
             "qubits": 512,
         })
         assert r.status_code == 200
@@ -907,7 +897,7 @@ class TestFullPackageEndpoint:
     def test_non_compliant_system_omits_certificate_but_returns_gap_analysis(self, client):
         r = client.post("/api/v1/compliance/article9/full-package", json={
             "system_id": "full-pkg-noncompliant-001",
-            "domain": "finance",
+            "domain": "government",
             "qubits": 1,
             "has_logging": False,
             "has_human_oversight": False,
@@ -931,7 +921,7 @@ class TestFullPackageEndpoint:
         proving _run_assessment() wasn't silently duplicated/diverged."""
         r1 = client.post("/api/v1/compliance/article9/full-package", json={
             "system_id": "full-pkg-report-001",
-            "domain": "logistics",
+            "domain": "chemistry",
         })
         assessment_id = r1.json()["assessment_id"]
         r2 = client.get(f"/api/v1/compliance/article9/report/{assessment_id}")
@@ -991,7 +981,7 @@ class TestDataProvenanceCheckEndpoint:
     def test_response_names_real_article10_points(self, client):
         r = client.post("/api/v1/compliance/data-provenance/check", json={
             "dataset_id": "endpoint-ds-004",
-            "domain": "finance",
+            "domain": "government",
         })
         body = r.json()
         points = [i["point"] for i in body["items"]]
@@ -1047,7 +1037,7 @@ class TestHumanOversightCheckEndpoint:
     def test_response_names_real_article14_points(self, client):
         r = client.post("/api/v1/compliance/human-oversight/check", json={
             "system_id": "endpoint-sys-005",
-            "domain": "finance",
+            "domain": "government",
         })
         body = r.json()
         points = [i["point"] for i in body["items"]]

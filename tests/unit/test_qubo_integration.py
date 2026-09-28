@@ -119,10 +119,10 @@ class TestDomainEpsilonEncoding:
     """Tests for domain ε-encoding integration in QUBO solver."""
 
     def test_domain_name_resolved_tsp(self):
-        """TSP should resolve to logistics_operations domain."""
+        """TSP resolves to no domain (logistics removed, K-412)."""
         dist = [[0, 10, 15], [10, 0, 20], [15, 20, 0]]
         result = solve_tsp(dist)
-        assert result.domain_name == "logistics_operations"
+        assert result.domain_name == ""
 
     def test_domain_name_resolved_maxcut(self):
         """MaxCut should resolve to core_mathematics domain."""
@@ -131,10 +131,10 @@ class TestDomainEpsilonEncoding:
         assert result.domain_name == "core_mathematics"
 
     def test_domain_name_resolved_setcover(self):
-        """SetCover should resolve to logistics_operations domain."""
+        """SetCover resolves to no domain (logistics removed, K-412)."""
         sets = [[0, 1], [1, 2], [0, 2]]
         result = solve_setcover(sets, universe_size=3)
-        assert result.domain_name == "logistics_operations"
+        assert result.domain_name == ""
 
     def test_domain_name_resolved_graphcoloring(self):
         """GraphColoring should resolve to core_mathematics domain."""
@@ -170,12 +170,13 @@ class TestDomainEpsilonEncoding:
         assert result_good.amplitude > 0
 
     def test_domain_registry_has_all_domains(self):
-        """Domain registry should have all 10 domains."""
+        """Domain registry should have all 8 domains (logistics/finance
+        removed, K-412)."""
         expected = {
-            "core_mathematics", "drug_discovery", "financial_mathematics",
+            "core_mathematics", "drug_discovery",
             "ml_neural_architecture_search", "embedded_systems",
             "energy_systems", "cybersecurity_defense",
-            "logistics_operations", "public_administration",
+            "public_administration",
             "topological_invariance",
         }
         assert set(DOMAIN_REGISTRY.keys()) == expected

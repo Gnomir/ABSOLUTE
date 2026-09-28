@@ -451,7 +451,7 @@ CAPABILITIES (call these tools):
 - pharma_lookup: molecule name/SMILES/formula → PubChem + AQOE profile
 - protein_lookup: protein name/UniProt ID → AlphaFold structure + pLDDT
 - aqoe_compute: direct amplitude computation cos²(2εθ), O(1)
-- optimize: logistics/finance/defense/pharma optimization
+- optimize: pharma/defense/government optimization
 - certify: EU AI Act SHA-256 certification
 - chemistry: VQE, bond analysis, reaction kinetics, electronegativity, ionization potential, reaction enthalpy, mol_properties
 - security_audit: 7-agent holomisha Ψ security audit
@@ -626,11 +626,11 @@ TOOL_DEFINITIONS = [
     },
     {
         "name": "optimize",
-        "description": "AQOE optimization for logistics, finance, pharma, or defense domains.",
+        "description": "AQOE optimization for pharma, defense, or government domains.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "domain": {"type": "string", "enum": ["logistics", "finance", "pharma", "defense", "government"]},
+                "domain": {"type": "string", "enum": ["pharma", "defense", "government"]},
                 "params": {"type": "object", "description": "Domain-specific parameters"},
             },
             "required": ["domain", "params"],
@@ -649,7 +649,7 @@ TOOL_DEFINITIONS = [
                 "result": {"type": "object", "description": "The computation result to certify"},
                 "domain": {
                     "type": "string",
-                    "enum": ["pharma", "chemistry", "logistics", "finance", "defense", "government", "general"],
+                    "enum": ["pharma", "chemistry", "defense", "government", "general"],
                     "description": "Domain for compliance assessment",
                 },
             },
@@ -1010,22 +1010,6 @@ async def _execute_tool(tool_name: str, tool_input: dict, account_id: Optional[s
             params = dict(tool_input.get("params", {}))
 
             _DOMAIN_ENDPOINTS: Dict[str, tuple] = {
-                "logistics": ("/logistics/route", {
-                    "locations": [
-                        {"lat": 50.45, "lon": 30.52, "label": "Origin"},
-                        {"lat": 49.99, "lon": 36.23, "label": "Destination"},
-                    ],
-                    "num_vehicles": 1,
-                    "optimize_for": "distance",
-                }),
-                "finance": ("/finance/portfolio", {
-                    "assets": [
-                        {"symbol": "UAH_BOND", "expected_return_pct": 14.0, "volatility_pct": 5.0},
-                        {"symbol": "USD_EQUITY", "expected_return_pct": 10.0, "volatility_pct": 18.0},
-                    ],
-                    "budget": 100000.0,
-                    "risk_tolerance": "moderate",
-                }),
                 "pharma": ("/pharma/screen", {
                     "compounds": [
                         {"id": "aspirin", "smiles": "CC(=O)Oc1ccccc1C(=O)O", "molecular_weight": 180.2},
@@ -1527,7 +1511,7 @@ def _format_help_response(session: AgentSession) -> str:
         f"       verify_reproducibility, synthesis_executor\n"
         f"  chemistry ops: vqe_compute, bond_analysis, reaction_kinetics, electronegativity,\n"
         f"                 ionization_potential, reaction_enthalpy, mol_properties\n"
-        f"  optimize domains: logistics, finance, pharma, defense, government\n"
+        f"  optimize domains: pharma, defense, government\n"
         f"  pharma_discovery_screen -> plate_layout -> verify_reproducibility: real SMILES\n"
         f"    needed for plate_layout, only present when pharma_discovery_screen is called\n"
         f"    with use_real_library=True against your own uploaded compounds\n"

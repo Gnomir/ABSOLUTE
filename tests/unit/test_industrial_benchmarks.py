@@ -177,8 +177,8 @@ class TestIndustrialScaleBenchmarks:
         assert elapsed_us < 50.0
         assert 0.0 <= p <= 1.0
 
-    def test_logistics_vrp_50k_stops(self):
-        """Paper 08: 50K stops — amplitude O(1)."""
+    def test_amplitude_at_50k_scale(self):
+        """Generic mid-scale (N=50K) amplitude O(1) benchmark checkpoint."""
         n = 50_000
         t0 = time.perf_counter()
         for _ in range(10000):
@@ -187,8 +187,8 @@ class TestIndustrialScaleBenchmarks:
         assert elapsed_us < 50.0
         assert 0.0 <= p <= 1.0
 
-    def test_financial_10k_assets(self):
-        """Paper 03: 10K asset portfolio — amplitude O(1)."""
+    def test_amplitude_at_10k_scale(self):
+        """Generic small-scale (N=10K) amplitude O(1) benchmark checkpoint."""
         n = 10_000
         t0 = time.perf_counter()
         for _ in range(10000):
@@ -223,8 +223,8 @@ class TestIndustrialScaleBenchmarks:
         expected = {
             100_000_000: "wasm_log_scalar",   # Drug Discovery, ML/NAS
             10_000_000: "wasm_log_scalar",     # Energy Systems
-            50_000: "wasm_log_scalar",         # Logistics/VRP
-            10_000: "wasm_log_scalar",         # Financial
+            50_000: "wasm_log_scalar",         # Mid-scale checkpoint
+            10_000: "wasm_log_scalar",         # Small-scale checkpoint
             1_000_000: "wasm_log_scalar",      # Cybersecurity
         }
         for n, expected_engine in expected.items():
@@ -245,8 +245,8 @@ class TestDomainEpsilonDiscrimination:
                 f"{domain.name} has no ε-encoders"
 
     def test_all_domains_registered(self):
-        """All 10 domains in registry."""
-        assert len(DOMAIN_REGISTRY) == 10
+        """All 8 domains in registry (logistics/finance removed, K-412)."""
+        assert len(DOMAIN_REGISTRY) == 8
 
     def test_domain_discrimination_non_negative(self):
         """For all domains: A(good) ≥ A(bad) at N=4 (EXACT regime)."""
@@ -271,12 +271,13 @@ class TestDomainEpsilonDiscrimination:
             assert a_good >= a_bad - 1e-10, \
                 f"{domain.name}: A(good)={a_good:.6f} < A(bad)={a_bad:.6f}"
 
-    def test_logistics_domain_resolution(self):
-        """Logistics domain resolves from TSP/SetCover problems."""
+    def test_tsp_setcover_domain_resolution(self):
+        """TSP/SetCover no longer resolve to a domain (logistics removed,
+        K-412) -- generic combinatorial problems with no domain-specific
+        epsilon refinement."""
         from core.qubo_solver import QUBOSolver
-        assert QUBOSolver._resolve_domain_name("tsp") == "logistics_operations"
-        assert QUBOSolver._resolve_domain_name(
-            "setcover") == "logistics_operations"
+        assert QUBOSolver._resolve_domain_name("tsp") == ""
+        assert QUBOSolver._resolve_domain_name("setcover") == ""
 
     def test_core_math_domain_resolution(self):
         """Core math domain resolves from MaxCut/GraphColoring."""
@@ -298,7 +299,7 @@ class TestQUBOIntegrationMetadata:
         assert result.pemf_amplitude > 0
         assert result.engine_regime != ""
         assert result.poincare_radius > 0
-        assert result.domain_name == "logistics_operations"
+        assert result.domain_name == ""
 
     def test_maxcut_has_full_metadata(self):
         """MaxCut solution includes all PEMF metadata."""
@@ -315,7 +316,7 @@ class TestQUBOIntegrationMetadata:
         result = solve_setcover(sets, universe_size=3)
         assert result.pemf_amplitude > 0
         assert result.engine_regime != ""
-        assert result.domain_name == "logistics_operations"
+        assert result.domain_name == ""
 
     def test_graphcoloring_has_full_metadata(self):
         """GraphColoring solution includes all PEMF metadata."""
@@ -761,7 +762,10 @@ class TestDomainContextIntegration:
     Gap #10 from audit."""
 
     def test_solve_tsp_with_domain_context(self):
-        """TSP with explicit domain_context affects ε."""
+        """TSP with explicit domain_context still produces valid results.
+        TSP no longer resolves to a domain (logistics removed, K-412) --
+        domain_context is accepted but has no domain-specific epsilon to
+        apply to, so it's a harmless no-op rather than an error."""
         dist = [[0.0, 10.0, 15.0], [10.0, 0.0, 20.0], [15.0, 20.0, 0.0]]
         # Without context
         r_default = solve_tsp(dist)
@@ -771,9 +775,8 @@ class TestDomainContextIntegration:
         # Both should produce valid results
         assert r_default.pemf_amplitude > 0
         assert r_ctx.pemf_amplitude > 0
-        # Domain should be logistics for both
-        assert r_default.domain_name == "logistics_operations"
-        assert r_ctx.domain_name == "logistics_operations"
+        assert r_default.domain_name == ""
+        assert r_ctx.domain_name == ""
 
     def test_solve_maxcut_with_domain_context(self):
         """MaxCut with domain_context still resolves core_mathematics."""
@@ -783,13 +786,14 @@ class TestDomainContextIntegration:
         assert result.pemf_amplitude > 0
 
     def test_solve_setcover_with_domain_context(self):
-        """SetCover with domain_context resolves logistics."""
+        """SetCover no longer resolves to a domain (logistics removed,
+        K-412) -- domain_context accepted as a harmless no-op."""
         sets = [[0, 1], [1, 2]]
         result = solve_setcover(
             sets, universe_size=3,
             domain_context={"coverage_ratio": 1.0}
         )
-        assert result.domain_name == "logistics_operations"
+        assert result.domain_name == ""
 
     def test_solve_graphcoloring_with_domain_context(self):
         """GraphColoring with domain_context resolves core_mathematics."""
