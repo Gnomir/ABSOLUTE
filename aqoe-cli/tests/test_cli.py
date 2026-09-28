@@ -88,10 +88,10 @@ class TestArgumentParser(unittest.TestCase):
 
     def test_optimize_defaults(self):
         args = self.parser.parse_args(["optimize", "problem.json"])
-        self.assertEqual(args.module, "logistics")
+        self.assertEqual(args.module, "government")
 
     def test_optimize_module_choices(self):
-        for mod in ("logistics", "finance", "government", "energy"):
+        for mod in ("government", "energy"):
             args = self.parser.parse_args(["optimize", "p.json", "--module", mod])
             self.assertEqual(args.module, mod)
 
@@ -494,11 +494,11 @@ class TestCertifyCommand(unittest.TestCase):
         self.assertEqual(args.domain, "pharma")
 
     def test_certify_default_qubits(self):
-        args = self.parser.parse_args(["certify", "logistics"])
+        args = self.parser.parse_args(["certify", "government"])
         self.assertEqual(args.qubits, 1000)
 
     def test_certify_custom_qubits(self):
-        args = self.parser.parse_args(["certify", "finance", "--qubits", "500"])
+        args = self.parser.parse_args(["certify", "government", "--qubits", "500"])
         self.assertEqual(args.qubits, 500)
 
     def test_certify_json_flag(self):
@@ -506,7 +506,7 @@ class TestCertifyCommand(unittest.TestCase):
         self.assertTrue(args.json)
 
     def test_certify_all_valid_domains(self):
-        for domain in ["pharma", "logistics", "finance", "government", "defense"]:
+        for domain in ["pharma", "government", "defense"]:
             args = self.parser.parse_args(["certify", domain])
             self.assertEqual(args.domain, domain)
 
@@ -544,7 +544,7 @@ class TestCertifyCommand(unittest.TestCase):
     def test_certify_cmd_json_mode(self):
         from aqoe_cli.main import cmd_certify
         cert_data = {"certificate_id": "sha256:xyz", "article9_compliant": True}
-        args = self.parser.parse_args(["certify", "finance", "--json"])
+        args = self.parser.parse_args(["certify", "government", "--json"])
         with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
             with patch("urllib.request.urlopen", return_value=self._make_mock_api_response(cert_data)):
                 with patch("sys.stdout", new_callable=io.StringIO) as mock_out:

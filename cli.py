@@ -147,20 +147,6 @@ class OutputFormat(str, Enum):
 
 _MODULES: Dict[str, Dict[str, str]] = {
     # ── Phase 1 — Core Industrial Modules ────────────────────────────────────
-    "logistics": {
-        "desc": "Route/fleet/VRPTW/cost/multimodal — EU Reg.561/2006 HoS v2.1",
-        "path": "/api/v1/logistics",
-        "cap":  "/api/v1/logistics/capabilities",
-        "phase": "Phase 1",
-        "color": "cyan",
-    },
-    "finance": {
-        "desc": "Portfolio/fraud/Black-Scholes/VaR Monte Carlo/credit risk v3.0",
-        "path": "/api/v1/finance",
-        "cap":  "/api/v1/finance/capabilities",
-        "phase": "Phase 1",
-        "color": "green",
-    },
     "pharma": {
         "desc": "Screen/ADMET/PhysChem/Fold/VQE/Export — PAINS/TPSA/IC50/pIC50/QED/hERG/BCS v3.0",
         "path": "/api/v1/pharma",
@@ -283,7 +269,7 @@ module_app = typer.Typer(
     help="Industrial modules — list, capabilities, demo calls")
 credits_app = typer.Typer(help="Quantum Credits — balance, packages, estimate")
 workbench_app = typer.Typer(
-    help="Workbench shortcuts — defense/finance/government/logistics new endpoints")
+    help="Workbench shortcuts — defense/government new endpoints")
 security_app = typer.Typer(
     help="Security audit, SpecnazGuard coalition, TemperHardening pipeline")
 pcs_app = typer.Typer(help="Parameter Configuration System — profiles, schema, defaults")
@@ -343,14 +329,13 @@ def _version_callback(value: bool):
             "  WASM Unlimited   > 5B q       ~4.0M ops/sec\n"
             "  Speedup Rust/WASM             avg [bold]25.3×[/bold]  / peak [bold]24.9×[/bold]\n\n"
             f"Industrial modules : [yellow]{n_modules}[/yellow]  "
-            "(logistics, finance, defense v3.0, pharma v2.0,\n"
+            "(defense v3.0, pharma v2.0,\n"
             "  government v4.0, chemistry, energy, sovereign, military,\n"
             "  coalition, climate, uit, federated, ai-pipeline,\n"
             "  security audit, lab, pharma-library, pharma-discovery)\n\n"
             "Latest Reality Upgrades:\n"
             "  defense v3.0     — STANAG 4586 UCS / ISR Bayesian / EW spectrum\n"
             "  government v4.0  — COFOG/DEA/EGDI KPI / EU Dir.2014/24 Procurement\n"
-            "  finance v3.0     — Monte Carlo VaR / Cornish-Fisher / stress tests\n"
             "  pharma v3.0      — PAINS/TPSA/Ref.Comp/Export/PhysChem/Fold/VQE\n"
             "  security audit   — 7-agent Digital Specnaz holomisha coalition\n"
             "  SpecnazGuard     — non-blocking threat detection + coalition dispatch\n"
@@ -886,14 +871,6 @@ def health(
     except Exception as ex:
         checks.append(("VITA Engine", "FAIL", str(ex)[:60]))
 
-    # 5. UIT module import
-    try:
-        from api.routes.uit import router as uit_router
-        checks.append(("UIT Module (Universal Inverse Transducer)", "PASS",
-                       "5 domains: pharma/materials/chemical/defense/energy"))
-    except Exception as ex:
-        checks.append(("UIT Module", "FAIL", str(ex)[:60]))
-
     # 6. Climate module import
     try:
         from api.routes.climate import router as climate_router
@@ -935,25 +912,6 @@ def health(
     except Exception as ex:
         checks.append(
             ("Security Audit (holomisha 7-agent)", "FAIL", str(ex)[:60]))
-
-    # 8d. Finance v3.0 VaR
-    try:
-        from api.routes.finance import router as finance_router
-        from api.routes.finance import _cholesky, _cornish_fisher_z
-        checks.append(("Finance v3.0 (VaR/Monte Carlo)", "PASS",
-                       "Cholesky / Cornish-Fisher CF / antithetic / CVaR/ES"))
-    except Exception as ex:
-        checks.append(("Finance v3.0 (VaR/Monte Carlo)", "FAIL", str(ex)[:60]))
-
-    # 8e. Government v4.0 KPI/Procurement
-    try:
-        from api.routes.government import router as gov_router
-        from api.routes.government import _dea_efficiency, _egdi_index
-        checks.append(("Government v4.0 (KPI/Procurement)", "PASS",
-                       "COFOG/DEA/EGDI KPI + EU Dir.2014/24 Procurement"))
-    except Exception as ex:
-        checks.append(
-            ("Government v4.0 (KPI/Procurement)", "FAIL", str(ex)[:60]))
 
     # 9. Redis
     try:
@@ -1549,11 +1507,8 @@ def docs(
             "  [yellow]workbench stanag[/yellow] --url URL --license KEY  — STANAG 4586 UCS check\n"
             "  [yellow]workbench isr[/yellow]    --url URL --license KEY  — ISR Bayesian fusion\n"
             "  [yellow]workbench ew[/yellow]     --url URL --license KEY  — EW spectrum analysis\n"
-            "  [yellow]workbench var[/yellow]    --url URL --license KEY  — Monte Carlo VaR\n"
             "  [yellow]workbench kpi[/yellow]    --url URL --license KEY  — Government KPI dashboard\n"
             "  [yellow]workbench procurement[/yellow] --url URL           — EU procurement analytics\n"
-            "  [yellow]workbench cost[/yellow]   --url URL --license KEY  — Logistics cost calc\n"
-            "  [yellow]workbench multimodal[/yellow] --url URL            — Multi-modal transport\n"
             "  [yellow]workbench security[/yellow]  --url URL --license KEY — holomisha 7-agent audit\n"
             "  [yellow]workbench scan[/yellow]     --task T --path P --level N — Intelligence Layer scan\n"
             "  [yellow]workbench hardening[/yellow] --path P --level N         — TemperHardening pipeline\n\n"
@@ -1622,7 +1577,7 @@ def module_list():
 def module_capabilities(
     name: str = typer.Argument(
         ...,
-        help="Module name (e.g. pharma, logistics, climate, uit, military, energy, sovereign)",
+        help="Module name (e.g. pharma, climate, uit, military, energy, sovereign)",
     ),
     url: str = typer.Option("http://localhost:8000",
                             "--url", help="API server URL"),
@@ -1676,7 +1631,7 @@ def module_demo(
     name: str = typer.Argument(
         ...,
         help="Module name. Pharma submodules: pharma, pharma-admet, pharma-fold, pharma-vqe, "
-             "pharma-physchem, pharma-export. Others: logistics, finance, defense, government, "
+             "pharma-physchem, pharma-export. Others: defense, government, "
              "chemistry, climate, uit, military, energy, sovereign, coalition",
     ),
     url: str = typer.Option("http://localhost:8000",
@@ -1710,9 +1665,8 @@ def module_demo(
       absolute module demo pharma-export
 
     [bold]Other Modules:[/bold]
-      absolute module demo logistics
-      absolute module demo finance
-      absolute module demo defense
+      absolute module demo government
+      absolute module demo chemistry
     """
     try:
         url = validate_url(url)
@@ -1729,67 +1683,6 @@ def module_demo(
     # Demo payloads for each module
     demo_payloads: Dict[str, tuple] = {
         # ── Phase 1 modules ──────────────────────────────────────────────────
-        "logistics": ("POST", "/api/v1/logistics/route", {
-            "locations": [
-                {"id": "depot",      "lat": 50.45, "lon": 30.52},
-                {"id": "Kyiv-1",     "lat": 50.50, "lon": 30.61,
-                 "earliest_min": 480, "latest_min": 600, "service_time_min": 15},
-                {"id": "Kyiv-2",     "lat": 50.42, "lon": 30.70,
-                 "earliest_min": 540, "latest_min": 660, "service_time_min": 20},
-            ],
-            "vehicles": 2,
-            "qubits": 256,
-        }),
-        "logistics-cost": ("POST", "/api/v1/logistics/cost", {
-            "distance_km": 450.0,
-            "vehicle_type": "truck_7.5t",
-            "toll_zone": "EU",
-            "cargo_weight_kg": 3000.0,
-            "deliveries": 5,
-        }),
-        "logistics-multimodal": ("POST", "/api/v1/logistics/multimodal", {
-            "origin": "Kyiv",
-            "destination": "Warsaw",
-            "distance_km": 780.0,
-            "cargo_weight_kg": 5000.0,
-            "cargo_type": "general",
-            "urgency": "standard",
-        }),
-        "finance": ("POST", "/api/v1/finance/portfolio", {
-            "assets": [
-                {"symbol": "AAPL", "weight": 0.3,
-                    "annual_return": 0.18, "volatility": 0.25},
-                {"symbol": "MSFT", "weight": 0.4,
-                    "annual_return": 0.22, "volatility": 0.22},
-                {"symbol": "USDT", "weight": 0.3,
-                    "annual_return": 0.05, "volatility": 0.02},
-            ],
-            "qubits": 512,
-        }),
-        "finance-blackscholes": ("POST", "/api/v1/finance/blackscholes", {
-            "spot_price": 150.0,
-            "strike_price": 155.0,
-            "risk_free_rate": 0.05,
-            "volatility": 0.25,
-            "time_to_expiry": 0.5,
-            "option_type": "call",
-            "qubits": 256,
-        }),
-        "finance-var": ("POST", "/api/v1/finance/var", {
-            "positions": [
-                {"symbol": "AAPL", "weight_pct": 40.0, "annual_vol_pct": 25.0,
-                 "skewness": -0.3, "excess_kurtosis": 1.5},
-                {"symbol": "BTC",  "weight_pct": 30.0, "annual_vol_pct": 65.0,
-                 "skewness": -0.8, "excess_kurtosis": 4.0},
-                {"symbol": "BOND", "weight_pct": 30.0, "annual_vol_pct": 5.0,
-                 "skewness": 0.0,  "excess_kurtosis": 0.0},
-            ],
-            "portfolio_value": 1000000.0,
-            "horizon_days": 10,
-            "confidence_levels": [0.95, 0.99],
-            "n_simulations": 10000,
-            "include_stress_test": True,
-        }),
         "pharma": ("POST", "/api/v1/pharma/screen", {
             "compounds": [
                 {"id": "Ibuprofen",   "molecular_weight": 206.3,
@@ -2431,7 +2324,7 @@ def api_capabilities(
         "pharma",
         help=(
             "Module name. Pharma submodules: pharma, pharma-admet, pharma-fold, pharma-vqe, "
-            "pharma-physchem, pharma-export. Others: logistics | finance | defense | government | "
+            "pharma-physchem, pharma-export. Others: defense | government | "
             "chemistry | climate | uit | military | energy | sovereign | coalition | federated | "
             "ai-pipeline | security | lab"
         ),
@@ -2447,9 +2340,6 @@ def api_capabilities(
     [bold]Examples:[/bold]
       [cyan]# Show pharma module capabilities (all 6 endpoints)[/cyan]
       absolute api capabilities pharma
-
-      [cyan]# Show logistics capabilities[/cyan]
-      absolute api capabilities logistics
 
       [cyan]# Show defense capabilities[/cyan]
       absolute api capabilities defense
@@ -2475,7 +2365,7 @@ def api_module_call(
         ...,
         help="Module name. Pharma submodules: pharma, pharma-admet, pharma-fold, pharma-vqe, "
              "pharma-physchem, pharma-export, pharma-discovery, pharma-library. "
-             "Others: logistics, finance, defense, government, chemistry, climate, uit, "
+             "Others: defense, government, chemistry, climate, uit, "
              "military, energy, sovereign, coalition, federated, ai-pipeline, security, lab",
     ),
     demo: bool = typer.Option(
@@ -2546,8 +2436,6 @@ def api_module_call(
       }'
 
     [bold]Other Modules:[/bold]
-      absolute api module-call logistics --demo
-      absolute api module-call finance --demo
       absolute api module-call defense --demo
       absolute api module-call climate -p '{"region":"ukraine","sensor_count":50}'
 
@@ -2578,12 +2466,6 @@ def api_module_call(
     # Determine primary POST path for each module
     module_path_map = {
         # Phase 1 — core
-        "logistics":              "/api/v1/logistics/route",
-        "logistics-cost":         "/api/v1/logistics/cost",
-        "logistics-multimodal":   "/api/v1/logistics/multimodal",
-        "finance":                "/api/v1/finance/portfolio",
-        "finance-blackscholes":   "/api/v1/finance/blackscholes",
-        "finance-var":            "/api/v1/finance/var",
         "pharma":                 "/api/v1/pharma/screen",
         "pharma-admet":           "/api/v1/pharma/admet",
         "pharma-discovery":       "/api/v1/pharma/screen",
@@ -3044,57 +2926,6 @@ def workbench_ew(
              ])
 
 
-@workbench_app.command("var")
-def workbench_var(
-    portfolio_value: float = typer.Option(1_000_000.0, "--value", "-v",
-                                          help="Portfolio value (USD)"),
-    horizon:   int = typer.Option(10,   "--horizon", "-d", min=1, max=252,
-                                  help="VaR horizon in trading days"),
-    n_sims:    int = typer.Option(5000, "--sims",   "-s", min=100, max=100_000,
-                                  help="Monte Carlo simulations"),
-    url:       str = typer.Option("http://localhost:8000", "--url"),
-    license_key: str = typer.Option(
-        "", "--license", "-l", help="X-License-Key"),
-):
-    """
-    Monte Carlo Value-at-Risk with Cornish-Fisher correction and stress testing.
-
-    Includes: VaR 95%/99%, CVaR/ES, Cholesky correlation, 3 stress scenarios
-    (2008 GFC / 2020 COVID / 2022 Rate Shock).
-    """
-    try:
-        url = validate_url(url)
-    except ValidationError as e:
-        console.print(f"[bold red]✗ {e.message}[/bold red]")
-        raise typer.Exit(1)
-
-    body = {
-        "positions": [
-            {"symbol": "EQUITY", "weight_pct": 50.0, "annual_vol_pct": 20.0,
-             "skewness": -0.4, "excess_kurtosis": 1.5},
-            {"symbol": "CRYPTO", "weight_pct": 20.0, "annual_vol_pct": 60.0,
-             "skewness": -0.8, "excess_kurtosis": 4.0},
-            {"symbol": "BONDS",  "weight_pct": 30.0, "annual_vol_pct": 5.0,
-             "skewness": 0.0,  "excess_kurtosis": 0.0},
-        ],
-        "portfolio_value":   portfolio_value,
-        "horizon_days":      horizon,
-        "confidence_levels": [0.95, 0.99],
-        "n_simulations":     n_sims,
-        "include_stress_test": True,
-    }
-    _wb_call(url, "/api/v1/finance/var", body, license_key,
-             f"Monte Carlo VaR — ${portfolio_value:,.0f}, {horizon}d, {n_sims:,} sims", [
-                 ("var_95_pct",          "VaR 95% (%)"),
-                 ("var_99_pct",          "VaR 99% (%)"),
-                 ("cvar_95_pct",         "CVaR/ES 95% (%)"),
-                 ("cvar_99_pct",         "CVaR/ES 99% (%)"),
-                 ("worst_stress_scenario",     "Worst stress scenario"),
-                 ("worst_stress_loss_pct",     "Worst stress loss (%)"),
-                 ("amplitude",          "AQOE amplitude"),
-             ])
-
-
 @workbench_app.command("kpi")
 def workbench_kpi(
     n_agencies: int = typer.Option(3, "--agencies", "-n", min=1, max=50,
@@ -3201,101 +3032,6 @@ def workbench_procurement(
                  ("high_risk_count",        "HIGH risk"),
                  ("avg_competition_index",  "Avg competition index"),
                  ("amplitude",             "AQOE amplitude"),
-             ])
-
-
-@workbench_app.command("cost")
-def workbench_cost(
-    distance_km:   float = typer.Option(450.0, "--distance", "-d",
-                                        help="Route distance (km)"),
-    vehicle_type:  str = typer.Option("truck_7.5t", "--vehicle", "-v",
-                                      help="Vehicle: van|electric_van|truck_7.5t|18t|40t"),
-    toll_zone:     str = typer.Option("EU", "--toll",
-                                      help="Toll zone: EU|UK|US|no_toll"),
-    cargo_kg:      float = typer.Option(
-        3000.0, "--cargo", "-c", help="Cargo weight (kg)"),
-    url:           str = typer.Option("http://localhost:8000", "--url"),
-    license_key:   str = typer.Option(
-        "", "--license", "-l", help="X-License-Key"),
-):
-    """
-    Transportation cost breakdown — fuel + driver (EU Reg.561/2006) + toll + maintenance + CO₂.
-
-    Vehicle types: van (3.5t) | electric_van | truck_7.5t | 18t | 40t
-    """
-    try:
-        url = validate_url(url)
-    except ValidationError as e:
-        console.print(f"[bold red]✗ {e.message}[/bold red]")
-        raise typer.Exit(1)
-
-    body = {
-        "distance_km":     distance_km,
-        "vehicle_type":    vehicle_type,
-        "toll_zone":       toll_zone,
-        "cargo_weight_kg": cargo_kg,
-        "deliveries":      5,
-    }
-    _wb_call(url, "/api/v1/logistics/cost", body, license_key,
-             f"Logistics Cost — {distance_km} km, {vehicle_type}, {toll_zone}", [
-                 ("total_cost_eur",       "Total cost (EUR)"),
-                 ("cost_per_km",          "Cost per km (EUR)"),
-                 ("cost_per_delivery",    "Cost per delivery (EUR)"),
-                 ("fuel_cost_eur",        "Fuel cost (EUR)"),
-                 ("driver_cost_eur",      "Driver cost (EUR)"),
-                 ("toll_cost_eur",        "Toll cost (EUR)"),
-                 ("co2_kg",              "CO₂ emissions (kg)"),
-                 ("hos_compliant",        "HoS compliant (EU Reg.561/2006)"),
-             ])
-
-
-@workbench_app.command("multimodal")
-def workbench_multimodal(
-    origin:      str = typer.Option(
-        "Kyiv",    "--origin",  "-o", help="Origin city"),
-    destination: str = typer.Option(
-        "Warsaw",  "--dest",    "-d", help="Destination city"),
-    distance_km: float = typer.Option(
-        780.0,     "--km",           help="Distance (km)"),
-    cargo_kg:    float = typer.Option(
-        5000.0,    "--cargo",   "-c", help="Cargo weight (kg)"),
-    cargo_type:  str = typer.Option("general", "--type",   "-t",
-                                    help="Cargo: general|hazmat|oversized|perishable|automotive|bulk"),
-    urgency:     str = typer.Option("standard", "--urgency",
-                                    help="Urgency: standard|express|economy"),
-    url:         str = typer.Option("http://localhost:8000", "--url"),
-    license_key: str = typer.Option(
-        "", "--license", "-l", help="X-License-Key"),
-):
-    """
-    Multi-modal transport analysis — Road vs Rail vs Sea vs Air with IATA DGR.
-
-    IATA DGR: hazmat/bulk/oversized/automotive → air transport restricted.
-    Scoring: cost 50% + reliability 30% + CO₂ 20%.
-    """
-    try:
-        url = validate_url(url)
-    except ValidationError as e:
-        console.print(f"[bold red]✗ {e.message}[/bold red]")
-        raise typer.Exit(1)
-
-    body = {
-        "origin":           origin,
-        "destination":      destination,
-        "distance_km":      distance_km,
-        "cargo_weight_kg":  cargo_kg,
-        "cargo_type":       cargo_type,
-        "urgency":          urgency,
-    }
-    _wb_call(url, "/api/v1/logistics/multimodal", body, license_key,
-             f"Multi-modal — {origin} → {destination}, {cargo_type}", [
-                 ("recommended_mode",       "Recommended mode"),
-                 ("recommendation_reason",  "Reason"),
-                 ("road_cost_eur",          "Road cost (EUR)"),
-                 ("rail_cost_eur",          "Rail cost (EUR)"),
-                 ("sea_cost_eur",           "Sea cost (EUR)"),
-                 ("air_available",          "Air available"),
-                 ("savings_vs_road_pct",    "Savings vs road (%)"),
              ])
 
 
@@ -4569,14 +4305,14 @@ def pcs_main():
 
 @pcs_app.command("schema")
 def pcs_schema(
-    module: Optional[str] = typer.Argument(None, help="Module: pharma|logistics|finance|defense|government|chemistry|uit"),
+    module: Optional[str] = typer.Argument(None, help="Module: pharma|defense|government|chemistry|uit"),
     url: str = typer.Option("http://localhost:8000", "--url"),
     license_key: str = typer.Option("", "--license", "-l"),
 ):
     """
     Show parameter schema for a module (or all modules).
 
-    Modules: pharma, logistics, finance, defense, government, chemistry, uit
+    Modules: pharma, defense, government, chemistry, uit
     """
     try:
         url = validate_url(url)
@@ -4681,7 +4417,7 @@ def pcs_profiles(
 
 @pcs_app.command("profile-create")
 def pcs_profile_create(
-    module: str = typer.Argument(..., help="Module: pharma|logistics|finance|..."),
+    module: str = typer.Argument(..., help="Module: pharma|defense|government|..."),
     name: str = typer.Option(..., "--name", "-n", help="Profile name"),
     description: str = typer.Option("", "--desc", "-d", help="Description"),
     default: bool = typer.Option(False, "--default", help="Set as default profile"),

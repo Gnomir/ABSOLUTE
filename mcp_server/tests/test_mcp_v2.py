@@ -733,64 +733,6 @@ class TestPubchemSimilarDispatch:
         assert "similar_smiles" in r
 
 
-# ── 13. optimize_logistics dispatch ──────────────────────────────────────────
-
-class TestOptimizeLogisticsDispatch:
-    def _dispatch(self, args, api_result=None):
-        server = _load_mcp_server()
-        result = api_result or {"route": ["A", "B", "C"], "total_distance_km": 120.0}
-        with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
-            return run(server._dispatch("optimize_logistics", args))
-
-    def test_returns_dict(self):
-        r = self._dispatch({"operation": "route_optimize", "data": {}})
-        assert isinstance(r, dict)
-
-    def test_default_operation_route(self):
-        server = _load_mcp_server()
-        calls = []
-        async def _mock_post(path, body):
-            calls.append(path)
-            return {}
-        with patch.object(server.api, "post", new=_mock_post):
-            run(server._dispatch("optimize_logistics", {}))
-        assert "/logistics/route" in calls[0]
-
-    def test_fleet_operation(self):
-        server = _load_mcp_server()
-        calls = []
-        async def _mock_post(path, body):
-            calls.append(path)
-            return {}
-        with patch.object(server.api, "post", new=_mock_post):
-            run(server._dispatch("optimize_logistics", {"operation": "fleet_optimize"}))
-        assert any("logistics" in c for c in calls)
-
-
-# ── 14. optimize_finance dispatch ─────────────────────────────────────────────
-
-class TestOptimizeFinanceDispatch:
-    def _dispatch(self, args, api_result=None):
-        server = _load_mcp_server()
-        result = api_result or {"expected_return": 0.12, "risk_score": 0.08, "engine": "rust_native"}
-        with patch.object(server.api, "post", new=AsyncMock(return_value=result)):
-            return run(server._dispatch("optimize_finance", args))
-
-    def test_returns_dict(self):
-        r = self._dispatch({"operation": "portfolio", "data": {}})
-        assert isinstance(r, dict)
-
-    def test_portfolio_optimize_operation(self):
-        server = _load_mcp_server()
-        calls = []
-        async def _mock_post(path, body):
-            calls.append(path)
-            return {}
-        with patch.object(server.api, "post", new=_mock_post):
-            run(server._dispatch("optimize_finance", {"operation": "portfolio_optimize"}))
-        assert any("finance" in c or "portfolio" in c for c in calls)
-
-
 # ── 15. certify_result dispatch ───────────────────────────────────────────────
 
 class TestCertifyResultDispatch:

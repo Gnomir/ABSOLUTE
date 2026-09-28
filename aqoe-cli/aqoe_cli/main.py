@@ -6,7 +6,7 @@ Usage:
     aqoe screen library.csv --target COX2 --top 50
     aqoe admet "CC(=O)OC1=CC=CC=C1C(=O)O"
     aqoe vqe H2O
-    aqoe optimize problem.json --module logistics
+    aqoe optimize problem.json --module pharma
     aqoe prefilter upload library.csv.gz --min-score 0.85
     aqoe status
     aqoe auth set-key aqoe_live_...
@@ -407,8 +407,6 @@ def cmd_optimize(args) -> None:
     problem = json.loads(p.read_text())
 
     module_paths = {
-        "logistics": "/logistics/route",
-        "finance": "/finance/portfolio",
         "government": "/government/budget",
         "energy": "/energy/optimize",
     }
@@ -1125,7 +1123,7 @@ Examples:
   aqoe screen library.csv --target COX2 --top 50 > hits.csv
   aqoe admet "CC(=O)OC1=CC=CC=C1C(=O)O"
   aqoe vqe H2O --basis sto-3g
-  aqoe optimize route.json --module logistics
+  aqoe optimize problem.json --module government
   aqoe prefilter upload library.csv.gz --min-score 0.85 --top-k 100
   aqoe prefilter jobs
   aqoe prefilter status <job_id> --output survivors.csv
@@ -1180,9 +1178,9 @@ Get your API key: https://app.realityforge.io/developer
     # optimize
     s = sub.add_parser("optimize", help="O(1) amplitude optimization")
     s.add_argument("problem", help="Path to JSON problem file")
-    s.add_argument("--module", "-m", default="logistics",
-                   choices=["logistics", "finance", "government", "energy"],
-                   help="Optimization module (default: logistics)")
+    s.add_argument("--module", "-m", default="government",
+                   choices=["government", "energy"],
+                   help="Optimization module (default: government)")
     s.add_argument("--json", "-j", action="store_true")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_optimize)
@@ -1385,7 +1383,7 @@ Get your API key: https://app.realityforge.io/developer
 
     # certify
     s = sub.add_parser("certify", help="Request EU AI Act Article 9 certificate")
-    s.add_argument("domain", choices=["pharma", "logistics", "finance", "government", "defense"],
+    s.add_argument("domain", choices=["pharma", "government", "defense"],
                    help="Computation domain to certify")
     s.add_argument("--qubits", "-q", type=int, default=1000,
                    help="Qubits / search-space dimensionality (default: 1000)")

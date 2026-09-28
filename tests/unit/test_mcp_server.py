@@ -16,11 +16,6 @@ Coverage:
     * basis_set passthrough
   - pubchem_search       — delegates to pubchem module, wraps result
   - pubchem_similar      — delegates to pubchem module, wraps result
-  - optimize_logistics   — all 6 operations: route_optimize, vrptw, multimodal, cost_calc,
-                           fleet_optimize, demand_forecast; unknown op → error dict
-  - optimize_finance     — all 7 operations: portfolio_optimize, fraud_detect, risk_assess,
-                           var_calculate, black_scholes, fixed_income, credit_risk;
-                           unknown op → error dict
   - certify_result       — BUG-03 fix: calls /compliance/article9/assess → /certify;
                            auto-chains holomisha; holomisha failure handled non-fatally
   - holomisha_verify     — parametric task_type passed through
@@ -171,10 +166,14 @@ class TestPharmaScreen:
         assert result["hits"][0]["herg_risk"] == "HIGH"
 
     def test_default_target_protein(self):
+        # Live-audit finding (06.09.2026): the old default "ACE2" is not in
+        # core/target_reference_screening.py's 133 curated targets -- every
+        # call omitting target_protein silently got zero real target-specific
+        # signal. Switched to "EGFR", which is curated and DUD-E-validated.
         _api_stub.post.return_value = {"hits": []}
         run(_dispatch("pharma_screen", {"smiles_list": ["C"]}))
         body = _api_stub.post.call_args[0][1]
-        assert body["target_protein"] == "ACE2"
+        assert body["target_protein"] == "EGFR"
 
     def test_custom_target_protein(self):
         _api_stub.post.return_value = {"hits": []}
@@ -376,224 +375,6 @@ class TestPubChemTools:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# optimize_logistics
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TestOptimizeLogistics:
-
-    def setup_method(self):
-        reset_mocks()
-        _api_stub.post.return_value = {"status": "success", "total_distance_km": 300.0}
-
-    def test_route_optimize_routes_to_logistics_route(self):
-        run(_dispatch("optimize_logistics", {"operation": "route_optimize", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/logistics/route"
-
-    def test_vrptw_routes_to_logistics_route(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "vrptw",
-            "data": {"num_vehicles": 2, "avg_speed_kmh": 80.0},
-        }))
-        path = _api_stub.post.call_args[0][0]
-        assert path == "/logistics/route"
-
-    def test_vrptw_sends_vehicle_capacity(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "vrptw",
-            "data": {"vehicle_capacity_kg": 5000.0},
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body.get("vehicle_capacity_kg") == pytest.approx(5000.0)
-
-    def test_vrptw_default_optimize_for_time(self):
-        run(_dispatch("optimize_logistics", {"operation": "vrptw", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert body.get("optimize_for") == "time"
-
-    def test_multimodal_routes_to_logistics_multimodal(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "multimodal",
-            "data": {"origin": "Kyiv", "destination": "Warsaw"},
-        }))
-        assert _api_stub.post.call_args[0][0] == "/logistics/multimodal"
-
-    def test_multimodal_passes_cargo_type(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "multimodal",
-            "data": {"cargo_type": "hazmat", "weight_kg": 2500.0},
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body["cargo_type"] == "hazmat"
-        assert body["weight_kg"] == pytest.approx(2500.0)
-
-    def test_cost_calc_routes_to_logistics_cost(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "cost_calc",
-            "data": {"vehicle_type": "18t", "distance_km": 700.0, "toll_zone": "EU"},
-        }))
-        assert _api_stub.post.call_args[0][0] == "/logistics/cost"
-
-    def test_cost_calc_passes_vehicle_type(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "cost_calc",
-            "data": {"vehicle_type": "40t"},
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body["vehicle_type"] == "40t"
-
-    def test_fleet_optimize_routes_to_logistics_fleet(self):
-        run(_dispatch("optimize_logistics", {"operation": "fleet_optimize", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/logistics/fleet"
-
-    def test_demand_forecast_routes_to_logistics_forecast(self):
-        run(_dispatch("optimize_logistics", {
-            "operation": "demand_forecast",
-            "data": {"history": [100, 110, 95], "horizon": 14},
-        }))
-        assert _api_stub.post.call_args[0][0] == "/logistics/forecast"
-
-    def test_unknown_operation_returns_error_dict(self):
-        result = run(_dispatch("optimize_logistics", {"operation": "quantum_teleport", "data": {}}))
-        assert "error" in result
-        assert "quantum_teleport" in result["error"]
-
-    def test_missing_data_key_handled(self):
-        run(_dispatch("optimize_logistics", {"operation": "route_optimize"}))
-        assert _api_stub.post.call_args[0][0] == "/logistics/route"
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# optimize_finance
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TestOptimizeFinance:
-
-    def setup_method(self):
-        reset_mocks()
-        _api_stub.post.return_value = {"status": "success"}
-
-    def test_portfolio_optimize_routes_to_finance_portfolio(self):
-        run(_dispatch("optimize_finance", {"operation": "portfolio_optimize", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/portfolio"
-
-    def test_fraud_detect_routes_to_finance_fraud(self):
-        run(_dispatch("optimize_finance", {"operation": "fraud_detect", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/fraud"
-
-    def test_risk_assess_routes_to_finance_risk(self):
-        run(_dispatch("optimize_finance", {"operation": "risk_assess", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/risk"
-
-    # ── var_calculate ─────────────────────────────────────────────────────────
-
-    def test_var_calculate_routes_to_finance_var(self):
-        run(_dispatch("optimize_finance", {"operation": "var_calculate", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/var"
-
-    def test_var_calculate_default_confidence_levels(self):
-        run(_dispatch("optimize_finance", {"operation": "var_calculate", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert 0.95 in body["confidence_levels"]
-        assert 0.99 in body["confidence_levels"]
-
-    def test_var_calculate_default_10k_simulations(self):
-        run(_dispatch("optimize_finance", {"operation": "var_calculate", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert body["n_simulations"] == 10000
-
-    def test_var_calculate_custom_portfolio_value(self):
-        run(_dispatch("optimize_finance", {
-            "operation": "var_calculate",
-            "data": {"portfolio_value": 500000.0},
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body["portfolio_value"] == pytest.approx(500000.0)
-
-    def test_var_calculate_stress_test_enabled_by_default(self):
-        run(_dispatch("optimize_finance", {"operation": "var_calculate", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert body.get("include_stress_test") is True
-
-    # ── black_scholes ─────────────────────────────────────────────────────────
-
-    def test_black_scholes_routes_to_finance_blackscholes(self):
-        run(_dispatch("optimize_finance", {"operation": "black_scholes", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/blackscholes"
-
-    def test_black_scholes_custom_params(self):
-        run(_dispatch("optimize_finance", {
-            "operation": "black_scholes",
-            "data": {"spot": 150.0, "strike": 155.0, "volatility": 0.25, "option_type": "put"},
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body["spot"] == pytest.approx(150.0)
-        assert body["strike"] == pytest.approx(155.0)
-        assert body["option_type"] == "put"
-
-    def test_black_scholes_default_option_type_call(self):
-        run(_dispatch("optimize_finance", {"operation": "black_scholes", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert body.get("option_type") == "call"
-
-    # ── fixed_income ──────────────────────────────────────────────────────────
-
-    def test_fixed_income_routes_to_finance_fixed_income(self):
-        run(_dispatch("optimize_finance", {"operation": "fixed_income", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/fixed-income"
-
-    def test_fixed_income_custom_params(self):
-        run(_dispatch("optimize_finance", {
-            "operation": "fixed_income",
-            "data": {"face_value": 10000.0, "coupon_rate": 0.07, "periods": 20},
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body["face_value"] == pytest.approx(10000.0)
-        assert body["coupon_rate"] == pytest.approx(0.07)
-        assert body["periods"] == 20
-
-    def test_fixed_income_default_frequency(self):
-        run(_dispatch("optimize_finance", {"operation": "fixed_income", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert body.get("frequency") == 2  # semi-annual
-
-    # ── credit_risk ───────────────────────────────────────────────────────────
-
-    def test_credit_risk_routes_to_finance_credit_risk(self):
-        run(_dispatch("optimize_finance", {"operation": "credit_risk", "data": {}}))
-        assert _api_stub.post.call_args[0][0] == "/finance/credit-risk"
-
-    def test_credit_risk_custom_params(self):
-        run(_dispatch("optimize_finance", {
-            "operation": "credit_risk",
-            "data": {
-                "borrower_name": "Acme Corp",
-                "total_assets": 5000000.0,
-                "total_liabilities": 2500000.0,
-                "collateral_type": "equipment",
-            },
-        }))
-        body = _api_stub.post.call_args[0][1]
-        assert body["borrower_name"] == "Acme Corp"
-        assert body["collateral_type"] == "equipment"
-
-    def test_credit_risk_default_collateral_real_estate(self):
-        run(_dispatch("optimize_finance", {"operation": "credit_risk", "data": {}}))
-        body = _api_stub.post.call_args[0][1]
-        assert body.get("collateral_type") == "real_estate"
-
-    # ── unknown operation ─────────────────────────────────────────────────────
-
-    def test_unknown_operation_returns_error_dict(self):
-        result = run(_dispatch("optimize_finance", {"operation": "moon_farming", "data": {}}))
-        assert "error" in result
-        assert "moon_farming" in result["error"]
-
-    def test_missing_data_key_handled(self):
-        run(_dispatch("optimize_finance", {"operation": "portfolio_optimize"}))
-        assert _api_stub.post.call_args[0][0] == "/finance/portfolio"
-
-
-# ══════════════════════════════════════════════════════════════════════════════
 # certify_result — BUG-03 fix
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -651,7 +432,7 @@ class TestCertifyResult:
         self._setup_success()
         result = run(_dispatch("certify_result", {
             "computation_result": {"system_id": "s", "amplitude": 0.95, "qubits": 512},
-            "domain": "finance",
+            "domain": "chemistry",
         }))
         assert result.get("certificate_id") == "cert-abc"
         assert "holomisha_certainty" in result
@@ -749,7 +530,7 @@ class TestHolomishaVerify:
 
     def test_all_supported_task_types(self):
         task_types = [
-            "optimization", "pharma", "logistics", "finance",
+            "optimization", "pharma",
             "defense", "government", "chemistry", "general",
         ]
         for tt in task_types:

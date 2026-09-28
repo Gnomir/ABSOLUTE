@@ -253,78 +253,6 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
-            name="optimize_logistics",
-            description=(
-                "Логістична оптимізація: маршрути, VRPTW (часові вікна + EU HoS Reg.561/2006), "
-                "мультимодальний аналіз (Road/Rail/Sea/Air + IATA DGR), розрахунок вартості перевезення. "
-                "O(1) складність — Haversine routing, 50ms для 10K маршрутів."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "operation": {
-                        "type": "string",
-                        "enum": [
-                            "route_optimize",   # базова оптимізація маршруту
-                            "vrptw",            # + часові вікна + HoS compliance
-                            "multimodal",       # Road vs Rail vs Sea vs Air
-                            "cost_calc",        # вартість перевезення
-                            "fleet_optimize",   # управління флотом
-                            "demand_forecast",  # прогноз попиту
-                        ],
-                        "description": "Тип логістичної задачі",
-                    },
-                    "data": {
-                        "type": "object",
-                        "description": (
-                            "Параметри задачі. "
-                            "route_optimize/vrptw: {locations: [{lat,lon,label,earliest_min,latest_min}], num_vehicles, avg_speed_kmh}. "
-                            "multimodal: {origin, destination, cargo_type, weight_kg, distance_km, urgency}. "
-                            "cost_calc: {vehicle_type, distance_km, toll_zone, cargo_weight_kg}."
-                        ),
-                    },
-                },
-                "required": ["operation"],
-            },
-        ),
-        types.Tool(
-            name="optimize_finance",
-            description=(
-                "Фінансова оптимізація: портфель, шахрайство, ризик, "
-                "Monte Carlo VaR (Cornish-Fisher + Cholesky), Black-Scholes, "
-                "Fixed Income (YTM/Duration), Basel III Credit Risk. O(1), детерміністично."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "operation": {
-                        "type": "string",
-                        "enum": [
-                            "portfolio_optimize",  # Markowitz portfolio
-                            "fraud_detect",        # транзакційний скоринг
-                            "risk_assess",         # ринковий ризик
-                            "var_calculate",       # Monte Carlo VaR + CVaR (10K симуляцій)
-                            "black_scholes",       # опціони call/put + Greeks
-                            "fixed_income",        # облігації YTM, Duration, DV01
-                            "credit_risk",         # Altman Z' + Basel III PD/LGD/EAD/RWA
-                        ],
-                        "description": "Тип фінансової задачі",
-                    },
-                    "data": {
-                        "type": "object",
-                        "description": (
-                            "Параметри задачі. "
-                            "var_calculate: {positions: [{symbol,weight_pct,annual_vol_pct,skewness,excess_kurtosis}], portfolio_value, confidence_levels}. "
-                            "black_scholes: {spot, strike, rate, volatility, expiry, option_type}. "
-                            "fixed_income: {face_value, coupon_rate, periods, market_rate, frequency}. "
-                            "credit_risk: {borrower_name, total_assets, total_liabilities, ebitda, collateral_type}."
-                        ),
-                    },
-                },
-                "required": ["operation"],
-            },
-        ),
-        types.Tool(
             name="certify_result",
             description=(
                 "Видати EU AI Act Article 9 сертифікат для результату обчислення. "
@@ -339,7 +267,7 @@ async def list_tools() -> list[types.Tool]:
                     },
                     "domain": {
                         "type": "string",
-                        "enum": ["pharma", "chemistry", "logistics", "finance", "defense", "general"],
+                        "enum": ["pharma", "chemistry", "defense", "general"],
                         "default": "general",
                     },
                 },
@@ -352,7 +280,7 @@ async def list_tools() -> list[types.Tool]:
                 "Верифікація результату через holomisha Ψ — O(√N), "
                 "50 знаків точності (Decimal), certainty=0.995. "
                 "Обов'язково для публікацій та EU AI Act compliance. "
-                "Параметр task_type: optimization | pharma | logistics | finance | defense | government | chemistry."
+                "Параметр task_type: optimization | pharma | defense | government | chemistry."
             ),
             inputSchema={
                 "type": "object",
@@ -371,7 +299,7 @@ async def list_tools() -> list[types.Tool]:
                     "task_type": {
                         "type": "string",
                         "enum": [
-                            "optimization", "pharma", "logistics", "finance",
+                            "optimization", "pharma",
                             "defense", "government", "chemistry", "general",
                         ],
                         "description": "Домен задачі для контекстної верифікації (default: optimization)",
@@ -1138,169 +1066,6 @@ async def _dispatch_inner(name: str, args: dict) -> dict:  # noqa: C901
             "similar_smiles": smiles_list,
             "source": "PubChem 2D fingerprint similarity",
         }
-
-    # ── optimize_logistics ────────────────────────────────────────────────────
-    if name == "optimize_logistics":
-        operation = args.get("operation", "route_optimize")
-        data = args.get("data") or {}
-
-        if operation == "route_optimize":
-            raw_locs = data.get("locations", [[50.45, 30.52], [49.99, 36.23]])
-            locations = [
-                {"lat": loc[0], "lon": loc[1]} if isinstance(loc, (list, tuple)) else loc
-                for loc in raw_locs
-            ]
-            return await api.post("/logistics/route", {
-                "locations": locations,
-                "num_vehicles": data.get("num_vehicles", 1),
-                "optimize_for": data.get("optimize_for", "distance"),
-                "avg_speed_kmh": data.get("avg_speed_kmh", 60.0),
-            })
-
-        if operation == "vrptw":
-            # Vehicle Routing with Time Windows (EU Reg. 561/2006 HoS)
-            raw_locs = data.get("locations", [
-                {"lat": 50.45, "lon": 30.52, "label": "Depot"},
-                {"lat": 49.99, "lon": 36.23, "label": "Stop 1",
-                 "earliest_min": 480, "latest_min": 720, "service_time_min": 30,
-                 "demand_kg": 200, "priority": "high"},
-            ])
-            return await api.post("/logistics/route", {
-                "locations": raw_locs,
-                "num_vehicles": data.get("num_vehicles", 1),
-                "optimize_for": data.get("optimize_for", "time"),
-                "avg_speed_kmh": data.get("avg_speed_kmh", 60.0),
-                "vehicle_capacity_kg": data.get("vehicle_capacity_kg", 1000.0),
-                "start_time_min": data.get("start_time_min", 480),
-            })
-
-        if operation == "multimodal":
-            return await api.post("/logistics/multimodal", {
-                "origin": data.get("origin", "Kyiv, Ukraine"),
-                "destination": data.get("destination", "Warsaw, Poland"),
-                "cargo_type": data.get("cargo_type", "general"),
-                "weight_kg": data.get("weight_kg", 1000.0),
-                "distance_km": data.get("distance_km", 800.0),
-                "urgency": data.get("urgency", "standard"),
-                "dangerous_goods": data.get("dangerous_goods", False),
-            })
-
-        if operation == "cost_calc":
-            return await api.post("/logistics/cost", {
-                "vehicle_type": data.get("vehicle_type", "truck_7.5t"),
-                "distance_km": data.get("distance_km", 500.0),
-                "toll_zone": data.get("toll_zone", "EU"),
-                "cargo_weight_kg": data.get("cargo_weight_kg", 5000.0),
-                "include_driver_costs": data.get("include_driver_costs", True),
-            })
-
-        if operation == "fleet_optimize":
-            return await api.post("/logistics/fleet", {
-                "vehicles": data.get("vehicles", [{"id": "v1", "capacity": 100}]),
-                "forecast_days": data.get("forecast_days", 7),
-            })
-
-        if operation == "demand_forecast":
-            return await api.post("/logistics/forecast", {
-                "history": data.get("history", [100, 110, 105, 120]),
-                "horizon": data.get("horizon", 7),
-            })
-
-        return {"error": f"Unknown logistics operation: {operation!r}. "
-                         f"Valid: route_optimize, vrptw, multimodal, cost_calc, fleet_optimize, demand_forecast"}
-
-    # ── optimize_finance ──────────────────────────────────────────────────────
-    if name == "optimize_finance":
-        operation = args.get("operation", "portfolio_optimize")
-        data = args.get("data") or {}
-
-        if operation == "portfolio_optimize":
-            raw_assets = data.get("assets", [
-                {"symbol": "BTC", "expected_return_pct": 45.0, "volatility_pct": 80.0},
-                {"symbol": "ETH", "expected_return_pct": 35.0, "volatility_pct": 70.0},
-            ])
-            return await api.post("/finance/portfolio", {
-                "assets": raw_assets,
-                "budget": data.get("budget", 10000.0),
-                "risk_tolerance": data.get("risk_tolerance", "moderate"),
-            })
-
-        if operation == "fraud_detect":
-            raw_txs = data.get("transactions", [{"amount": 999.99}])
-            transactions = [
-                {"tx_id": tx.get("tx_id", f"tx_{i}"), "amount": tx.get("amount", 0.0),
-                 **{k: tx[k] for k in ("merchant_category",) if k in tx}}
-                for i, tx in enumerate(raw_txs)
-            ]
-            return await api.post("/finance/fraud", {
-                "transactions": transactions,
-                "sensitivity": data.get("sensitivity", 0.85),
-            })
-
-        if operation == "risk_assess":
-            return await api.post("/finance/risk", {
-                "positions": data.get("positions", [
-                    {"symbol": "BTC", "quantity": 1.0, "price": 45000.0}
-                ]),
-                "portfolio_value": data.get("portfolio_value", 45000.0),
-            })
-
-        if operation == "var_calculate":
-            # Monte Carlo VaR v3.0 — Cornish-Fisher + Cholesky + antithetic variates
-            positions = data.get("positions", [
-                {"symbol": "BTC", "weight_pct": 60, "annual_vol_pct": 80,
-                 "skewness": -0.5, "excess_kurtosis": 2.0},
-                {"symbol": "ETH", "weight_pct": 40, "annual_vol_pct": 70,
-                 "skewness": -0.3, "excess_kurtosis": 1.5},
-            ])
-            return await api.post("/finance/var", {
-                "positions": positions,
-                "portfolio_value": data.get("portfolio_value", 100000.0),
-                "confidence_levels": data.get("confidence_levels", [0.95, 0.99]),
-                "n_simulations": data.get("n_simulations", 10000),
-                "horizon_days": data.get("horizon_days", 1),
-                "include_stress_test": data.get("include_stress_test", True),
-            })
-
-        if operation == "black_scholes":
-            return await api.post("/finance/blackscholes", {
-                "spot": data.get("spot", 100.0),
-                "strike": data.get("strike", 100.0),
-                "rate": data.get("rate", 0.05),
-                "volatility": data.get("volatility", 0.2),
-                "expiry": data.get("expiry", 1.0),
-                "option_type": data.get("option_type", "call"),
-                "dividend_yield": data.get("dividend_yield", 0.0),
-            })
-
-        if operation == "fixed_income":
-            return await api.post("/finance/fixed-income", {
-                "face_value": data.get("face_value", 1000.0),
-                "coupon_rate": data.get("coupon_rate", 0.05),
-                "periods": data.get("periods", 10),
-                "market_rate": data.get("market_rate", 0.05),
-                "frequency": data.get("frequency", 2),
-                "bond_name": data.get("bond_name", "Generic Bond"),
-            })
-
-        if operation == "credit_risk":
-            return await api.post("/finance/credit-risk", {
-                "borrower_name": data.get("borrower_name", "Corporate"),
-                "total_assets": data.get("total_assets", 1000000.0),
-                "total_liabilities": data.get("total_liabilities", 500000.0),
-                "ebitda": data.get("ebitda", 100000.0),
-                "interest_expense": data.get("interest_expense", 25000.0),
-                "current_assets": data.get("current_assets", 200000.0),
-                "current_liabilities": data.get("current_liabilities", 100000.0),
-                "retained_earnings": data.get("retained_earnings", 50000.0),
-                "collateral_type": data.get("collateral_type", "real_estate"),
-                "collateral_coverage": data.get("collateral_coverage", 1.2),
-                "country": data.get("country", "UA"),
-            })
-
-        return {"error": f"Unknown finance operation: {operation!r}. "
-                         f"Valid: portfolio_optimize, fraud_detect, risk_assess, var_calculate, "
-                         f"black_scholes, fixed_income, credit_risk"}
 
     # ── certify_result — BUG-03 fix + auto-chain holomisha ───────────────────
     if name == "certify_result":

@@ -37,25 +37,6 @@ async def test():
         results["vqe_calculate"] = "FAIL " + str(e)[:100]
 
     try:
-        r = await api.post("/logistics/route", {
-            "locations": [{"lat": 50.45, "lon": 30.52}, {"lat": 49.99, "lon": 36.23}],
-            "num_vehicles": 1,
-        })
-        results["optimize_logistics"] = "OK dist=" + str(r.get("total_distance_km", "?")) + "km"
-    except Exception as e:
-        results["optimize_logistics"] = "FAIL " + str(e)[:100]
-
-    try:
-        assets = [
-            {"symbol": "BTC", "expected_return_pct": 45.0, "volatility_pct": 80.0},
-            {"symbol": "ETH", "expected_return_pct": 35.0, "volatility_pct": 70.0},
-        ]
-        r = await api.post("/finance/portfolio", {"assets": assets, "budget": 10000.0})
-        results["optimize_finance"] = "OK sharpe=" + str(r.get("sharpe_ratio", "?"))
-    except Exception as e:
-        results["optimize_finance"] = "FAIL " + str(e)[:100]
-
-    try:
         r = await api.get("/benchmark/specs")
         results["aqoe_benchmark"] = "OK keys=" + str(list(r.keys())[:4])
     except Exception as e:

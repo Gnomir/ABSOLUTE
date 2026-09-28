@@ -6,8 +6,6 @@ RealityForge Ω-7 MAXIMA
 
 Usage:
     python cli_industrial.py pharma screen --compounds compounds.json
-    python cli_industrial.py logistics route --locations locations.json
-    python cli_industrial.py finance fraud --transactions transactions.json
     python cli_industrial.py government budget --departments departments.json
     python cli_industrial.py defense threat --events events.json
 
@@ -54,15 +52,11 @@ app = typer.Typer(
 )
 
 pharma_app = typer.Typer(help="Pharma module commands")
-logistics_app = typer.Typer(help="Logistics module commands")
-finance_app = typer.Typer(help="Finance module commands")
 government_app = typer.Typer(help="Government module commands")
 defense_app = typer.Typer(help="Defense module commands")
 climate_app = typer.Typer(help="Climate module commands")
 
 app.add_typer(pharma_app, name="pharma")
-app.add_typer(logistics_app, name="logistics")
-app.add_typer(finance_app, name="finance")
 app.add_typer(government_app, name="government")
 app.add_typer(defense_app, name="defense")
 app.add_typer(climate_app, name="climate")
@@ -400,248 +394,6 @@ def vqe(
     except Exception as e:
         console.print(f"[bold red]✗ Error:[/bold red] {e}")
         logger.error(f"VQE failed: {e}")
-        raise typer.Exit(1)
-
-# ── Logistics Module Commands ──────────────────────────────────────────────────
-
-
-@logistics_app.command()
-def capabilities():
-    """Show logistics module capabilities."""
-    try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            task = progress.add_task(
-                "[cyan]Fetching capabilities...", total=None)
-            result = _api_call("GET", "/api/v1/logistics/capabilities")
-            progress.update(task, completed=True)
-
-        _print_capabilities(result)
-
-    except Exception as e:
-        console.print(f"[bold red]✗ Error:[/bold red] {e}")
-        logger.error(f"Logistics capabilities fetch failed: {e}")
-        raise typer.Exit(1)
-
-
-@logistics_app.command()
-def route(
-    locations: Path = typer.Option(..., "--locations",
-                                   help="JSON file with location coordinates"),
-    vehicles: int = typer.Option(10, "--vehicles", help="Number of vehicles"),
-    max_stops_per_vehicle: Optional[int] = typer.Option(
-        None, "--max-stops", help="Maximum stops per vehicle"),
-    optimize_for: str = typer.Option(
-        "balanced", "--optimize", help="Optimization target: time | fuel | balanced"),
-):
-    """Optimize vehicle routing for delivery points."""
-    try:
-        # Validate optimize_for parameter
-        if optimize_for not in ["time", "fuel", "balanced"]:
-            console.print(
-                f"[bold red]✗ Error:[/bold red] optimize_for must be one of: time, fuel, balanced (got '{optimize_for}')")
-            raise typer.Exit(1)
-
-        # Validate and load locations
-        locations_data = _validate_json_file(
-            locations, expected_keys=["lat", "lon"])
-
-        if not isinstance(locations_data, list):
-            raise ValueError(
-                "Locations JSON must be an array of location objects")
-
-        console.print(Panel(f"[bold cyan]Route Optimization[/bold cyan]\n" +
-                            f"Locations: {len(locations_data)}\n" +
-                            f"Vehicles: {vehicles}\n" +
-                            f"Max Stops per Vehicle: {max_stops_per_vehicle or 'unlimited'}\n" +
-                            f"Optimize For: {optimize_for}",
-                            border_style="cyan"))
-
-        # Make API call
-        t0 = time.time()
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            task = progress.add_task("[cyan]Optimizing route...", total=None)
-            api_body = {
-                "locations": locations_data,
-                "num_vehicles": vehicles,
-                "optimize_for": optimize_for
-            }
-            if max_stops_per_vehicle is not None:
-                api_body["max_stops_per_vehicle"] = max_stops_per_vehicle
-
-            result = _api_call(
-                "POST",
-                "/api/v1/logistics/route",
-                api_body
-            )
-            progress.update(task, completed=True)
-
-        elapsed = time.time() - t0
-
-        console.print(
-            f"\n[green]✓ Completed in {_format_duration(elapsed)}[/green]")
-        _print_result(result, "Route Optimization")
-
-    except Exception as e:
-        console.print(f"[bold red]✗ Error:[/bold red] {e}")
-        logger.error(f"Route optimization failed: {e}")
-        raise typer.Exit(1)
-
-
-@logistics_app.command()
-def forecast(
-    history: Path = typer.Option(..., "--history",
-                                 help="JSON file with historical demand data"),
-    horizon_periods: int = typer.Option(
-        12, "--horizon", help="Forecast horizon in periods"),
-):
-    """Generate demand forecasts."""
-    try:
-        # Validate and load history
-        history_data = _validate_json_file(
-            history, expected_keys=["period", "value"])
-
-        if not isinstance(history_data, list):
-            raise ValueError("History JSON must be an array of demand points")
-
-        console.print(Panel(f"[bold cyan]Demand Forecasting[/bold cyan]\n" +
-                            f"History Points: {len(history_data)}\n" +
-                            f"Horizon: {horizon_periods} periods",
-                            border_style="cyan"))
-
-        # Make API call
-        t0 = time.time()
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            task = progress.add_task(
-                "[cyan]Generating forecast...", total=None)
-            result = _api_call(
-                "POST",
-                "/api/v1/logistics/forecast",
-                {
-                    "history": history_data,
-                    "horizon_periods": horizon_periods
-                }
-            )
-            progress.update(task, completed=True)
-
-        elapsed = time.time() - t0
-
-        console.print(
-            f"\n[green]✓ Completed in {_format_duration(elapsed)}[/green]")
-        _print_result(result, "Forecast Results")
-
-    except Exception as e:
-        console.print(f"[bold red]✗ Error:[/bold red] {e}")
-        logger.error(f"Forecast failed: {e}")
-        raise typer.Exit(1)
-
-# ── Finance Module Commands ────────────────────────────────────────────────────
-
-
-@finance_app.command()
-def capabilities():
-    """Show finance module capabilities."""
-    try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            task = progress.add_task(
-                "[cyan]Fetching capabilities...", total=None)
-            result = _api_call("GET", "/api/v1/finance/capabilities")
-            progress.update(task, completed=True)
-
-        _print_capabilities(result)
-
-    except Exception as e:
-        console.print(f"[bold red]✗ Error:[/bold red] {e}")
-        logger.error(f"Finance capabilities fetch failed: {e}")
-        raise typer.Exit(1)
-
-
-@finance_app.command()
-def fraud(
-    transactions: Path = typer.Option(..., "--transactions",
-                                      help="JSON file with transaction data"),
-):
-    """Detect fraudulent transactions."""
-    try:
-        # Validate and load transactions
-        transactions_data = _validate_json_file(
-            transactions, expected_keys=["tx_id", "amount"])
-
-        if not isinstance(transactions_data, list):
-            raise ValueError(
-                "Transactions JSON must be an array of transaction objects")
-
-        console.print(Panel(f"[bold cyan]Fraud Detection[/bold cyan]\n" +
-                            f"Transactions: {len(transactions_data)}",
-                            border_style="cyan"))
-
-        # Make API call
-        t0 = time.time()
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            task = progress.add_task("[cyan]Detecting fraud...", total=None)
-            result = _api_call(
-                "POST",
-                "/api/v1/finance/fraud",
-                {"transactions": transactions_data}
-            )
-            progress.update(task, completed=True)
-
-        elapsed = time.time() - t0
-
-        console.print(
-            f"\n[green]✓ Completed in {_format_duration(elapsed)}[/green]")
-        _print_result(result, "Fraud Detection")
-
-    except Exception as e:
-        console.print(f"[bold red]✗ Error:[/bold red] {e}")
-        logger.error(f"Fraud detection failed: {e}")
-        raise typer.Exit(1)
-
-
-@finance_app.command()
-def portfolio(
-    assets: Path = typer.Option(..., "--assets",
-                                help="JSON file with asset data"),
-    risk_tolerance: float = typer.Option(
-        0.05, "--risk", help="Risk tolerance (0.0-1.0)"),
-):
-    """Optimize investment portfolio."""
-    try:
-        # Validate and load assets
-        assets_data = _validate_json_file(
-            assets, expected_keys=["symbol", "expected_return_pct"])
-
-        if not isinstance(assets_data, list):
-            raise ValueError("Assets JSON must be an array of asset objects")
-
-        console.print(Panel(f"[bold cyan]Portfolio Optimization[/bold cyan]\n" +
-                            f"Assets: {len(assets_data)}\n" +
-                            f"Risk Tolerance: {risk_tolerance}",
-                            border_style="cyan"))
-
-        # Make API call
-        t0 = time.time()
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            task = progress.add_task(
-                "[cyan]Optimizing portfolio...", total=None)
-            result = _api_call(
-                "POST",
-                "/api/v1/finance/portfolio",
-                {
-                    "assets": assets_data,
-                    "risk_tolerance": risk_tolerance
-                }
-            )
-            progress.update(task, completed=True)
-
-        elapsed = time.time() - t0
-
-        console.print(
-            f"\n[green]✓ Completed in {_format_duration(elapsed)}[/green]")
-        _print_result(result, "Portfolio Optimization")
-
-    except Exception as e:
-        console.print(f"[bold red]✗ Error:[/bold red] {e}")
-        logger.error(f"Portfolio optimization failed: {e}")
         raise typer.Exit(1)
 
 # ── Government Module Commands ─────────────────────────────────────────────────
@@ -1093,12 +845,10 @@ def main(
             "[bold cyan]A.B.S.O.L.U.T.E. Industrial Module CLI Utility[/bold cyan]\n\n"
             "Quick start:\n"
             "  industrial pharma capabilities\n"
-            "  industrial logistics route --locations locations.json\n"
-            "  industrial finance fraud --transactions transactions.json\n"
             "  industrial government budget --departments departments.json\n"
             "  industrial defense threat --events events.json\n"
             "  industrial climate predict gulf_stream --horizon 72\n\n"
-            "Available modules: pharma, logistics, finance, government, defense, climate\n\n"
+            "Available modules: pharma, government, defense, climate\n\n"
             f"Configuration: API={CONFIG['api_base_url']}, License={CONFIG['license_key'][:10]}...",
             border_style="cyan",
         ))
