@@ -10,7 +10,7 @@ from api.routes.pharma_discovery import (
     run_discovery_pipeline, _lipinski_score, _veber_score,
     _binding_affinity_score, _admet_score, _precognition_sample,
     _generate_compound_library, _score_compound_library,
-    _precognition_sample_size,
+    _precognition_sample_size, _fetch_and_rank_by_target_similarity,
 )
 
 
@@ -1336,3 +1336,77 @@ class TestAnchorOnChain:
         assert resp.status_code == 200, resp.text
         assert "blockchain_anchor" in resp.json()
         assert resp.json()["blockchain_anchor"] is None
+
+
+class TestFetchAndRankByTargetSimilarityCombinedSignal:
+    """K-425 (29.09.2026): _fetch_and_rank_by_target_similarity must rank
+    by combined_similarity for vegfr2 (the one target that passed the
+    per-target production-readiness probe -- scripts/probe_vegfr2_
+    production_readiness.py) and by plain Morgan-only similarity for every
+    other curated target (AR stays blocked -- K-397's root-caused, still
+    unresolved regression on Darolutamide/Apalutamide)."""
+
+    @pytest.fixture(autouse=True)
+    async def _seed_two_compounds(self):
+        from api.db.database import AsyncSessionLocal, engine
+        from sqlalchemy import text as sql_text
+        await engine.dispose()
+        async with AsyncSessionLocal() as session:
+            await session.execute(sql_text(
+                "DELETE FROM compound_library WHERE user_id = 'k425-pytest-user'"))
+            # Two arbitrary, distinctly-named rows -- their real SMILES don't
+            # matter here because _target_similarity_scores_batch itself is
+            # patched below; only the row COUNT and identity need to be real.
+            for name, smi in (("LOW_MORGAN_HIGH_COMBINED", "CCO"), ("HIGH_MORGAN_LOW_COMBINED", "CCN")):
+                await session.execute(sql_text("""
+                    INSERT INTO compound_library
+                      (user_id, library_id, name, smiles, mw, logp, hbd, hba,
+                       rotatable_bonds, tpsa, lipinski_pass)
+                    VALUES
+                      ('k425-pytest-user', 'k425-lib', :name, :smi, 300.0, 2.5, 1, 2, 3, 60.0, TRUE)
+                """), {"name": name, "smi": smi})
+            await session.commit()
+        await engine.dispose()
+
+    @staticmethod
+    def _fake_sims(target_key):
+        # Row order must match the SQL insertion/select order above.
+        return [
+            {"similarity": 0.10, "combined_similarity": 0.90, "target_key": target_key,
+             "target_name": "x", "chembl_target_id": "CHEMBL_X", "n_reference_compounds": 10},
+            {"similarity": 0.80, "combined_similarity": 0.20, "target_key": target_key,
+             "target_name": "x", "chembl_target_id": "CHEMBL_X", "n_reference_compounds": 10},
+        ]
+
+    async def test_vegfr2_ranks_by_combined_similarity(self):
+        with patch("api.routes.pharma_discovery._target_similarity_scores_batch",
+                   return_value=self._fake_sims("vegfr2")):
+            real_total, compounds = await _fetch_and_rank_by_target_similarity(
+                "k425-pytest-user", "k425-lib", "VEGFR2")
+        assert real_total == 2
+        # combined_similarity favors the first row (0.90 > 0.20) -- must sort first.
+        assert compounds[0]["compound_id"] == "LOW_MORGAN_HIGH_COMBINED"
+        assert compounds[0]["target_similarity"] == 0.90
+
+    async def test_ar_still_ranks_by_morgan_only_similarity(self):
+        """AR is NOT in the K-425 allowlist -- K-397 found combined_similarity
+        actively hurts it (Darolutamide 684->979/7806). Must keep ranking by
+        plain "similarity", unchanged from before this pass."""
+        with patch("api.routes.pharma_discovery._target_similarity_scores_batch",
+                   return_value=self._fake_sims("ar")):
+            real_total, compounds = await _fetch_and_rank_by_target_similarity(
+                "k425-pytest-user", "k425-lib", "AR")
+        assert real_total == 2
+        # plain similarity favors the second row (0.80 > 0.10) -- must sort first.
+        assert compounds[0]["compound_id"] == "HIGH_MORGAN_LOW_COMBINED"
+        assert compounds[0]["target_similarity"] == 0.80
+
+    async def test_egfr_still_ranks_by_morgan_only_similarity(self):
+        """Any other curated target (not just AR) must also stay Morgan-only
+        -- the allowlist is opt-in per verified target, not opt-out."""
+        with patch("api.routes.pharma_discovery._target_similarity_scores_batch",
+                   return_value=self._fake_sims("egfr")):
+            real_total, compounds = await _fetch_and_rank_by_target_similarity(
+                "k425-pytest-user", "k425-lib", "EGFR")
+        assert compounds[0]["compound_id"] == "HIGH_MORGAN_LOW_COMBINED"
+        assert compounds[0]["target_similarity"] == 0.80

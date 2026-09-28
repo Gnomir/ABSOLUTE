@@ -23215,6 +23215,140 @@ seq_len=3 RDKit-референсу). Подальше покращення ви�
 
 **Наступне:** Фаза E (~20 легких мовних SDK) і Фаза F (docs-site).
 
+## K-424 (28.09.2026) — Побічна знахідка (Принцип 5, не виправлено): 4 живі провали в медичному тестовому зрізі
+
+**Контекст:** live-прогін `tests/unit/test_pharma*.py + test_screening_jobs.py +
+test_pareto_hit_selector.py + test_molecule_resolver.py +
+test_receipt_registry.py + test_lab_assistant.py + test_genomics_pipeline.py`
+(та сама команда, що в `PAPER_MEDICINE_PLATFORM_INFRASTRUCTURE_2026.md` §8),
+запущений для звірки актуальних чисел перед дисертаційним синтезом (партнер
+зауважив: "Ні це застаріла інформація" щодо серпневих цифр 744 passed).
+
+**Результат:** `1235 passed, 3 skipped, 1 xpassed, 4 failed` (96.39s) —
+набір значно виріс з серпня (744→1239 тестів), але 4 провали живі, не мої:
+
+1. `test_pharma_discovery.py::TestAnchorOnChain::test_anchor_on_chain_handles_duplicate_gracefully`
+2-4. `test_lab_assistant.py::TestTrainingConsentEndpoints` (усі 3 методи:
+   get-defaults, put-persists, put-404) — `TypeError: object MagicMock
+   can't be used in 'await' expression` у `api/db/failover.py::
+   get_resilient_session` → `auth.py::get_training_consent`/
+   `set_training_consent` ловлять це як 500 замість очікуваної поведінки.
+   Корінь — тестовий mock (`MagicMock`, не `AsyncMock`) не сумісний з
+   реальним `async with get_resilient_session()`, доданим у сесії
+   K-402..407 (23.09.2026, комміт `3906f32`, UA-переклад backend). Не
+   торкались нічого із цих файлів у сьогоднішній Фазі A-D роботі
+   (підтверджено `git log -1` — останній комміт 23.09, не сьогоднішній).
+
+**Не виправлено** — поза обсягом сьогоднішньої задачі (logistics/finance
+purge + дисертація), задокументовано для наступного проходу.
+
+## K-425 (29.09.2026) — VEGFR2 доведено до production: per-target перевірка (K-393/397's "не зроблено") пройдена, combined_similarity увімкнено лише для vegfr2
+
+**Контекст:** партнер обрав напрямок "довести VEGFR2 до production" з меню
+варіантів підвищення показників пре-фільтру. K-393 (22.09.2026) реалізував
+`combined_similarity` (max Morgan/Gobbi 2D фармакофора) для VEGFR2/AR, але
+живо підтвердив лише НА ОДНІЙ сполуці (Nintedanib) і свідомо НЕ увімкнув у
+production — сам записав "наступний крок (не зроблено): per-таргет жива
+перевірка на кожній цілі окремо". K-397 (того ж дня) підтвердив, що навіть
+VEGFR2 "сам не перевірявся на production-впровадження" після уточнення про
+AR.
+
+**Виконано (`scripts/probe_vegfr2_production_readiness.py`):** розширив
+K-393's єдину сполуку до всіх 5 реальних leak-free VEGFR2-активів, уже
+резолвлених у сесії K-140 (`build_actives_index()['VEGFR2']`: Sunitinib,
+Regorafenib, Pazopanib, Lenvatinib, Nintedanib) + 5 непов'язаних
+негативних контролів (`UNRELATED_DRUGS`, той самий конвент, що
+`tests/unit/test_target_reference_screening.py`), проскорованих через
+РЕАЛЬНУ production-функцію `core.target_reference_screening.
+target_similarity_scores_batch()` (не переінтерпретація) на тому самому
+7805-декой B3DB-пулі, що K-379/380/393/397.
+
+**Живий результат:**
+
+| Сполука | Morgan ранг | Combined ранг | Висновок |
+|---|---:|---:|---|
+| Sunitinib | 1/7815 | 1/7815 | **виключено — виток** (similarity=1.0, точний збіг з перебудованим референс-набором) |
+| Regorafenib | 5/7815 | 5/7815 | без змін (уже впіймано) |
+| Lenvatinib | 7/7815 | 7/7815 | без змін (уже впіймано) |
+| Pazopanib | 855/7815 | **24/7815** | **новий улов** (пропущено→впіймано) |
+| Nintedanib | 717/7815 | 95/7815 | покращено, все ще поза n_sample=88 (близько) |
+
+Деко-конфаунд: 85→84 у топ-88 (delta=−1, покращення, не гірше). Жоден з 5
+негативних контролів не потрапив у shortlist (найближчий — аспірин,
+ранг 1362/7815). **Усі 3 критерії готовності пройдено: 0 регресій, 0
+погіршення конфаунду, 0 хибних промоушенів.**
+
+**Виправлено в production:** `api/routes/pharma_discovery.py::
+_fetch_and_rank_by_target_similarity` — доданий явний allowlist
+`_TARGETS_VERIFIED_FOR_COMBINED_SIMILARITY = {"vegfr2"}`; ранжування для
+vegfr2 тепер за `combined_similarity`, для решти курованих цілей (включно
+з AR) — незмінно за `similarity` (Morgan-only). Не сліпий `max()` на всі
+цілі — точковий, per-таргет opt-in, як і планувалось.
+
+**Тести:** новий клас `TestFetchAndRankByTargetSimilarityCombinedSignal`
+(`tests/unit/test_pharma_discovery.py`, 3 тести — vegfr2 ранжує за
+combined, AR і EGFR і далі за similarity) — живо перевірено, 3/3 passed.
+Повний суміжний прогін (`test_pharma_discovery.py` + `test_target_
+reference_screening.py` + `test_target_aware_custom_reference.py`):
+117 passed, 1 failed — провал `TestAnchorOnChain::
+test_anchor_on_chain_handles_duplicate_gracefully` підтверджено
+передіснуючим (K-424, не пов'язаний з цією зміною).
+
+**Живо підтверджено на перебудованому production-контейнері** (`docker
+compose build api` + `up -d api`, після фіксу K-426 нижче): реальний
+`POST /pharma/library/upload` (Pazopanib + Metformin) →
+`POST /pharma/discovery/screen` з `target=VEGFR2, use_real_library=true` →
+відповідь містить `"target_similarity":0.4163` для Pazopanib — точний
+збіг із `combined_similarity` цього проходу (НЕ 0.2200, Morgan-only
+значення) — Pazopanib коректно став `best_compound`. Тестову бібліотеку
+видалено після перевірки (`DELETE /pharma/library/batch/{id}`).
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ живо перевірено, реальний B3DB-пул, реальна production-функція |
+| 2. API/production-ранжування | ✅ увімкнено для vegfr2, живо перевірено і юніт-тестами, і реальним HTTP-викликом на перебудованому контейнері |
+| 3. SDK/CLI | не застосовно (внутрішня зміна ранжування) |
+| 4. Сайт/UI | не застосовно (значення `target_similarity` вже рендериться в UI там, де воно показувалось і раніше) |
+
+**Файли:** `scripts/probe_vegfr2_production_readiness.py` (новий),
+`experiments/prefilter_recall/vegfr2_production_readiness_probe.json`
+(новий), `api/routes/pharma_discovery.py` (доповнено), `tests/unit/
+test_pharma_discovery.py` (3 нових тести).
+
+---
+
+## K-426 (29.09.2026) — Побічна знахідка, виправлено: `greenlet` відсутній у `requirements.docker.txt` — свіжий білд api-образу падав у нескінченний цикл міграцій
+
+**Контекст:** живо виявлено під час K-425's Кроку 2 (перебудова
+production-контейнера для live-перевірки VEGFR2-фіксу). `docker compose
+build api` пройшов успішно, але контейнер після `up -d` ніколи не ставав
+healthy — `docker logs absolute-api` показував нескінченний цикл
+`ImportError: The SQLAlchemy asyncio module requires that the Python
+'greenlet' library is installed` у entrypoint-скрипті на кроці Alembic-
+міграції ("Migration attempt N failed... retrying").
+
+**Корінь:** `requirements.docker.txt` оголошує лише `sqlalchemy>=2.0.36`
+без екстра `[asyncio]`, а `greenlet` ніде явно не перелічений — раніше
+працювало лише тому, що Docker-шар з нього кешувався й ніколи насправді
+не перевстановлювався "з нуля" при попередніх білдах цього образу.
+Живий `.venv/Scripts/python.exe -c "import greenlet"` підтвердив версію
+3.5.3 локально (той самий клас дрейфу venv-vs-Docker, що вже
+задокументовано в `docs/TESTING.md` для `pyotp`/`qrcode`).
+
+**Виправлено:** додано `greenlet>=3.0.0` явно в `requirements.docker.txt`
+і `requirements.txt` (з коментарем-поясненням причини). Перебудований
+образ (`docker compose build api` + `up -d api`) став healthy за ~24с,
+`GET /health` відповів коректно, весь ланцюжок K-425's live-перевірки
+пройшов без подальших збоїв.
+
+**Рівень готовності:** 2 (API) — живо підтверджено: контейнер healthy,
+реальний HTTP-запит успішний.
+
+**Файли:** `requirements.docker.txt`, `requirements.txt` (обидва
+доповнено).
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

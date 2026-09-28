@@ -360,21 +360,42 @@ async def _fetch_and_rank_by_target_similarity(
 
     sims = _target_similarity_scores_batch([r.smiles for r in all_rows], target)
     # K-393 (22.09.2026): tried ranking by combined_similarity (max(2D-
-    # Tanimoto, Gobbi 2D pharmacophore)) here -- REVERTED after a live
-    # large-pool recall probe (real 7806-compound B3DB pool) gave a mixed,
-    # not a clean, result: Nintedanib/VEGFR2 rank improved dramatically
-    # (712/7806 -> 91/7806), but Darolutamide/AR rank got WORSE
-    # (684/7806 -> 979/7806) -- pharmacophore similarity is evidently less
-    # discriminating for AR's reference set (many real decoys also score
-    # high on generic steroid-like pharmacophore patterns), so a blind
-    # max() isn't a safe default here. Ranking stays Morgan-only
-    # "similarity", same as before this pass. The additive
-    # "pharmacophore_similarity"/"combined_similarity" fields remain
-    # available on core.target_reference_screening's output (harmless,
-    # inert here) for a future, more targeted use -- e.g. per-target
-    # opt-in once more targets are rebuilt and checked the same way, not
-    # a blanket max().
-    scored = [(sims[i]["similarity"], all_rows[i], sims[i])
+    # Tanimoto, Gobbi 2D pharmacophore)) for every curated target -- REVERTED
+    # after a live large-pool recall probe (real 7806-compound B3DB pool)
+    # gave a mixed, not a clean, result: Nintedanib/VEGFR2 rank improved
+    # dramatically (712/7806 -> 91/7806), but Darolutamide/AR rank got WORSE
+    # (684/7806 -> 979/7806). K-397 root-caused this: AR's reference set has
+    # systematically HIGHER background/random pharmacophore similarity than
+    # Morgan (ratio 1.139 vs VEGFR2's 0.799) -- generic steroid-like
+    # donor/acceptor+aromatic patterns shared with many unrelated decoys.
+    # z-normalization was tried and did not fix AR either. K-397 explicitly
+    # left "no target verified for production" as the open item.
+    #
+    # K-425 (29.09.2026): closed that item for VEGFR2 specifically -- a
+    # per-target production-readiness probe (scripts/probe_vegfr2_production_
+    # readiness.py), broadened from K-393's single Nintedanib data point to
+    # all 5 known leak-free VEGFR2 actives + 5 unrelated-drug negative
+    # controls, scored via this exact production function on the same
+    # 7805-decoy B3DB pool. One of the 5 actives (Sunitinib) turned out to
+    # now be an exact-fingerprint match to the rebuilt reference set (a new
+    # leak, similarity=1.0) and was excluded from the evidence. Of the 4
+    # remaining genuine actives: 2 were already caught and stayed caught
+    # (Regorafenib 5->5, Lenvatinib 7->7), 1 went from missed to caught
+    # (Pazopanib 855->24), 1 improved but stayed just outside the shortlist
+    # (Nintedanib 717->95). Zero regressions, decoy confound at n_sample=88
+    # went DOWN (85->84), zero negative controls pulled into the shortlist
+    # (closest was Aspirin at rank 1362, nowhere near 88). This is a
+    # per-target opt-in, not a blanket max() -- AR and every other curated
+    # target still rank by Morgan-only "similarity" until each one passes
+    # the same live check.
+    _TARGETS_VERIFIED_FOR_COMBINED_SIMILARITY = {"vegfr2"}
+    target_key = next((s["target_key"] for s in sims if s is not None), None)
+    _rank_field = (
+        "combined_similarity"
+        if target_key in _TARGETS_VERIFIED_FOR_COMBINED_SIMILARITY
+        else "similarity"
+    )
+    scored = [(sims[i].get(_rank_field, sims[i]["similarity"]), all_rows[i], sims[i])
               for i in range(len(all_rows)) if sims[i] is not None]
     if not scored:
         # Every row failed to parse/score -- honest empty result, let the

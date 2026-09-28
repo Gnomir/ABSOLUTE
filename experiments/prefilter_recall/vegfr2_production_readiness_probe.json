@@ -1,0 +1,96 @@
+{
+  "note": "K-425: per-target production-readiness check for VEGFR2's combined_similarity signal -- the K-393/K-397 'not done' next step, broadened from 1 compound (Nintedanib) to all 5 known leak-free VEGFR2 actives + 5 negative controls, scored via the real production function target_similarity_scores_batch().",
+  "n_sample": 88,
+  "pool_size": 7815,
+  "leak_suspects": [
+    "SUNITINIB"
+  ],
+  "active_regressions": 0,
+  "decoy_confound_delta": -1,
+  "negative_controls_promoted": 0,
+  "verdict_safe_for_production": true,
+  "actives": [
+    {
+      "name": "SUNITINIB",
+      "morgan_similarity": 1.0,
+      "morgan_rank": 1,
+      "combined_similarity": 1.0,
+      "combined_rank": 1,
+      "regressed": false,
+      "caught_morgan": true,
+      "caught_combined": true
+    },
+    {
+      "name": "REGORAFENIB",
+      "morgan_similarity": 0.8305,
+      "morgan_rank": 5,
+      "combined_similarity": 0.8305,
+      "combined_rank": 5,
+      "regressed": false,
+      "caught_morgan": true,
+      "caught_combined": true
+    },
+    {
+      "name": "PAZOPANIB",
+      "morgan_similarity": 0.22,
+      "morgan_rank": 855,
+      "combined_similarity": 0.4163,
+      "combined_rank": 24,
+      "regressed": false,
+      "caught_morgan": false,
+      "caught_combined": true
+    },
+    {
+      "name": "LENVATINIB",
+      "morgan_similarity": 0.662,
+      "morgan_rank": 7,
+      "combined_similarity": 0.7733,
+      "combined_rank": 7,
+      "regressed": false,
+      "caught_morgan": true,
+      "caught_combined": true
+    },
+    {
+      "name": "NINTEDANIB",
+      "morgan_similarity": 0.2264,
+      "morgan_rank": 717,
+      "combined_similarity": 0.344,
+      "combined_rank": 95,
+      "regressed": false,
+      "caught_morgan": false,
+      "caught_combined": false
+    }
+  ],
+  "negative_controls": [
+    {
+      "name": "Aspirin",
+      "morgan_rank": 585,
+      "combined_rank": 1362,
+      "newly_in_shortlist": false
+    },
+    {
+      "name": "Metformin",
+      "morgan_rank": 7766,
+      "combined_rank": 7766,
+      "newly_in_shortlist": false
+    },
+    {
+      "name": "Caffeine",
+      "morgan_rank": 1367,
+      "combined_rank": 2462,
+      "newly_in_shortlist": false
+    },
+    {
+      "name": "Ibuprofen",
+      "morgan_rank": 4812,
+      "combined_rank": 5282,
+      "newly_in_shortlist": false
+    },
+    {
+      "name": "Paracetamol",
+      "morgan_rank": 334,
+      "combined_rank": 933,
+      "newly_in_shortlist": false
+    }
+  ]
+}
