@@ -48,11 +48,9 @@ BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 # ─── Conversation states ──────────────────────────────────────────────────────
 (
     INDUSTRY_SELECT,
-    LOGISTICS_VEHICLES, LOGISTICS_DELIVERIES, LOGISTICS_DISTANCE,
-    FINANCE_TRANSACTIONS, FINANCE_AVG_TX, FINANCE_PORTFOLIO,
     PHARMA_COMPOUNDS, PHARMA_COST,
     GOVT_BUDGET, GOVT_DEPARTMENTS,
-) = range(11)
+) = range(5)
 
 # ─── HTTP client ──────────────────────────────────────────────────────────────
 
@@ -117,8 +115,6 @@ def _roi_message(data: dict[str, Any]) -> str:
 
 async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("🚛 Логістика та транспорт", callback_data="roi_logistics")],
-        [InlineKeyboardButton("🏦 Фінанси та банкінг",    callback_data="roi_finance")],
         [InlineKeyboardButton("💊 Фармацевтика",           callback_data="roi_pharma")],
         [InlineKeyboardButton("🏛 Державне управління",   callback_data="roi_government")],
         [InlineKeyboardButton("⚡ Live Benchmark",         callback_data="benchmark")],
@@ -167,15 +163,12 @@ async def cmd_demo(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         parse_mode=ParseMode.MARKDOWN_V2,
     )
 
-    # Демо: логістика Нова Пошта масштаб
-    data = await _api_post("/api/v1/roi/logistics", {
-        "vehicles": 500,
-        "deliveries_per_day": 10000,
-        "avg_distance_km": 85,
-        "fuel_cost_uah_per_liter": 58.0,
-        "fuel_consumption_per_100km": 12.0,
-        "driver_hourly_rate_uah": 120.0,
-        "working_days_per_month": 22,
+    # Демо: фармацевтичний скринінг середнього масштабу
+    data = await _api_post("/api/v1/roi/pharma", {
+        "compounds_per_screen": 5000,
+        "cost_per_compound_usd": 500.0,
+        "screens_per_year": 4,
+        "current_screening_days": 180,
     })
 
     if not data:
@@ -186,14 +179,14 @@ async def cmd_demo(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("📊 Розрахувати для мого бізнесу", callback_data="roi_logistics")],
+        [InlineKeyboardButton("📊 Розрахувати для мого бізнесу", callback_data="roi_pharma")],
         [InlineKeyboardButton("📝 Отримати NDA",                 callback_data="nda")],
     ])
 
     msg = _roi_message(data)
     msg += (
         "\n\n━━━━━━━━━━━━━━━━━━━━━━━\n"
-        "👆 _Це демо для парку 500 авто\\._\n"
+        "👆 _Це демо для скринінгу 5000 сполук\\._\n"
         "_Введіть ваші параметри для точного результату\\._"
     )
     await update.message.reply_text(msg, reply_markup=keyboard, parse_mode=ParseMode.MARKDOWN_V2)
@@ -327,8 +320,6 @@ async def callback_roi_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> 
     await query.answer()
 
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("🚛 Логістика та транспорт", callback_data="roi_logistics")],
-        [InlineKeyboardButton("🏦 Фінанси та банкінг",    callback_data="roi_finance")],
         [InlineKeyboardButton("💊 Фармацевтика",           callback_data="roi_pharma")],
         [InlineKeyboardButton("🏛 Державне управління",   callback_data="roi_government")],
     ])
@@ -338,157 +329,6 @@ async def callback_roi_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> 
         parse_mode=ParseMode.MARKDOWN_V2,
     )
     return INDUSTRY_SELECT
-
-
-async def callback_roi_logistics(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    query = update.callback_query
-    await query.answer()
-    await query.edit_message_text(
-        "🚛 *Логістика — Крок 1/3*\n\n"
-        "Введіть кількість транспортних засобів у вашому парку:\n\n"
-        "_Приклад: 50_",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-    ctx.user_data["industry"] = "logistics"
-    return LOGISTICS_VEHICLES
-
-
-async def logistics_vehicles(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    try:
-        v = int(update.message.text.strip())
-        if v < 1:
-            raise ValueError
-        ctx.user_data["vehicles"] = v
-    except ValueError:
-        await update.message.reply_text("⚠️ Введіть ціле число більше 0\\.", parse_mode=ParseMode.MARKDOWN_V2)
-        return LOGISTICS_VEHICLES
-
-    await update.message.reply_text(
-        f"✅ Транспортних засобів: *{v}*\n\n"
-        "📦 *Крок 2/3* — Скільки доставок на день?\n\n_Приклад: 500_",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-    return LOGISTICS_DELIVERIES
-
-
-async def logistics_deliveries(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    try:
-        v = int(update.message.text.strip())
-        if v < 1:
-            raise ValueError
-        ctx.user_data["deliveries"] = v
-    except ValueError:
-        await update.message.reply_text("⚠️ Введіть ціле число більше 0\\.", parse_mode=ParseMode.MARKDOWN_V2)
-        return LOGISTICS_DELIVERIES
-
-    await update.message.reply_text(
-        f"✅ Доставок на день: *{v}*\n\n"
-        "📍 *Крок 3/3* — Середня відстань одного маршруту \\(км\\)?\n\n_Приклад: 120_",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-    return LOGISTICS_DISTANCE
-
-
-async def logistics_distance(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    try:
-        v = float(update.message.text.strip())
-        if v <= 0:
-            raise ValueError
-        ctx.user_data["distance"] = v
-    except ValueError:
-        await update.message.reply_text("⚠️ Введіть число більше 0\\.", parse_mode=ParseMode.MARKDOWN_V2)
-        return LOGISTICS_DISTANCE
-
-    await update.message.reply_text(
-        "⚡ _Обчислюю\\.\\.\\._",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-
-    data = await _api_post("/api/v1/roi/logistics", {
-        "vehicles": ctx.user_data["vehicles"],
-        "deliveries_per_day": ctx.user_data["deliveries"],
-        "avg_distance_km": ctx.user_data["distance"],
-    })
-
-    if not data:
-        await update.message.reply_text(
-            "⚠️ Помилка сервера\\. Спробуйте пізніше\\.",
-            parse_mode=ParseMode.MARKDOWN_V2,
-        )
-        return ConversationHandler.END
-
-    keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("📝 Підписати NDA та почати пілот", callback_data="nda")],
-        [InlineKeyboardButton("🔄 Розрахувати знову",             callback_data="roi_logistics")],
-        [InlineKeyboardButton("🏠 Головне меню",                  callback_data="start")],
-    ])
-    await update.message.reply_text(
-        _roi_message(data),
-        reply_markup=keyboard,
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-    return ConversationHandler.END
-
-
-async def callback_roi_finance(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    query = update.callback_query
-    await query.answer()
-    await query.edit_message_text(
-        "🏦 *Фінанси — Крок 1/2*\n\n"
-        "Кількість транзакцій на день:\n\n_Приклад: 10000_",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-    ctx.user_data["industry"] = "finance"
-    return FINANCE_TRANSACTIONS
-
-
-async def finance_transactions(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    try:
-        v = int(update.message.text.strip())
-        if v < 1:
-            raise ValueError
-        ctx.user_data["transactions"] = v
-    except ValueError:
-        await update.message.reply_text("⚠️ Введіть ціле число\\.", parse_mode=ParseMode.MARKDOWN_V2)
-        return FINANCE_TRANSACTIONS
-
-    await update.message.reply_text(
-        f"✅ Транзакцій/день: *{v:,}*\n\n"
-        "💳 *Крок 2/2* — Середня сума транзакції \\(грн\\):\n\n_Приклад: 1500_",
-        parse_mode=ParseMode.MARKDOWN_V2,
-    )
-    return FINANCE_AVG_TX
-
-
-async def finance_avg_tx(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    try:
-        v = float(update.message.text.strip())
-        if v <= 0:
-            raise ValueError
-        ctx.user_data["avg_tx"] = v
-    except ValueError:
-        await update.message.reply_text("⚠️ Введіть число більше 0\\.", parse_mode=ParseMode.MARKDOWN_V2)
-        return FINANCE_AVG_TX
-
-    await update.message.reply_text("⚡ _Обчислюю\\.\\.\\._", parse_mode=ParseMode.MARKDOWN_V2)
-
-    data = await _api_post("/api/v1/roi/finance", {
-        "transactions_per_day": ctx.user_data["transactions"],
-        "avg_transaction_uah": ctx.user_data["avg_tx"],
-    })
-
-    if not data:
-        await update.message.reply_text("⚠️ Помилка сервера\\.", parse_mode=ParseMode.MARKDOWN_V2)
-        return ConversationHandler.END
-
-    keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("📝 Підписати NDA та почати пілот", callback_data="nda")],
-        [InlineKeyboardButton("🏠 Головне меню",                  callback_data="start")],
-    ])
-    await update.message.reply_text(
-        _roi_message(data), reply_markup=keyboard, parse_mode=ParseMode.MARKDOWN_V2
-    )
-    return ConversationHandler.END
 
 
 async def callback_roi_pharma(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> int:
@@ -657,17 +497,10 @@ def main() -> None:
     # ROI Conversation handler
     roi_conv = ConversationHandler(
         entry_points=[
-            CallbackQueryHandler(callback_roi_logistics,  pattern="^roi_logistics$"),
-            CallbackQueryHandler(callback_roi_finance,    pattern="^roi_finance$"),
             CallbackQueryHandler(callback_roi_pharma,     pattern="^roi_pharma$"),
             CallbackQueryHandler(callback_roi_government, pattern="^roi_government$"),
         ],
         states={
-            LOGISTICS_VEHICLES:   [MessageHandler(filters.TEXT & ~filters.COMMAND, logistics_vehicles)],
-            LOGISTICS_DELIVERIES: [MessageHandler(filters.TEXT & ~filters.COMMAND, logistics_deliveries)],
-            LOGISTICS_DISTANCE:   [MessageHandler(filters.TEXT & ~filters.COMMAND, logistics_distance)],
-            FINANCE_TRANSACTIONS: [MessageHandler(filters.TEXT & ~filters.COMMAND, finance_transactions)],
-            FINANCE_AVG_TX:       [MessageHandler(filters.TEXT & ~filters.COMMAND, finance_avg_tx)],
             PHARMA_COMPOUNDS:     [MessageHandler(filters.TEXT & ~filters.COMMAND, pharma_compounds)],
             PHARMA_COST:          [MessageHandler(filters.TEXT & ~filters.COMMAND, pharma_cost)],
             GOVT_BUDGET:          [MessageHandler(filters.TEXT & ~filters.COMMAND, govt_budget)],
