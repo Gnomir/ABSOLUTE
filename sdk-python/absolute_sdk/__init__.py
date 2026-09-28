@@ -22,8 +22,6 @@ Quick start::
     print(result.probability, result.engine)
 
     # Industry modules
-    route      = client.logistics.optimize_route(nodes=500)
-    portfolio  = client.finance.optimize_portfolio(assets=200)
     screen     = client.pharma.screen_compounds(compounds=10_000, target_protein="ACE2")
     budget     = client.government.optimize_budget(departments=50, total_budget=1e9)
     prediction = client.climate.predict(region="gulf_stream", horizon_hours=72)
@@ -32,9 +30,6 @@ Quick start::
     stanag = client.defense.stanag(systems=[...])
     isr    = client.defense.isr_fusion(sensors=[...])
     ew     = client.defense.ew_analysis(emitters=[...])
-
-    # Finance v3.0 — Monte Carlo VaR
-    var = client.finance.var(positions=[...], portfolio_value=1_000_000)
 
     # Government v4.0 — COFOG/DEA/EGDI KPI + EU Dir.2014/24
     kpi  = client.government.kpi_dashboard(agencies=[...])
@@ -73,16 +68,6 @@ from .models import (
     AmplitudeResult,
     HealthResult,
     BenchmarkResult,
-    # Logistics
-    LogisticsRouteResult,
-    LogisticsCostResult,
-    LogisticsMultimodalResult,
-    # Finance
-    FinancePortfolioResult,
-    FinanceBSMResult,
-    FinanceFixedIncomeResult,
-    FinanceCreditRiskResult,
-    FinanceVaRResult,
     # Pharma
     PharmaScreenResult,
     PharmaADMETResult,
@@ -131,16 +116,6 @@ __all__ = [
     "AmplitudeResult",
     "HealthResult",
     "BenchmarkResult",
-    # Logistics models
-    "LogisticsRouteResult",
-    "LogisticsCostResult",
-    "LogisticsMultimodalResult",
-    # Finance models
-    "FinancePortfolioResult",
-    "FinanceBSMResult",
-    "FinanceFixedIncomeResult",
-    "FinanceCreditRiskResult",
-    "FinanceVaRResult",
     # Pharma models
     "PharmaScreenResult",
     "PharmaADMETResult",

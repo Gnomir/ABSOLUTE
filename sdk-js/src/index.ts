@@ -23,16 +23,6 @@ export type {
   BatchComputeResponse,
   BenchmarkResult,
   SynergyResult,
-  // Logistics
-  LogisticsRouteResult,
-  LogisticsCostResult,
-  LogisticsMultimodalResult,
-  // Finance
-  FinancePortfolioResult,
-  FinanceBSMResult,
-  FinanceFixedIncomeResult,
-  FinanceCreditRiskResult,
-  FinanceVaRResult,
   // Pharma
   PharmaScreenResult,
   PharmaADMETResult,
@@ -72,10 +62,8 @@ export {
   CreditsModule,
   DefenseModule,
   EnergyModule,
-  FinanceModule,
   GovernmentModule,
   LabModule,
-  LogisticsModule,
   MilitaryModule,
   PharmaModule,
   SecurityModule,

@@ -1,8 +1,6 @@
 """A.B.S.O.L.U.T.E. SDK v4.0.0 - Industry module sub-clients
 
 Each module mirrors one API route group:
-  client.logistics      → LogisticsModule      (route/fleet/cost/multimodal)
-  client.finance        → FinanceModule        (portfolio/fraud/blackscholes/fixed-income/credit-risk/var)
   client.pharma         → PharmaModule         (screen/admet/physchem/fold/vqe/export) v3.0
   client.government     → GovernmentModule     (budget/audit/urban/emergency/tax/compliance/debt/ria/kpi/procurement)
   client.defense        → DefenseModule        (threat/intel/crypto/puf/sitrep/stanag/isr/ew)
@@ -25,16 +23,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from .models import (
-    # Logistics
-    LogisticsRouteResult,
-    LogisticsCostResult,
-    LogisticsMultimodalResult,
-    # Finance
-    FinancePortfolioResult,
-    FinanceBSMResult,
-    FinanceFixedIncomeResult,
-    FinanceCreditRiskResult,
-    FinanceVaRResult,
     # Pharma v3.0
     PharmaScreenResult,
     PharmaADMETResult,
@@ -74,358 +62,6 @@ from .models import (
 
 if TYPE_CHECKING:
     from ._http import SyncTransport
-
-
-# ─── Logistics ────────────────────────────────────────────────────────────────
-
-class LogisticsModule:
-    """
-    Quantum route, fleet, cost, and multi-modal optimization.
-
-    Solves VRP/VRPTW in O(1) using amplitude amplification.
-    """
-
-    def __init__(self, transport: "SyncTransport") -> None:
-        self._t = transport
-
-    def optimize_route(
-        self,
-        nodes: int,
-        vehicle_count: int | None = None,
-        performance_priority: str = "balanced",
-    ) -> LogisticsRouteResult:
-        """
-        Optimize delivery routes for *nodes* delivery points (VRPTW).
-
-        Args:
-            nodes: Number of delivery nodes (= qubit count).
-            vehicle_count: Fleet size (default: nodes // 10).
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`LogisticsRouteResult`
-        """
-        payload: dict[str, Any] = {
-            "nodes": nodes,
-            "qubits": nodes,
-            "vehicle_count": vehicle_count or max(1, nodes // 10),
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/logistics/route", payload)
-        return LogisticsRouteResult.from_dict(data)
-
-    def optimize_fleet(
-        self,
-        vehicles: int,
-        performance_priority: str = "balanced",
-    ) -> dict[str, Any]:
-        """Raw fleet optimization — returns API dict directly."""
-        return self._t.post(
-            "/api/v1/logistics/fleet",
-            {"vehicles": vehicles, "qubits": vehicles,
-                "performance_priority": performance_priority},
-        )
-
-    def cost(
-        self,
-        distance_km: float,
-        vehicle_type: str = "truck_7.5t",
-        toll_zone: str = "EU",
-        num_deliveries: int = 1,
-        cargo_weight_kg: float = 1000.0,
-        performance_priority: str = "balanced",
-    ) -> LogisticsCostResult:
-        """
-        Calculate full transport cost breakdown (fuel + driver + toll + maintenance
-        + depreciation + insurance) per EU Reg. 561/2006 HoS compliance.
-
-        Args:
-            distance_km: Route distance in kilometers.
-            vehicle_type: ``"van"`` | ``"electric_van"`` | ``"truck_7.5t"`` |
-                          ``"truck_18t"`` | ``"truck_40t"``.
-            toll_zone: ``"EU"`` | ``"UK"`` | ``"US"`` | ``"no_toll"``.
-            num_deliveries: Number of stops on the route.
-            cargo_weight_kg: Total cargo weight.
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`LogisticsCostResult`
-        """
-        payload: dict[str, Any] = {
-            "distance_km": distance_km,
-            "vehicle_type": vehicle_type,
-            "toll_zone": toll_zone,
-            "num_deliveries": num_deliveries,
-            "cargo_weight_kg": cargo_weight_kg,
-            "qubits": max(1, int(distance_km)),
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/logistics/cost", payload)
-        return LogisticsCostResult.from_dict(data)
-
-    def multimodal(
-        self,
-        cargo_type: str = "general",
-        weight_kg: float = 5000.0,
-        distance_km: float = 1000.0,
-        urgency: str = "normal",
-        performance_priority: str = "balanced",
-    ) -> LogisticsMultimodalResult:
-        """
-        Compare Road / Rail / Sea / Air with IATA DGR restrictions and
-        urgency-aware AQOE scoring.
-
-        Args:
-            cargo_type: ``"general"`` | ``"refrigerated"`` | ``"hazmat"`` |
-                        ``"bulk"`` | ``"oversized"`` | ``"automotive"``.
-            weight_kg: Cargo weight in kilograms.
-            distance_km: Total route distance.
-            urgency: ``"normal"`` | ``"express"`` | ``"critical"``.
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`LogisticsMultimodalResult`
-        """
-        payload: dict[str, Any] = {
-            "cargo_type": cargo_type,
-            "weight_kg": weight_kg,
-            "distance_km": distance_km,
-            "urgency": urgency,
-            "qubits": max(1, int(weight_kg)),
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/logistics/multimodal", payload)
-        return LogisticsMultimodalResult.from_dict(data)
-
-    def capabilities(self) -> dict[str, Any]:
-        """Return logistics module capabilities."""
-        return self._t.get("/api/v1/logistics/capabilities")
-
-
-# ─── Finance ──────────────────────────────────────────────────────────────────
-
-class FinanceModule:
-    """
-    Quantum portfolio optimization, fraud detection, options pricing,
-    fixed income analysis, credit risk, and Monte Carlo VaR.
-    """
-
-    def __init__(self, transport: "SyncTransport") -> None:
-        self._t = transport
-
-    def optimize_portfolio(
-        self,
-        assets: int,
-        risk_tolerance: float = 0.5,
-        performance_priority: str = "balanced",
-    ) -> FinancePortfolioResult:
-        """
-        Optimize portfolio allocation for *assets* financial instruments.
-
-        Args:
-            assets: Number of assets (= qubit count).
-            risk_tolerance: 0.0 (min risk) … 1.0 (max return).
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`FinancePortfolioResult`
-        """
-        payload: dict[str, Any] = {
-            "assets": assets,
-            "qubits": assets,
-            "risk_tolerance": risk_tolerance,
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/finance/portfolio", payload)
-        return FinancePortfolioResult.from_dict(data)
-
-    def detect_fraud(
-        self,
-        transactions: int,
-        performance_priority: str = "accuracy",
-    ) -> dict[str, Any]:
-        """Raw fraud detection — returns API dict directly."""
-        return self._t.post(
-            "/api/v1/finance/fraud",
-            {"transactions": transactions, "qubits": transactions,
-                "performance_priority": performance_priority},
-        )
-
-    def blackscholes(
-        self,
-        spot: float,
-        strike: float,
-        expiry: float,
-        volatility: float,
-        risk_free_rate: float = 0.05,
-        option_type: str = "call",
-        dividend_yield: float = 0.0,
-        performance_priority: str = "accuracy",
-    ) -> FinanceBSMResult:
-        """
-        Price options using Black-Scholes-Merton closed-form formula with
-        AQOE vol smile correction (+5%).
-
-        Args:
-            spot: Current underlying price (S).
-            strike: Strike price (K).
-            expiry: Time to expiry in years (T).
-            volatility: Implied volatility (σ), e.g. 0.25 = 25%.
-            risk_free_rate: Risk-free rate (r), e.g. 0.05 = 5%.
-            option_type: ``"call"`` | ``"put"`` | ``"straddle"`` | ``"strangle"``.
-            dividend_yield: Continuous dividend yield (q).
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`FinanceBSMResult` with price + Greeks (Δ Γ ν Θ ρ).
-        """
-        payload: dict[str, Any] = {
-            "spot": spot,
-            "strike": strike,
-            "expiry": expiry,
-            "volatility": volatility,
-            "risk_free_rate": risk_free_rate,
-            "option_type": option_type,
-            "dividend_yield": dividend_yield,
-            "qubits": max(1, int(spot)),
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/finance/blackscholes", payload)
-        return FinanceBSMResult.from_dict(data)
-
-    def fixed_income(
-        self,
-        face_value: float,
-        coupon_rate: float,
-        maturity_years: float,
-        market_price: float | None = None,
-        frequency: int = 2,
-        performance_priority: str = "accuracy",
-    ) -> FinanceFixedIncomeResult:
-        """
-        Analyze a fixed income bond (YTM Newton-Raphson solver, Macaulay/Modified
-        duration, convexity, DV01, ±100bps sensitivity).
-
-        Args:
-            face_value: Bond face value (par).
-            coupon_rate: Annual coupon rate, e.g. 0.05 = 5%.
-            maturity_years: Years to maturity.
-            market_price: Current market price (default: face_value).
-            frequency: Coupon payments per year (default: 2 = semi-annual).
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`FinanceFixedIncomeResult`
-        """
-        payload: dict[str, Any] = {
-            "face_value": face_value,
-            "coupon_rate": coupon_rate,
-            "maturity_years": maturity_years,
-            "market_price": market_price if market_price is not None else face_value,
-            "frequency": frequency,
-            "qubits": max(1, int(face_value / 1000)),
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/finance/fixed-income", payload)
-        return FinanceFixedIncomeResult.from_dict(data)
-
-    def credit_risk(
-        self,
-        assets: float,
-        liabilities: float,
-        revenue: float,
-        ebit: float,
-        retained_earnings: float,
-        market_cap: float,
-        total_debt: float,
-        collateral_type: str = "real_estate",
-        performance_priority: str = "accuracy",
-    ) -> FinanceCreditRiskResult:
-        """
-        Score credit risk using Altman Z' model → logistic PD, and Basel III
-        LGD/EAD/RWA/Capital calculation.
-
-        Args:
-            assets: Total assets.
-            liabilities: Total liabilities.
-            revenue: Annual revenue.
-            ebit: Earnings before interest and taxes.
-            retained_earnings: Cumulative retained earnings.
-            market_cap: Market capitalization.
-            total_debt: Total debt (book value).
-            collateral_type: ``"real_estate"`` | ``"equipment"`` | ``"inventory"`` |
-                             ``"receivables"`` | ``"unsecured"``.
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`FinanceCreditRiskResult`
-        """
-        payload: dict[str, Any] = {
-            "assets": assets,
-            "liabilities": liabilities,
-            "revenue": revenue,
-            "ebit": ebit,
-            "retained_earnings": retained_earnings,
-            "market_cap": market_cap,
-            "total_debt": total_debt,
-            "collateral_type": collateral_type,
-            "qubits": max(1, int(assets / 1_000_000)),
-            "performance_priority": performance_priority,
-        }
-        data = self._t.post("/api/v1/finance/credit-risk", payload)
-        return FinanceCreditRiskResult.from_dict(data)
-
-    def var(
-        self,
-        positions: list[dict[str, Any]],
-        portfolio_value: float = 1_000_000.0,
-        horizon_days: int = 1,
-        confidence_levels: list[float] | None = None,
-        n_simulations: int = 10_000,
-        correlation_matrix: list[list[float]] | None = None,
-        include_stress_test: bool = True,
-        seed: int = 42,
-        performance_priority: str = "accuracy",
-    ) -> FinanceVaRResult:
-        """
-        Compute Monte Carlo Value at Risk with Cornish-Fisher expansion,
-        Cholesky correlation decomposition, and antithetic variates.
-
-        Args:
-            positions: List of dicts with keys:
-                ``symbol`` (str), ``weight_pct`` (float),
-                ``annual_vol_pct`` (float), ``skewness`` (float, optional),
-                ``excess_kurtosis`` (float, optional).
-            portfolio_value: Total portfolio value in currency units.
-            horizon_days: VaR horizon (1 = daily).
-            confidence_levels: List of CL values (default: [0.95, 0.99]).
-            n_simulations: Monte Carlo paths (default: 10,000).
-            correlation_matrix: N×N correlation matrix for Cholesky decomp.
-            include_stress_test: Run 2008 GFC / 2020 COVID / 2022 rate shock.
-            seed: Deterministic seed for reproducibility.
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
-
-        Returns:
-            :class:`FinanceVaRResult`
-        """
-        payload: dict[str, Any] = {
-            "positions": positions,
-            "portfolio_value": portfolio_value,
-            "horizon_days": horizon_days,
-            "confidence_levels": confidence_levels or [0.95, 0.99],
-            "n_simulations": n_simulations,
-            "include_stress_test": include_stress_test,
-            "seed": seed,
-            "qubits": len(positions) * 8,
-            "performance_priority": performance_priority,
-        }
-        if correlation_matrix is not None:
-            payload["correlation_matrix"] = correlation_matrix
-        data = self._t.post("/api/v1/finance/var", payload)
-        return FinanceVaRResult.from_dict(data)
-
-    def capabilities(self) -> dict[str, Any]:
-        return self._t.get("/api/v1/finance/capabilities")
 
 
 # ─── Pharma v3.0 ──────────────────────────────────────────────────────────────
@@ -1845,7 +1481,7 @@ class ModuleConfigModule:
     Priority chain (highest to lowest):
         user profile values → platform defaults → schema defaults
 
-    Supported modules: pharma, logistics, finance, defense, government, chemistry, uit
+    Supported modules: pharma, defense, government, chemistry, uit
     """
 
     def __init__(self, transport: "SyncTransport") -> None:
@@ -1867,7 +1503,7 @@ class ModuleConfigModule:
         Get configurable parameters for a specific module (public).
 
         Args:
-            module: Module name (``"pharma"``, ``"logistics"``, ``"finance"``,
+            module: Module name (``"pharma"``,
                     ``"defense"``, ``"government"``, ``"chemistry"``, ``"uit"``).
             tier: Optional tier filter (free/starter/professional/enterprise/unlimited).
 
@@ -2239,7 +1875,7 @@ class ComplianceModule:
         Args:
             system_id: Your system's identifier (1-128 chars).
             domain: AI system domain -- see :meth:`domains` for valid values
-                (e.g. ``"pharma"``, ``"finance"``, ``"defense"``).
+                (e.g. ``"pharma"``, ``"defense"``, ``"government"``).
             qubits: Dimensionality parameter for the amplitude context.
             has_logging: Whether the system logs its decisions.
             has_human_oversight: Whether a human can review/override outputs.

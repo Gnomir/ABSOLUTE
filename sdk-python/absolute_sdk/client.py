@@ -18,10 +18,8 @@ from .modules import (
     CryptographyModule,
     DefenseModule,
     EnergyModule,
-    FinanceModule,
     GovernmentModule,
     LabModule,
-    LogisticsModule,
     MilitaryModule,
     ModuleConfigModule,
     PharmaModule,
@@ -56,8 +54,6 @@ class AbsoluteClient:
         print(result.probability, result.engine)
 
         # Industry modules
-        route      = client.logistics.optimize_route(nodes=500)
-        portfolio  = client.finance.optimize_portfolio(assets=200)
         budget     = client.government.optimize_budget(departments=50, total_budget=1e9)
         prediction = client.climate.predict(region="gulf_stream", horizon_hours=72)
         defense    = client.defense.stanag(systems=[...])
@@ -79,9 +75,6 @@ class AbsoluteClient:
         vqe        = client.pharma.vqe(molecule="H2O", basis_set="sto-3g")
         export     = client.pharma.export(hits=screen.hits, format="csv", filename="hits")
         export.save_to_file("hits.csv")
-
-        # Finance v3.0 — Monte Carlo VaR
-        var_result = client.finance.var(positions=[...], portfolio_value=1_000_000)
 
         # Government v4.0 — COFOG/DEA/EGDI KPI + EU Dir.2014/24
         kpi        = client.government.kpi_dashboard(agencies=[...])
@@ -131,8 +124,6 @@ class AbsoluteClient:
         )
 
         # Core industry modules
-        self.logistics = LogisticsModule(self._transport)
-        self.finance = FinanceModule(self._transport)
         self.pharma = PharmaModule(self._transport)
         self.government = GovernmentModule(self._transport)
         self.defense = DefenseModule(self._transport)

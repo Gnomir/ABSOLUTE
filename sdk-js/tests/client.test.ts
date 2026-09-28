@@ -86,8 +86,6 @@ describe("AbsoluteClient construction", () => {
 
   it("exposes all industry modules", () => {
     const client = new AbsoluteClient();
-    expect(client.logistics).toBeDefined();
-    expect(client.finance).toBeDefined();
     expect(client.pharma).toBeDefined();
     expect(client.government).toBeDefined();
     expect(client.defense).toBeDefined();
@@ -327,118 +325,6 @@ describe("error mapping", () => {
   });
 });
 
-// ─── Logistics modules ────────────────────────────────────────────────────────
-
-describe("logistics.optimizeRoute()", () => {
-  it("sends correct payload", async () => {
-    const spy = mockFetch(200, { nodes: 500, optimal_route_efficiency: 0.93, fuel_savings_pct: 34, time_savings_pct: 27, engine: "rust_native", execution_time_ms: 0.01 });
-    const client = new AbsoluteClient();
-    const r = await client.logistics.optimizeRoute({ nodes: 500, vehicleCount: 10 });
-    expect(r.optimal_route_efficiency).toBe(0.93);
-    const [, init] = spy.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(init.body as string);
-    expect(body.nodes).toBe(500);
-    expect(body.vehicle_count).toBe(10);
-  });
-
-  it("defaults vehicleCount to nodes / 10", async () => {
-    const spy = mockFetch(200, { nodes: 500, optimal_route_efficiency: 0.93, fuel_savings_pct: 34, time_savings_pct: 27, engine: "rust_native", execution_time_ms: 0.01 });
-    const client = new AbsoluteClient();
-    await client.logistics.optimizeRoute({ nodes: 500 });
-    const [, init] = spy.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(init.body as string);
-    expect(body.vehicle_count).toBe(50);
-  });
-});
-
-describe("logistics.cost()", () => {
-  it("calls /logistics/cost with snake_case fields", async () => {
-    const spy = mockFetch(200, { distance_km: 500, total_cost: 350, vehicle_type: "truck_7_5t", co2_emissions_kg: 120, engine: "rust_native", execution_time_ms: 0.01 });
-    const client = new AbsoluteClient();
-    const r = await client.logistics.cost({ distanceKm: 500, vehicleType: "truck_7_5t" });
-    expect(r.distance_km).toBe(500);
-    const [, init] = spy.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(init.body as string);
-    expect(body.distance_km).toBe(500);
-    expect(body.vehicle_type).toBe("truck_7_5t");
-  });
-});
-
-describe("logistics.multimodal()", () => {
-  it("sends origin/dest countries and cargo", async () => {
-    const spy = mockFetch(200, { recommended_mode: "rail", cost_savings_pct: 30, co2_reduction_pct: 60, mode_comparison: [], engine: "rust_native", execution_time_ms: 0.01 });
-    const client = new AbsoluteClient();
-    await client.logistics.multimodal({ originCountry: "DE", destCountry: "UA", cargoWeightKg: 20000 });
-    const [, init] = spy.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(init.body as string);
-    expect(body.origin_country).toBe("DE");
-    expect(body.dest_country).toBe("UA");
-    expect(body.cargo_weight_kg).toBe(20000);
-  });
-});
-
-// ─── Finance modules ──────────────────────────────────────────────────────────
-
-describe("finance.optimizePortfolio()", () => {
-  it("returns portfolio result", async () => {
-    mockFetch(200, { assets: 200, expected_return: 0.142, sharpe_ratio: 2.31, risk_score: 0.18, max_drawdown: 0.07, engine: "rust_native", execution_time_ms: 0.007 });
-    const client = new AbsoluteClient();
-    const r = await client.finance.optimizePortfolio({ assets: 200, riskTolerance: 0.4 });
-    expect(r.sharpe_ratio).toBe(2.31);
-  });
-});
-
-describe("finance.blackscholes()", () => {
-  it("sends BSM parameters correctly (fixed field names/units, live-verified 2026-08-03)", async () => {
-    const spy = mockFetch(200, {
-      status: "success", quantum_engine: "asymptotic_crossover",
-      option_price: 12.5, call_price: 12.5, put_price: 9.3, d1: -0.08, d2: -0.27,
-      greeks: { delta: 0.65, gamma: 0.02, vega: 0.18, theta: -0.05, rho: 0.08 },
-      moneyness: "ITM", computation_time_ms: 0.001,
-    });
-    const client = new AbsoluteClient();
-    const r = await client.finance.blackscholes({
-      optionType: "call",
-      spotPrice: 100,
-      strikePrice: 95,
-      timeToExpiry: 0.5,
-      riskFreeRate: 0.05,
-      volatility: 0.20,
-    });
-    expect(r.status).toBe("success");
-    expect(r.greeks.delta).toBe(0.65);
-    const [, init] = spy.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(init.body as string);
-    expect(body.option_type).toBe("call");
-    expect(body.underlying_price).toBe(100);
-    expect(body.time_to_expiry_days).toBe(Math.round(0.5 * 365));
-    expect(body.risk_free_rate_pct).toBe(5);
-    expect(body.volatility_pct).toBe(20);
-  });
-});
-
-describe("finance.var()", () => {
-  it("sends VaR parameters with snake_case conversion", async () => {
-    const spy = mockFetch(200, {
-      portfolio_value: 1_000_000, var_95: 15000, var_99: 22000,
-      cvar_95: 18000, cvar_99: 28000, horizon_days: 1, n_simulations: 10000,
-      stress_results: {}, engine: "rust_native", execution_time_ms: 0.05,
-    });
-    const client = new AbsoluteClient();
-    const r = await client.finance.var({
-      positions: [{ symbol: "AAPL", weightPct: 100, annualVolPct: 25, skewness: -0.5, excessKurtosis: 2 }],
-      portfolioValue: 1_000_000,
-    });
-    expect(r.var_99).toBeGreaterThanOrEqual(r.var_95);
-    expect(r.cvar_99).toBeGreaterThanOrEqual(r.var_99);
-    const [, init] = spy.mock.calls[0] as [string, RequestInit];
-    const body = JSON.parse(init.body as string);
-    expect(body.portfolio_value).toBe(1_000_000);
-    expect(body.positions[0].weight_pct).toBe(100);
-    expect(body.positions[0].annual_vol_pct).toBe(25);
-  });
-});
-
 // ─── Pharma modules ───────────────────────────────────────────────────────────
 
 // Fixture shapes below match the REAL server response (api/routes/pharma.py
@@ -491,7 +377,6 @@ const ADMET_RESP = {
   computation_time_ms: 0.01,
   regulatory: null,
 };
-
 describe("pharma.screenCompounds()", () => {
   it("sends screen request", async () => {
     const spy = mockFetch(200, SCREEN_RESP);

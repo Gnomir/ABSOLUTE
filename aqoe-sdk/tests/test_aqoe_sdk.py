@@ -517,42 +517,6 @@ class TestModuleFunctions(unittest.TestCase):
             data = json.loads(config.read_text())
             self.assertEqual(data["api_key"], "aqoe_live_saved")
 
-    def test_route_calls_api(self):
-        import aqoe
-        route_resp = {
-            "routes": [{"vehicle": 1, "stops": ["A", "B"]}],
-            "total_distance_km": 42.5,
-            "certificate_hash": "sha256:route123",
-        }
-        with patch("aqoe.auth.resolve_api_key", return_value="aqoe_live_test"):
-            with self._mock_post(route_resp):
-                result = aqoe.route(
-                    [{"name": "Depot", "lat": 50.4, "lon": 30.5}],
-                    n_vehicles=1,
-                )
-        from aqoe.result import AqoeResult
-        self.assertIsInstance(result, AqoeResult)
-        self.assertIsNotNone(result.certificate)
-
-    def test_var_calls_api(self):
-        import aqoe
-        var_resp = {
-            "var_95_usd": 4800.0,
-            "var_99_usd": 7200.0,
-            "cvar_95_usd": 6000.0,
-            "cvar_99_usd": 9000.0,
-            "certificate_hash": "sha256:var456",
-        }
-        with patch("aqoe.auth.resolve_api_key", return_value="aqoe_live_test"):
-            with self._mock_post(var_resp):
-                result = aqoe.var(
-                    [{"symbol": "AAPL", "weight_pct": 100, "annual_vol_pct": 28}],
-                    portfolio_value=100_000,
-                )
-        from aqoe.result import AqoeResult
-        self.assertIsInstance(result, AqoeResult)
-        self.assertEqual(result.var_99_usd, 7200.0)
-
     def test_bond_analysis_calls_api(self):
         import aqoe
         bond_resp = {
@@ -741,7 +705,7 @@ class TestCLI(unittest.TestCase):
         from aqoe_cli.main import build_parser
         p = build_parser()
         args = p.parse_args(["optimize", "problem.json"])
-        self.assertEqual(args.module, "logistics")
+        self.assertEqual(args.module, "government")
 
     def test_load_smiles_from_string(self):
         from aqoe_cli.main import _load_smiles

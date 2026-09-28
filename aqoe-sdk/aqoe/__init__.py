@@ -179,14 +179,14 @@ def vqe(
 def optimize(
     problem: dict,
     *,
-    module: str = "logistics",
+    module: str = "government",
     api_key: str | None = None,
 ) -> "AqoeResult":
     """O(1) amplitude optimization for any parameter space.
 
     Args:
         problem: Problem dict (module-specific, see docs)
-        module:  "logistics" | "finance" | "government" | "energy"
+        module:  "government" | "energy"
         api_key: Override the default API key for this call
 
     Returns:
@@ -194,9 +194,9 @@ def optimize(
 
     Example:
         result = aqoe.optimize({
-            "locations": [...],
-            "n_vehicles": 5,
-        }, module="logistics")
+            "departments": [...],
+            "total_budget": 1e9,
+        }, module="government")
     """
     client = AqoeClient(api_key=api_key) if api_key else _get_client()
     return client.optimize(problem, module=module)
@@ -228,75 +228,6 @@ def credits(api_key: str | None = None) -> dict:
     """
     client = AqoeClient(api_key=api_key) if api_key else _get_client()
     return client.credits()
-
-
-def route(
-    locations: list,
-    *,
-    n_vehicles: int = 1,
-    api_key: str | None = None,
-    **kwargs,
-) -> "AqoeResult":
-    """Vehicle route optimization (VRP/VRPTW).
-
-    Args:
-        locations:  List of location dicts with lat/lon (and optionally
-                    earliest_min, latest_min, demand_kg, service_time_min)
-        n_vehicles: Number of vehicles
-        api_key:    Override the default API key
-        **kwargs:   Extra fields forwarded to the API (e.g. avg_speed_kmh)
-
-    Returns:
-        AqoeResult with routes, schedule, time_window_compliance_pct,
-        driver_hos_compliant, capacity_utilisation_pct
-
-    Example:
-        result = aqoe.route([
-            {"name": "Depot",  "lat": 50.45, "lon": 30.52},
-            {"name": "Stop A", "lat": 50.46, "lon": 30.55},
-        ], n_vehicles=2)
-        print(result.certificate)
-    """
-    client = AqoeClient(api_key=api_key) if api_key else _get_client()
-    return client.route(locations, n_vehicles=n_vehicles, **kwargs)
-
-
-def var(
-    positions: list,
-    *,
-    portfolio_value: float,
-    confidence_levels: list | None = None,
-    horizon_days: int = 1,
-    api_key: str | None = None,
-    **kwargs,
-) -> "AqoeResult":
-    """Monte Carlo Value at Risk with Cornish-Fisher correction.
-
-    Args:
-        positions:         List of position dicts (symbol, weight_pct, annual_vol_pct)
-        portfolio_value:   Total portfolio value in USD
-        confidence_levels: Confidence levels, e.g. [0.95, 0.99] (default)
-        horizon_days:      Holding period in days (default 1)
-        api_key:           Override the default API key
-
-    Returns:
-        AqoeResult with var_95, var_99, cvar_95, cvar_99, stress_scenarios
-
-    Example:
-        result = aqoe.var(
-            [{"symbol": "AAPL", "weight_pct": 60, "annual_vol_pct": 28}],
-            portfolio_value=100_000,
-        )
-        print(f"VaR 99%: ${result.var_99_usd:,.0f}")
-    """
-    client = AqoeClient(api_key=api_key) if api_key else _get_client()
-    return client.var(
-        positions,
-        portfolio_value=portfolio_value,
-        confidence_levels=confidence_levels,
-        horizon_days=horizon_days,
-        **kwargs,
-    )
 
 
 def bond_analysis(molecule: str, *, api_key: str | None = None) -> "AqoeResult":
@@ -366,8 +297,6 @@ __all__ = [
     "mol_properties",
     # Optimization
     "optimize",
-    "route",
-    "var",
     # Utilities
     "health",
     "credits",

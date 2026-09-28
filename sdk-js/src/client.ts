@@ -29,8 +29,6 @@
  * const cert = await client.synergy({ qubits: 1024 });
  *
  * // Industry modules
- * const route     = await client.logistics.optimizeRoute({ nodes: 500 });
- * const portfolio = await client.finance.optimizePortfolio({ assets: 200 });
  * const screen    = await client.pharma.screenCompounds({ compounds: 10_000 });
  * const budget    = await client.government.optimizeBudget({ departments: 50, totalBudget: 1e9 });
  *
@@ -50,9 +48,6 @@
  * const fold       = await client.pharma.foldProtein({ sequence: "MKTLLILAVLQGSQASATEK" });
  * const vqe        = await client.pharma.vqe({ molecule: "H2O", basisSet: "sto-3g" });
  * const export     = await client.pharma.export({ hits: screenResult.hits, format: "csv" });
- *
- * // Finance v3.0 — Monte Carlo VaR
- * const varResult = await client.finance.var({ positions: [...], portfolioValue: 1_000_000 });
  *
  * // Defense v3.0 — STANAG 4586 / ISR / EW
  * const stanag = await client.defense.stanag({ systems: [...] });
@@ -81,10 +76,8 @@ import {
   CreditsModule,
   DefenseModule,
   EnergyModule,
-  FinanceModule,
   GovernmentModule,
   LabModule,
-  LogisticsModule,
   MilitaryModule,
   ModuleConfigModule,
   PharmaModule,
@@ -105,10 +98,6 @@ import type {
 export class AbsoluteClient {
   private readonly transport: HttpTransport;
 
-  /** Logistics: route + fleet + cost + multimodal */
-  readonly logistics: LogisticsModule;
-  /** Finance: portfolio + BSM + fixed income + credit risk + VaR */
-  readonly finance: FinanceModule;
   /** Pharma: screening + ADMET + protein folding + VQE */
   readonly pharma: PharmaModule;
   /** Government: budget + tax gap + compliance + debt + RIA + KPI + procurement */
@@ -150,8 +139,6 @@ export class AbsoluteClient {
 
     this.transport = new HttpTransport(apiUrl, licenseKey, timeout, developerKey);
 
-    this.logistics = new LogisticsModule(this.transport);
-    this.finance = new FinanceModule(this.transport);
     this.pharma = new PharmaModule(this.transport);
     this.government = new GovernmentModule(this.transport);
     this.defense = new DefenseModule(this.transport);

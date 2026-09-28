@@ -150,14 +150,12 @@ class AqoeClient:
     # Optimization
     # ------------------------------------------------------------------
 
-    def optimize(self, problem: dict, *, module: str = "logistics") -> AqoeResult:
+    def optimize(self, problem: dict, *, module: str = "government") -> AqoeResult:
         """O(1) amplitude optimization.
 
-        module: "logistics" | "finance" | "government" | "energy"
+        module: "government" | "energy"
         """
         module_map = {
-            "logistics": "/logistics/route",
-            "finance": "/finance/portfolio",
             "government": "/government/budget",
             "energy": "/energy/optimize",
         }
@@ -168,37 +166,6 @@ class AqoeClient:
             )
         raw = self._http.post(path, problem)
         return AqoeResult(raw, endpoint=f"{module}/optimize")
-
-    def route(self, locations: list, *, n_vehicles: int = 1, **kwargs) -> AqoeResult:
-        """Vehicle route optimization (VRP/VRPTW)."""
-        body = {
-            "locations": locations,
-            "n_vehicles": n_vehicles,
-            "n_locations": len(locations),
-            **kwargs,
-        }
-        raw = self._http.post("/logistics/route", body)
-        return AqoeResult(raw, endpoint="logistics/route")
-
-    def var(
-        self,
-        positions: list,
-        *,
-        portfolio_value: float,
-        confidence_levels: list | None = None,
-        horizon_days: int = 1,
-        **kwargs,
-    ) -> AqoeResult:
-        """Monte Carlo Value at Risk with Cornish-Fisher correction."""
-        body = {
-            "positions": positions,
-            "portfolio_value": portfolio_value,
-            "confidence_levels": confidence_levels or [0.95, 0.99],
-            "horizon_days": horizon_days,
-            **kwargs,
-        }
-        raw = self._http.post("/finance/var", body)
-        return AqoeResult(raw, endpoint="finance/var")
 
     # ------------------------------------------------------------------
     # EU AI Act certification (INT-06 / D-01)

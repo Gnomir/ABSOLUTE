@@ -21,14 +21,6 @@ from absolute_sdk.models import (
     AmplitudeResult,
     HealthResult,
     BenchmarkResult,
-    LogisticsRouteResult,
-    LogisticsCostResult,
-    LogisticsMultimodalResult,
-    FinancePortfolioResult,
-    FinanceBSMResult,
-    FinanceFixedIncomeResult,
-    FinanceCreditRiskResult,
-    FinanceVaRResult,
     PharmaScreenResult,
     PharmaADMETResult,
     GovernmentBudgetResult,
@@ -71,27 +63,6 @@ HEALTH_PAYLOAD = {
     "wasm_available": True,
     "redis_connected": True,
     "version": "1.0.0",
-}
-
-LOGISTICS_PAYLOAD = {
-    "qubits": 500,
-    "nodes": 500,
-    "optimal_route_efficiency": 0.9312,
-    "fuel_savings_pct": 34.5,
-    "time_savings_pct": 27.8,
-    "engine": "rust_native",
-    "execution_time_ms": 0.008,
-}
-
-FINANCE_PAYLOAD = {
-    "qubits": 200,
-    "assets": 200,
-    "expected_return": 0.142,
-    "sharpe_ratio": 2.31,
-    "risk_score": 0.18,
-    "max_drawdown": 0.07,
-    "engine": "rust_native",
-    "execution_time_ms": 0.007,
 }
 
 BENCHMARK_PAYLOAD = {
@@ -147,23 +118,6 @@ class TestHealthResult:
         h = HealthResult.from_dict(d)
         assert h.is_healthy is False
 
-
-class TestLogisticsRouteResult:
-    def test_from_dict(self):
-        r = LogisticsRouteResult.from_dict(LOGISTICS_PAYLOAD)
-        assert r.nodes == 500
-        assert r.optimal_route_efficiency == pytest.approx(0.9312)
-        assert r.fuel_savings_pct == pytest.approx(34.5)
-
-
-class TestFinancePortfolioResult:
-    def test_from_dict(self):
-        r = FinancePortfolioResult.from_dict(FINANCE_PAYLOAD)
-        assert r.assets == 200
-        assert r.sharpe_ratio == pytest.approx(2.31)
-
-
-# ─── Client tests ─────────────────────────────────────────────────────────────
 
 class TestAbsoluteClientCompute:
     def setup_method(self):
@@ -240,40 +194,6 @@ class TestAbsoluteClientBenchmark:
 
 # ─── Module tests ─────────────────────────────────────────────────────────────
 
-class TestLogisticsModule:
-    def setup_method(self):
-        self.transport = _mock_transport(LOGISTICS_PAYLOAD)
-        self.client = AbsoluteClient()
-        # Replace transport on both client and the already-constructed module
-        self.client._transport = self.transport
-        self.client.logistics._t = self.transport
-
-    def test_optimize_route(self):
-        r = self.client.logistics.optimize_route(nodes=500, vehicle_count=10)
-        assert isinstance(r, LogisticsRouteResult)
-        assert r.nodes == 500
-
-    def test_default_vehicle_count(self):
-        self.client.logistics.optimize_route(nodes=500)
-        payload = self.transport.post.call_args[0][1]
-        assert payload["vehicle_count"] == 50  # 500 // 10
-
-
-class TestFinanceModule:
-    def setup_method(self):
-        self.transport = _mock_transport(FINANCE_PAYLOAD)
-        self.client = AbsoluteClient()
-        self.client._transport = self.transport
-        self.client.finance._t = self.transport
-
-    def test_optimize_portfolio(self):
-        r = self.client.finance.optimize_portfolio(assets=200, risk_tolerance=0.4)
-        assert isinstance(r, FinancePortfolioResult)
-        assert r.assets == 200
-
-
-# ─── Exception mapping tests ─────────────────────────────────────────────────
-
 class TestExceptionMapping:
     """Verify _raise_for_status maps HTTP codes to correct exceptions."""
 
@@ -339,100 +259,6 @@ class TestContextManager:
 
 
 # ─── New model tests (v3.0.0) ─────────────────────────────────────────────────
-
-class TestLogisticsCostResult:
-    def test_from_dict(self):
-        d = {
-            "distance_km": 500.0, "total_cost": 850.0, "cost_per_km": 1.70,
-            "cost_per_delivery": 85.0, "co2_emissions_kg": 62.5,
-            "vehicle_type": "truck_7.5t", "engine": "rust_native",
-            "execution_time_ms": 0.01,
-        }
-        r = LogisticsCostResult.from_dict(d)
-        assert r.distance_km == pytest.approx(500.0)
-        assert r.vehicle_type == "truck_7.5t"
-        assert r.co2_emissions_kg == pytest.approx(62.5)
-
-    def test_defaults(self):
-        r = LogisticsCostResult.from_dict({})
-        assert r.distance_km == 0.0
-        assert r.vehicle_type == "truck_7.5t"
-
-
-class TestLogisticsMultimodalResult:
-    def test_from_dict(self):
-        d = {
-            "recommended_mode": "rail", "mode_comparison": [{"mode": "road"}, {"mode": "rail"}],
-            "cost_savings_pct": 22.5, "co2_reduction_pct": 45.0,
-            "reliability_score": 0.88, "engine": "rust_native", "execution_time_ms": 0.02,
-        }
-        r = LogisticsMultimodalResult.from_dict(d)
-        assert r.recommended_mode == "rail"
-        assert len(r.mode_comparison) == 2
-        assert r.co2_reduction_pct == pytest.approx(45.0)
-
-
-class TestFinanceBSMResult:
-    def test_from_dict(self):
-        d = {
-            "option_type": "call", "price": 12.45, "delta": 0.62, "gamma": 0.018,
-            "vega": 0.234, "theta": -0.045, "rho": 0.091, "moneyness": "ITM",
-            "engine": "rust_native", "execution_time_ms": 0.005,
-        }
-        r = FinanceBSMResult.from_dict(d)
-        assert r.option_type == "call"
-        assert r.price == pytest.approx(12.45)
-        assert r.delta == pytest.approx(0.62)
-        assert r.moneyness == "ITM"
-
-    def test_defaults(self):
-        r = FinanceBSMResult.from_dict({})
-        assert r.option_type == "call"
-        assert r.moneyness == "ATM"
-
-
-class TestFinanceFixedIncomeResult:
-    def test_from_dict(self):
-        d = {
-            "face_value": 1000.0, "price": 987.5, "ytm": 0.0523,
-            "macaulay_duration": 6.8, "modified_duration": 6.5,
-            "convexity": 52.3, "dv01": 0.064, "engine": "rust_native",
-            "execution_time_ms": 0.007,
-        }
-        r = FinanceFixedIncomeResult.from_dict(d)
-        assert r.face_value == pytest.approx(1000.0)
-        assert r.ytm == pytest.approx(0.0523)
-        assert r.dv01 == pytest.approx(0.064)
-
-
-class TestFinanceCreditRiskResult:
-    def test_from_dict(self):
-        d = {
-            "altman_z_score": 2.87, "probability_of_default": 0.043,
-            "lgd": 0.45, "ead": 500_000.0, "expected_loss": 9_675.0,
-            "rwa": 400_000.0, "capital_requirement": 32_000.0,
-            "credit_rating": "BBB", "engine": "rust_native", "execution_time_ms": 0.008,
-        }
-        r = FinanceCreditRiskResult.from_dict(d)
-        assert r.altman_z_score == pytest.approx(2.87)
-        assert r.probability_of_default == pytest.approx(0.043)
-        assert r.credit_rating == "BBB"
-
-
-class TestFinanceVaRResult:
-    def test_from_dict(self):
-        d = {
-            "portfolio_value": 1_000_000.0, "var_95": 15_234.0, "var_99": 22_456.0,
-            "cvar_95": 19_800.0, "cvar_99": 28_100.0, "horizon_days": 1,
-            "n_simulations": 10000, "stress_results": [{"scenario": "2008_gfc"}],
-            "engine": "rust_native", "execution_time_ms": 45.0,
-        }
-        r = FinanceVaRResult.from_dict(d)
-        assert r.var_99 >= r.var_95           # mathematical guarantee
-        assert r.cvar_99 >= r.var_99          # CVaR ≥ VaR
-        assert len(r.stress_results) == 1
-        assert r.n_simulations == 10000
-
 
 class TestPharmaADMETResult:
     def test_from_dict(self):
@@ -634,42 +460,6 @@ class TestSecurityAuditResult:
 
 
 # ─── New module tests (v3.0.0) ────────────────────────────────────────────────
-
-class TestFinanceModuleNewMethods:
-    def setup_method(self):
-        self.transport = _mock_transport(FINANCE_PAYLOAD)
-        self.client = AbsoluteClient()
-        self.client._transport = self.transport
-        self.client.finance._t = self.transport
-
-    def test_blackscholes_calls_correct_endpoint(self):
-        self.transport.post.return_value = {
-            "option_type": "call", "price": 5.32, "delta": 0.52,
-            "gamma": 0.02, "vega": 0.18, "theta": -0.04, "rho": 0.08,
-            "moneyness": "ATM", "engine": "rust_native", "execution_time_ms": 0.005,
-        }
-        r = self.client.finance.blackscholes(
-            spot=100.0, strike=100.0, expiry=0.5, volatility=0.20
-        )
-        assert isinstance(r, FinanceBSMResult)
-        call_args = self.transport.post.call_args[0]
-        assert call_args[0] == "/api/v1/finance/blackscholes"
-        assert call_args[1]["spot"] == 100.0
-
-    def test_var_calls_correct_endpoint(self):
-        self.transport.post.return_value = {
-            "portfolio_value": 1_000_000.0, "var_95": 15000.0, "var_99": 22000.0,
-            "cvar_95": 19000.0, "cvar_99": 27000.0, "horizon_days": 1,
-            "n_simulations": 10000, "stress_results": [],
-            "engine": "rust_native", "execution_time_ms": 40.0,
-        }
-        positions = [{"symbol": "AAPL", "weight_pct": 50.0, "annual_vol_pct": 25.0}]
-        r = self.client.finance.var(positions=positions, portfolio_value=1_000_000)
-        assert isinstance(r, FinanceVaRResult)
-        call_args = self.transport.post.call_args[0]
-        assert call_args[0] == "/api/v1/finance/var"
-        assert call_args[1]["positions"] == positions
-
 
 class TestDefenseModuleNewMethods:
     def setup_method(self):

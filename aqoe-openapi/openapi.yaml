@@ -31,7 +31,7 @@ tags:
   - name: pharma
     description: Drug discovery and ADMET
   - name: industry
-    description: Logistics, Finance, Government, Energy
+    description: Government, Energy
   - name: developer
     description: API key management and webhooks
   - name: synergy
@@ -1968,53 +1968,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
 
   # Industry ----------------------------------------------------------------
-
-  /api/v1/logistics/route:
-    post:
-      tags: [industry]
-      operationId: optimizeLogistics
-      summary: Logistics route optimization
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: Problem definition (domain-specific JSON)
-      responses:
-        '200':
-          description: Optimized routes
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AqoeResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-
-  /api/v1/finance/portfolio:
-    post:
-      tags: [industry]
-      operationId: optimizeFinance
-      summary: Portfolio / financial optimization
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Optimized portfolio
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AqoeResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/RateLimited'
 
   /api/v1/government/budget:
     post:

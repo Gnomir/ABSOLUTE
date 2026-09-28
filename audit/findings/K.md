@@ -23193,6 +23193,28 @@ seq_len=3 RDKit-референсу). Подальше покращення ви�
 
 **Наступний крок (не реалізовано, окреме рішення партнера):** чи вартий компроміс "TabICLv2 як опційний повільний-але-точний режим для користувачів з GPU" — окрема майбутня розробка, потребує підтвердження. Файли: `experiments/aqua_nano_lorentz/{run_part36_tabicl_vs_lorentz.py,part36_tabicl_vs_lorentz_result.json}`. `RESULTS.md` Частина 36.
 
+## K-422 (28.09.2026) — Побічна знахідка (Принцип 5, не виправлено): `aqoe-sdk/tests/test_sdk_v5.py` не збирається взагалі, не пов'язано з logistics/finance
+
+**Контекст:** під час видалення `LogisticsModule`/`FinanceModule` з `aqoe-sdk` (продовження K-412 SDK-фази) виявлено, що `tests/test_sdk_v5.py` (весь файл) не проходить навіть `pytest`-збір: `from aqoe import AqoeClient, AbsoluteClient` — `AbsoluteClient` не існує в `aqoe/__init__.py` взагалі (лише `AqoeClient`). Підтверджено live (`git stash` A/B): це передує сьогоднішній роботі, не регрес з мого боку.
+
+**Не виправлено** — поза обсягом цього проходу (logistics/finance cleanup), потребує окремого рішення партнера: або `aqoe/__init__.py` мав експортувати `AbsoluteClient` як alias/іншу сутність і це загублено якимось рефакторингом, або сам тест-файл застарів і має бути оновлений/видалений. `TestModuleWiring` та інші класи в цьому файлі зараз ніколи не виконуються в CI.
+
+**Виконано в межах logistics/finance cleanup (Фаза D):** `aqoe-sdk/aqoe/{client.py,modules.py,models.py,__init__.py}` — видалено `LogisticsModule`/`FinanceModule` (клас-копії sdk-python), `AqoeClient.route()`/`.var()` (мертві виклики `/logistics/route`, `/finance/var` — ще один реальний баг того самого класу, що K-414/lab_agent.py), модульні функції `aqoe.route()`/`aqoe.var()`; `examples/04_optimization.py` переписано на government-приклад; `examples/quickstart.ipynb` секція 6 замінена. Тести (`test_aqoe_sdk.py`, `test_sdk_v5.py`) оновлено, де можливо зібрати — 75/75 passed (`test_aqoe_sdk.py`).
+
+## K-423 (28.09.2026) — Фаза D завершена: два "повні" SDK (sdk-python, aqoe-sdk) + sdk-js + aqoe-openapi
+
+**Контекст:** продовження плану "Завершення logistics/finance cleanup" (K-412+). Фаза D — SDK-пакети з повноцінними `LogisticsModule`/`FinanceModule` класами (не одна згадка, як у легких мовних SDK Фази E).
+
+**Виконано, живо перевірено:**
+- `sdk-python/absolute_sdk/{client.py,modules.py,models.py,__init__.py}` — видалено класи + result-моделі; `tests/test_sdk.py` (11 test-класів видалено) — 76/76 passed. Live: `hasattr(client, 'logistics'/'finance')` → False.
+- `aqoe-sdk/aqoe/{client.py,modules.py,models.py,__init__.py}` — те саме + **ще один реальний баг** (той самий клас, що K-414 lab_agent.py): `AqoeClient.route()`/`.var()` і модульні `aqoe.route()`/`aqoe.var()` викликали мертві `/logistics/route`, `/finance/var`. `examples/04_optimization.py` переписано на government-приклад; `quickstart.ipynb` секція 6 замінена. `tests/test_aqoe_sdk.py` — 75/75 passed. `tests/test_sdk_v5.py` — оновлено (весь файл не збирається через непов'язаний передіснуючий баг, K-422).
+- `aqoe-openapi/openapi.yaml` — прибрано `/api/v1/logistics/route`, `/api/v1/finance/portfolio` path-визначення. YAML валідний, `tests/test_openapi.py` — 28/28 passed.
+- `sdk-js/src/{client.ts,modules.ts,types.ts,index.ts}` — видалено класи/інтерфейси; `tests/client.test.ts` — при першому проході видалення описових блоків зачепило й fixture-константи (`IBUPROFEN`/`SCREEN_RESP`/`ADMET_RESP`), потрібні для pharma-тестів нижче — **виловлено живим тест-прогоном** (не здогадкою), відновлено з git HEAD. Фінально: 47/47 passed, `tsc --noEmit` чисто. `tests/live/{logistics,finance}.live.test.ts` видалено цілком. `dist/` перегенеровано білдом (`npm run build`), підтверджено чистим.
+
+Побічні хибні збіги задокументовані й НЕ чіпались: `logistics_score` (DefenseSitRepResult, військова логістика в SitRep, не Logistics-модуль) — трапляється в усіх 3 SDK (models.py×2, types.ts) + "Ministry of Finance" (government-приклад) в тестах.
+
+**Наступне:** Фаза E (~20 легких мовних SDK) і Фаза F (docs-site).
+
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
