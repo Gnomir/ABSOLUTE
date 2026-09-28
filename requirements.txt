@@ -28,6 +28,7 @@ pypdf>=6.0.0             # tests/unit/test_publication_pack.py — proper text
 # Production (optional)
 redis>=5.2.0            # Rate limiting (security patches)
 sqlalchemy>=2.0.36      # Database ORM (security fixes)
+greenlet>=3.0.0         # Required by sqlalchemy.ext.asyncio at runtime (K-425)
 asyncpg>=0.29.0         # Async PostgreSQL driver (REQUIRED for async SQLAlchemy)
 psycopg2-binary>=2.9.9  # PostgreSQL driver (sync - migration scripts, license server)
 

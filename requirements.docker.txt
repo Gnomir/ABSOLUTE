@@ -22,6 +22,9 @@ wasmtime>=25.0.0
 
 # Database
 sqlalchemy>=2.0.36
+greenlet>=3.0.0        # required by sqlalchemy.ext.asyncio at runtime; not
+                        # auto-pulled unless sqlalchemy is installed with the
+                        # [asyncio] extra, which this file doesn't use (K-425)
 asyncpg>=0.29.0
 psycopg2-binary>=2.9.9
 aiosqlite>=0.20.0
