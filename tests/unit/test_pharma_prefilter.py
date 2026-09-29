@@ -103,6 +103,35 @@ class TestParsePrefilterCsv:
         candidates = _parse_prefilter_csv(gz_content, "batch.csv.gz", default_dim_n=78.0)
         assert candidates == [("mol_1", ASPIRIN, 78.0)]
 
+    def test_non_gzip_file_named_gz_raises_ukrainian_not_raw_python_error(self):
+        """K-438 (30.09.2026, site-wide adversarial-input audit): a plain
+        (non-gzip) file uploaded with a .gz extension used to surface
+        gzip's own raw English exception text glued onto a Ukrainian
+        prefix -- live-reproduced: "Не вдалося розпакувати .gz файл: Not
+        a gzipped file (b'th')"."""
+        from api.routes.pharma_prefilter import _parse_prefilter_csv
+        content = b"this is not gzip data at all"
+        with pytest.raises(ValueError) as exc_info:
+            _parse_prefilter_csv(content, "batch.csv.gz", default_dim_n=78.0)
+        message = str(exc_info.value)
+        assert "Not a gzipped file" not in message
+        assert "gzip" in message.lower() or ".gz" in message
+
+    def test_non_utf8_encoding_rejected_not_silently_corrupted(self):
+        """K-438: same fix as K-436 (pharma_library.py) applied here --
+        errors="replace" used to silently turn non-UTF-8 bytes into
+        U+FFFD with no warning."""
+        from api.routes.pharma_prefilter import _parse_prefilter_csv
+        content = ("id,smiles\nmol_1," + ASPIRIN + "\n").encode("utf-8")
+        # Corrupt the id field with a cp1251-only byte sequence that is
+        # invalid UTF-8 (0xC0 0xC1 are never valid UTF-8 lead bytes).
+        content = content.replace(b"mol_1", b"mol_\xc0\xc1")
+        with pytest.raises(ValueError) as exc_info:
+            _parse_prefilter_csv(content, "batch.csv", default_dim_n=78.0)
+        message = str(exc_info.value)
+        assert "UTF-8" in message
+        assert "�" not in message
+
     def test_missing_smiles_column_raises(self):
         from api.routes.pharma_prefilter import _parse_prefilter_csv
         content = b"id,name\nmol_1,Aspirin\n"

@@ -92,14 +92,30 @@ def _parse_prefilter_csv(
     supported (id_col/n_col with per-row override), needed here because
     core/hilbert_tree_prefilter.py's cluster bounds/pruning operate on
     each record's OWN dim_n, not one flat batch-wide value. Accepts .gz
-    transparently."""
+    transparently.
+
+    K-438 (30.09.2026, site-wide adversarial-input audit): two fixes,
+    same pattern already applied to api/routes/pharma_library.py (K-436):
+    (1) a non-gzip file named *.gz used to surface gzip's own raw English
+    exception text glued onto a Ukrainian prefix (live-reproduced:
+    "Не вдалося розпакувати .gz файл: Not a gzipped file (b'th')") --
+    now a clean, fully Ukrainian message; (2) `errors="replace"` used to
+    silently turn any non-UTF-8 byte into U+FFFD with no warning -- same
+    silent-data-corruption risk as K-436, now rejected up front instead."""
     if filename.lower().endswith(".gz"):
         try:
             content = gzip.decompress(content)
-        except OSError as exc:
-            raise ValueError(f"Не вдалося розпакувати .gz файл: {exc}")
+        except OSError:
+            raise ValueError(
+                "Не вдалося розпакувати .gz файл -- перевірте, що файл "
+                "справді стиснутий gzip (не перейменований звичайний CSV)")
 
     text_content = content.decode("utf-8-sig", errors="replace")
+    if "�" in text_content:
+        raise ValueError(
+            "Файл не є коректним UTF-8 (виявлено нерозпізнані байти) -- "
+            "перезбережіть файл у кодуванні UTF-8 (в Excel: "
+            "\"Зберегти як\" -> CSV UTF-8) і завантажте знову")
     reader = csv.DictReader(io.StringIO(text_content))
     if not reader.fieldnames:
         raise ValueError("Порожній або некоректний CSV-файл")
