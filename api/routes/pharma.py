@@ -1678,7 +1678,20 @@ async def fold_protein(request: Request, response: Response, body: FoldRequest):
     # (fresh, isolated instance — see engines/pharma_adapter.py for why
     # pharma never shares an engine/cache across requests)
     vita = PharmaEngineAdapter.new_engine()
-    fold = vita.fold_protein(body.sequence)
+    try:
+        fold = vita.fold_protein(body.sequence)
+    except ValueError as e:
+        # K-428 (30.09.2026): live-adversarial-input audit found that
+        # fold_protein()'s own amino-acid validation (engines/vita_engine.py
+        # VE-001, e.g. "MKT123XYZ!!!qazJOU") was never caught here -- the
+        # ValueError propagated uncaught past this route into FastAPI's
+        # generic handler, surfacing as a bare, uninformative "Internal
+        # server error" (HTTP 500) instead of a real, actionable validation
+        # message. Reproduced live via curl before this fix.
+        raise HTTPException(
+            status_code=400,
+            detail=f"Некоректна послідовність амінокислот: {e}",
+        )
 
     # pH correction: stability peaks near physiological pH 7.4
     # Amplitude refines sensitivity — higher amp = more precise correction

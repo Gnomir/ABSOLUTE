@@ -150,7 +150,7 @@ class TestVirtualScreening:
         assert status["benchmarks_tested"] == ["LIT-PCBA"]
         assert "dude" not in status
         assert status["litpcba"]["auc_after_fix"] == pytest.approx(0.606, abs=0.001)
-        assert "not cross-checked against DUD-E" in status["note"]
+        assert "не звірено проти DUD-E" in status["note"]
 
     def test_screen_target_match_discloses_untested_target_honestly(self, client):
         """A curated target never run through the DUD-E/LIT-PCBA validation
@@ -171,7 +171,7 @@ class TestVirtualScreening:
         validation = body["target_match"]["validation"]
         assert validation["externally_validated"] is False
         assert validation["benchmarks_tested"] == []
-        assert "NOT been independently validated" in validation["note"]
+        assert "НЕ перевірявся незалежно" in validation["note"]
 
     def test_screen_target_matched_score_ignores_logp_and_lipinski(self, client):
         """K-198/K-199/K-200 (01.09.2026, audit/findings/K.md): externally
@@ -1346,6 +1346,21 @@ class TestProteinFolding:
             "sequence": "MKWVTFISLL" * 501,  # 5010 residues
         })
         assert r.status_code == 422
+
+    def test_fold_invalid_amino_acids_rejected_not_500(self, client):
+        """K-428 (30.09.2026): live-adversarial-input audit found that a
+        sequence containing non-amino-acid characters (digits, lowercase,
+        punctuation, non-canonical letters) bypassed FoldRequest's Pydantic
+        schema (which only checks length, not character set) and crashed
+        past engines/vita_engine.py's own VE-001 ValueError uncaught into a
+        bare 500 "Internal server error" -- reproduced live via curl before
+        this fix. Must now surface as a real 400 with an actionable message,
+        not a 500 or an empty/garbage 200."""
+        r = client.post("/api/v1/pharma/fold", json={
+            "sequence": "MKT123XYZ!!!qazJOU",
+        })
+        assert r.status_code == 400
+        assert "амінокисл" in r.json()["detail"].lower()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
