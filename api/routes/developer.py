@@ -1116,8 +1116,6 @@ async def toggle_notification(rule_id: str, current_user: dict = Depends(get_cur
 
 # ── Partner Program (in-memory MVP) ──────────────────────────────────────────
 
-_PARTNER_APPS: dict[str, dict] = {}  # user_id → application_dict
-
 _VALID_PARTNER_TIERS = {"integration", "solution", "premier", "oem"}
 
 _PARTNER_REV_SHARE = {
@@ -1169,48 +1167,110 @@ class PartnerReviewAction(BaseModel):
         return v
 
 
+def _partner_app_row_to_dict(row) -> dict:
+    """Same JSON shape the original in-memory dict returned -- preserves
+    the existing frontend contract (medicine-portal/app/(dashboard)/
+    developer/page.tsx) unchanged."""
+    return {
+        "id":                      row.id,
+        "user_id":                 row.user_id,
+        "partner_tier":            row.partner_tier,
+        "company_name":            row.company_name,
+        "website":                 row.website,
+        "use_case":                row.use_case,
+        "estimated_monthly_calls": row.estimated_monthly_calls,
+        "status":                  row.status,
+        "review_reason":           row.review_reason,
+        "benefits":                row.benefits,
+        "rev_share_pct":           row.rev_share_pct,
+        "created_at":              row.created_at.isoformat(),
+        "reviewed_at":             row.reviewed_at.isoformat() if row.reviewed_at else None,
+    }
+
+
 @router.post("/developer/partners/apply", status_code=201)
 async def partner_apply(
     app: PartnerApplicationCreate,
     current_user: dict = Depends(get_current_user),
 ):
+    """K-442 (30.09.2026, audit/findings/K.md): persisted to PostgreSQL --
+    was a bare module-level dict, lost on every restart and split across
+    gunicorn workers in production. See PartnerApplication's docstring."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import PartnerApplication
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    existing = _PARTNER_APPS.get(user_id)
-    if existing and existing["status"] != "rejected":
-        raise HTTPException(status_code=409, detail="Заявка вже існує. Видаліть або дочекайтесь розгляду.")
-    record = {
-        "id":                      secrets.token_hex(8),
-        "user_id":                 user_id,
-        "partner_tier":            app.partner_tier,
-        "company_name":            app.company_name,
-        "website":                 app.website,
-        "use_case":                app.use_case,
-        "estimated_monthly_calls": app.estimated_monthly_calls,
-        "status":                  "pending",
-        "review_reason":           "",
-        "benefits":                _PARTNER_TIER_BENEFITS[app.partner_tier],
-        "rev_share_pct":           _PARTNER_REV_SHARE[app.partner_tier],
-        "created_at":              datetime.now(timezone.utc).isoformat(),
-        "reviewed_at":             None,
-    }
-    _PARTNER_APPS[user_id] = record
-    return record
+
+    async with AsyncSessionLocal() as session:
+        existing = (await session.execute(
+            select(PartnerApplication).where(PartnerApplication.user_id == user_id)
+        )).scalar_one_or_none()
+        if existing and existing.status != "rejected":
+            raise HTTPException(status_code=409, detail="Заявка вже існує. Видаліть або дочекайтесь розгляду.")
+
+        if existing:
+            # Re-applying after a rejection -- overwrite the same row
+            # (unique constraint on user_id means an INSERT would conflict).
+            existing.partner_tier = app.partner_tier
+            existing.company_name = app.company_name
+            existing.website = app.website
+            existing.use_case = app.use_case
+            existing.estimated_monthly_calls = app.estimated_monthly_calls
+            existing.status = "pending"
+            existing.review_reason = ""
+            existing.benefits = _PARTNER_TIER_BENEFITS[app.partner_tier]
+            existing.rev_share_pct = _PARTNER_REV_SHARE[app.partner_tier]
+            existing.reviewed_at = None
+            row = existing
+        else:
+            row = PartnerApplication(
+                id=secrets.token_hex(8),
+                user_id=user_id,
+                partner_tier=app.partner_tier,
+                company_name=app.company_name,
+                website=app.website,
+                use_case=app.use_case,
+                estimated_monthly_calls=app.estimated_monthly_calls,
+                status="pending",
+                review_reason="",
+                benefits=_PARTNER_TIER_BENEFITS[app.partner_tier],
+                rev_share_pct=_PARTNER_REV_SHARE[app.partner_tier],
+            )
+            session.add(row)
+        await session.commit()
+        await session.refresh(row)
+        return _partner_app_row_to_dict(row)
 
 
 @router.get("/developer/partners/status")
 async def partner_status(current_user: dict = Depends(get_current_user)):
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import PartnerApplication
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    app = _PARTNER_APPS.get(user_id)
-    if not app:
-        raise HTTPException(status_code=404, detail="Заявку партнера не знайдено")
-    return app
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(PartnerApplication).where(PartnerApplication.user_id == user_id)
+        )).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Заявку партнера не знайдено")
+        return _partner_app_row_to_dict(row)
 
 
 @router.get("/developer/partners")
 async def partner_list_all(current_user: dict = Depends(get_current_user)):
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import PartnerApplication
+    from sqlalchemy import select
+
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора")
-    return {"applications": list(_PARTNER_APPS.values()), "total": len(_PARTNER_APPS)}
+    async with AsyncSessionLocal() as session:
+        rows = (await session.execute(select(PartnerApplication))).scalars().all()
+        applications = [_partner_app_row_to_dict(r) for r in rows]
+        return {"applications": applications, "total": len(applications)}
 
 
 @router.put("/developer/partners/{applicant_user_id}/review")
@@ -1219,15 +1279,24 @@ async def partner_review(
     review: PartnerReviewAction,
     current_user: dict = Depends(get_current_user),
 ):
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import PartnerApplication
+    from sqlalchemy import select
+
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Потрібен доступ адміністратора")
-    app = _PARTNER_APPS.get(applicant_user_id)
-    if not app:
-        raise HTTPException(status_code=404, detail="Заявку не знайдено")
-    app["status"] = "approved" if review.action == "approve" else "rejected"
-    app["review_reason"] = review.reason
-    app["reviewed_at"] = datetime.now(timezone.utc).isoformat()
-    return app
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(PartnerApplication).where(PartnerApplication.user_id == applicant_user_id)
+        )).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Заявку не знайдено")
+        row.status = "approved" if review.action == "approve" else "rejected"
+        row.review_reason = review.reason
+        row.reviewed_at = datetime.now(timezone.utc)
+        await session.commit()
+        await session.refresh(row)
+        return _partner_app_row_to_dict(row)
 
 
 # ── Rate Limit overrides (in-memory MVP) ─────────────────────────────────────
@@ -1967,9 +2036,15 @@ async def get_developer_console(current_user: dict = Depends(get_current_user)):
     # Open incidents
     open_incidents = [i for i in _INCIDENTS if i.get("status") not in ("resolved",)]
 
-    # Partner status
-    partner_app    = _PARTNER_APPS.get(user_id)
-    partner_status = partner_app["status"] if partner_app else "none"
+    # Partner status (K-442: now a real DB row, not an in-memory dict)
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import PartnerApplication
+    from sqlalchemy import select
+    async with AsyncSessionLocal() as session:
+        partner_row = (await session.execute(
+            select(PartnerApplication.status).where(PartnerApplication.user_id == user_id)
+        )).scalar_one_or_none()
+    partner_status = partner_row if partner_row else "none"
 
     health = _console_account_health(error_rate, len(open_incidents) > 0, rate_pct)
 

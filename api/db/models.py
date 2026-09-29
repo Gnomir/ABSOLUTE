@@ -1327,6 +1327,44 @@ class DeveloperApiKey(Base):
     )
 
 
+class PartnerApplication(Base):
+    """Open AQOE Developer Platform partner-program applications.
+
+    K-442 (30.09.2026, audit/findings/K.md): api/routes/developer.py's
+    partner endpoints used to store every application in a bare
+    module-level Python dict -- lost on every restart, and split across
+    workers in a multi-worker (gunicorn) deployment since each worker has
+    its own process memory. This table gives it real persistence.
+    """
+    __tablename__ = "developer_partner_applications"
+
+    # String, not Uuid -- preserves the exact id shape the original
+    # in-memory implementation produced (secrets.token_hex(8), 16 hex
+    # chars) and that the frontend/any existing caller already expects.
+    id = Column(String(16), primary_key=True)
+
+    # One application per user -- unique enforces the same "already
+    # applied" invariant the original dict's single-key-per-user shape did.
+    user_id = Column(String(255), nullable=False, unique=True, index=True)
+
+    partner_tier = Column(String(20), nullable=False)
+    company_name = Column(String(100), nullable=False)
+    website = Column(String(500), nullable=False)
+    use_case = Column(String(1000), nullable=False)
+    estimated_monthly_calls = Column(Integer, nullable=False, default=0)
+
+    status = Column(String(20), nullable=False, default="pending",
+                    server_default="pending", index=True)
+    review_reason = Column(String(1000), nullable=False, default="",
+                           server_default="")
+    benefits = Column(JSON, nullable=False)
+    rev_share_pct = Column(Integer, nullable=False)
+
+    created_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), nullable=False)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class CompoundLibrary(Base):
     """Personal compound library for scientists — stores custom molecules."""
     __tablename__ = "compound_library"
