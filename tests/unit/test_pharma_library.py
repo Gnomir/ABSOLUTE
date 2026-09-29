@@ -148,6 +148,63 @@ class TestParseCsv:
         assert parsed[0]["name"] == "Ibuprofen"
         assert parsed[0]["smiles"] == "CC"
 
+    def test_missing_cols_message_has_no_python_set_repr(self):
+        """K-436 (30.09.2026): the missing-columns message used to embed a
+        raw Python set repr (e.g. "{'smiles'}"), not a clean list."""
+        from api.routes.pharma_library import _parse_csv
+        rows = [{"name": "X", "formula": "C6H12"}]  # missing smiles
+        content = _make_csv(rows)
+        with pytest.raises(ValueError) as exc_info:
+            _parse_csv(content)
+        assert "{" not in str(exc_info.value) and "}" not in str(exc_info.value)
+
+    def test_single_column_file_raises_ukrainian_not_raw_csv_error(self):
+        """K-436 (30.09.2026, site-wide adversarial-input audit): a
+        single-column (or otherwise delimiter-less) file makes
+        csv.Sniffer().sniff() raise its own csv.Error ("Could not
+        determine delimiter") -- live-reproduced via the real upload
+        endpoint showing "Не вдалося розібрати файл: Could not determine
+        delimiter", English glued onto a Ukrainian prefix. Must now raise
+        a clean, fully Ukrainian ValueError instead."""
+        from api.routes.pharma_library import _parse_csv
+        raw = b"name\nAspirin\n"
+        with pytest.raises(ValueError) as exc_info:
+            _parse_csv(raw)
+        message = str(exc_info.value)
+        assert "Could not determine delimiter" not in message
+        assert "роздільник" in message
+
+    def test_empty_file_raises_ukrainian_not_raw_csv_error(self):
+        """Same root cause as the single-column case -- an empty file also
+        makes csv.Sniffer raise csv.Error rather than hitting the
+        empty-rows check further down."""
+        from api.routes.pharma_library import _parse_csv
+        with pytest.raises(ValueError) as exc_info:
+            _parse_csv(b"")
+        assert "Could not determine delimiter" not in str(exc_info.value)
+
+    def test_non_utf8_encoding_rejected_not_silently_corrupted(self):
+        """K-436 (30.09.2026): live-reproduced -- a Windows-1251-encoded
+        Cyrillic compound name ("Аспірин", a real Ukrainian-researcher
+        Excel-export scenario) used to be silently decoded with
+        errors="replace" into "������" and stored permanently with
+        status":"ok", no warning at all. Must now be rejected up front."""
+        from api.routes.pharma_library import _parse_csv
+        content = "name,smiles\nАспірин,CC(=O)Oc1ccccc1C(=O)O\n".encode("cp1251")
+        with pytest.raises(ValueError) as exc_info:
+            _parse_csv(content)
+        message = str(exc_info.value)
+        assert "UTF-8" in message
+        assert "�" not in message
+
+    def test_valid_utf8_with_cyrillic_still_parses_correctly(self):
+        """Guards against an over-broad fix -- real UTF-8 Cyrillic content
+        (the correct encoding) must keep working exactly as before."""
+        from api.routes.pharma_library import _parse_csv
+        content = "name,smiles\nАспірин,CC(=O)Oc1ccccc1C(=O)O\n".encode("utf-8")
+        parsed, truncated = _parse_csv(content)
+        assert parsed[0]["name"] == "Аспірин"
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Section 2 — Lipinski Helper

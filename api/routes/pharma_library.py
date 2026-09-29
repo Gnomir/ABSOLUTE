@@ -113,16 +113,49 @@ def _parse_csv(content: bytes) -> tuple[List[dict], bool]:
     with no way to tell from the response that 31,483 were dropped
     (found live building K-284's blind DUD-E recall test). `truncated`
     lets the endpoint disclose this honestly instead of the caller
-    having to already know their own file's row count to notice."""
+    having to already know their own file's row count to notice.
+
+    K-436 (30.09.2026, site-wide adversarial-input audit): a single-column
+    or empty file makes csv.Sniffer().sniff() raise its own csv.Error
+    ("Could not determine delimiter") -- previously not a ValueError, so
+    it fell through to upload_compound_library()'s generic `except
+    Exception` and was shown as "Не вдалося розібрати файл: Could not
+    determine delimiter", English text glued onto a Ukrainian prefix.
+    Caught here and re-raised as ValueError with a Ukrainian message so it
+    takes the same clean 400 path as the missing-columns case below.
+
+    Also K-436: `errors="replace"` below used to silently turn any
+    non-UTF-8 byte into U+FFFD ("REPLACEMENT CHARACTER") with no warning
+    at all -- live-reproduced by uploading a CSV with a Windows-1251-
+    encoded Cyrillic compound name ("Аспірин", the common case for a
+    Ukrainian researcher's Excel export): the upload returned
+    "status":"ok","inserted":1, but the stored name was permanently
+    "������" -- silent, irreversible data corruption with no signal to
+    the researcher that anything went wrong. Rejecting a file containing
+    U+FFFD up front (never a legitimate character in a real compound
+    name/SMILES/CSV field) is consistent with this platform's honest-
+    disclosure design -- an explicit "wrong encoding" error the user can
+    act on beats a silently mangled permanent library entry."""
     text_content = content.decode("utf-8-sig", errors="replace")
-    dialect = csv.Sniffer().sniff(text_content[:2048], delimiters=",;\t")
+    if "�" in text_content:
+        raise ValueError(
+            "Файл не є коректним UTF-8 (виявлено нерозпізнані байти) -- "
+            "перезбережіть файл у кодуванні UTF-8 (в Excel: "
+            "\"Зберегти як\" -> CSV UTF-8) і завантажте знову")
+    try:
+        dialect = csv.Sniffer().sniff(text_content[:2048], delimiters=",;\t")
+    except csv.Error:
+        raise ValueError(
+            "Не вдалося визначити роздільник CSV -- перевірте, що файл "
+            "містить щонайменше 2 колонки (кома, крапка з комою або "
+            "табуляція) і не є порожнім")
     reader = csv.DictReader(io.StringIO(text_content), dialect=dialect)
 
     cols = {c.strip().lower() for c in (reader.fieldnames or [])}
     if not _REQUIRED_COLS.issubset(cols):
-        missing = _REQUIRED_COLS - cols
+        missing = sorted(_REQUIRED_COLS - cols)
         raise ValueError(
-            f"Відсутні обов'язкові колонки: {missing}. Потрібні: name, smiles")
+            f"Відсутні обов'язкові колонки: {', '.join(missing)}. Потрібні: name, smiles")
 
     rows = []
     truncated = False
