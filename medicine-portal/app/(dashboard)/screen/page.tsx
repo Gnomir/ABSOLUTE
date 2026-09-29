@@ -12,6 +12,15 @@ import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
+
+// Partner, 23.09.2026: click-to-sort ordinal ranks, shared across every
+// results table in this file (same pattern as /discover, /library, /unified).
+const RISK_RANK: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
+const POTENCY_RANK: Record<string, number> = {
+  INACTIVE: 0, WEAK: 1, MODERATE: 2, POTENT: 3, VERY_POTENT: 4, ULTRA_POTENT: 5,
+};
 
 // ─── Types (matching api/routes/pharma.py response shapes exactly) ───────────
 
@@ -347,6 +356,26 @@ interface UniversalCascadeJob {
   n_rounds?: number;
   rounds?: UniversalCascadeRound[];
   iterative_summary?: { progressive_tightening: number[] };
+  // CALIBRATE and VALIDATE modes -- present in the API response since this
+  // endpoint's introduction, but never rendered here until this fix: a
+  // researcher who picked VALIDATE specifically for its promised "вердикт"
+  // (per this tab's own description text) got the exact same result view
+  // as STANDARD, with pipeline_verdict/consistency_score silently dropped.
+  calibration?: {
+    n_rejectees: number;
+    n_escaped: number;
+    escape_rate: number;
+    tune_needed: boolean;
+    interpretation: string;
+    tuned_stages?: Array<{ stage_type: string; min_score: number; top_k_pct: number }>;
+  };
+  validation_summary?: {
+    consistency_score: number;
+    escape_rate: number;
+    pipeline_verdict: 'PRODUCTION_READY' | 'DEPLOY_WITH_MONITORING' | 'TUNE_BEFORE_DEPLOY';
+    stage_count: number;
+    n_rejectees_tested: number;
+  };
   processing_ms: number;
   integrity_hash: string;
   reproducibility_receipt: ReproducibilityReceipt | null;
@@ -644,7 +673,7 @@ function Tox21Panel({ tox }: { tox: ToxicityResult }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.7rem' }}>
         <FlaskConical size={13} style={{ color: 'var(--cyan)' }} />
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-          AQUA TOXICITY PREDICTOR
+          AQUA — ПРОГНОЗУВАННЯ ТОКСИЧНОСТІ
         </span>
         {typeof auc === 'number' && (
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
@@ -872,6 +901,33 @@ function ScreeningTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScreenResult | null>(null);
+
+  // Partner, 23.09.2026: this tab's hit list is cards (HitRow), not a
+  // <table>, so it never matched the grep that found the other 9
+  // SortableTh tables (K-398) -- reported directly, fixed here with a
+  // dropdown instead of clickable column headers since there are no
+  // columns to click. Same shared useTableSort hook underneath.
+  const hitSortOptions: { key: string; label: string }[] = [
+    { key: 'binding', label: "зв'язування (ккал/моль)" },
+    { key: 'candidate', label: 'H_candidate' },
+    { key: 'ic50', label: 'IC50 (нМ)' },
+    { key: 'pic50', label: 'pIC50' },
+    { key: 'qed', label: 'QED' },
+    { key: 'sa', label: 'SA score' },
+    { key: 'herg', label: 'hERG ризик' },
+    { key: 'similarity', label: 'схожість до мішені' },
+  ];
+  const hitAccessors: Record<string, SortAccessor<ScreenHit>> = {
+    binding: h => h.binding_energy_kcal_mol,
+    candidate: h => h.candidate_score,
+    ic50: h => h.ic50_nm,
+    pic50: h => h.pic50,
+    qed: h => h.qed_score,
+    sa: h => h.sa_score,
+    herg: h => RISK_RANK[h.herg_risk] ?? -1,
+    similarity: h => h.target_similarity,
+  };
+  const hitSort = useTableSort<ScreenHit>(result?.hits ?? [], hitAccessors);
   const [notFound, setNotFound] = useState<string[]>([]);
 
   const [exportFormat, setExportFormat] = useState<'csv' | 'tsv'>('csv');
@@ -1144,7 +1200,7 @@ function ScreeningTab() {
               title={`Незалежний Decimal-доказ детермінованості найкращого зв'язування: ${result.precision_proof.decimal_value} (${result.precision_proof.precision})`}
               style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', cursor: 'help' }}
             >
-              Precision proof: {result.precision_proof.proof_hash.slice(0, 24)}…
+              Доказ точності: {result.precision_proof.proof_hash.slice(0, 24)}…
             </div>
           )}
 
@@ -1210,14 +1266,42 @@ function ScreeningTab() {
           )}
 
           <div style={panelStyle}>
-            <div className="section-label" style={{ marginBottom: '0.5rem' }}>ХІТИ (відсортовано за силою зв&apos;язування)</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+              <div className="section-label">
+                {hitSort.sortKey ? 'ХІТИ' : "ХІТИ (за силою зв'язування)"}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.6rem', padding: '0.4rem 0.3rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>
+              {hitSortOptions.map(o => {
+                const active = hitSort.sortKey === o.key;
+                return (
+                  <button
+                    key={o.key}
+                    onClick={() => hitSort.toggleSort(o.key)}
+                    title="Клік для сортування, ще раз — змінити напрямок"
+                    style={{
+                      fontFamily: 'var(--font-mono)', fontSize: '0.56rem', fontWeight: active ? 700 : 600,
+                      padding: '0.25rem 0.5rem', cursor: 'pointer', whiteSpace: 'nowrap',
+                      background: active ? 'var(--cyan-dim)' : 'transparent',
+                      color: active ? 'var(--cyan)' : 'var(--text-dim)',
+                      border: `1px solid ${active ? 'var(--cyan)' : 'var(--border)'}`,
+                    }}
+                  >
+                    {o.label}
+                    <span style={{ marginLeft: '0.3rem', opacity: active ? 1 : 0.35 }}>
+                      {active ? (hitSort.sortDir === 'asc' ? '▲' : '▼') : '▲▼'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
             {result.hits.length === 0 ? (
               <div style={{ padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
                 Жодна сполука не перетнула поріг зв&apos;язування — спробуйте менш суворий поріг
               </div>
             ) : (
               <div>
-                {result.hits.map(hit => (
+                {hitSort.sorted.map(hit => (
                   <HitRow key={hit.id} hit={hit} budgetSelected={budgetResult?.selected_ids.includes(hit.id) ?? false} />
                 ))}
               </div>
@@ -1393,6 +1477,22 @@ function CascadeTab() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CascadeResponse | null>(null);
 
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const cascadeCandidateAccessors: Record<string, SortAccessor<CascadeCandidate>> = {
+    '#': c => c.rank,
+    ID: c => c.compound_id,
+    'БАЛ КАСКАДУ': c => c.cascade_score,
+    MW: c => c.mw,
+    LOGP: c => c.logp,
+    HBD: c => c.hbd,
+    HBA: c => c.hba,
+    PIC50: c => c.pic50,
+    POTENCY: c => POTENCY_RANK[c.potency_class] ?? -1,
+    QED: c => c.qed_score,
+    HERG: c => RISK_RANK[c.herg_risk] ?? -1,
+  };
+  const cascadeSort = useTableSort<CascadeCandidate>(result?.top_candidates ?? [], cascadeCandidateAccessors);
+
   // GET /pharma/cascade/{cascade_id} -- every cascade_screen run was
   // already stored server-side (FIFO, up to _CASCADE_RESULTS_MAX) for
   // exactly this: reloading a past result by its ID. Existed, tested,
@@ -1553,18 +1653,22 @@ function CascadeTab() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
                     {['#', 'ID', 'БАЛ КАСКАДУ', 'MW', 'LOGP', 'HBD', 'HBA', 'PIC50', 'POTENCY', 'QED', 'HERG'].map(h => (
-                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      <SortableTh
+                        key={h} label={h} sortKey={h}
+                        activeKey={cascadeSort.sortKey} dir={cascadeSort.sortDir} onSort={cascadeSort.toggleSort}
+                        style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                      />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {result.top_candidates.map(c => (
+                  {cascadeSort.sorted.map(c => (
                     <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{c.rank}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>
                         {c.compound_id}
                         {c.pains_alert?.type !== 'NONE' && (
-                          <span title={`PAINS alert: ${c.pains_alert.details.join(', ')} (property-based approximation — confirm with SMARTS/RDKit)`} style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>
+                          <span title={`PAINS-застереження: ${c.pains_alert.details.join(', ')} (наближення за властивостями — перевірте SMARTS/RDKit)`} style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>
                         )}
                       </td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--mint)', fontWeight: 700 }}>{c.cascade_score}</td>
@@ -1650,6 +1754,20 @@ function UniversalCascadeTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UniversalCascadeJob | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const ucCandidateAccessors: Record<string, SortAccessor<CascadeCandidate>> = {
+    '#': c => c.rank,
+    ID: c => c.compound_id,
+    'БАЛ КАСКАДУ': c => c.cascade_score,
+    MW: c => c.mw,
+    LOGP: c => c.logp,
+    PIC50: c => c.pic50,
+    POTENCY: c => POTENCY_RANK[c.potency_class] ?? -1,
+    QED: c => c.qed_score,
+    HERG: c => RISK_RANK[c.herg_risk] ?? -1,
+  };
+  const ucSort = useTableSort<CascadeCandidate>(result?.top_candidates ?? [], ucCandidateAccessors);
 
   // GET /universal-cascade/{job_id} -- same permalink pattern as
   // CascadeTab's loadById above.
@@ -1837,12 +1955,16 @@ function UniversalCascadeTab() {
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border)' }}>
                       {['#', 'ID', 'БАЛ КАСКАДУ', 'MW', 'LOGP', 'PIC50', 'POTENCY', 'QED', 'HERG'].map(h => (
-                        <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                        <SortableTh
+                          key={h} label={h} sortKey={h}
+                          activeKey={ucSort.sortKey} dir={ucSort.sortDir} onSort={ucSort.toggleSort}
+                          style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                        />
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {result.top_candidates.map(c => (
+                    {ucSort.sorted.map(c => (
                       <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-dim)' }}>{c.rank}</td>
                         <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{c.compound_id}</td>
@@ -1879,6 +2001,54 @@ function UniversalCascadeTab() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {result.validation_summary && (() => {
+            const v = result.validation_summary;
+            const verdictColor = v.pipeline_verdict === 'PRODUCTION_READY' ? 'var(--mint)'
+              : v.pipeline_verdict === 'DEPLOY_WITH_MONITORING' ? 'var(--amber)' : 'var(--red)';
+            const verdictLabel = v.pipeline_verdict === 'PRODUCTION_READY' ? 'ГОТОВО ДО PRODUCTION'
+              : v.pipeline_verdict === 'DEPLOY_WITH_MONITORING' ? 'РОЗГОРТАННЯ З МОНІТОРИНГОМ' : 'ПОТРІБНЕ НАЛАШТУВАННЯ ПЕРЕД РОЗГОРТАННЯМ';
+            return (
+              <div style={{ ...panelStyle, borderLeft: `3px solid ${verdictColor}` }}>
+                <div className="section-label" style={{ marginBottom: '0.6rem' }}>ВЕРДИКТ ВАЛІДАЦІЇ</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                  <span style={{
+                    fontFamily: 'var(--font-mono)', fontSize: '0.68rem', fontWeight: 700, color: verdictColor,
+                    border: `1px solid ${verdictColor}`, padding: '0.2rem 0.55rem',
+                  }}>
+                    {v.pipeline_verdict} — {verdictLabel}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '1.2rem', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                  <span>Узгодженість: <b style={{ color: 'var(--text-primary)' }}>{(v.consistency_score * 100).toFixed(1)}%</b></span>
+                  <span>Escape rate: <b style={{ color: 'var(--text-primary)' }}>{(v.escape_rate * 100).toFixed(1)}%</b></span>
+                  <span>Перевірено відкинутих: {v.n_rejectees_tested}</span>
+                  <span>Етапів каскаду: {v.stage_count}</span>
+                </div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', marginTop: '0.4rem' }}>
+                  Escape rate — частка відкинутих на попередніх етапах сполук, що все ж пройшли б поточні пороги
+                  (негативний контроль каскаду). Нижче — краще (менше хибних відхилень).
+                </div>
+              </div>
+            );
+          })()}
+
+          {result.calibration && !result.validation_summary && (
+            <div style={{ ...panelStyle, borderLeft: `3px solid ${result.calibration.tune_needed ? 'var(--amber)' : 'var(--mint)'}` }}>
+              <div className="section-label" style={{ marginBottom: '0.6rem' }}>КАЛІБРУВАННЯ (НЕГАТИВНИЙ КОНТРОЛЬ)</div>
+              <div style={{ display: 'flex', gap: '1.2rem', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                <span>Escape rate: <b style={{ color: result.calibration.tune_needed ? 'var(--amber)' : 'var(--mint)' }}>{(result.calibration.escape_rate * 100).toFixed(1)}%</b></span>
+                <span>Відхилених протестовано: {result.calibration.n_rejectees}</span>
+                <span>Із них "втекли" б: {result.calibration.n_escaped}</span>
+                <span>Інтерпретація: {result.calibration.interpretation}</span>
+              </div>
+              {result.calibration.tune_needed && result.calibration.tuned_stages && (
+                <div style={{ marginTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                  Рекомендовані скориговані пороги: {result.calibration.tuned_stages.map(s => `${s.stage_type}(min=${s.min_score}, top${s.top_k_pct}%)`).join(', ')}
+                </div>
+              )}
             </div>
           )}
 
