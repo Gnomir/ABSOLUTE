@@ -25,6 +25,7 @@ from fastapi.responses import StreamingResponse
 
 from api.utils.org_manager import resolve_account_id
 from api.routes._engine_shared import _check_domain_license_or_credit
+from core.smiles_validation import is_valid_smiles as _is_valid_smiles
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -113,6 +114,16 @@ def parse_sdf_molecules(sdf_text: str) -> List[dict]:
 
     Each dict has: name, smiles (str), properties (dict[str, str]).
     Molecules without a detectable SMILES are silently skipped.
+
+    K-432 (30.09.2026): a "> <SMILES>" property field was previously used
+    verbatim with zero validation -- live-reproduced with a crafted SDF
+    carrying "CC(C)(C)(C)(C)(C)(C)" (RDKit-unparseable, a carbon with 7
+    substituents) as its SMILES property: POST /pharma/screen/sdf accepted
+    it (molecules_processed=2, not 1) and scored the non-molecule anyway.
+    The mol-block RDKit fallback path below was already safe (Chem.
+    MolFromMolBlock returning non-None already guarantees validity) -- only
+    the property-field path was unchecked. Now validated the same way a
+    missing SMILES already was: silently skipped, not scored.
     """
     molecules: List[dict] = []
     # Split on $$$$ record terminator (may have trailing whitespace)
@@ -147,7 +158,7 @@ def parse_sdf_molecules(sdf_text: str) -> List[dict]:
         # ── Resolve SMILES ─────────────────────────────────────────────────
         smiles = ""
         for key in _SMILES_KEYS:
-            if key in props and props[key]:
+            if key in props and props[key] and _is_valid_smiles(props[key]):
                 smiles = props[key].strip()
                 break
 

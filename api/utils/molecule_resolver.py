@@ -167,31 +167,21 @@ async def _post_with_retry(http: httpx.AsyncClient, url: str, **kwargs) -> httpx
     return r
 
 
-def _is_valid_smiles(smiles: str) -> bool:
-    """K-427 (30.09.2026): real-adversarial-input audit found that
-    _resolve_from_pubchem's "direct SMILES, no PubChem CID" fallback (below)
-    accepted ANY string _detect_input_type classified as SMILES-shaped,
-    never checking it actually parses as a molecule. Live-reproduced:
-    querying "CC(C)(C)(C)(C)(C)(C)" (a carbon with 7 substituents --
-    RDKit: "Explicit valence for atom # 1 C, 7, is greater than permitted",
-    MolFromSmiles returns None) through POST /pharma-chem/batch-lookup came
-    back {"found": true, "cid": null, "formula": "", "mw": 0.0, "smiles":
-    "CC(C)(C)(C)(C)(C)(C)"} -- MoleculeInfo.ok only checks bool(smiles), so
-    this echoed-back garbage string satisfied it. Downstream, /pharma/
-    screen-smiles then scored this non-molecule and returned plausible-
-    looking binding_energy/IC50/QED numbers with no warning that the input
-    was never a real structure -- silently undermining this platform's own
-    "chesne rozkryttya" (honest disclosure) principle everywhere else.
-    Used to gate the direct_smiles fallback so it only fires for a SMILES
-    that is genuinely valid but merely absent from PubChem's 115M compounds
-    (the fallback's actual, intended purpose), not for unparseable input
-    that happens to contain SMILES-like punctuation."""
-    try:
-        from rdkit import Chem
-        return Chem.MolFromSmiles(smiles) is not None
-    except Exception:
-        # RDKit itself unavailable/erroring -- fail closed (reject), not open.
-        return False
+# K-427 (30.09.2026): real-adversarial-input audit found that
+# _resolve_from_pubchem's "direct SMILES, no PubChem CID" fallback (below)
+# accepted ANY string _detect_input_type classified as SMILES-shaped,
+# never checking it actually parses as a molecule. Live-reproduced:
+# querying "CC(C)(C)(C)(C)(C)(C)" (a carbon with 7 substituents -- RDKit:
+# "Explicit valence for atom # 1 C, 7, is greater than permitted",
+# MolFromSmiles returns None) through POST /pharma-chem/batch-lookup came
+# back {"found": true, "cid": null, "formula": "", "mw": 0.0, "smiles":
+# "CC(C)(C)(C)(C)(C)(C)"} -- MoleculeInfo.ok only checks bool(smiles), so
+# this echoed-back garbage string satisfied it. K-432 (same day): the
+# identical gap turned up independently in pharma_sdf.py and
+# synthesis_executor.py, so the check itself now lives in core/
+# smiles_validation.py (importable from core/ without violating this
+# project's core-independence contract) instead of being copied here.
+from core.smiles_validation import is_valid_smiles as _is_valid_smiles
 
 
 def _extract_smiles(row: dict) -> str:

@@ -35,6 +35,8 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from core.smiles_validation import is_valid_smiles as _is_valid_smiles
+
 _VALID_PROVIDERS = {"strateos", "emerald"}
 # Public alias -- api/routes/synthesis.py's BYOK credential endpoints
 # (K-197, 01.09.2026) validate against this rather than duplicating the set.
@@ -57,10 +59,17 @@ def generate_worklist(candidates: List[Dict[str, Any]], provider: str) -> Dict[s
     NOT Strateos Autoprotocol JSON, NOT Emerald SLL -- a generic, portable
     row-per-compound format meant for manual handoff into the provider's own
     portal, or as the payload a future real integration would translate
-    from. Candidates without a real, non-empty SMILES are excluded and
-    counted (never silently dropped) -- the same discipline already applied
-    to plate_layout's "Requires REAL SMILES strings" guard in
-    api/utils/lab_agent.py.
+    from. Candidates without a real, non-empty, CHEMICALLY VALID SMILES are
+    excluded and counted (never silently dropped) -- the same discipline
+    already applied to plate_layout's "Requires REAL SMILES strings" guard
+    in api/utils/lab_agent.py.
+
+    K-432 (30.09.2026, site-wide adversarial-input audit): before this fix,
+    only emptiness was checked -- a SMILES-shaped but chemically impossible
+    string (e.g. "CC(C)(C)(C)(C)(C)(C)", a carbon with 7 substituents) was
+    accepted straight into the downloadable worklist. Higher-stakes than the
+    same gap elsewhere (K-427/pharma_sdf.py) since this artifact is meant
+    for a REAL physical synthesis lab handoff, not just an on-screen result.
     """
     if provider not in _VALID_PROVIDERS:
         raise ValueError(f"provider must be one of {sorted(_VALID_PROVIDERS)}, got {provider!r}")
@@ -71,7 +80,7 @@ def generate_worklist(candidates: List[Dict[str, Any]], provider: str) -> Dict[s
 
     for i, c in enumerate(candidates):
         smiles = (c.get("smiles") or "").strip()
-        if not smiles:
+        if not smiles or not _is_valid_smiles(smiles):
             n_skipped += 1
             continue
         rows.append({

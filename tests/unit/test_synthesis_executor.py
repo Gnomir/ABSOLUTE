@@ -46,6 +46,21 @@ class TestGenerateWorklist:
         assert result["n_skipped_no_smiles"] == 2
         assert result["rows"][0]["compound_id"] == "c0"
 
+    def test_excludes_and_counts_chemically_invalid_smiles(self):
+        """K-432 (30.09.2026): a non-empty but chemically impossible SMILES
+        (a carbon with 7 substituents -- RDKit MolFromSmiles rejects it)
+        must be excluded and counted under n_skipped_no_smiles exactly like
+        an empty one, not accepted into a worklist meant for a real physical
+        synthesis lab handoff."""
+        candidates = [
+            {"compound_id": "c0", "name": "Real", "smiles": "CCO"},
+            {"compound_id": "c1", "name": "Impossible", "smiles": "CC(C)(C)(C)(C)(C)(C)"},
+        ]
+        result = generate_worklist(candidates, "strateos")
+        assert result["n_entries"] == 1
+        assert result["n_skipped_no_smiles"] == 1
+        assert result["rows"][0]["compound_id"] == "c0"
+
     def test_all_candidates_missing_smiles_yields_empty_worklist(self):
         candidates = [{"compound_id": "c0", "name": "Synthetic", "smiles": None}]
         result = generate_worklist(candidates, "strateos")

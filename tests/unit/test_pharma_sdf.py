@@ -78,6 +78,27 @@ M  END
 CC(=O)Oc1ccccc1C(=O)O
 """
 
+SDF_INVALID_SMILES_PROPERTY = """\
+BadMolecule
+  Crafted
+
+  0  0  0  0  0  0  0  0  0  0999 V2000
+M  END
+> <SMILES>
+CC(C)(C)(C)(C)(C)(C)
+
+$$$$
+GoodMolecule
+  Crafted
+
+  0  0  0  0  0  0  0  0  0  0999 V2000
+M  END
+> <SMILES>
+CCO
+
+$$$$
+"""
+
 SDF_EMPTY_NAMES = """\
 
 
@@ -129,6 +150,16 @@ class TestParseSdfMolecules:
     def test_molecule_without_smiles_skipped(self):
         mols = parse_sdf_molecules(SDF_NO_SMILES)
         assert mols == []
+
+    def test_molecule_with_invalid_smiles_property_skipped(self):
+        """K-432 (30.09.2026): a "> <SMILES>" property that RDKit cannot
+        parse (a carbon with 7 substituents) must be skipped exactly like a
+        missing SMILES, not passed through verbatim and scored as if real.
+        The sibling valid molecule in the same file must still parse."""
+        mols = parse_sdf_molecules(SDF_INVALID_SMILES_PROPERTY)
+        assert len(mols) == 1
+        assert mols[0]["name"] == "GoodMolecule"
+        assert mols[0]["smiles"] == "CCO"
 
     def test_no_terminator_still_parses(self):
         mols = parse_sdf_molecules(SDF_NO_TERMINATOR)
