@@ -24234,4 +24234,107 @@ production-подібний рестарт, не просто перезапус
 
 ---
 
+## K-443..K-447 (30.09.2026) — Архітектурний огляд (планування, Plan Mode): решта "(in-memory MVP)" секцій `developer.py` — усі 4 виправлено за зразком K-442
+
+**Контекст:** партнер попросив режим планування (read-only дослідження
+→ письмовий план → затвердження → реалізація) для систематичного
+пошуку K-442-подібного класу багів по решті кодової бази. Повний
+`grep` по `api/routes/*.py` на module-level `dict`/`list` з
+UPPER_CASE-іменем + ручна класифікація кожного кандидата (статична
+довідкова таблиця проти реального user-generated стану). Результат:
+`api/routes/developer.py` сам себе документує — `grep -n "in-memory
+MVP"` видав 5 секцій, з яких 1 (Partner Program) вже виправлена
+(K-442), 4 лишились. Повний план збережено й затверджено (файл плану
+сесії), потім виконано послідовно, кожен пункт — той самий цикл, що
+K-442: міграція → модель → route-рефакторинг → тести → живий
+`docker compose restart api`-доказ.
+
+### K-443 — `_NOTIFICATION_RULES` → `developer_notification_rules`
+`GET/POST /developer/notifications`, `DELETE/PUT .../{id}`. Публічно
+анонсовано в changelog ("Alert Rules (Notification) API"). **Друга
+знахідка при дослідженні:** жоден фоновий джоб/крон ніде в кодовій базі
+не читає ці правила — це CRUD-оболонка без реальної логіки
+спрацювання тригерів (`usage_pct`/`error_rate`/`daily_limit`/
+`calls_spike`) позаду, попри публічну заяву про email/webhook-канали.
+Ця частина (реальне спрацювання) свідомо НЕ реалізована цим проходом —
+задокументована як окреме, більше рішення.
+
+### K-444 — `_TEAM_MEMBERS` → `developer_team_members`
+`GET /developer/team`, `POST .../invite`, `DELETE/PUT .../{id}`.
+**Друга знахідка:** `_TEAM_MEMBERS` ніде не читається поза власним CRUD
+— запрошений "member" з роллю "admin" не отримує жодного реального
+доступу до нічого (немає RBAC-перевірки десь-інде). Не підключено до
+фронтенду. Персистенцію виправлено; реальну авторизацію — ні
+(задокументовано як окреме рішення).
+
+### K-445 — `_RATE_LIMIT_OVERRIDES` → `developer_rate_limit_overrides`
+`GET /developer/rate-limits`, `PUT/DELETE .../{key_id}`. **Найглибша
+знахідка:** `api/middleware/rate_limiter.py` (реальний enforcement-шар)
+НІКОЛИ не читає цю таблицю — рахує ліміти виключно з tier+endpoint-
+мультиплікатор. Користувач може "встановити" кастомний rate limit,
+побачити його у відповіді, але реальний rate-limiting цього не бачить
+узагалі. Персистенцію виправлено (таблиця тепер реальна); підключення
+до `rate_limiter.py` свідомо поза обсягом — задокументовано.
+`key_id` — навмисно `String`, не `ForeignKey` на `developer_api_keys.id`
+(деталі в міграції) — той самий рівень referential integrity, що мав
+старий dict (жодного).
+
+### K-446 (побічна знахідка під час K-445) — `_fetch_owned_key()` падав сирим 500 на не-UUID `key_id`
+Живо відтворено ЧЕРЕЗ власний тест-набір K-445 (не спекуляція):
+`test_put_404_unknown_key` крашився з `asyncpg.exceptions.DataError:
+invalid UUID 'nonexistent-key-id'` — сирий HTTP 500 замість очікуваного
+404. Корінь: `DeveloperApiKey.id` — UUID-колонка, `_fetch_owned_key()`
+ніколи не перевіряв форму `key_id` перед запитом у БД. Той самий баг
+незалежно впливав на `GET/DELETE /developer/keys/{id}`,
+`GET /developer/keys/{id}/usage` (спільна функція, 1 фікс закриває
+все). НЕ виявлено раніше, бо `test_developer_keys.py` повністю мокає
+DB-сесію — жоден тест там ніколи не торкався реального asyncpg.
+Виправлено: перевірка форми UUID (`uuid.UUID(key_id)`) перед запитом,
+некоректна форма → та сама чиста 404, що й "не знайдено".
+
+### K-447 — `_DEVELOPER_SETTINGS` → `developer_settings`
+`GET/PUT /developer/settings` (email сповіщень, default engine,
+timezone, тощо). Не читається поза власним CRUD (узгоджено з K-443 —
+немає реального сповіщувача). Найнижчий пріоритет/блок-радіус — просто
+налаштування, не функціональний стан.
+
+### Спільний тестовий рефакторинг (наперед передбачено планом, підтвердилось)
+3 з 4 відповідних тест-файлів мали ту саму "два окремих `create_app()`
+в одному тесті" пастку, що вже зламала `test_developer_partner.py` в
+K-442 (SQLAlchemy `engine`-singleton прив'язується до event loop
+першого `TestClient`): `test_developer_notifications.py`
+(`authed_client`+`authed_client2`), `test_developer_team.py`
+(`client`+`client_b`), `test_developer_settings.py`
+(`client`+`client_b`). Усі 3 переписані на єдиний `client`-фікстур із
+`_as_user()`-swap — той самий готовий шаблон з K-442, підтвердився
+100% точним наперед. `test_developer_rate_limits.py` вже був
+безпечним (одна `create_app()`), підтвердив гіпотезу плану.
+
+**Найсильніший доказ (одним проходом на всі 4):** реальні `curl`-записи
+створені для notification rule, team invite, rate-limit override (на
+реальному API-ключі) і developer settings → `docker compose restart
+api` (справжній production-подібний рестарт) → усі 4 читаються без
+змін після рестарту (той самий `id`/`created_at` де застосовно). Усі
+тестові дані видалені після перевірки (`DELETE` на кожен + скидання
+settings на дефолти).
+
+**Тести:** 134/134 passed сукупно
+(`test_developer_settings.py`+`test_developer_console.py`+
+`test_developer_notifications.py`+`test_developer_team.py`+
+`test_developer_rate_limits.py`+`test_developer_partner.py`), включно
+з 3 новими regression-тестами для K-446.
+
+**Рівень готовності:** 1 (ядро) ✅ живий pytest (134/134); 2 (API) ✅
+найсильніший можливий доказ — реальний `docker compose restart api` з
+4 реальними записами, усі вижили; 3 (SDK/CLI) — н/з; 4 (UI) — жодна з
+цих 4 фіч не підключена до фронтенду (перевірено `grep`'ом ще на етапі
+планування) — UI-клік не застосовний.
+
+**Файли:** `alembic/versions/dev_notif_001_*.py`,
+`dev_team_001_*.py`, `dev_ratelimit_001_*.py`, `dev_settings_001_*.py`
+(усі нові), `api/db/models.py`, `api/routes/developer.py`,
+`tests/unit/test_developer_{notifications,team,rate_limits,settings,console}.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
