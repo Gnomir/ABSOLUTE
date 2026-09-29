@@ -167,6 +167,33 @@ async def _post_with_retry(http: httpx.AsyncClient, url: str, **kwargs) -> httpx
     return r
 
 
+def _is_valid_smiles(smiles: str) -> bool:
+    """K-427 (30.09.2026): real-adversarial-input audit found that
+    _resolve_from_pubchem's "direct SMILES, no PubChem CID" fallback (below)
+    accepted ANY string _detect_input_type classified as SMILES-shaped,
+    never checking it actually parses as a molecule. Live-reproduced:
+    querying "CC(C)(C)(C)(C)(C)(C)" (a carbon with 7 substituents --
+    RDKit: "Explicit valence for atom # 1 C, 7, is greater than permitted",
+    MolFromSmiles returns None) through POST /pharma-chem/batch-lookup came
+    back {"found": true, "cid": null, "formula": "", "mw": 0.0, "smiles":
+    "CC(C)(C)(C)(C)(C)(C)"} -- MoleculeInfo.ok only checks bool(smiles), so
+    this echoed-back garbage string satisfied it. Downstream, /pharma/
+    screen-smiles then scored this non-molecule and returned plausible-
+    looking binding_energy/IC50/QED numbers with no warning that the input
+    was never a real structure -- silently undermining this platform's own
+    "chesne rozkryttya" (honest disclosure) principle everywhere else.
+    Used to gate the direct_smiles fallback so it only fires for a SMILES
+    that is genuinely valid but merely absent from PubChem's 115M compounds
+    (the fallback's actual, intended purpose), not for unparseable input
+    that happens to contain SMILES-like punctuation."""
+    try:
+        from rdkit import Chem
+        return Chem.MolFromSmiles(smiles) is not None
+    except Exception:
+        # RDKit itself unavailable/erroring -- fail closed (reject), not open.
+        return False
+
+
 def _extract_smiles(row: dict) -> str:
     return (
         row.get("IsomericSMILES")
@@ -268,8 +295,12 @@ async def _resolve_from_pubchem(text: str, input_type: str) -> MoleculeInfo:
                         source="pubchem",
                     )
 
-            # Якщо CID не знайдено але є прямий SMILES — повертаємо як є
-            if direct_smiles:
+            # Якщо CID не знайдено, але є прямий SMILES, що РЕАЛЬНО парситься
+            # RDKit'ом — повертаємо як є (законний кейс: власна/нова сполука,
+            # якої просто ще немає в PubChem). К-427: без _is_valid_smiles
+            # тут проходив і будь-який непарситься "SMILES-подібний" сміттєвий
+            # ввід.
+            if direct_smiles and _is_valid_smiles(direct_smiles):
                 return MoleculeInfo(
                     cid=None,
                     name=text,
@@ -277,6 +308,13 @@ async def _resolve_from_pubchem(text: str, input_type: str) -> MoleculeInfo:
                     formula="",
                     mw=0.0,
                     source="smiles_direct",
+                )
+
+            if direct_smiles:
+                return MoleculeInfo(
+                    cid=None, name=text, smiles="", formula="",
+                    mw=0.0, source="pubchem",
+                    error=f"Invalid SMILES (not a real molecule, RDKit rejected it): {text!r}",
                 )
 
             return MoleculeInfo(
@@ -287,11 +325,18 @@ async def _resolve_from_pubchem(text: str, input_type: str) -> MoleculeInfo:
 
     except Exception as exc:
         logger.warning("molecule_resolver error for %r: %s", text, exc)
-        # Якщо SMILES — повертаємо без PubChem
-        if input_type == "smiles":
+        # Якщо SMILES і він реально валідний — повертаємо без PubChem
+        # (мережа впала/PubChem недоступний, але структура сама по собі коректна)
+        if input_type == "smiles" and _is_valid_smiles(text.strip()):
             return MoleculeInfo(
                 cid=None, name=text, smiles=text.strip(),
                 formula="", mw=0.0, source="smiles_direct",
+            )
+        if input_type == "smiles":
+            return MoleculeInfo(
+                cid=None, name=text, smiles="", formula="",
+                mw=0.0, source="pubchem",
+                error=f"Invalid SMILES (not a real molecule, RDKit rejected it): {text!r}",
             )
         return MoleculeInfo(
             cid=None, name=text, smiles="", formula="",

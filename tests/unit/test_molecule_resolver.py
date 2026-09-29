@@ -86,3 +86,46 @@ class TestResolveIntegratesRetry:
         ])
         cid = await _cid_from_name("Gefitinib", http)
         assert cid == 123631
+
+
+class TestDirectSmilesFallbackValidatesRDKit:
+    """K-427 (30.09.2026): adversarial-input audit found that a SMILES-shaped
+    string RDKit cannot parse (e.g. an over-valent carbon) was accepted by
+    the "no CID but direct SMILES" fallback as a genuine resolved molecule
+    -- MoleculeInfo.ok only checked bool(smiles), not chemical validity.
+    Live-reproduced via POST /pharma-chem/batch-lookup returning
+    {"found": true, "cid": null, "mw": 0.0} for "CC(C)(C)(C)(C)(C)(C)"."""
+
+    @pytest.mark.asyncio
+    async def test_invalid_smiles_with_no_cid_is_rejected(self):
+        from api.utils.molecule_resolver import _resolve_from_pubchem
+        http_get_404 = _resp(404)
+        with __import__("unittest.mock", fromlist=["patch"]).patch(
+            "api.utils.molecule_resolver._get_with_retry", AsyncMock(return_value=http_get_404)
+        ), __import__("unittest.mock", fromlist=["patch"]).patch(
+            "api.utils.molecule_resolver._post_with_retry", AsyncMock(return_value=http_get_404)
+        ):
+            # A carbon with 7 substituents -- RDKit rejects (valence > 4).
+            info = await _resolve_from_pubchem("CC(C)(C)(C)(C)(C)(C)", "smiles")
+        assert info.ok is False
+        assert info.error is not None
+        assert "invalid smiles" in info.error.lower()
+
+    @pytest.mark.asyncio
+    async def test_valid_smiles_with_no_cid_still_accepted(self):
+        """The fallback's actual intended purpose -- a real, valid SMILES
+        for a novel/proprietary compound simply not in PubChem's 115M --
+        must keep working exactly as before this fix."""
+        from api.utils.molecule_resolver import _resolve_from_pubchem
+        http_get_404 = _resp(404)
+        with __import__("unittest.mock", fromlist=["patch"]).patch(
+            "api.utils.molecule_resolver._get_with_retry", AsyncMock(return_value=http_get_404)
+        ), __import__("unittest.mock", fromlist=["patch"]).patch(
+            "api.utils.molecule_resolver._post_with_retry", AsyncMock(return_value=http_get_404)
+        ):
+            # Ethanol -- chemically valid, trivially real, just simulating
+            # "not found by CID" via the 404 mock above.
+            info = await _resolve_from_pubchem("CCO", "smiles")
+        assert info.ok is True
+        assert info.smiles == "CCO"
+        assert info.source == "smiles_direct"
