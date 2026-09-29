@@ -87,12 +87,13 @@ _cascade_results: OrderedDict[str, dict] = OrderedDict()
 # (synthetic). Defined once, reused by both the response model default and the
 # result dict so the two can't drift apart.
 _SYNTHETIC_DATA_SOURCE_NOTE = (
-    "All compounds in this response are synthetically generated "
-    "(closed-form sin/cos formula, api/routes/pharma_discovery.py::"
-    "_generate_compound_library) for demonstrating the cascade O(1)/O(√N) "
-    "math at scale -- none are real screened molecules. This endpoint has "
-    "no real-compound-library mode; for real uploaded compounds see "
-    "POST /pharma/discovery/screen with use_real_library=True."
+    "Усі сполуки в цій відповіді згенеровані синтетично "
+    "(замкнена sin/cos-формула, api/routes/pharma_discovery.py::"
+    "_generate_compound_library) для демонстрації O(1)/O(√N)-математики "
+    "каскаду в масштабі — жодна не є реально проскринованою молекулою. "
+    "Цей ендпоінт не має режиму реальної бібліотеки сполук; для реальних "
+    "завантажених сполук використовуйте "
+    "POST /pharma/discovery/screen з use_real_library=True."
 )
 
 

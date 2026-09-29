@@ -497,7 +497,7 @@ class TestCascadeEndpoint:
         r = _client.post("/pharma/cascade-screen", json=self._base_request())
         data = r.json()
         assert data["data_source"] == "synthetic_demonstration"
-        assert "synthetically generated" in data["data_source_note"]
+        assert "згенеровані синтетично" in data["data_source_note"]
         assert "pharma_discovery.py" in data["data_source_note"]
 
     def test_response_has_cascade_efficiency(self):
