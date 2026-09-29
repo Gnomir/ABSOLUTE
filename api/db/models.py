@@ -22,6 +22,7 @@ from sqlalchemy import (
     Enum as SAEnum,
     JSON,
     Uuid,
+    UniqueConstraint,
 )
 from sqlalchemy.sql import func
 from sqlalchemy.types import TypeDecorator
@@ -1363,6 +1364,108 @@ class PartnerApplication(Base):
     created_at = Column(DateTime(timezone=True),
                         server_default=func.now(), nullable=False)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class NotificationRule(Base):
+    """Developer alert rules (usage/error-rate/daily-limit/calls-spike
+    threshold notifications, email or webhook channel).
+
+    K-443 (30.09.2026, follow-up to K-442): used to be a bare
+    module-level dict in api/routes/developer.py -- same persistence
+    gap as PartnerApplication, publicly announced in the platform
+    changelog as "Alert Rules (Notification) API".
+    """
+    __tablename__ = "developer_notification_rules"
+
+    # String, not Uuid -- preserves the exact id shape the original
+    # in-memory implementation produced (secrets.token_hex(8)).
+    id = Column(String(16), primary_key=True)
+    user_id = Column(String(255), nullable=False, index=True)
+
+    trigger_type = Column(String(20), nullable=False)
+    threshold = Column(Float, nullable=False)
+    channel = Column(String(10), nullable=False)
+    destination = Column(String(500), nullable=False)
+    enabled = Column(Boolean, nullable=False, default=True, server_default="true")
+
+    created_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), nullable=False)
+
+
+class TeamMember(Base):
+    """Developer-account team invites (viewer/developer/admin roles).
+
+    K-444 (30.09.2026, follow-up to K-442): used to be a bare
+    module-level dict in api/routes/developer.py -- same persistence
+    gap as PartnerApplication/NotificationRule.
+    """
+    __tablename__ = "developer_team_members"
+
+    id = Column(String(16), primary_key=True)
+    owner_user_id = Column(String(255), nullable=False, index=True)
+    email = Column(String(200), nullable=False)
+    role = Column(String(20), nullable=False, default="developer", server_default="developer")
+    note = Column(String(300), nullable=False, default="", server_default="")
+    status = Column(String(20), nullable=False, default="pending", server_default="pending")
+
+    invited_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), nullable=False)
+    joined_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("owner_user_id", "email", name="uq_team_member_owner_email"),
+    )
+
+
+class RateLimitOverride(Base):
+    """Per-API-key custom rate-limit override (rpm/daily_limit ceiling).
+
+    K-445 (30.09.2026, follow-up to K-442): used to be a bare
+    module-level dict in api/routes/developer.py -- same persistence
+    gap as PartnerApplication/NotificationRule/TeamMember. Separately
+    (documented, not addressed by this model): api/middleware/
+    rate_limiter.py, the real enforcement layer, never reads this table
+    either way -- the feature is cosmetic regardless of persistence.
+
+    key_id is plain String, not a ForeignKey to developer_api_keys.id --
+    see the migration's docstring (alembic/versions/
+    dev_ratelimit_001_add_rate_limit_overrides.py) for why: the route
+    already validates ownership via _fetch_owned_key() before writing
+    here, and a DB-level FK would reject legitimate test doubles for no
+    real integrity gain over what the old dict already had (none).
+    """
+    __tablename__ = "developer_rate_limit_overrides"
+
+    key_id = Column(String(64), primary_key=True)
+    rpm = Column(Integer, nullable=False)
+    daily_limit = Column(Integer, nullable=False)
+    note = Column(String(200), nullable=False, default="", server_default="")
+
+    updated_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), nullable=False)
+
+
+class DeveloperSettings(Base):
+    """Per-developer account preferences (notification email, default
+    engine, timezone, webhook/alert thresholds).
+
+    K-447 (30.09.2026, follow-up to K-442): used to be a bare
+    module-level dict in api/routes/developer.py -- same persistence
+    gap as PartnerApplication/NotificationRule/TeamMember/
+    RateLimitOverride.
+    """
+    __tablename__ = "developer_settings"
+
+    user_id = Column(String(255), primary_key=True)
+    notification_email = Column(String(200), nullable=False, default="", server_default="")
+    default_engine = Column(String(20), nullable=False, default="auto", server_default="auto")
+    timezone = Column(String(50), nullable=False, default="UTC", server_default="UTC")
+    webhook_retry_count = Column(Integer, nullable=False, default=3, server_default="3")
+    key_expiry_alert_days = Column(Integer, nullable=False, default=7, server_default="7")
+    rate_limit_alert_pct = Column(Integer, nullable=False, default=80, server_default="80")
+
+    updated_at = Column(DateTime(timezone=True),
+                        server_default=func.now(), nullable=False)
 
 
 class CompoundLibrary(Base):

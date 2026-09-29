@@ -31,6 +31,34 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+def _clear_rate_limit_overrides() -> None:
+    """K-445 (30.09.2026): overrides now live in a real DB table
+    (developer_rate_limit_overrides), not the removed
+    _RATE_LIMIT_OVERRIDES dict. Plain sync psycopg2, not the async
+    engine -- see test_developer_partner.py's _clear_partner_apps() for
+    why asyncio.run() here would corrupt TestClient's own event-loop-
+    bound connection pool."""
+    import os
+    password = os.environ.get("DB_PASSWORD", "")
+    if not password:
+        return  # SQLite dev fallback -- table is fresh per test DB file anyway
+    import psycopg2
+    conn = psycopg2.connect(
+        host=os.environ.get("DB_HOST", "127.0.0.1"),
+        port=int(os.environ.get("DB_PORT", "5432")),
+        dbname=os.environ.get("DB_NAME", "absolute"),
+        user=os.environ.get("DB_USER", "absolute"),
+        password=password,
+        connect_timeout=5,
+    )
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM developer_rate_limit_overrides")
+        conn.commit()
+    finally:
+        conn.close()
+
+
 @pytest.fixture()
 def client():
     pytest.importorskip("numpy", reason="numpy required for full app")
@@ -42,15 +70,14 @@ def client():
 
 @pytest.fixture()
 def authed_client(client):
-    import api.routes.developer as dev_mod
-    dev_mod._RATE_LIMIT_OVERRIDES.clear()
+    _clear_rate_limit_overrides()
     from api.middleware.jwt_auth import get_current_user
     client.app.dependency_overrides[get_current_user] = lambda: {
         "user_id": "test_user_rl", "sub": "test_user_rl", "role": "user"
     }
     yield client
     client.app.dependency_overrides.pop(get_current_user, None)
-    dev_mod._RATE_LIMIT_OVERRIDES.clear()
+    _clear_rate_limit_overrides()
 
 
 class TestRateLimitPresets:
@@ -253,10 +280,56 @@ class TestRateLimitDelete:
                 json={"rpm": 5, "daily_limit": 100, "note": ""},
             )
             assert r1.status_code == 200
-            assert "fake-key-del" in dev_mod._RATE_LIMIT_OVERRIDES
-            # Remove it
+            # Remove it -- 204, and a second delete now 404s (K-445:
+            # overrides live in a real DB table, checked via the real
+            # endpoint instead of the removed _RATE_LIMIT_OVERRIDES dict)
             r2 = authed_client.delete("/api/v1/developer/rate-limits/fake-key-del")
             assert r2.status_code == 204
-            assert "fake-key-del" not in dev_mod._RATE_LIMIT_OVERRIDES
+            r3 = authed_client.delete("/api/v1/developer/rate-limits/fake-key-del")
+            assert r3.status_code == 404
         finally:
             dev_mod._fetch_owned_key = orig
+
+
+class TestFetchOwnedKeyMalformedId:
+    """K-446 (30.09.2026, follow-up architectural review after K-442):
+    live-reproduced -- a non-UUID-shaped key_id (DeveloperApiKey.id is a
+    UUID column) used to crash _fetch_owned_key() with a raw asyncpg
+    DataError ("invalid UUID ...") that surfaced as an unhandled HTTP
+    500 to every one of its callers (GET/DELETE /developer/keys/{id},
+    GET /developer/keys/{id}/usage, PUT/DELETE /developer/rate-limits/
+    {key_id}), instead of the clean 404 they all otherwise return for an
+    unknown key. Caught here at the source with a real (unmocked) DB
+    session, not the heavily-mocked test_developer_keys.py -- that file
+    never actually reached asyncpg, which is why this went unnoticed."""
+
+    @pytest.mark.asyncio
+    async def test_non_uuid_key_id_raises_404_not_500(self):
+        from api.routes.developer import _fetch_owned_key
+        from fastapi import HTTPException
+
+        with pytest.raises(HTTPException) as exc_info:
+            await _fetch_owned_key("nonexistent-key-id", "some_user")
+        assert exc_info.value.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_empty_string_key_id_raises_404_not_500(self):
+        from api.routes.developer import _fetch_owned_key
+        from fastapi import HTTPException
+
+        with pytest.raises(HTTPException) as exc_info:
+            await _fetch_owned_key("", "some_user")
+        assert exc_info.value.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_well_formed_but_nonexistent_uuid_still_404(self):
+        """Guards against an over-broad fix -- a syntactically valid UUID
+        that simply doesn't match any row must still 404 via the real DB
+        lookup, not the new shape-check short-circuit."""
+        from api.routes.developer import _fetch_owned_key
+        from fastapi import HTTPException
+        import uuid
+
+        with pytest.raises(HTTPException) as exc_info:
+            await _fetch_owned_key(str(uuid.uuid4()), "some_user")
+        assert exc_info.value.status_code == 404

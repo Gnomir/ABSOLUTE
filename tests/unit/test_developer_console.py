@@ -33,23 +33,49 @@ from fastapi.testclient import TestClient
 _USER = {"user_id": "console_user", "sub": "console_user", "role": "user"}
 
 
+def _clear_developer_state() -> None:
+    """K-443/K-444 (30.09.2026): notification rules and team members now
+    live in real DB tables, not the removed _NOTIFICATION_RULES/
+    _TEAM_MEMBERS dicts. Plain sync psycopg2, not the async engine --
+    see test_developer_partner.py's _clear_partner_apps() for why
+    asyncio.run() here would corrupt TestClient's own event-loop-bound
+    connection pool."""
+    import os
+    password = os.environ.get("DB_PASSWORD", "")
+    if not password:
+        return  # SQLite dev fallback -- table is fresh per test DB file anyway
+    import psycopg2
+    conn = psycopg2.connect(
+        host=os.environ.get("DB_HOST", "127.0.0.1"),
+        port=int(os.environ.get("DB_PORT", "5432")),
+        dbname=os.environ.get("DB_NAME", "absolute"),
+        user=os.environ.get("DB_USER", "absolute"),
+        password=password,
+        connect_timeout=5,
+    )
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM developer_notification_rules")
+        cur.execute("DELETE FROM developer_team_members")
+        conn.commit()
+    finally:
+        conn.close()
+
+
 @pytest.fixture()
 def client():
     pytest.importorskip("numpy", reason="numpy required for full app")
     from api.gateway import create_app
     from api.middleware.jwt_auth import get_current_user
-    import api.routes.developer as dev_mod
 
     _app = create_app()
     _app.dependency_overrides[get_current_user] = lambda: _USER
-    dev_mod._TEAM_MEMBERS.clear()
-    dev_mod._NOTIFICATION_RULES.clear()
+    _clear_developer_state()
 
     with TestClient(_app, raise_server_exceptions=False) as c:
         yield c
 
-    dev_mod._TEAM_MEMBERS.clear()
-    dev_mod._NOTIFICATION_RULES.clear()
+    _clear_developer_state()
 
 
 @pytest.fixture()
@@ -138,18 +164,24 @@ class TestConsoleEndpoint:
         assert data["last_updated"]
 
     def test_team_members_reflects_invites(self, client):
-        import api.routes.developer as dev_mod
-        dev_mod._TEAM_MEMBERS["console_user"] = [{"id": "x1"}, {"id": "x2"}]
+        """K-444 (30.09.2026): members now live in a real DB table,
+        created through the real endpoint instead of writing into the
+        removed _TEAM_MEMBERS dict directly."""
+        client.post("/api/v1/developer/team/invite", json={"email": "x1@example.com"})
+        client.post("/api/v1/developer/team/invite", json={"email": "x2@example.com"})
         data = client.get("/api/v1/developer/console").json()
         assert data["team_members"] == 2
-        dev_mod._TEAM_MEMBERS.clear()
 
     def test_notification_rules_reflects_rules(self, client):
-        import api.routes.developer as dev_mod
-        dev_mod._NOTIFICATION_RULES["console_user"] = [{"id": "r1"}]
+        """K-443 (30.09.2026): rules now live in a real DB table, created
+        through the real endpoint instead of writing into the removed
+        _NOTIFICATION_RULES dict directly."""
+        client.post("/api/v1/developer/notifications", json={
+            "trigger_type": "usage_pct", "threshold": 80,
+            "channel": "email", "destination": "dev@example.com",
+        })
         data = client.get("/api/v1/developer/console").json()
         assert data["notification_rules"] == 1
-        dev_mod._NOTIFICATION_RULES.clear()
 
 
 class TestConsoleHealthHelper:

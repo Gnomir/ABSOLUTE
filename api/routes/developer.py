@@ -1018,8 +1018,6 @@ async def webhook_events(
 
 # ── Notification rules (in-memory MVP) ───────────────────────────────────────
 
-_NOTIFICATION_RULES: dict[str, list] = {}  # user_id → list[rule_dict]
-
 _VALID_TRIGGERS  = {"usage_pct", "error_rate", "daily_limit", "calls_spike"}
 _VALID_CHANNELS  = {"email", "webhook"}
 
@@ -1069,10 +1067,34 @@ class NotificationRuleCreate(BaseModel):
         return v
 
 
+def _notification_rule_row_to_dict(row) -> dict:
+    """Same JSON shape the original in-memory dict returned."""
+    return {
+        "id":           row.id,
+        "trigger_type": row.trigger_type,
+        "threshold":    row.threshold,
+        "channel":      row.channel,
+        "destination":  row.destination,
+        "enabled":      row.enabled,
+        "created_at":   row.created_at.isoformat(),
+    }
+
+
 @router.get("/developer/notifications")
 async def list_notifications(current_user: dict = Depends(get_current_user)):
+    """K-443 (30.09.2026, audit/findings/K.md): persisted to PostgreSQL --
+    was a bare module-level dict, lost on every restart and split across
+    gunicorn workers in production. See NotificationRule's docstring."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import NotificationRule
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    return {"rules": _NOTIFICATION_RULES.get(user_id, [])}
+    async with AsyncSessionLocal() as session:
+        rows = (await session.execute(
+            select(NotificationRule).where(NotificationRule.user_id == user_id)
+        )).scalars().all()
+        return {"rules": [_notification_rule_row_to_dict(r) for r in rows]}
 
 
 @router.post("/developer/notifications", status_code=201)
@@ -1080,38 +1102,64 @@ async def create_notification(
     rule: NotificationRuleCreate,
     current_user: dict = Depends(get_current_user),
 ):
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import NotificationRule
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    new_rule = {
-        "id":           secrets.token_hex(8),
-        "trigger_type": rule.trigger_type,
-        "threshold":    rule.threshold,
-        "channel":      rule.channel,
-        "destination":  rule.destination,
-        "enabled":      True,
-        "created_at":   datetime.now(timezone.utc).isoformat(),
-    }
-    _NOTIFICATION_RULES.setdefault(user_id, []).append(new_rule)
-    return new_rule
+    async with AsyncSessionLocal() as session:
+        row = NotificationRule(
+            id=secrets.token_hex(8),
+            user_id=user_id,
+            trigger_type=rule.trigger_type,
+            threshold=rule.threshold,
+            channel=rule.channel,
+            destination=rule.destination,
+            enabled=True,
+        )
+        session.add(row)
+        await session.commit()
+        await session.refresh(row)
+        return _notification_rule_row_to_dict(row)
 
 
 @router.delete("/developer/notifications/{rule_id}", status_code=204)
 async def delete_notification(rule_id: str, current_user: dict = Depends(get_current_user)):
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import NotificationRule
+    from sqlalchemy import select, delete
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    rules = _NOTIFICATION_RULES.get(user_id, [])
-    updated = [r for r in rules if r["id"] != rule_id]
-    if len(updated) == len(rules):
-        raise HTTPException(status_code=404, detail="Правило сповіщень не знайдено")
-    _NOTIFICATION_RULES[user_id] = updated
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(NotificationRule).where(
+                NotificationRule.id == rule_id, NotificationRule.user_id == user_id,
+            )
+        )).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Правило сповіщень не знайдено")
+        await session.execute(delete(NotificationRule).where(NotificationRule.id == rule_id))
+        await session.commit()
 
 
 @router.put("/developer/notifications/{rule_id}/toggle")
 async def toggle_notification(rule_id: str, current_user: dict = Depends(get_current_user)):
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import NotificationRule
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    for rule in _NOTIFICATION_RULES.get(user_id, []):
-        if rule["id"] == rule_id:
-            rule["enabled"] = not rule["enabled"]
-            return rule
-    raise HTTPException(status_code=404, detail="Правило сповіщень не знайдено")
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(NotificationRule).where(
+                NotificationRule.id == rule_id, NotificationRule.user_id == user_id,
+            )
+        )).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Правило сповіщень не знайдено")
+        row.enabled = not row.enabled
+        await session.commit()
+        await session.refresh(row)
+        return _notification_rule_row_to_dict(row)
 
 
 # ── Partner Program (in-memory MVP) ──────────────────────────────────────────
@@ -1301,8 +1349,6 @@ async def partner_review(
 
 # ── Rate Limit overrides (in-memory MVP) ─────────────────────────────────────
 
-_RATE_LIMIT_OVERRIDES: dict[str, dict] = {}   # key_id → override_dict
-
 _RATE_LIMIT_PRESETS = [
     {"preset_id": "hobby",      "label": "Hobby",       "rpm": 10,     "daily": 1_000,   "description": "10 rpm · 1K/day — for personal projects"},
     {"preset_id": "developer",  "label": "Developer",   "rpm": 100,    "daily": 10_000,  "description": "100 rpm · 10K/day — standard dev tier"},
@@ -1334,12 +1380,17 @@ async def rate_limit_presets():
 
 @router.get("/developer/rate-limits")
 async def list_rate_limits(current_user: dict = Depends(get_current_user)):
-    """Return effective rate limits for all user's active keys."""
-    user_id = current_user.get("user_id") or current_user.get("sub")
+    """Return effective rate limits for all user's active keys.
 
+    K-445 (30.09.2026, audit/findings/K.md): overrides now persisted to
+    PostgreSQL -- was a bare module-level dict, lost on every restart
+    and split across gunicorn workers in production. See
+    RateLimitOverride's docstring."""
     from api.db.database import AsyncSessionLocal
-    from api.db.models import DeveloperApiKey
+    from api.db.models import DeveloperApiKey, RateLimitOverride
     from sqlalchemy import select
+
+    user_id = current_user.get("user_id") or current_user.get("sub")
 
     async with AsyncSessionLocal() as session:
         result = await session.execute(
@@ -1350,22 +1401,29 @@ async def list_rate_limits(current_user: dict = Depends(get_current_user)):
         )
         rows = result.scalars().all()
 
+        overrides = {
+            o.key_id: o for o in (await session.execute(
+                select(RateLimitOverride).where(
+                    RateLimitOverride.key_id.in_([str(r.id) for r in rows])
+                )
+            )).scalars().all()
+        }
+
     items = []
     for row in rows:
-        key_id = str(row.id)
-        override = _RATE_LIMIT_OVERRIDES.get(key_id)
+        override = overrides.get(str(row.id))
         items.append({
-            "key_id":           key_id,
+            "key_id":           str(row.id),
             "key_prefix":       row.key_prefix,
             "name":             row.name,
             "tier":             row.tier,
             "tier_rpm":         row.rate_limit_per_min,
             "tier_daily":       row.daily_call_limit,
-            "override_rpm":     override["rpm"]         if override else None,
-            "override_daily":   override["daily_limit"] if override else None,
-            "effective_rpm":    override["rpm"]         if override else row.rate_limit_per_min,
-            "effective_daily":  override["daily_limit"] if override else row.daily_call_limit,
-            "note":             override["note"]        if override else "",
+            "override_rpm":     override.rpm         if override else None,
+            "override_daily":   override.daily_limit if override else None,
+            "effective_rpm":    override.rpm         if override else row.rate_limit_per_min,
+            "effective_daily":  override.daily_limit if override else row.daily_call_limit,
+            "note":             override.note        if override else "",
             "has_override":     override is not None,
         })
     return {"items": items, "total": len(items)}
@@ -1378,6 +1436,10 @@ async def set_rate_limit_override(
     current_user: dict = Depends(get_current_user),
 ):
     """Set a custom rate limit override for a key.  Cannot exceed tier ceiling."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import RateLimitOverride
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
     row = await _fetch_owned_key(key_id, user_id)
     tier_max = _MAX_RPM_PER_TIER.get(row.tier, 100_000)
@@ -1386,12 +1448,20 @@ async def set_rate_limit_override(
             status_code=400,
             detail=f"rpm {body.rpm} перевищує стелю тарифу {tier_max} для тарифу '{row.tier}'",
         )
-    _RATE_LIMIT_OVERRIDES[key_id] = {
-        "rpm":         body.rpm,
-        "daily_limit": body.daily_limit,
-        "note":        body.note,
-        "updated_at":  datetime.now(timezone.utc).isoformat(),
-    }
+    async with AsyncSessionLocal() as session:
+        existing = (await session.execute(
+            select(RateLimitOverride).where(RateLimitOverride.key_id == key_id)
+        )).scalar_one_or_none()
+        if existing is not None:
+            existing.rpm = body.rpm
+            existing.daily_limit = body.daily_limit
+            existing.note = body.note
+            existing.updated_at = datetime.now(timezone.utc)
+        else:
+            session.add(RateLimitOverride(
+                key_id=key_id, rpm=body.rpm, daily_limit=body.daily_limit, note=body.note,
+            ))
+        await session.commit()
     return {
         "key_id":    key_id,
         "rpm":       body.rpm,
@@ -1407,11 +1477,20 @@ async def clear_rate_limit_override(
     current_user: dict = Depends(get_current_user),
 ):
     """Remove custom override — key falls back to tier defaults."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import RateLimitOverride
+    from sqlalchemy import select, delete
+
     user_id = current_user.get("user_id") or current_user.get("sub")
     await _fetch_owned_key(key_id, user_id)
-    if key_id not in _RATE_LIMIT_OVERRIDES:
-        raise HTTPException(status_code=404, detail="Перевизначення для цього ключа не знайдено")
-    del _RATE_LIMIT_OVERRIDES[key_id]
+    async with AsyncSessionLocal() as session:
+        existing = (await session.execute(
+            select(RateLimitOverride).where(RateLimitOverride.key_id == key_id)
+        )).scalar_one_or_none()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Перевизначення для цього ключа не знайдено")
+        await session.execute(delete(RateLimitOverride).where(RateLimitOverride.key_id == key_id))
+        await session.commit()
 
 
 # ── API Status (static snapshot + incident history) ──────────────────────────
@@ -1611,8 +1690,6 @@ async def developer_logs(
 
 # ── Team / Collaborators (in-memory MVP) ─────────────────────────────────────
 
-_TEAM_MEMBERS: dict[str, list] = {}   # owner_user_id → list[member_dict]
-
 _VALID_ROLES = {"viewer", "developer", "admin"}
 
 
@@ -1647,12 +1724,37 @@ class TeamRoleUpdate(BaseModel):
         return v
 
 
+def _team_member_row_to_dict(row) -> dict:
+    """Same JSON shape the original in-memory dict returned."""
+    return {
+        "id":          row.id,
+        "email":       row.email,
+        "role":        row.role,
+        "note":        row.note,
+        "status":      row.status,
+        "invited_at":  row.invited_at.isoformat(),
+        "joined_at":   row.joined_at.isoformat() if row.joined_at else None,
+    }
+
+
 @router.get("/developer/team")
 async def list_team(current_user: dict = Depends(get_current_user)):
-    """List all team members for the authenticated user's account."""
+    """List all team members for the authenticated user's account.
+
+    K-444 (30.09.2026, audit/findings/K.md): persisted to PostgreSQL --
+    was a bare module-level dict, lost on every restart and split across
+    gunicorn workers in production. See TeamMember's docstring."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import TeamMember
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    members = _TEAM_MEMBERS.get(user_id, [])
-    return {"members": members, "total": len(members)}
+    async with AsyncSessionLocal() as session:
+        rows = (await session.execute(
+            select(TeamMember).where(TeamMember.owner_user_id == user_id)
+        )).scalars().all()
+        members = [_team_member_row_to_dict(r) for r in rows]
+        return {"members": members, "total": len(members)}
 
 
 @router.post("/developer/team/invite", status_code=201)
@@ -1661,21 +1763,31 @@ async def invite_team_member(
     current_user: dict = Depends(get_current_user),
 ):
     """Invite a collaborator by email. Returns 409 if already invited."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import TeamMember
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    existing = _TEAM_MEMBERS.get(user_id, [])
-    if any(m["email"] == body.email for m in existing):
-        raise HTTPException(status_code=409, detail="Учасника вже запрошено.")
-    member = {
-        "id":          secrets.token_hex(8),
-        "email":       body.email,
-        "role":        body.role,
-        "note":        body.note,
-        "status":      "pending",
-        "invited_at":  datetime.now(timezone.utc).isoformat(),
-        "joined_at":   None,
-    }
-    _TEAM_MEMBERS.setdefault(user_id, []).append(member)
-    return member
+    async with AsyncSessionLocal() as session:
+        existing = (await session.execute(
+            select(TeamMember).where(
+                TeamMember.owner_user_id == user_id, TeamMember.email == body.email,
+            )
+        )).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="Учасника вже запрошено.")
+        row = TeamMember(
+            id=secrets.token_hex(8),
+            owner_user_id=user_id,
+            email=body.email,
+            role=body.role,
+            note=body.note,
+            status="pending",
+        )
+        session.add(row)
+        await session.commit()
+        await session.refresh(row)
+        return _team_member_row_to_dict(row)
 
 
 @router.delete("/developer/team/{member_id}", status_code=204)
@@ -1684,12 +1796,21 @@ async def remove_team_member(
     current_user: dict = Depends(get_current_user),
 ):
     """Remove a team member."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import TeamMember
+    from sqlalchemy import select, delete
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    members = _TEAM_MEMBERS.get(user_id, [])
-    updated = [m for m in members if m["id"] != member_id]
-    if len(updated) == len(members):
-        raise HTTPException(status_code=404, detail="Учасника не знайдено.")
-    _TEAM_MEMBERS[user_id] = updated
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(TeamMember).where(
+                TeamMember.id == member_id, TeamMember.owner_user_id == user_id,
+            )
+        )).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Учасника не знайдено.")
+        await session.execute(delete(TeamMember).where(TeamMember.id == member_id))
+        await session.commit()
 
 
 @router.put("/developer/team/{member_id}/role")
@@ -1699,12 +1820,23 @@ async def update_team_role(
     current_user: dict = Depends(get_current_user),
 ):
     """Change a team member's role."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import TeamMember
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    for m in _TEAM_MEMBERS.get(user_id, []):
-        if m["id"] == member_id:
-            m["role"] = body.role
-            return m
-    raise HTTPException(status_code=404, detail="Учасника не знайдено.")
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(TeamMember).where(
+                TeamMember.id == member_id, TeamMember.owner_user_id == user_id,
+            )
+        )).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Учасника не знайдено.")
+        row.role = body.role
+        await session.commit()
+        await session.refresh(row)
+        return _team_member_row_to_dict(row)
 
 
 # ── Playground (interactive API tester) ──────────────────────────────────────
@@ -1920,8 +2052,6 @@ async def run_playground(
 
 # ── Developer Settings (in-memory MVP) ───────────────────────────────────────
 
-_DEVELOPER_SETTINGS: dict[str, dict] = {}   # user_id → settings dict
-
 _SETTINGS_DEFAULTS: dict = {
     "notification_email":    "",          # empty = use account email
     "default_engine":        "auto",      # auto | rust_native | wasm_log_scalar
@@ -1974,9 +2104,32 @@ class DeveloperSettingsUpdate(BaseModel):
 
 @router.get("/developer/settings")
 async def get_developer_settings(current_user: dict = Depends(get_current_user)):
-    """Return the developer's current settings (defaults applied if not yet saved)."""
+    """Return the developer's current settings (defaults applied if not
+    yet saved).
+
+    K-447 (30.09.2026, audit/findings/K.md): persisted to PostgreSQL --
+    was a bare module-level dict, lost on every restart and split
+    across gunicorn workers in production. See DeveloperSettings's
+    docstring."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import DeveloperSettings
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
-    return {**_SETTINGS_DEFAULTS, **_DEVELOPER_SETTINGS.get(user_id, {})}
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(DeveloperSettings).where(DeveloperSettings.user_id == user_id)
+        )).scalar_one_or_none()
+        if row is None:
+            return dict(_SETTINGS_DEFAULTS)
+        return {
+            "notification_email":    row.notification_email,
+            "default_engine":        row.default_engine,
+            "timezone":              row.timezone,
+            "webhook_retry_count":   row.webhook_retry_count,
+            "key_expiry_alert_days": row.key_expiry_alert_days,
+            "rate_limit_alert_pct":  row.rate_limit_alert_pct,
+        }
 
 
 @router.put("/developer/settings")
@@ -1985,9 +2138,23 @@ async def update_developer_settings(
     current_user: dict = Depends(get_current_user),
 ):
     """Save developer settings (full replace — all fields required)."""
+    from api.db.database import AsyncSessionLocal
+    from api.db.models import DeveloperSettings
+    from sqlalchemy import select
+
     user_id = current_user.get("user_id") or current_user.get("sub")
     settings = body.model_dump()
-    _DEVELOPER_SETTINGS[user_id] = settings
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(DeveloperSettings).where(DeveloperSettings.user_id == user_id)
+        )).scalar_one_or_none()
+        if row is not None:
+            for k, v in settings.items():
+                setattr(row, k, v)
+            row.updated_at = datetime.now(timezone.utc)
+        else:
+            session.add(DeveloperSettings(user_id=user_id, **settings))
+        await session.commit()
     return settings
 
 
@@ -2022,9 +2189,20 @@ async def get_developer_console(current_user: dict = Depends(get_current_user)):
     keys_total  = 1 + (h % 3)
     keys_active = keys_total  # all active by default for new users
 
-    # In-memory aggregates
-    team_count    = len(_TEAM_MEMBERS.get(user_id, []))
-    notif_count   = len(_NOTIFICATION_RULES.get(user_id, []))
+    # Team member + notification rule counts (K-443/K-444: now real DB
+    # row counts, not in-memory dicts)
+    from api.db.database import AsyncSessionLocal as _AsyncSessionLocal
+    from api.db.models import NotificationRule as _NotificationRule, TeamMember as _TeamMember
+    from sqlalchemy import select as _select, func as _sql_func
+    async with _AsyncSessionLocal() as _session:
+        notif_count = (await _session.execute(
+            _select(_sql_func.count()).select_from(_NotificationRule)
+            .where(_NotificationRule.user_id == user_id)
+        )).scalar() or 0
+        team_count = (await _session.execute(
+            _select(_sql_func.count()).select_from(_TeamMember)
+            .where(_TeamMember.owner_user_id == user_id)
+        )).scalar() or 0
 
     # Webhook count — synthetic (0–2)
     webhook_count = h % 3
@@ -2588,6 +2766,20 @@ def _require_dev_key(request: Request) -> None:
 
 
 async def _fetch_owned_key(key_id: str, user_id: str):
+    """K-446 (30.09.2026, follow-up architectural review after K-442):
+    live-reproduced -- a non-UUID-shaped key_id (a typo, or an
+    adversarial probe) used to crash with a raw asyncpg DataError
+    ("invalid UUID ...") surfacing as an unhandled HTTP 500, instead of
+    the clean 404 every caller of this helper expects for an unknown
+    key. DeveloperApiKey.id is a UUID column -- validate the shape
+    up front and treat "not even a valid id" the same as "not found",
+    consistent with every other 404 this function already returns."""
+    import uuid as _uuid
+    try:
+        _uuid.UUID(key_id)
+    except (ValueError, AttributeError, TypeError):
+        raise HTTPException(status_code=404, detail="Ключ не знайдено.")
+
     from api.db.database import AsyncSessionLocal
     from api.db.models import DeveloperApiKey
     from sqlalchemy import select

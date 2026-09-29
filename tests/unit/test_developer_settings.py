@@ -30,8 +30,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-_USER_A = {"user_id": "settings_user_a", "sub": "settings_user_a", "role": "user"}
-_USER_B = {"user_id": "settings_user_b", "sub": "settings_user_b", "role": "user"}
+_USER_A_ID = "settings_user_a"
+_USER_B_ID = "settings_user_b"
 
 _VALID_SETTINGS = {
     "notification_email":    "alerts@company.com",
@@ -43,33 +43,55 @@ _VALID_SETTINGS = {
 }
 
 
+def _clear_developer_settings() -> None:
+    """K-447 (30.09.2026): settings now live in a real DB table
+    (developer_settings), not the removed _DEVELOPER_SETTINGS dict.
+    Plain sync psycopg2, not the async engine -- see
+    test_developer_partner.py's _clear_partner_apps() for why
+    asyncio.run() here would corrupt TestClient's own event-loop-bound
+    connection pool."""
+    import os
+    password = os.environ.get("DB_PASSWORD", "")
+    if not password:
+        return  # SQLite dev fallback -- table is fresh per test DB file anyway
+    import psycopg2
+    conn = psycopg2.connect(
+        host=os.environ.get("DB_HOST", "127.0.0.1"),
+        port=int(os.environ.get("DB_PORT", "5432")),
+        dbname=os.environ.get("DB_NAME", "absolute"),
+        user=os.environ.get("DB_USER", "absolute"),
+        password=password,
+        connect_timeout=5,
+    )
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM developer_settings")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _as_user(app, user_id: str = _USER_A_ID) -> None:
+    from api.middleware.jwt_auth import get_current_user
+    app.dependency_overrides[get_current_user] = lambda u=user_id: {"user_id": u, "sub": u, "role": "user"}
+
+
 @pytest.fixture()
 def client():
+    """K-447: a single shared app/TestClient, identity swapped via
+    _as_user() -- NOT two separate create_app() instances (see
+    test_developer_partner.py's client fixture docstring for why two
+    TestClient instances doing real async DB I/O in one test corrupts
+    api/db/database.py's shared AsyncEngine connection pool)."""
     pytest.importorskip("numpy", reason="numpy required for full app")
     from api.gateway import create_app
-    from api.middleware.jwt_auth import get_current_user
-    import api.routes.developer as dev_mod
-
     _app = create_app()
-    _app.dependency_overrides[get_current_user] = lambda: _USER_A
-    dev_mod._DEVELOPER_SETTINGS.clear()
-
+    _as_user(_app)
     with TestClient(_app, raise_server_exceptions=False) as c:
+        _clear_developer_settings()
         yield c
-
-    dev_mod._DEVELOPER_SETTINGS.clear()
-
-
-@pytest.fixture()
-def client_b():
-    pytest.importorskip("numpy", reason="numpy required for full app")
-    from api.gateway import create_app
-    from api.middleware.jwt_auth import get_current_user
-
-    _app = create_app()
-    _app.dependency_overrides[get_current_user] = lambda: _USER_B
-    with TestClient(_app, raise_server_exceptions=False) as c:
-        yield c
+    _app.dependency_overrides.clear()
+    _clear_developer_settings()
 
 
 @pytest.fixture()
@@ -176,11 +198,9 @@ class TestPutSettings:
 
 
 class TestUserIsolation:
-    def test_settings_isolated_between_users(self, client, client_b):
-        import api.routes.developer as dev_mod
-        dev_mod._DEVELOPER_SETTINGS.clear()
-
+    def test_settings_isolated_between_users(self, client):
         client.put("/api/v1/developer/settings", json={**_VALID_SETTINGS, "default_engine": "rust_native"})
-        data_b = client_b.get("/api/v1/developer/settings").json()
+        _as_user(client.app, _USER_B_ID)
+        data_b = client.get("/api/v1/developer/settings").json()
         # User B sees defaults, not user A's custom settings
         assert data_b["default_engine"] == "auto"
