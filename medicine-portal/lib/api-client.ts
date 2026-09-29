@@ -170,7 +170,7 @@ apiClient.interceptors.response.use(
 // validation error (not a manual 400/404/etc.) comes back. Normalize both
 // shapes here once instead of re-implementing (and re-breaking) this per page.
 export function extractApiError(err: unknown, fallback: string): string {
-    const e = err as { response?: { data?: { detail?: unknown } }; message?: string };
+    const e = err as { response?: { data?: { detail?: unknown } }; message?: string; code?: string };
     const detail = e?.response?.data?.detail;
     if (typeof detail === 'string') return detail;
     if (Array.isArray(detail)) {
@@ -180,6 +180,25 @@ export function extractApiError(err: unknown, fallback: string): string {
         if (joined) return joined;
     } else if (detail && typeof detail === 'object' && 'msg' in detail) {
         return String((detail as { msg: unknown }).msg);
+    }
+    // K-435 (30.09.2026, site-wide adversarial-input audit): a client-side
+    // timeout (apiClient's 10s axios default, api-client.ts:13) or network
+    // failure never reaches error.response at all -- e.message is then
+    // axios's own raw English string ("timeout of 10000ms exceeded",
+    // "Network Error"), which every one of this function's ~19 call sites
+    // across the site would otherwise surface verbatim to a Ukrainian-
+    // speaking user. Live-reproduced on /library: screening a real
+    // 84588-compound library via the synchronous endpoint (no background
+    // mode) exceeded the 10s client timeout and showed exactly this raw
+    // string. Detected by absence of error.response (a real HTTP response,
+    // even an error one, always has it) rather than by message-sniffing a
+    // specific provider's wording, so this also covers e.g. Chrome's
+    // "Network Error" and Firefox's differently-worded equivalent.
+    if (!e?.response && e?.message) {
+        const isTimeout = e.code === 'ECONNABORTED' || /timeout/i.test(e.message);
+        return isTimeout
+            ? 'Перевищено час очікування відповіді сервера — спробуйте ще раз.'
+            : 'Немає з’єднання з сервером — перевірте мережу та спробуйте ще раз.';
     }
     return e?.message ?? fallback;
 }

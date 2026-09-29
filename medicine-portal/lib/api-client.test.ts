@@ -45,9 +45,23 @@ test('extractApiError: empty validation array falls through to fallback', () => 
   assert.equal(extractApiError(err, 'fallback'), 'fallback');
 });
 
-test('extractApiError: network error (no response) falls back to err.message', () => {
+test('extractApiError: network error (no response) is translated, not raw axios English', () => {
+  // K-435 (30.09.2026): this used to return the raw 'Network Error' string
+  // verbatim -- live-reproduced on /library showing "timeout of 10000ms
+  // exceeded" to a Ukrainian-speaking user on a real 84588-compound screen.
   const err = { message: 'Network Error' };
-  assert.equal(extractApiError(err, 'fallback'), 'Network Error');
+  assert.equal(
+    extractApiError(err, 'fallback'),
+    'Немає з’єднання з сервером — перевірте мережу та спробуйте ще раз.',
+  );
+});
+
+test('extractApiError: client-side axios timeout (no response) is translated with timeout-specific wording', () => {
+  const err = { message: 'timeout of 10000ms exceeded', code: 'ECONNABORTED' };
+  assert.equal(
+    extractApiError(err, 'fallback'),
+    'Перевищено час очікування відповіді сервера — спробуйте ще раз.',
+  );
 });
 
 test('extractApiError: completely unrecognized shape falls back to the fallback string', () => {
