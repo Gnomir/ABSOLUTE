@@ -23351,4 +23351,142 @@ healthy — `docker logs absolute-api` показував нескінченни
 
 ---
 
+## K-427 (30.09.2026) — Повний аудит сайту: `/pharma-chem/batch-lookup` приймав хімічно невалідний SMILES як "found=true" (adversarial-input тестування, партнер: "вводи в форми різні дані, щоб виявити погрішності")
+
+**Контекст:** партнер прямо попросив повний аудит усіх інструментів
+сайту з активним вводом різноманітних (включно з навмисно поганими)
+даних у форми, з фіксацією й виправленням знайденого. Перший живий тест
+на `/screen` (target=фейковий білок, compounds включно з
+`CC(C)(C)(C)(C)(C)(C)`) виявив цю знахідку.
+
+**Живо відтворено:** `CC(C)(C)(C)(C)(C)(C)` — вуглець із 7 замісниками,
+хімічно неможлива структура (`rdkit.Chem.MolFromSmiles` -> `None`,
+`"Explicit valence for atom # 1 C, 7, is greater than permitted"`).
+`curl POST /pharma-chem/batch-lookup` повернув `{"found": true, "cid":
+null, "formula": "", "mw": 0.0, "smiles": "CC(C)(C)(C)(C)(C)(C)"}`.
+Подальший `/pharma/screen-smiles` порахував і показав користувачу
+правдоподібні числа (binding=-6.38 ккал/моль, IC50=31717.8 нМ, QED=0.61,
+hERG:LOW, FRAGMENT) для сполуки, якої фізично не існує — без жодного
+попередження.
+
+**Корінь:** `api/utils/molecule_resolver.py::_resolve_from_pubchem`'s
+"direct SMILES, CID не знайдено" fallback (задуманий для легітимного
+кейсу — власна/нова сполука, якої просто ще немає в PubChem) повертав
+вхідний рядок як є, без перевірки через RDKit. `MoleculeInfo.ok`
+перевіряв лише `bool(self.smiles)`, не хімічну валідність.
+
+**Виправлено:** додано `_is_valid_smiles()` (`Chem.MolFromSmiles(...)
+is not None`, fail-closed при помилці RDKit), застосовано в ОБОХ
+direct_smiles fallback-гілках (основна + `except`-гілка на мережевий
+збій). Невалідний SMILES тепер `found=false`, `error="Invalid SMILES
+(not a real molecule, RDKit rejected it): ..."`.
+
+**Тести:** 2 нових у `tests/unit/test_molecule_resolver.py`
+(`TestDirectSmilesFallbackValidatesRDKit`) — файл 8/8 passed.
+
+**Живо перевірено на перебудованому контейнері:** `CC(C)(C)(C)(C)(C)(C)`
+тепер коректно відхиляється; Ibuprofen/CCO (реальні) і
+"asdkjhaskjdh!!!" (сміття) далі працюють як раніше — без регресій.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ живо перевірено, реальний RDKit-виклик |
+| 2. API | ✅ живо перевірено на перебудованому контейнері |
+
+**Файли:** `api/utils/molecule_resolver.py`, `tests/unit/
+test_molecule_resolver.py`.
+
+---
+
+## K-428 (30.09.2026) — Повний аудит сайту: `/pharma/fold` падав сирим 500 на невалідній послідовності амінокислот
+
+**Живо відтворено:** `POST /pharma/fold` з `sequence="MKT123XYZ!!!qazJOU"`
+(цифри/малі літери/пунктуація/нестандартні літери) через UI (`/chem` →
+Згортання білка) дав `{"detail": "Internal server error"}` (сирий 500).
+
+**Корінь:** `engines/vita_engine.py::fold_protein()` має власну
+валідацію (VE-001: `raise ValueError(f"Invalid amino acids:
+{invalid_chars}...")`), але `api/routes/pharma.py::fold_protein()`
+(route-хендлер) викликав `vita.fold_protein(body.sequence)` БЕЗ
+`try/except` — `ValueError` пролітав неперехопленим у дефолтний
+FastAPI-хендлер. `FoldRequest`-схема Pydantic перевіряє лише довжину
+(`min_length=1, max_length=5000`), не набір символів.
+
+**Перевірено й спростовано побічно** (щоб не гаяти час наступної
+сесії): від'ємна температура (`temperature_k`) окремо вже коректно
+відхиляється Pydantic (`ge=200, le=400`) — початковий підозрюваний баг
+виявився моєю ж помилкою тестування (невірна назва поля `"temperature"`
+замість `"temperature_k"` в ручному curl-запиті).
+
+**Виправлено:** `try/except ValueError` навколо виклику ->
+`HTTPException(400, f"Некоректна послідовність амінокислот: {e}")`.
+
+**Тести:** новий `test_fold_invalid_amino_acids_rejected_not_500`
+(`tests/unit/test_pharma.py::TestProteinFolding`) — файл 133/133,
+повний `test_pharma.py` 133/133.
+
+**Живо перевірено на перебудованому контейнері:** тепер `400` з
+`"Некоректна послідовність амінокислот: Invalid amino acids: {...}.
+Valid: frozenset({...})"`. Дрібний, не блокуючий залишок: внутрішнє
+повідомлення від `vita_engine.py` — сире англійською + Python
+`frozenset({...})`-repr, вартий косметичного полишу наступної сесії.
+
+**Систематичний ризик, НЕ досліджено далі цим проходом:**
+`api/routes/pharma.py` не має ЖОДНОГО іншого `except ValueError` у
+всьому файлі — інші виклики рушіїв можуть мати той самий клас бага.
+Потрібен систематичний прохід по всіх pharma-роутах наступної сесії
+(деталі — `docs/roadmaps/ROADMAP_SITE_AUDIT_FINDINGS_2026-09-30.md`).
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1. Ядро/алгоритм | ✅ (валідація вже існувала в `vita_engine.py`) |
+| 2. API | ✅ живо перевірено на перебудованому контейнері |
+
+**Файли:** `api/routes/pharma.py`, `tests/unit/test_pharma.py`.
+
+---
+
+## K-429 (30.09.2026) — Повний аудит сайту: `/compliance` досі пропонував "finance"/"logistics" у списку доменів — backend уже їх відхиляє
+
+**Живо відтворено:** `medicine-portal/app/(dashboard)/compliance/
+page.tsx` (Pre-Compliance Dry Run Toolkit) мав хардкоджений `DOMAINS =
+['pharma', 'finance', 'defense', 'government', 'logistics', 'chemistry',
+...]`. Це — жива регресія від видалення logistics/finance з
+`api/utils/eu_ai_act.py`'s `AISystemDomain` enum (сьогоднішня Фаза C +
+попередня K-412): `curl POST /compliance/article9/assess` з
+`"domain":"finance"` повертає `422 Value error, Недійсний домен
+'finance'. Допустимі: ['chemistry', 'defense', 'generic', 'government',
+'neural_architecture_search', 'pharma']`.
+
+**Перевірено grep'ом:** це ЄДИНЕ місце в `medicine-portal/` з таким
+хардкодом — не системний патерн.
+
+**Виправлено:** прибрано `'finance'`/`'logistics'` з масиву `DOMAINS`,
+синхронізовано з реальним backend-переліком. `npx tsc --noEmit` —
+чисто.
+
+**Живо перевірено на перебудованому `web`-образі:** `ДОМЕН` на
+`/compliance` тепер показує лише `pharma, defense, government,
+chemistry, neural_architecture_search, generic`.
+
+**Рівень готовності:**
+
+| Рівень | Статус |
+|---|---:|
+| 1-2. Ядро/API | ✅ (backend вже правильний, лише фронтенд відставав) |
+| 4. Сайт/UI | ✅ живо перевірено на перебудованому контейнері |
+
+**Файли:** `medicine-portal/app/(dashboard)/compliance/page.tsx`.
+
+**Повний перелік знахідок, ще не виправлених цим проходом** (сирі
+Pydantic-помилки на `/discover`, підозра на застарілі числа тестів на
+`/integrations`, систематичний ризик uncaught ValueError, та інше) —
+`docs/roadmaps/ROADMAP_SITE_AUDIT_FINDINGS_2026-09-30.md`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
