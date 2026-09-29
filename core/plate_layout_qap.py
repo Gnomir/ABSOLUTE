@@ -128,27 +128,27 @@ def solve_plate_layout(
 
     n = len(smiles_list)
     if n < 2:
-        raise ValueError("solve_plate_layout requires at least 2 compounds")
+        raise ValueError("Потрібно щонайменше 2 сполуки для розміщення на планшеті")
     if n > MAX_COMPOUNDS:
         raise ValueError(
-            f"solve_plate_layout supports at most {MAX_COMPOUNDS} compounds per call "
-            f"(got {n}) -- the QAP tabu search's O(n^3)/iteration cost makes larger "
-            f"plates impractically slow with this solver; see module docstring."
+            f"Максимум {MAX_COMPOUNDS} сполук за один виклик (отримано {n}) -- "
+            f"вартість QAP tabu-пошуку O(n^3)/ітерацію робить більші планшети "
+            f"непрактично повільними для цього розв'язувача; див. документацію модуля."
         )
     if plate_format not in _PLATE_GEOMETRY:
-        raise ValueError(f"unknown plate_format {plate_format!r}, expected one of {list(_PLATE_GEOMETRY)}")
+        raise ValueError(f"невідомий plate_format {plate_format!r}, очікується один з {list(_PLATE_GEOMETRY)}")
 
     geom = _PLATE_GEOMETRY[plate_format]
     n_wells = geom["rows"] * geom["cols"]
     if n > n_wells:
-        raise ValueError(f"{n} compounds exceeds the {n_wells}-well {plate_format} plate")
+        raise ValueError(f"{n} сполук перевищує місткість планшета {plate_format} ({n_wells} лунок)")
 
     fps = []
     valid_smiles = []
     for smi in smiles_list:
         mol = Chem.MolFromSmiles(smi) if smi else None
         if mol is None:
-            raise ValueError(f"unparseable SMILES: {smi!r}")
+            raise ValueError(f"нерозпізнаний SMILES: {smi!r}")
         fps.append(_morgan_fp(mol))
         valid_smiles.append(smi)
     fp_matrix = np.stack(fps)

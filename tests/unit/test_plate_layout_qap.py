@@ -59,11 +59,11 @@ class TestSolvePlateLayoutValidity:
         assert [a["smiles"] for a in result["assignments"]] == _ALL_SMILES
 
     def test_rejects_too_many_compounds(self):
-        with pytest.raises(ValueError, match="at most"):
+        with pytest.raises(ValueError, match="Максимум"):
             solve_plate_layout(["CC(=O)Oc1ccccc1C(=O)O"] * (MAX_COMPOUNDS + 1), plate_format="96")
 
     def test_rejects_unparseable_smiles(self):
-        with pytest.raises(ValueError, match="unparseable"):
+        with pytest.raises(ValueError, match="нерозпізнаний"):
             solve_plate_layout(["not_a_real_smiles!!!", "CC(=O)Oc1ccccc1C(=O)O"], plate_format="96")
 
     def test_rejects_single_compound(self):
