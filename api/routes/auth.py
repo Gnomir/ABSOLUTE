@@ -152,7 +152,12 @@ class RegisterRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=255)
     password: str = Field(..., min_length=12, max_length=256)
     phone: str = Field(..., min_length=10, max_length=20)
-    company: Optional[str] = None
+    # K-439 (30.09.2026): was unbounded -- the users.company DB column is
+    # String(128) (alembic/versions/users_002_add_profile_columns.py), the
+    # same bound ProfileUpdateRequest.company already enforces below. An
+    # over-length value here previously risked a raw DB error surfacing as
+    # an opaque 500 instead of a clean 422.
+    company: Optional[str] = Field(None, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -437,7 +442,8 @@ async def register(body: RegisterRequest, request: Request, background_tasks: Ba
         if auth._get_user_hash(body.email) is not None:
             raise HTTPException(
                 status_code=400, detail="Користувач із цим email вже існує")
-        auth.register_user(body.email, body.password, role="user")
+        auth.register_user(body.email, body.password, role="user",
+                            phone=body.phone, company=body.company)
         logger.info(f"New user registered: {body.email}")
 
         # Send welcome email (non-blocking, best-effort).
@@ -835,6 +841,30 @@ async def verify_2fa(body: TwoFactorVerifyRequest, request: Request) -> TwoFacto
 
     user = await get_current_user(request)
     user_id = user.get("user_id", user.get("sub", ""))
+
+    # K-440 (30.09.2026, site-wide adversarial-input audit): this endpoint
+    # had NO dedicated brute-force lockout -- only api/middleware/
+    # rate_limiter.py's generic, cost-oriented API throughput limiter,
+    # which for ANY signed-in non-admin account resolves to 100 req/min
+    # here (tier="enterprise" 500rpm x the "/api/v1/auth/2fa/" 0.20
+    # multiplier -- live-confirmed by reading that middleware's actual
+    # decision path, api/middleware/rate_limiter.py:254-273). Against a
+    # 6-digit TOTP code with valid_window=1 (~3 valid codes per 90s window
+    # out of 1,000,000), that ceiling makes a sustained brute-force
+    # guessing attack statistically expected to succeed within roughly 2-3
+    # days of continuous requests -- not instant, but a real, completable
+    # attack against the layer specifically meant to survive an already-
+    # compromised password. /auth/login's own password step is protected
+    # by the much stricter, purpose-built _check_auth_rate_limit (10
+    # attempts/60s, escalating IP-level block) -- this brings the second
+    # factor up to the same standard as the first, keyed on this request's
+    # own JWT-verified user_id (not attacker-suppliable, unlike login's
+    # body.user_id) so it cannot be evaded by claiming a different account.
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_auth_rate_limit(client_ip, user_id):
+        raise HTTPException(
+            status_code=429, detail="Забагато спроб. Спробуйте пізніше.")
+
     auth = _get_auth()
     cache = get_cache()
 

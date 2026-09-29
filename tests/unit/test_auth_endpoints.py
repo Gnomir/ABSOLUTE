@@ -651,9 +651,63 @@ class TestRegisterEndpoint:
 
         assert result.user_id == "newuser@example.com"
         assert result.requires_verification is True
+        # K-439 (30.09.2026, site-wide adversarial-input audit): this
+        # assertion used to pin the exact bug it now guards against --
+        # register_user() was called WITHOUT phone/company, so both
+        # required (phone) and optional (company) values a new user
+        # provided and had regex-validated were silently discarded and
+        # never persisted. Live-confirmed on a real throwaway account:
+        # GET /auth/me came back phone:null, company:null right after a
+        # "successful" registration that had supplied both.
         mock_auth.register_user.assert_called_once_with(
-            "newuser@example.com", "StrongPass1!", role="user"
+            "newuser@example.com", "StrongPass1!", role="user",
+            phone="+380991234567", company=None,
         )
+
+    @pytest.mark.asyncio
+    async def test_register_passes_company_through(self):
+        """K-439: company is optional but, when supplied, must reach
+        register_user() too -- not just phone."""
+        from api.routes.auth import register, RegisterRequest
+
+        mock_request = MagicMock()
+        mock_request.client.host = "127.0.0.1"
+
+        mock_auth = MagicMock()
+        mock_auth._get_user_hash.return_value = None
+        mock_auth.register_user = MagicMock()
+
+        body = RegisterRequest(
+            email="withcompany@example.com",
+            password="StrongPass1!",
+            phone="+380991234567",
+            company="Test Company LLC",
+        )
+
+        with patch("api.routes.auth._get_auth", return_value=mock_auth):
+            await register(body=body, request=mock_request, background_tasks=BackgroundTasks())
+
+        mock_auth.register_user.assert_called_once_with(
+            "withcompany@example.com", "StrongPass1!", role="user",
+            phone="+380991234567", company="Test Company LLC",
+        )
+
+    def test_register_company_over_128_chars_rejected(self):
+        """K-439: RegisterRequest.company used to be unbounded while the
+        users.company DB column is String(128) (same bound
+        ProfileUpdateRequest.company already enforces) -- an over-length
+        value risked a raw DB error surfacing as an opaque 500 instead of
+        a clean 422."""
+        from api.routes.auth import RegisterRequest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            RegisterRequest(
+                email="toolong@example.com",
+                password="StrongPass1!",
+                phone="+380991234567",
+                company="X" * 129,
+            )
 
     @pytest.mark.asyncio
     async def test_register_success_sends_welcome_email(self):
@@ -1565,6 +1619,38 @@ class TestVerify2FAEndpoint:
                             await verify_2fa(body=body, request=mock_request)
         assert exc.value.status_code == 400
 
+    @pytest.mark.asyncio
+    async def test_rate_limited_after_repeated_attempts(self):
+        """K-440 (30.09.2026, site-wide adversarial-input audit): this
+        endpoint used to have NO dedicated brute-force lockout, relying
+        solely on the generic API-throughput rate limiter -- which
+        resolves to 100 req/min for any signed-in non-admin account
+        (live-confirmed by reading api/middleware/rate_limiter.py's actual
+        tier/multiplier math), making a sustained TOTP-guessing attack
+        statistically expected to succeed within ~2-3 days. Now protected
+        by the same _check_auth_rate_limit lockout that guards the
+        password step at /auth/login (10 attempts/60s)."""
+        from api.routes.auth import verify_2fa, TwoFactorVerifyRequest, _auth_rate_limit
+        from fastapi import HTTPException
+
+        mock_request = MagicMock()
+        mock_request.client.host = "6.6.6.6"
+
+        async def fake_get_current_user(req):
+            return {"user_id": "victim@test.com"}
+
+        import time
+        now = time.time()
+        _auth_rate_limit["6.6.6.6:victim@test.com"] = [now] * 5
+
+        body = TwoFactorVerifyRequest(code="000000")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=fake_get_current_user):
+            with patch("api.routes.auth._AUTH_RATE_LIMIT", 5):
+                with pytest.raises(HTTPException) as exc:
+                    await verify_2fa(body=body, request=mock_request)
+        assert exc.value.status_code == 429
 
 def _real_hash_password(password: str) -> str:
     import hashlib

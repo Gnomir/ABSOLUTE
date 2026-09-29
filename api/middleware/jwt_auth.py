@@ -202,7 +202,8 @@ class JWTAuthManager:
         finally:
             conn.close()
 
-    def register_user(self, user_id: str, password: str, role: str = "user") -> None:
+    def register_user(self, user_id: str, password: str, role: str = "user",
+                       phone: Optional[str] = None, company: Optional[str] = None) -> None:
         """
         Register a user with hashed credentials — persisted to PostgreSQL.
 
@@ -210,6 +211,25 @@ class JWTAuthManager:
             user_id: Unique user identifier (email)
             password: Plain-text password to hash and store
             role: User role (default: 'user')
+            phone: Optional phone number (K-439, 30.09.2026 -- see below)
+            company: Optional company name (K-439)
+
+        K-439 (30.09.2026, site-wide adversarial-input audit): phone/company
+        used to be accepted, required (phone) and regex-validated by
+        api/routes/auth.py's RegisterRequest, then silently discarded --
+        this method's INSERT never referenced them, so GET /auth/me always
+        came back phone:null/company:null for every self-registered user,
+        live-confirmed on a real throwaway account. phone/company are
+        intentionally NOT added to the ON CONFLICT DO UPDATE SET clause
+        below (unlike password_hash/role/is_active): this INSERT only
+        fires for a genuinely new row in the normal registration path
+        (api/routes/auth.py's register() pre-checks for an existing user),
+        but a defensive re-registration or the admin-bootstrap call in
+        api/routes/auth.py::_get_auth() (which never passes phone/company)
+        must never silently wipe a profile field a user later set via
+        PUT /auth/me -- omitting them from SET leaves an existing row's
+        values untouched on conflict, only setting them on the fresh-row
+        INSERT branch.
         """
         if not user_id or not password:
             raise ValueError("user_id and password must not be empty")
@@ -220,14 +240,14 @@ class JWTAuthManager:
                 cur = conn.cursor()
                 cur.execute(
                     """
-                    INSERT INTO users (email, password_hash, role, is_active)
-                    VALUES (%s, %s, %s, TRUE)
+                    INSERT INTO users (email, password_hash, role, is_active, phone, company)
+                    VALUES (%s, %s, %s, TRUE, %s, %s)
                     ON CONFLICT (email) DO UPDATE
                         SET password_hash = EXCLUDED.password_hash,
                             role          = EXCLUDED.role,
                             is_active     = TRUE
                     """,
-                    (user_id, pw_hash, role),
+                    (user_id, pw_hash, role, phone, company),
                 )
                 conn.commit()
             except Exception as e:
