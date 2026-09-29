@@ -31,8 +31,13 @@ const inputStyle: React.CSSProperties = {
 
 const labelStyle: React.CSSProperties = { marginBottom: '0.3rem' };
 
+// K-429 (30.09.2026): 'finance'/'logistics' removed -- api/utils/eu_ai_act.py's
+// AISystemDomain enum no longer accepts them (K-412 domain purge), so selecting
+// either here produced a raw 422 "Недійсний домен" from the backend. Kept in
+// sync with the backend's actual valid set: ['chemistry', 'defense', 'generic',
+// 'government', 'neural_architecture_search', 'pharma'].
 const DOMAINS = [
-  'pharma', 'finance', 'defense', 'government', 'logistics', 'chemistry',
+  'pharma', 'defense', 'government', 'chemistry',
   'neural_architecture_search', 'generic',
 ];
 const MODELS = ['bbb', 'pgp', 'herg', 'dili'] as const;
