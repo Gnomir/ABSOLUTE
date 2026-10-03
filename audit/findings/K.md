@@ -24923,19 +24923,61 @@ duplicate_gracefully`, не торкався).
 (`aqoe auth set-key`); 4 (UI) — н/з (сайт не зачеплений, завжди мав
 JWT-сесію, поведінка не змінилась).
 
-**Побічний ефект, НЕ перевірено живо для кожного (поза обсягом цього
-проходу):** ще ~12 файлів викликають `resolve_account_id()` без
-`allow_license_key=False` — усі вони ТЕПЕР теж приймають простий
-ліцензійний ключ там, де раніше вимагали JWT/developer-ключ. Це
-навмисний, бажаний ефект для job-черги/історії (той самий клас
-функціональності, що prefilter/unified), але якщо серед цих 12 є ще
-один випадок типу "моя особиста бібліотека" (як `use_real_library`),
-його варто перевірити окремо й додати `allow_license_key=False` там
-теж — список: `chemistry.py`, `compute_history.py`,
-`genomics_pipeline.py`, `lab_agent.py`/`lab_assistant.py`,
-`pharma.py`, `pharma_cascade.py`, `pharma_chem.py`, `pharma_library.py`,
-`pharma_sdf.py`, `pharma_vqe_universal.py`, `publication_pack.py`,
-`synthesis.py`, `universal_cascade.py`, `_engine_shared.py`.
+### Повторна ретельна перевірка (партнер, 03.10.2026: "переходь до повторної ретельної перевірки") — знайдено й виправлено третій пропущений випадок
+
+Систематично перевірено ВСІ ~16 викличників `resolve_account_id()`
+(`grep -n -B3` на кожен, не лише перелік назв файлів):
+
+- **`universal_cascade.py:399`** — мав ТОЙ САМИЙ `use_real_library`
+  паттерн, що `pharma_discovery.py` (власний docstring класу тестів
+  `TestRealLibraryMode` прямо посилається на "same fix as
+  api/routes/pharma_discovery.py's 2026-08-01 audit"), але був
+  пропущений при першому фіксі K-453. **Виправлено:**
+  `allow_license_key=False` додано на виклик (рядок 399). Живо
+  підтверджено: той самий ключ, що тепер відкриває prefilter/unified,
+  і далі коректно отримує `401` на `/universal-cascade/screen` з
+  `use_real_library=true`. 1 новий тест
+  (`test_real_library_with_only_license_key_is_401`) — 65/65
+  `test_universal_cascade.py` passed.
+- `pharma_cascade.py:599`, `pharma_discovery.py:171`,
+  `chemistry.py:81`, `genomics_pipeline.py:67`, `pharma_chem.py:143`,
+  `pharma_sdf.py:80` — усі використовують ТОЙ САМИЙ `_gate_free_tier`-
+  паттерн (`if getattr(request.state, "license", None) is not None: ...
+  return` ПЕРЕД викликом `resolve_account_id`) — структурно НЕДОСЯЖНІ
+  з валідним ключем (якщо ключ валідний, `request.state.license`
+  вже встановлено, і виконання йде іншою гілкою, що взагалі не
+  викликає `resolve_account_id`). Підтверджено читанням коду — новий
+  fallback тут є мертвим кодом для валідного ключа, поведінка
+  незмінна.
+- `pharma_library.py` (9 викликів), `pharma_vqe_universal.py` (3),
+  `synthesis.py` (6), `publication_pack.py` (1), `compute_history.py`
+  (1) — жодних явних коментарів/тестів про навмисне виключення
+  ліцензійного ключа (на відміну від `use_real_library`, де й
+  коментар, і окремий тест-клас прямо документували намір). Нові
+  fallback узгоджені з уже задокументованою філософією функції
+  ("authenticated lookups against a secret the caller possesses") —
+  не торкався.
+- `lab_agent.py`/`lab_assistant.py`, `_engine_shared.py`, `pharma.py` —
+  викликають `resolve_account_id` лише в контексті, де відсутність
+  identity вже м'яко обробляється (`try`/`except` → `None`, не 401,
+  або явний коментар "/pharma/screen must stay usable by pure
+  API-key/SDK callers with no JWT session at all") — новий fallback
+  тут прямо РОЗШИРЮЄ, а не звужує, вже задокументовану намір.
+
+**Фінальна жива перевірка (increase перебудований образ,
+`docker compose build api`):** усі 6 ключових сценаріїв підтверджено
+на свіжому контейнері — `aqoe vqe H2O`→канонічна енергія, `aqoe vqe
+CO2`→чесний fallback, `aqoe screen` дефолт→3 хіти, `aqoe optimize
+energy`→`200`, `aqoe prefilter upload`→`202`, `use_real_library`→
+`401`. Усі 4 команди повторно пройдено через РЕАЛЬНИЙ CLI entry point
+(не напряму curl), включно з `aqoe login` full round-trip.
+
+**Фінальний регрес:** `aqoe-cli` 164/164; широкий backend-прогін
+641/642 (1 — та сама попередньо наявна, непов'язана невідповідність
+англ./укр. тексту, не торкався); `npx tsc --noEmit` — чисто.
+
+**Файли (додатково до першого проходу K-453):**
+`api/routes/universal_cascade.py`, `tests/unit/test_universal_cascade.py`.
 
 **Файли:** `api/utils/org_manager.py` (`resolve_account_id`),
 `api/routes/pharma_discovery.py` (2 виклики з `allow_license_key=False`),

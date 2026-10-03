@@ -396,7 +396,11 @@ async def universal_screen(body: UCFRequest, request: Request):
     n_compounds = body.n_compounds
     data_source = "synthetic_demonstration"
     if body.use_real_library:
-        user_id = await resolve_account_id(request)
+        # allow_license_key=False (K-453, found during re-verification):
+        # same reasoning as pharma_discovery.py's identical use_real_library
+        # path -- "my real library" must stay scoped to one verified
+        # person, not a license key that can be shared across a team.
+        user_id = await resolve_account_id(request, allow_license_key=False)
         real_total, real_compounds = await _fetch_real_library_sample(user_id, body.library_id)
         if real_total == 0:
             raise HTTPException(

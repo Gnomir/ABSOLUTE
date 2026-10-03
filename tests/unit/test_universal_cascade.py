@@ -509,6 +509,34 @@ class TestRealLibraryMode:
             })
         assert r.status_code == 404
 
+    def test_real_library_with_only_license_key_is_401(self):
+        """K-453 (re-verification pass, 03.10.2026, audit/findings/K.md):
+        found missing during a thorough re-check of resolve_account_id()'s
+        callers -- this endpoint has the EXACT same use_real_library
+        pattern as api/routes/pharma_discovery.py (same fix, same
+        intent: "my real library" must stay scoped to one verified
+        person, not a license key a whole team could share), but was not
+        passed allow_license_key=False when that file's two call sites
+        were. A plain X-License-Key with no JWT must still 401 here."""
+        from fastapi import HTTPException
+
+        async def no_jwt(req):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=no_jwt):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       AsyncMock(return_value=None)):
+                r = _client.post(
+                    "/universal-cascade/screen",
+                    headers={"X-License-Key": "UNLIMITED-TEST-KEY-DEV"},
+                    json={
+                        "mode": "STANDARD",
+                        "use_real_library": True, "library_id": "uc-test-lib",
+                    },
+                )
+        assert r.status_code == 401
+
 
 # ── TestTemplatesEndpoint (3) ─────────────────────────────────────────────────
 
