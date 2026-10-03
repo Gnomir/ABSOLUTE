@@ -903,6 +903,67 @@ class TestScreenVqeSiteCliParity(unittest.TestCase):
         out = captured_out.getvalue()
         self.assertIn("illustrative only", out)
 
+    def test_optimize_energy_module_hits_real_grid_endpoint(self):
+        """K-452: --module energy used to POST /energy/optimize, a path
+        that never existed anywhere in api/routes/*.py. The real endpoint
+        is /energy/grid/optimize."""
+        from aqoe_cli.main import cmd_optimize
+        import tempfile
+        mock_urlopen, captured = self._capture_request({"status": "success"})
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            f.write("{}")
+            problem_path = f.name
+        try:
+            args = self.parser.parse_args(["optimize", problem_path, "--module", "energy", "--quiet"])
+            with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+                with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                    cmd_optimize(args)
+            self.assertTrue(captured[-1].full_url.endswith("/energy/grid/optimize"))
+            self.assertFalse(captured[-1].full_url.endswith("/energy/optimize"))
+        finally:
+            os.unlink(problem_path)
+
+    def test_optimize_government_module_unchanged(self):
+        from aqoe_cli.main import cmd_optimize
+        import tempfile
+        mock_urlopen, captured = self._capture_request({"status": "success"})
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            f.write("{}")
+            problem_path = f.name
+        try:
+            args = self.parser.parse_args(["optimize", problem_path, "--module", "government", "--quiet"])
+            with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+                with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                    cmd_optimize(args)
+            self.assertTrue(captured[-1].full_url.endswith("/government/budget"))
+            # K-452: a problem.json of exactly "{}" is a legitimate, meaningful
+            # empty-object request (every GridOptRequest/BudgetRequest field
+            # has a server default) -- it must still be sent as a real b"{}"
+            # body, not silently dropped to no body at all.
+            self.assertEqual(captured[-1].data, b"{}")
+        finally:
+            os.unlink(problem_path)
+
+    def test_api_call_sends_empty_dict_body_not_none(self):
+        """K-452: `if body` (Python truthiness) treated an explicit, valid
+        empty dict the same as "no body was passed at all" (None) --
+        _api_call's own default argument. Live-confirmed this made
+        `aqoe optimize problem.json --module energy` with problem.json
+        containing "{}" send a real HTTP request with NO body whatsoever,
+        and the real /energy/grid/optimize backend 422'd on "Field
+        required" even though every one of its fields has a default and
+        an empty JSON object is exactly what it needed. `is not None`
+        fixes this; a genuinely absent body (the default, used by every
+        GET call in this file) must still send none."""
+        from aqoe_cli.main import _api_call
+        mock_urlopen, captured = self._capture_request({"status": "success"})
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                _api_call("POST", "/some/endpoint", {})
+                _api_call("GET", "/some/other/endpoint")
+        self.assertEqual(captured[0].data, b"{}")
+        self.assertIsNone(captured[1].data)
+
 
 class TestEngineFlag(unittest.TestCase):
     """K-319 (19.09.2026, партнер): "перевір в cli утіліті, та мсп, там

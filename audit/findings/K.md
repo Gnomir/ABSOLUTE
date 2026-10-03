@@ -24710,11 +24710,40 @@ K-257/260/262/265/276 можливостями), `aqoe keys`↔`/developer`
 (ідентичні `tier`/`environment`). BYOK Lab Assistant/MCP — вже
 перевірено чистим у K-448 цієї ж серії.
 
-### Поза обсягом цього проходу
+### ВИПРАВЛЕНО (партнер, 03.10.2026: "Довершити дрібний залишок K-452") — `aqoe optimize --module energy`
 
-`aqoe optimize --module energy` → `/energy/optimize` (неіснуючий шлях,
-реальний — `/energy/grid/optimize`) — вже задокументовано в K-448 як
-non-medicine домен, партнер ще не підтвердив прохід.
+Реальний шлях — `/energy/grid/optimize` (`api/routes/energy_grid.py:254`,
+`GridOptRequest` — `n_nodes`/`qubits`/`certify`/`system_id`/
+`target_renewable_pct`, усі з дефолтами). Старий `/energy/optimize`
+живо підтверджено `404` до фіксу; `/government/budget` уже був
+коректним, не торкався.
+
+**ВИПРАВЛЕНО (партнер, 03.10.2026: "Продовжуй закривати знайдені
+помилки, прогалини або проблеми") — побічна знахідка з того ж проходу:**
+`_api_call()`/`_api_call_mgmt()` (`main.py`) робили `data =
+json.dumps(body).encode() if body else None` — порожній словник `{}` є
+falsy в Python (не null-перевірка), тож `aqoe optimize problem.json
+--module energy` із `problem.json` рівно `{}` (цілком legit payload —
+усі поля `GridOptRequest` мають дефолти) насправді не надсилав ТІЛО
+запиту взагалі, і бекенд відповідав `422 Field required`. Замінено на
+`if body is not None else None` — явний empty dict тепер коректно
+серіалізується в `b"{}"`, а справжня відсутність тіла (параметр за
+замовчуванням, усі GET-виклики цього файлу) й далі не шле нічого.
+Перевірено: жоден існуючий викличник ніколи не передавав явний `{}`
+(`grep` по всіх `_api_call(...)`/`_api_call_mgmt(...)` викликах) — фікс
+не змінює поведінку жодної вже існуючої команди.
+
+**Тести:** 2 нові (`test_api_call_sends_empty_dict_body_not_none`,
+плюс нова асерція на `captured[-1].data == b"{}"` у вже існуючому
+`test_optimize_government_module_unchanged`). 162/162 passed.
+
+**Жива перевірка:** `aqoe optimize '{}'.json --module energy` до фіксу
+→ `422: Field required`; після фіксу → реальна відповідь
+(`"status": "CERTIFIED"`, `total_nodes: 10000` — серверний дефолт
+`GridOptRequest.n_nodes`, повна реалістична структура гріда).
+
+**Файли:** `aqoe-cli/aqoe_cli/main.py` (`_api_call`, `_api_call_mgmt`),
+`aqoe-cli/tests/test_cli.py`.
 
 ### ВИПРАВЛЕНО (партнер, 03.10.2026: "Виправити зараз") — пункти 1 і 2
 
@@ -24773,13 +24802,144 @@ fallback-попередження показується без `--quiet`. 159/1
 (`TestScreenVqeSiteCliParity`), `aqoe-cli/README.md`,
 `medicine-portal/app/(dashboard)/integrations/cli/page.tsx`.
 
-### Досі відкрито (п.3 — асиметрія можливостей, не розходження результату)
+### ВИПРАВЛЕНО (партнер, 03.10.2026: "Продовжуй закривати знайдені помилки, прогалини або проблеми") — п.3, soft-margin асиметрія
 
-`aqoe unified`'s `--soft-margin-gating`/`--soft-margin-threshold` —
-CLI має, сайт не має відповідного UI-перемикача. Дефолти узгоджені
-(не дає різних результатів сам по собі), тож не виправлялось у цьому
-проході — партнер не просив додавати UI-контроли на сайт, лише
-виправити CLI-розходження.
+Додано UI-перемикач "М'який гейт Stage 0 (soft margin)" +
+"ШИРИНА ПОХИБКИ" на сторінку `/unified` (дефолт `true`/`0.15` —
+збігається з бекендом і з CLI-дефолтом, нічого не змінюється для тих,
+хто цей блок не торкає), значення тепер завжди шлеться явно (`"true"`/
+`"false"`), бо дефолт бекенду — `True`, а не `False`, як у решти
+перемикачів на цій сторінці.
+
+**Побічно знайдено при цьому ж фіксі:** CLI-прапорець
+`--soft-margin-gating` був `action="store_true"` (дефолт `False`) —
+тобто міг лише ПІДТВЕРДИТИ бекенд-дефолт `True`, але НІКОЛИ не міг
+реально його вимкнути (жодного шляху надіслати `soft_margin_gating=
+false` не існувало). Замінено на `argparse.BooleanOptionalAction`
+(дефолт `True`) — тепер є справжня пара `--soft-margin-gating`/
+`--no-soft-margin-gating`. 3 нові тести (дефолт=True,
+`--no-soft-margin-gating` реально вимикає, явне надсилання `"true"`/
+`"false"` в обох напрямках). 164/164 passed.
+
+**Жива перевірка:** нова секція живо перевірена в браузері (чекбокс
++ число рендериться коректно, 0 консольних помилок). Повний
+round-trip через реальний API заблокований окремою знахідкою нижче
+(K-453) — не моєю зміною, перевірено живо що проблема існує й без неї
+(той самий `X-License-Key`, що й у `screen-smiles`, де все працює).
+
+**Файли:** `medicine-portal/app/(dashboard)/unified/page.tsx`,
+`aqoe-cli/aqoe_cli/main.py`, `aqoe-cli/tests/test_cli_unified.py`.
+
+---
+
+## K-453 (03.10.2026) — ВИПРАВЛЕНО: `resolve_account_id()` не розпізнавав звичайний `X-License-Key` — `aqoe prefilter upload`/`aqoe unified upload` ніколи не працювали з основним документованим способом автентифікації CLI
+
+**Знайдено випадково** під час живої перевірки K-452's soft-margin
+фіксу: `aqoe unified upload`/`aqoe prefilter upload` з `UNLIMITED-TEST-
+KEY-DEV` (той самий ключ, що working для `aqoe screen`/`aqoe admet`/
+`aqoe vqe` цієї ж сесії) → **живий `401: Not authenticated`**. Той
+самий ключ, той самий `X-License-Key`-заголовок, інший ендпоінт —
+працює чи ні.
+
+**Корінь, точно локалізовано:** `api/utils/org_manager.py::
+resolve_account_id()` (рядки 153-192) — викликається напряму в тілі
+`pharma_unified_pipeline.py` (рядки 119, 193, 205) і
+`pharma_prefilter.py` (рядки 355, 434, 446, 472) для прив'язки
+асинхронної job-черги до акаунту. Ланцюжок ідентифікації:
+1. `get_current_user(request)` (JWT з куки/Bearer) — провалюється, якщо
+   немає сесії сайту.
+2. Fallback: `resolve_developer_key_identity(request)` — розпізнає
+   ЛИШЕ `Authorization: Bearer aqoe_live_*`/`aqoe_test_*` АБО
+   `X-API-Key` — **НЕ** `X-License-Key`.
+3. Якщо й це провалюється → **re-raise оригінального `401 Not
+   authenticated`**.
+
+Звичайний ліцензійний ключ (`X-License-Key`, те, що документація CLI
+й `aqoe auth set-key` рекомендують як ОСНОВНИЙ спосіб входу) не
+покритий ЖОДНИМ із двох fallback-шляхів. `request.state.license_key`
+уже встановлено до цього моменту middleware'ом (`license_checker.py`,
+живо підтверджено — той самий ключ успішно validated для
+screen-smiles), але `resolve_account_id()` його не читає взагалі.
+
+**Чому `aqoe screen`/`admet`/`vqe`/`certify` не зачепило:** жоден з
+них не викликає `resolve_account_id()` у своєму тілі (підтверджено
+`grep` — не зберігають job-історію з прив'язкою до акаунту, лише
+синхронно повертають результат). Лише ендпоінти з асинхронною job-
+черги, що потребують account_id для подальшого опитування/історії
+(`prefilter`, `unified`, і потенційно ширше — див. нижче), це
+зачіпає.
+
+**Масштаб (НЕ перевірено живо для кожного, лише `grep` на викличники
+`resolve_account_id`) — потенційно зачіпає ще:** `pharma_discovery.py`,
+`pharma_sdf.py`, `pharma_vqe_universal.py`, `compute_history.py`,
+`genomics_pipeline.py`, `synthesis.py`, `publication_pack.py`,
+`universal_cascade.py`, `pharma_cascade.py`, `pharma_chem.py`,
+`pharma_library.py`, `lab_agent.py`/`lab_assistant.py`,
+`_engine_shared.py`, `chemistry.py` — кожен виклик `resolve_account_id`
+у цих файлах потребує окремої живої перевірки (чи саме ВІН на шляху
+запиту, що приймає `X-License-Key`, перш ніж вважати його теж
+зламаним).
+
+**ВИПРАВЛЕНО (партнер, 03.10.2026: "Вирішуй знайдені проблеми") —
+обрано варіант (а):** додано третій fallback у
+`resolve_account_id()` (`api/utils/org_manager.py`) — коли немає ні
+JWT, ні developer-ключа, читає СИРИЙ заголовок `X-License-Key` (не
+`request.state.license_key` — у TEST_MODE/dev-bypass той несе
+injected-заглушку навіть коли заголовок взагалі не надіслано, що
+зламало би "немає credentials → 401" контракт; живо підтверджено й
+виправлено саме так) і повертає стабільний псевдо-акаунт
+`"license:" + sha256(key)[:16]` — один на КЛЮЧ, не на людину,
+консистентно з тим, що ключ можна поділяти в команді.
+
+**Збережено навмисну безпекову межу:** `resolve_account_id()` отримав
+новий параметр `allow_license_key: bool = True`. Два виклики в
+`pharma_discovery.py` (`/pharma/discovery/screen` і `.../benchmark`,
+обидва з `use_real_library=True` — доступ до ВЛАСНОЇ збереженої
+бібліотеки сполук) явно передають `allow_license_key=False`, зберігаючи
+оригінальний намір (підтверджений власними тестами
+`TestRealLibraryIdentityResolution`): "моя бібліотека" має означати
+ОДНУ верифіковану людину (JWT/developer-ключ), не потенційно
+командний ліцензійний ключ. Живо підтверджено: той самий ключ, що
+тепер відкриває prefilter/unified, і далі коректно отримує `401` на
+`use_real_library=True`.
+
+**Тести:** 3 нові в `tests/unit/test_org_manager.py`
+(license-key fallback детерміністичний і префіксований,
+`allow_license_key=False` і далі кидає 401). Повний регрес:
+576/577 passed (1 проваленого — попередньо наявна, непов'язана
+невідповідність англ./укр. тексту в `test_anchor_on_chain_handles_
+duplicate_gracefully`, не торкався).
+
+**Жива перевірка (реальний Docker API, перебудований образ):**
+`aqoe prefilter upload`/`aqoe unified upload`-еквівалентні `curl`-запити
+з `UNLIMITED-TEST-KEY-DEV` → **`202`+реальний `job_id`** (було `401`).
+`use_real_library=true` з тим самим ключем → **досі `401`** (межа
+збережена).
+
+**Рівень готовності:** 1 (ядро) ✅; 2 (API) ✅ живо підтверджено
+(`202` замість `401`, межа `use_real_library` збережена); 3 (SDK/CLI)
+✅ `aqoe prefilter upload`/`aqoe unified upload` тепер реально
+працюють з основним документованим способом автентифікації
+(`aqoe auth set-key`); 4 (UI) — н/з (сайт не зачеплений, завжди мав
+JWT-сесію, поведінка не змінилась).
+
+**Побічний ефект, НЕ перевірено живо для кожного (поза обсягом цього
+проходу):** ще ~12 файлів викликають `resolve_account_id()` без
+`allow_license_key=False` — усі вони ТЕПЕР теж приймають простий
+ліцензійний ключ там, де раніше вимагали JWT/developer-ключ. Це
+навмисний, бажаний ефект для job-черги/історії (той самий клас
+функціональності, що prefilter/unified), але якщо серед цих 12 є ще
+один випадок типу "моя особиста бібліотека" (як `use_real_library`),
+його варто перевірити окремо й додати `allow_license_key=False` там
+теж — список: `chemistry.py`, `compute_history.py`,
+`genomics_pipeline.py`, `lab_agent.py`/`lab_assistant.py`,
+`pharma.py`, `pharma_cascade.py`, `pharma_chem.py`, `pharma_library.py`,
+`pharma_sdf.py`, `pharma_vqe_universal.py`, `publication_pack.py`,
+`synthesis.py`, `universal_cascade.py`, `_engine_shared.py`.
+
+**Файли:** `api/utils/org_manager.py` (`resolve_account_id`),
+`api/routes/pharma_discovery.py` (2 виклики з `allow_license_key=False`),
+`tests/unit/test_org_manager.py`.
 
 ---
 

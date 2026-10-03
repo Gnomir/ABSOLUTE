@@ -306,6 +306,67 @@ class TestResolveAccountId:
         assert exc_info.value.status_code == 401
 
     @pytest.mark.asyncio
+    async def test_no_jwt_no_dev_key_falls_back_to_license_key(self):
+        """K-453 (03.10.2026, site/CLI identical-tools audit,
+        audit/findings/K.md): live-confirmed `aqoe prefilter upload`/
+        `aqoe unified upload` 401'd with the SAME X-License-Key that
+        works fine on sibling pharma endpoints (screen-smiles/
+        admet-smiles/vqe), which never call resolve_account_id() at all.
+        A caller authenticated with a plain license key (no JWT, no
+        developer key) must now resolve to a stable, per-KEY
+        pseudo-identity instead of being rejected outright."""
+        from api.utils import org_manager
+        from fastapi import HTTPException
+
+        request = MagicMock()
+        request.headers = {"X-License-Key": "UNLIMITED-TEST-KEY-DEV"}
+
+        async def no_jwt(req):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=no_jwt):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       AsyncMock(return_value=None)):
+                account_id = await org_manager.resolve_account_id(request)
+        assert account_id.startswith("license:")
+        assert len(account_id) == len("license:") + 16
+
+        # Deterministic -- the same key always resolves to the same
+        # pseudo-account (job history must persist across calls).
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=no_jwt):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       AsyncMock(return_value=None)):
+                account_id_2 = await org_manager.resolve_account_id(request)
+        assert account_id_2 == account_id
+
+    @pytest.mark.asyncio
+    async def test_allow_license_key_false_still_raises(self):
+        """K-453: routes where "my account" must mean one verified human
+        (e.g. pharma_discovery.py's use_real_library=True reading the
+        caller's own saved compound library) opt out of the license-key
+        fallback entirely via allow_license_key=False -- a license key
+        can be shared across a whole team, which is exactly the
+        TestRealLibraryIdentityResolution tests' own concern."""
+        from api.utils import org_manager
+        from fastapi import HTTPException
+
+        request = MagicMock()
+        request.headers = {"X-License-Key": "UNLIMITED-TEST-KEY-DEV"}
+
+        async def no_jwt(req):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+
+        with patch("api.middleware.jwt_auth.get_current_user_from_request",
+                   side_effect=no_jwt):
+            with patch("api.middleware.developer_key_auth.resolve_developer_key_identity",
+                       AsyncMock(return_value=None)):
+                with pytest.raises(HTTPException) as exc_info:
+                    await org_manager.resolve_account_id(request, allow_license_key=False)
+        assert exc_info.value.status_code == 401
+
+    @pytest.mark.asyncio
     async def test_valid_jwt_never_touches_developer_key_path(self):
         """A valid JWT should resolve directly -- the developer-key fallback
         must not even be consulted when JWT auth already succeeded."""

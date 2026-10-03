@@ -39,6 +39,19 @@ class TestUnifiedParser(unittest.TestCase):
         self.assertIsNone(args.target)
         self.assertFalse(args.certify)
         self.assertFalse(args.no_wait)
+        # K-452 (03.10.2026): the backend's own default is True
+        # (K-298/K-384) -- this CLI default must match it, same as the
+        # website never sending the field also gets True.
+        self.assertTrue(args.soft_margin_gating)
+        self.assertEqual(args.soft_margin_threshold, 0.15)
+
+    def test_no_soft_margin_gating_disables_it(self):
+        """K-452: the old `action="store_true"` (default False) could
+        only ever re-affirm the backend's already-True default -- there
+        was no way to reach soft_margin_gating=False from this CLI at
+        all. BooleanOptionalAction's --no-soft-margin-gating fixes that."""
+        args = self.parser.parse_args(["unified", "upload", "lib.csv", "--no-soft-margin-gating"])
+        self.assertFalse(args.soft_margin_gating)
 
     def test_upload_all_flags(self):
         args = self.parser.parse_args([
@@ -154,6 +167,23 @@ class TestUnifiedUploadCmd(unittest.TestCase):
         fields = mock_upload.call_args[0][3]
         self.assertEqual(fields["target"], "egfr")
         self.assertEqual(fields["certify"], "true")
+
+    def test_upload_sends_soft_margin_gating_explicitly_both_ways(self):
+        """K-452: soft_margin_gating must be sent explicitly either way
+        (not conditionally-omitted like the other boolean flags here),
+        since the backend's own default is True -- omitting it when the
+        caller wants it off would silently re-enable it."""
+        args_on = self.parser.parse_args(["unified", "upload", self.tmp.name, "--no-wait", "--quiet"])
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE) as mock_upload:
+            cmd_unified(args_on)
+        self.assertEqual(mock_upload.call_args[0][3]["soft_margin_gating"], "true")
+
+        args_off = self.parser.parse_args([
+            "unified", "upload", self.tmp.name, "--no-soft-margin-gating", "--no-wait", "--quiet",
+        ])
+        with patch("aqoe_cli.main._api_call_multipart", return_value=_UPLOAD_RESPONSE) as mock_upload:
+            cmd_unified(args_off)
+        self.assertEqual(mock_upload.call_args[0][3]["soft_margin_gating"], "false")
 
     def test_upload_omits_target_when_not_set(self):
         args = self.parser.parse_args(["unified", "upload", self.tmp.name, "--no-wait", "--quiet"])

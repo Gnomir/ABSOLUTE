@@ -185,6 +185,14 @@ export default function UnifiedPipelinePage() {
   const [certify, setCertify] = useState(false);
   const [precognitionPresample, setPrecognitionPresample] = useState(false);
   const [paretoSelect, setParetoSelect] = useState(false);
+  // K-452 (03.10.2026, site/CLI identical-tools audit): the backend
+  // (api/routes/pharma_unified_pipeline.py) and aqoe-cli's `aqoe unified`
+  // have had soft-margin Stage 0 gating since K-298/K-384, but this page
+  // never exposed it -- defaulting true/0.15 here matches both, so a
+  // visitor who never touches this stays on the exact same behavior as
+  // before this change.
+  const [softMarginGating, setSoftMarginGating] = useState(true);
+  const [softMarginThreshold, setSoftMarginThreshold] = useState('0.15');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -299,6 +307,12 @@ export default function UnifiedPipelinePage() {
     formData.append('cascade_depth', cascadeDepth);
     formData.append('structural_filter', structuralFilter);
     if (gateOnStructuralFilter) formData.append('gate_on_structural_filter', 'true');
+    // K-452: unlike the other toggles here, this one has a non-false
+    // backend default (True) -- sent explicitly either way so unchecking
+    // it on this page can actually turn it off, not just "omit and get
+    // the default back".
+    formData.append('soft_margin_gating', String(softMarginGating));
+    if (softMarginGating) formData.append('soft_margin_threshold', softMarginThreshold);
     if (detailedRejectionLog) formData.append('detailed_rejection_log', 'true');
     if (certify) formData.append('certify', 'true');
     if (precognitionPresample) formData.append('precognition_presample', 'true');
@@ -435,6 +449,28 @@ export default function UnifiedPipelinePage() {
             <input type="checkbox" checked={gateOnStructuralFilter} onChange={e => setGateOnStructuralFilter(e.target.checked)} disabled={submitting || !!pollingJobId} />
             Використати як реальний гейт
           </label>
+        </div>
+
+        {/* K-452 (03.10.2026): той самий Stage 0 soft-margin gate, що вже
+            є в CLI (aqoe unified --soft-margin-gating) й на бекенді з
+            K-298/K-384 -- типово увімкнено, тож нічого не змінюється для
+            тих, хто цей блок не торкає. */}
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)', paddingBottom: '0.5rem' }}
+            title="Stage 0 м'яко пропускає сполуки, що трохи не дотягують до жорсткого порогу Lipinski/score, замість різкого відсікання. Типово увімкнено."
+          >
+            <input type="checkbox" checked={softMarginGating} onChange={e => setSoftMarginGating(e.target.checked)} disabled={submitting || !!pollingJobId} />
+            М&apos;який гейт Stage 0 (soft margin)
+          </label>
+          {softMarginGating && (
+            <div style={{ minWidth: '140px' }}>
+              <div className="section-label" style={{ fontSize: '0.5rem', marginBottom: '0.25rem' }}>ШИРИНА ПОХИБКИ (0-1)</div>
+              <input type="number" step="0.01" min="0" max="1" value={softMarginThreshold}
+                     onChange={e => setSoftMarginThreshold(e.target.value)} style={inputStyle}
+                     disabled={submitting || !!pollingJobId} />
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.6rem', marginBottom: '0.9rem' }}>

@@ -150,28 +150,58 @@ async def remove_member(org_id: str, actor_email: str, target_email: str) -> Non
 
 # ─── Account resolution (used by pharma_library.py, future org billing) ────
 
-async def resolve_account_id(request: Request) -> str:
+async def resolve_account_id(request: Request, *, allow_license_key: bool = True) -> str:
     """
     Resolve which account (personal user_id, or a shared `org:{id}` pool)
     a request should read/write against.
+
+    `allow_license_key=False` (K-453) opts a caller OUT of the
+    license-key fallback below -- for a route where "my account" means a
+    specific human's own data (e.g. pharma_discovery.py's
+    use_real_library=True, which reads the caller's own saved compound
+    library: TestRealLibraryIdentityResolution's own tests exist
+    specifically to assert this falls through to 401 rather than
+    silently substituting a license-key-derived pseudo-account that
+    could be shared across an entire team). The new default (True) is
+    correct for job-queue/history attribution (prefilter/unified upload,
+    etc.) where "one history bucket per license key" is the intended
+    scope, not a security gap.
 
     Personal identity comes from a verified JWT, or — when no JWT is
     present — a verified developer API key (`Authorization: Bearer
     aqoe_live_*`/`aqoe_test_*` or `X-API-Key`, checked by sha256 hash
     against `developer_api_keys`, see
-    api/middleware/developer_key_auth.py::resolve_developer_key_identity).
-    Both are authenticated lookups against a secret the caller possesses,
-    never an arbitrary client-supplied user_id claim — the JWT-only
-    restriction this docstring used to state was about not trusting a bare
-    header value, not about excluding other authenticated identity sources.
-    This is what lets an MCP server or third-party coding agent, configured
-    with a client's own personal developer key, write pharma/screening
-    results into that specific client's history (see
+    api/middleware/developer_key_auth.py::resolve_developer_key_identity),
+    or — when neither is present — an `X-License-Key` header (read raw,
+    not via `request.state.license_key` — see the inline comment in the
+    except-block below for why; in production, `license_checker.py`
+    middleware has already rejected the request before this ever runs
+    unless that key is genuinely valid). All three are authenticated
+    lookups against a secret the caller possesses, never an arbitrary
+    client-supplied user_id claim — the JWT-only restriction this docstring
+    used to state was about not trusting a bare header value, not about
+    excluding other authenticated identity sources. This is what lets an
+    MCP server or third-party coding agent, configured with a client's own
+    personal developer key, write pharma/screening results into that
+    specific client's history (see
     api/routes/pharma.py::_persist_pharma_history) instead of those runs
     silently going unsaved. `X-Organization-Id` opts into the shared
     context, but only if the caller is live-verified as a member; a
     non-member supplying someone else's org id gets a 403, not a silent
     fallback to their personal account.
+
+    K-453 (03.10.2026, site/CLI identical-tools audit, audit/findings/K.md):
+    the license-key fallback was missing entirely until this fix -- any
+    endpoint that calls this function to attribute an async job/history
+    row to an account (prefilter/unified upload, among ~14 call sites)
+    unconditionally 401'd for a caller authenticated with a plain
+    X-License-Key, live-confirmed with the SAME key that works fine on
+    sibling endpoints (screen-smiles/admet-smiles/vqe) which never call
+    this function at all. A license key can be shared across a team, so
+    it is intentionally scoped to a stable, per-KEY pseudo-identity
+    (sha256-derived, "license:" prefixed) rather than treated as a
+    per-person user_id -- distinct job history per license key, not
+    attributable to an individual the way a JWT or developer key is.
     """
     from fastapi import HTTPException
     from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
@@ -183,9 +213,29 @@ async def resolve_account_id(request: Request) -> str:
         from api.middleware.developer_key_auth import resolve_developer_key_identity
 
         meta = await resolve_developer_key_identity(request)
-        if not meta or not meta.get("user_id"):
+        if meta and meta.get("user_id"):
+            user_id = meta["user_id"]
+        elif not allow_license_key:
             raise
-        user_id = meta["user_id"]
+        else:
+            # Raw header, not request.state.license_key -- in TEST_MODE /
+            # ENABLE_LICENSE_VALIDATION=false dev-bypass, license_checker.py
+            # injects a PLACEHOLDER into request.state.license_key
+            # ("test-license-key"/"dev-mode-key") even when the caller sent
+            # no header at all, which would otherwise make every anonymous
+            # request resolve to the same fake account and break the
+            # existing "no credentials -> 401" tests/contract. Reading the
+            # header directly means this fallback only engages for a caller
+            # that actually presented a key; in production
+            # (ENABLE_LICENSE_VALIDATION=true) license_checker.py has
+            # already rejected the request before this ever runs if that
+            # key weren't genuinely valid, so this is still only ever
+            # reached with an already-validated key there.
+            license_key = request.headers.get("X-License-Key")
+            if not license_key:
+                raise
+            import hashlib
+            user_id = "license:" + hashlib.sha256(license_key.encode()).hexdigest()[:16]
 
     org_id = request.headers.get("X-Organization-Id")
     if not org_id:

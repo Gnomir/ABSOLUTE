@@ -80,7 +80,16 @@ def _api_call(method: str, path: str, body: dict | None = None, engine: str | No
         headers["X-AQOE-Engine-Mode"] = engine
 
     url = f"{_API_BASE}/api/v1{path}"
-    data = json.dumps(body).encode() if body else None
+    # K-452 (03.10.2026, site/CLI identical-tools audit): `if body` treats
+    # an explicit, legitimate empty dict ({}) the same as "no body at all"
+    # (None) -- Python's truthiness, not a null check. Live-confirmed:
+    # `aqoe optimize problem.json --module energy` with problem.json
+    # containing exactly "{}" (every GridOptRequest field has a server
+    # default, so an empty object is a valid, meaningful request) sent NO
+    # body whatsoever, and the backend 422'd with "Field required" instead
+    # of accepting the empty object. `is not None` sends b"{}" for an
+    # explicit {} while still sending no body for a GET call's body=None.
+    data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
 
     try:
@@ -466,7 +475,17 @@ def cmd_vqe(args) -> None:
 
 
 def cmd_optimize(args) -> None:
-    """O(1) amplitude optimization."""
+    """O(1) amplitude optimization.
+
+    K-452 (03.10.2026, site/CLI identical-tools audit, audit/findings/K.md):
+    "energy" used to POST /energy/optimize -- that path has never existed
+    (grep across every api/routes/*.py confirms it); the real endpoint is
+    /energy/grid/optimize (api/routes/energy_grid.py:254,
+    GridOptRequest -- n_nodes/qubits/certify/system_id/
+    target_renewable_pct, all with defaults, so `aqoe optimize '{}' --module
+    energy` now works with an empty problem.json). "government" was
+    already correct.
+    """
     p = Path(args.problem)
     if not p.exists():
         _die(f"File not found: {args.problem}")
@@ -475,7 +494,7 @@ def cmd_optimize(args) -> None:
 
     module_paths = {
         "government": "/government/budget",
-        "energy": "/energy/optimize",
+        "energy": "/energy/grid/optimize",
     }
     path = module_paths.get(args.module)
     if not path:
@@ -777,8 +796,10 @@ def _cmd_unified_upload(args) -> None:
         upload_fields["gate_on_structural_filter"] = "true"
     if args.precognition_presample:
         upload_fields["precognition_presample"] = "true"
-    if args.soft_margin_gating:
-        upload_fields["soft_margin_gating"] = "true"
+    # Sent explicitly either way (not conditionally) -- unlike the other
+    # flags here, the backend's own default is True, so omitting this
+    # when the user actually wants it off would silently re-enable it.
+    upload_fields["soft_margin_gating"] = "true" if args.soft_margin_gating else "false"
     if args.pareto_select:
         upload_fields["pareto_select"] = "true"
     if args.certify:
@@ -1083,7 +1104,9 @@ def _api_call_mgmt(method: str, path: str, body: dict | None = None) -> dict:
         "User-Agent": f"aqoe-cli/{_VERSION}",
     }
     url = f"{_API_BASE}/api/v1{path}"
-    data = json.dumps(body).encode() if body else None
+    # K-452: same fix as _api_call -- an explicit {} must still serialize
+    # to b"{}", not silently become "no body" (see comment there).
+    data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
 
     try:
@@ -1529,8 +1552,16 @@ Get your API key: https://app.realityforge.io/developer
                      help="Record why each excluded Stage 0-2 candidate was dropped (up to 500 entries).")
     uu.add_argument("--precognition-presample", action="store_true",
                      help="Same as 'aqoe prefilter upload' -- Precognition √N pre-sampling before Stage 0.")
-    uu.add_argument("--soft-margin-gating", action="store_true",
-                     help="K-298: soft-margin Stage 0 gating instead of a hard cutoff.")
+    # K-452 (03.10.2026, site/CLI identical-tools audit): this used to be
+    # action="store_true" (default False) while the backend's own default
+    # is True (K-298/K-384) -- meaning this flag could only ever RE-AFFIRM
+    # the default, never actually turn soft-margin gating off; there was
+    # no way to reach soft_margin_gating=False from this CLI at all.
+    # BooleanOptionalAction gives a real --soft-margin-gating/
+    # --no-soft-margin-gating pair, default True (matches the backend).
+    uu.add_argument("--soft-margin-gating", action=argparse.BooleanOptionalAction, default=True,
+                     help="K-298: soft-margin Stage 0 gating instead of a hard cutoff "
+                          "(default: on). Use --no-soft-margin-gating to disable.")
     uu.add_argument("--soft-margin-threshold", type=float, default=0.15,
                      help="Margin width for --soft-margin-gating (default: 0.15).")
     uu.add_argument("--pareto-select", action="store_true",

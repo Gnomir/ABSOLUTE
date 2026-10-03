@@ -1578,7 +1578,12 @@ async def virtual_screening(body: DiscoveryRequest, request: Request) -> Dict[st
     # jwt_auth.py) falling through to a shared "anonymous" bucket -- same bug
     # already fixed this session in pharma_chem.py/pharma_library.py. Real
     # library access now requires a real, resolved JWT/org identity.
-    user_id = await resolve_account_id(request) if body.use_real_library else None
+    # allow_license_key=False (K-453): resolve_account_id() gained a
+    # license-key fallback for job-queue attribution elsewhere (prefilter/
+    # unified upload) -- explicitly opted out here, since a license key can
+    # be shared across a whole team and "my real library" must stay scoped
+    # to one verified person, exactly what this fix's own tests assert.
+    user_id = await resolve_account_id(request, allow_license_key=False) if body.use_real_library else None
     result = await run_discovery_pipeline(
         target=body.target,
         n_compounds=body.n_compounds,
@@ -1692,7 +1697,10 @@ async def discovery_benchmark(
 
     real_library_comparison = None
     if use_real_library:
-        user_id = await resolve_account_id(request)
+        # allow_license_key=False (K-453) -- same reasoning as the /screen
+        # endpoint above: "my real library" must stay scoped to one
+        # verified person, not a possibly team-shared license key.
+        user_id = await resolve_account_id(request, allow_license_key=False)
         try:
             r_real = await run_discovery_pipeline(
                 target="BENCHMARK-TARGET", n_compounds=0, qubits=1023, certify=False,
