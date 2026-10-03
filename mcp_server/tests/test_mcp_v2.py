@@ -608,16 +608,17 @@ class TestPharmaScreenDispatch:
             run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
         assert "top_hits" not in calls[0]
 
-    def test_binding_threshold_kcal_not_forced_to_a_second_default(self):
-        """30.08.2026: binding_threshold_kcal was never in this tool's public
-        inputSchema (a caller could never actually set it) yet the handler
-        hardcoded a competing fallback of -8.0, silently diverging from
-        ScreenSmilesRequest's own server-side default of -7.0
-        (api/routes/pharma.py) -- the same default medicine-portal's screen
-        page relies on. Live-verified with a real container: the identical
-        5-compound batch against ACE2 returned 2 hits at -7.0 vs 1 hit at
-        -8.0 -- not cosmetic. Fixed by never inventing a second default here:
-        omit the key so the server's single source of truth applies."""
+    def test_binding_threshold_kcal_defaults_to_website_value(self):
+        """K-453 (03.10.2026, site/CLI/MCP identical-tools audit,
+        audit/findings/K.md): the 30.08.2026 fix (see git history) omitted
+        this key entirely unless a caller explicitly supplied one, which
+        meant every real call silently inherited the bare API's -7.0
+        default -- NOT the website's /screen page default, which had since
+        moved to -3.0 (live-confirmed: the same 3 compounds/target return
+        3 hits at -3.0 vs 1 hit at -7.0, zero user interaction on either
+        side). Now sent explicitly, defaulting to -3.0 to match the
+        website exactly -- the same fix already applied to aqoe-cli's
+        `aqoe screen`."""
         server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
@@ -625,7 +626,7 @@ class TestPharmaScreenDispatch:
             return {"hits": []}
         with patch.object(server.api, "post", new=_mock_post):
             run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
-        assert "binding_threshold_kcal" not in calls[0]
+        assert calls[0]["binding_threshold_kcal"] == -3.0
 
     def test_binding_threshold_kcal_forwarded_when_explicitly_given(self):
         server = _load_mcp_server()
@@ -636,6 +637,41 @@ class TestPharmaScreenDispatch:
         with patch.object(server.api, "post", new=_mock_post):
             run(server._dispatch("pharma_screen", {"smiles_list": ["CC"], "binding_threshold_kcal": -9.5}))
         assert calls[0]["binding_threshold_kcal"] == -9.5
+
+    def test_all_seven_website_toggles_default_to_website_values(self):
+        """K-453: detect_anomalies/pareto_select/certify/beyond_ro5_mode/
+        rank_by/binding_model/ph were entirely unreachable from this tool
+        (not in its inputSchema, never forwarded) -- most importantly
+        binding_model, since "hamiltonian_v1" is a different
+        binding-affinity physics model, not a precision tweak."""
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append(body)
+            return {"hits": []}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("pharma_screen", {"smiles_list": ["CC"]}))
+        body = calls[0]
+        assert body["detect_anomalies"] is False
+        assert body["pareto_select"] is False
+        assert body["certify"] is False
+        assert body["beyond_ro5_mode"] is False
+        assert body["rank_by"] == "affinity"
+        assert body["binding_model"] == "legacy"
+        assert body["ph"] == 7.4
+
+    def test_hamiltonian_binding_model_reachable(self):
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append(body)
+            return {"hits": []}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("pharma_screen", {
+                "smiles_list": ["CC"], "binding_model": "hamiltonian_v1", "ph": 6.8,
+            }))
+        assert calls[0]["binding_model"] == "hamiltonian_v1"
+        assert calls[0]["ph"] == 6.8
 
 
 # ── 10. vqe_calculate dispatch ────────────────────────────────────────────────
@@ -651,20 +687,51 @@ class TestVqeCalculateDispatch:
         r = self._dispatch({"molecule": "H2O"})
         assert isinstance(r, dict)
 
-    def test_result_unwrapped(self):
-        r = self._dispatch({"molecule": "H2O"}, {"result": {"energy": -74.9}})
-        assert "energy" in r
-
-    def test_vqe_compute_operation(self):
+    def test_vqe_compute_routes_to_pharma_vqe_not_chemistry(self):
+        """K-453 (03.10.2026, site/CLI/MCP identical-tools audit,
+        audit/findings/K.md): vqe_compute (the default operation) used to
+        fall through to POST /chemistry like every other operation here --
+        but /chemistry's vqe_compute branch calls VITAEngine.compute_vqe(),
+        a SEPARATE 24-molecule reference table from what the website's
+        ХІМІЯ->VQE tab and aqoe-cli's `aqoe vqe` actually use
+        (POST /pharma/vqe, the canonical 8-molecule table). Live-confirmed
+        a 15x divergence for CO2 between the two paths for the identical
+        molecule/basis_set. /pharma/vqe's request shape is flat
+        {molecule, basis_set} -- no "operation" key, unlike /chemistry."""
         server = _load_mcp_server()
         calls = []
         async def _mock_post(path, body):
-            calls.append(body)
-            return {"result": {}}
+            calls.append((path, body))
+            return {"ground_state_energy_hartree": -74.96590054, "converged": True}
         with patch.object(server.api, "post", new=_mock_post):
-            run(server._dispatch("vqe_calculate", {"molecule": "H2", "operation": "vqe_compute"}))
-        assert calls[0]["operation"] == "vqe_compute"
-        assert calls[0]["molecule"] == "H2"
+            r = run(server._dispatch("vqe_calculate", {"molecule": "H2O", "operation": "vqe_compute"}))
+        path, body = calls[0]
+        assert path == "/pharma/vqe"
+        assert body == {"molecule": "H2O"}
+        # /pharma/vqe's response is already flat -- no .result unwrap step
+        # for this operation (unlike the other 6, which still go through
+        # /chemistry and keep that wrapper).
+        assert r["ground_state_energy_hartree"] == -74.96590054
+
+    def test_vqe_compute_is_the_default_operation(self):
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append((path, body))
+            return {"ground_state_energy_hartree": -1.0}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("vqe_calculate", {"molecule": "H2"}))
+        assert calls[0][0] == "/pharma/vqe"
+
+    def test_vqe_compute_forwards_basis_set(self):
+        server = _load_mcp_server()
+        calls = []
+        async def _mock_post(path, body):
+            calls.append((path, body))
+            return {"ground_state_energy_hartree": -1.0}
+        with patch.object(server.api, "post", new=_mock_post):
+            run(server._dispatch("vqe_calculate", {"molecule": "H2", "basis_set": "6-31g"}))
+        assert calls[0][1]["basis_set"] == "6-31g"
 
     def test_reaction_kinetics_operation(self):
         server = _load_mcp_server()

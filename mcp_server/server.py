@@ -145,6 +145,59 @@ async def list_tools() -> list[types.Tool]:
                         "minimum": 1,
                         "maximum": 100,
                     },
+                    # K-453 (03.10.2026, site/CLI/MCP identical-tools audit,
+                    # audit/findings/K.md): binding_threshold_kcal was never
+                    # exposed here at all (a caller literally could not set
+                    # it), and omitting it meant every call silently inherited
+                    # the bare API's own -7.0 default -- NOT the website's
+                    # /screen page default of -3.0 (confirmed live, same 5
+                    # compounds against the same target: -3.0 -> more hits
+                    # than -7.0). The other 6 fields below were likewise
+                    # unreachable from this tool; the website's /screen page
+                    # already sends all 7 of these every time regardless of
+                    # whether the user touched a toggle.
+                    "binding_threshold_kcal": {
+                        "type": "number",
+                        "description": "Порог афінності зв'язування, ккал/моль (той самий дефолт, що на сайті)",
+                        "default": -3.0,
+                    },
+                    "detect_anomalies": {
+                        "type": "boolean",
+                        "description": "Позначити статистичні аномалії серед хітів цього батчу",
+                        "default": False,
+                    },
+                    "pareto_select": {
+                        "type": "boolean",
+                        "description": "Позначити Pareto-оптимальні хіти (мультипараметрично)",
+                        "default": False,
+                    },
+                    "certify": {
+                        "type": "boolean",
+                        "description": "Видати сертифікат EU AI Act Article 9 для цього скринінгу",
+                        "default": False,
+                    },
+                    "beyond_ro5_mode": {
+                        "type": "boolean",
+                        "description": "Режим Beyond-Rule-of-5 (макроцикли/PROTACs/molecular glues)",
+                        "default": False,
+                    },
+                    "rank_by": {
+                        "type": "string",
+                        "enum": ["affinity", "composite"],
+                        "description": "Метод ранжування хітів (default: affinity)",
+                        "default": "affinity",
+                    },
+                    "binding_model": {
+                        "type": "string",
+                        "enum": ["legacy", "hamiltonian_v1"],
+                        "description": "Фізична модель зв'язування -- hamiltonian_v1 це ІНША модель, не просто точніший розрахунок",
+                        "default": "legacy",
+                    },
+                    "ph": {
+                        "type": "number",
+                        "description": "pH, враховується лише з binding_model=hamiltonian_v1 (default: 7.4)",
+                        "default": 7.4,
+                    },
                     "engine": _ENGINE_PARAM_SCHEMA,
                 },
                 "required": ["smiles_list"],
@@ -153,9 +206,12 @@ async def list_tools() -> list[types.Tool]:
         types.Tool(
             name="vqe_calculate",
             description=(
-                "Квантово-хімічні розрахунки через /chemistry endpoint: VQE, аналіз зв'язків, "
-                "кінетика реакцій (Arrhenius), електронегативність, потенціал іонізації, "
-                "ентальпія реакції (Hess). "
+                "Квантово-хімічні розрахунки: VQE (/pharma/vqe -- той самий ендпоінт, "
+                "що веб-вкладка ХІМІЯ->VQE; лише H2, LiH, H2O, BeH2, CH4, NH3, CO, N2 "
+                "мають реальні табульовані дані, решта -- чесно позначений placeholder), "
+                "аналіз зв'язків, кінетика реакцій (Arrhenius), електронегативність, "
+                "потенціал іонізації, ентальпія реакції (Hess) -- усі інші операції через "
+                "/chemistry endpoint. "
                 "Для reaction_enthalpy: molecule = 'CH4+2O2->CO2+2H2O'. "
                 "Для reaction_kinetics: molecule = рядок реакції (наприклад 'CH4+O2')."
             ),
@@ -990,22 +1046,31 @@ async def _dispatch_inner(name: str, args: dict) -> dict:  # noqa: C901
         #    approved-drug SMILES, 2 hits came back regardless. Fixed by
         #    passing it through as the endpoint's own `top_hits` field.
         # 2. binding_threshold_kcal was NOT in this tool's public inputSchema
-        #    (a caller can never actually set it) yet the handler hardcoded a
-        #    competing fallback of -8.0 here, silently diverging from
-        #    ScreenSmilesRequest.binding_threshold_kcal's own server-side
-        #    default of -7.0 (api/routes/pharma.py) -- which is exactly what
-        #    the medicine-portal UI's screen page also defaults to
-        #    (`useState('-7')`). Live-verified this is not cosmetic: the same
-        #    5-compound batch against ACE2 returns 2 hits at -7.0 vs 1 hit at
-        #    -8.0. Fixed by never inventing a second default here at all --
-        #    omit the key entirely unless a caller explicitly supplies one
-        #    (schema still doesn't expose it, so today that means every call
-        #    inherits the server's own single source of truth instead of a
-        #    silently-diverging MCP-only value).
+        #    at all (a caller could never actually set it).
+        #
+        # K-453 (03.10.2026, site/CLI/MCP identical-tools audit): the 30.08
+        # fix above still only omitted the key unless a caller explicitly
+        # supplied one -- meaning every real call kept silently inheriting
+        # the bare API's -7.0 default, not the website's own /screen page
+        # default, which had since moved to -3.0 (confirmed live: the same
+        # 3 compounds/target return 3 hits at -3.0 vs 1 hit at -7.0, with
+        # zero user interaction on either side). Now sent explicitly,
+        # defaulting to -3.0 to match the website exactly, same fix
+        # already applied to aqoe-cli's `aqoe screen`. The other 6 fields
+        # below were unreachable from this tool entirely -- most
+        # importantly binding_model, since "hamiltonian_v1" is a different
+        # binding-affinity physics model, not a precision tweak, and an
+        # agent using this tool could never reach it.
         if "top_n" in args:
             payload["top_hits"] = args["top_n"]
-        if "binding_threshold_kcal" in args:
-            payload["binding_threshold_kcal"] = args["binding_threshold_kcal"]
+        payload["binding_threshold_kcal"] = args.get("binding_threshold_kcal", -3.0)
+        payload["detect_anomalies"] = args.get("detect_anomalies", False)
+        payload["pareto_select"] = args.get("pareto_select", False)
+        payload["certify"] = args.get("certify", False)
+        payload["beyond_ro5_mode"] = args.get("beyond_ro5_mode", False)
+        payload["rank_by"] = args.get("rank_by", "affinity")
+        payload["binding_model"] = args.get("binding_model", "legacy")
+        payload["ph"] = args.get("ph", 7.4)
         result = await api.post("/pharma/screen-smiles", payload)
         # Expose Reality-Upgrade v2.0 fields if present (IC50/pIC50/QED/hERG)
         if isinstance(result.get("hits"), list):
@@ -1019,6 +1084,26 @@ async def _dispatch_inner(name: str, args: dict) -> dict:  # noqa: C901
     if name == "vqe_calculate":
         operation = args.get("operation", "vqe_compute")
         molecule_input = args["molecule"]
+
+        # K-453 (03.10.2026, site/CLI/MCP identical-tools audit,
+        # audit/findings/K.md): vqe_compute used to fall through to the
+        # generic /chemistry dispatch below like every other operation
+        # here -- but /chemistry's vqe_compute branch calls
+        # VITAEngine.compute_vqe(), a SEPARATE 24-molecule reference table
+        # from what the website's ХІМІЯ->VQE tab and aqoe-cli's `aqoe vqe`
+        # (both already fixed to use /pharma/vqe) actually use. Live-
+        # confirmed a 15x divergence for CO2 between the two paths for
+        # the identical molecule/basis_set. The other 6 operations here
+        # (bond_analysis/reaction_kinetics/etc.) correctly stay on
+        # /chemistry -- that IS the real, canonical endpoint for those,
+        # matching the website's own other /chem sub-tabs.
+        if operation == "vqe_compute":
+            payload = {"molecule": molecule_input}
+            if args.get("basis_set"):
+                payload["basis_set"] = args["basis_set"]
+            result = await api.post("/pharma/vqe", payload)
+            return result
+
         payload: dict = {"operation": operation}
 
         if operation == "reaction_kinetics":
