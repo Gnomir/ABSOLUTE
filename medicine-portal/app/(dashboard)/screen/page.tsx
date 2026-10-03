@@ -52,6 +52,18 @@ interface ScreenHit {
   candidate_score: number; // H_candidate — always present, only the sort order changes with rank_by
   // Set only when binding_model='hamiltonian_v1' (K-238 audit finding).
   hamiltonian_breakdown: { core_kcal: number; entropy_kcal: number; env_correction_kcal: number; ph: number } | null;
+  // K-456 (03.10.2026, lab-standards research pass, audit/findings/K.md):
+  // standard medicinal-chemistry hit-triage metrics (DataWarrior/QikProp/
+  // Hopkins 2004/Leeson & Springthorpe 2007), previously entirely absent.
+  // null on ligand_efficiency/lelp/heavy_atom_count/fsp3_estimate when
+  // the hit had no `smiles`; percent_human_oral_absorption/
+  // lipophilic_efficiency never need it and are always populated.
+  percent_human_oral_absorption: number;
+  lipophilic_efficiency: number;
+  ligand_efficiency: number | null;
+  lelp: number | null;
+  heavy_atom_count: number | null;
+  fsp3_estimate: number | null;
 }
 
 interface TargetMatch {
@@ -150,6 +162,11 @@ interface AdmetResult {
   cyp3a4_risk: string;
   metabolic_stability: string;
   estimated_half_life_h: number;
+  // K-456 (03.10.2026, lab-standards research pass, audit/findings/
+  // K.md): already computed server-side to derive estimated_half_life_h
+  // (t½=0.693×Vd/CL), never returned until now -- clearance is a
+  // standard, independently-reported PK parameter in its own right.
+  clearance_l_h_kg: number;
   excretion_route: string;
   herg_risk: string;
   herg_risk_source: 'ml' | 'rule';
@@ -537,6 +554,7 @@ function AdmetPanel({ admet }: { admet: AdmetResult }) {
           { label: 'BCS КЛАС', value: admet.bcs_class },
           { label: "ЗВ'ЯЗУВАННЯ З БІЛКАМИ ПЛАЗМИ", value: `${admet.plasma_protein_binding_pct}%` },
           { label: 'ПЕРІОД НАПІВВИВЕДЕННЯ', value: `${admet.estimated_half_life_h} год` },
+          { label: 'КЛІРЕНС (CL)', value: `${admet.clearance_l_h_kg} л/год/кг` },
           { label: 'ШЛЯХ ВИВЕДЕННЯ', value: admet.excretion_route },
           { label: 'МЕТАБОЛІЧНА СТАБІЛЬНІСТЬ', value: admet.metabolic_stability },
         ].map(f => (
@@ -777,6 +795,34 @@ function HitRow({ hit, budgetSelected }: { hit: ScreenHit; budgetSelected: boole
         )}
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>IC50 {hit.ic50_nm.toFixed(1)} нМ · pIC50 {hit.pic50}</span>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>QED {hit.qed_score}</span>
+        {hit.ligand_efficiency != null && (
+          <span
+            title="Ligand Efficiency = pIC50×1.37/важкі атоми (Hopkins et al. 2004). Drug-like лід: LE ≥ 0.3"
+            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: hit.ligand_efficiency >= 0.3 ? 'var(--mint)' : 'var(--text-dim)' }}
+          >
+            LE {hit.ligand_efficiency.toFixed(2)}
+          </span>
+        )}
+        <span
+          title="Lipophilic Ligand Efficiency = pIC50 − logP (Leeson & Springthorpe 2007). Лід: LLE ≥ 3, клінічний кандидат: LLE ≥ 5"
+          style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: hit.lipophilic_efficiency >= 5 ? 'var(--mint)' : hit.lipophilic_efficiency >= 3 ? 'var(--amber)' : 'var(--text-dim)' }}
+        >
+          LLE {hit.lipophilic_efficiency.toFixed(2)}
+        </span>
+        <span
+          title="Percent Human Oral Absorption = 109 − 0.345×TPSA (Zhao et al. 2001, J.Pharm.Sci. 90:749). >80% висока, <25% погана"
+          style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: hit.percent_human_oral_absorption >= 80 ? 'var(--mint)' : hit.percent_human_oral_absorption >= 25 ? 'var(--amber)' : 'var(--red)' }}
+        >
+          %HOA {hit.percent_human_oral_absorption.toFixed(0)}
+        </span>
+        {hit.fsp3_estimate != null && (
+          <span
+            title="Fsp3 (частка sp3-вуглеців) — 'Escape from Flatland' (Lovering et al. 2009). Корелює з розчинністю й клінічним успіхом. Евристична оцінка з SMILES, не точний аналіз гібридизації"
+            style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}
+          >
+            Fsp3 {hit.fsp3_estimate.toFixed(2)}
+          </span>
+        )}
         {hit.sa_score != null && (
           <span
             title="Synthetic Accessibility (Ertl & Schuffenhauer 2009): 1=легко синтезувати, 10=дуже важко"

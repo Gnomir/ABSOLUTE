@@ -490,6 +490,57 @@ def _tpsa_estimate(hbd: int, hba: int) -> float:
     return round(min(20.5 * hbd + 10.2 * hba, 300.0), 1)
 
 
+def _percent_human_oral_absorption(tpsa: float) -> float:
+    """Numeric 0-100% human intestinal absorption estimate, distinct from
+    the 3-bucket _oral_bioavailability_class() above (CLASS_I/II/III).
+
+    %HOA = clip(109 - 0.345*TPSA, 0, 100)
+    Reference: Zhao, Y.H. et al., J. Pharm. Sci. 2001, 90, 749-784
+    (TPSA-based human intestinal absorption regression, >=100 compounds;
+    the same model cited by Schrödinger QikProp's PercentHumanOralAbsorption
+    and most other commercial ADMET suites). K-456 (03.10.2026, lab-
+    standards research pass, audit/findings/K.md): labs expect this as a
+    continuous number for direct compound-to-compound comparison, not
+    just a 3-bucket class.
+    """
+    return round(min(max(109.0 - 0.345 * tpsa, 0.0), 100.0), 1)
+
+
+def _ligand_efficiency_metrics(pic50: float, logp: float,
+                               heavy_atom_count: Optional[int]) -> Dict:
+    """Standard medicinal-chemistry hit-triage metrics (K-456, 03.10.2026,
+    lab-standards research pass, audit/findings/K.md -- these are the
+    numbers a real lab computes immediately after any screening run, and
+    were previously entirely absent despite pIC50/logP already being
+    computed per hit):
+
+    LE   = pIC50*1.37 / NHA   -- Ligand Efficiency (Hopkins et al.,
+           Drug Discov. Today 2004, 9, 430); drug-like lead: LE >= 0.3.
+    LLE  = pIC50 - logP       -- Lipophilic Ligand Efficiency / LipE
+           (Leeson & Springthorpe, Nat. Rev. Drug Discov. 2007, 6, 881);
+           lead: LLE >= 3, clinical candidate: LLE >= 5.
+    LELP = logP / LE          -- Ligand-Efficiency-dependent Lipophilicity;
+           desired range 0 < LELP < 7.5.
+
+    LE/LELP need a real heavy-atom count (NHA), only available when the
+    hit has a SMILES string (e.g. a hand-built Compound posted directly
+    to /pharma/screen with no `smiles` field has none) -- None rather
+    than a fabricated number in that case. LLE never needs NHA.
+    """
+    lle = round(pic50 - logp, 2)
+    le: Optional[float] = None
+    lelp: Optional[float] = None
+    if heavy_atom_count:
+        le = round((pic50 * 1.37) / heavy_atom_count, 3)
+        if le:
+            lelp = round(logp / le, 2)
+    return {
+        "ligand_efficiency": le,
+        "lipophilic_efficiency": lle,
+        "lelp": lelp,
+    }
+
+
 def _pains_alert(mw: float, logp: float, hbd: int, hba: int, rotb: int) -> Dict:
     """Property-based PAINS (Pan-Assay Interference Compound) alert.
 
@@ -731,6 +782,23 @@ class ScreenHit(BaseModel):
     lipinski_compliant: bool
     drug_size_class: str
     oral_bioavailability_class: str
+    # K-456 (03.10.2026, lab-standards research pass, audit/findings/
+    # K.md): standard medicinal-chemistry hit-triage metrics, found
+    # absent by comparing against DataWarrior/QikProp/Hopkins 2004/
+    # Leeson&Springthorpe 2007 documentation -- labs expect these
+    # immediately after any screening run. None on heavy_atom_count/
+    # fsp3_estimate/ligand_efficiency/lelp when the hit had no `smiles`
+    # (e.g. a hand-built Compound posted directly to /pharma/screen);
+    # percent_human_oral_absorption/lipophilic_efficiency never need
+    # smiles and are always populated. See _ligand_efficiency_metrics()/
+    # _percent_human_oral_absorption()/_descriptors_from_smiles() for
+    # formulas and citations.
+    percent_human_oral_absorption: float
+    heavy_atom_count: Optional[int] = None
+    fsp3_estimate: Optional[float] = None
+    ligand_efficiency: Optional[float] = None
+    lipophilic_efficiency: float
+    lelp: Optional[float] = None
     selectivity_index: float
     herg_risk: str
     cyp3a4_risk: str
@@ -1139,6 +1207,16 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
         ) if body.include_pains else {"type": "NONE", "count": 0, "details": []}
         hit_smiles = body.compounds[idx].smiles
         sa_score = _calculate_sa_score(hit_smiles) if hit_smiles else None
+        # K-456 (03.10.2026, lab-standards research pass, audit/findings/
+        # K.md): heavy_atom_count/fsp3_estimate need a real SMILES parse
+        # (None for a hand-built Compound posted with no `smiles` field,
+        # e.g. directly to /pharma/screen) -- same availability rule as
+        # sa_score above, and for the same reason.
+        smiles_desc = _descriptors_from_smiles(hit_smiles) if hit_smiles else None
+        heavy_atom_count = smiles_desc["heavy_atom_count"] if smiles_desc else None
+        fsp3_estimate = smiles_desc["fsp3_estimate"] if smiles_desc else None
+        le_metrics = _ligand_efficiency_metrics(
+            pic50, float(logp_array[idx]), heavy_atom_count)
 
         hit_entry: Dict = {
             "id": id_array[idx],
@@ -1152,6 +1230,7 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             "lipinski_compliant": bool(lipinski_mask[idx]),
             "drug_size_class": size_cls,
             "oral_bioavailability_class": bio_cls,
+            "percent_human_oral_absorption": _percent_human_oral_absorption(tpsa),
             "selectivity_index": si,
             "herg_risk": herg,
             "cyp3a4_risk": cyp,
@@ -1159,6 +1238,11 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
             "pains_alert": pains,
             "candidate_score": _candidate_score(pic50, qed, si, herg, cyp),
             "target_similarity": per_compound_similarity[idx],  # None unless this compound matched a curated target
+            "heavy_atom_count": heavy_atom_count,  # None if no smiles supplied
+            "fsp3_estimate": fsp3_estimate,        # None if no smiles supplied — heuristic, see _descriptors_from_smiles()
+            "ligand_efficiency": le_metrics["ligand_efficiency"],      # None if no smiles supplied (needs heavy_atom_count)
+            "lipophilic_efficiency": le_metrics["lipophilic_efficiency"],
+            "lelp": le_metrics["lelp"],             # None if no smiles supplied
         }
 
         if use_hamiltonian:
@@ -2316,12 +2400,53 @@ def _descriptors_from_smiles(smiles: str) -> dict:
         r'[cnops]', smiles.replace('[', '').replace(']', '')))
     rotb = max(0, (n_C + n_N + n_O - n_arom - 2 * n_rings - 2) // 2)
 
+    # K-456 (03.10.2026, lab-standards research pass, audit/findings/K.md):
+    # heavy atom count (NHA) -- standard denominator for Ligand Efficiency
+    # (LE = pIC50*1.37/NHA). All non-H entries already sit in `counts`
+    # (explicit [H]/[H][H] atoms, if any, land under key 'H' and are
+    # excluded here -- NHA counts only heavy/non-hydrogen atoms by
+    # definition).
+    heavy_atom_count = sum(v for k, v in counts.items() if k != 'H')
+
+    # Fsp3 (fraction of sp3-hybridized carbons) -- "Escape from Flatland"
+    # (Lovering, Bikker & Humblet, J.Med.Chem. 2009, 52, 6752) descriptor,
+    # correlated with aqueous solubility and clinical-stage success.
+    # HEURISTIC, not a real hybridization assignment (no real SMILES
+    # parser/RDKit here, matching this whole function's own stated
+    # ±10-15% accuracy policy): aromatic carbons (lowercase 'c', explicit
+    # and unambiguous in SMILES notation) are sp2 by definition; among
+    # the remaining aliphatic carbons, one is subtracted from the sp3
+    # pool for each carbon directly flanking an explicit '=' or '#' bond
+    # symbol (C=C, C=O, C#N, ...) -- the "(?=\(*[=#])" lookahead tolerates
+    # the bond symbol sitting just inside a branch, e.g. "C(=O)" (how a
+    # carbonyl is normally written -- the single most common case of all;
+    # a plain "C(?=[=#])" with no paren tolerance would miss literally
+    # every carbonyl carbon, live-verified wrong on aspirin before this
+    # fix: methyl/acetyl-C/carboxyl-C all mis-flagged as sp3, giving
+    # Fsp3=3/9 instead of the correct 1/9). Known blind spots: (1) a
+    # double/triple bond to a BRACKETED atom (e.g. "C=[C@H]") is missed,
+    # since brackets are masked before this scan -- rare in practice,
+    # since stereo brackets almost always mark a real sp3 center, not an
+    # alkene carbon; (2) a bond symbol reachable only through a SECOND or
+    # later branch (e.g. "C(C)(=O)") is also missed -- the first branch's
+    # content sits between C and the eventual "(=", which this lookahead
+    # does not skip past. Both are disclosed, not silently "corrected"
+    # away, matching this whole function's own ±10-15% accuracy policy.
+    n_aromatic_c = len(re.findall(r'c', smiles))
+    n_aliphatic_C = max(0, n_C - n_aromatic_c)
+    n_multibond_C = (len(re.findall(r'C(?=\(*[=#])', nb))
+                      + len(re.findall(r'(?<=[=#])C', nb)))
+    n_sp3_C = max(0, n_aliphatic_C - n_multibond_C)
+    fsp3_estimate = round(n_sp3_C / n_C, 3) if n_C > 0 else 0.0
+
     return {
         'molecular_weight': mw,
         'logp': logp,
         'hbd': hbd,
         'hba': hba,
         'rotatable_bonds': rotb,
+        'heavy_atom_count': heavy_atom_count,
+        'fsp3_estimate': fsp3_estimate,
     }
 
 
@@ -2705,6 +2830,16 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
                 "cyp3a4_risk":                 cyp3a4_risk,
                 "metabolic_stability":         meta_stab,
                 "estimated_half_life_h":       t_half_h,
+                # K-456 (03.10.2026, lab-standards research pass, audit/
+                # findings/K.md): clearance (CL) is a standard,
+                # independently-reported PK parameter in its own right
+                # (dose prediction, DDI risk) -- was already computed
+                # above (clearance_l_h_kg) purely as an intermediate for
+                # deriving estimated_half_life_h via the one-compartment
+                # t½=0.693×Vd/CL relation, then discarded without ever
+                # reaching the response. Same unit system already used
+                # consistently with vd_l_kg/estimated_half_life_h above.
+                "clearance_l_h_kg":            round(clearance_l_h_kg, 3),
                 # Excretion
                 "excretion_route":             excretion_route,
                 # Toxicity
@@ -3524,6 +3659,12 @@ async def physicochemistry_smiles(request: Request, body: PhysChemSmilesRequest)
 _EXPORT_COLUMNS = [
     "id", "binding_energy_kcal_mol", "ic50_nm", "pic50", "drug_potency_class",
     "qed_score", "lipinski_compliant", "drug_size_class", "oral_bioavailability_class",
+    # K-456 (03.10.2026, lab-standards research pass, audit/findings/
+    # K.md): standard medicinal-chemistry hit-triage metrics -- without
+    # these here, a lab exporting to CSV/Excel never saw them even
+    # though they're already in the raw hits JSON this reads from.
+    "percent_human_oral_absorption", "lipophilic_efficiency",
+    "ligand_efficiency", "lelp", "heavy_atom_count", "fsp3_estimate",
     "selectivity_index", "herg_risk", "cyp3a4_risk", "tpsa_estimate_A2", "pains_type",
 ]
 
@@ -3676,6 +3817,7 @@ async def pharma_capabilities():
                     "cyp3a4_risk — HIGH/MEDIUM/LOW (Gleeson J.Med.Chem. 2011)",
                     "metabolic_stability — HIGH/MEDIUM/LOW",
                     "estimated_half_life_h — t½ (hours)",
+                    "clearance_l_h_kg — CL, one-compartment PK (t½=0.693×Vd/CL)",
                     "excretion_route — RENAL/HEPATIC/MIXED",
                     "herg_risk — HIGH/MEDIUM/LOW",
                     "ames_mutagenicity_risk — HIGH/MEDIUM/LOW",

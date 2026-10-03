@@ -27,6 +27,8 @@ from api.routes.pharma import (
     _ic50_from_dg, _pic50_from_dg, _qed_score,
     _drug_potency_class, _herg_risk_level, _cyp3a4_risk_level,
     _drug_size_class, _selectivity_index, _oral_bioavailability_class,
+    _percent_human_oral_absorption, _ligand_efficiency_metrics,
+    _descriptors_from_smiles,
     _RT_KCAL, _RT_LN10,
 )
 
@@ -313,6 +315,108 @@ class TestOralBioavailability:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# K-456 (03.10.2026, lab-standards research pass, audit/findings/K.md):
+# Ligand Efficiency / Lipophilic Efficiency / LELP / %HOA / Fsp3 / heavy
+# atom count -- standard medicinal-chemistry hit-triage metrics, found
+# absent by comparing against DataWarrior/QikProp/Hopkins 2004/Leeson &
+# Springthorpe 2007 documentation. Reference values below were hand-
+# derived from each molecule's known structure, not just re-asserting
+# whatever the code happens to compute.
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestLigandEfficiencyMetrics:
+    def test_le_formula(self):
+        # LE = pIC50*1.37/NHA. pIC50=8.0, NHA=20 -> LE = 8*1.37/20 = 0.548
+        m = _ligand_efficiency_metrics(pic50=8.0, logp=2.0, heavy_atom_count=20)
+        assert m["ligand_efficiency"] == pytest.approx(0.548, abs=1e-3)
+
+    def test_lle_formula(self):
+        # LLE = pIC50 - logP, needs no heavy_atom_count at all.
+        m = _ligand_efficiency_metrics(pic50=7.5, logp=2.5, heavy_atom_count=None)
+        assert m["lipophilic_efficiency"] == pytest.approx(5.0)
+        assert m["ligand_efficiency"] is None
+        assert m["lelp"] is None
+
+    def test_lelp_formula(self):
+        # LELP = logP / LE.
+        m = _ligand_efficiency_metrics(pic50=8.0, logp=3.0, heavy_atom_count=20)
+        le = m["ligand_efficiency"]
+        assert m["lelp"] == pytest.approx(3.0 / le, abs=1e-2)
+
+    def test_none_heavy_atom_count_leaves_le_and_lelp_none(self):
+        """A hand-built Compound posted directly to /pharma/screen with no
+        `smiles` field has no real heavy-atom count available -- None
+        rather than a fabricated number."""
+        m = _ligand_efficiency_metrics(pic50=7.0, logp=1.5, heavy_atom_count=None)
+        assert m["ligand_efficiency"] is None
+        assert m["lelp"] is None
+        assert m["lipophilic_efficiency"] is not None  # never needs NHA
+
+
+class TestPercentHumanOralAbsorption:
+    def test_zero_tpsa_is_full_absorption(self):
+        assert _percent_human_oral_absorption(0.0) == 100.0  # clipped at 100, not 109
+
+    def test_zhao_formula_midpoint(self):
+        # %HOA = 109 - 0.345*TPSA (Zhao et al. 2001, J.Pharm.Sci. 90:749)
+        assert _percent_human_oral_absorption(100.0) == pytest.approx(74.5, abs=0.1)
+
+    def test_high_tpsa_clips_to_zero(self):
+        assert _percent_human_oral_absorption(400.0) == 0.0  # would go negative unclipped
+
+    def test_never_exceeds_valid_0_100_range(self):
+        for tpsa in (0.0, 50.0, 140.0, 200.0, 500.0):
+            v = _percent_human_oral_absorption(tpsa)
+            assert 0.0 <= v <= 100.0
+
+
+class TestDescriptorsFromSmilesNewFields:
+    """Reference heavy-atom counts and Fsp3 hand-derived from each
+    molecule's real structure (not just re-asserting the code's own
+    output), live-verified during implementation against 6 molecules."""
+
+    def test_aspirin_heavy_atoms_and_fsp3(self):
+        # C9H8O4: 9C + 4O = 13 heavy atoms. Only the methyl carbon is sp3
+        # (2 carbonyl carbons + 6 aromatic ring carbons are all sp2) -> 1/9.
+        d = _descriptors_from_smiles("CC(=O)Oc1ccccc1C(=O)O")
+        assert d["heavy_atom_count"] == 13
+        assert d["fsp3_estimate"] == pytest.approx(1 / 9, abs=1e-3)
+
+    def test_ibuprofen_fsp3(self):
+        # C13H18O2: isobutyl (4 sp3 C) + CH(sp3) + methyl(sp3) + 6 aromatic
+        # (sp2) + 1 carboxyl C (sp2) = 6 sp3 / 13 total.
+        d = _descriptors_from_smiles("CC(C)Cc1ccc(cc1)C(C)C(=O)O")
+        assert d["heavy_atom_count"] == 15  # 13C + 2O
+        assert d["fsp3_estimate"] == pytest.approx(6 / 13, abs=1e-3)
+
+    def test_caffeine_fsp3(self):
+        # C8H10N4O2: 3 N-methyl carbons are the only sp3 carbons; the 5
+        # fused-ring carbons (2 of them carbonyls) are all aromatic-
+        # notation 'c' -> 3/8.
+        d = _descriptors_from_smiles("Cn1cnc2c1c(=O)n(C)c(=O)n2C")
+        assert d["heavy_atom_count"] == 14  # 8C + 4N + 2O
+        assert d["fsp3_estimate"] == pytest.approx(3 / 8, abs=1e-3)
+
+    def test_ethanol_fully_sp3(self):
+        d = _descriptors_from_smiles("CCO")
+        assert d["heavy_atom_count"] == 3
+        assert d["fsp3_estimate"] == pytest.approx(1.0)
+
+    def test_benzene_fully_aromatic_zero_fsp3(self):
+        d = _descriptors_from_smiles("c1ccccc1")
+        assert d["heavy_atom_count"] == 6
+        assert d["fsp3_estimate"] == pytest.approx(0.0)
+
+    def test_cyclohexane_fully_sp3(self):
+        """Confirms ring-saturated (non-aromatic) carbons are correctly
+        left in the sp3 pool -- only aromatic lowercase notation and
+        explicit =/# bonds remove a carbon from it."""
+        d = _descriptors_from_smiles("C1CCCCC1")
+        assert d["heavy_atom_count"] == 6
+        assert d["fsp3_estimate"] == pytest.approx(1.0)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Class 9 — POST /pharma/screen new fields (Reality Upgrade)
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -458,6 +562,24 @@ class TestADMETRealityUpgrade:
         resp = pharma_client.post("/api/v1/pharma/admet", json=self._admet_payload())
         results = resp.json()["results"]
         assert all(r["bcs_class"] in {"I", "II", "III", "IV"} for r in results)
+
+    def test_admet_clearance_consistent_with_half_life(self, pharma_client):
+        """K-456 (03.10.2026, lab-standards research pass, audit/
+        findings/K.md): clearance_l_h_kg was already computed server-
+        side purely as an intermediate for estimated_half_life_h
+        (one-compartment PK: t½=0.693×Vd/CL) and discarded without ever
+        reaching the response -- now returned directly. Cross-checks
+        that CL/Vd/t½ stay mutually consistent with the documented
+        formula (not just "some positive number")."""
+        resp = pharma_client.post("/api/v1/pharma/admet", json=self._admet_payload())
+        results = resp.json()["results"]
+        for r in results:
+            assert r["clearance_l_h_kg"] > 0
+            implied_half_life = 0.693 * r["vd_l_kg"] / r["clearance_l_h_kg"]
+            # estimated_half_life_h is clamped to [0.25, 96.0] -- only
+            # compare directly when the raw formula result falls inside
+            # that range (both test compounds do).
+            assert implied_half_life == pytest.approx(r["estimated_half_life_h"], rel=0.02)
 
     def test_admet_bbb_class_valid(self, pharma_client):
         resp = pharma_client.post("/api/v1/pharma/admet", json=self._admet_payload())

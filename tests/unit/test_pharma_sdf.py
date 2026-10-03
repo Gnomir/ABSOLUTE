@@ -320,6 +320,11 @@ class TestScoreMolecules:
             herg_risk="LOW", cyp3a4_risk="LOW", tpsa_estimate_A2=60.0,
             pains_alert={"type": "NONE", "count": 0, "details": []},
             candidate_score=0.7,
+            # K-456 (03.10.2026, lab-standards research pass): added to
+            # ScreenHit alongside heavy_atom_count/fsp3_estimate/
+            # ligand_efficiency/lelp (those 4 stay Optional, default None).
+            percent_human_oral_absorption=85.0,
+            lipophilic_efficiency=6.19,
         )
         fields.update(overrides)
         return ScreenHit(**fields)

@@ -348,10 +348,18 @@ def cmd_screen(args) -> None:
                 writer.writerows(hits)
             print(f"Saved {len(hits)} hits to {args.output}", file=sys.stderr)
     else:
+        # K-456 (03.10.2026, lab-standards research pass, audit/findings/
+        # K.md): ligand_efficiency/lipophilic_efficiency are the two
+        # numbers a lab checks immediately after any screening run
+        # (Hopkins 2004 / Leeson & Springthorpe 2007) -- added to the
+        # default table view. Full set (+ lelp/heavy_atom_count/
+        # fsp3_estimate/percent_human_oral_absorption) is always in
+        # --json and --output CSV (both already pass through every key).
         _output(
             hits,
             json_mode=args.json,
-            fields=["smiles", "ic50_nm", "qed_score", "candidate_score", "herg_risk", "drug_size_class"],
+            fields=["smiles", "ic50_nm", "qed_score", "ligand_efficiency",
+                     "lipophilic_efficiency", "herg_risk", "drug_size_class"],
         )
 
     if not args.quiet and not args.json:
@@ -387,6 +395,11 @@ def cmd_admet(args) -> None:
             ("cyp3a4_risk", "CYP3A4 inhibition risk"),
             ("metabolic_stability", "Metabolic stability"),
             ("estimated_half_life_h", "Estimated half-life (h)"),
+            # K-456 (03.10.2026, lab-standards research pass): already
+            # computed server-side to derive half-life (t1/2=0.693*Vd/CL),
+            # never surfaced until now -- a standard PK parameter in its
+            # own right.
+            ("clearance_l_h_kg", "Clearance (L/h/kg)"),
             ("excretion_route", "Excretion route"),
             ("herg_risk", "hERG risk"),
             ("ames_mutagenicity_risk", "AMES mutagenicity"),

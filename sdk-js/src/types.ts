@@ -74,6 +74,20 @@ export interface PharmaHit {
   lipinski_compliant: boolean;
   drug_size_class: string;
   oral_bioavailability_class: string;
+  // K-456 (03.10.2026, lab-standards research pass, audit/findings/K.md):
+  // standard medicinal-chemistry hit-triage metrics, found absent by
+  // comparing against DataWarrior/QikProp/Hopkins 2004/Leeson &
+  // Springthorpe 2007 documentation. null on ligand_efficiency/lelp/
+  // heavy_atom_count/fsp3_estimate when the hit had no `smiles` (e.g. a
+  // hand-built compound posted directly to /pharma/screen);
+  // percent_human_oral_absorption/lipophilic_efficiency never need
+  // smiles and are always populated.
+  percent_human_oral_absorption: number;
+  lipophilic_efficiency: number;
+  ligand_efficiency: number | null;
+  lelp: number | null;
+  heavy_atom_count: number | null;
+  fsp3_estimate: number | null;
   selectivity_index: number;
   herg_risk: string;
   cyp3a4_risk: string;
