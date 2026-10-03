@@ -84,10 +84,17 @@ class PharmaModule:
         self,
         compounds: list[dict[str, Any]],
         target_protein: str = "ACE2",
-        binding_threshold_kcal: float = -7.0,
+        binding_threshold_kcal: float = -3.0,
         include_pains: bool = True,
         reference_compound: dict[str, Any] | None = None,
         performance_priority: str = "accuracy",
+        detect_anomalies: bool = False,
+        pareto_select: bool = False,
+        certify: bool = False,
+        beyond_ro5_mode: bool = False,
+        rank_by: str = "affinity",
+        binding_model: str = "legacy",
+        ph: float = 7.4,
     ) -> PharmaScreenResult:
         """
         Screen compound library against target protein using O(1) amplitude amplification.
@@ -100,13 +107,29 @@ class PharmaModule:
                 ``id`` (str), ``molecular_weight`` (float), ``logp`` (float),
                 ``hbd`` (int), ``hba`` (int), ``rotatable_bonds`` (int).
             target_protein: Target protein identifier (e.g., "ACE2", "EGFR", "COX-2").
-            binding_threshold_kcal: Binding energy threshold for hits (default: -7.0 kcal/mol).
-                More negative = stricter (e.g., -9.0 for high-affinity hits).
+            binding_threshold_kcal: Binding energy threshold for hits (default: -3.0
+                kcal/mol -- matches medicine-portal's /screen page; K-454,
+                03.10.2026, audit/findings/K.md). More negative = stricter
+                (e.g., -9.0 for high-affinity hits).
             include_pains: Whether to run PAINS alert detection (default: True).
             reference_compound: Optional dict with keys:
                 ``name`` (str), ``ic50_nm`` (float), ``binding_energy_kcal`` (float)
                 for relative potency comparison.
             performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
+            detect_anomalies: Flag hits that are statistical outliers relative
+                to the rest of this batch (default: False).
+            pareto_select: Flag Pareto-optimal hits across binding/QED/toxicity
+                (default: False).
+            certify: Issue an EU AI Act Article 9 certificate for this run
+                (default: False).
+            beyond_ro5_mode: Beyond-Rule-of-5 bounds for macrocycles/PROTACs/
+                molecular glues (default: False).
+            rank_by: ``"affinity"`` (default) or ``"composite"`` (candidate_score,
+                which blends affinity/QED/selectivity/toxicity).
+            binding_model: ``"legacy"`` (default) or ``"hamiltonian_v1"`` -- a
+                DIFFERENT binding-affinity physics model, not a precision tweak.
+            ph: Binding-site pH, used only when ``binding_model="hamiltonian_v1"``
+                (default: 7.4, physiological).
 
         Returns:
             :class:`PharmaScreenResult` with hits list and reference comparison.
@@ -132,6 +155,13 @@ class PharmaModule:
             "binding_threshold_kcal": binding_threshold_kcal,
             "include_pains": include_pains,
             "performance_priority": performance_priority,
+            "detect_anomalies": detect_anomalies,
+            "pareto_select": pareto_select,
+            "certify": certify,
+            "beyond_ro5_mode": beyond_ro5_mode,
+            "rank_by": rank_by,
+            "binding_model": binding_model,
+            "ph": ph,
         }
         if reference_compound:
             payload["reference_compound"] = reference_compound
@@ -908,12 +938,26 @@ class ChemistryModule:
         basis_set: str = "sto-3g",
         performance_priority: str = "accuracy",
     ) -> dict[str, Any]:
-        """VQE ground-state energy + HOMO-LUMO gap (24 molecules, 3 basis sets)."""
-        return self._t.post("/api/v1/chemistry", {
-            "operation": "vqe_compute",
+        """VQE ground-state energy (same endpoint as PharmaModule.vqe() /
+        the website's ХІМІЯ->VQE tab). Only H2, LiH, H2O, BeH2, CH4, NH3,
+        CO, N2 have a real tabulated reference; any other formula returns
+        an honestly-disclosed placeholder value (see methodology_notes in
+        the response).
+
+        K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+        audit/findings/K.md): used to POST /chemistry (operation=
+        vqe_compute), which routes to VITAEngine.compute_vqe() -- a
+        SEPARATE 24-molecule reference table from /pharma/vqe, the
+        canonical 8-molecule table the website/aqoe-cli/MCP server all
+        use after their own fixes. Live-confirmed a 15x divergence for
+        CO2 (-185 vs -12 Hartree) between the two paths for the identical
+        input. No HOMO-LUMO field exists on /pharma/vqe either -- the old
+        docstring's claim was never accurate for this endpoint's real
+        response shape.
+        """
+        return self._t.post("/api/v1/pharma/vqe", {
             "molecule": molecule,
             "basis_set": basis_set,
-            "performance_priority": performance_priority,
         })
 
     def bond_analysis(
@@ -1071,7 +1115,6 @@ class EnergyModule:
         self,
         nodes: int,
         renewable_fraction: float = 0.70,
-        performance_priority: str = "balanced",
     ) -> dict[str, Any]:
         """
         Optimize energy grid for *nodes* substations/generators.
@@ -1079,13 +1122,24 @@ class EnergyModule:
         Args:
             nodes: Number of grid nodes (= qubit count).
             renewable_fraction: Target renewable energy share (0.0-1.0).
-            performance_priority: ``"speed"`` | ``"balanced"`` | ``"accuracy"``.
+
+        K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+        audit/findings/K.md): this used to POST /api/v1/energy/optimize,
+        a path that has never existed anywhere in api/routes/*.py (same
+        bug independently found and fixed in aqoe-cli's `aqoe optimize
+        --module energy`, K-452) -- with field names/units that didn't
+        match the real endpoint's GridOptRequest either way (`nodes`
+        instead of `n_nodes`, `renewable_fraction` as a 0.0-1.0 fraction
+        instead of `target_renewable_pct` as a 0-100 percentage --
+        passing the old payload through unfixed field names alone would
+        have silently requested ~0.7% renewable instead of 70%).
+        `performance_priority` was dropped entirely -- GridOptRequest has
+        no such field.
         """
-        return self._t.post("/api/v1/energy/optimize", {
-            "nodes": nodes,
+        return self._t.post("/api/v1/energy/grid/optimize", {
+            "n_nodes": nodes,
             "qubits": nodes,
-            "renewable_fraction": renewable_fraction,
-            "performance_priority": performance_priority,
+            "target_renewable_pct": renewable_fraction * 100,
         })
 
     def capabilities(self) -> dict[str, Any]:

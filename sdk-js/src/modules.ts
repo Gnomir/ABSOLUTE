@@ -85,14 +85,39 @@ export class PharmaModule {
       binding_energy_kcal: number;
     };
     performancePriority?: PerformancePriority;
+    detectAnomalies?: boolean;
+    paretoSelect?: boolean;
+    certify?: boolean;
+    beyondRo5Mode?: boolean;
+    rankBy?: "affinity" | "composite";
+    bindingModel?: "legacy" | "hamiltonian_v1";
+    ph?: number;
   }): Promise<PharmaScreenResult> {
+    // K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+    // audit/findings/K.md): bindingThresholdKcal defaulted to -7.0 here,
+    // silently diverging from the website's /screen page, which defaults
+    // to -3.0 (live-confirmed: the same 3 compounds/target return 3 hits
+    // at -3.0 vs 1 hit at -7.0, zero user interaction on either side).
+    // detectAnomalies/paretoSelect/certify/beyondRo5Mode/rankBy/
+    // bindingModel/ph were entirely unreachable from this method, even
+    // though /pharma/screen's own ScreenRequest model has supported all
+    // of these with these exact defaults for a while -- most importantly
+    // bindingModel, since "hamiltonian_v1" is a different binding-
+    // affinity physics model, not a precision tweak.
     const {
       compounds,
       targetProtein = "ACE2",
-      bindingThresholdKcal = -7.0,
+      bindingThresholdKcal = -3.0,
       includePains = true,
       referenceCompound,
       performancePriority = "accuracy",
+      detectAnomalies = false,
+      paretoSelect = false,
+      certify = false,
+      beyondRo5Mode = false,
+      rankBy = "affinity",
+      bindingModel = "legacy",
+      ph = 7.4,
     } = options;
 
     const payload: Record<string, unknown> = {
@@ -101,6 +126,13 @@ export class PharmaModule {
       binding_threshold_kcal: bindingThresholdKcal,
       include_pains: includePains,
       performance_priority: performancePriority,
+      detect_anomalies: detectAnomalies,
+      pareto_select: paretoSelect,
+      certify,
+      beyond_ro5_mode: beyondRo5Mode,
+      rank_by: rankBy,
+      binding_model: bindingModel,
+      ph,
     };
     if (referenceCompound) {
       payload.reference_compound = referenceCompound;
@@ -830,16 +862,28 @@ export class ClimateModule {
 export class ChemistryModule {
   constructor(private readonly t: HttpTransport) { }
 
+  /**
+   * VQE ground-state energy (same endpoint as PharmaModule.vqe() / the
+   * website's ХІМІЯ->VQE tab). Only H2, LiH, H2O, BeH2, CH4, NH3, CO, N2
+   * have a real tabulated reference; any other formula returns an
+   * honestly-disclosed placeholder value (see methodology_notes in the
+   * response).
+   *
+   * K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+   * audit/findings/K.md): used to POST /chemistry (operation=
+   * vqe_compute), which routes to VITAEngine.compute_vqe() -- a SEPARATE
+   * 24-molecule reference table from /pharma/vqe, the canonical
+   * 8-molecule table the website/aqoe-cli/MCP server/Python SDK all use
+   * after their own fixes. Live-confirmed a 15x divergence for CO2
+   * (-185 vs -12 Hartree) between the two paths for the identical input.
+   */
   vqe(options: {
     molecule: string;
     basisSet?: string;
-    performancePriority?: PerformancePriority;
   }): Promise<Record<string, unknown>> {
-    return this.t.post("/api/v1/chemistry", {
-      operation: "vqe_compute",
+    return this.t.post("/api/v1/pharma/vqe", {
       molecule: options.molecule,
       basis_set: options.basisSet ?? "sto-3g",
-      performance_priority: options.performancePriority ?? "accuracy",
     });
   }
 

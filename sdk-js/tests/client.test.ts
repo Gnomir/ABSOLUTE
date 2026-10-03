@@ -389,6 +389,50 @@ describe("pharma.screenCompounds()", () => {
     expect(body.target_protein).toBe("ACE2");
     expect(body.compounds[0].id).toBe("Ibuprofen");
   });
+
+  // K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+  // audit/findings/K.md): bindingThresholdKcal defaulted to -7.0, silently
+  // diverging from the website's /screen page default of -3.0 (live-
+  // confirmed: the same 3 compounds/target return 3 hits at -3.0 vs 1 hit
+  // at -7.0, zero user interaction on either side). The other 6 website
+  // toggles were entirely unreachable, most notably bindingModel, since
+  // "hamiltonian_v1" is a different binding-affinity physics model, not a
+  // precision tweak.
+  it("defaults binding_threshold_kcal to -3.0, matching the website", async () => {
+    const spy = mockFetch(200, SCREEN_RESP);
+    const client = new AbsoluteClient();
+    await client.pharma.screenCompounds({ compounds: [IBUPROFEN] });
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.binding_threshold_kcal).toBe(-3.0);
+  });
+
+  it("defaults all 7 website toggles to the website's own values", async () => {
+    const spy = mockFetch(200, SCREEN_RESP);
+    const client = new AbsoluteClient();
+    await client.pharma.screenCompounds({ compounds: [IBUPROFEN] });
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.detect_anomalies).toBe(false);
+    expect(body.pareto_select).toBe(false);
+    expect(body.certify).toBe(false);
+    expect(body.beyond_ro5_mode).toBe(false);
+    expect(body.rank_by).toBe("affinity");
+    expect(body.binding_model).toBe("legacy");
+    expect(body.ph).toBe(7.4);
+  });
+
+  it("reaches the hamiltonian_v1 binding model", async () => {
+    const spy = mockFetch(200, SCREEN_RESP);
+    const client = new AbsoluteClient();
+    await client.pharma.screenCompounds({
+      compounds: [IBUPROFEN], bindingModel: "hamiltonian_v1", ph: 6.8,
+    });
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.binding_model).toBe("hamiltonian_v1");
+    expect(body.ph).toBe(6.8);
+  });
 });
 
 describe("pharma.admet()", () => {
@@ -598,6 +642,23 @@ describe("new module classes", () => {
     expect(typeof client.chemistry.vqe).toBe("function");
     expect(typeof client.chemistry.bondAnalysis).toBe("function");
     expect(typeof client.chemistry.molProperties).toBe("function");
+  });
+
+  // K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+  // audit/findings/K.md): chemistry.vqe() used to POST /chemistry
+  // (operation=vqe_compute), routing to VITAEngine.compute_vqe() -- a
+  // SEPARATE 24-molecule reference table from /pharma/vqe, the canonical
+  // 8-molecule table pharma.vqe()/the website/aqoe-cli/MCP server all
+  // use. Live-confirmed a 15x divergence for CO2 between the two paths.
+  it("chemistry.vqe() routes to /pharma/vqe, not /chemistry", async () => {
+    const spy = mockFetch(200, { ground_state_energy_hartree: -74.96590054 });
+    const client = new AbsoluteClient();
+    await client.chemistry.vqe({ molecule: "H2O" });
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/pharma/vqe");
+    expect(url).not.toContain("/chemistry");
+    const body = JSON.parse(init.body as string);
+    expect(body).toEqual({ molecule: "H2O", basis_set: "sto-3g" });
   });
 
   it("compliance module is defined", () => {

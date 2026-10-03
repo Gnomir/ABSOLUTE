@@ -25054,4 +25054,77 @@ false/affinity/legacy/7.4), і завжди надсилаються явно (�
 
 ---
 
+## K-455 (03.10.2026) — ЧЕТВЕРТИЙ і П'ЯТИЙ інтерфейси (Python SDK, JS/TS SDK) мали ті самі баги VQE/screen + ще один `/energy/optimize`-випадок
+
+**Контекст:** продовження систематичного проходу по ВСІХ клієнтських
+інтерфейсах (сайт → CLI → MCP → тепер SDK). `sdk-python/absolute_sdk`
+і `sdk-js/src` — публічні, версійовані пакети (`pip install aqoe` /
+`npm install @absolute/sdk`), тож тут навіть ВИЩА відповідальність за
+консистентність, ніж у внутрішньому CLI/MCP.
+
+### Python SDK (`sdk-python/absolute_sdk/modules.py`)
+
+1. **`ChemistryModule.vqe()`** — той самий `/chemistry` з
+   `operation=vqe_compute` (VITAEngine, 24-молекульна таблиця) бага, що
+   вже виправлено в K-452 (CLI)/K-454 (MCP). **Цікаво:** в тому ж файлі
+   вже існував ПРАВИЛЬНИЙ `PharmaModule.vqe()` (рядок 292), що коректно
+   викликав `/pharma/vqe` — SDK мав ДВА методи `vqe()` з різних модулів,
+   один правильний, другий — ні. Виправлено `ChemistryModule.vqe()`
+   на той самий `/pharma/vqe`.
+2. **`PharmaModule.screen_compounds()`** — `binding_threshold_kcal:
+   float = -7.0` (буквальний Python-дефолт параметра функції, завжди
+   явно надсилається) + відсутність усіх 6 інших полів сайту
+   (`detect_anomalies`/`pareto_select`/`certify`/`beyond_ro5_mode`/
+   `rank_by`/**`binding_model`**/`ph`), хоча `/pharma/screen`'s власний
+   `ScreenRequest` (підтверджено читанням коду) має ВСІ ці поля з ТИМИ
+   САМИМИ дефолтами. Виправлено: дефолт `-3.0`, усі 6 полів додано як
+   kwargs з дефолтами сайту.
+3. **`EnergyModule.optimize_grid()`** — П'ЯТИЙ знайдений за сесію
+   випадок `/api/v1/energy/optimize` (неіснуючий шлях, той самий баг, що
+   K-452's `aqoe optimize --module energy`), **плюс** неправильні назви
+   полів (`nodes` замість `n_nodes`) **і неправильна одиниця
+   вимірювання** (`renewable_fraction` 0.0-1.0 замість
+   `target_renewable_pct` 0-100 — якби перейменувати поле без
+   масштабування, 0.70 стало б "0.7% відновлюваної енергії" замість
+   "70%"). Виправлено шлях + назви полів + `* 100` масштабування,
+   публічний kwarg (`renewable_fraction`, 0.0-1.0) лишився незмінним
+   для сумісності — лише внутрішнє перетворення виправлено.
+
+### JS/TS SDK (`sdk-js/src/modules.ts`)
+
+Той самий паттерн (підтверджує, що це систематична, не одноразова
+розбіжність): `ChemistryModule.vqe()` → `/chemistry`
+(той самий правильний `PharmaModule.vqe()` вже існував поруч, та
+самою структура дублювання, що й у Python SDK) і
+`PharmaModule.screenCompounds()` → `bindingThresholdKcal = -7.0` +
+відсутні 6 полів. **`EnergyModule`'s `/energy/optimize`→
+`/energy/grid/optimize` виявився ВЖЕ виправленим** раніше (коментар у
+коді прямо посилається на цей фікс) — підтверджено читанням, нічого
+не торкався.
+
+**Жива перевірка (обидва SDK, реальний Docker API):**
+- Python: `client.chemistry.vqe('H2O')`→`-74.96590054`;
+  `client.chemistry.vqe('CO2')`→`-11.99999998`+чесний fallback;
+  `client.pharma.screen_compounds(...)`дефолт→ ідентична кількість
+  хітів, що сайт/CLI/MCP; `client.energy.optimize_grid(...)`→
+  `status: CERTIFIED` (була недосяжна функція).
+- JS: той самий набір через зібраний `dist/index.js`
+  (`npm run build`) — ідентичні числа.
+
+**Тести:** Python — 4 нові (`TestPharmaScreenCompounds`), 2
+переписано (`test_chemistry_vqe_endpoint`,
+`test_energy_optimize_grid_endpoint`). 137/137 `sdk-python/tests`
+passed. JS — 4 нові, 51/51 `sdk-js` тестів passed. `npx tsc --noEmit`
+(JS) — чисто.
+
+**Рівень готовності:** 1 (ядро) — н/з; 2 (API) — н/з (той самий
+бекенд, уже перевірений K-452/K-454); 3 (SDK) ✅ живо підтверджено
+обидва SDK через реальний Docker API; 4 (UI) — н/з.
+
+**Файли:** `sdk-python/absolute_sdk/modules.py`,
+`sdk-python/tests/test_sdk.py`, `sdk-js/src/modules.ts`,
+`sdk-js/tests/client.test.ts`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

@@ -605,9 +605,16 @@ class TestNewModuleClasses:
             getattr(self.client, mod_name)._t = self.transport
 
     def test_chemistry_vqe_endpoint(self):
+        """K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+        audit/findings/K.md): used to POST /chemistry (operation=
+        vqe_compute), a SEPARATE 24-molecule reference-table engine from
+        /pharma/vqe, the canonical 8-molecule table the website/aqoe-cli/
+        MCP server all use -- live-confirmed a 15x divergence for CO2
+        between the two paths. Now matches PharmaModule.vqe()."""
         self.client.chemistry.vqe("H2O")
-        assert self.transport.post.call_args[0][0] == "/api/v1/chemistry"
-        assert self.transport.post.call_args[0][1]["operation"] == "vqe_compute"
+        assert self.transport.post.call_args[0][0] == "/api/v1/pharma/vqe"
+        body = self.transport.post.call_args[0][1]
+        assert body == {"molecule": "H2O", "basis_set": "sto-3g"}
 
     def test_security_audit_endpoint(self):
         self.transport.post.return_value = {
@@ -632,12 +639,73 @@ class TestNewModuleClasses:
         assert self.transport.post.call_args[0][1]["mode"] == "auto"
 
     def test_energy_optimize_grid_endpoint(self):
+        """K-454: /api/v1/energy/optimize has never existed anywhere in
+        api/routes/*.py (same bug independently found/fixed in aqoe-cli's
+        `aqoe optimize --module energy`, K-452) -- the real endpoint is
+        /api/v1/energy/grid/optimize, with n_nodes (not nodes) and
+        target_renewable_pct as a 0-100 percentage (not renewable_fraction
+        as a 0.0-1.0 fraction)."""
         self.client.energy.optimize_grid(nodes=1000, renewable_fraction=0.85)
-        assert self.transport.post.call_args[0][0] == "/api/v1/energy/optimize"
+        assert self.transport.post.call_args[0][0] == "/api/v1/energy/grid/optimize"
+        body = self.transport.post.call_args[0][1]
+        assert body["n_nodes"] == 1000
+        assert body["qubits"] == 1000
+        assert body["target_renewable_pct"] == 85.0
 
     def test_sovereign_assess_endpoint(self):
         self.client.sovereign.assess(threat_level=0.7)
         assert self.transport.post.call_args[0][0] == "/api/v1/sovereign/assess"
+
+
+class TestPharmaScreenCompounds:
+    """K-454 (03.10.2026, site/CLI/MCP/SDK identical-tools audit,
+    audit/findings/K.md): screen_compounds() hardcoded
+    binding_threshold_kcal=-7.0 and never exposed detect_anomalies/
+    pareto_select/certify/beyond_ro5_mode/rank_by/binding_model/ph at
+    all, even though /pharma/screen's own ScreenRequest model has
+    supported all of these with the SAME defaults the website's
+    /screen page actually uses for years. The website's current
+    default (-3.0, not -7.0) was confirmed live during this audit --
+    this SDK's hardcoded default had silently drifted from it."""
+
+    def setup_method(self):
+        self.transport = _mock_transport({"hits": []})
+        self.client = AbsoluteClient()
+        self.client._transport = self.transport
+        self.client.pharma._t = self.transport
+
+    def _compounds(self):
+        return [{"id": "c1", "molecular_weight": 300.0, "logp": 2.0,
+                 "hbd": 1, "hba": 2, "rotatable_bonds": 3}]
+
+    def test_default_threshold_matches_website(self):
+        self.client.pharma.screen_compounds(self._compounds())
+        body = self.transport.post.call_args[0][1]
+        assert self.transport.post.call_args[0][0] == "/api/v1/pharma/screen"
+        assert body["binding_threshold_kcal"] == -3.0
+
+    def test_all_seven_fields_default_to_website_values(self):
+        self.client.pharma.screen_compounds(self._compounds())
+        body = self.transport.post.call_args[0][1]
+        assert body["detect_anomalies"] is False
+        assert body["pareto_select"] is False
+        assert body["certify"] is False
+        assert body["beyond_ro5_mode"] is False
+        assert body["rank_by"] == "affinity"
+        assert body["binding_model"] == "legacy"
+        assert body["ph"] == 7.4
+
+    def test_hamiltonian_binding_model_reachable(self):
+        self.client.pharma.screen_compounds(
+            self._compounds(), binding_model="hamiltonian_v1", ph=6.8)
+        body = self.transport.post.call_args[0][1]
+        assert body["binding_model"] == "hamiltonian_v1"
+        assert body["ph"] == 6.8
+
+    def test_explicit_threshold_overrides_default(self):
+        self.client.pharma.screen_compounds(self._compounds(), binding_threshold_kcal=-9.0)
+        body = self.transport.post.call_args[0][1]
+        assert body["binding_threshold_kcal"] == -9.0
 
 
 class TestComplianceModule:
