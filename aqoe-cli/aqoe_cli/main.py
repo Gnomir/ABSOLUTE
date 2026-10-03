@@ -297,7 +297,16 @@ def _load_smiles(source: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def cmd_screen(args) -> None:
-    """Screen a compound library against a protein target."""
+    """Screen a compound library against a protein target.
+
+    K-452 (03.10.2026): now sends the same 7 fields the website's /screen
+    page sends (threshold/anomaly/pareto/certify/beyond-ro5/rank/binding-
+    model/ph) instead of relying on /pharma/screen-smiles's own bare
+    defaults, which disagree with the website's defaults (binding
+    threshold -7.0 vs the website's -3.0) and silently made
+    binding_model='hamiltonian_v1' -- a different physics model, not a
+    precision knob -- unreachable from the CLI entirely.
+    """
     smiles = _load_smiles(args.compounds)
     n = len(smiles)
 
@@ -309,6 +318,14 @@ def cmd_screen(args) -> None:
         "target_protein": args.target,
         "top_hits": args.top,
         "apply_lipinski_filter": not args.no_lipinski,
+        "binding_threshold_kcal": args.threshold,
+        "detect_anomalies": args.detect_anomalies,
+        "pareto_select": args.pareto_select,
+        "certify": args.certify,
+        "beyond_ro5_mode": args.beyond_ro5,
+        "rank_by": args.rank_by,
+        "binding_model": args.binding_model,
+        "ph": args.ph,
     }, engine=args.engine)
 
     hits = result.get("hits", [])
@@ -325,7 +342,7 @@ def cmd_screen(args) -> None:
         _output(
             hits,
             json_mode=args.json,
-            fields=["smiles", "ic50_nm", "qed_score", "herg_risk", "drug_size_class"],
+            fields=["smiles", "ic50_nm", "qed_score", "candidate_score", "herg_risk", "drug_size_class"],
         )
 
     if not args.quiet and not args.json:
@@ -380,13 +397,38 @@ def cmd_admet(args) -> None:
 
 
 def cmd_vqe(args) -> None:
-    """VQE ground-state energy and HOMO-LUMO gap."""
+    """VQE ground-state energy.
+
+    K-452 (03.10.2026, site/CLI identical-tools audit, audit/findings/K.md):
+    used to POST /chemistry (operation=vqe_compute), which routes to
+    VITAEngine.compute_vqe() -- a SEPARATE, independently-maintained
+    24-molecule reference table from the one the website's ХІМІЯ->VQE tab
+    actually uses (POST /pharma/vqe, the 8-molecule table backed by
+    core/reference_hf_energies.py, the canonical NIST-cited source).
+    Live-confirmed divergence for a molecule outside the website's
+    8-molecule set (CO2): the old CLI path returned -185.07 Hartree with
+    no per-molecule caveat; /pharma/vqe honestly returns an
+    unreferenced_linear_fallback value (-12.0) with an explicit
+    methodology_notes warning not to compare it to literature. Same
+    molecule, 15x different numbers, depending only on which interface
+    you used -- switched to /pharma/vqe so CLI and website always agree
+    (the website's own VQE tab UI restricts its molecule buttons to
+    exactly this endpoint's 8 real reference molecules; the CLI accepts
+    any formula, same as before, but now surfaces the same fallback
+    disclosure the website would show if it could reach fallback mode).
+    This endpoint also never had a HOMO-LUMO field -- VITAEngine's own
+    homo_lumo_gap_ev was a crude linear-in-amplitude estimate that its own
+    docstring says "barely varies by molecule identity" for >=10-electron
+    molecules (i.e. most real molecules), and the old CLI print loop read
+    the wrong field name for electron count (num_electrons vs the real
+    n_electrons) regardless -- printed "--" every time. Dropped both
+    rather than carry either problem into the harmonized endpoint.
+    """
     mol = args.molecule.strip()
     if not args.quiet:
         print(f"VQE: {mol} ({args.basis})", file=sys.stderr)
 
-    result = _api_call("POST", "/chemistry", {
-        "operation": "vqe_compute",
+    result = _api_call("POST", "/pharma/vqe", {
         "molecule": mol,
         "basis_set": args.basis,
     }, engine=args.engine)
@@ -395,19 +437,30 @@ def cmd_vqe(args) -> None:
         print(json.dumps(result, indent=2, default=str))
         return
 
-    r = result.get("result", result)
     print(f"\nVQE — {mol}")
     print("-" * 40)
     for key, label in [
         ("ground_state_energy_hartree", "Ground state energy (Hartree)"),
-        ("homo_lumo_gap_ev", "HOMO-LUMO gap (eV)"),
-        ("num_electrons", "Electrons"),
-        ("quantum_engine", "Engine"),
+        ("ground_state_energy_ev", "Ground state energy (eV)"),
+        ("iterations_to_converge", "Iterations to converge"),
+        ("energy_error_hartree", "Energy error (Hartree)"),
+        ("converged", "Converged"),
+        ("qubits_used", "Qubits used"),
     ]:
-        val = r.get(key) or result.get(key, "—")
+        val = result.get(key, "—")
         print(f"  {label:<35} {val}")
 
-    cert = result.get("certificate_hash")
+    # Unlike the progress/cert chatter below, these are not suppressed by
+    # --quiet -- they're the same accuracy disclosure the website always
+    # shows (unconditionally, in an amber warning box), not supplementary
+    # noise; --json callers still get them inline in methodology_notes.
+    notes = result.get("methodology_notes") or []
+    if notes:
+        print("\nNotes:")
+        for n in notes:
+            print(f"  ⚠ {n}")
+
+    cert = (result.get("precision_proof") or {}).get("proof_hash")
     if cert and not args.quiet:
         print(f"\ncert: {cert}", file=sys.stderr)
 
@@ -1308,6 +1361,32 @@ Get your API key: https://app.realityforge.io/developer
     s.add_argument("--target", "-t", default="unknown", help="Protein target (e.g. COX2, EGFR)")
     s.add_argument("--top", "-n", type=int, default=50, help="Max hits to return (default: 50)")
     s.add_argument("--no-lipinski", action="store_true", help="Skip Lipinski pre-filter")
+    # K-452 (03.10.2026, site/CLI identical-tools audit): --threshold default
+    # changed from "don't send the field" (server default -7.0) to the
+    # website's own default (-3.0, app/(dashboard)/screen/page.tsx's
+    # `threshold` state) -- live-confirmed the OLD CLI default returned 1
+    # hit for 3 identical test compounds/target where the website's
+    # default returned 3, with zero user interaction on either side. This
+    # and the 6 flags below bring the CLI to full parity with every toggle
+    # the website's screen page actually sends to /pharma/screen-smiles.
+    s.add_argument("--threshold", type=float, default=-3.0,
+                   help="Binding affinity threshold, kcal/mol (default: -3.0, matches the "
+                        "website's default -- NOT the bare API's own -7.0 default).")
+    s.add_argument("--detect-anomalies", action="store_true",
+                   help="Flag hits that are statistical outliers relative to the batch.")
+    s.add_argument("--pareto-select", action="store_true",
+                   help="Flag Pareto-optimal hits (multi-objective).")
+    s.add_argument("--certify", action="store_true",
+                   help="Issue an EU AI Act certificate for this screening run.")
+    s.add_argument("--beyond-ro5", action="store_true",
+                   help="Beyond-Rule-of-5 mode (macrocycles/PROTACs/molecular glues).")
+    s.add_argument("--rank-by", choices=["affinity", "composite"], default="affinity",
+                   help="Hit ranking method (default: affinity).")
+    s.add_argument("--binding-model", choices=["legacy", "hamiltonian_v1"], default="legacy",
+                   help="Binding-affinity physics model (default: legacy). hamiltonian_v1 is "
+                        "a different physical model, not just a precision tweak.")
+    s.add_argument("--ph", type=float, default=7.4,
+                   help="pH used only when --binding-model=hamiltonian_v1 (default: 7.4).")
     s.add_argument("--output", "-o", help="Output CSV file (default: stdout)")
     s.add_argument("--engine", choices=ENGINE_CHOICES, default=None,
                    help="OPTIONAL (K-319): force a specific compute engine for this call "
@@ -1327,8 +1406,11 @@ Get your API key: https://app.realityforge.io/developer
     s.set_defaults(func=cmd_admet)
 
     # vqe
-    s = sub.add_parser("vqe", help="VQE ground-state energy and HOMO-LUMO gap")
-    s.add_argument("molecule", help="Molecule name or SMILES (e.g. H2O, CH4, CC(=O)O)")
+    s = sub.add_parser("vqe", help="VQE ground-state energy (same endpoint as the website's VQE tab)")
+    s.add_argument("molecule", help="Molecule FORMULA, not SMILES (e.g. H2O, CH4, LiH). "
+                                     "Only H2, LiH, H2O, BeH2, CH4, NH3, CO, N2 have a real "
+                                     "tabulated reference -- anything else returns an honestly-"
+                                     "disclosed placeholder value (see methodology_notes).")
     s.add_argument("--basis", default="sto-3g", choices=["sto-3g", "6-31g", "cc-pvdz"],
                    help="Basis set (default: sto-3g)")
     s.add_argument("--engine", choices=ENGINE_CHOICES, default=None,

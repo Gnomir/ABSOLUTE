@@ -24,6 +24,10 @@ Get a key at [app.realityforge.io/developer](https://app.realityforge.io/develop
 
 ### `aqoe screen` — Virtual screening
 
+Defaults (`--threshold -3.0`, `--binding-model legacy`, `--rank-by affinity`,
+`--ph 7.4`) match the website's `/screen` page exactly — same compounds,
+same target, same result either way.
+
 ```bash
 # Screen a CSV library against a target
 aqoe screen library.csv --target COX2 --top 50
@@ -33,6 +37,9 @@ aqoe screen "CC(=O)Oc1ccccc1C(=O)O,CCO,c1ccccc1" --target EGFR
 
 # Disable Lipinski filter (include fragments and beyond-Ro5)
 aqoe screen library.csv --target ACE2 --no-lipinski
+
+# Different binding-affinity physics model + certificate (website toggles)
+aqoe screen library.csv --target EGFR --binding-model hamiltonian_v1 --certify
 
 # JSON output (pipe-friendly)
 aqoe screen library.csv --target COX2 --json
@@ -50,10 +57,16 @@ aqoe admet "Cc1ccc(cc1Nc2nccc(n2)c3cccnc3)NC(=O)c4ccc(cc4)CN5CCN(CC5)C" --json
 
 ### `aqoe vqe` — Quantum chemistry
 
+Calls the same endpoint as the website's ХІМІЯ→VQE tab (`POST /pharma/vqe`)
+— identical numbers either way. Takes a molecule **formula**, not SMILES
+(`H2O`, not `O`). Only 8 formulas have a real tabulated reference (H2, LiH,
+H2O, BeH2, CH4, NH3, CO, N2); anything else returns an honestly-disclosed
+placeholder value (see the printed `Notes:` section).
+
 ```bash
-# Ground-state energy and HOMO-LUMO gap
+# Ground-state energy
 aqoe vqe H2O
-aqoe vqe "CC(=O)O" --basis 6-31g
+aqoe vqe CH4 --basis 6-31g
 ```
 
 ### `aqoe optimize` — O(1) combinatorial optimization

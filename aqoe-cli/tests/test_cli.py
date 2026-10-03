@@ -759,6 +759,151 @@ class TestScreenAdmetHitCorrectEndpoint(unittest.TestCase):
         self.assertEqual(body, {"smiles": "CC(=O)Oc1ccccc1C(=O)O"})
 
 
+# ---------------------------------------------------------------------------
+# TestScreenVqeSiteCliParity
+#
+# K-452 (03.10.2026): site/CLI identical-tools audit. Two confirmed
+# divergences fixed here: (1) cmd_screen never sent binding_threshold_kcal
+# (server default -7.0) while the website's /screen page always sends -3.0
+# -- live-confirmed this changed the actual hit count (3 vs 1) for the same
+# 3 compounds/target with zero user interaction on either side -- and never
+# exposed detect_anomalies/pareto_select/certify/beyond_ro5_mode/rank_by/
+# binding_model/ph at all, so a CLI user could never reach hamiltonian_v1
+# (a different physics model, not a precision knob) the way a website user
+# could; (2) cmd_vqe called POST /chemistry (operation=vqe_compute), a
+# SEPARATE engine (VITAEngine, its own 24-molecule table) from what the
+# website's VQE tab actually uses (POST /pharma/vqe, an 8-molecule table
+# backed by the canonical NIST-cited core/reference_hf_energies.py) --
+# live-confirmed a 15x divergence for CO2 (-185 vs -12 Hartree) between the
+# two paths for the identical input.
+# ---------------------------------------------------------------------------
+
+class TestScreenVqeSiteCliParity(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+
+    def _capture_request(self, response_data: dict):
+        import json as _json
+        captured = []
+
+        def mock_urlopen(req, timeout=None):
+            captured.append(req)
+            mock_resp = MagicMock()
+            mock_resp.__enter__ = lambda s: s
+            mock_resp.__exit__ = MagicMock(return_value=False)
+            mock_resp.read.return_value = _json.dumps(response_data).encode()
+            return mock_resp
+
+        return mock_urlopen, captured
+
+    def test_screen_default_matches_website_default_threshold(self):
+        from aqoe_cli.main import cmd_screen
+        mock_urlopen, captured = self._capture_request({"hits": [], "eu_ai_act_cert": None})
+        args = self.parser.parse_args(["screen", "CCO", "--target", "EGFR", "--quiet"])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_screen(args)
+        body = json.loads(captured[-1].data)
+        # The website's app/(dashboard)/screen/page.tsx always sends these
+        # exact values when the user hasn't touched any toggle.
+        self.assertEqual(body["binding_threshold_kcal"], -3.0)
+        self.assertEqual(body["detect_anomalies"], False)
+        self.assertEqual(body["pareto_select"], False)
+        self.assertEqual(body["certify"], False)
+        self.assertEqual(body["beyond_ro5_mode"], False)
+        self.assertEqual(body["rank_by"], "affinity")
+        self.assertEqual(body["binding_model"], "legacy")
+        self.assertEqual(body["ph"], 7.4)
+
+    def test_screen_flags_reach_hamiltonian_model(self):
+        from aqoe_cli.main import cmd_screen
+        mock_urlopen, captured = self._capture_request({"hits": [], "eu_ai_act_cert": None})
+        args = self.parser.parse_args([
+            "screen", "CCO", "--target", "EGFR", "--quiet",
+            "--threshold", "-5.5", "--binding-model", "hamiltonian_v1", "--ph", "6.8",
+            "--detect-anomalies", "--pareto-select", "--certify", "--beyond-ro5",
+            "--rank-by", "composite",
+        ])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_screen(args)
+        body = json.loads(captured[-1].data)
+        self.assertEqual(body["binding_threshold_kcal"], -5.5)
+        self.assertEqual(body["binding_model"], "hamiltonian_v1")
+        self.assertEqual(body["ph"], 6.8)
+        self.assertTrue(body["detect_anomalies"])
+        self.assertTrue(body["pareto_select"])
+        self.assertTrue(body["certify"])
+        self.assertTrue(body["beyond_ro5_mode"])
+        self.assertEqual(body["rank_by"], "composite")
+
+    def test_vqe_calls_same_endpoint_as_website(self):
+        from aqoe_cli.main import cmd_vqe
+        mock_urlopen, captured = self._capture_request({
+            "ground_state_energy_hartree": -74.965901,
+            "ground_state_energy_ev": -2039.927,
+            "iterations_to_converge": 19,
+            "energy_error_hartree": 4.6e-7,
+            "converged": True,
+            "qubits_used": 20,
+            "methodology_notes": ["heuristic reference-energy proxy"],
+        })
+        args = self.parser.parse_args(["vqe", "H2O", "--quiet"])
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                cmd_vqe(args)
+        req = captured[-1]
+        self.assertTrue(req.full_url.endswith("/pharma/vqe"))
+        self.assertFalse(req.full_url.endswith("/chemistry"))
+        body = json.loads(req.data)
+        self.assertEqual(body, {"molecule": "H2O", "basis_set": "sto-3g"})
+
+    def test_vqe_prints_no_homo_lumo_or_electrons(self):
+        """/pharma/vqe never had these fields -- the old print loop read
+        the wrong field name (num_electrons vs real n_electrons) and a
+        HOMO-LUMO estimate the backend itself calls near-constant for any
+        molecule with >=10 electrons. Neither should resurface."""
+        from aqoe_cli.main import cmd_vqe
+        mock_urlopen, _ = self._capture_request({
+            "ground_state_energy_hartree": -74.965901,
+            "ground_state_energy_ev": -2039.927,
+            "iterations_to_converge": 19,
+            "energy_error_hartree": 4.6e-7,
+            "converged": True,
+            "qubits_used": 20,
+        })
+        args = self.parser.parse_args(["vqe", "H2O", "--quiet"])
+        captured_out = io.StringIO()
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                with patch("sys.stdout", captured_out):
+                    cmd_vqe(args)
+        out = captured_out.getvalue()
+        self.assertNotIn("HOMO-LUMO", out)
+        self.assertNotIn("Electrons", out)
+        self.assertIn("Ground state energy (Hartree)", out)
+
+    def test_vqe_surfaces_fallback_warning_for_unlisted_molecule(self):
+        from aqoe_cli.main import cmd_vqe
+        mock_urlopen, _ = self._capture_request({
+            "ground_state_energy_hartree": -11.99999998,
+            "reference_energy_source": "unreferenced_linear_fallback",
+            "converged": True,
+            "methodology_notes": [
+                "'CO2' is not in the 8-molecule tabulated STO-3G reference set "
+                "-- treat this result as illustrative only.",
+            ],
+        })
+        args = self.parser.parse_args(["vqe", "CO2", "--quiet"])
+        captured_out = io.StringIO()
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+                with patch("sys.stdout", captured_out):
+                    cmd_vqe(args)
+        out = captured_out.getvalue()
+        self.assertIn("illustrative only", out)
+
+
 class TestEngineFlag(unittest.TestCase):
     """K-319 (19.09.2026, партнер): "перевір в cli утіліті, та мсп, там
     теж ці режими повинні бути" -- --engine sets X-AQOE-Engine-Mode on
