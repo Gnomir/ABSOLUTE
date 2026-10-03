@@ -221,6 +221,11 @@ interface PhysChemResultRow {
   ph_target: number;
   fraction_ionized_pct: number;
   ionization_state: string;
+  // K-456 (03.10.2026, lab-standards research pass, audit/findings/
+  // K.md): logP alone is the wrong lipophilicity figure for any
+  // ionizable compound at physiological pH -- derived from pKa/
+  // ionization_type already above, equals logp exactly when neutral.
+  logd: number;
   logs_mol_l: number;
   solubility_mol_l: number;
   solubility_mg_ml: number;
@@ -2311,6 +2316,7 @@ function PhysChemTab() {
                   { label: 'pKa (КИСЛОТА)', value: row.pka_acid ?? '—' },
                   { label: 'pKa (ОСНОВА)', value: row.pka_base ?? '—' },
                   { label: 'ІОНІЗОВАНО ПРИ pH', value: `${row.fraction_ionized_pct}%` },
+                  { label: 'LogD (при pH)', value: row.logd },
                   { label: 'LogS', value: row.logs_mol_l },
                   { label: 'РОЗЧИННІСТЬ', value: `${row.solubility_mg_ml} мг/мл` },
                   { label: 'ВПЕВНЕНІСТЬ pKa', value: `${(row.pka_confidence * 100).toFixed(0)}%` },

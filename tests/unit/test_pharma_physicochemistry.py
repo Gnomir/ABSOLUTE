@@ -31,6 +31,7 @@ from api.routes.pharma import (
     _solubility_class,
     _lipinski_violations,
     _formulation_recs,
+    _log_d,
 )
 
 
@@ -253,6 +254,54 @@ class TestIonizationState:
 
 
 # ────────────────────────────────────────────────────────────────────────────
+# K-456 (03.10.2026, lab-standards research pass, audit/findings/K.md):
+# logD -- was entirely absent despite pKa/fraction_ionized already being
+# computed right here. Cross-checked against the textbook monoprotic
+# logD formulas directly (ACD/Labs "Understanding When to Use LogP &
+# LogD"), not just re-asserting whatever the code happens to compute.
+# ────────────────────────────────────────────────────────────────────────────
+
+class TestLogD:
+    def test_neutral_compound_logd_equals_logp(self):
+        # No ionizable group -> D degenerates to P exactly.
+        assert _log_d(2.5, None, None, "NEUTRAL", 7.4) == pytest.approx(2.5, abs=1e-6)
+
+    def test_acid_matches_textbook_formula(self):
+        # Aspirin: pKa=4.5, pH=7.4, logP=1.19 (real literature value).
+        # Textbook: logD = logP - log10(1 + 10^(pH-pKa)).
+        pka, ph, logp = 4.5, 7.4, 1.19
+        got = _log_d(logp, pka, None, "ACID", ph)
+        expected = logp - math.log10(1 + 10 ** (ph - pka))
+        assert got == pytest.approx(expected, abs=0.02)
+        # Sanity: a mostly-ionized carboxylic acid at pH 7.4 partitions
+        # far worse into octanol than its own logP would suggest.
+        assert got < logp - 2.0
+
+    def test_base_matches_textbook_formula(self):
+        # A generic base: pKa=9.5, pH=1.2 (stomach) -- mostly protonated/
+        # ionized there. Textbook: logD = logP - log10(1 + 10^(pKa-pH)).
+        # K-456 live-catch: this exact case (3+ pH units from pKa) is
+        # what exposed the rounding-precision bug in the first draft of
+        # _log_d(), which went through the already-4dp-rounded
+        # fraction_ionized_pct (collapses to f_ion==1.0 here) instead of
+        # the stable log10(1+10^delta) form -- gave -3.0 (an artificial
+        # epsilon floor) instead of the textbook-correct -5.3.
+        pka, ph, logp = 9.5, 1.2, 3.0
+        got = _log_d(logp, None, pka, "BASE", ph)
+        expected = logp - math.log10(1 + 10 ** (pka - ph))
+        assert got == pytest.approx(expected, abs=0.02)
+
+    def test_never_overflows_for_extreme_ph_pka_gap(self):
+        """Mirrors _fraction_ionized_hh()'s own >300/<-300 overflow
+        guard -- 10**delta would OverflowError in plain Python for
+        delta > ~308; the stable exp()-based path must not."""
+        got = _log_d(2.0, None, 9.5, "BASE", 400.0)  # delta = 9.5-400 way past -300
+        assert got == pytest.approx(2.0, abs=1e-6)  # correction clamps to 0
+        got2 = _log_d(2.0, None, 9.5, "BASE", -400.0)  # delta way past +300
+        assert got2 < -300  # correction clamps to delta, logD collapses hard
+
+
+# ────────────────────────────────────────────────────────────────────────────
 # 7. Formulation recommendations
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -386,3 +435,53 @@ class TestPhysChemEndpoint:
     def test_capabilities_version_updated(self, pharma_client):
         resp = pharma_client.get("/api/v1/pharma/capabilities")
         assert resp.json()["version"] >= "2.1"
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# 9. K-210 (02.09.2026) — _descriptors_from_smiles() HBD detection for
+# PLAIN (unbracketed) terminal -OH -- the standard way PubChem/most tools
+# write carboxylic acids and alcohols. Live-verified this was previously
+# missed entirely: ibuprofen/aspirin/naproxen (real SMILES, no brackets)
+# classified as NEUTRAL/no-pKa via POST /pharma/physicochemistry-smiles,
+# despite being textbook weak acids (pKa 4-5). No prior test exercised
+# _descriptors_from_smiles() at all -- this is new coverage, not a
+# rewritten assertion.
+# ────────────────────────────────────────────────────────────────────────────
+
+class TestDescriptorsFromSmilesHBD:
+    def test_ibuprofen_carboxylic_acid_hbd(self):
+        from api.routes.pharma import _descriptors_from_smiles
+        desc = _descriptors_from_smiles("CC(C)CC1=CC=C(C=C1)C(C)C(=O)O")
+        assert desc["hbd"] >= 1
+
+    def test_aspirin_carboxylic_acid_hbd(self):
+        from api.routes.pharma import _descriptors_from_smiles
+        desc = _descriptors_from_smiles("CC(=O)OC1=CC=CC=C1C(=O)O")
+        assert desc["hbd"] >= 1
+
+    def test_naproxen_carboxylic_acid_hbd(self):
+        from api.routes.pharma import _descriptors_from_smiles
+        desc = _descriptors_from_smiles("COC1=CC2=CC(=CC=C2C=C1)C(C)C(=O)O")
+        assert desc["hbd"] >= 1
+
+    def test_methanol_hbd(self):
+        from api.routes.pharma import _descriptors_from_smiles
+        desc = _descriptors_from_smiles("CO")
+        assert desc["hbd"] >= 1
+
+    def test_ester_no_false_positive_hbd(self):
+        # Methyl acetate: ester oxygen is bonded to a carbon (-O-CH3), no H.
+        from api.routes.pharma import _descriptors_from_smiles
+        desc = _descriptors_from_smiles("CC(=O)OC")
+        assert desc["hbd"] == 0
+
+    def test_ibuprofen_smiles_endpoint_classified_as_acid(self, pharma_client):
+        # End-to-end: the real bug was silent misclassification through the
+        # full /physicochemistry-smiles pipeline, not just the parser unit.
+        payload = {"compounds": ["CC(C)CC1=CC=C(C=C1)C(C)C(=O)O"], "ph_target": 7.4}
+        resp = pharma_client.post("/api/v1/pharma/physicochemistry-smiles", json=payload)
+        assert resp.status_code == 200
+        result = resp.json()["results"][0]
+        assert result["ionization_type"] == "ACID"
+        assert result["pka_acid"] is not None
+        assert 2.0 <= result["pka_acid"] <= 6.5

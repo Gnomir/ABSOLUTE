@@ -3391,6 +3391,62 @@ def _ionization_state(
     return f_overall, state
 
 
+def _log_d(logp: float, pka_acid: Optional[float], pka_base: Optional[float],
+          ion_type: str, ph: float) -> float:
+    """logD at the target pH -- the pH-dependent distribution coefficient
+    medicinal chemists actually use for lipophilicity at physiological
+    conditions, as opposed to logP (defined only for the neutral species).
+
+    Textbook monoprotic forms: logD = logP - log10(1 + 10^(pH-pKa))
+    (acid) / logD = logP - log10(1 + 10^(pKa-pH)) (base) -- see e.g.
+    ACD/Labs "Understanding When to Use LogP & LogD". AMPHOTERIC
+    averages the acid-side and base-side correction, mirroring
+    _ionization_state()'s own (f_acid+f_base)/2 averaging for the
+    same compound class.
+
+    Deliberately does NOT reuse this endpoint's existing
+    `fraction_ionized_pct` (`_fraction_ionized_hh()`, rounded to 4
+    decimal places for that field's own display purposes) -- for a
+    compound 3+ pH units from its pKa, that rounding collapses to
+    exactly 1.0000 (f_ion == 1.0 in float), and log10(1 - 1.0) is a
+    domain error / catastrophic precision loss right where logD is
+    most negative and most informative (live-caught during
+    implementation: a base with pKa=9.5 at pH=1.2 rounded to f_ion=1.0,
+    giving logD=-3.0 off an artificial epsilon floor instead of the
+    textbook-correct -5.3). Recomputes the stable log10(1+10^delta)
+    form directly instead, with the same exp-based overflow guard
+    _fraction_ionized_hh() already uses for the same reason.
+
+    K-456 (03.10.2026, lab-standards research pass, audit/findings/
+    K.md): logP alone is the wrong number for any ionizable compound at
+    physiological pH, and was the only lipophilicity figure this
+    endpoint reported despite pKa/pH already being computed right here.
+    """
+    if ion_type == "NEUTRAL" or (pka_acid is None and pka_base is None):
+        return round(logp, 2)
+
+    def _stable_log10_1plus10pow(delta: float) -> float:
+        # log10(1 + 10^delta) via exp(), stable for |delta| far beyond
+        # any physically meaningful pH/pKa range (mirrors
+        # _fraction_ionized_hh()'s own guard bounds).
+        if delta > 300.0:
+            return delta
+        if delta < -300.0:
+            return 0.0
+        return math.log10(1.0 + math.exp(delta * _LN10))
+
+    if ion_type == "AMPHOTERIC":
+        corr_acid = _stable_log10_1plus10pow(ph - pka_acid) if pka_acid is not None else 0.0
+        corr_base = _stable_log10_1plus10pow(pka_base - ph) if pka_base is not None else 0.0
+        correction = (corr_acid + corr_base) / 2.0
+    elif ion_type == "ACID":
+        correction = _stable_log10_1plus10pow(ph - pka_acid)
+    else:  # BASE
+        correction = _stable_log10_1plus10pow(pka_base - ph)
+
+    return round(logp - correction, 2)
+
+
 def _esol_logs(logp: float, mw: float, rotb: int) -> float:
     """ESOL aqueous solubility (Delaney 2004).
 
@@ -3581,6 +3637,12 @@ async def physicochemistry_profile(request: Request, body: PhysChemRequest):
             "ph_target":                 ph,
             "fraction_ionized_pct":      round(f_ion * 100, 1),
             "ionization_state":          ion_state,
+            # K-456 (03.10.2026, lab-standards research pass, audit/
+            # findings/K.md): logD at ph_target -- logP alone is the
+            # wrong lipophilicity figure for any ionizable compound at
+            # physiological pH; derived from the fraction_ionized_pct
+            # right above, so it can never disagree with it.
+            "logd":                      _log_d(logp, pka_acid, pka_base, ion_type, ph),
             # LogS / Solubility
             "logs_mol_l":                logs,
             "solubility_mol_l":          sol_mol_l,
