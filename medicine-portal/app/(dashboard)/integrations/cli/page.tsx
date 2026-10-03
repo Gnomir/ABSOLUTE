@@ -170,9 +170,23 @@ const COMMANDS: CmdDoc[] = [
   },
   {
     cmd: 'aqoe optimize', summary: 'O(1) амплітудна оптимізація для крос-галузевих задач (не специфічно для фармацевтики).',
-    usage: 'aqoe optimize <problem.json> --module logistics|finance|government|energy [--json]',
-    note: { type: 'caution', text: 'Це загальноплатформений інструмент (логістика/фінанси/уряд/енергія) — не фармацевтичний. Для скринінгу сполук використовуйте `aqoe screen`. Формат `problem.json` залежить від обраного модуля — команда напряму передає його тіло в API.' },
+    usage: 'aqoe optimize <problem.json> --module government|energy [--json]',
+    note: { type: 'caution', text: 'Це загальноплатформений інструмент (уряд/енергія) — не фармацевтичний. Для скринінгу сполук використовуйте `aqoe screen`. Формат `problem.json` залежить від обраного модуля — команда напряму передає його тіло в API. K-450 (03.10.2026): раніше тут помилково згадувались "logistics"/"finance" — обидва модулі видалені з платформи ще в K-412 (21.09.2026), CLI їх ніколи й не підтримував (реальні choices у коді — лише government/energy).' },
     example: [],
+  },
+  {
+    cmd: 'aqoe login', summary: 'Вхід через браузер — отримує management-токен без ручного копіювання JWT.',
+    usage: 'aqoe login [--timeout SECONDS]',
+    example: [
+      '$ aqoe login',
+      'Opening your browser to log in...',
+      '  https://app.realityforge.io/cli-auth?port=51842&state=kQ3f...',
+      'Waiting for login (timeout: 180s)...',
+      'Login successful.',
+      'Management token saved: ~/.aqoe/config.json',
+      "Tip: 'aqoe keys create <name>' if you also need an API key for aqoe screen/admet/vqe.",
+    ],
+    note: { type: 'recommend', text: 'K-449 (03.10.2026): той самий патерн, що "gh auth login --web". Піднімає тимчасовий HTTP-сервер лише на 127.0.0.1 (не 0.0.0.0) з випадковим "state" для захисту від підміни; сторінка /cli-auth передає токен ВАШОЇ вже залогіненої сесії браузера — не створює новий тип токена. Якщо браузер і термінал на різних машинах (напр. SSH) — на сторінці /cli-auth буде показано токен для ручного `aqoe auth set-token`.' },
   },
   {
     cmd: 'aqoe status', summary: 'Перевірка з\'єднання з API й стану ключа.',
@@ -238,8 +252,19 @@ const COMMANDS: CmdDoc[] = [
   {
     cmd: 'aqoe credits', summary: 'Баланс кредитів і статистика використання.',
     usage: 'aqoe credits [--json]',
-    example: ['$ aqoe credits', 'Error: API error 401: Not authenticated'],
-    note: { type: 'caution', text: 'На відміну від решти команд, "credits" авторизується лише через management JWT-токен (aqoe auth set-token, з `app.realityforge.io/developer`), не через звичайний API/ліцензійний ключ — саме тому вище живий приклад показує 401 із ключем UNLIMITED-TEST-KEY-DEV.' },
+    example: [
+      '$ aqoe login && aqoe credits',
+      'Login successful.',
+      '',
+      'Credit Balance',
+      '------------------------------',
+      '  Balance                  14546041',
+      '  Calls remaining (est.)   14546041',
+      '  Low balance              False',
+      '',
+      'Top up: https://app.realityforge.io/billing',
+    ],
+    note: { type: 'caution', text: 'На відміну від решти команд, "credits" авторизується лише через management JWT-токен (aqoe login — K-449, або aqoe auth set-token), не через звичайний API/ліцензійний ключ. K-451 (03.10.2026): раніше ЦЕ БУЛО ЗАЛАМАНО навіть із правильно збереженим management-токеном — команда помилково слала звичайний API-ключ (завжди 401, незалежно від токена); виправлено й живо підтверджено проти реального /billing/credits/balance.' },
   },
   {
     cmd: 'aqoe cite', summary: 'BibTeX-цитата й готовий текст для розділу "Methods" наукової статті.',
@@ -264,9 +289,9 @@ const COMMANDS: CmdDoc[] = [
   },
   {
     cmd: 'aqoe certify', summary: 'Запит EU AI Act Article 9 сертифіката для галузі.',
-    usage: 'aqoe certify pharma|logistics|finance|government|defense [--qubits N] [--json]',
+    usage: 'aqoe certify pharma|government|defense [--qubits N] [--system-id ID] [--json]',
     example: [],
-    note: { type: 'info', text: 'Той самий сертифікаційний пайплайн, що й веб-сторінка СЕРТИФІКАТИ. Домен "pharma" — прямий фармацевтичний варіант.' },
+    note: { type: 'info', text: 'K-450 (03.10.2026): усунуто "logistics"/"finance" з переліку — видалені модулі (K-412), ніколи не були реальним choices CLI. Домен "pharma" — прямий фармацевтичний варіант. --system-id — опційний (K-448), ідентифікує систему на Article 9 звіті; якщо не задано — генерується автоматично.' },
   },
 ];
 
@@ -282,7 +307,7 @@ export default function CliGuidePage() {
           <span style={{ marginLeft: 'auto' }}><HelpLink anchor="integrations" /></span>
         </div>
         <p style={{ ...bodyStyle, marginTop: '0.4rem' }}>
-          Повна довідка з термінала: встановлення, автентифікація, усі 10 команд з реальними прикладами.
+          Повна довідка з термінала: встановлення, автентифікація, усі 11 команд з реальними прикладами.
           Далі — вже наявні лабораторні інтеграції (Schrödinger та інші) і як підключити AI-агента через MCP.
           Коротка версія списку — на сторінці <Link href="/integrations" style={{ color: 'var(--cyan)' }}>ІНТЕГРАЦІЇ</Link>.
         </p>
@@ -337,10 +362,15 @@ export default function CliGuidePage() {
           Перевірте одразу після встановлення ключа: <code>aqoe status</code> — реальний живий виклик, покаже
           <code> Status: healthy</code>, якщо ключ і з&apos;єднання коректні.
         </Note>
+        <Note type="info">
+          Це окремо від <code>aqoe login</code>/<code>aqoe auth set-token</code> — той management-токен потрібен лише
+          для <code>aqoe keys</code> і <code>aqoe credits</code> (портал розробника), не для <code>screen</code>/
+          <code>admet</code>/<code>vqe</code> вище. Два різні типи доступу, не взаємозамінні.
+        </Note>
       </Section>
 
       {/* ── COMMANDS ── */}
-      <Section id="commands" icon={<TerminalIcon size={15} />} title="КОМАНДИ (10, з реальними прикладами)">
+      <Section id="commands" icon={<TerminalIcon size={15} />} title="КОМАНДИ (11, з реальними прикладами)">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           {COMMANDS.map(c => (
             <div key={c.cmd} style={{ borderTop: '1px solid var(--border)', paddingTop: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -487,7 +517,8 @@ export default function CliGuidePage() {
             { q: 'Чому "pip install aqoe-cli" не працює?', a: 'Пакет ще не опубліковано на PyPI. Встановлюйте з вихідного коду: cd aqoe-cli && pip install -e . (розділ ВСТАНОВЛЕННЯ вище).' },
             { q: 'Команда падає з "No API key found" — що робити?', a: 'aqoe auth set-key <ключ> (постійно) або export AQOE_API_KEY=... (тимчасово). Ключ — на сторінці РОЗРОБНИКАМ.' },
             { q: 'aqoe screen повертає 0 хітів для назви сполуки типу "Aspirin"?', a: 'CLI приймає лише SMILES або CSV-файл із колонкою smiles — не назви сполук напряму (на відміну від веб-сторінки ЗАПИТАТИ). Знайдіть SMILES через веб або aqoe-cli не резолвить назви сам.' },
-            { q: 'aqoe credits повертає 401 з робочим ключем скринінгу?', a: 'credits авторизується окремо — через management JWT (aqoe auth set-token), не через звичайний API/ліцензійний ключ.' },
+            { q: 'aqoe credits повертає 401 з робочим ключем скринінгу?', a: 'credits авторизується окремо — через management JWT (aqoe login або aqoe auth set-token), не через звичайний API/ліцензійний ключ.' },
+            { q: 'Як увійти через CLI без ручного копіювання JWT?', a: 'aqoe login (K-449) — відкриває браузер на сторінці /cli-auth, яка передає токен вашої вже залогіненої сесії локальному серверу CLI. Якщо браузер і термінал на різних машинах (напр. SSH) — сторінка /cli-auth покаже токен для ручного aqoe auth set-token.' },
             { q: 'Чи можна MCP-сервер встановити без доступу до репозиторію?', a: 'Ні, сьогодні — ні: конфігурація Claude Desktop вказує на локальний шлях до файлу з вихідного коду. Для звичайного користувача сайту — AI-ПОМІЧНИК у браузері, той самий принцип без встановлення.' },
           ].map((f, i) => (
             <div key={i} style={{ borderLeft: '2px solid var(--border)', paddingLeft: '0.6rem' }}>

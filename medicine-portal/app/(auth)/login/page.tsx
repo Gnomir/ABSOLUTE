@@ -3,8 +3,8 @@
 import apiClient, { setCSRFToken } from '@/lib/api-client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, Lock, Terminal } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -85,8 +85,20 @@ const errorStyle: React.CSSProperties = {
     marginTop: '0.3rem',
 };
 
-export default function LoginPage() {
+// K-449 (`aqoe login`): only a same-origin relative path is honored as a
+// post-login destination, never an absolute/protocol-relative URL -- this
+// is the open-redirect guard. `/cli-auth?...` (the CLI browser-login page)
+// is the first real consumer; absent, behavior is unchanged (`/cabinet`).
+function _safeNextPath(raw: string | null): string {
+    if (!raw) return '/cabinet';
+    if (!raw.startsWith('/') || raw.startsWith('//')) return '/cabinet';
+    return raw;
+}
+
+function LoginPageContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const nextPath = _safeNextPath(searchParams.get('next'));
     const [isLoading, setIsLoading] = useState(false);
     const [badge, setBadge] = useState<ValidationBadge | null>(null);
 
@@ -126,7 +138,7 @@ export default function LoginPage() {
             sessionStorage.removeItem('license_key_auto_sync_attempted');
             sessionStorage.removeItem('license_banner_dismissed');
             toast.success('Автентифікація успішна');
-            router.push('/cabinet');
+            router.push(nextPath);
         } catch (error: any) {
             if (error.response?.status === 401) {
                 toast.error('Невірні облікові дані');
@@ -292,5 +304,13 @@ export default function LoginPage() {
                 </div>
             )}
         </div>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense>
+            <LoginPageContent />
+        </Suspense>
     );
 }

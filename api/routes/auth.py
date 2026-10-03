@@ -8,6 +8,7 @@ Endpoints:
   POST /auth/logout              — revoke current access token
   POST /auth/register            — register new user
   GET  /auth/me                  — get profile
+  GET  /auth/cli-token           — relay session token for `aqoe login` (K-449)
   PUT  /auth/me                  — update profile
   POST /auth/change-password     — change password (PostgreSQL)
   POST /auth/send-verification   — send phone OTP
@@ -499,6 +500,28 @@ async def get_me(request: Request):
         "full_name": db_row.full_name if db_row else "",
         "phone": db_row.phone if db_row else "",
         "company": db_row.company if db_row else "",
+    }
+
+
+@router.get("/auth/cli-token", summary="Relay the caller's own session token for CLI browser login")
+async def get_cli_token(request: Request):
+    """
+    K-449 (`aqoe login`): called same-origin, with cookies, by the website's
+    /cli-auth page once the visitor is confirmed logged in. Client-side JS
+    cannot read the HttpOnly access_token cookie directly -- this endpoint
+    hands the SAME token back in a JSON body so the page can relay it onward
+    to the CLI's local 127.0.0.1 callback server (the `gh auth login --web`
+    pattern). No new or longer-lived credential is minted; this is exactly
+    the token the browser session already holds, same TTL.
+    """
+    from api.middleware.jwt_auth import get_current_user_from_request as get_current_user
+    user = await get_current_user(request)
+    token = request.cookies.get("access_token")
+    if not token:
+        raise HTTPException(status_code=401, detail="Не автентифіковано")
+    return {
+        "access_token": token,
+        "user_id": user.get("user_id", user.get("sub", "")),
     }
 
 

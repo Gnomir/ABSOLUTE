@@ -6,12 +6,26 @@ Usage:
     aqoe screen library.csv --target COX2 --top 50
     aqoe admet "CC(=O)OC1=CC=CC=C1C(=O)O"
     aqoe vqe H2O
-    aqoe optimize problem.json --module pharma
+    aqoe optimize problem.json --module government
     aqoe prefilter upload library.csv.gz --min-score 0.85
     aqoe status
+    aqoe login
     aqoe auth set-key aqoe_live_...
     aqoe credits
     aqoe cite result.json
+
+K-448 (03.10.2026, site/CLI compliance audit, audit/findings/K.md): this
+usage block used to advertise `--module pharma` -- never a valid choice
+(module_paths below only ever had government/energy; "pharma" has no
+matching generic optimize-style endpoint, since pharma's real tools --
+screen/admet/vqe/prefilter/unified -- already have their own dedicated
+commands below with pharma-specific flags, not this command's generic
+"submit a problem.json" contract). The project's own test suite even
+pins `--module pharma` as INVALID (test_optimize_invalid_module_raises)
+while this docstring told users to use it -- a self-contradiction traced
+to a line this file's own K-412 fix commit accidentally changed to the
+wrong example (the second, bottom usage example in build_parser()'s
+epilog was already correctly "government").
 """
 
 import argparse
@@ -794,6 +808,106 @@ def cmd_status(args) -> None:
         print(f"Status:  error ({e})")
 
 
+def cmd_login(args) -> None:
+    """K-449 (03.10.2026): browser-based login, the `gh auth login --web`
+    pattern. Starts a local 127.0.0.1-only HTTP server on an OS-assigned
+    port, opens the default browser to {web_base}/cli-auth?port=...&state=...,
+    and waits for that page to relay back the visitor's own session token
+    (GET /auth/cli-token on the backend -- the same JWT already sitting in
+    their browser's HttpOnly cookie, just handed to JS so it can forward it
+    here). `state` is a random per-run value the page must echo back
+    unchanged -- without it, anything able to reach 127.0.0.1 on this
+    machine while this command is running could hand the CLI an arbitrary
+    token. Saved as the management token (`aqoe auth set-token`'s slot) --
+    the CLI->browser bridge does not invent a new token type.
+
+    Headless/SSH limitation: if the CLI runs on a different machine than
+    the browser, 127.0.0.1 can't bridge them and this times out -- the
+    /cli-auth page itself offers a copy/paste fallback for exactly that
+    case (`aqoe auth set-token <token>`), printed below on timeout too.
+    """
+    import http.server
+    import secrets
+    import time as _time
+    import urllib.parse
+    import webbrowser
+
+    state = secrets.token_urlsafe(24)
+    received: dict[str, str] = {}
+
+    class _CallbackHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, fmt, *a):  # noqa: A002 -- silence default access log
+            pass
+
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            qs = urllib.parse.parse_qs(parsed.query)
+            token = (qs.get("token") or [None])[0]
+            got_state = (qs.get("state") or [None])[0]
+            if parsed.path != "/callback" or not token or got_state != state:
+                body = b"<html><body>Invalid or expired login link. Close this tab and run 'aqoe login' again.</body></html>"
+                self.send_response(400)
+            else:
+                received["token"] = token
+                body = b"<html><body>Login successful. You can close this tab and return to your terminal.</body></html>"
+                self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), _CallbackHandler)
+    port = server.server_address[1]
+
+    web_base = os.environ.get("AQOE_WEB_URL", "https://app.realityforge.io")
+    auth_url = f"{web_base}/cli-auth?port={port}&state={state}"
+
+    print("Opening your browser to log in...")
+    print(f"  {auth_url}")
+    opened = False
+    try:
+        opened = webbrowser.open(auth_url)
+    except Exception:
+        opened = False
+    if not opened:
+        print("  (Could not auto-open a browser -- open the URL above manually.)")
+    print(f"Waiting for login (timeout: {args.timeout}s)...")
+
+    server.timeout = 1.0
+    deadline = _time.monotonic() + args.timeout
+    try:
+        while "token" not in received and _time.monotonic() < deadline:
+            server.handle_request()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+    if "token" not in received:
+        _die(
+            f"Timed out after {args.timeout}s waiting for browser login.\n"
+            "  If the CLI and your browser are on different machines (e.g. SSH),\n"
+            f"  the localhost callback can't reach this terminal -- log in at {web_base},\n"
+            "  then copy the token shown on the /cli-auth page into:\n"
+            "    aqoe auth set-token <token>"
+        )
+
+    cp = _config_path()
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    cfg = {}
+    if cp.exists():
+        try:
+            cfg = json.loads(cp.read_text())
+        except Exception:
+            pass
+    cfg["management_token"] = received["token"]
+    cp.write_text(json.dumps(cfg, indent=2))
+
+    print("Login successful.")
+    print(f"Management token saved: {cp}")
+    print("Tip: 'aqoe keys create <name>' if you also need an API key for aqoe screen/admet/vqe.")
+
+
 def cmd_auth(args) -> None:
     """Manage API key."""
     if args.auth_command == "set-key":
@@ -904,9 +1018,9 @@ def _api_call_mgmt(method: str, path: str, body: dict | None = None) -> dict:
     if not token:
         _die(
             "No management token found.\n"
-            "  Save it: aqoe auth set-token <your-jwt>\n"
-            "  Or:      export AQOE_MGMT_TOKEN='eyJ...'\n"
-            "  Tip:     Log in to app.realityforge.io and copy your Bearer token."
+            "  Easiest: aqoe login\n"
+            "  Or:      aqoe auth set-token <your-jwt>\n"
+            "  Or:      export AQOE_MGMT_TOKEN='eyJ...'"
         )
 
     headers = {
@@ -1036,22 +1150,36 @@ def _cmd_keys_usage(args) -> None:
 
 
 def cmd_credits(args) -> None:
-    """Check credit balance and usage."""
-    result = _api_call("GET", "/billing/credits/balance")
+    """Check credit balance and usage.
+
+    K-451 (03.10.2026): used to call _api_call (API key / X-License-Key),
+    but GET /billing/credits/balance (api/routes/credits.py) depends on
+    get_current_user -- the JWT-only dependency -- not the license-key
+    middleware. _api_call never sends a JWT (only sends Authorization:
+    Bearer for keys literally prefixed "aqoe_", which are developer API
+    keys, not JWTs), so this 401'd unconditionally regardless of which
+    key was configured. This file's own usage docs already warned
+    "credits authorizes via management JWT only" -- that doc was right
+    about the REQUIREMENT, this call just never implemented it.
+    """
+    result = _api_call_mgmt("GET", "/billing/credits/balance")
     if args.json:
         print(json.dumps(result, indent=2, default=str))
         return
 
+    # K-451: the real response shape (credits_balance(), api/routes/credits.py)
+    # is {balance, estimated_calls_remaining, low_balance_warning} -- the
+    # previous ("plan", "used_today", "reset_date") fields never existed on
+    # this endpoint and always printed as placeholder dashes.
     print(f"\nCredit Balance")
     print("-" * 30)
     for k, label in [
         ("balance", "Balance"),
-        ("plan", "Plan"),
-        ("used_today", "Used today"),
-        ("reset_date", "Resets"),
+        ("estimated_calls_remaining", "Calls remaining (est.)"),
+        ("low_balance_warning", "Low balance"),
     ]:
         v = result.get(k, "—")
-        print(f"  {label:<15} {v}")
+        print(f"  {label:<24} {v}")
     print(f"\nTop up: https://app.realityforge.io/billing")
 
 
@@ -1087,9 +1215,40 @@ def cmd_cite(args) -> None:
 
 
 def cmd_certify(args) -> None:
-    """Request an EU AI Act Article 9 certificate for a computation domain."""
-    body: dict = {"domain": args.domain, "qubits": args.qubits}
-    result = _api_call("POST", "/synergy/certify", body)
+    """Request an EU AI Act Article 9 certificate for a computation domain.
+
+    K-448 (03.10.2026, site/CLI compliance audit, audit/findings/K.md):
+    this used to POST to /synergy/certify, which does not exist anywhere
+    in the API -- live-confirmed via grep across every api/routes/*.py
+    file. The real flow is two calls: POST /compliance/article9/assess
+    (system_id + domain + qubits -> assessment_id) then POST
+    /compliance/article9/certify (system_id + assessment_id ->
+    certificate), mirroring mcp_server/server.py's already-correct
+    certify_result tool (there labeled "BUG-03 fix" -- that fix was
+    never ported to this CLI). The response field names this command
+    printed were also wrong for either the old fake endpoint or the real
+    one (engine/article9_score/article9_compliant don't exist on
+    CertifyResponse; the real fields are amplitude_engine/overall_score,
+    and compliance is enforced server-side before a certificate is ever
+    issued -- see api/routes/compliance.py::article9_certify, which
+    raises a 422 with a real reason via the existing _api_call error
+    path, not a separate client-side compliance check duplicating that
+    logic.
+    """
+    import uuid as _uuid
+    system_id = args.system_id or f"aqoe-cli-{args.domain}-{_uuid.uuid4().hex[:8]}"
+
+    assess = _api_call("POST", "/compliance/article9/assess", {
+        "system_id": system_id,
+        "domain": args.domain,
+        "qubits": args.qubits,
+    })
+    assessment_id = assess.get("assessment_id")
+
+    result = _api_call("POST", "/compliance/article9/certify", {
+        "system_id": system_id,
+        "assessment_id": assessment_id,
+    })
     if args.json:
         print(json.dumps(result, indent=2, default=str))
         return
@@ -1097,16 +1256,19 @@ def cmd_certify(args) -> None:
     print(f"\nEU AI Act Article 9 Certificate")
     print("-" * 40)
     for k, label in [
-        ("certificate_id",       "Certificate ID"),
-        ("issued_at",            "Issued at"),
-        ("domain",               "Domain"),
-        ("engine",               "Engine"),
-        ("article9_score",       "Art.9 score"),
-        ("article9_compliant",   "Compliant"),
+        ("certificate_id",     "Certificate ID"),
+        ("system_id",          "System ID"),
+        ("domain",             "Domain"),
+        ("risk_level",         "Risk level"),
+        ("overall_score",      "Art.9 score"),
+        ("issued_at",          "Issued at"),
+        ("valid_until",        "Valid until"),
+        ("amplitude_engine",   "Engine"),
+        ("immutable_hash",     "Immutable hash"),
     ]:
         v = result.get(k, "—")
         print(f"  {label:<22} {v}")
-    print(f"\nVerify: GET /api/v1/compliance/report?cert_id=<id>")
+    print(f"\nFull Article 9 report: GET /api/v1/compliance/article9/report/{assessment_id}")
 
 
 # ---------------------------------------------------------------------------
@@ -1317,6 +1479,12 @@ Get your API key: https://app.realityforge.io/developer
     s = sub.add_parser("status", help="Check API connectivity and account status")
     s.set_defaults(func=cmd_status)
 
+    # login
+    s = sub.add_parser("login", help="Browser-based login (K-449) -- saves a management token")
+    s.add_argument("--timeout", type=int, default=180,
+                   help="Seconds to wait for the browser callback (default: 180)")
+    s.set_defaults(func=cmd_login)
+
     # auth
     s = sub.add_parser("auth", help="Manage API key")
     auth_sub = s.add_subparsers(dest="auth_command", metavar="SUBCOMMAND")
@@ -1387,6 +1555,10 @@ Get your API key: https://app.realityforge.io/developer
                    help="Computation domain to certify")
     s.add_argument("--qubits", "-q", type=int, default=1000,
                    help="Qubits / search-space dimensionality (default: 1000)")
+    s.add_argument("--system-id", default=None,
+                   help="OPTIONAL (K-448): identify the system being certified "
+                        "(shown on the Article 9 report). Auto-generated if "
+                        "omitted -- pass your own to keep a stable id across runs.")
     s.add_argument("--json", "-j", action="store_true", help="JSON output")
     s.set_defaults(func=cmd_certify)
 

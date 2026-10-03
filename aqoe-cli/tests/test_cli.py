@@ -522,36 +522,170 @@ class TestCertifyCommand(unittest.TestCase):
         mock_resp.read.return_value = _json.dumps(data).encode()
         return mock_resp
 
-    def test_certify_cmd_calls_api_and_prints(self):
+    def _mock_assess_then_certify(self, assess_data: dict, cert_data: dict):
+        """K-448 (03.10.2026): a sequence mock, not a single unconditional
+        return_value -- the old version of this helper let cmd_certify call
+        ANY url and still get back a plausible-looking certificate, which is
+        exactly how the real /synergy/certify bug (that endpoint doesn't
+        exist) went undetected by this test suite. side_effect here returns
+        a DIFFERENT response per call, and the test below asserts on the
+        actual URLs requested, not just the printed output."""
+        return [
+            self._make_mock_api_response(assess_data),
+            self._make_mock_api_response(cert_data),
+        ]
+
+    def test_certify_cmd_calls_real_assess_then_certify_endpoints(self):
+        """K-448: the real flow is two calls -- POST .../assess to get an
+        assessment_id, then POST .../certify with it. Asserts on the actual
+        URLs hit, not just that SOME response got printed -- /synergy/certify
+        (the old, nonexistent endpoint) would have silently passed the old
+        version of this test."""
         from aqoe_cli.main import cmd_certify
+        assess_data = {"assessment_id": "assess-001", "compliant": True}
         cert_data = {
             "certificate_id": "sha256:abc123",
-            "issued_at": "2026-06-04T10:00:00Z",
+            "system_id": "test-sys",
             "domain": "pharma",
-            "engine": "rust_native",
-            "article9_score": 0.94,
-            "article9_compliant": True,
+            "risk_level": "limited",
+            "overall_score": 0.94,
+            "issued_at": "2026-06-04T10:00:00Z",
+            "valid_until": "2027-06-04T10:00:00Z",
+            "amplitude_engine": "rust_native",
+            "immutable_hash": "sha256:def456",
         }
-        args = self.parser.parse_args(["certify", "pharma"])
+        args = self.parser.parse_args(["certify", "pharma", "--system-id", "test-sys"])
         with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
-            with patch("urllib.request.urlopen", return_value=self._make_mock_api_response(cert_data)):
+            with patch(
+                "urllib.request.urlopen",
+                side_effect=self._mock_assess_then_certify(assess_data, cert_data),
+            ) as mock_urlopen:
                 with patch("sys.stdout", new_callable=io.StringIO) as mock_out:
                     cmd_certify(args)
                     output = mock_out.getvalue()
+
+        self.assertEqual(mock_urlopen.call_count, 2)
+        first_req = mock_urlopen.call_args_list[0].args[0]
+        second_req = mock_urlopen.call_args_list[1].args[0]
+        self.assertTrue(first_req.full_url.endswith("/compliance/article9/assess"))
+        self.assertTrue(second_req.full_url.endswith("/compliance/article9/certify"))
+
+        first_body = json.loads(first_req.data.decode())
+        self.assertEqual(first_body["system_id"], "test-sys")
+        self.assertEqual(first_body["domain"], "pharma")
+        second_body = json.loads(second_req.data.decode())
+        self.assertEqual(second_body["assessment_id"], "assess-001")
+        self.assertEqual(second_body["system_id"], "test-sys")
+
         self.assertIn("Certificate", output)
         self.assertIn("sha256:abc123", output)
 
     def test_certify_cmd_json_mode(self):
         from aqoe_cli.main import cmd_certify
-        cert_data = {"certificate_id": "sha256:xyz", "article9_compliant": True}
+        assess_data = {"assessment_id": "assess-002", "compliant": True}
+        cert_data = {"certificate_id": "sha256:xyz", "overall_score": 0.91}
         args = self.parser.parse_args(["certify", "government", "--json"])
         with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
-            with patch("urllib.request.urlopen", return_value=self._make_mock_api_response(cert_data)):
+            with patch(
+                "urllib.request.urlopen",
+                side_effect=self._mock_assess_then_certify(assess_data, cert_data),
+            ):
                 with patch("sys.stdout", new_callable=io.StringIO) as mock_out:
                     cmd_certify(args)
                     output = mock_out.getvalue()
         parsed = json.loads(output)
         self.assertEqual(parsed["certificate_id"], "sha256:xyz")
+
+    def test_certify_cmd_auto_generates_system_id_when_omitted(self):
+        """K-448: --system-id is optional -- a stable auto-generated id must
+        still be sent so the assess and certify calls agree on system_id."""
+        from aqoe_cli.main import cmd_certify
+        assess_data = {"assessment_id": "assess-003", "compliant": True}
+        cert_data = {"certificate_id": "sha256:auto"}
+        args = self.parser.parse_args(["certify", "pharma"])
+        self.assertIsNone(args.system_id)
+        with patch.dict(os.environ, {"AQOE_API_KEY": "aqoe_live_test"}, clear=False):
+            with patch(
+                "urllib.request.urlopen",
+                side_effect=self._mock_assess_then_certify(assess_data, cert_data),
+            ) as mock_urlopen:
+                with patch("sys.stdout", new_callable=io.StringIO):
+                    cmd_certify(args)
+
+        first_body = json.loads(mock_urlopen.call_args_list[0].args[0].data.decode())
+        second_body = json.loads(mock_urlopen.call_args_list[1].args[0].data.decode())
+        self.assertTrue(first_body["system_id"].startswith("aqoe-cli-pharma-"))
+        self.assertEqual(first_body["system_id"], second_body["system_id"])
+
+
+# ---------------------------------------------------------------------------
+# TestCreditsCommand
+#
+# K-451 (03.10.2026): cmd_credits called _api_call (API key / X-License-Key)
+# against GET /billing/credits/balance, which depends on get_current_user --
+# the JWT-only dependency, not the license-key middleware -- so it 401'd no
+# matter which key was configured (this file's own usage docs already said
+# "credits authorizes via management JWT only", confirming the requirement
+# was known, just never implemented). No prior test caught this because the
+# only existing coverage (test_credits_subcommand, TestArgumentParser) only
+# checked argparse wiring, never which auth helper the command actually
+# called -- the same blind spot already found and fixed for cmd_certify
+# (K-448) and _fetch_owned_key (K-446) elsewhere in this audit.
+# ---------------------------------------------------------------------------
+
+class TestCreditsCommand(unittest.TestCase):
+    def setUp(self):
+        self.parser = build_parser()
+
+    def test_credits_uses_management_token_not_api_key(self):
+        from aqoe_cli.main import cmd_credits
+
+        captured_calls = []
+
+        def fake_api_call_mgmt(method, path, body=None):
+            captured_calls.append((method, path))
+            return {"balance": 4200, "estimated_calls_remaining": 4200, "low_balance_warning": False}
+
+        args = self.parser.parse_args(["credits"])
+        with patch("aqoe_cli.main._api_call_mgmt", side_effect=fake_api_call_mgmt) as mock_mgmt:
+            with patch("aqoe_cli.main._api_call") as mock_plain:
+                with patch("sys.stdout", io.StringIO()):
+                    cmd_credits(args)
+
+        mock_mgmt.assert_called_once()
+        mock_plain.assert_not_called()
+        self.assertEqual(captured_calls[0], ("GET", "/billing/credits/balance"))
+
+    def test_credits_prints_real_response_fields(self):
+        from aqoe_cli.main import cmd_credits
+
+        args = self.parser.parse_args(["credits"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_mgmt",
+                   return_value={"balance": 4200, "estimated_calls_remaining": 4200, "low_balance_warning": True}):
+            with patch("sys.stdout", captured):
+                cmd_credits(args)
+
+        out = captured.getvalue()
+        self.assertIn("4200", out)
+        self.assertIn("Low balance", out)
+        # The old, nonexistent-on-this-endpoint fields must not reappear.
+        self.assertNotIn("Plan", out)
+        self.assertNotIn("Resets", out)
+
+    def test_credits_json_output(self):
+        from aqoe_cli.main import cmd_credits
+
+        args = self.parser.parse_args(["credits", "--json"])
+        captured = io.StringIO()
+        with patch("aqoe_cli.main._api_call_mgmt",
+                   return_value={"balance": 10, "estimated_calls_remaining": 10, "low_balance_warning": True}):
+            with patch("sys.stdout", captured):
+                cmd_credits(args)
+
+        data = json.loads(captured.getvalue())
+        self.assertEqual(data["balance"], 10)
+        self.assertTrue(data["low_balance_warning"])
 
 
 # ---------------------------------------------------------------------------

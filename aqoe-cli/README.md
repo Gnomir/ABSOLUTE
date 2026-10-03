@@ -59,32 +59,39 @@ aqoe vqe "CC(=O)O" --basis 6-31g
 ### `aqoe optimize` — O(1) combinatorial optimization
 
 ```bash
-# Logistics: vehicle routing
-aqoe optimize problem.json --module logistics
-
-# Finance: portfolio optimization
-aqoe optimize portfolio.json --module finance
-
 # Government: budget allocation
 aqoe optimize budget.json --module government
+
+# Energy: grid optimization
+aqoe optimize grid.json --module energy
 ```
+
+Only `government`/`energy` are valid `--module` values today (`logistics`/
+`finance` were removed from the platform 2026-09-21).
 
 ### `aqoe status` — Health check
 
 ```bash
 aqoe status
-# Engine: rust_native — 197.8M ops/sec avg
-# Latency: 12ms
-# Status: operational
+# API key: UNLIMITED-TE...
+# Status:  healthy
+# Engine:  initialized
+# Version: 1.0.0
 ```
 
 ### `aqoe credits` — Balance
 
+Requires a management token (`aqoe login`, or `aqoe auth set-token`) —
+not the regular API key above.
+
 ```bash
-aqoe credits
-# Balance: 4820 credits
-# Used today: 180
-# Plan: Lab-Research
+aqoe login && aqoe credits
+#
+# Credit Balance
+# ------------------------------
+#   Balance                  14546041
+#   Calls remaining (est.)   14546041
+#   Low balance              False
 ```
 
 ### `aqoe cite` — Generate citation
@@ -100,12 +107,32 @@ aqoe cite result.json
 aqoe cite --json
 ```
 
-### `aqoe auth` — API key management
+### `aqoe login` — Browser-based login
+
+Gets a **management token** (needed for `aqoe keys` and `aqoe credits` —
+the developer-portal side, separate from the API key above) without
+copy-pasting a JWT by hand. Opens your browser, you log in there, the
+token comes back automatically.
 
 ```bash
-aqoe auth set-key aqoe_live_abc123...   # save key to ~/.aqoe/config.json
+aqoe login
+# Opening your browser to log in...
+#   https://app.realityforge.io/cli-auth?port=51842&state=...
+# Waiting for login (timeout: 180s)...
+# Login successful.
+# Management token saved: ~/.aqoe/config.json
+```
+
+If your browser and terminal are on different machines (e.g. over SSH),
+the `/cli-auth` page shows the token for a manual `aqoe auth set-token`.
+
+### `aqoe auth` — API key / token management
+
+```bash
+aqoe auth set-key aqoe_live_abc123...   # save API key to ~/.aqoe/config.json
 aqoe auth show                          # show current key and source
 aqoe auth clear                         # remove saved key
+aqoe auth set-token eyJ...              # save a management token manually
 ```
 
 ## Output formats
