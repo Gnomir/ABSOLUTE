@@ -25505,4 +25505,94 @@ engine-singleton прив'язується до event loop першого ств
 
 ---
 
+## K-458 (04.10.2026) — Незалежний аудит окремого проєкту `D:\CORE` (`Compute-Integrity-Canary`): реальний M>1 Regime-II баг перенесено-виправлено в `core/utils/grover_math.py`
+
+**Контекст:** партнер попросив незалежний аудит окремого проєкту
+`D:\CORE` (той самий Винахідник, приватний репозиторій
+`Compute-Integrity-Canary`) з можливим перейняттям до медичної системи.
+Поза медициною/фармою, але явно дозволено партнером (окремий прямий
+запит, не мовчазне розширення обсягу).
+
+**Що це:** витягнутий і самостійно протестований O(1) амплітудний
+двигун `P = cos²(2εθ)` (та сама формула, що в A.B.S.O.L.U.T.E.) +
+реально новий "DDLA"/Zero-Trust Closed-Loop шар (tamper-evident ledger,
+незалежна атестація, provenance — хто обрав вагові коефіцієнти,
+oversight-аналітика проти "rubber stamp", формальний протокол
+оскарження, EU AI Act Art.9/12/13/14-документація). Перевірено живо:
+1157+18 тестів пройшли (сам запустив, 28с), не вигадка. Власний
+"AUDIT_TRUTH_DOCUMENT" чесний — сам знайшов 2 тодішні провали, мертвий
+код, 20-100× завищення в коментарі `benchmark.py` (270M-1.3B заявлено
+vs 12-15M вимірено) — не приховав. Грандіозних заяв ("1,000,000×",
+"revolutionary") не знайдено.
+
+### Знахідка — реальний, незалежно перевірений баг, перенесений назад
+
+D:\CORE задокументував і виправив (коміт "Г1", 01.10.2026) баг θ для
+M>1 (кілька цільових станів): Regime II (54≤N≤1023) рахував θ через
+наближення малого кута `√(M/2ⁿ)` замість точного `asin(√(M/2ⁿ))`.
+Перевірив числа сам, без довіри жодному документу:
+
+```
+n=54, M=2^53 (x=0.5): точне θ=0.7853981634, хибне θ=0.7071067812
+sin²: 0.500 (точне) vs 0.422 (хибне) — абсолютна похибка ~0.078 рад / ~16% на sin²
+```
+
+**Та сама помилка реально жила в `core/utils/grover_math.py::compute_grover_theta()`**
+— "Single Source of Truth" для 25+ місць A.B.S.O.L.U.T.E.
+(`grover_approx.py`, `amplitude_engine.py`, `vita_engine.py`,
+`_engine_shared.py`, `identity_engine.py`, `math_bridge.py`,
+`qubo_solver.py`, `ai_training_engine.py`, та ін.). Перевірив усі
+реальні викликання `grep`'ом — **приспана, не активована загроза**:
+кожен production-шлях явно передає `numerator=1.0`/без аргументу
+(напр. `cross_engine_consensus.py` з явним коментарем "M=1.0
+contract"). Але тестове покриття для M>1 складалось з ОДНОГО тесту на
+n=10 (безпечна Regime I) — зона n∈[54,1023]+M>1 не була покрита взагалі.
+
+**Виправлено** (перенесено з D:\CORE, той самий `asin(t)` замість `t`):
+```python
+t = math.exp(log_theta)        # як і раніше: t = √(M/2^n), без прямого 2^n
+if log_theta > 0.0: log_theta = 0.0   # новий доменний захист: M>2^N раніше міг дати t>1
+                                        # → asin(t) впав би ValueError без цього
+return math.asin(t)             # ФІКС: справжня дуга, не наближення малого кута
+```
+Для M=1 (єдиний реальний виклик у продакшні) `t` завжди мізерний, і
+`asin(t)==t` побітово — **фікс гарантовано byte-identical для M=1**,
+змінюється лише ще не активований M>1-шлях.
+
+**Жива перевірка:** 5 нових тестів у `test_grover_math_utils.py`
+(worst-case x=0.5 проти прямої формули; sweep 5 пар (n,M) проти
+незалежно обчисленого `asin(sqrt(M/2^n))`; byte-identical-regresія для
+M=1 на n∈{54,100,500,1000,1023}; доменний захист на M≫2^N без
+`ValueError`). 54/54 `test_grover_math_utils.py`. Широкий регрес:
+507/509 по 13 файлах, що споживають `compute_grover_theta`
+(`test_grover_approx.py`, `test_amplitude_engine_*.py`,
+`test_macro_horizon.py`, `test_engine_shared.py`,
+`test_log_scalar_regime.py`, `test_amplitude_manifold.py`,
+`test_large_scale_computation.py`, `test_cross_engine_consensus.py`,
+`test_conformational_amplitude_engine.py`,
+`test_optimization_amplitude_engine.py`) — 2 провали перевірено й
+підтверджено НЕ пов'язаними (`test_high_precision_throughput`/
+`test_performance_consistency` торкаються окремого Decimal-шляху
+`AmplitudeEngine.calculate_amplitude_high_precision`, не
+`compute_grover_theta`, і один з них математично не може не впасти при
+`time.time()==0.0` — вже відомий клас CPU-load-залежної нестабільності
+з `TESTING.md`).
+
+**Побічна знахідка (НЕ виправлена тут, поза обсягом цього проходу):**
+`core/grover_approx.py::epsilon_from_n()` має СВОЮ окрему, не
+мігровану копію того самого Regime II small-angle наближення (не
+викликає `compute_grover_theta()` взагалі, власний inline-розрахунок,
+рядки ~221-238) — той самий клас бага, інше місце. Не виправляв
+мовчки: партнер просив перенести фікс конкретно в
+`core/utils/grover_math.py`, не розширював обсяг.
+
+**Рівень готовності:** 1 (ядро) ✅ live-звірено проти прямої формули +
+byte-identical-регресія для M=1; 2-4 — н/з (M>1 ніде не викликається з
+продакшн-API, зміна невидима для будь-якого реального клієнта).
+
+**Файли:** `core/utils/grover_math.py` (`compute_grover_theta`),
+`tests/unit/test_grover_math_utils.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

@@ -37,7 +37,11 @@ def compute_grover_theta(n: int, numerator: float = 1.0) -> Optional[float]:
 
     Mathematical Formula:
     - N ≤ 53:   θ = arcsin(√(numerator / 2^N))  — Regime I (C firmware boundary)
-    - 54 ≤ N ≤ 1023: θ = exp(0.5·ln(numerator) - N·ln(2)/2) — Regime II log-scale
+    - 54 ≤ N ≤ 1023: θ = arcsin(t), t = exp(0.5·ln(numerator) - N·ln(2)/2)
+      — Regime II, log-scale t avoids forming 2^N directly, then takes the
+      real arc (fixed 04.10.2026 -- see "BUG FIX" note at the call site; for
+      numerator=1, t is tiny and asin(t)==t to the bit, so this is
+      byte-identical to the pre-fix behavior for the single-target case)
     - N > 1023: returns None (Regime III — P = 1.0 analytically)
 
     Args:
@@ -83,13 +87,31 @@ def compute_grover_theta(n: int, numerator: float = 1.0) -> Optional[float]:
         return math.asin(math.sqrt(r))
 
     elif n <= LOG_SCALE_THRESHOLD:
-        # Log-scale to avoid underflow
+        # Log-scale to avoid underflow in 2^n: t = exp(0.5*ln(M) - n*ln(2)/2)
+        # = sqrt(M/2^n), computed without ever forming 2^n directly.
         log_theta = 0.5 * \
             math.log(max(numerator, 1e-300)) - n * 0.5 * math.log(2)
-        theta = math.exp(log_theta)
-        if theta <= 0.0 or not math.isfinite(theta):
+        # Grover-domain guard r = M/2^n <= 1 => log_theta <= 0 (mirrors the
+        # n <= EXACT_THRESHOLD branch's r clamp above). Also required for
+        # correctness below: asin() raises ValueError outside [-1, 1], and
+        # without this clamp an out-of-domain numerator (M > 2^n) could push
+        # t > 1.
+        if log_theta > 0.0:
+            log_theta = 0.0
+        t = math.exp(log_theta)
+        if t <= 0.0 or not math.isfinite(t):
             return None
-        return theta
+        # BUG FIX (ported from D:\CORE aqoe_engine, "Г1" 2026-10-01, audited
+        # independently 04.10.2026 -- see audit/findings/K.md): this branch
+        # used to return the small-angle stand-in `t` itself instead of the
+        # true Grover arc theta = asin(t). For numerator=1 (the single-target
+        # case every current production call site uses) t is tiny (<=2^-27
+        # at n=54) and asin(t) == t to the bit, so this fix is byte-identical
+        # for M=1. For M>1 with M/2^n not small (worst near 0.5), the old
+        # code's error reached ~10% absolute on theta / ~16%+ on sin^2(theta)
+        # -- confirmed by hand: n=54, M=2**53 gives theta=0.7854 (exact) vs
+        # 0.7071 (old, wrong).
+        return math.asin(t)
 
     else:
         # Regime III: N > 1023 — P = 1.0 analytically; caller handles None → 1.0

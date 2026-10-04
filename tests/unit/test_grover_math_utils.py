@@ -83,7 +83,53 @@ class TestComputeGroverTheta:
         theta = compute_grover_theta(10, numerator=4)
         expected = math.asin(math.sqrt(4.0 / 1024))
         assert theta == pytest.approx(expected, rel=1e-15)
-    
+
+    def test_multi_target_regime_ii_matches_exact_arc(self):
+        """M>1 regression (04.10.2026, audit/findings/K.md, fix ported from
+        D:\\CORE aqoe_engine's Г1 2026-10-01): Regime II (54<=N<=1023) used to
+        return the small-angle stand-in t=sqrt(M/2^N) instead of the real
+        theta=asin(t). Error peaks near M/2^N=0.5 at up to ~10% absolute on
+        theta. n=54, M=2**53 puts x exactly at 0.5 -- the documented worst
+        case."""
+        n, M = 54, 2 ** 53
+        theta = compute_grover_theta(n, numerator=M)
+        x = M / (2.0 ** n)
+        exact = math.asin(math.sqrt(x))
+        wrong_old_value = math.sqrt(x)
+        assert theta == pytest.approx(exact, rel=1e-12)
+        # the old bug would have returned wrong_old_value here instead
+        assert abs(theta - wrong_old_value) > 0.07  # ~0.0783 rad gap, confirmed by hand
+
+    def test_multi_target_regime_ii_sweep_against_direct_formula(self):
+        """Sweep several (n, M) pairs across Regime II against
+        math.asin(math.sqrt(M/2^n)) computed directly (not via log-space,
+        unlike the function under test) -- an independent code path for the
+        same exact closed-form identity, mirroring D:\\CORE's
+        test_multi_target.py methodology at this precision regime."""
+        for n, M in [(54, 1), (54, 2 ** 52), (100, 2 ** 99), (500, 1), (1023, 2 ** 1022)]:
+            theta = compute_grover_theta(n, numerator=M)
+            x = M / (2.0 ** n)
+            exact = math.asin(math.sqrt(min(x, 1.0)))
+            assert theta == pytest.approx(exact, rel=1e-9, abs=1e-300)
+
+    def test_multi_target_m_equals_1_byte_identical_to_pre_fix(self):
+        """Regression guard: the M=1 ladder must stay byte-identical across
+        the fix (asin(t)==t to the bit for the tiny t produced when M=1),
+        since every current production call site uses M=1 -- this fix must
+        never change existing single-target numbers."""
+        for n in (54, 100, 500, 1000, 1023):
+            theta = compute_grover_theta(n, numerator=1.0)
+            t_small_angle_stand_in = math.exp(0.5 * math.log(1.0) - n * 0.5 * math.log(2))
+            assert theta == t_small_angle_stand_in  # exact bit-for-bit equality
+
+    def test_multi_target_out_of_domain_numerator_does_not_raise(self):
+        """M > 2^n (out-of-domain) must not crash asin() with a domain error
+        -- the log_theta<=0 clamp added alongside this fix keeps t<=1."""
+        theta = compute_grover_theta(60, numerator=2.0 ** 70)  # M >> 2^n
+        assert theta is not None
+        assert math.isfinite(theta)
+        assert theta == pytest.approx(math.pi / 2, rel=1e-9)
+
     def test_performance(self):
         """Should compute in < 5μs (relaxed for Python)."""
         start = time.perf_counter()
