@@ -1326,7 +1326,13 @@ class TestAnchorOnChain:
             )
 
         assert result.blockchain_anchor["anchored"] is False
-        assert "already anchored" in result.blockchain_anchor["reason"]
+        # pharma_discovery.py's ValueError branch returns a hardcoded
+        # Ukrainian message regardless of the underlying exception text
+        # (see its own code comment) -- this assertion was stale (asserting
+        # an English substring that can never match) until caught by a
+        # broad regression run during K-457's work (04.10.2026,
+        # audit/findings/K.md).
+        assert "вже закріплено в блокчейні" in result.blockchain_anchor["reason"]
 
     async def test_endpoint_response_includes_blockchain_anchor_key(self, client):
         resp = client.post("/api/v1/pharma/discovery/screen", json={

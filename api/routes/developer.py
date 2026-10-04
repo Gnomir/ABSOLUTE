@@ -1016,7 +1016,7 @@ async def webhook_events(
     return {"events": user_events}
 
 
-# ── Notification rules (in-memory MVP) ───────────────────────────────────────
+# ── Notification rules (persisted, PostgreSQL — K-443) ───────────────────────
 
 _VALID_TRIGGERS  = {"usage_pct", "error_rate", "daily_limit", "calls_spike"}
 _VALID_CHANNELS  = {"email", "webhook"}
@@ -1162,7 +1162,7 @@ async def toggle_notification(rule_id: str, current_user: dict = Depends(get_cur
         return _notification_rule_row_to_dict(row)
 
 
-# ── Partner Program (in-memory MVP) ──────────────────────────────────────────
+# ── Partner Program (persisted, PostgreSQL — K-442) ──────────────────────────
 
 _VALID_PARTNER_TIERS = {"integration", "solution", "premier", "oem"}
 
@@ -1347,7 +1347,8 @@ async def partner_review(
         return _partner_app_row_to_dict(row)
 
 
-# ── Rate Limit overrides (in-memory MVP) ─────────────────────────────────────
+# ── Rate Limit overrides (persisted, PostgreSQL — K-445; NOT read by the real
+# enforcement layer, api/middleware/rate_limiter.py — see K-445 for details) ──
 
 _RATE_LIMIT_PRESETS = [
     {"preset_id": "hobby",      "label": "Hobby",       "rpm": 10,     "daily": 1_000,   "description": "10 rpm · 1K/day — for personal projects"},
@@ -1688,7 +1689,8 @@ async def developer_logs(
     return {"entries": entries, "total": len(entries), "filters": {"key_id": key_id, "status": status}}
 
 
-# ── Team / Collaborators (in-memory MVP) ─────────────────────────────────────
+# ── Team / Collaborators (persisted, PostgreSQL — K-444; roles are display-only,
+# no RBAC check anywhere reads this table — see K-444 for details) ───────────
 
 _VALID_ROLES = {"viewer", "developer", "admin"}
 
@@ -2050,7 +2052,7 @@ async def run_playground(
     }
 
 
-# ── Developer Settings (in-memory MVP) ───────────────────────────────────────
+# ── Developer Settings (persisted, PostgreSQL — K-447) ───────────────────────
 
 _SETTINGS_DEFAULTS: dict = {
     "notification_email":    "",          # empty = use account email

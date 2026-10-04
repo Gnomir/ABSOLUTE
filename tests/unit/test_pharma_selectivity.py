@@ -137,6 +137,28 @@ class TestSelectivityEndpoint:
         energies = {t: v["binding_energy_kcal_mol"] for t, v in result["per_target"].items()}
         assert len(set(energies.values())) > 1
 
+    def test_lipophilic_efficiency_present_and_matches_formula(self, client):
+        """K-457 (04.10.2026, audit/findings/K.md): per-target LLE = pIC50 -
+        logP was computed nowhere despite pIC50 (per target) and logP (per
+        compound) both already being in the response -- added so labs can
+        see which target gives the best affinity/lipophilicity trade-off,
+        not just the strongest binder."""
+        r = client.post("/api/v1/pharma/screen/selectivity", json={
+            "compounds": [_make_compound(1, logp=2.5)],
+            "targets": ["EGFR", "BRAF", "KRAS"],
+        })
+        assert r.status_code == 200
+        result = r.json()["results"][0]
+        for t, detail in result["per_target"].items():
+            assert "lipophilic_efficiency" in detail
+            expected = round(detail["pic50"] - 2.5, 2)
+            assert detail["lipophilic_efficiency"] == pytest.approx(expected, abs=1e-6)
+        # must differ across targets since pIC50 differs across targets
+        # (the same root-fix property test_basic_comparison already proves
+        # for binding_energy_kcal_mol)
+        lles = {v["lipophilic_efficiency"] for v in result["per_target"].values()}
+        assert len(lles) > 1
+
     def test_duplicate_targets_deduplicated(self, client):
         r = client.post("/api/v1/pharma/screen/selectivity", json={
             "compounds": [_make_compound(1)],

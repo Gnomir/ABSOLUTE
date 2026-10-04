@@ -1514,17 +1514,30 @@ async def selectivity_screening(request: Request, response: Response,
         else:
             sel_class = "non_selective"
 
+        compound_logp = float(logp_array[i])
+        per_target_detail = {}
+        for t, e in energies.items():
+            pic50 = _pic50_from_dg(e)
+            per_target_detail[t] = {
+                "binding_energy_kcal_mol": round(e, 3),
+                "ic50_nm": round(_ic50_from_dg(e), 3),
+                "pic50": pic50,
+                "is_hit": e <= body.binding_threshold_kcal,
+                # K-457 (04.10.2026, audit/findings/K.md): LLE differs per
+                # target here (pIC50 does, logP doesn't) -- tells the lab
+                # which target gives the best affinity/lipophilicity
+                # trade-off, not just which is strongest. Reuses
+                # _ligand_efficiency_metrics() (K-456) as the single source
+                # of truth for the formula; LE/LELP deliberately omitted
+                # here (would need a SMILES->NHA pass this vectorized
+                # endpoint doesn't otherwise do -- see K-457).
+                "lipophilic_efficiency": _ligand_efficiency_metrics(
+                    pic50, compound_logp, None)["lipophilic_efficiency"],
+            }
+
         results.append({
             "id": cid,
-            "per_target": {
-                t: {
-                    "binding_energy_kcal_mol": round(e, 3),
-                    "ic50_nm": round(_ic50_from_dg(e), 3),
-                    "pic50": _pic50_from_dg(e),
-                    "is_hit": e <= body.binding_threshold_kcal,
-                }
-                for t, e in energies.items()
-            },
+            "per_target": per_target_detail,
             "most_selective_for": best_target,
             "selectivity_index": selectivity_index,
             "selectivity_class": sel_class,

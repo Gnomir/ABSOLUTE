@@ -207,12 +207,18 @@ class TestVqeCalculate:
             }
         }
 
-    # ── BUG-01 core: must route to /chemistry, NOT /pharma-chem/analyze ───────
+    # ── BUG-01 core: must never route to /pharma-chem/analyze. Superseded by
+    # K-453 (03.10.2026, audit/findings/K.md): vqe_compute specifically now
+    # routes to /pharma/vqe (the canonical engine, matching the website and
+    # aqoe-cli), not /chemistry -- see server.py's own K-453 comment at the
+    # vqe_calculate dispatch. This test used to assert the pre-K-453 route
+    # and was stale (silently asserting the fixed bug's old behavior) until
+    # caught by a broad regression run during K-457's work (04.10.2026).
 
-    def test_routes_to_chemistry_not_pharma_chem(self):
+    def test_routes_to_pharma_vqe_not_pharma_chem(self):
         run(_dispatch("vqe_calculate", {"molecule": "H2O", "operation": "vqe_compute"}))
         call_path = _api_stub.post.call_args[0][0]
-        assert call_path == "/chemistry"
+        assert call_path == "/pharma/vqe"
         assert "pharma-chem" not in call_path
 
     def test_never_routes_to_pharma_chem_analyze(self):
@@ -226,9 +232,19 @@ class TestVqeCalculate:
     # ── result unwrap ─────────────────────────────────────────────────────────
 
     def test_unwraps_result_wrapper(self):
+        """K-453 (audit/findings/K.md): vqe_compute posts directly to
+        /pharma/vqe now, whose real response (VQEResponse, api/routes/
+        pharma.py) is already flat -- no 'result' wrapper to strip, unlike
+        the old /chemistry path this test used to mock. Stale mock/assertion
+        caught by a broad regression run during K-457's work (04.10.2026)."""
+        _api_stub.post.return_value = {
+            "status": "success",
+            "ground_state_energy_hartree": -75.01,
+            "homo_lumo_gap_ev": 7.2,
+            "qubits_used": 10,
+        }
         result = run(_dispatch("vqe_calculate", {"molecule": "H2O", "operation": "vqe_compute"}))
-        assert "ground_state_energy_hartree" in result
-        assert "status" not in result  # top-level wrapper should be stripped
+        assert result["ground_state_energy_hartree"] == -75.01
 
     def test_falls_back_if_no_result_key(self):
         _api_stub.post.return_value = {"custom_key": "value"}
@@ -238,10 +254,15 @@ class TestVqeCalculate:
     # ── standard molecule operations ──────────────────────────────────────────
 
     def test_molecule_field_sent_for_vqe_compute(self):
+        """K-453: VQERequest (api/routes/pharma.py) has no 'operation'
+        field -- the /pharma/vqe payload never includes it, unlike the old
+        generic /chemistry payload this test used to assert against. Stale
+        assertion caught by a broad regression run during K-457's work
+        (04.10.2026, audit/findings/K.md)."""
         run(_dispatch("vqe_calculate", {"molecule": "H2O", "operation": "vqe_compute"}))
         body = _api_stub.post.call_args[0][1]
         assert body["molecule"] == "H2O"
-        assert body["operation"] == "vqe_compute"
+        assert "operation" not in body
 
     def test_basis_set_passthrough(self):
         run(_dispatch("vqe_calculate", {

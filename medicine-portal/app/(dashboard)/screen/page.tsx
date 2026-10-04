@@ -190,6 +190,7 @@ interface SelectivityPerTarget {
   ic50_nm: number;
   pic50: number;
   is_hit: boolean;
+  lipophilic_efficiency: number;
 }
 
 interface SelectivityResultRow {
@@ -1468,7 +1469,7 @@ function SelectivityTab() {
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
                   <th style={{ textAlign: 'left', padding: '0.4rem', color: 'var(--text-dim)' }}>СПОЛУКА</th>
                   {result.targets.map(t => (
-                    <th key={t} style={{ textAlign: 'right', padding: '0.4rem', color: 'var(--text-dim)' }}>{t} (ккал/моль)</th>
+                    <th key={t} style={{ textAlign: 'right', padding: '0.4rem', color: 'var(--text-dim)' }} title="Друга лінія — LLE (Lipophilic Ligand Efficiency) = pIC50 − logP (Leeson & Springthorpe, Nat. Rev. Drug Discov. 2007, 6, 881). Лід: LLE≥3, клінічний кандидат: LLE≥5.">{t} (ккал/моль)</th>
                   ))}
                   <th style={{ textAlign: 'left', padding: '0.4rem', color: 'var(--text-dim)' }}>НАЙБІЛЬШ СЕЛЕКТИВНА ДО</th>
                   <th style={{ textAlign: 'right', padding: '0.4rem', color: 'var(--text-dim)' }}>ІНДЕКС</th>
@@ -1482,7 +1483,14 @@ function SelectivityTab() {
                       const pt = row.per_target[t];
                       return (
                         <td key={t} style={{ padding: '0.4rem', textAlign: 'right', color: pt?.is_hit ? 'var(--mint)' : 'var(--text-dim)' }}>
-                          {pt ? pt.binding_energy_kcal_mol.toFixed(2) : '—'}
+                          {pt ? (
+                            <>
+                              {pt.binding_energy_kcal_mol.toFixed(2)}
+                              <div style={{ fontSize: '0.52rem', color: 'var(--text-dim)', fontWeight: 400 }} title="LLE (Lipophilic Ligand Efficiency) = pIC50 − logP, Leeson & Springthorpe 2007">
+                                LLE {pt.lipophilic_efficiency.toFixed(2)}
+                              </div>
+                            </>
+                          ) : '—'}
                         </td>
                       );
                     })}
