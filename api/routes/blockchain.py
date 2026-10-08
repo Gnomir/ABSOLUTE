@@ -171,11 +171,33 @@ class AnchorReceiptRequest(BaseModel):
     method: str        # core/reproducibility_receipt.py's method field
 
 
+# K-469 (09.10.2026, audit/findings/K.md): found while re-auditing a
+# skeptic/advocate podcast transcript about the platform -- the
+# skeptic's concrete worry was that a small lab/startup could read a
+# bare "anchored successfully" response as implied safety/regulatory
+# assurance. api/utils/eu_ai_act.py::build_evidence_package() already
+# states this explicitly via its own legalStatus field for the pharma-
+# specific evidence-package flow, but this general-purpose /anchor-
+# receipt and /verify-receipt pair (used directly, outside that flow)
+# had no equivalent disclosure anywhere in the actual response body --
+# only in docstrings/comments a caller never sees. Same honest-
+# boundary principle (WORK_DISCIPLINE.md Principle 4), now stated on
+# every response, not just in documentation.
+_RECEIPT_LEGAL_DISCLAIMER = (
+    "Це доказ існування хеша на блокчейні у визначений момент часу "
+    "(cryptographic proof-of-existence), НЕ офіційний сертифікат "
+    "безпеки чи регуляторної відповідності. Лише уповноважені органи "
+    "(напр. Notified Body за EU AI Act Article 43) можуть видавати "
+    "такі сертифікати."
+)
+
+
 class AnchorReceiptResponse(BaseModel):
     """Response model for receipt anchoring"""
     success: bool
     tx_hash: Optional[str]
     message: str
+    legal_disclaimer: str = _RECEIPT_LEGAL_DISCLAIMER
 
 
 class VerifyReceiptResponse(BaseModel):
@@ -185,6 +207,7 @@ class VerifyReceiptResponse(BaseModel):
     anchored_at: Optional[int]
     method: Optional[str]
     message: str
+    legal_disclaimer: str = _RECEIPT_LEGAL_DISCLAIMER
 
 
 # ═══════════════════════════════════════════════════════════

@@ -262,6 +262,26 @@ class TestAnchorReceiptEndpoint:
         assert body["success"] is True
         assert body["tx_hash"] == "0x" + "f" * 64
 
+    def test_success_response_carries_legal_disclaimer(self):
+        """K-469 (09.10.2026, audit/findings/K.md): found while re-auditing
+        a skeptic/advocate podcast transcript -- a bare 'anchored
+        successfully' message risked being read as implied safety/
+        regulatory assurance by a small lab/startup. Every response now
+        states explicitly that this is proof-of-existence, not a safety
+        certificate."""
+        mock_registry = MagicMock()
+        mock_registry.anchor_receipt = AsyncMock(return_value="0x" + "f" * 64)
+        app = _make_app_with_mock_registry(mock_registry)
+        client = TestClient(app)
+
+        resp = client.post(
+            "/api/v1/blockchain/anchor-receipt",
+            json={"receipt_hash": VALID_RECEIPT_HASH, "method": "pharma_admet"},
+        )
+        body = resp.json()
+        assert "legal_disclaimer" in body
+        assert "НЕ офіційний сертифікат" in body["legal_disclaimer"]
+
     def test_returns_503_when_not_configured(self):
         mock_registry = MagicMock()
         mock_registry.anchor_receipt = AsyncMock(side_effect=RuntimeError("Blockchain not configured"))
@@ -312,6 +332,22 @@ class TestVerifyReceiptEndpoint:
         body = resp.json()
         assert body["exists"] is True
         assert body["anchored_by"] == "0xabc"
+
+    def test_found_response_carries_legal_disclaimer(self):
+        """K-469 (09.10.2026) -- same disclosure as the anchor endpoint,
+        for a third party verifying an existing anchor."""
+        mock_registry = MagicMock()
+        mock_registry.verify_anchor = AsyncMock(return_value={
+            "exists": True, "anchored_by": "0xabc",
+            "anchored_at": 1723900000, "method": "pharma_admet",
+        })
+        app = _make_app_with_mock_registry(mock_registry)
+        client = TestClient(app)
+
+        resp = client.get(f"/api/v1/blockchain/verify-receipt/{VALID_RECEIPT_HASH}")
+        body = resp.json()
+        assert "legal_disclaimer" in body
+        assert "НЕ офіційний сертифікат" in body["legal_disclaimer"]
 
     def test_not_found(self):
         mock_registry = MagicMock()

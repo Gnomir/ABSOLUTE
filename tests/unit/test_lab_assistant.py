@@ -1198,7 +1198,7 @@ class TestTrainingConsentEndpoints:
 
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
-            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.db.failover.get_resilient_session", return_value=ctx):
                 result = await get_training_consent(request=mock_request)
         assert result.training_consent is False
 
@@ -1224,7 +1224,7 @@ class TestTrainingConsentEndpoints:
 
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
-            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.db.failover.get_resilient_session", return_value=ctx):
                 with patch("api.utils.credit_manager.add_credits",
                            _AsyncMock(return_value=10)) as mock_add_credits:
                     result = await set_training_consent(
@@ -1261,7 +1261,7 @@ class TestTrainingConsentEndpoints:
 
         with patch("api.middleware.jwt_auth.get_current_user_from_request",
                    side_effect=fake_get_current_user):
-            with patch("api.db.database.AsyncSessionLocal", return_value=ctx):
+            with patch("api.db.failover.get_resilient_session", return_value=ctx):
                 with pytest.raises(HTTPException) as exc:
                     await set_training_consent(
                         body=TrainingConsentRequest(enabled=True), request=mock_request)
