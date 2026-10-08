@@ -669,6 +669,55 @@ class TestRateLimiterCall:
         # Header should be set — either on mock or real response
         assert len(called) == 1
 
+    def test_limit_and_remaining_headers_on_success(self):
+        """K-461 (04.10.2026, audit/findings/K.md): X-RateLimit-Limit and
+        X-RateLimit-Remaining were never set at all -- only Reset was.
+        _get_remaining_requests() already existed, fully implemented, but
+        had zero call sites anywhere in the codebase until wired in here."""
+        rl = _make_limiter()
+        req = self._make_req()
+        resp, called = self._run(rl, req, ip="8.8.4.4")
+        assert len(called) == 1
+        assert resp.headers["X-RateLimit-Limit"] == "100"  # professional tier, multiplier 1.0
+        # One request consumed out of 100 -> 99 remaining
+        assert resp.headers["X-RateLimit-Remaining"] == "99"
+
+    def test_limit_and_remaining_headers_on_429_main_window(self):
+        rl = _make_limiter()
+        effective = max(2, int(100 * 1.0))
+        for _ in range(effective):
+            rl._sliding_window_memory("9.9.9.9", effective, 60)
+        resp, called = self._run(rl, self._make_req(), ip="9.9.9.9")
+        assert resp.status_code == 429
+        assert resp.headers["X-RateLimit-Limit"] == "100"
+        assert resp.headers["X-RateLimit-Remaining"] == "0"
+
+    def test_limit_and_remaining_headers_on_429_burst(self):
+        rl = _make_limiter()
+        burst = max(2, int(100 * _BURST_RATIO))
+        for _ in range(burst):
+            rl._sliding_window_memory("__burst__9.9.9.10", burst, _BURST_WINDOW_SECONDS)
+        resp, called = self._run(rl, self._make_req(), ip="9.9.9.10")
+        assert resp.status_code == 429
+        assert resp.headers["X-RateLimit-Limit"] == str(burst)
+        assert resp.headers["X-RateLimit-Remaining"] == "0"
+
+    def test_remaining_reflects_actual_effective_limit_not_bare_tier(self):
+        """_get_remaining_requests() used to re-derive max_requests from the
+        bare tier default, ignoring the per-endpoint multiplier that
+        _check_rate_limit() actually enforces -- a starter-tier endpoint
+        with a >1.0x multiplier would report a Remaining count computed
+        against the WRONG limit. Use a path with a known multiplier."""
+        rl = _make_limiter()
+        req = self._make_req(path="/api/v1/compute", tier="professional")
+        resp, called = self._run(rl, req, ip="8.8.8.9")
+        assert len(called) == 1
+        limit_header = int(resp.headers["X-RateLimit-Limit"])
+        remaining_header = int(resp.headers["X-RateLimit-Remaining"])
+        # Internally consistent: exactly one request consumed against
+        # whatever the real effective_limit for this path/tier is.
+        assert remaining_header == limit_header - 1
+
 
 class TestAuthenticatedIdentityBypass:
     """K-175 (2026-08-29): a signed-in admin/tester got IP-based-rate-

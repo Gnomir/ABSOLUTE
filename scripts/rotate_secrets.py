@@ -34,6 +34,7 @@ _SESSION_CRITICAL_KEYS = {
     "LICENSE_SECRET_KEY",
     "NEXTAUTH_SECRET",
     "INTER_SERVICE_SECRET",  # INT-03: rotating this logs out all in-flight holomisha calls
+    "CREDENTIAL_ENCRYPTION_KEY",  # rotating this makes every stored BYOK key undecryptable
 }
 
 # Keys where changing them requires re-provisioning infra (DB, Redis).
@@ -51,16 +52,56 @@ def _generate_secrets() -> dict:
     csrf_secret     = secrets.token_hex(64)
     nextauth_secret = secrets.token_urlsafe(64)
 
+    # K-461 (04.10.2026, audit/findings/K.md): the old charset ('!@#$%^&*')
+    # included '@', '#' and '%' -- all reserved/ambiguous inside a URI
+    # authority component (DATABASE_URL / REDIS_URL embed this password
+    # directly as user:PASSWORD@host). A generated password containing '@'
+    # produces a URL with two '@' characters (e.g.
+    # postgresql://user:pa@ss@host/db) that most parsers resolve by
+    # splitting on the LAST '@' -- it happens to still work today, but it's
+    # invalid per RFC 3986 and fragile across client libraries; '#' would
+    # truncate the URL at the fragment delimiter, and '%' signals a
+    # percent-escape that isn't valid unless followed by two hex digits.
+    #
+    # K-462 (04.10.2026) found a SECOND, independent hazard in the first
+    # fix's own replacement charset: '$' is safe inside a URI authority but
+    # dangerous inside the .env FILE this value is written to --
+    # `docker compose config` performs shell-style ${VAR}/$VAR
+    # interpolation on every value it reads from .env, so a generated
+    # password containing e.g. "...$Il" gets silently treated as a
+    # reference to an undefined variable named "Il" (confirmed live:
+    # `docker compose --env-file .env.production -f docker-compose.prod.yml
+    # config` printed `"Il" variable is not set` for exactly this reason).
+    # Dropped '$' too -- restricted to punctuation safe in BOTH a URI
+    # authority AND a raw .env value.
+    _URL_SAFE_PUNCT = '!*_-'
     db_password = ''.join(
-        secrets.choice(string.ascii_letters + string.digits + '!@#$%^&*')
+        secrets.choice(string.ascii_letters + string.digits + _URL_SAFE_PUNCT)
         for _ in range(24)
     )
     redis_password = ''.join(
-        secrets.choice(string.ascii_letters + string.digits + '!@#$%^&*')
+        secrets.choice(string.ascii_letters + string.digits + _URL_SAFE_PUNCT)
         for _ in range(32)
     )
 
     inter_service_secret = secrets.token_hex(64)  # INT-03
+
+    # AES-256 requires EXACTLY 32 bytes -- unlike the other secrets above,
+    # which are only length-checked (>=32 chars), credential_vault.py
+    # hex-decodes this and rejects anything that isn't exactly 32 bytes.
+    # token_hex(32) -> 64 hex chars -> 32 bytes. Do not change to
+    # token_hex(64) like the others.
+    credential_encryption_key = secrets.token_hex(32)
+
+    # K-461 (04.10.2026, audit/findings/K.md): this function never produced
+    # GRAFANA_PASSWORD at all, despite scripts/check_production_ready.py
+    # listing it as one of its 7 REQUIRED env vars and update_env_file()'s
+    # own OPTIONAL section already expecting to write it -- running this
+    # script start-to-finish left GRAFANA_PASSWORD permanently unset.
+    grafana_password = ''.join(
+        secrets.choice(string.ascii_letters + string.digits + _URL_SAFE_PUNCT)
+        for _ in range(24)
+    )
 
     return {
         'JWT_SECRET_KEY':          jwt_secret,
@@ -68,8 +109,10 @@ def _generate_secrets() -> dict:
         'CSRF_SECRET_KEY':         csrf_secret,
         'NEXTAUTH_SECRET':         nextauth_secret,
         'INTER_SERVICE_SECRET':    inter_service_secret,  # INT-03
+        'CREDENTIAL_ENCRYPTION_KEY': credential_encryption_key,
         'DB_PASSWORD':             db_password,
         'REDIS_PASSWORD':          redis_password,
+        'GRAFANA_PASSWORD':        grafana_password,
         'DATABASE_URL': (
             f"postgresql://absolute_user:{db_password}@127.0.0.1:5432/absolute_production"
         ),
@@ -92,9 +135,10 @@ def _read_env(path: Path) -> dict:
 
 def update_env_file(
     new_secrets: dict,
-    env_path: str = '.env',
+    env_path: str,
     force: bool = False,
     dry_run: bool = False,
+    allowed_origins: str = '',
 ) -> list[str]:
     """
     Merge new_secrets into env_path.
@@ -105,6 +149,18 @@ def update_env_file(
     env_file = Path(env_path)
     existing = _read_env(env_file)
 
+    if not env_file.exists():
+        # Fresh file (e.g. a new .env.production): seed non-secret
+        # APPLICATION-tier defaults (ABSOLUTE_ENV, API_HOST, API_PORT,
+        # ENABLE_LICENSE_VALIDATION) from .env.example, which already
+        # documents sane production values for them -- _generate_secrets()
+        # deliberately never invents these (they're config, not secrets),
+        # so without this seed a brand-new file would silently omit them.
+        example = Path(env_path).parent / '.env.example'
+        for k, v in _read_env(example).items():
+            if k not in existing:
+                existing[k] = v
+
     skipped = []
     final = dict(existing)
 
@@ -114,6 +170,13 @@ def update_env_file(
                 skipped.append(key)
                 continue  # preserve existing value
         final[key] = value
+
+    if allowed_origins:
+        # An explicit --allowed-origins always wins -- including over a
+        # generic seeded placeholder from .env.example (see the seed step
+        # above), which is not a real "existing configured value" in the
+        # sense the --force gate above is protecting.
+        final['ALLOWED_ORIGINS'] = allowed_origins
 
     if dry_run:
         print(f"\n[DRY RUN] Would write to {env_file.absolute()}")
@@ -129,7 +192,8 @@ def update_env_file(
         f.write(f"# SECURITY: Never commit this file to git!\n\n")
 
         sections = {
-            "CORE SECRETS":  ["JWT_SECRET_KEY", "LICENSE_SECRET_KEY", "CSRF_SECRET_KEY"],
+            "CORE SECRETS":  ["JWT_SECRET_KEY", "LICENSE_SECRET_KEY", "CSRF_SECRET_KEY",
+                               "CREDENTIAL_ENCRYPTION_KEY"],
             "DATABASE":      ["DATABASE_URL", "DB_PASSWORD"],
             "REDIS":         ["REDIS_URL", "REDIS_PASSWORD"],
             "APPLICATION":   ["ABSOLUTE_ENV", "API_HOST", "API_PORT",
@@ -160,7 +224,7 @@ def update_env_file(
 
 def update_web_env(
     new_secrets: dict,
-    env_path: str = 'web-platform/.env.local',
+    env_path: str,
     force: bool = False,
     dry_run: bool = False,
 ) -> list[str]:
@@ -192,7 +256,9 @@ def update_web_env(
         f.write("NEXT_PUBLIC_API_URL=http://localhost:8000\n")
         f.write("NEXT_PUBLIC_LICENSE_SERVER_URL=http://localhost:8001\n")
         f.write(f"NEXTAUTH_SECRET={final.get('NEXTAUTH_SECRET', '')}\n")
-        f.write("NEXTAUTH_URL=http://localhost:3000\n\n")
+        # 2026-08-09: web-platform moved off :3000 to :3001 when medicine-portal
+        # became the public frontend (see docker-compose.yml's `web` service).
+        f.write("NEXTAUTH_URL=http://localhost:3001\n\n")
         f.write(f"JWT_SECRET_KEY={final.get('JWT_SECRET_KEY', '')}\n")
         f.write(f"LICENSE_SECRET_KEY={final.get('LICENSE_SECRET_KEY', '')}\n\n")
         f.write("REDIS_URL=redis://localhost:6379\n\n")
@@ -219,6 +285,30 @@ def main():
         '--dry-run',
         action='store_true',
         help='Preview changes without writing any files.',
+    )
+    parser.add_argument(
+        '--env-path',
+        default='.env',
+        help=(
+            "Target env file. Defaults to '.env' -- the same file "
+            "docker-compose.yml / docker-compose.prod.yml both auto-load "
+            "for variable substitution, so this default is safe ONLY when "
+            "no dev stack is currently relying on the existing .env. Pass "
+            "--env-path .env.production (already in .gitignore) to "
+            "generate a separate production template without touching a "
+            "live dev .env."
+        ),
+    )
+    parser.add_argument(
+        '--allowed-origins',
+        default='',
+        help=(
+            "ALLOWED_ORIGINS value to write (e.g. https://your-domain.com). "
+            "Not a secret -- never auto-generated. If omitted and no domain "
+            "is known yet, pass an explicit placeholder like "
+            "https://REPLACE-WITH-YOUR-DOMAIN so the file is grep-able for "
+            "unfinished setup before a real deploy."
+        ),
     )
     args = parser.parse_args()
 
@@ -257,10 +347,22 @@ def main():
     print("-" * 70)
 
     skipped_env = update_env_file(
-        new_secrets, force=args.force, dry_run=args.dry_run
+        new_secrets, env_path=args.env_path, force=args.force,
+        dry_run=args.dry_run, allowed_origins=args.allowed_origins,
+    )
+    # K-461 (04.10.2026): this used to always target the hardcoded
+    # 'web-platform/.env.local' regardless of --env-path, so a run aimed
+    # at .env.production silently overwrote the *local-dev* web secrets
+    # with production values instead -- Next.js's own convention
+    # (web-platform/.env.production.local, already reserved in .gitignore)
+    # is the correct target whenever --env-path points away from the plain
+    # dev '.env'.
+    web_env_path = (
+        'web-platform/.env.local' if args.env_path == '.env'
+        else 'web-platform/.env.production.local'
     )
     skipped_web = update_web_env(
-        new_secrets, force=args.force, dry_run=args.dry_run
+        new_secrets, env_path=web_env_path, force=args.force, dry_run=args.dry_run
     )
 
     all_skipped = set(skipped_env + skipped_web)

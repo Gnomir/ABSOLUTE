@@ -83,7 +83,15 @@ def _request(
             body = json.loads(e.read())
         except Exception:
             body = {}
-        return e.code, body, {}
+        # K-461 (04.10.2026, audit/findings/K.md): this used to return {}
+        # for headers on ANY non-2xx response -- e.headers is a real,
+        # populated response-headers object on HTTPError (same as a normal
+        # urlopen() response), just never read. check_rate_limit_headers()
+        # deliberately POSTs a wrong-password login (a 401), so it always
+        # saw an empty header dict and warned "not present" even when the
+        # server was sending X-RateLimit-* correctly (confirmed live via
+        # direct curl against the same endpoint during K-461).
+        return e.code, body, dict(e.headers)
     except Exception as e:
         return 0, {"error": str(e)}, {}
 

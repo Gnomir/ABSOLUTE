@@ -277,12 +277,12 @@ class RateLimiter:
         # 1. Adaptive penalty check — block known repeat offenders early
         if self._is_penalised(client_id):
             logger.warning("RateLimiter: adaptive block for repeat offender %s", client_id)
-            return _too_many(reset_ts, penalised=True)
+            return _too_many(reset_ts, penalised=True, limit=effective_limit)
 
         # 2. Subnet aggregate check (prevent distributed /24 flood)
         if subnet_id and not self._check_subnet(subnet_id, effective_limit * 5):
             logger.warning("RateLimiter: subnet %s exceeded aggregate limit", subnet_id)
-            return _too_many(reset_ts)
+            return _too_many(reset_ts, limit=effective_limit * 5)
 
         # K-175: the strict-multiplier auth endpoints (login/register/...)
         # can't use the identity bypass above -- you don't have a token yet
@@ -304,14 +304,14 @@ class RateLimiter:
             logger.warning("RateLimiter: burst limit hit for %s (%s/10s)", client_id, burst_limit)
             if escalates:
                 self._record_penalty(client_id)
-            return _too_many(min(reset_ts, int(time.time()) + _BURST_WINDOW_SECONDS))
+            return _too_many(min(reset_ts, int(time.time()) + _BURST_WINDOW_SECONDS), limit=burst_limit)
 
         # 4. Main sliding window (1-minute)
         if not self._check_rate_limit(client_id, effective_limit):
             logger.warning("RateLimiter: minute limit exceeded for %s (tier=%s, limit=%d)", client_id, tier, effective_limit)
             if escalates:
                 self._record_penalty(client_id)
-            return _too_many(reset_ts)
+            return _too_many(reset_ts, limit=effective_limit)
 
         try:
             response = await call_next(request)
@@ -320,6 +320,16 @@ class RateLimiter:
 
         try:
             response.headers["X-RateLimit-Reset"] = str(reset_ts)
+            response.headers["X-RateLimit-Limit"] = str(effective_limit)
+            # K-461 (04.10.2026, audit/findings/K.md): _get_remaining_requests()
+            # already existed, fully implemented (Redis + in-memory fallback),
+            # but had zero call sites anywhere in the codebase -- the same
+            # "orphaned helper, never wired in" pattern documented elsewhere
+            # in this project. Wired in here against effective_limit (the
+            # actual per-endpoint-multiplied limit enforced above), not the
+            # bare tier default.
+            remaining = self._get_remaining_requests(client_id, effective_limit)
+            response.headers["X-RateLimit-Remaining"] = str(remaining)
         except Exception:
             logger.debug("Failed to set rate-limit headers", exc_info=True)
 
@@ -512,8 +522,12 @@ class RateLimiter:
             return self._check_rate_limit_redis(client_id, max_requests)
         return self._check_rate_limit_memory(client_id, max_requests)
 
-    def _get_remaining_requests(self, client_id: str, tier: str) -> int:
-        max_requests = self.tier_limits.get(tier, 10)
+    def _get_remaining_requests(self, client_id: str, max_requests: int) -> int:
+        """Remaining requests in the current 1-minute window, against the
+        same `max_requests` actually enforced by `_check_rate_limit()` for
+        this call (the per-endpoint-multiplied `effective_limit`, not the
+        bare tier default) -- so the X-RateLimit-Remaining header this
+        feeds never disagrees with what was actually enforced."""
         if self._redis_ok:
             return self._get_remaining_redis(client_id, max_requests)
         return self._get_remaining_memory(client_id, max_requests)
@@ -578,9 +592,16 @@ def _extract_subnet(ip: str) -> str | None:
     return None
 
 
-def _too_many(reset_ts: int, penalised: bool = False) -> JSONResponse:
+def _too_many(reset_ts: int, penalised: bool = False, limit: int = 0) -> JSONResponse:
     retry_after = max(1, reset_ts - int(time.time()))
     detail = "Adaptive penalty block — multiple violations detected." if penalised else "Too many requests. Please try again later."
+    headers = {
+        "Retry-After": str(retry_after),
+        "X-RateLimit-Reset": str(reset_ts),
+        "X-RateLimit-Remaining": "0",
+    }
+    if limit:
+        headers["X-RateLimit-Limit"] = str(limit)
     return JSONResponse(
         status_code=429,
         content={
@@ -588,7 +609,7 @@ def _too_many(reset_ts: int, penalised: bool = False) -> JSONResponse:
             "detail": detail,
             "retry_after_seconds": retry_after,
         },
-        headers={"Retry-After": str(retry_after)},
+        headers=headers,
     )
 
 
