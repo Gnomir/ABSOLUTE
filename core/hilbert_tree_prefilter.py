@@ -120,9 +120,19 @@ def _cached_amplitude_score(qubits_n: int) -> float:
     same rounded integer dim_n; caching avoids redundant FFI round-trips
     into the Rust/WASM engine for the same qubits value. Never caches
     across different qubits values incorrectly -- lru_cache keys on the
-    argument itself."""
+    argument itself.
+
+    K-465 (08.10.2026): also the single real call site for the whole
+    prefilter cascade (Stage 0-2, api/utils/prefilter_jobs.py routes
+    every compound's score through search_tree -> this function), so
+    it is the one place an inline unitarity canary
+    (core/amplitude_unitarity_canary.py) catches silent corruption on
+    THIS worker mid-job -- at near-zero cost since this call is
+    already memoized per distinct qubits value, not per compound."""
     from api.routes._engine_shared import _amplitude, _dominant
-    _prob, x, y, _engine = _amplitude(max(1, qubits_n))
+    from core.amplitude_unitarity_canary import check_unitarity
+    _prob, x, y, engine = _amplitude(max(1, qubits_n))
+    check_unitarity(x, y, qubits_n, engine)
     return _dominant(x, y)
 
 

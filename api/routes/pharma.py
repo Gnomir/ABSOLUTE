@@ -4072,6 +4072,20 @@ def _pharma_math_certification() -> Dict:
             }
         except Exception as exc:
             result["pharma_formula_invariant_sentinel"] = {"error": f"unavailable: {exc}"}
+        try:
+            from core.amplitude_unitarity_canary import canary_status
+            result["amplitude_unitarity_canary"] = {
+                "description": "K-465 (08.10.2026): inline runtime canary wired into "
+                                "the prefilter hot loop (core/hilbert_tree_prefilter.py) -- "
+                                "checks x**2+y**2==1.0 on the x,y _amplitude() already "
+                                "returns per compound-screening batch, on THIS worker, "
+                                "during real jobs (not just on fixed test values at "
+                                "CI/diagnostic time like the sentinels above). Methodology "
+                                "ported from D:\\CORE's Compute Integrity Canary.",
+                **canary_status(),
+            }
+        except Exception as exc:
+            result["amplitude_unitarity_canary"] = {"error": f"unavailable: {exc}"}
         return result
     except Exception as exc:
         return {"error": f"sentinel verification unavailable: {exc}"}
