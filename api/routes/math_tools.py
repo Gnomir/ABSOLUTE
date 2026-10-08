@@ -20,9 +20,19 @@ router = APIRouter()
 #   R(N) = tanh(log₂(N+1) / log₂(1024))
 # Delegate to the singleton PoincareDiskMetric so all code shares one formula.
 from core.poincare_disk_metric import PoincareDiskMetric as _PDM
+from core.poincare_disk_metric import MANTISSA_HORIZON_N as _MANTISSA_HORIZON_N_MT
 
 _poincare_metric_mt = _PDM()
-_R_RUST_ACCURACY = _poincare_metric_mt.hyperbolic_radius(106)   # ≈ 0.590
+# K-472 (09.10.2026, audit/findings/K.md): was hardcoded hyperbolic_radius(106)
+# -- a second, independently-typed copy of the Mantissa Horizon boundary that
+# drifted by one qubit from api/routes/_engine_shared.py's own SSOT-sourced
+# _R_RUST_ACCURACY (= R(107), core.poincare_disk_metric.MANTISSA_HORIZON_N).
+# Live-confirmed divergence: for qubits=106, this endpoint reported
+# "Rust -> WASM crossover" while the real _amplitude(106) call actually used
+# rust_native -- a public diagnostic endpoint contradicting the real routing
+# at exactly the one boundary this project documents most carefully. Now
+# imports the same SSOT constant instead of re-deriving it.
+_R_RUST_ACCURACY = _poincare_metric_mt.hyperbolic_radius(_MANTISSA_HORIZON_N_MT)  # = R(107) = 0.588579
 _R_RUST_CEILING  = _poincare_metric_mt.hyperbolic_radius(1023)  # ≈ 0.762
 _R_EVENT_HORIZON = 0.9999
 
