@@ -7,7 +7,7 @@ the SDK header files (aqpu_core.h, aqpu_cluster.h, aqpu_anti_jam.h,
 aqpu_verify.h, aqpu_security.h).
 
 Run:
-  cd E:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
+  cd D:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
   python -m pytest tests/test_aqpu_sdk.py -v
 """
 import math

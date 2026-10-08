@@ -3,8 +3,8 @@
 import os
 
 files_to_fix = [
-    r"e:\A.B.S.O.L.U.T.E\web-platform\app\(auth)\2fa\verify\page.tsx",
-    r"e:\A.B.S.O.L.U.T.E\web-platform\app\(dashboard)\onboarding\page.tsx",
+    r"D:\A.B.S.O.L.U.T.E\web-platform\app\(auth)\2fa\verify\page.tsx",
+    r"D:\A.B.S.O.L.U.T.E\web-platform\app\(dashboard)\onboarding\page.tsx",
 ]
 
 for filepath in files_to_fix:

@@ -7,7 +7,7 @@ Tests:
   §3  --iff-classify  (12 tests)
 
 Run:
-  cd E:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
+  cd D:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
   python -m pytest tests/test_cli_direction_a.py -v
 """
 import json

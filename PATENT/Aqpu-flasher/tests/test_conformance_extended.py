@@ -8,7 +8,7 @@ Patent claim 14: self-diagnostic module with 20 canonical vectors,
 8 Regime I (N≤53) + 8 Regime II (54≤N≤1023) + 4 Regime III (N>1023).
 
 Run:
-  cd E:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
+  cd D:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
   python -m pytest tests/test_conformance_extended.py -v
 """
 import sys

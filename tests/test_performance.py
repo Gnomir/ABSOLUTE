@@ -257,7 +257,7 @@ if __name__ == "__main__":
         print(f"\n[OK] Server is running (status: {resp.status_code})")
     except Exception as e:
         print(f"\n[ERROR] Server not running: {e}")
-        print("Start server: cd e:\\A.B.S.O.L.U.T.E; python -m uvicorn api.gateway:app --reload")
+        print("Start server: cd D:\\A.B.S.O.L.U.T.E; python -m uvicorn api.gateway:app --reload")
         exit(1)
 
     # Run tests

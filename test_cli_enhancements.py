@@ -58,7 +58,7 @@ def run_cli(args, expect_success=True):
             capture_output=True,
             text=True,
             timeout=30,
-            cwd="e:\\A.B.S.O.L.U.T.E",
+            cwd="D:\\A.B.S.O.L.U.T.E",
             env=env,
             errors='replace'  # Handle encoding errors gracefully
         )

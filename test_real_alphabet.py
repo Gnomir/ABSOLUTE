@@ -10,7 +10,7 @@ import sys
 import os
 
 # Add data directory to Python path
-sys.path.insert(0, 'e:\\A.B.S.O.L.U.T.E\\data')
+sys.path.insert(0, 'D:\\A.B.S.O.L.U.T.E\\data')
 
 # Initialize the Mega-Aware-University
 university = OmegaUniversity()

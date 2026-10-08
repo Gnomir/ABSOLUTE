@@ -1,6 +1,6 @@
 import os
 
-doc_path = r"e:\A.B.S.O.L.U.T.E\docs\LAB_INTEGRATION_GUIDE.md"
+doc_path = r"d:\A.B.S.O.L.U.T.E\docs\LAB_INTEGRATION_GUIDE.md"
 
 content = """
 
@@ -29,7 +29,7 @@ content = """
 
 ```powershell
 # Запуск CPU-тренування (Proof of Convergence)
-python e:\\A.B.S.O.L.U.T.E\\tests\\performance\\train_nano_aqua.py
+python D:\\A.B.S.O.L.U.T.E\\tests\\performance\\train_nano_aqua.py
 ```
 
 **Очікуваний консольний вивід:**

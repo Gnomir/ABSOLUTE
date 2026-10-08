@@ -9,7 +9,7 @@ Covers:
   New:      --verify-only, --list-ports, --json
 
 Run:
-  cd E:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
+  cd D:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
   python -m pytest tests/test_cli_args.py -v
 """
 import argparse

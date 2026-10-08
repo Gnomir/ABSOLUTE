@@ -4,7 +4,7 @@ Tests for core/avr_flash.py, core/esp_flash.py, core/rp2040_uf2.py.
 All hardware calls are mocked — no physical device required.
 
 Run:
-  cd E:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
+  cd D:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
   python -m pytest tests/test_avr_esp_rp2040.py -v
 """
 import sys

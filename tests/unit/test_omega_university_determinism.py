@@ -4,7 +4,7 @@ import pytest
 import sys
 import os
 # Add the workspace root to Python path to access core module
-sys.path.insert(0, 'e:\\A.B.S.O.L.U.T.E')
+sys.path.insert(0, 'D:\\A.B.S.O.L.U.T.E')
 
 
 class TestHardwareSignatureDeterminism:

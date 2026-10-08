@@ -9,7 +9,7 @@ Covers:
   --sdk-version         SDK module map + reference table
 
 Run:
-  cd E:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
+  cd D:\\A.B.S.O.L.U.T.E\\PATENT\\Aqpu-flasher
   python -m pytest tests/test_cli_new.py -v
 """
 import hashlib

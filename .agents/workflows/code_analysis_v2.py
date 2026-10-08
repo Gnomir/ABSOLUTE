@@ -33,7 +33,7 @@ class Issue:
 class RefinedCodeAnalyzer:
     """Refined code analysis with reduced false positives."""
     
-    def __init__(self, project_root: str = "E:\\A.B.S.O.L.U.T.E"):
+    def __init__(self, project_root: str = "D:\\A.B.S.O.L.U.T.E"):
         self.project_root = Path(project_root)
         self.issues: List[Issue] = []
         self.checked_files: Set[str] = set()
