@@ -26327,4 +26327,72 @@ Playwright-клік НЕ повторено для цього дрібного �
 
 ---
 
+## K-468 (09.10.2026) — LAT1-субстрат structural alert: аудит "скептик-подкасту" дав конкретне, живо перевірене покращення
+
+**Контекст:** партнер попросив дослідити `13.04-20.04/filter/скептики.md`
+— NotebookLM-стиль аудіотранскрипт (два ведучих, адвокат/скептик)
+про платформу, і знайти реальну можливість покращення.
+
+**Перевірка транскрипту проти реального коду (не на слово):** усі
+цифри й кейси підтвердилися реальними — hERG 79.2%
+(`dili_herg_metadata.json`), PGP 73.83%, DILI 68.64% (транскрипт:
+"67.3%", близько), метилдофа/LAT1 blind spot — уже буквально
+задокументований тим самим формулюванням у докстрінгу
+`core/cns_penetration_predictor.py`. Транскрипт — не вигадка, а
+точний синтез уже чесно розкритих обмежень.
+
+**Знахідка-можливість:** композитна формула
+`net_score = P(BBB+) × (1 − P(pgp_substrate))` структурно ніколи не
+може підняти оцінку проникності — тільки множити вниз. LAT1-субстрати
+(метилдофа, L-DOPA, флуородопа) мали лише загальну фразу в
+документації, не прицільне попередження на конкретну сполуку.
+
+**Рішення:** LAT1 (SLC7A5) має чітку, літературно обґрунтовану
+структурну специфічність — мотив вільної α-амінокислоти (той самий
+скелет, що й природний вантаж транспортера: Phe/Tyr/Leu/Trp/Met).
+SMARTS-паттерн `[NX3;H2,H1][CX4]([#6])[CX3](=O)[OX1H0-,OX2H1]`,
+той самий heuristic-alert паттерн, що вже є для PAINS.
+
+**Жива перевірка паттерна перед кодом (не навмання):**
+- ЗБІГ: methyldopa, levodopa, fluorodopa, phenylalanine, melphalan.
+- НЕ ЗБІГ (чесно, інший хемотип): baclofen, gabapentin (β/γ-аміно-
+  кислоти, не α — паттерн свідомо вузький, задокументовано як межа,
+  не прихований пробіл).
+- НЕ ЗБІГ (контроль): aspirin, caffeine, ibuprofen, paracetamol,
+  loratadine, atorvastatin — 0 хибних спрацьовувань.
+
+**Реалізовано:**
+- `core/cns_penetration_predictor.py` — `_detect_lat1_substrate_alert()`
+  + новий `lat1_substrate_alert: bool|None` у `predict()`/`predict_batch()`
+  (усі гілки, включно з `model_available=False`/invalid SMILES/exception
+  для консистентної форми dict). При збігу — прицільна нотатка додається
+  в `methodology_notes`.
+- `api/routes/pharma.py` — новий `lat1_substrate_alert` поле в
+  `/pharma/admet` response. Побічно знайдена й виправлена реальна
+  неточність поруч: response-level нотатка стверджувала "0/2 — e.g.
+  Methyldopa, Gabapentin", хоча реальний leak-free звіт і
+  `cns_penetration_metadata.json` кажуть "Methyldopa, Fluorodopa"
+  (gabapentin — інший хемотип, взагалі не тестувався в тому звіті).
+- 8 нових тестів у `tests/unit/test_cns_penetration_predictor.py`
+  (включно з честним підтвердженням, що baclofen/gabapentin НЕ
+  спрацьовують) + 2 нових API-рівня тести в `tests/unit/test_pharma.py`.
+
+**Жива перевірка:** 27/27 `test_cns_penetration_predictor.py`, 133/133
+`test_pharma.py`, 181/181 широкий регрес (pharma+cns+dili_herg) —
+усе зелене. Повний end-to-end на перебудованому `absolute-api`
+контейнері: реальний `POST /pharma/admet` з methyldopa+caffeine →
+`methyldopa: bbb_class=CNS- (відомий хибний прогноз), lat1_substrate_
+alert=True`; `caffeine: lat1_substrate_alert=False` (контроль).
+
+**Рівень готовності:** 1 (ядро) ✅ 27/27 + живий SMARTS-прогін на 13
+реальних сполуках; 2 (API) ✅ живий curl на перебудованому
+контейнері; 3 (SDK) — н/з, нове поле ADMET-відповіді, SDK-sync
+окремим проходом; 4 (UI) — н/з, не відображається в medicine-portal
+ще (окрема задача, якщо партнер захоче).
+
+**Файли:** `core/cns_penetration_predictor.py`, `api/routes/pharma.py`,
+`tests/unit/test_cns_penetration_predictor.py`, `tests/unit/test_pharma.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
