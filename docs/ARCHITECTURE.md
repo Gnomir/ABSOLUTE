@@ -22,12 +22,24 @@ All six industry modules (logistics, finance, defense, pharma, government, plus 
 
 | Engine | Qubit Range | Throughput (batch 10k, warm) | Peak | Complexity | Usage |
 |--------|------------|------------------------------|------|------------|-------|
-| Rust Native (OmegaNativeEngine) | ≤ 1,023 | **1.25B ops/sec** avg | **1.35B ops/sec** peak | **O(1)** | Starter tier |
+| Rust Native — real computation (asin/Horner) | 1 – 53 | **91–160M ops/sec** avg (scales with N) | **160M ops/sec** peak (N=53) | **O(1)** | Starter tier |
+| Rust Native — constant-fill (`slice::fill`) | 54 – 1,023 | **1.21B ops/sec** avg | **1.35B ops/sec** peak | **O(1)** | Starter tier |
 | WASM SIMD128 | ≤ 5,000,000,000 | **135M ops/sec** avg | **150M ops/sec** peak | O(1) | Professional tier |
 | WASM Unlimited Sovereign | > 5B | ~4.0M ops/sec @ 5B qubits | scales with batch | O(1) | Enterprise/Unlimited |
 | Python fallback | Any | **22.8M ops/sec** avg | **23.5M ops/sec** peak | O(1) | Emergency only |
 
-> **Benchmark hardware:** consumer laptop, **8 cores, 16 GB RAM, no GPU**; `benchmark_native_vs_wasm.py`, batch=10 000, qubits=1 000, iterations=200, 10 warmup runs. Speedup: Native vs Python **54.7×**, Native vs WASM **9.2×**.
+> **K-459 (04.10.2026, audit/findings/K.md) — the old single "Rust Native | ≤1,023 | 1.25B/1.35B" row mixed two
+> qualitatively different mechanisms under one headline number.** `benchmark_native_vs_wasm.py` fixes `qubits=1000`
+> (see its own header comment) — qubits≥54 is theta-underflow territory where the engine just fills the output array
+> with a constant via `slice::fill()` (memory-bandwidth-bound, not compute-bound), confirmed live: throughput jumps
+> ~7.5× at the exact qubits=53→54 boundary (159.7M → 1219.5M ops/sec, measured 04.10.2026, same hardware class as
+> below). The real per-element `asin`/Horner-polynomial computation only happens for qubits≤53 (the row this table
+> used to label "1.25B" for the *whole* ≤1,023 range never actually reflected the Golden-Zone compute cost a real
+> small-batch screen pays). Split into two rows above so neither number overstates the other's regime. Found by
+> applying the same before/after-regime benchmark methodology used to catch an equivalent mislabeled figure in a
+> separate, unrelated codebase audited the same day.
+
+> **Benchmark hardware:** consumer laptop, **8 cores, 16 GB RAM, no GPU**; `benchmark_native_vs_wasm.py`, batch=10 000, qubits=1 000, iterations=200, 10 warmup runs (constant-fill row). Golden-Zone row (1-53) measured 04.10.2026 via direct `OmegaNativeEngine.run_batch()` calls, batch=10 000, 20 timed runs, 5 warmup. Speedup: Native (constant-fill) vs Python **54.7×**, Native (constant-fill) vs WASM **9.2×**.
 >
 > **Important — this is a single-core speed gain, NOT a core-count gain.** `process_amplification_batch()` in `core/native_extension/src/lib.rs` deliberately runs single-threaded — 8 Rayon threads measure 30% *slower* than 1 thread for this exact workload (thread-pool overhead + false sharing dominate when per-item work is sub-microsecond). Adding more cores/nodes does not multiply this specific single-batch number; it helps three *different* things instead: (1) serving many concurrent customer requests in parallel (horizontal scaling), (2) running many more parallel multi-start restarts for the NP-hard solvers (genuine solution-quality gain, not raw ops/sec), and (3) unlocking GPU-only paths (e.g. the AQUA Triton attention kernel in `core/aqua_triton_kernel.py`, which only activates when `x.is_cuda`).
 >
