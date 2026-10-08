@@ -26242,4 +26242,89 @@ Playwright-клік НЕ повторено для цього дрібного �
 
 ---
 
+## K-467 (08.10.2026) — Computation Integrity Receipt для префільтр-джобів (нова фіча, не фікс)
+
+**Контекст:** партнер попросив виступити повноцінним співавтором і
+запропонувати конкретну ідею — геніальну, корисну, швидку, потрібну,
+якісну, унікальну, комерційно привабливу, доступну. Через Plan Mode
+(згідно з AGENT_ONBOARDING_PIPELINE.md Етап 2 — нетривіальна нова
+фіча потребує явного підтвердження обсягу перед реалізацією) —
+партнер затвердив план.
+
+**Ідея:** перенести методологію "канарейки" (K-465,
+`core/amplitude_unitarity_canary.py`) з внутрішнього діагностичного
+сигналу в клієнтський, криптографічно-перевірюваний артефакт —
+опційний (за замовчуванням увімкнений) рецепт, доданий до кожного
+завершеного префільтр-джобу. Поєднує ДВІ вже реальні, окремо
+протестовані системи — жодної нової математики, жодного дотику до
+`core/CORE_FREEZE_CERTIFICATE.md`:
+
+1. `core/reproducibility_receipt.py::compute_receipt()` — вже робочий
+   SHA-256 input/output hash (живо використовується в
+   `pharma_discovery.py`/`pharma_cascade.py`).
+2. `core/amplitude_unitarity_canary.py::canary_status()` (K-465) —
+   знято ДЕЛЬТОЮ (до/після `run_cascade_stages`), не кумулятивним
+   лічильником з часу старту воркера — чесно приписує саме ЦЬОМУ
+   джобу те, що трапилось під час нього.
+
+**Реалізовано:**
+- `alembic/versions/prefilter_integrity_receipt_001_add_column.py` —
+  новий nullable JSON-стовпчик `integrity_receipt` у `prefilter_jobs`,
+  той самий паттерн, що `prefilter_eu_ai_act_001_add_column.py`.
+- `api/routes/pharma_prefilter.py::upload_prefilter_batch()` — новий
+  `Form`-параметр `integrity_receipt: bool = True` (дефолт ON, на
+  відміну від `certify`/`anchor_on_chain` — нуль нової обчислювальної
+  вартості чи грошових витрат) + `anchor_integrity_receipt: bool = False`
+  (окремий явний opt-in для Polygon-якорення, реюзає
+  `pharma_discovery.py::_try_anchor_receipt()` напряму, не дублює
+  логіку підключення до Web3).
+- `api/utils/prefilter_jobs.py::run_prefilter_job()` — побудова
+  рецепту одразу перед `mark_completed`, той самий ніколи-не-кидає-
+  виняток паттерн, що блок `eu_ai_act_certificate`.
+- `mark_completed()`/`get_job()` — персистентність і читання, той
+  самий auto-decoded `json`-колонка паттерн, що `eu_ai_act_certificate`.
+
+**Знахідка під час тестування (не баг фічі, властивість уже
+існуючого коду):** `core/hilbert_tree_prefilter.py::_cached_amplitude_score`
+— process-global `@lru_cache`, тож `canary_delta.checks` може
+легітимно бути 0 для джобу, чий `dim_n` вже "теплий" з попереднього
+джобу/тесту в тому самому воркер-процесі (НЕ новий виклик
+`_amplitude()` → нічого нового перевіряти). Перша версія власного
+тесту (`test_canary_delta_is_relative_not_cumulative`) про це не
+знала й падала при зміні порядку прогону файлу — виправлено
+`cache_clear()` + унікальні `dim_n` на тест, задокументовано
+коментарем у самому тесті як попередження для майбутніх тестів цього
+класу.
+
+**Жива перевірка:**
+- `alembic upgrade head` реально застосовано до живої dev-БД
+  (`absolute-postgres`, 127.0.0.1:5432) — колонка з'явилась.
+- 4/4 real-Postgres round-trip тести (`test_prefilter_jobs.py`,
+  новий `TestIntegrityReceiptRealRoundTrip`) + 7/7 нових mocked-
+  cascade тестів (`test_pharma_prefilter.py::TestIntegrityReceipt`) +
+  276/276 широкого регресу по суміжних файлах (prefilter/discovery/
+  screening/canary) — усе зелене.
+- **Повний end-to-end на СВІЖЕ перебудованому `absolute-api`
+  контейнері:** реальний CSV (aspirin/caffeine/ibuprofen) →
+  `POST /pharma/prefilter/upload` → 202 → `GET .../jobs/{id}` →
+  `integrity_receipt` присутній, реальний SHA-256 (64 hex), реальний
+  `canary_delta.checks=1, violations=0`. `code_version="unknown"` —
+  очікувано (Docker-образ без `.git`, задокументовано в
+  `reproducibility_receipt.py`'s власному docstring, не баг).
+- Якорення на Polygon НЕ витрачено реального газу в цьому прогоні
+  (немає `POLYGON_PRIVATE_KEY` в dev-контейнері) — підтверджено
+  чесну деградацію (`anchored: False, reason: ...`), не виняток.
+
+**Рівень готовності:** 1 (ядро) ✅ real-Postgres + mocked тести; 2
+(API) ✅ живий end-to-end на перебудованому контейнері; 3 (SDK) —
+н/з, новий параметр пройде в наступному SDK-sync проході; 4 (UI) —
+н/з, UI для цього поля ще не додано (окрема задача, якщо партнер
+захоче показати рецепт клієнту візуально).
+
+**Файли:** `alembic/versions/prefilter_integrity_receipt_001_add_column.py`
+(новий), `api/routes/pharma_prefilter.py`, `api/utils/prefilter_jobs.py`,
+`tests/unit/test_prefilter_jobs.py`, `tests/unit/test_pharma_prefilter.py`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
