@@ -1691,6 +1691,30 @@ class TestADMET:
         result = r.json()["results"][0]
         assert result["bbb_class_source"] == "rule"
         assert result["p_bbb_plus"] is None
+        assert result["lat1_substrate_alert"] is None
+
+    def test_admet_lat1_substrate_alert_on_methyldopa(self, client):
+        """K-468 (09.10.2026, audit/findings/K.md): methyldopa is the
+        exact named 0/2 leak-free LAT1 failure -- the ADMET response must
+        carry a per-compound lat1_substrate_alert flagging it, not just
+        the generic methodology_notes footnote."""
+        methyldopa = _make_compound(1, mw=211.22, logp=-1.21, hbd=4, hba=5, rot_bonds=2)
+        methyldopa["smiles"] = "CC(Cc1ccc(O)c(O)c1)(N)C(=O)O"
+        r = client.post("/api/v1/pharma/admet", json={"compounds": [methyldopa]})
+        assert r.status_code == 200
+        result = r.json()["results"][0]
+        if result["bbb_class_source"] == "ml":  # skip if models not trained in this env
+            assert result["lat1_substrate_alert"] is True
+
+    def test_admet_no_lat1_alert_on_caffeine(self, client):
+        """Control: caffeine is BBB+ via nucleoside transporters, not
+        LAT1 -- must not false-positive the alpha-amino-acid alert."""
+        caffeine = _make_compound(1, mw=194.19, logp=-1.03, hbd=0, hba=3, rot_bonds=0)
+        caffeine["smiles"] = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+        r = client.post("/api/v1/pharma/admet", json={"compounds": [caffeine]})
+        result = r.json()["results"][0]
+        if result["bbb_class_source"] == "ml":
+            assert result["lat1_substrate_alert"] is False
 
     def test_admet_sa_score_present_for_real_smiles(self, client):
         """2026-08-10: synthetic accessibility (Ertl & Schuffenhauer 2009,

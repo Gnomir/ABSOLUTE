@@ -2837,6 +2837,13 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
                 "p_bbb_plus_uncertainty":      cns_ml.get("p_bbb_plus_std") if cns_ml else None,
                 "p_pgp_substrate":             cns_ml["p_pgp_substrate"] if cns_ml else None,
                 "p_pgp_substrate_uncertainty": cns_ml.get("p_pgp_substrate_std") if cns_ml else None,
+                # K-468 (09.10.2026, audit/findings/K.md): per-compound
+                # structural alert (free alpha-amino-acid motif, LAT1's
+                # real substrate-recognition feature) -- turns the
+                # generic LAT1 blind-spot footnote into a targeted
+                # warning (core/cns_penetration_predictor.py). None when
+                # bbb_class_source == "rule" (no ML model ran at all).
+                "lat1_substrate_alert":        cns_ml.get("lat1_substrate_alert") if cns_ml else None,
                 "plasma_protein_binding_pct":  ppb_pct,
                 "vd_l_kg":                     vd,
                 # Metabolism
@@ -2933,9 +2940,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             "from both training sets before testing, this scored 4/6 (66.7%): "
             "correct on passive diffusion and P-gp-mediated efflux, but "
             "SYSTEMATICALLY WRONG on LAT1-mediated active influx transport "
-            "(0/2 — e.g. Methyldopa, Gabapentin) because neither model has any "
+            "(0/2 — Methyldopa, Fluorodopa) because neither model has any "
             "training signal for that third mechanism. Do not treat bbb_class "
-            "as a substitute for real transporter-substrate screening.")
+            "as a substitute for real transporter-substrate screening. K-468 "
+            "(09.10.2026): a per-compound lat1_substrate_alert field flags "
+            "when a specific compound's structure matches the alpha-amino-"
+            "acid motif this blind spot applies to.")
 
     herg_dili_notes = []
     if n_herg_ml < n:

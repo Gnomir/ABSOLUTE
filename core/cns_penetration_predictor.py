@@ -27,6 +27,23 @@ Models are optional: if the .joblib artifacts aren't present (e.g. a dev
 checkout that hasn't run the training script, or a test environment),
 predict() returns model_available=False and callers fall back to the
 existing rule-based bbb_class — this module never hard-fails a request.
+
+K-468 (09.10.2026, audit/findings/K.md): the LAT1 blind spot above was
+previously only a generic, per-request disclosure (same text on every
+compound). LAT1's substrate specificity is well-characterized in the
+literature as the free alpha-amino-acid motif (the same backbone LAT1's
+natural large-neutral-amino-acid cargo shares) — methyldopa, levodopa
+and fluorodopa (the exact 0/2 leak-free failures above) all carry it.
+_detect_lat1_substrate_alert() is a cheap SMARTS structural check (same
+heuristic-alert pattern as api/routes/pharma.py's PAINS alerts — a
+disclosed pattern match, not a transport prediction) that turns the
+blind spot into a PER-COMPOUND warning instead of a blanket footnote.
+Deliberately narrow: it only catches the alpha-amino-acid chemotype
+(confirmed on methyldopa/levodopa/fluorodopa/phenylalanine/melphalan);
+it does NOT catch beta/gamma-amino-acid LAT1-adjacent compounds like
+baclofen or gabapentin (different chemotype, not the same structural
+signal) -- a true negative there is honestly reported as no alert, not
+as "confirmed safe from this blind spot".
 """
 from __future__ import annotations
 
@@ -143,6 +160,51 @@ def _rf_predict_proba_and_std_batch(model, features: np.ndarray) -> tuple:
     return tree_probs.mean(axis=0), tree_probs.std(axis=0)  # each shape (n_compounds,)
 
 
+# K-468 (09.10.2026, audit/findings/K.md): free alpha-amino-acid motif --
+# N (NH2 or NH-alkyl) on the carbon directly adjacent to a carboxyl/
+# carboxylate carbon. This is LAT1's (SLC7A5) defining substrate-
+# recognition feature (the same backbone shared by its natural large-
+# neutral-amino-acid cargo: Phe/Tyr/Leu/Trp/Met and their analogs).
+# Live-verified (09.10.2026): matches methyldopa, levodopa, fluorodopa,
+# phenylalanine, melphalan; does NOT match baclofen/gabapentin (beta/
+# gamma-amino-acid chemotype -- a different structural class) or
+# unrelated drugs (aspirin/caffeine/ibuprofen/paracetamol/loratadine/
+# atorvastatin -- zero false positives on that control set).
+_LAT1_SUBSTRATE_SMARTS = "[NX3;H2,H1][CX4]([#6])[CX3](=O)[OX1H0-,OX2H1]"
+_lat1_pattern = None
+
+
+def _get_lat1_pattern():
+    global _lat1_pattern
+    if _lat1_pattern is None:
+        from rdkit import Chem
+        _lat1_pattern = Chem.MolFromSmarts(_LAT1_SUBSTRATE_SMARTS)
+    return _lat1_pattern
+
+
+def _detect_lat1_substrate_alert(mol) -> bool:
+    """Heuristic structural alert, not a transport prediction -- a
+    disclosed pattern match (same philosophy as the PAINS alerts
+    elsewhere in this codebase), narrow by design. False negatives are
+    expected for LAT1-relevant chemotypes this pattern doesn't cover
+    (e.g. beta/gamma-amino acids); a False return means "this specific
+    pattern didn't match", never "confirmed no active-transport risk"."""
+    pattern = _get_lat1_pattern()
+    return pattern is not None and mol.HasSubstructMatch(pattern)
+
+
+_LAT1_ALERT_NOTE = (
+    "УВАГА (K-468): структура цієї сполуки відповідає мотиву вільної "
+    "альфа-амінокислоти -- тому самому, що розпізнає LAT1 (SLC7A5, "
+    "активний транспорт великих нейтральних амінокислот через ГЕБ). "
+    "Жодна з двох моделей вище (BBB passive diffusion, P-gp efflux) не "
+    "має тренувального сигналу для цього механізму -- композитна оцінка "
+    "може СУТТЄВО НЕДООЦІНЮВАТИ реальне проникнення в мозок для цієї "
+    "конкретної сполуки (підтверджений кейс: метилдофа/леводопа/"
+    "фтородопа, 0/2 на leak-free перевірці)."
+)
+
+
 def _morgan_fp(mol) -> np.ndarray:
     from rdkit.Chem import rdFingerprintGenerator
     fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
@@ -164,6 +226,9 @@ def predict(smiles: str) -> dict:
           "p_pgp_substrate": float | None,
           "net_cns_score": float | None,
           "bbb_class": "CNS+" | "CNS-" | None,
+          "lat1_substrate_alert": bool | None,   # K-468, None only when
+                                                  # model_available=False
+                                                  # or SMILES invalid
           "methodology_notes": [...],   # only when model_available
         }
     """
@@ -176,6 +241,7 @@ def predict(smiles: str) -> dict:
             "p_pgp_substrate_std": None,
             "net_cns_score": None,
             "bbb_class": None,
+            "lat1_substrate_alert": None,
             "methodology_notes": [],
         }
 
@@ -191,6 +257,7 @@ def predict(smiles: str) -> dict:
                 "p_pgp_substrate_std": None,
                 "net_cns_score": None,
                 "bbb_class": None,
+                "lat1_substrate_alert": None,
                 "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
             }
 
@@ -202,6 +269,11 @@ def predict(smiles: str) -> dict:
         net_score = p_bbb * (1.0 - p_pgp)
         bbb_class = "CNS+" if net_score >= 0.5 else "CNS-"
 
+        lat1_alert = _detect_lat1_substrate_alert(mol)
+        notes = list((_metadata or {}).get("known_limitations", []))
+        if lat1_alert:
+            notes.append(_LAT1_ALERT_NOTE)
+
         return {
             "model_available": True,
             "p_bbb_plus": round(p_bbb, 4),
@@ -210,7 +282,8 @@ def predict(smiles: str) -> dict:
             "p_pgp_substrate_std": round(pgp_std, 4),
             "net_cns_score": round(net_score, 4),
             "bbb_class": bbb_class,
-            "methodology_notes": (_metadata or {}).get("known_limitations", []),
+            "lat1_substrate_alert": lat1_alert,
+            "methodology_notes": notes,
         }
     except Exception as e:
         logger.warning("cns_penetration_predictor: prediction failed for %r: %r", smiles, e)
@@ -222,6 +295,7 @@ def predict(smiles: str) -> dict:
             "p_pgp_substrate_std": None,
             "net_cns_score": None,
             "bbb_class": None,
+            "lat1_substrate_alert": None,
             "methodology_notes": [f"Prediction failed: {e!r}"],
         }
 
@@ -246,13 +320,15 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
             "model_available": False,
             "p_bbb_plus": None, "p_bbb_plus_std": None,
             "p_pgp_substrate": None, "p_pgp_substrate_std": None,
-            "net_cns_score": None, "bbb_class": None, "methodology_notes": [],
+            "net_cns_score": None, "bbb_class": None,
+            "lat1_substrate_alert": None, "methodology_notes": [],
         }
         return [dict(unavailable) for _ in range(n)]
 
     from rdkit import Chem
 
     valid_idx: List[int] = []
+    valid_mols: List = []
     bbb_feats: List[np.ndarray] = []
     pgp_feats: List[np.ndarray] = []
 
@@ -267,6 +343,7 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
                 "p_bbb_plus": None, "p_bbb_plus_std": None,
                 "p_pgp_substrate": None, "p_pgp_substrate_std": None,
                 "net_cns_score": None, "bbb_class": None,
+                "lat1_substrate_alert": None,
                 "methodology_notes": [f"Invalid SMILES, could not featurize: '{smiles}'"],
             }
             continue
@@ -274,6 +351,7 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
         bbb_feats.append(np.concatenate([fp, _descriptors_8(mol)]))
         pgp_feats.append(fp)
         valid_idx.append(i)
+        valid_mols.append(mol)
 
     if valid_idx:
         try:
@@ -281,10 +359,14 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
             pgp_matrix = np.stack(pgp_feats)
             p_bbb_arr, bbb_std_arr = _rf_predict_proba_and_std_batch(_bbb_model, bbb_matrix)
             p_pgp_arr, pgp_std_arr = _rf_predict_proba_and_std_batch(_pgp_model, pgp_matrix)
-            notes = (_metadata or {}).get("known_limitations", [])
+            base_notes = (_metadata or {}).get("known_limitations", [])
             for pos, i in enumerate(valid_idx):
                 p_bbb, p_pgp = float(p_bbb_arr[pos]), float(p_pgp_arr[pos])
                 net_score = p_bbb * (1.0 - p_pgp)
+                lat1_alert = _detect_lat1_substrate_alert(valid_mols[pos])
+                notes = list(base_notes)
+                if lat1_alert:
+                    notes.append(_LAT1_ALERT_NOTE)
                 out[i] = {
                     "model_available": True,
                     "p_bbb_plus": round(p_bbb, 4),
@@ -293,6 +375,7 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
                     "p_pgp_substrate_std": round(float(pgp_std_arr[pos]), 4),
                     "net_cns_score": round(net_score, 4),
                     "bbb_class": "CNS+" if net_score >= 0.5 else "CNS-",
+                    "lat1_substrate_alert": lat1_alert,
                     "methodology_notes": notes,
                 }
         except Exception as e:
@@ -303,6 +386,7 @@ def predict_batch(smiles_list: List[str]) -> List[dict]:
                     "p_bbb_plus": None, "p_bbb_plus_std": None,
                     "p_pgp_substrate": None, "p_pgp_substrate_std": None,
                     "net_cns_score": None, "bbb_class": None,
+                    "lat1_substrate_alert": None,
                     "methodology_notes": [f"Batch prediction failed: {e!r}"],
                 }
 

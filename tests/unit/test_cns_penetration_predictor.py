@@ -96,6 +96,71 @@ class TestPredictionsMatchDocumentedBehavior:
         assert abs(r["net_cns_score"] - approx) < 0.001
 
 
+class TestLat1SubstrateAlert:
+    """K-468 (09.10.2026, audit/findings/K.md): turns the generic LAT1
+    blind-spot footnote above into a per-compound structural alert — a
+    disclosed SMARTS pattern match (free alpha-amino-acid motif, LAT1's
+    real substrate-recognition feature), not a transport prediction."""
+
+    LEVODOPA = "C([C@@H](C(=O)O)N)c1ccc(O)c(O)c1"
+    PHENYLALANINE = "N[C@@H](Cc1ccccc1)C(=O)O"
+    BACLOFEN = "OC(=O)CC(N)Cc1ccc(Cl)cc1"
+    GABAPENTIN = "OC(=O)CC1(CN)CCCCC1"
+
+    def test_methyldopa_triggers_alert(self):
+        r = predict(METHYLDOPA)
+        assert r["lat1_substrate_alert"] is True
+        assert any("K-468" in note for note in r["methodology_notes"])
+
+    def test_levodopa_triggers_alert(self):
+        """Second of the two named leak-free LAT1 failures (Methyldopa,
+        Fluorodopa) -- levodopa shares the same alpha-amino-acid backbone."""
+        r = predict(self.LEVODOPA)
+        assert r["lat1_substrate_alert"] is True
+
+    def test_phenylalanine_triggers_alert(self):
+        """LAT1's own natural cargo -- the chemotype the pattern targets."""
+        r = predict(self.PHENYLALANINE)
+        assert r["lat1_substrate_alert"] is True
+
+    def test_caffeine_no_alert(self):
+        r = predict(CAFFEINE)
+        assert r["lat1_substrate_alert"] is False
+        assert not any("K-468" in note for note in r["methodology_notes"])
+
+    def test_metformin_no_alert(self):
+        """Has free amines but no alpha-amino-acid (amine adjacent to
+        carboxyl) backbone -- must not false-positive on amines alone."""
+        r = predict(METFORMIN)
+        assert r["lat1_substrate_alert"] is False
+
+    def test_beta_gamma_amino_acids_not_flagged(self):
+        """Honest scope limit, not a silent gap: baclofen/gabapentin are
+        LAT1-adjacent GABA-analog chemotypes (amine and carboxyl separated
+        by more than one carbon) -- a structurally DIFFERENT motif from
+        the alpha-amino-acid pattern this alert targets. False here means
+        'this specific pattern didn't match', never 'confirmed no risk'."""
+        assert predict(self.BACLOFEN)["lat1_substrate_alert"] is False
+        assert predict(self.GABAPENTIN)["lat1_substrate_alert"] is False
+
+    def test_alert_is_none_when_model_unavailable(self, monkeypatch):
+        import core.cns_penetration_predictor as mod
+        monkeypatch.setattr(mod, "_load_models", lambda: False)
+        r = predict(METHYLDOPA)
+        assert r["model_available"] is False
+        assert r["lat1_substrate_alert"] is None
+
+    def test_alert_is_none_for_invalid_smiles(self):
+        r = predict("not_a_smiles_string_at_all")
+        assert r["lat1_substrate_alert"] is None
+
+    def test_batch_alert_matches_single(self):
+        smiles = [METHYLDOPA, CAFFEINE, self.LEVODOPA, METFORMIN]
+        single = [predict(s)["lat1_substrate_alert"] for s in smiles]
+        batch = [r["lat1_substrate_alert"] for r in predict_batch(smiles)]
+        assert single == batch == [True, False, True, False]
+
+
 class TestUncertaintyQuantification:
     """p_bbb_plus_std / p_pgp_substrate_std — real RandomForest tree-vote
     disagreement (2026-08-11), not the amp-derived decorative 'confidence'
