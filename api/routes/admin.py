@@ -636,10 +636,10 @@ async def admin_get_user(
             licenses = licenses_result.scalars().all()
 
             # Get user's job count (async)
-            job_count = await compute_repo.get_job_count(str(user_id))
+            job_count = await _get_compute_repo().get_job_count(str(user_id))
 
             # Get user's subscription (async)
-            subscription = await compute_repo.get_subscription(str(user_id))
+            subscription = await _get_compute_repo().get_subscription(str(user_id))
 
             return {
                 "user_id": user.id,
@@ -861,7 +861,7 @@ async def admin_get_job_stats(
 ):
     """Get compute job statistics for specified period."""
     try:
-        stats = await compute_repo.get_compute_analytics(days=days)
+        stats = await _get_compute_repo().get_compute_analytics(days=days)
 
         return AdminJobStats(
             total_jobs=stats.get('total_jobs', 0),
@@ -950,7 +950,7 @@ async def admin_get_revenue_stats(
 ):
     """Get revenue statistics for specified period."""
     try:
-        stats = await compute_repo.get_revenue_analytics(days=days)
+        stats = await _get_compute_repo().get_revenue_analytics(days=days)
 
         return AdminRevenueStats(
             total_invoices=stats.get('total_invoices', 0),
@@ -1084,10 +1084,10 @@ async def admin_analytics_overview(
     """Get comprehensive analytics dashboard data."""
     try:
         # Job analytics (async)
-        job_stats = await compute_repo.get_compute_analytics(days=days)
+        job_stats = await _get_compute_repo().get_compute_analytics(days=days)
 
         # Revenue analytics (async)
-        revenue_stats = await compute_repo.get_revenue_analytics(days=days)
+        revenue_stats = await _get_compute_repo().get_revenue_analytics(days=days)
 
         # Customer analytics (async PostgreSQL)
         from sqlalchemy import func as sa_func

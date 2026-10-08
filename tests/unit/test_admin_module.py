@@ -601,3 +601,83 @@ class TestLicenseKeyFormat:
                     keys.add(data["license_key"])
 
                 assert len(keys) == 5  # All keys unique
+
+
+class TestComputeAnalyticsEndpoints:
+    """K-462 (04.10.2026, audit/findings/K.md): /admin/jobs/stats,
+    /admin/billing/revenue and /admin/analytics/overview all referenced a
+    bare `compute_repo` name that was never defined anywhere (the real
+    lazily-initialised singleton is `_get_compute_repo()`) -- every call
+    raised NameError, 100% of the time, for all three endpoints. Caught
+    live via a Locust load test against the real Docker container, not by
+    any existing test -- zero test coverage existed for any of these three
+    endpoints before this class."""
+
+    @pytest.mark.asyncio
+    async def test_job_stats_does_not_raise_nameerror(self, admin_env):
+        from api.routes.admin import router
+        from fastapi.testclient import TestClient
+        from fastapi import FastAPI
+
+        app = FastAPI()
+        app.include_router(router)
+
+        with patch(
+            "api.middleware.jwt_auth.get_current_user_from_request",
+            new=AsyncMock(return_value={"sub": "admin@test.com", "role": "admin"}),
+        ):
+            with TestClient(app) as client:
+                response = client.get("/admin/jobs/stats")
+                assert response.status_code == 200, response.text
+                assert "NameError" not in response.text
+
+    @pytest.mark.asyncio
+    async def test_revenue_stats_does_not_raise_nameerror(self, admin_env):
+        from api.routes.admin import router
+        from fastapi.testclient import TestClient
+        from fastapi import FastAPI
+
+        app = FastAPI()
+        app.include_router(router)
+
+        with patch(
+            "api.middleware.jwt_auth.get_current_user_from_request",
+            new=AsyncMock(return_value={"sub": "admin@test.com", "role": "admin"}),
+        ):
+            with TestClient(app) as client:
+                response = client.get("/admin/billing/revenue")
+                assert response.status_code == 200, response.text
+                assert "NameError" not in response.text
+
+    @pytest.mark.asyncio
+    async def test_analytics_overview_does_not_raise_nameerror(self, admin_env):
+        from api.routes.admin import router
+        from fastapi.testclient import TestClient
+        from fastapi import FastAPI
+
+        app = FastAPI()
+        app.include_router(router)
+
+        with patch(
+            "api.middleware.jwt_auth.get_current_user_from_request",
+            new=AsyncMock(return_value={"sub": "admin@test.com", "role": "admin"}),
+        ):
+            with TestClient(app) as client:
+                response = client.get("/admin/analytics/overview")
+                assert response.status_code == 200, response.text
+                assert "NameError" not in response.text
+
+    def test_no_bare_compute_repo_reference_remains(self):
+        """Static regression guard: the broken bare name must never
+        reappear. A future edit that reintroduces `compute_repo.` (without
+        the `_get_` prefix/call) should fail this test immediately rather
+        than waiting for a live 500 to surface it again."""
+        import inspect
+        from api.routes import admin as admin_module
+
+        source = inspect.getsource(admin_module)
+        # allow the legitimate `_get_compute_repo` / `_compute_repo` names;
+        # only forbid the bare, undefined `compute_repo.` call pattern.
+        import re
+        bare_refs = re.findall(r'(?<!_)(?<!get_)compute_repo\.', source)
+        assert not bare_refs, f"found {len(bare_refs)} bare 'compute_repo.' reference(s)"
