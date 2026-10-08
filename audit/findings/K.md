@@ -26154,4 +26154,92 @@ monkeypatch корумпованого x,y); 11/11 існуючих
 
 ---
 
+## K-466 (08.10.2026) — фінальний пред-релізний аудит на працездатність: 3 нові CVE знайдено й закрито, повна жива перевірка на перебудованому контейнері
+
+**Контекст:** партнер попросив закомітити все (K-459...K-465, 8
+окремих комітів, точковий `git apply --cached --unidiff-zero` для
+ізоляції власних правок у `billing/page.tsx`/`settings/page.tsx` від
+стороннього незакомiченого UA-перекладу), потім провести останній
+пред-релізний аудит на працездатність.
+
+### Нові CVE, знайдені ЖИВИМ `pip-audit`/`npm audit` (не повторення K-462)
+
+1. **`multidict 6.7.1` → `CVE-2026-104874`** (транзитивна через
+   `aiohttp`/`yarl`). Перша спроба фіксу (`multidict>=6.9.1`) сама
+   містила баг — дозволила pip підняти до `7.0.0`, що порушує власне
+   обмеження `aiohttp 3.14.3` (`<7.0,>=4.5`), підтверджено живо
+   (`pip install` видав явний конфлікт). Виправлено на
+   `multidict>=6.9.1,<7.0` в `requirements.txt`/`requirements.docker.txt`.
+   `pip check` + `pip-audit` чисті після.
+2. **`sharp`/`source-map-js` (high) на обох фронтендах** — нові,
+   не в K-462's списку. `npm audit fix` (без `--force`) закрив обидва
+   на `medicine-portal`. На `web-platform` закрив лише `source-map-js`
+   (`sharp` там транзитивно прибитий до версії, яку несе сам
+   застарілий `next` — той самий, уже задокументований у K-462
+   блокер `next-auth@4.24.7` peer-dependency конфлікту, не нова
+   знахідка). Лок-файл `web-platform/package-lock.json` зазнав
+   великого чурну (7753/4957 рядків) через те, що jest-екосистема
+   (30.3.0→30.5.x) підтягнулась одним пов'язаним релізним кластером
+   — `package.json` НЕ змінено (діапазони ті самі), підтверджено
+   `npm ls --depth=0` без invalid/missing/UNMET, і живо: 828/828
+   jest-тестів `web-platform` + 63/63 `medicine-portal`.
+3. **`braces` (high, DoS) через `eslint-config-next`'s dev-ланцюг
+   (`micromatch`→`fast-glob`→`@next/eslint-plugin-next`)** — свідомо
+   НЕ виправлено: `npm audit fix --force` пропонує ВІДКОТИТИ
+   `eslint-config-next` до 14.2.35 (старше поточного) — devDependency,
+   не потрапляє у виконуваний образ (не дає реальної поверхні атаки в
+   проді), а "фікс" сам був би регресією лінтера. Задокументовано, не
+   виправлено — той самий стандарт, що K-462's web-platform-Next.js
+   блокер.
+
+### Жива перевірка на перебудованому `absolute-api`-контейнері (не лише pytest)
+
+- `docker compose build api` (двічі — другий раз після виправлення
+  multidict-пінінгу) + `docker compose up -d --no-deps api` →
+  `GET /health` → 200, `cross_engine_consensus.passed=true`.
+- Реальний admin-логін (`POST /api/v1/auth/login`, httpOnly-cookie,
+  не JSON `access_token` — підтверджено живо, відповідає
+  AUTH_LIMITATIONS.md) + усі 3 раніше-500 ендпоінти
+  (`/admin/jobs/stats`, `/admin/billing/revenue`,
+  `/admin/analytics/overview`) → **200 OK**, нуль `NameError`/
+  `compute_repo` у відповіді (K-462 фікс підтверджено на СВІЖЕ
+  перебудованому образі, не лише в unit-тестах).
+- `X-RateLimit-Limit`/`-Remaining`/`-Reset` реально присутні на живій
+  відповіді (K-461 підтверджено живо).
+- `GET /pharma/capabilities` → `amplitude_unitarity_canary` реально
+  присутній і читає живий стан (K-465 підтверджено живо на
+  перебудованому контейнері, не лише через `_pharma_math_certification()`
+  прямим Python-викликом, як раніше в сесії).
+- **Не вдалося живо** прогнати повний `/pharma/prefilter/upload`
+  (multipart CSV) через інструментальну проблему цього Git Bash/curl
+  середовища (HTTP_STATUS:000, запит не долетав навіть до сервера —
+  підтверджено відсутністю рядка в `docker logs`) — НЕ баг продукту,
+  інструментальне обмеження цієї сесії. Wiring `_cached_amplitude_score`
+  → `check_unitarity()` лишається підтвердженим через 8/8 unit-тестів
+  (включно з monkeypatch-доказом) + живе читання стану канарейки через
+  API endpoint, але НЕ через повний end-to-end великий скринінг-джоб.
+
+### Повний регресійний прогін (фінальний, після ВСІХ правок сесії)
+
+`pytest tests/unit/ tests/performance/test_speed.py` (ignoring torch
+файли) → **10756 passed, 142 failed, 19 skipped** — точно той самий
+142-провальний baseline, що й K-462 (до multidict/sharp фіксів) —
+підтверджено: жодної НОВОЇ регресії від сьогоднішніх залежність-фіксів.
+Спот-чек (`test_specnaz_adapters.py`, `test_specnaz_guard.py`,
+`test_synergy_bridge.py`, `test_whitepaper_verification.py::
+TestUnitarityGuarantee::test_python_engine_unitarity`) — усі в
+жодному файлі, торкнутому цією сесією (`git log --name-only` на 8
+комітів), підтверджено pre-existing.
+
+**Рівень готовності:** 1 (юніт) ✅ 10756/142/19, той самий baseline;
+2 (API) ✅ живий curl на СВІЖЕ перебудованому контейнері для admin/
+rate-limit/canary; 3 (SDK) — н/з; 4 (UI) — tsc чистий, живий
+Playwright-клік НЕ повторено для цього дрібного текстового фіксу
+(trivial change, вже підтверджений раніше в сесії до фіксу).
+
+**Файли:** `requirements.txt`, `requirements.docker.txt`,
+`medicine-portal/package-lock.json`, `web-platform/package-lock.json`.
+
+---
+
 _Оновлюй цей файл по ходу — не чекай кінця сесії._

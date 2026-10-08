@@ -44,6 +44,7 @@ pyotp>=2.9.0            # TOTP 2FA (api/routes/auth.py::/auth/2fa/*)
 qrcode[pil]>=7.4.2      # Server-side QR PNG generation for TOTP setup (secret never leaves server); [pil] pulls Pillow, required for PNG output
 cryptography>=42.0.0    # AES-256-GCM for BYOK client LLM credential encryption (api/utils/credential_vault.py)
 openai>=1.40.0          # OpenAI-compatible client (Lab Assistant BYOK: OpenAI/Qwen/Kimi/OpenRouter presets)
+multidict>=6.9.1,<7.0   # transitive via aiohttp/yarl -- CVE-2026-104874 fixed; aiohttp 3.14.3 requires <7.0, confirmed live (plain >=6.9.1 lets pip resolve 7.0.0, which breaks aiohttp's own constraint)
 websockets>=14.0        # WebSocket support (async safety)
 psutil>=5.9.0           # System resource monitoring (ResourceManager)
 
