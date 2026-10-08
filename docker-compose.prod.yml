@@ -26,7 +26,6 @@ services:
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=absolute_production
-      - LICENSE_SERVER_URL=http://license-server:8001
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - CSRF_SECRET_KEY=${CSRF_SECRET_KEY}
       # 2026-08-04 (Docker/DB infra audit): was missing here entirely, even
@@ -87,7 +86,6 @@ services:
       - ./logs:/app/logs
     depends_on:
       - redis
-      - license-server
       - holomisha
     restart: unless-stopped
     networks:
@@ -113,54 +111,21 @@ services:
       start_period: 10s
 
   # ============================================
-  # License Server
-  # ============================================
-  license-server:
-    build:
-      context: .                 # Full project root — needed for utils/, kernel/ etc.
-      dockerfile: Dockerfile.prod
-    container_name: absolute-license-server
-    command: ["uvicorn", "license_server.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]
-    ports:
-      - "127.0.0.1:8001:8001"
-    environment:
-      - LICENSE_HOST=0.0.0.0
-      - LICENSE_PORT=8001
-      - DATABASE_URL=postgresql://absolute_user:${DB_PASSWORD}@postgres:5432/absolute_licenses
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - LICENSE_ENV=production
-      - PYTHONIOENCODING=utf-8
-    volumes:
-      - license-db-data:/var/lib/postgresql/data
-    depends_on:
-      - postgres
-      - redis
-    restart: unless-stopped
-    networks:
-      - absolute-network
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 4G
-        reservations:
-          cpus: '1'
-          memory: 2G
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "5"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-
+  # K-463 (04.10.2026, audit/findings/K.md): the `license-server` service
+  # (uvicorn license_server.main:app) was removed from this deploy. It was
+  # never called internally by api-gateway (grep confirmed zero callers of
+  # LICENSE_SERVER_URL anywhere in api/ or core/) and never proxied by
+  # nginx -- it received zero live traffic. Its functionality (license
+  # lifecycle, Stripe webhook, subscription creation) is already fully
+  # covered by this app's own /license/* and /billing/* routes
+  # (api/routes/license.py, api/routes/subscriptions.py), which ARE wired
+  # into real traffic. license_server/'s own module additionally had no
+  # CSRF/security-headers middleware (confirmed by reading
+  # license_server/main.py) and 31 stale/broken tests against it. The
+  # license_server/ source directory is left in place (its
+  # 00_init_multiple_databases.sh / init_db.sql are still used by the
+  # `postgres` service below to create the real absolute_production DB),
+  # but the dead service definition is gone.
   # ============================================
   # PostgreSQL Database (Production + License)
   # ============================================
