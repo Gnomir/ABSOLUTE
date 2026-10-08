@@ -31,7 +31,7 @@ aiosqlite>=0.20.0
 alembic>=1.13.0
 
 # Auth & Security
-PyJWT>=2.8.0
+PyJWT>=2.15.0  # 2.8.0-2.13.0 had 11 known CVEs, found during pre-deployment audit 04.10.2026
 bcrypt>=4.2.0
 passlib[bcrypt]>=1.7.4
 pyotp>=2.9.0
