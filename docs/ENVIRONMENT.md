@@ -48,7 +48,7 @@ cp .venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.p
 ## Common Commands
 
 ```bash
-# Run verified test suite (828 tests, A.B.S.O.L.U.T.E. core)
+# Run the core A.B.S.O.L.U.T.E. test suite
 PYTHONIOENCODING=utf-8 python -m pytest \
   tests/unit/test_wasm_bridge.py tests/performance/test_speed.py \
   tests/unit/test_industry_modules.py tests/unit/test_government_module.py \
@@ -115,37 +115,31 @@ docker rmi absolute-web-new:latest
 # Move Docker VHDX from C: to D: (one-time, via Docker Desktop settings)
 # Docker Desktop → Settings → Resources → Disk image location → change to D:\Docker\
 
-# --- Incident (04.10.2026): Docker hung overnight, root cause + fix ---
-# Symptom: `docker version`/`docker ps` returned "500 Internal Server
-# Error" on the dockerDesktopLinuxEngine pipe — Docker Desktop's own GUI/
-# backend process stayed alive and responsive, but the actual container
-# engine inside the WSL2 VM did not.
-# Root cause (confirmed via Windows System event log, NOT guessed):
-#   Get-WinEvent -FilterHashtable @{LogName='System';Id=2004} -- a
-#   Resource-Exhaustion-Detector event fired at the time, showing
-#   vmmemWSL (the WSL2 VM backing Docker Desktop) at ~7.9 GB -- this
-#   machine has only ~15.7 GB total RAM and NO ~/.wslconfig, so WSL2 used
-#   its uncapped default ceiling (~50% of host RAM). A concurrent heavy
-#   python.exe (pytest/docker-build run, ~2.8 GB) pushed the system into
-#   a low-virtual-memory state, and the VM became unresponsive to the
-#   Docker engine API from then on -- not a Docker software bug.
-# Fix applied: C:\Users\Lenovo\.wslconfig
+# --- Docker unresponsive: `docker version`/`docker ps` return "500
+# Internal Server Error" on the dockerDesktopLinuxEngine pipe ---
+# Docker Desktop's own GUI/backend process can stay alive while the
+# actual container engine inside the WSL2 VM does not. Diagnose:
+#   Get-WinEvent -FilterHashtable @{LogName='System';Id=2004}
+# A Resource-Exhaustion-Detector event (ID 2004) around the hang time
+# indicates vmmemWSL hit its memory ceiling -- with no ~/.wslconfig,
+# WSL2 defaults to ~50% of host RAM, and a concurrent heavy process
+# (e.g. a pytest/docker-build run) can push the VM into a low-memory
+# state where it stops answering the Docker engine API.
+# Fix: C:\Users\Lenovo\.wslconfig
 #   [wsl2]
 #   memory=6GB
 #   swap=2GB
 # then `wsl --shutdown` (kills all running containers -- recreate them
-# after) to make the cap take effect. Verified: `wsl -d docker-desktop --
-# free -h` now shows ~5.8 GB total inside the VM, host still had ~3 GB
-# free RAM headroom afterward with 7 absolute-* containers running.
-# Known side-effect of `wsl --shutdown` with containers already running:
-# Docker Desktop auto-restarts the same containers against the new VM,
-# but their host<->container port-forward sockets can stay stale (TCP
-# connect succeeds, HTTP request gets "Empty reply from server" even
-# though the app answers 200 from inside its own container). Fix per
-# affected container: `docker restart <name>` (not docker-compose up --
-# that alone does not re-register a stale port proxy).
+# after) to make the cap take effect.
+# Known side-effect: Docker Desktop auto-restarts the same containers
+# against the new VM, but their host<->container port-forward sockets
+# can stay stale (TCP connect succeeds, HTTP request gets "Empty reply
+# from server" even though the app answers 200 from inside its own
+# container). Fix per affected container: `docker restart <name>` (not
+# docker-compose up -- that alone does not re-register a stale port
+# proxy).
 
-# Run holomisha Digital Specnaz agent tests (47 tests, separate server directory)
+# Run holomisha Digital Specnaz agent tests (separate server directory)
 cd D:\A.B.S.O.L.U.T.E\holomisha\server && PYTHONIOENCODING=utf-8 python -m pytest \
   test_digital_specnaz.py \
   tests/test_linear_coordinator.py \

@@ -28,18 +28,16 @@ All six industry modules (logistics, finance, defense, pharma, government, plus 
 | WASM Unlimited Sovereign | > 5B | ~4.0M ops/sec @ 5B qubits | scales with batch | O(1) | Enterprise/Unlimited |
 | Python fallback | Any | **22.8M ops/sec** avg | **23.5M ops/sec** peak | O(1) | Emergency only |
 
-> **K-459 (04.10.2026, audit/findings/K.md) — the old single "Rust Native | ≤1,023 | 1.25B/1.35B" row mixed two
-> qualitatively different mechanisms under one headline number.** `benchmark_native_vs_wasm.py` fixes `qubits=1000`
-> (see its own header comment) — qubits≥54 is theta-underflow territory where the engine just fills the output array
-> with a constant via `slice::fill()` (memory-bandwidth-bound, not compute-bound), confirmed live: throughput jumps
-> ~7.5× at the exact qubits=53→54 boundary (159.7M → 1219.5M ops/sec, measured 04.10.2026, same hardware class as
-> below). The real per-element `asin`/Horner-polynomial computation only happens for qubits≤53 (the row this table
-> used to label "1.25B" for the *whole* ≤1,023 range never actually reflected the Golden-Zone compute cost a real
-> small-batch screen pays). Split into two rows above so neither number overstates the other's regime. Found by
-> applying the same before/after-regime benchmark methodology used to catch an equivalent mislabeled figure in a
-> separate, unrelated codebase audited the same day.
+The Rust Native row is split in two because it covers two qualitatively
+different mechanisms: for qubits≤53 the engine runs a real per-element
+`asin`/Horner-polynomial computation; for qubits 54–1,023, `θ` has
+already underflowed, so the engine fills the output array with a
+constant via `slice::fill()` (memory-bandwidth-bound, not
+compute-bound). Throughput jumps ~7.5× at the exact qubits=53→54
+boundary (159.7M → 1219.5M ops/sec) — the two regimes must never be
+reported as a single blended number.
 
-> **Benchmark hardware:** consumer laptop, **8 cores, 16 GB RAM, no GPU**; `benchmark_native_vs_wasm.py`, batch=10 000, qubits=1 000, iterations=200, 10 warmup runs (constant-fill row). Golden-Zone row (1-53) measured 04.10.2026 via direct `OmegaNativeEngine.run_batch()` calls, batch=10 000, 20 timed runs, 5 warmup. Speedup: Native (constant-fill) vs Python **54.7×**, Native (constant-fill) vs WASM **9.2×**.
+> **Benchmark hardware:** consumer laptop, 8 cores, 16 GB RAM, no GPU; `benchmark_native_vs_wasm.py`, batch=10 000, qubits=1 000, iterations=200, 10 warmup runs (constant-fill row). Golden-Zone row (1-53) measured via direct `OmegaNativeEngine.run_batch()` calls, batch=10 000, 20 timed runs, 5 warmup. Speedup: Native (constant-fill) vs Python **54.7×**, Native (constant-fill) vs WASM **9.2×**.
 >
 > **Important — this is a single-core speed gain, NOT a core-count gain.** `process_amplification_batch()` in `core/native_extension/src/lib.rs` deliberately runs single-threaded — 8 Rayon threads measure 30% *slower* than 1 thread for this exact workload (thread-pool overhead + false sharing dominate when per-item work is sub-microsecond). Adding more cores/nodes does not multiply this specific single-batch number; it helps three *different* things instead: (1) serving many concurrent customer requests in parallel (horizontal scaling), (2) running many more parallel multi-start restarts for the NP-hard solvers (genuine solution-quality gain, not raw ops/sec), and (3) unlocking GPU-only paths (e.g. the AQUA Triton attention kernel in `core/aqua_triton_kernel.py`, which only activates when `x.is_cuda`).
 >
@@ -68,7 +66,7 @@ Root cause: wasmtime-py bridge overhead (~0.75ms/call) is fixed per-call regardl
 
 **Amplitude components (x, y):** For large qubits (>100), optimal Grover iterations place amplitude in y-component: `y = cos(2εθ) ≈ 1`, `x = -sin(2εθ) ≈ 0`. Always use: `dominant_amp = max(abs(x), abs(y))` (NOT just x).
 
-**Log-scalar failure-probability theorem — the actual solution to the large-N precision problem — verified π-free, 0% error at 100-digit precision.** For N large enough that `P` itself saturates to `1.0` (float64 can't represent `1 - P_fail` for tiny `P_fail`), the platform tracks `log₂(P_fail)` directly instead: `log₂(P_fail) = 2 + 2·log₂|ε| + log₂(M) − N`. This formula contains **no π** — π only ever appears in the optimal iteration count `k_opt = π/(4θ)`, never in `θ = arcsin(√(M/2^N)) ≈ √(M/2^N)` itself, so it drops out of the `P_fail = sin²(2εθ) ≈ (2εθ)²` derivation entirely. Verified twice: (1) at N=100, the π-free formula gives `P_fail ≈ 7.89×10⁻³¹`; incorrectly injecting a π² factor would give `≈1.94×10⁻²⁹` — a 24.6× overestimate. (2) Cross-checked against a 100-digit `Decimal` exact computation: the π-free formula's ratio to the exact value is `1.0000000000000000...` (0% error), vs. `2.4674011002723396...` (~147% error) for the π-injected version. Full derivation: `docs/ІСТИНА/03-scientific-papers/mathematical-foundation/MATEMATYCHNYI_PARADYGMALNYI_ZSUV_ANALIZ.md` (lines 2084–2209). Live in production: `core/grover_approx.py::_fast_log2_pfail_py()` — the `N > _LOG2_PFAIL_EXACT_LIMIT` branch returns exactly `-n_qubits` (i.e. `log₂(P_fail) ≤ −N`, the same π-free worst-case bound).
+**Log-scalar failure-probability theorem** — the solution to the large-N precision problem, π-free, 0% error at 100-digit precision. For N large enough that `P` itself saturates to `1.0` (float64 can't represent `1 - P_fail` for tiny `P_fail`), the platform tracks `log₂(P_fail)` directly instead: `log₂(P_fail) = 2 + 2·log₂|ε| + log₂(M) − N`. This formula contains **no π** — π only ever appears in the optimal iteration count `k_opt = π/(4θ)`, never in `θ = arcsin(√(M/2^N)) ≈ √(M/2^N)` itself, so it drops out of the `P_fail = sin²(2εθ) ≈ (2εθ)²` derivation entirely. At N=100, the π-free formula gives `P_fail ≈ 7.89×10⁻³¹`, matching a 100-digit `Decimal` exact computation to 0% error (an incorrectly π²-injected version would overestimate by ~147%). Full derivation: `docs/ІСТИНА/03-scientific-papers/mathematical-foundation/MATEMATYCHNYI_PARADYGMALNYI_ZSUV_ANALIZ.md` (lines 2084–2209). Live in production: `core/grover_approx.py::_fast_log2_pfail_py()` — the `N > _LOG2_PFAIL_EXACT_LIMIT` branch returns exactly `-n_qubits` (i.e. `log₂(P_fail) ≤ −N`, the same π-free worst-case bound).
 
 ### Multi-Worker WASM Singleton
 
@@ -77,13 +75,13 @@ independent WASM engine init (no `--preload`) — RAM cost measured at
 ~1.85GB total for 4 workers at idle, comfortably under the container's
 4GB limit.
 
-> **Пастка на майбутнє:** не вмикати `gunicorn --preload` для цього
-> образу. A shared WASM JIT via copy-on-write fork is not fork-safe —
-> it produces a reproducible post-fork deadlock (`futex_do_wait` on an
-> fd inherited from the master at `fork()` time, never released in the
-> child): every worker hangs on its first request and is SIGKILLed on
-> gunicorn's own timeout, in an endless crash loop. Without `--preload`
-> — `/health` responds in <0.4s at worker counts 1–4.
+> **Do not enable `gunicorn --preload` for this image.** A shared WASM
+> JIT via copy-on-write fork is not fork-safe — it produces a
+> reproducible post-fork deadlock (`futex_do_wait` on an fd inherited
+> from the master at `fork()` time, never released in the child):
+> every worker hangs on its first request and is SIGKILLed on
+> gunicorn's own timeout, in an endless crash loop. Without
+> `--preload` — `/health` responds in <0.4s at worker counts 1–4.
 
 `api/routes/_engine_shared.py` calls `_warm_wasm_engine()` at module import. This is guarded:
 ```python
@@ -186,7 +184,7 @@ monitoring/
 └── alertmanager.yml              # Telegram routing + inhibition rules
 
 tests/
-├── unit/                         # 601 passing unit tests (15 files)
+├── unit/                         # Unit test suite
 ├── performance/                  # Throughput scaling tests
 ├── integration/                  # End-to-end endpoint tests
 ├── audit/                        # Security + mathematical precision audits
@@ -291,63 +289,3 @@ Every industry module (`logistics.py`, `finance.py`, `defense.py`, `pharma.py`, 
 4. **Router endpoints:** POST routes + capabilities GET
 
 5. **Capabilities:** `GET /module/capabilities` returns JSON with features
-
----
-
-## Pydantic V2 Conventions (Current)
-
-All new modules follow Pydantic V2 patterns:
-
-```python
-from pydantic import BaseModel, Field, field_validator
-
-class Request(BaseModel):
-    items: List[Item] = Field(..., min_length=1, max_length=10_000)  # NOT min_items/max_items
-    
-    @field_validator("category")
-    @classmethod
-    def validate_category(cls, v):
-        if v not in ("a", "b"):
-            raise ValueError("invalid")
-        return v
-```
-
-**Common mistakes:**
-- ❌ `@validator` without `@classmethod` → fails
-- ❌ `min_items=X` → deprecation warning
-- ✅ `@field_validator` with `@classmethod`
-- ✅ `min_length=X`
-
----
-
-## Module Pattern (All Industry Routes)
-
-Every industry module (`logistics.py`, `finance.py`, `defense.py`, `pharma.py`, `government.py`) includes:
-
-1. **Constants:**
-   ```python
-   _RUST_MAX_QUBITS = 1_023
-   _WASM_MAX_QUBITS = 5_000_000_000
-   _LICENSE_LIMITS = {"starter": 1_023, "professional": 5_000_000_000, ...}
-   ```
-
-2. **Helpers:**
-   ```python
-   def _amplitude(qubits: int, target: float = 1.0) -> Tuple[float, float, float, str]:
-       # Route to Rust/WASM/Python; return (prob, x, y, engine_label)
-
-   def _dominant(x: float, y: float) -> float:
-       # Return max(abs(x), abs(y))  — not just x!
-
-   def _check_license(request: Request, qubits: int) -> str:
-       # Validate qubit quota, raise HTTPException if exceeded
-   ```
-
-3. **Pydantic models:** Request, Response
-
-4. **Router endpoints:** POST routes + capabilities GET
-
-5. **Capabilities:** `GET /module/capabilities` returns JSON with features
-
----
-
