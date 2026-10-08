@@ -159,7 +159,8 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
                         curated_target=None, detailed_rejection_log=False,
                         structural_filter="PAINS", gate_on_structural_filter=False,
                         cascade_depth="full", certify=False, precognition_presample=False,
-                        soft_margin_gating=False, soft_margin_threshold=0.15):
+                        soft_margin_gating=False, soft_margin_threshold=0.15,
+                        integrity_receipt=True, anchor_integrity_receipt=False):
     """Shared by TestRunPrefilterJobCascade and TestTargetAwareTanimotoBoostCascade
     (module-level, not a base-class method, so the latter doesn't re-run the
     former's test methods via inheritance)."""
@@ -184,6 +185,7 @@ async def _run_cascade(job_id, candidates, min_score=0.85, top_k=100,
             structural_filter, gate_on_structural_filter, cascade_depth,
             certify, precognition_presample,
             soft_margin_gating, soft_margin_threshold,
+            integrity_receipt, anchor_integrity_receipt,
         )
     assert not failed, f"job failed unexpectedly: {failed.get('error')}"
     return completed
@@ -1003,6 +1005,120 @@ class TestEuAiActCertification:
                 "job-cert-4", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, certify=True,
             )
         assert completed["stats"]["eu_ai_act_certificate"] is None
+        assert completed["stats"]["total_retained"] == 1  # cascade itself unaffected
+
+
+class TestIntegrityReceipt:
+    """K-467 (08.10.2026, audit/findings/K.md): Computation Integrity
+    Receipt -- combines the already-real core/reproducibility_receipt.py
+    (SHA-256 of this job's own inputs/outputs) with core/amplitude_
+    unitarity_canary.py's (K-465) hardware/numerical integrity signal as a
+    per-job DELTA. On by default (unlike certify/anchor_on_chain): no new
+    compute, no real money. Purely additive -- never changes cascade
+    accept/reject behavior, never fails the job."""
+
+    @pytest.mark.asyncio
+    async def test_on_by_default_real_receipt(self):
+        # Force a cold cache for this dim_n -- _cached_amplitude_score is a
+        # process-global @lru_cache that other tests in this file (or
+        # earlier classes) may have already warmed for dim_n=78, which
+        # would make this job's own delta legitimately 0 (no NEW real
+        # _amplitude() call happened) and flake depending on test order.
+        from core.hilbert_tree_prefilter import _cached_amplitude_score
+        _cached_amplitude_score.cache_clear()
+        completed = await _run_cascade("job-ir-1", [("aspirin", ASPIRIN, 78.0)], min_score=0.0)
+        receipt = completed["stats"]["integrity_receipt"]
+        assert receipt is not None
+        assert receipt["method"] == "pharma_prefilter_cascade"
+        assert len(receipt["receipt_hash"]) == 64  # real SHA-256 hex digest
+        assert len(receipt["input_hash"]) == 64
+        assert len(receipt["output_hash"]) == 64
+        assert "canary_delta" in receipt
+        assert receipt["canary_delta"]["checks"] >= 1  # the cascade's own real _amplitude() calls
+        assert receipt["canary_delta"]["violations"] == 0  # healthy substrate, no SDC
+        assert receipt["canary_delta"]["persistent_events_during_job"] == []
+
+    @pytest.mark.asyncio
+    async def test_integrity_receipt_false_disables_it(self):
+        completed = await _run_cascade(
+            "job-ir-2", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, integrity_receipt=False,
+        )
+        assert completed["stats"]["integrity_receipt"] is None
+
+    @pytest.mark.asyncio
+    async def test_integrity_receipt_does_not_change_cascade_outcome(self):
+        """Same input, only difference is integrity_receipt -- funnel must
+        be identical, same discipline as EU AI Act's own test above."""
+        without = await _run_cascade(
+            "job-ir-3a", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, integrity_receipt=False,
+        )
+        withr = await _run_cascade(
+            "job-ir-3b", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, integrity_receipt=True,
+        )
+        assert without["stats"]["total_retained"] == withr["stats"]["total_retained"]
+        assert without["results"][0]["score_p"] == withr["results"][0]["score_p"]
+
+    @pytest.mark.asyncio
+    async def test_canary_delta_is_relative_not_cumulative(self):
+        """The delta must reflect ONLY this job's own _amplitude() calls --
+        not the worker-lifetime cumulative counters (which would falsely
+        attribute other jobs'/requests' activity to this one).
+
+        _cached_amplitude_score is process-global @lru_cache -- a dim_n
+        value already warmed by an EARLIER test/job in this same process
+        legitimately produces checks=0 on a later job (no new real
+        _amplitude() call happened, so correctly nothing new to check).
+        Force a cold cache with a dim_n unlikely to collide with any other
+        test in this file, so this test measures real per-job growth
+        rather than tripping over a pre-warmed cache from test order."""
+        from core.amplitude_unitarity_canary import canary_status
+        from core.hilbert_tree_prefilter import _cached_amplitude_score
+        _cached_amplitude_score.cache_clear()
+
+        before_outer = canary_status()["total_checks"]
+        completed_a = await _run_cascade("job-ir-4a", [("aspirin", ASPIRIN, 91.0)], min_score=0.0)
+        after_a = canary_status()["total_checks"]
+        completed_b = await _run_cascade("job-ir-4b", [("caffeine", CAFFEINE, 93.0)], min_score=0.0)
+        after_b = canary_status()["total_checks"]
+
+        # Each job hits a distinct, previously-cold qubits value -> each
+        # one's own real _amplitude() call grows the lifetime counter --
+        # if the code were reporting cumulative instead of per-job delta,
+        # job B's receipt would double-count job A's checks too.
+        assert after_a > before_outer
+        assert after_b > after_a
+        assert completed_a["stats"]["integrity_receipt"]["canary_delta"]["checks"] >= 1
+        assert completed_b["stats"]["integrity_receipt"]["canary_delta"]["checks"] >= 1
+
+    @pytest.mark.asyncio
+    async def test_receipt_build_failure_does_not_fail_the_job(self):
+        """A broken/unavailable reproducibility_receipt module must degrade
+        gracefully -- never take down the whole prefilter job over an
+        optional add-on, same discipline as the EU AI Act test above."""
+        from unittest.mock import patch
+        with patch("core.reproducibility_receipt.compute_receipt", side_effect=RuntimeError("boom")):
+            completed = await _run_cascade(
+                "job-ir-5", [("aspirin", ASPIRIN, 78.0)], min_score=0.0, integrity_receipt=True,
+            )
+        assert completed["stats"]["integrity_receipt"] is None
+        assert completed["stats"]["total_retained"] == 1  # cascade itself unaffected
+
+    @pytest.mark.asyncio
+    async def test_anchor_off_by_default_no_blockchain_field(self):
+        completed = await _run_cascade("job-ir-6", [("aspirin", ASPIRIN, 78.0)], min_score=0.0)
+        assert "blockchain_anchor" not in completed["stats"]["integrity_receipt"]
+
+    @pytest.mark.asyncio
+    async def test_anchor_requested_but_unconfigured_degrades_honestly(self):
+        """No real Polygon credentials in this test environment --
+        anchoring must disclose why it didn't happen, never raise."""
+        completed = await _run_cascade(
+            "job-ir-7", [("aspirin", ASPIRIN, 78.0)], min_score=0.0,
+            integrity_receipt=True, anchor_integrity_receipt=True,
+        )
+        anchor = completed["stats"]["integrity_receipt"]["blockchain_anchor"]
+        assert anchor["anchored"] is False
+        assert "reason" in anchor
         assert completed["stats"]["total_retained"] == 1  # cascade itself unaffected
 
 

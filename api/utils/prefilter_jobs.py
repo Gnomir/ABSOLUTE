@@ -141,7 +141,8 @@ async def mark_completed(
                 audit_hash = :audit_hash, rejection_log = :rejection_log,
                 eu_ai_act_certificate = :eu_ai_act_certificate,
                 precognition_applied = :precognition_applied,
-                precognition_original_total = :precognition_original_total
+                precognition_original_total = :precognition_original_total,
+                integrity_receipt = :integrity_receipt
             WHERE id = :id
         """), {
             "id": job_id,
@@ -158,6 +159,8 @@ async def mark_completed(
             "eu_ai_act_certificate": json.dumps(stats["eu_ai_act_certificate"]) if stats.get("eu_ai_act_certificate") is not None else None,
             "precognition_applied": stats.get("precognition_applied", False),
             "precognition_original_total": stats.get("precognition_original_total"),
+            # K-467: same json.dumps-or-None convention as eu_ai_act_certificate above.
+            "integrity_receipt": json.dumps(stats["integrity_receipt"]) if stats.get("integrity_receipt") is not None else None,
         })
         await session.commit()
 
@@ -183,6 +186,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                    mean_score, p50_score, p90_score, p99_score,
                    audit_hash, rejection_log, eu_ai_act_certificate,
                    precognition_applied, precognition_original_total,
+                   integrity_receipt,
                    request_params, error, created_at, started_at, completed_at
             FROM prefilter_jobs WHERE id = :id
         """), {"id": job_id})
@@ -232,6 +236,11 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         # job predates the feature" rather than fabricating a False.
         "precognition_applied": bool(m["precognition_applied"]) if m["precognition_applied"] is not None else False,
         "precognition_original_total": m["precognition_original_total"],
+        # K-467: same auto-decoded json-typed column behavior as
+        # eu_ai_act_certificate/rejection_log above -- None on every job
+        # created before this migration, or when integrity_receipt=False
+        # was requested.
+        "integrity_receipt": m["integrity_receipt"],
         "request_params": json.loads(m["request_params"]) if m["request_params"] else None,
         "error": m["error"],
         "created_at": _isoformat(m["created_at"]),
@@ -949,6 +958,8 @@ async def run_prefilter_job(
     precognition_presample: bool = False,
     soft_margin_gating: bool = True,  # K-384 (22.09.2026): default flipped from False
     soft_margin_threshold: float = 0.15,
+    integrity_receipt: bool = True,
+    anchor_integrity_receipt: bool = False,
 ) -> None:
     """Runs as a FastAPI BackgroundTasks callback, after the 202 response was
     already sent. Never raises -- failures are recorded on the job row.
@@ -971,6 +982,20 @@ async def run_prefilter_job(
 
     Every stage calls the same real, already-routed engine -- none of this
     reimplements core/CORE_FREEZE_CERTIFICATE.md's frozen formula."""
+    # K-467 (08.10.2026, audit/findings/K.md): snapshot the amplitude
+    # unitarity canary (K-465) BEFORE this job's own compute starts, so
+    # the integrity_receipt built below can report a per-job DELTA --
+    # never the worker-lifetime cumulative counters, which would
+    # falsely attribute another job's (or another request's) violations
+    # to this one.
+    _canary_before = None
+    if integrity_receipt:
+        try:
+            from core.amplitude_unitarity_canary import canary_status
+            _canary_before = canary_status()
+        except Exception as exc:
+            logger.warning("Prefilter job %s: canary snapshot (before) failed: %s", job_id, exc)
+
     await mark_running(job_id)
 
     try:
@@ -1031,6 +1056,71 @@ async def run_prefilter_job(
                 logger.warning("Prefilter job %s: EU AI Act assessment failed, "
                                 "continuing without certificate: %s", job_id, exc)
         stats["eu_ai_act_certificate"] = eu_ai_act_certificate
+
+        # K-467 (08.10.2026, audit/findings/K.md): Computation Integrity
+        # Receipt -- combines the already-real, already-tested
+        # core/reproducibility_receipt.py (SHA-256 of this job's own
+        # inputs/outputs, no new math) with core/amplitude_unitarity_
+        # canary.py's (K-465) hardware/numerical integrity signal,
+        # captured as a DELTA across exactly this job's run (not the
+        # worker-lifetime cumulative counters -- see the "before"
+        # snapshot taken above mark_running). On by default: unlike
+        # certify/anchor_on_chain, this costs no real compute (a hash of
+        # already-computed stats) and no real money -- never blocks or
+        # changes the cascade's own accept/reject behavior, purely
+        # additive, never raises.
+        receipt = None
+        if integrity_receipt:
+            try:
+                from core.reproducibility_receipt import compute_receipt
+                from core.amplitude_unitarity_canary import canary_status
+                canary_after = canary_status()
+                before = _canary_before or {"total_checks": 0, "total_violations": 0, "persistent_events": []}
+                new_persistent = [
+                    e for e in canary_after["persistent_events"]
+                    if e not in before["persistent_events"]
+                ]
+                canary_delta = {
+                    "checks": canary_after["total_checks"] - before["total_checks"],
+                    "violations": canary_after["total_violations"] - before["total_violations"],
+                    "persistent_events_during_job": new_persistent,
+                }
+                receipt = compute_receipt(
+                    method="pharma_prefilter_cascade",
+                    inputs={
+                        "job_id": job_id,
+                        "min_score": min_score,
+                        "top_k": top_k,
+                        "pharmacophore_dim_n": pharmacophore_dim_n,
+                        "target_pocket_volume_angstrom3": target_pocket_volume_angstrom3,
+                        "structural_filter": structural_filter,
+                        "cascade_depth": cascade_depth,
+                        "curated_target": curated_target,
+                        "candidate_count": len(candidates),
+                    },
+                    output={
+                        "stats_audit_hash": stats.get("audit_hash"),
+                        "total_retained": stats.get("total_retained"),
+                        "canary_delta": canary_delta,
+                    },
+                )
+                receipt = {**receipt, "canary_delta": canary_delta}
+
+                if anchor_integrity_receipt:
+                    try:
+                        # Reuse pharma_discovery.py's already-live anchoring
+                        # helper verbatim (same singleton Web3 registry,
+                        # same disclosed-never-raises contract) instead of
+                        # re-deriving the registry access here.
+                        from api.routes.pharma_discovery import _try_anchor_receipt
+                        receipt["blockchain_anchor"] = await _try_anchor_receipt(receipt)
+                    except Exception as exc:
+                        logger.warning("Prefilter job %s: on-chain anchor failed: %s", job_id, exc)
+                        receipt["blockchain_anchor"] = {"anchored": False, "reason": str(exc)}
+            except Exception as exc:
+                logger.warning("Prefilter job %s: integrity receipt failed, "
+                                "continuing without it: %s", job_id, exc)
+        stats["integrity_receipt"] = receipt
 
         await mark_completed(job_id, stats, final_results)
 

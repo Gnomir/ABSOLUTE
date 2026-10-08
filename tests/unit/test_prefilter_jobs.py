@@ -119,3 +119,66 @@ class TestGetJobRealRoundTrip:
 
         job = await get_job(job_id)
         assert job["results"][0]["pains_alert"] is None
+
+
+class TestIntegrityReceiptRealRoundTrip:
+    """K-467 (08.10.2026, audit/findings/K.md): integrity_receipt is a new
+    json-typed column -- same auto-decode behavior as eu_ai_act_certificate/
+    pains_alert above. A dedicated round-trip test here (not only the
+    mocked unit tests in test_pharma_prefilter.py) because that class of
+    bug (json.loads on an already-decoded dict) can only be caught against
+    a real Postgres column."""
+
+    async def test_integrity_receipt_dict_survives_real_write_then_read(self, cleanup_job):
+        from api.utils.prefilter_jobs import create_job, mark_completed, get_job
+
+        job_id = await create_job(
+            account_id="prefilter_roundtrip_test@example.com",
+            source_filename="batch.csv",
+            min_score=0.5, top_k=10, pharmacophore_dim_n=78.0,
+            request_params={},
+        )
+        cleanup_job.append(job_id)
+
+        receipt = {
+            "method": "pharma_prefilter_cascade", "seed": None,
+            "code_version": "abc1234", "input_hash": "x" * 64,
+            "output_hash": "y" * 64, "receipt_hash": "z" * 64,
+            "issued_at": "2026-10-08T00:00:00+00:00",
+            "canary_delta": {"checks": 3, "violations": 0, "persistent_events_during_job": []},
+        }
+        await mark_completed(
+            job_id,
+            stats={"total_input": 1, "total_retained": 1, "mean_score": 1.0,
+                   "p50_score": 1.0, "p90_score": 1.0, "p99_score": 1.0,
+                   "integrity_receipt": receipt},
+            results=[],
+        )
+
+        job = await get_job(job_id)
+        assert job["integrity_receipt"] == receipt
+        assert isinstance(job["integrity_receipt"], dict)
+
+    async def test_null_integrity_receipt_survives_round_trip(self, cleanup_job):
+        """integrity_receipt=False was requested (or the job predates this
+        feature) -- stats has no 'integrity_receipt' key at all, same as
+        eu_ai_act_certificate's own None-branch."""
+        from api.utils.prefilter_jobs import create_job, mark_completed, get_job
+
+        job_id = await create_job(
+            account_id="prefilter_roundtrip_test@example.com",
+            source_filename="batch.csv",
+            min_score=0.5, top_k=10, pharmacophore_dim_n=78.0,
+            request_params={},
+        )
+        cleanup_job.append(job_id)
+
+        await mark_completed(
+            job_id,
+            stats={"total_input": 1, "total_retained": 1, "mean_score": 1.0,
+                   "p50_score": 1.0, "p90_score": 1.0, "p99_score": 1.0},
+            results=[],
+        )
+
+        job = await get_job(job_id)
+        assert job["integrity_receipt"] is None

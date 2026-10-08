@@ -346,6 +346,26 @@ async def upload_prefilter_batch(
                      "(compounds below this are still dropped, same as a hard "
                      "gate would). Only used when soft_margin_gating=True.",
     ),
+    integrity_receipt: bool = Form(
+        True,
+        description="OPTIONAL (K-467): attach a Computation Integrity "
+                     "Receipt to this job -- a SHA-256 reproducibility hash "
+                     "(core/reproducibility_receipt.py) of this run's own "
+                     "inputs/outputs, plus a delta of the amplitude "
+                     "unitarity canary (core/amplitude_unitarity_canary.py, "
+                     "K-465) captured during exactly this job's run. On by "
+                     "default: unlike certify/anchor_integrity_receipt, this "
+                     "costs no extra compute and no real money. Pass False "
+                     "to skip it.",
+    ),
+    anchor_integrity_receipt: bool = Form(
+        False,
+        description="OPTIONAL (K-467): additionally anchor this job's "
+                     "integrity_receipt on Polygon (same opt-in pattern as "
+                     "pharma_discovery.py's anchor_on_chain -- real gas from "
+                     "the platform's own wallet, never fails the job). Only "
+                     "used when integrity_receipt=True.",
+    ),
 ):
     """Submit a batch of compounds for the 3-stage cascade pre-filter
     (Zero-IO structural gate -> Hilbert-Tree O(log N) pruning -> 3D
@@ -409,6 +429,8 @@ async def upload_prefilter_batch(
             "precognition_presample": precognition_presample,
             "soft_margin_gating": soft_margin_gating,
             "soft_margin_threshold": soft_margin_threshold if soft_margin_gating else None,
+            "integrity_receipt": integrity_receipt,
+            "anchor_integrity_receipt": anchor_integrity_receipt if integrity_receipt else False,
             "filename": file.filename, "total_input": len(candidates),
         },
     )
@@ -421,6 +443,7 @@ async def upload_prefilter_batch(
         structural_filter, gate_on_structural_filter, cascade_depth,
         certify, precognition_presample,
         soft_margin_gating, soft_margin_threshold,
+        integrity_receipt, anchor_integrity_receipt,
     )
 
     return PrefilterUploadResponse(
