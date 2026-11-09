@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 """PAPER_09 Tables 3-4 verification — overflow prevention & catastrophic cancellation."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root: run as file or -m
 from core.utils.grover_math import compute_grover_theta, compute_k_raw, compute_phase_deviation, compute_amplitude_stable
 from core.log_scalar_regime import compute_p_success, compute_theta_dispatch
 import sys

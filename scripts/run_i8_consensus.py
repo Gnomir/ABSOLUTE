@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 """I8 Cross-Engine Consensus — Full verification against paper spec."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root: run as file or -m
 from core.cross_engine_consensus import probe_cross_engine_consensus, DEFAULT_TEST_POINTS
 import sys
 sys.path.insert(0, ".")

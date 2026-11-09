@@ -57,14 +57,15 @@ class TestAmplitudeEngineOptimization:
         # Run multiple times
         times = []
         for _ in range(10):
-            start = time.time()
+            start = time.perf_counter()
             engine.run()
-            times.append(time.time() - start)
-        
-        # Should have consistent performance
+            times.append(time.perf_counter() - start)
+
+        # Should have consistent performance. run() is cached (sub-µs), so allow an
+        # absolute floor: time.time() returned 0.0 for every call and 0 < 0 failed.
         avg_time = sum(times) / len(times)
         for t in times:
-            assert abs(t - avg_time) < avg_time * 0.5, f"Inconsistent performance: {t} vs {avg_time}"
+            assert abs(t - avg_time) < max(avg_time * 0.5, 1e-4), f"Inconsistent performance: {t} vs {avg_time}"
 
     def test_precision_parameter(self):
         """Test that precision parameter works correctly."""

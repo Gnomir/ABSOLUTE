@@ -116,6 +116,18 @@ engines: python=True, wasm=True, rust=True
    - Probe uses natural epsilon from round(k_raw), ignoring passed parameter
    - Fixed: now verifies PAPER_01 Table 2 reference values
 
+4. **Amendment 10.11.2026 — ISS-018, approved by the Inventor** (`docs/ISSUES_JOURNAL.md`):
+   - `core/native_extension/src/lib.rs::sqrt_newton` convergence threshold was
+     `BigDecimal::from(1).with_scale(-precision)` = 0 → loop never converged (200 iterations
+     per call + stderr spam). Now `BigDecimal::new(1, precision)` = 10^-precision.
+   - Not a formula change: 100/100 `py_calculate_amplitude_precise` strings (N 1…5000,
+     precision 10…80) and `run_batch` output hashes (q 10/20/53/54/1000) bit-identical before/after.
+   - Re-verified per Freeze Rule 2: `verify_paper_spec.py`, `verify_paper09_tables.py`,
+     `run_i8_consensus.py` (7/7 PASS, div 0.00e+00) — all rc 0.
+   - New `lib.rs` SHA-256: `4af3a6c9031294d9814408b0897b3e8178d8aece2b66ffea39680b86e41967aa`.
+     Note: the prefix `99903DBE036092B9` above already did not match the file before this
+     amendment (it was `029E0CCB…`) — the listed hashes predate later edits and are stale.
+
 ---
 
 ## Freeze Rules

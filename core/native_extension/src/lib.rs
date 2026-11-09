@@ -366,7 +366,9 @@ fn sqrt_newton(n: BigDecimal, precision: u32) -> Result<BigDecimal, String> {
 
     // OPTIMIZATION: Pre-calculate threshold ONCE outside loop
     // Previously this was recalculated every iteration (expensive BigDecimal op)
-    let threshold = BigDecimal::from(BigInt::from(1)).with_scale(-(i64::from(precision)));
+    // 10^-precision. NOTE: `with_scale(-precision)` would round 1 to a multiple of
+    // 10^precision, i.e. 0, so the loop never converged (ISS-018).
+    let threshold = BigDecimal::new(BigInt::from(1), i64::from(precision));
 
     for iteration in 0..max_iterations {
         let x_new = (&x + &n / &x) / &two;

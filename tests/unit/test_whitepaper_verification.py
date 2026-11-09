@@ -387,15 +387,22 @@ class TestUnitarityGuarantee:
 
         for n in [4, 16, 64, 128, 512]:
             eng = AmplitudeEngine(qubit_count=n)
-            y = eng.run()   # sin((2k+1)θ)
+            # run() returns the probability P (CORE_FREEZE_CERTIFICATE: N=4 →
+            # P=0.9613…), i.e. y², not the amplitude y.
+            p = eng.run()
 
-            # Derive cos from the same formula
+            # Complement x² from the same regime the engine uses:
+            # N<54: P = sin²((2k+1)θ); N≥54: P = cos²(2εθ) with ε clamped to
+            # [-0.5, 0.5] — there k is capped, so (2k+1)θ is not the real angle.
+            from core.utils.grover_math import compute_epsilon
             theta = eng._theta
             k = eng._optimal_iterations
-            angle = (2 * k + 1) * theta
-
-            x = math.cos(angle)
-            unitarity_error = abs(x ** 2 + y ** 2 - 1.0)
+            if n < 54:
+                x = math.cos((2 * k + 1) * theta)
+            else:
+                eps = max(-0.5, min(0.5, compute_epsilon(k, theta)))
+                x = math.sin(2 * eps * theta)
+            unitarity_error = abs(x ** 2 + p - 1.0)
 
             assert unitarity_error < 1e-12, (
                 f"UNITARITY FAIL (Python): n={n}, "
