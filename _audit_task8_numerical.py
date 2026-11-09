@@ -8,8 +8,8 @@ import struct
 import time
 import statistics
 sys.stdout.reconfigure(encoding='utf-8')
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
 
 results = []
 

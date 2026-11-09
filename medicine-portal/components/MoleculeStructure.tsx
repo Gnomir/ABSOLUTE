@@ -60,7 +60,7 @@ export function MoleculeStructure({ smiles, size = 96, title, highlightAtoms }: 
 
   if (!smiles || failed) {
     return (
-      <div style={boxStyle} title={failed ? 'Could not render structure' : 'No SMILES on record'}>
+      <div style={boxStyle} title={failed ? 'Не вдалося відрендерити структуру' : 'Немає SMILES у записі'}>
         <FlaskConical size={size * 0.3} style={{ color: 'var(--text-dim)', opacity: 0.35 }} />
       </div>
     );

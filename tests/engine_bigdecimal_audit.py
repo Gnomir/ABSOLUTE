@@ -10,7 +10,7 @@ from core.poincare_disk_metric import PoincareDiskMetric
 from kernel.types import RUST_NATIVE_MAX_QUBITS, WASM_LOG_TENSOR_MAX_QUBITS, WASM_UNLIMITED_MAX_QUBITS
 from kernel.types import EngineType
 import sys
-sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')
+sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')
 
 print("=" * 70)
 print("ENGINE TIER AUDIT — 4 двигуни")
@@ -32,7 +32,7 @@ print(
 print("\n[3] Poincaré disk routing (_engine_from_poincare_radius):")
 spec = importlib.util.spec_from_file_location(
     '_engine_shared_direct',
-    r'e:\A.B.S.O.L.U.T.E\api\routes\_engine_shared.py'
+    r'd:\A.B.S.O.L.U.T.E\api\routes\_engine_shared.py'
 )
 # We can't import _engine_shared directly (it imports fastapi etc.)
 # Instead, replicate the routing logic with live PoincareDiskMetric:
@@ -81,7 +81,7 @@ print("=" * 70)
 
 # 5. Check Rust source for BigDecimal
 print("\n[5] Rust native extension (core/native_extension/src/lib.rs):")
-with open(r'e:\A.B.S.O.L.U.T.E\core\native_extension\src\lib.rs', 'r', encoding='utf-8') as f:
+with open(r'd:\A.B.S.O.L.U.T.E\core\native_extension\src\lib.rs', 'r', encoding='utf-8') as f:
     rust_src = f.read()
 bd_count = rust_src.count('BigDecimal')
 print(f"    'BigDecimal' occurrences in lib.rs: {bd_count}")

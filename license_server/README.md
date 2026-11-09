@@ -1,11 +1,20 @@
 # A.B.S.O.L.U.T.E. License Validation Server
 
-**Production-Ready License Management System with 7-Layer Anti-Piracy Defense**
+**License Management System with a multi-layer anti-piracy design**
 
 **Version:** 1.0.0  
 **Author:** Chief Architect (for Inventor Mironov Mykhailo Viktorovych)  
 **Classification:** ULTRA-SECRET  
-**Status:** Production-Ready (After Security Audit Remediation)
+**Status:** see `docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` §7 for the real,
+live-verified current state (2026-08-04 audit + same-day fixes) — this
+service is **not called by the live production gateway** (`api/gateway.py`
+does its own independent license enforcement in
+`api/middleware/license_checker.py`); the 10 real bugs found in this
+codebase (SQL injection, timing attack, predictable 2FA codes, broken
+DB interface, unreachable admin API, hardware-fingerprint mismatch, and
+others) have all been fixed and live-tested (`tests/unit/test_license_server_deep_audit.py`,
+62/62 passing), but "Production-Ready" below describes the original design
+intent, not an independently re-verified deployment claim.
 
 ---
 
@@ -216,6 +225,13 @@ Embeds invisible markers in computational results:
 ---
 
 ## Security
+
+> **2026-08-04 audit note:** this section describes the intended design.
+> The real, current per-module status (which layers are actually wired
+> into a live route vs. tested-but-unwired vs. fixed-today) is in
+> `docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` §7.5. Client labs are
+> **not** required to integrate with all layers below — see that table
+> for what's actually load-bearing for a civilian-only deployment.
 
 ### 7-Layer Defense Architecture
 

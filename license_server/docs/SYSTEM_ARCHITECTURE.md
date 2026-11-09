@@ -6,6 +6,10 @@
 **Authors:** Inventor Mironov Mykhailo Viktorovych & Chief Architect  
 **Status:** ✅ Production-Ready
 
+> **2026-08-04 audit note:** real current per-module status —
+> `../../docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` §7. In particular,
+> this service is not called by the live production gateway.
+
 ---
 
 ## 📋 TABLE OF CONTENTS

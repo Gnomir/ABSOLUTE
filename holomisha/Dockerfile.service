@@ -1,6 +1,6 @@
 # holomisha Ψ — O(√N) linear verification service
 # NO numpy / NO scipy — pure Decimal via linear_math_lib (project rule)
-# Build context: project root (E:\A.B.S.O.L.U.T.E)
+# Build context: project root (D:\A.B.S.O.L.U.T.E)
 #
 # Usage (from project root):
 #   docker build -f holomisha/Dockerfile.service -t realityforge-holomisha .

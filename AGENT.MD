@@ -277,14 +277,14 @@ git commit -m "session N: description"
 
 **Рівень 2 — Зовнішній диск (щотижня):**
 ```
-E:\A.B.S.O.L.U.T.E\ → скопіювати на окремий USB/HDD
+D:\A.B.S.O.L.U.T.E\ → скопіювати на окремий USB/HDD
 Включаючи: data/, PATENT/, .env (зашифрований)
 ```
 
 **Рівень 3 — Encrypted archive (щомісяця):**
 ```bash
 # 7-zip AES-256 + strong password (тільки Винахіднику відомий)
-7z a -p -mhe=on backup_ABSOLUTE_YYYYMM.7z E:\A.B.S.O.L.U.T.E\
+7z a -p -mhe=on backup_ABSOLUTE_YYYYMM.7z D:\A.B.S.O.L.U.T.E\
 ```
 
 **Пріоритетні файли для backup:**
@@ -525,19 +525,19 @@ def list_tools():
 
 ```bash
 # MCP Server
-cd E:\A.B.S.O.L.U.T.E\mcp_server
+cd D:\A.B.S.O.L.U.T.E\mcp_server
 PYTHONIOENCODING=utf-8 python -m pytest tests/test_mcp_v2.py -q
 
 # up-cli (math commands)
-cd E:\A.B.S.O.L.U.T.E\up-cli
+cd D:\A.B.S.O.L.U.T.E\up-cli
 PYTHONIOENCODING=utf-8 python -m pytest tests/test_math_commands.py -v
 
 # aqoe-cli
-cd E:\A.B.S.O.L.U.T.E\aqoe-cli
+cd D:\A.B.S.O.L.U.T.E\aqoe-cli
 PYTHONIOENCODING=utf-8 python -m pytest -q
 
 # Core A.B.S.O.L.U.T.E. (швидкий)
-cd E:\A.B.S.O.L.U.T.E\mcp_server
+cd D:\A.B.S.O.L.U.T.E\mcp_server
 TEST_MODE=true PYTHONIOENCODING=utf-8 python -m pytest \
   tests/unit/test_wasm_bridge.py \
   tests/unit/test_industry_modules.py \
@@ -545,11 +545,11 @@ TEST_MODE=true PYTHONIOENCODING=utf-8 python -m pytest \
   --tb=short -q
 
 # Developer Portal Python
-cd E:\A.B.S.O.L.U.T.E\mcp_server
+cd D:\A.B.S.O.L.U.T.E\mcp_server
 PYTHONIOENCODING=utf-8 python -m pytest tests/unit/test_developer_*.py -q
 
 # Developer Portal Jest
-cd E:\A.B.S.O.L.U.T.E\web-platform
+cd D:\A.B.S.O.L.U.T.E\web-platform
 npx jest tests/unit/developer/ --passWithNoTests
 ```
 

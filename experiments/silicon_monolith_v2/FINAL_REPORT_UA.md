@@ -177,7 +177,7 @@ print("="*80)
 ### 2. Запустити
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E\experiments\silicon_monolith_v2
+cd d:\A.B.S.O.L.U.T.E\experiments\silicon_monolith_v2
 
 # Швидкий тест
 python run_comparison.py

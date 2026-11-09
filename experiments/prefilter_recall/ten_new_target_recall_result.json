@@ -5,7 +5,7 @@
     "n_inserted": 7811,
     "precognition_method": "target_aware_tanimoto_ranked",
     "n_precognition": 88,
-    "elapsed_ms": 1888.3034000009502,
+    "elapsed_ms": 1872.9607000004762,
     "recall_hits": 3,
     "recall_pct": 50.0,
     "caught": [
@@ -25,7 +25,7 @@
     "n_inserted": 7808,
     "precognition_method": "target_aware_tanimoto_ranked",
     "n_precognition": 88,
-    "elapsed_ms": 1603.0969000003097,
+    "elapsed_ms": 1622.6657000006526,
     "recall_hits": 3,
     "recall_pct": 100.0,
     "caught": [
@@ -41,7 +41,7 @@
     "n_inserted": 7806,
     "precognition_method": "target_aware_tanimoto_ranked",
     "n_precognition": 88,
-    "elapsed_ms": 1618.4503000004042,
+    "elapsed_ms": 1698.4528000011778,
     "recall_hits": 1,
     "recall_pct": 100.0,
     "caught": [
@@ -55,7 +55,7 @@
     "n_inserted": 7807,
     "precognition_method": "target_aware_tanimoto_ranked",
     "n_precognition": 88,
-    "elapsed_ms": 1582.705500000884,
+    "elapsed_ms": 1594.5034000014857,
     "recall_hits": 2,
     "recall_pct": 100.0,
     "caught": [
@@ -70,7 +70,7 @@
     "n_inserted": 7807,
     "precognition_method": "target_aware_tanimoto_ranked",
     "n_precognition": 88,
-    "elapsed_ms": 1562.4281000000337,
+    "elapsed_ms": 1610.5876000001444,
     "recall_hits": 2,
     "recall_pct": 100.0,
     "caught": [

@@ -148,7 +148,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
                     <span className="dot-online" />
                     {onClose && (
-                        <button onClick={onClose} className="lg:hidden" style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '0.2rem', marginLeft: '0.25rem' }} aria-label="Close menu">
+                        <button onClick={onClose} className="lg:hidden" style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '0.2rem', marginLeft: '0.25rem' }} aria-label="Закрити меню">
                             <X size={14} />
                         </button>
                     )}

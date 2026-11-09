@@ -1,0 +1,30 @@
+{
+  "records": [
+    {
+      "epoch": 1,
+      "val_loss": 2.805283784866333,
+      "train_loss": 3.1276983261108398,
+      "grad_norm": 27.983840560913087,
+      "entropy": 3.3317529360453286,
+      "health": 1.0,
+      "dominant_cause": "none",
+      "alpha_before": 1.0,
+      "alpha_after": 1.0,
+      "action": "increase",
+      "reason": "health 1.000 above threshold 0.9 -- training stable"
+    },
+    {
+      "epoch": 2,
+      "val_loss": 2.6310946146647134,
+      "train_loss": 2.7392061233520506,
+      "grad_norm": 10.531960010528564,
+      "entropy": 3.190704266230265,
+      "health": 0.75,
+      "dominant_cause": "overfitting",
+      "alpha_before": 1.0,
+      "alpha_after": 1.0,
+      "action": "hold",
+      "reason": "health 0.750 within normal range [0.6, 0.9]"
+    }
+  ]
+}

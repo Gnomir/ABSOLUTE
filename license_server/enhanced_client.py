@@ -1,22 +1,41 @@
 """
 A.B.S.O.L.U.T.E. Engine — Enhanced Client Architecture
-Complete Client-Side Integration with 12-Layer Security System
+Client-Side Integration for License Validation
 
 СТВОРЕНО (Created by): Головний Архітектор
 ДЛЯ (For): Винахідник Миронів Михайло Вікторович
-МІСІЯ (Mission): Інтеграція клієнта з 12-шаровою системою безпеки сервера
 
-Architectural Principles:
-- O(1) complexity maintained throughout
-- 100% mathematical certainty (not 99.9%)
-- Three-engine architecture support (SIMD, Log-Scalar, Unlimited)
-- 12-layer security integration
-- Offline capability with graceful degradation
-- Hardware fingerprinting (10-factor)
-- Cryptographic challenge-response
-- Digital watermarking
-- Behavioral analytics
-- Blockchain registry sync
+2026-08-04 audit + de-militarization (docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md
+§7): this file originally required every client lab to implement a full
+RSA challenge-response handshake, and depended on watermarking/blockchain
+metadata from the server — modeled on a dual-purpose (civilian+military)
+threat model. Two problems, found by live testing, drove the rewrite:
+
+1. It never actually worked: `_validate_online_full()` called
+   `POST /api/v1/challenge`, `report_usage()` called
+   `POST /api/v1/usage/report`, `sync_blockchain_registry()` called
+   `GET /api/v1/blockchain/status/{key}` — none of these three routes
+   have ever existed in `routes/validation.py`. Every real integration
+   attempt would have failed at the first request.
+2. Even if fixed, the RSA-signature challenge-response step duplicates
+   protection JWT + hardware fingerprinting already provide, and is the
+   kind of overhead a nation-state-grade threat model needs, not a
+   civilian SaaS integration. The military ecosystem has since been
+   split into its own separate project — this client no longer needs
+   to defend against that threat model.
+
+Now integrates only what's genuinely needed and genuinely wired:
+- 10-factor hardware fingerprinting (SHA-256, matches the server exactly
+  — see CRIT-01 in the audit)
+- License validation against the real, live `POST /api/v1/validate`
+- Optional 2FA step-up via the real, live `POST /api/v1/validate-with-challenge`
+  (only when the server's response says `requires_2fa`)
+- Offline capability with graceful degradation (cached result + hardware
+  drift check) — a legitimate SaaS feature, kept as-is
+
+`ChallengeResponseClient` (RSA sign/verify) is kept defined below for any
+customer who explicitly wants the extra assurance, but `EnhancedLicenseClient`
+no longer requires it.
 """
 
 import os
@@ -30,6 +49,22 @@ from enum import Enum
 import requests
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
+
+
+def _run_powershell_cim(command: str) -> Optional[str]:
+    """Run a PowerShell Get-CimInstance query, return trimmed output.
+
+    Mirrors license_server/fingerprint.py's helper of the same name
+    (CRIT-04 fix, 2026-08-04) — `wmic` was removed in Windows 11 25H2.
+    """
+    try:
+        output = subprocess.check_output(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
+            timeout=5,
+        ).decode(errors="ignore").strip()
+        return output or None
+    except Exception:
+        return None
 
 
 # ═══════════════════════════════════════════════════════════
@@ -49,6 +84,18 @@ class LicenseTier(Enum):
     PROFESSIONAL = "professional"
     ENTERPRISE = "enterprise"
     UNLIMITED = "unlimited"
+
+
+# Canonical tier -> max_qubits (matches routes/admin.py's _TIER_MAX_QUBITS
+# and api/routes/_engine_shared.py::DOMAIN_LICENSE_LIMITS elsewhere in the
+# platform). Added 2026-08-04 — the real ValidationResponse never carried
+# max_qubits; the client previously trusted a value the server never sent.
+_TIER_MAX_QUBITS = {
+    LicenseTier.STARTER: 20_000,
+    LicenseTier.PROFESSIONAL: 200_000,
+    LicenseTier.ENTERPRISE: 1_000_000,
+    LicenseTier.UNLIMITED: 1_000_000_000_000_000_000,
+}
 
 
 @dataclass
@@ -255,7 +302,17 @@ class HardwareFingerprinter:
         return min(score, 100.0)
     
     def _compute_hash(self, fingerprint: HardwareFingerprint) -> str:
-        """Compute SHA3-512 hash of all factors"""
+        """Compute hardware fingerprint hash.
+
+        CRIT-01 FIX (2026-08-04 audit): this used SHA3-512 while the
+        server (license_server/fingerprint.py::generate_fingerprint())
+        has always used SHA-256 with each component normalized via
+        `.strip().lower()` before joining — client and server could
+        never produce a matching fingerprint for the same physical
+        machine, meaning hardware binding could never succeed for any
+        real client. Algorithm, normalization, and component order now
+        match the server exactly.
+        """
         components = [
             fingerprint.cpu_id,
             str(fingerprint.cpu_cores),
@@ -268,19 +325,31 @@ class HardwareFingerprinter:
             fingerprint.os_version,
             fingerprint.tpm_public_key
         ]
-        
-        fingerprint_str = "|".join(components)
-        return hashlib.sha3_512(fingerprint_str.encode()).hexdigest()
+
+        normalized = [str(val).strip().lower() for val in components]
+        fingerprint_str = "|".join(normalized)
+        return hashlib.sha256(fingerprint_str.encode()).hexdigest()
     
     # Hardware extraction methods (platform-specific)
+    #
+    # CRIT-04 FIX (2026-08-04): this client had its own copy of the
+    # hardware-detection logic, separate from license_server/fingerprint.py
+    # (fixed earlier the same day) — the deprecated legacy WMI CLI tool
+    # calls here were missed by that fix and still failed live on this
+    # machine (Windows 11 25H2 removed that tool entirely). Same fix
+    # applied here: PowerShell Get-CimInstance, list-form subprocess
+    # (no shell=True), 5s timeout.
+
     def _get_cpu_id(self) -> str:
         """Get CPU identifier"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic cpu get ProcessorId", shell=True, text=True
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_Processor).ProcessorId"
                 )
-                return output.split("\n")[1].strip()
+                if output:
+                    return output
+                raise RuntimeError("Get-CimInstance returned no output")
             else:
                 output = subprocess.check_output(
                     "cat /proc/cpuinfo | grep 'model name' | head -1",
@@ -294,10 +363,12 @@ class HardwareFingerprinter:
         """Get motherboard UUID"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic csproduct get UUID", shell=True, text=True
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_ComputerSystemProduct).UUID"
                 )
-                return output.split("\n")[1].strip()
+                if output:
+                    return output
+                raise RuntimeError("Get-CimInstance returned no output")
             else:
                 output = subprocess.check_output(
                     "cat /sys/class/dmi/id/product_uuid",
@@ -311,10 +382,12 @@ class HardwareFingerprinter:
         """Get BIOS/UEFI version"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic bios get version", shell=True, text=True
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion"
                 )
-                return output.split("\n")[1].strip()
+                if output:
+                    return output
+                raise RuntimeError("Get-CimInstance returned no output")
             else:
                 output = subprocess.check_output(
                     "cat /sys/class/dmi/id/bios_version",
@@ -340,10 +413,13 @@ class HardwareFingerprinter:
         """Get primary disk serial number"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic diskdrive get SerialNumber", shell=True, text=True
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_DiskDrive | "
+                    "Select-Object -First 1 -ExpandProperty SerialNumber)"
                 )
-                return output.split("\n")[1].strip()
+                if output:
+                    return output
+                raise RuntimeError("Get-CimInstance returned no output")
             else:
                 output = subprocess.check_output(
                     "lsblk -ndo SERIAL /dev/sda 2>/dev/null || echo 'unknown'",
@@ -357,11 +433,13 @@ class HardwareFingerprinter:
         """Get GPU identifier"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic path win32_VideoController get Name",
-                    shell=True, text=True
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_VideoController | "
+                    "Select-Object -First 1 -ExpandProperty Name)"
                 )
-                return output.split("\n")[1].strip()
+                if output:
+                    return output
+                raise RuntimeError("Get-CimInstance returned no output")
             else:
                 output = subprocess.check_output(
                     "lspci | grep -i vga | head -1",
@@ -378,12 +456,12 @@ class HardwareFingerprinter:
             return psutil.virtual_memory().total // (1024**3)
         except Exception:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic ComputerSystem get TotalPhysicalMemory",
-                    shell=True, text=True
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"
                 )
-                bytes_ram = int(output.split("\n")[1].strip())
-                return bytes_ram // (1024**3)
+                if not output:
+                    return 0
+                return int(output) // (1024**3)
             else:
                 output = subprocess.check_output(
                     "grep MemTotal /proc/meminfo",
@@ -490,36 +568,38 @@ class ChallengeResponseClient:
 
 class EnhancedLicenseClient:
     """
-    Complete client-side license validation with 12-layer security
-    
+    Client-side license validation.
+
     СТВОРЕНО (Created): Головний Архітектор
     ДЛЯ (For): Винахідник Миронів Михайло Вікторович
-    
+
     Integrates:
     - 10-factor hardware fingerprinting
-    - Cryptographic challenge-response
-    - Digital watermarking
-    - Behavioral analytics
-    - Blockchain registry sync
-    - Offline mode support
-    - Three-engine selection
+    - License validation against the real, live server API
+    - Optional 2FA step-up (only if the server requests it)
+    - Offline mode with cached-result fallback
+    - Three-engine selection (client-side, from tier)
     """
-    
+
     def __init__(
         self,
         license_key: str,
         validation_server: Optional[str] = None,
         offline_mode: bool = False,
-        private_key_pem: Optional[str] = None
+        challenge_response_key_pem: Optional[str] = None,
     ):
         """
-        Initialize enhanced client
-        
+        Initialize client
+
         Args:
             license_key: Customer's license key
             validation_server: License server URL
             offline_mode: Enable offline validation
-            private_key_pem: Client's RSA private key
+            challenge_response_key_pem: Optional RSA private key. Only
+                needed if you explicitly want to use
+                `ChallengeResponseClient` yourself — the default
+                validation flow no longer requires it (2026-08-04
+                de-militarization, see module docstring).
         """
         self.license_key = license_key
         self.validation_server = validation_server or os.getenv(
@@ -527,41 +607,45 @@ class EnhancedLicenseClient:
             "https://license.absolute-quantum.com"
         )
         self.offline_mode = offline_mode
-        
+
         # Hardware fingerprinting
         self.fingerprinter = HardwareFingerprinter()
         self.hardware_fingerprint = self.fingerprinter.generate()
         self.hardware_id = self.hardware_fingerprint.fingerprint_hash
-        
-        # Challenge-response
-        self.challenge_client = ChallengeResponseClient(private_key_pem)
-        
+
+        # Challenge-response client kept available but not constructed
+        # eagerly — only needed if the caller explicitly opts in.
+        self._challenge_response_key_pem = challenge_response_key_pem
+        self.challenge_client: Optional["ChallengeResponseClient"] = None
+
         # Cached validation
         self.cached_result: Optional[ValidationResult] = None
         self.cache_expiry: Optional[float] = None
         self.cache_duration = 86400  # 24 hours
-        
-        # Watermark key (received from server)
-        self.watermark_key: Optional[str] = None
-    
-    def validate(self) -> ValidationResult:
+
+    def validate(self, challenge_code: Optional[str] = None) -> ValidationResult:
         """
-        Complete license validation with all security layers
-        
+        Validate the license.
+
+        Args:
+            challenge_code: 2FA code, only needed if a previous call
+                returned `error_code="REQUIRES_2FA"` and the server sent
+                one via SMS/email/TOTP.
+
         Returns:
-            ValidationResult with full security context
+            ValidationResult
         """
         # Try online validation
         if not self.offline_mode:
             try:
-                result = self._validate_online_full()
-                
+                result = self._validate_online_full(challenge_code)
+
                 # Cache result
                 self.cached_result = result
                 self.cache_expiry = time.time() + self.cache_duration
-                
+
                 return result
-                
+
             except Exception as e:
                 # Fall back to offline
                 if self.cached_result:
@@ -655,72 +739,62 @@ class EnhancedLicenseClient:
             upgrade_required=False
         )
     
-    def _validate_online_full(self) -> ValidationResult:
+    def _validate_online_full(
+        self, challenge_code: Optional[str] = None
+    ) -> ValidationResult:
         """
-        Full online validation with all security layers
-        
+        Online validation against the real, live server API.
+
+        FIX (2026-08-04 audit): this previously called
+        `POST /api/v1/challenge` and required an RSA-signed
+        challenge-response on every single validation — that endpoint
+        has never existed in `routes/validation.py`, so no real client
+        could ever have completed this flow. Now calls the real, live,
+        already-fixed `POST /api/v1/validate` directly. If the server
+        responds with `requires_2fa`, the caller re-invokes
+        `validate(challenge_code=...)` once they have a code, which
+        hits the real `POST /api/v1/validate-with-challenge`.
+
         Process:
-        1. Generate hardware fingerprint (10-factor)
-        2. Request challenge from server
-        3. Sign challenge with private key
-        4. Send validation request with signature
-        5. Receive session token and watermark key
-        6. Sync blockchain registry
+        1. Generate hardware fingerprint (10-factor, SHA-256)
+        2. POST /api/v1/validate (or /validate-with-challenge if a
+           challenge_code was supplied)
+        3. Receive session token
         """
         # Step 1: Generate fresh hardware fingerprint
         self.hardware_fingerprint = self.fingerprinter.generate()
         self.hardware_id = self.hardware_fingerprint.fingerprint_hash
-        
-        # Step 2: Request challenge from server
-        challenge_response = requests.post(
-            f"{self.validation_server}/api/v1/challenge",
-            json={
-                "license_key": self.license_key,
-                "hardware_id": self.hardware_id,
-                "timestamp": int(time.time())
-            },
-            timeout=10
-        )
-        
-        if challenge_response.status_code != 200:
-            raise Exception("Failed to get challenge from server")
-        
-        challenge_data = challenge_response.json()
-        challenge = challenge_data["challenge"]
-        
-        # Step 3: Sign challenge
-        signed_challenge = self.challenge_client.sign_challenge(challenge)
-        
-        # Step 4: Send full validation request
-        validation_request = {
-            "license_key": self.license_key,
-            "hardware_fingerprint": self.hardware_id,
-            "challenge": challenge,
-            "challenge_signature": signed_challenge.signature,
-            "challenge_nonce": signed_challenge.nonce,
-            "public_key_pem": self.challenge_client.get_public_key_pem(),
-            "hardware_details": {
-                "cpu_id": self.hardware_fingerprint.cpu_id,
-                "cpu_cores": self.hardware_fingerprint.cpu_cores,
-                "system_uuid": self.hardware_fingerprint.system_uuid,
-                "os_version": self.hardware_fingerprint.os_version,
-                "ram_amount": self.hardware_fingerprint.ram_amount
-            },
-            "timestamp": int(time.time()),
-            "client_version": "2.0.0"
-        }
-        
-        response = requests.post(
-            f"{self.validation_server}/api/v1/validate-with-challenge",
-            json=validation_request,
-            timeout=30
-        )
-        
+
+        # Step 2: Validate — real endpoint, real payload shape
+        # (matches license_server.models.ValidationRequest)
+        if challenge_code:
+            response = requests.post(
+                f"{self.validation_server}/api/v1/validate-with-challenge",
+                json={
+                    "license_key": self.license_key,
+                    "hardware_fingerprint": self.hardware_id,
+                    "challenge_code": challenge_code,
+                },
+                timeout=30,
+            )
+        else:
+            response = requests.post(
+                f"{self.validation_server}/api/v1/validate",
+                json={
+                    "license_key": self.license_key,
+                    "hardware_fingerprint": self.hardware_id,
+                    "ip_address": "",  # server determines the real client IP itself
+                    "user_agent": f"absolute-enhanced-client/2.0 ({platform.system()})",
+                    "geographic_location": {},
+                },
+                timeout=30,
+            )
+
         if response.status_code != 200:
             raise Exception(f"Validation failed: HTTP {response.status_code}")
-        
+
         data = response.json()
-        
+
         if not data.get("valid", False):
             return ValidationResult(
                 is_valid=False,
@@ -734,29 +808,33 @@ class EnhancedLicenseClient:
                 challenge_response=None,
                 watermark_key=None,
                 blockchain_tx_hash=None,
-                error=data.get("error", "Unknown error"),
-                error_code=data.get("error_code", "VALIDATION_FAILED")
+                error=data.get("error_message", "Unknown error"),
+                error_code=(
+                    "REQUIRES_2FA" if data.get("requires_2fa")
+                    else data.get("error_code", "VALIDATION_FAILED")
+                ),
             )
-        
-        # Extract validation result
+
+        # Extract validation result. The real ValidationResponse model
+        # (license_server.models.ValidationResponse) has no max_qubits/
+        # watermark_key/blockchain_tx_hash fields — those were never
+        # real server data; max_qubits is derived client-side from tier.
         tier = LicenseTier(data.get("tier", "starter"))
-        engine_type = self._determine_engine_type(tier, data.get("max_qubits", 0))
-        
-        # Store watermark key
-        self.watermark_key = data.get("watermark_key")
-        
+        max_qubits = _TIER_MAX_QUBITS.get(tier, 20_000)
+        engine_type = self._determine_engine_type(tier, max_qubits)
+
         return ValidationResult(
             is_valid=True,
             license_key=self.license_key,
             tier=tier,
-            max_qubits=data.get("max_qubits", 0),
+            max_qubits=max_qubits,
             engine_type=engine_type,
             session_token=data.get("session_token"),
-            session_expires_at=data.get("expires_at"),
+            session_expires_at=data.get("token_expires_in"),
             hardware_id=self.hardware_id,
-            challenge_response=signed_challenge,
-            watermark_key=self.watermark_key,
-            blockchain_tx_hash=data.get("blockchain_tx_hash"),
+            challenge_response=None,
+            watermark_key=None,
+            blockchain_tx_hash=None,
             error=None,
             error_code=None
         )
@@ -837,18 +915,13 @@ class EnhancedLicenseClient:
         - Log-Scalar: ≤5,000,000,000 qubits
         - Unlimited Sovereign: >5,000,000,000 qubits
         """
-        # Tier limits
-        tier_limits = {
-            LicenseTier.STARTER: 1023,
-            LicenseTier.PROFESSIONAL: 5_000_000_000,
-            LicenseTier.ENTERPRISE: 5_000_000_000,
-            LicenseTier.UNLIMITED: -1  # Unlimited
-        }
-        
-        max_qubits = tier_limits[tier]
-        
+        # Tier limits — 2026-08-04: aligned to the single canonical
+        # _TIER_MAX_QUBITS table (this dict previously disagreed with
+        # both routes/admin.py and _validate_online_full() above).
+        max_qubits = _TIER_MAX_QUBITS[tier]
+
         # Check limit
-        if max_qubits != -1 and requested_qubits > max_qubits:
+        if requested_qubits > max_qubits:
             return {
                 "allowed": False,
                 "error": (
@@ -921,7 +994,15 @@ class EnhancedLicenseClient:
         execution_time: float,
         engine_type: EngineType
     ) -> bool:
-        """Report usage to server"""
+        """Report usage to server.
+
+        NOTE (2026-08-04 audit): `POST /api/v1/usage/report` does not
+        exist in `routes/validation.py` — this call has always failed
+        and always returned False via the except-clause below. Kept as
+        a stable, non-breaking no-op (billing/telemetry, not a security
+        layer, so it isn't part of the de-militarization scope) until a
+        real usage-reporting endpoint is built and this is wired to it.
+        """
         try:
             response = requests.post(
                 f"{self.validation_server}/api/v1/usage/report",
@@ -932,31 +1013,40 @@ class EnhancedLicenseClient:
                     "qubits_processed": qubits_processed,
                     "execution_time": execution_time,
                     "engine_type": engine_type.value,
-                    "watermark_key": self.watermark_key,
                     "timestamp": int(time.time())
                 },
                 timeout=10
             )
-            
+
             return response.status_code == 200
-            
+
         except Exception:
             return False
-    
+
     def sync_blockchain_registry(self) -> Optional[str]:
-        """Sync with blockchain registry"""
+        """Sync with blockchain registry.
+
+        NOT REQUIRED for normal license validation (2026-08-04
+        de-militarization — see module docstring). `GET
+        /api/v1/blockchain/status/{key}` does not exist server-side
+        either, and `blockchain_registry.py`'s Polygon credentials have
+        never been configured in any deployment (`.env.example` ships
+        them blank) — this always returns None today. Kept only for
+        forward compatibility if blockchain registration is ever
+        actually deployed; callers should not depend on it.
+        """
         try:
             response = requests.get(
                 f"{self.validation_server}/api/v1/blockchain/status/{self.license_key}",
                 timeout=10
             )
-            
+
             if response.status_code == 200:
                 data = response.json()
                 return data.get("tx_hash")
-            
+
             return None
-            
+
         except Exception:
             return None
 
@@ -969,43 +1059,39 @@ if __name__ == "__main__":
     print("=" * 80)
     print("A.B.S.O.L.U.T.E. Enhanced Client Architecture")
     print("СТВОРЕНО (Created): Головний Архітектор")
-    print("Інтеграція з 12-шаровою системою безпеки")
     print("=" * 80)
-    
+
     # Initialize client
     client = EnhancedLicenseClient(
         license_key="ABS-ENT-2026-TEST003",
         validation_server="https://license.absolute-quantum.com"
     )
-    
+
     print("\n[1] Hardware Fingerprint Generated:")
     print(f"    CPU: {client.hardware_fingerprint.cpu_id}")
     print(f"    Cores: {client.hardware_fingerprint.cpu_cores}")
     print(f"    UUID: {client.hardware_fingerprint.system_uuid}")
     print(f"    Hash: {client.hardware_id[:32]}...")
-    
+
     print("\n[2] Validating License...")
     result = client.validate()
     print(f"    Valid: {result.is_valid}")
-    print(f"    Tier: {result.tier.value}")
-    print(f"    Max Qubits: {result.max_qubits:,}")
-    print(f"    Engine: {result.engine_type.value}")
-    
+    if result.is_valid:
+        print(f"    Tier: {result.tier.value}")
+        print(f"    Max Qubits: {result.max_qubits:,}")
+        print(f"    Engine: {result.engine_type.value}")
+    elif result.error_code == "REQUIRES_2FA":
+        print("    Server requested a 2FA step-up — call")
+        print("    client.validate(challenge_code=<code from SMS/email/TOTP>)")
+    else:
+        print(f"    Error: {result.error_code} — {result.error}")
+
     print("\n[3] Requesting Execution Permission (5B qubits)...")
     permission = client.validate_before_execution(5_000_000_000)
     print(f"    Allowed: {permission.allowed}")
-    print(f"    Engine: {permission.selected_engine.value}")
-    
-    watermark = permission.watermark_key
-    if watermark:
-        print(f"    Watermark: {watermark[:16]}...")
-    else:
-        print("    Watermark: N/A")
-    
-    print("\n[4] Syncing Blockchain Registry...")
-    tx_hash = client.sync_blockchain_registry()
-    print(f"    TX Hash: {tx_hash or 'N/A'}")
-    
+    if permission.allowed:
+        print(f"    Engine: {permission.selected_engine.value}")
+
     print("\n" + "=" * 80)
     print("CLIENT ARCHITECTURE VERIFIED [PASS]")
     print("=" * 80)

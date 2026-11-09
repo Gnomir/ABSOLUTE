@@ -4,13 +4,13 @@
 
   console.error
     Profile fetch error: Error: Backend unavailable
-        at E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:84:27
-        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:305:39
-        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:312:13
-        at mockConstructor (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:102:19)
-        at GET (E:\A.B.S.O.L.U.T.E\web-platform\app\api\settings\profile\route.ts:17:32)
+        at D:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:84:27
+        at D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:305:39
+        at D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:312:13
+        at mockConstructor (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:102:19)
+        at GET (D:\A.B.S.O.L.U.T.E\web-platform\app\api\settings\profile\route.ts:17:32)
         at processTicksAndRejections (node:internal/process/task_queues:103:5)
-        at Object.<anonymous> (E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:89:30)
+        at Object.<anonymous> (D:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:89:30)
 
     [0m [90m 49 |[39m         } [36mas[39m [33mApiResponse[39m[33m<[39m[33mUserProfile[39m[33m>[39m)[33m;[39m
      [90m 50 |[39m     } [36mcatch[39m (error) {
@@ -62,13 +62,13 @@ FAIL tests/unit/api/settings-preferences.test.ts
 
   console.error
     Profile update error: Error: Backend error
-        at E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:284:27
-        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:305:39
-        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:312:13
-        at mockConstructor (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:102:19)
-        at PUT (E:\A.B.S.O.L.U.T.E\web-platform\app\api\settings\profile\route.ts:84:32)
+        at D:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:284:27
+        at D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:305:39
+        at D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:312:13
+        at mockConstructor (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-mock\build\index.js:102:19)
+        at PUT (D:\A.B.S.O.L.U.T.E\web-platform\app\api\settings\profile\route.ts:84:32)
         at processTicksAndRejections (node:internal/process/task_queues:103:5)
-        at Object.<anonymous> (E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:293:30)
+        at Object.<anonymous> (D:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\settings-profile.test.ts:293:30)
 
     [0m [90m 116 |[39m         } [36mas[39m [33mApiResponse[39m[33m<[39m[33mUserProfile[39m[33m>[39m)[33m;[39m
      [90m 117 |[39m     } [36mcatch[39m (error) {
@@ -215,23 +215,23 @@ FAIL tests/unit/api/admin-settings.test.ts
 
   console.error
     Auth verification failed: Error: Network error
-        at Object.<anonymous> (E:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\auth.test.ts:89:56)
-        at Promise.finally.completed (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1557:28)
+        at Object.<anonymous> (D:\A.B.S.O.L.U.T.E\web-platform\tests\unit\api\auth.test.ts:89:56)
+        at Promise.finally.completed (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1557:28)
         at new Promise (<anonymous>)
-        at callAsyncCircusFn (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1497:10)
-        at _callCircusTest (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1007:40)
+        at callAsyncCircusFn (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1497:10)
+        at _callCircusTest (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1007:40)
         at processTicksAndRejections (node:internal/process/task_queues:103:5)
-        at _runTest (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:947:3)
-        at E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:849:7
-        at _runTestsForDescribeBlock (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:862:11)
-        at _runTestsForDescribeBlock (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:857:11)
-        at _runTestsForDescribeBlock (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:857:11)
-        at run (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:761:3)
-        at runAndTransformResultsToJestFormat (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1918:21)
-        at jestAdapter (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\runner.js:101:19)
-        at runTestInternal (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:275:16)
-        at runTest (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:343:7)
-        at Object.worker (E:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:497:12)
+        at _runTest (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:947:3)
+        at D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:849:7
+        at _runTestsForDescribeBlock (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:862:11)
+        at _runTestsForDescribeBlock (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:857:11)
+        at _runTestsForDescribeBlock (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:857:11)
+        at run (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:761:3)
+        at runAndTransformResultsToJestFormat (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\jestAdapterInit.js:1918:21)
+        at jestAdapter (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-circus\build\runner.js:101:19)
+        at runTestInternal (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:275:16)
+        at runTest (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:343:7)
+        at Object.worker (D:\A.B.S.O.L.U.T.E\web-platform\node_modules\jest-runner\build\testWorker.js:497:12)
 
     [0m [90m 52 |[39m         }[33m;[39m
      [90m 53 |[39m     } [36mcatch[39m (error) {

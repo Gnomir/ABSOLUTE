@@ -52,7 +52,7 @@ experiments/silicon_monolith_v2/
 ### Крок 1: Генерація Даних
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E\experiments\silicon_monolith_v2
+cd d:\A.B.S.O.L.U.T.E\experiments\silicon_monolith_v2
 
 python test_datasets\generate_synthetic.py --samples 10000 --features 64
 ```

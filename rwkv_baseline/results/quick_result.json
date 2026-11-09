@@ -1,0 +1,20 @@
+{
+  "name": "rwkv",
+  "epochs": 2,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 3.1275981426239015,
+      "val_loss": 2.8048489888509116,
+      "elapsed_s": 1.29
+    },
+    {
+      "epoch": 2,
+      "train_loss": 2.7387786865234376,
+      "val_loss": 2.678328196207682,
+      "elapsed_s": 2.68
+    }
+  ],
+  "final_val_loss": 2.678328196207682,
+  "total_time_s": 2.68
+}

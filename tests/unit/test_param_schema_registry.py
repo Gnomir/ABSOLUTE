@@ -21,8 +21,6 @@ from api.db.param_schema_registry import (
     SCHEMA_BY_KEY,
     SCHEMA_BY_MODULE,
     PHARMA_SCHEMA,
-    LOGISTICS_SCHEMA,
-    FINANCE_SCHEMA,
     DEFENSE_SCHEMA,
     GOVERNMENT_SCHEMA,
     CHEMISTRY_SCHEMA,
@@ -47,13 +45,11 @@ REQUIRED_FIELDS = {
 }
 
 EXPECTED_MODULES = {
-    "pharma", "logistics", "finance", "defense", "government", "chemistry", "uit"
+    "pharma", "defense", "government", "chemistry", "uit"
 }
 
 MIN_COUNTS = {
     "pharma": 20,
-    "logistics": 12,
-    "finance": 12,
     "defense": 12,
     "government": 8,
     "chemistry": 3,
@@ -70,14 +66,12 @@ class TestAllSchemasSanity:
         assert len(ALL_SCHEMAS) > 0
 
     def test_total_count_reasonable(self):
-        # Registry should have at least 80 configurable parameters
-        assert len(ALL_SCHEMAS) >= 80
+        # Registry should have at least 60 configurable parameters
+        assert len(ALL_SCHEMAS) >= 60
 
     def test_sum_of_module_schemas_equals_all(self):
         total = (
             len(PHARMA_SCHEMA)
-            + len(LOGISTICS_SCHEMA)
-            + len(FINANCE_SCHEMA)
             + len(DEFENSE_SCHEMA)
             + len(GOVERNMENT_SCHEMA)
             + len(CHEMISTRY_SCHEMA)
@@ -475,16 +469,6 @@ class TestKnownParameterValues:
         assert e["is_fixed"] is True
         assert e["min_tier"] in ("enterprise", "unlimited")
 
-    def test_finance_mc_simulations_default(self):
-        e = get_schema("finance.var.default_simulations")
-        assert e["default_value"] == 10000
-        assert e["data_type"] == "int"
-
-    def test_finance_confidence_level_default(self):
-        e = get_schema("finance.var.default_confidence_level_pct")
-        assert e["default_value"] == 99.0   # stored as percentage (99 = 99%)
-        assert 90.0 <= e["default_value"] <= 100.0
-
     def test_defense_sitrep_go_threshold(self):
         e = get_schema("defense.sitrep.go_threshold")
         assert e["default_value"] == 0.75
@@ -494,11 +478,6 @@ class TestKnownParameterValues:
         e = get_schema("government.procurement.standstill_days")
         assert e["default_value"] == 10
         assert e["is_fixed"] is True
-
-    def test_logistics_hos_max_driving_minutes(self):
-        e = get_schema("logistics.hos.max_continuous_driving_min")
-        assert e["default_value"] == 270
-        assert e["min_tier"] == "starter"
 
     def test_uit_max_iterations_default(self):
         e = get_schema("uit.synthesis.max_iterations")

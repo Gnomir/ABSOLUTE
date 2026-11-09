@@ -15,7 +15,7 @@ from core.manifold_geometric_optimizer import (
 import sys
 import time
 import math
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
 
 
 # ── tho30 data ──────────────────────────────────────────────────────

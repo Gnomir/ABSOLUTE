@@ -11,7 +11,6 @@ import math
 import sys
 import types
 from pathlib import Path
-from unittest.mock import MagicMock
 
 # up-cli/tests -> up-cli/src
 _UPCLI_SRC = Path(__file__).parent.parent / "src"
@@ -60,10 +59,16 @@ _rs.vqe_gradient_chain_rule  = _vqe_gradient_chain_rule
 _rs.check_gradient_stability = _check_gradient_stability
 sys.modules["core.riemann_sphere"] = _rs
 
-# core.ricci_flow — cmd_ricci also does `import numpy as np` directly,
-# so it will still return 1 when numpy is absent; stub here for completeness
-_rf = MagicMock()
-sys.modules["core.ricci_flow"] = _rf
+# core.ricci_flow — numpy-only (no other exotic deps), loads fine directly.
+# NOTE: a bare MagicMock() stub here previously broke cmd_ricci at runtime:
+# `smoothed, iterations, history = ricci_flow_smooth(...)` unpacked the
+# auto-generated MagicMock call-result, whose default __iter__ yields zero
+# items -> "ValueError: not enough values to unpack (expected 3, got 0)".
+# The comment that used to justify the stub ("numpy is absent") is false in
+# this environment (numpy is installed), so cmd_ricci always reaches the
+# real call and needs a real 3-tuple back.
+_load_direct("core.ricci_flow",
+             _ABS_ROOT / "core" / "ricci_flow.py")
 
 import pytest
 from up import cmd_poincare, cmd_ricci, cmd_riemann, build_parser

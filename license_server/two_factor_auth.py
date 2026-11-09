@@ -6,7 +6,8 @@ Author: Chief Architect (for Inventor Mironov Mykhailo Viktorovych)
 Mission: Security without friction
 """
 
-import random
+import hmac
+import secrets
 from typing import Dict, Optional
 from dataclasses import dataclass
 import redis.asyncio as redis
@@ -97,8 +98,10 @@ class TwoFactorAuthenticator:
         
         # Optional 2FA for medium risk
         if risk_score >= self.config.low_risk_threshold:
-            # 50% chance based on risk
-            return random.random() < risk_score
+            # 50% chance based on risk (SystemRandom — no reason to use
+            # the non-cryptographic `random` module in a security module,
+            # even for a soft probabilistic gate)
+            return secrets.SystemRandom().random() < risk_score
         
         return False
     
@@ -185,7 +188,13 @@ class TwoFactorAuthenticator:
             }
         
         # Verify code
-        if code == stored_code:
+        # SEC-01 FIX (2026-08-04 audit): constant-time comparison —
+        # `==` on secret-derived strings leaks timing information an
+        # attacker can use to guess the code digit-by-digit.
+        stored_code_str = (
+            stored_code.decode() if isinstance(stored_code, bytes) else stored_code
+        )
+        if hmac.compare_digest(code, stored_code_str):
             # Success - clear code
             await self.redis.delete(f"2fa_code:{destination}")
             await self.redis.delete(attempts_key)
@@ -226,11 +235,24 @@ class TwoFactorAuthenticator:
         
         # Store secret
         await self.redis.set(f"totp_secret:{user_id}", secret)
-        
+
+        # Render QR server-side — never send the provisioning URI
+        # (which embeds the raw TOTP secret) to a third-party service.
+        # Matches api/routes/auth.py::setup_2fa_totp(), fixed for the
+        # same reason 2026-08-03.
+        import base64
+        import io
+        import qrcode
+
+        img = qrcode.make(totp_uri)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        qr_data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
         return {
             "secret": secret,
             "uri": totp_uri,
-            "qr_code_url": f"https://api.qrserver.com/v1/create-qr-code/?size=200x200&data={totp_uri}"
+            "qr_code_url": qr_data_url,
         }
     
     async def verify_totp(self, user_id: str, code: str) -> bool:
@@ -246,9 +268,15 @@ class TwoFactorAuthenticator:
         return totp.verify(code, valid_window=1)
     
     def _generate_code(self) -> str:
-        """Generate random verification code"""
+        """Generate cryptographically secure verification code.
+
+        SEC-01 FIX (2026-08-04 audit): `random.randint()` is a
+        Mersenne-Twister PRNG — not cryptographically secure. Its
+        internal state can be recovered from ~624 consecutive outputs,
+        making 2FA codes predictable. `secrets` uses the OS CSPRNG.
+        """
         return ''.join(
-            [str(random.randint(0, 9)) for _ in range(self.config.code_length)]
+            secrets.choice("0123456789") for _ in range(self.config.code_length)
         )
     
     async def _send_sms(self, phone_number: str, code: str):

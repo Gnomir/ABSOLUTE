@@ -235,7 +235,7 @@ Predict protein secondary structure using VITAEngine.
 ```
 
 **Notes:**
-- Uses 2 qubits per residue (energy-based screening)
+- Uses 6 qubits per residue (energy-based screening)
 - Provides secondary structure prediction (alpha helix, beta sheet)
 - Does NOT generate 3D atomic coordinates
 - Maximum sequence length: 5,000 residues
@@ -492,7 +492,7 @@ curl https://api.absolute-quantum.com/api/v1/chemistry/operations \
 | VQE Compute | O(qubits²) | Depends on molecule size |
 | Bond Analysis | O(bonds × qubits) | Linear in number of bonds |
 | Reaction Kinetics | O(reactants × qubits) | Arrhenius calculation |
-| Protein Folding | O(residues) | 2 qubits per residue |
+| Protein Folding | O(residues) | 6 qubits per residue |
 | Binding Energy | O(mol1 + mol2) | Pairwise interaction |
 | Molecular Dynamics | O(steps × atoms) | Time evolution |
 | Reaction Enthalpy | O(compounds) | Hess's Law summation |

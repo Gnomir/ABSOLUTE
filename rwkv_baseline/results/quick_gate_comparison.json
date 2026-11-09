@@ -1,0 +1,62 @@
+{
+  "plain": {
+    "name": "rwkv_plain",
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.1275981426239015,
+        "val_loss": 2.8048489888509116,
+        "elapsed_s": 1.13
+      },
+      {
+        "epoch": 2,
+        "train_loss": 2.7387786865234376,
+        "val_loss": 2.678328196207682,
+        "elapsed_s": 2.32
+      }
+    ],
+    "final_val_loss": 2.678328196207682,
+    "total_time_s": 2.32
+  },
+  "aqua_gate": {
+    "name": "rwkv_aqua_gate",
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.120292377471924,
+        "val_loss": 2.7975799242655435,
+        "elapsed_s": 1.31
+      },
+      {
+        "epoch": 2,
+        "train_loss": 2.733299207687378,
+        "val_loss": 2.667809168497721,
+        "elapsed_s": 2.47
+      }
+    ],
+    "final_val_loss": 2.667809168497721,
+    "total_time_s": 2.47
+  },
+  "aqua_phasekey": {
+    "name": "rwkv_aqua_phasekey",
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.1276983261108398,
+        "val_loss": 2.805283784866333,
+        "elapsed_s": 1.19
+      },
+      {
+        "epoch": 2,
+        "train_loss": 2.7392061233520506,
+        "val_loss": 2.678966760635376,
+        "elapsed_s": 2.34
+      }
+    ],
+    "final_val_loss": 2.678966760635376,
+    "total_time_s": 2.34
+  }
+}

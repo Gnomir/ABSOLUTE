@@ -1,6 +1,7 @@
 'use client';
 
-import { Blocks, Beaker, Wrench, FlaskConical } from 'lucide-react';
+import Link from 'next/link';
+import { Blocks, Beaker, Wrench, FlaskConical, Package, Terminal, Plug, ExternalLink } from 'lucide-react';
 import { HelpLink } from '@/components/HelpLink';
 
 // K-355 (21.09.2026, партнерське прохання): "додай ще якийсь корисний
@@ -20,6 +21,41 @@ const STATS = [
     { icon: Beaker, value: '19', label: 'лабораторних плагінів (Schrödinger, KNIME, ChemDraw, Jupyter…)' },
     { icon: Wrench, value: '4', label: 'CLI/REST-інструменти (Postman, OpenAPI, SDF API)' },
     { icon: FlaskConical, value: '1607+', label: 'тестів на весь каталог — живо, не оцінка' },
+];
+
+// K-360 (21.09.2026, партнерське прохання): "додати ссилку на
+// репозиторій, встановлення CLI утіліти, та МСП [MCP]" -- партнер
+// підтвердив (AskUserQuestion): (1) основний моно-репозиторій приватний
+// і містить ULTRA-SECRET ядро (CLAUDE.md) -- публічне посилання на
+// нього або марне для гостя без доступу, або ризиковане; натомість
+// pip-пакети `aqoe`/`aqoe-cli` реально опубліковані й публічно
+// доступні (живо перевірено curl -o /dev/null -w "%{http_code}" --
+// pypi.org/project/aqoe-cli/ і /project/aqoe/ -- обидва 200 OK), тож
+// "репозиторій" тут веде саме на PyPI, не на github.com/Gnomir/ABSOLUTE;
+// (2) МСП = Model Context Protocol -- той самий install_cmd, що вже в
+// довіднику (HelpContent.tsx, CatalogItem 'MCP Server v2').
+const QUICKSTART = [
+    {
+        icon: Package,
+        label: 'РЕПОЗИТОРІЙ ПАКЕТІВ',
+        text: 'PyPI: aqoe, aqoe-cli',
+        href: 'https://pypi.org/project/aqoe-cli/',
+        external: true,
+    },
+    {
+        icon: Terminal,
+        label: 'ВСТАНОВЛЕННЯ CLI',
+        text: 'pip install aqoe-cli',
+        href: '/help#integrations',
+        external: false,
+    },
+    {
+        icon: Plug,
+        label: 'MCP-СЕРВЕР',
+        text: '# Claude → Settings → MCP → add aqoe-mcp-server',
+        href: '/help#integrations',
+        external: false,
+    },
 ];
 
 export default function IntegrationsBlock() {
@@ -54,6 +90,35 @@ export default function IntegrationsBlock() {
                                     {stat.label}
                                 </div>
                             </div>
+                        );
+                    })}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1px', background: 'var(--border)', border: '1px solid var(--border)', marginBottom: '1.5rem' }}>
+                    {QUICKSTART.map((item) => {
+                        const Icon = item.icon;
+                        const content = (
+                            <div style={{ background: 'var(--bg-panel)', padding: '1rem 1.2rem', height: '100%', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                    <Icon size={13} style={{ color: 'var(--cyan)', flexShrink: 0 }} />
+                                    <span className="font-data" style={{ fontSize: '0.66rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-primary)' }}>
+                                        {item.label}
+                                    </span>
+                                    {item.external && <ExternalLink size={10} style={{ color: 'var(--text-ghost)', marginLeft: 'auto' }} />}
+                                </div>
+                                <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--mint)', wordBreak: 'break-word' }}>
+                                    {item.text}
+                                </code>
+                            </div>
+                        );
+                        return item.external ? (
+                            <a key={item.label} href={item.href} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', display: 'block' }}>
+                                {content}
+                            </a>
+                        ) : (
+                            <Link key={item.label} href={item.href} style={{ textDecoration: 'none', display: 'block' }}>
+                                {content}
+                            </Link>
                         );
                     })}
                 </div>

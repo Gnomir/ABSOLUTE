@@ -1,10 +1,18 @@
 # A.B.S.O.L.U.T.E. Quantum Engine
 
-[![Version](https://img.shields.io/badge/version-3.0.0-blue.svg)](https://marketplace.visualstudio.com/items?itemName=realityforge.absolute-quantum)
+[![Version](https://img.shields.io/badge/version-4.0.0-blue.svg)](https://marketplace.visualstudio.com/items?itemName=realityforge.absolute-quantum)
 [![License](https://img.shields.io/badge/license-Proprietary-red.svg)](LICENSE)
 [![VS Code](https://img.shields.io/badge/vscode-^1.85.0-blue.svg)](https://code.visualstudio.com)
 
 **O(1) Quantum Amplitude Amplification + P0+P1+P2 Mathematical Tools** — Inline compute, snippets, status bar, benchmarks for the A.B.S.O.L.U.T.E. three-engine quantum computing system.
+
+> **v4.0 (2026-08-08):** every command's request/response shape was audited
+> against the live backend and fixed where it had drifted (most had) — see
+> [CHANGELOG.md](CHANGELOG.md#400---2026-08-08) for the full list. The 8
+> Defense v3.0 commands were removed (that domain now lives in a separate
+> private repo); Pharma-Chem lab lookups, Drug Discovery Pipeline, Cascade
+> Screening, the unified Chemistry engine, Toxicity Prediction, and EU AI
+> Act Article 9 Compliance were added.
 
 📖 **[Complete User Guide with Keyboard Shortcuts →](docs/USER_GUIDE_v3.md)**
 
@@ -39,9 +47,12 @@ Compare all three engines side-by-side:
 - **Climate:** Disaster prediction, ocean turbulence, urban heat analysis ✅
 - **Pharma:** Drug screening, protein folding, VQE electronic structure ✅
 - **Government:** Budget optimization, fraud detection, urban planning, emergency dispatch ✅
-- **Defense:** Threat detection, intelligence analysis, crypto vulnerability assessment ✅
 - **Energy Grid:** Load balancing, renewable integration, cost optimization ✅
-- **UIT:** Universal Inverse Transducer synthesis & benchmarking ✅
+- **UIT:** Universal Inverse Transducer — synthesize a parameter recipe for a target property (pharma/materials/chemical/defense/energy) ✅
+- **Pharma-Chem:** Live molecule/protein lookups via PubChem/AlphaFold/UniProt ✅
+- **Drug Discovery / Cascade Screening:** O(1)+√N pipelines with EU AI Act certification ✅
+- **Chemistry:** Unified VQE/bond/kinetics/folding engine ✅
+- **EU AI Act Compliance:** Article 9 assessment + certificate issuance ✅
 
 ### 🔬 P0+P1+P2 Mathematical Tools (NEW)
 - **Poincaré Disk (P1):** Geometric engine selection via hyperbolic radius R(N) = tanh(N/1023)

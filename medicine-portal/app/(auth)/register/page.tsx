@@ -10,18 +10,18 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 const registerSchema = z.object({
-    email: z.string().email('Invalid email address'),
+    email: z.string().email('Некоректна email-адреса'),
     password: z.string()
-        .min(12, 'Password must be at least 12 characters')
-        .regex(/[A-Z]/, 'Must contain uppercase letter')
-        .regex(/[0-9]/, 'Must contain number')
-        .regex(/[^A-Za-z0-9]/, 'Must contain special character (!@#$%^&*...)'),
+        .min(12, 'Пароль має містити щонайменше 12 символів')
+        .regex(/[A-Z]/, 'Має містити велику літеру')
+        .regex(/[0-9]/, 'Має містити цифру')
+        .regex(/[^A-Za-z0-9]/, 'Має містити спецсимвол (!@#$%^&*...)'),
     confirmPassword: z.string(),
     phone: z.string()
-        .regex(/^\+?[1-9]\d{1,14}$/, 'Invalid phone number (e.g., +380XXXXXXXXX)'),
+        .regex(/^\+?[1-9]\d{1,14}$/, 'Некоректний номер телефону (напр., +380XXXXXXXXX)'),
     company: z.string().min(2).optional().or(z.literal('')),
 }).refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: "Паролі не збігаються",
     path: ["confirmPassword"],
 });
 
@@ -84,11 +84,11 @@ export default function RegisterPage() {
                 phone: data.phone,
                 company: data.company || undefined,
             });
-            toast.success('Registration successful — check your phone for verification code');
+            toast.success('Реєстрація успішна — перевірте телефон на код підтвердження');
             const encodedPhone = encodeURIComponent(data.phone);
             router.push(`/verify-email?phone=${encodedPhone}`);
         } catch (error: any) {
-            toast.error(error.response?.data?.detail || 'Registration failed');
+            toast.error(error.response?.data?.detail || 'Помилка реєстрації');
         } finally {
             setIsLoading(false);
         }
@@ -121,11 +121,11 @@ export default function RegisterPage() {
                         letterSpacing: '0.12em',
                         color: 'var(--mint)',
                     }}>
-                        CREATE ACCESS
+                        СТВОРИТИ ДОСТУП
                     </span>
                 </div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
-                    A.B.S.O.L.U.T.E. PLATFORM · REALITYFORGE Ω-7 MAXIMA
+                    ПЛАТФОРМА A.B.S.O.L.U.T.E. · REALITYFORGE Ω-7 MAXIMA
                 </div>
             </div>
 
@@ -144,26 +144,26 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                    <label style={labelStyle}>Password *</label>
+                    <label style={labelStyle}>Пароль *</label>
                     <input
                         {...register('password')}
                         type="password"
                         style={inputStyle}
-                        placeholder="Min 12 chars, uppercase, number, special"
+                        placeholder="Мін. 12 символів, велика літера, цифра, спецсимвол"
                         onFocus={focusInput}
                         onBlur={blurInput}
                     />
                     {errors.password && <div style={errorStyle}>▲ {errors.password.message}</div>}
-                    <div style={hintStyle}>REQUIREMENTS: 12+ CHARS · UPPERCASE · NUMBER · SPECIAL CHAR</div>
+                    <div style={hintStyle}>ВИМОГИ: 12+ СИМВОЛІВ · ВЕЛИКА ЛІТЕРА · ЦИФРА · СПЕЦСИМВОЛ</div>
                 </div>
 
                 <div>
-                    <label style={labelStyle}>Confirm Password *</label>
+                    <label style={labelStyle}>Підтвердження пароля *</label>
                     <input
                         {...register('confirmPassword')}
                         type="password"
                         style={inputStyle}
-                        placeholder="Repeat password"
+                        placeholder="Повторіть пароль"
                         onFocus={focusInput}
                         onBlur={blurInput}
                     />
@@ -171,7 +171,7 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                    <label style={labelStyle}>Phone *</label>
+                    <label style={labelStyle}>Телефон *</label>
                     <input
                         {...register('phone')}
                         type="tel"
@@ -184,12 +184,12 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                    <label style={labelStyle}>Company <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(optional)</span></label>
+                    <label style={labelStyle}>Компанія <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(необов'язково)</span></label>
                     <input
                         {...register('company')}
                         type="text"
                         style={inputStyle}
-                        placeholder="Company / institution name"
+                        placeholder="Назва компанії / установи"
                         onFocus={focusInput}
                         onBlur={blurInput}
                     />
@@ -219,12 +219,12 @@ export default function RegisterPage() {
                     {isLoading ? (
                         <>
                             <Loader2 size={12} className="spin" />
-                            CREATING ACCOUNT...
+                            СТВОРЕННЯ ОБЛІКОВОГО ЗАПИСУ...
                         </>
                     ) : (
                         <>
                             <UserPlus size={12} />
-                            [ REGISTER ]
+                            [ ЗАРЕЄСТРУВАТИСЯ ]
                         </>
                     )}
                 </button>
@@ -232,9 +232,9 @@ export default function RegisterPage() {
 
             <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>
-                    HAVE ACCESS?{' '}
+                    ВЖЕ МАЄТЕ ДОСТУП?{' '}
                     <a href="/login" style={{ color: 'var(--cyan)', textDecoration: 'none', fontWeight: 700 }}>
-                        AUTHENTICATE
+                        УВІЙТИ
                     </a>
                 </div>
             </div>

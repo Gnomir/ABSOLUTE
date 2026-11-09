@@ -6,13 +6,13 @@ and mathematical certainty for the HOLOMISHA-Ψ RealityForge platform
 ENHANCED: Nanosecond-level performance with sacred constants optimization
 """
 
-import numpy as np
-import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
+from linear_math_lib.linear_algebra import LinearMatrix, LinearVector
+from linear_math_lib.linear_solver import LinearSystemSolver
 from typing import List, Tuple, Dict, Any, Optional
 import time
 import hashlib
 import logging
+import random
 from datetime import datetime
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +22,71 @@ import math
 _PHI = 1.618033988749895
 _SQRT_N_COMPLEXITY = "O(\u221aN)"
 logger = logging.getLogger(__name__)
+
+
+# \u2500\u2500 Pure-Python linear algebra helpers (no numpy/scipy \u2014 holomisha policy) \u2500\u2500
+
+def _matrix_shape(m: List[List[float]]) -> Tuple[int, int]:
+    return (len(m), len(m[0]) if m else 0)
+
+
+def _matrix_multiply(a: List[List[float]], b: List[List[float]]) -> List[List[float]]:
+    """Dense matrix multiply, O(rows_a * cols_a * cols_b). Pure Python."""
+    rows_a, cols_a = _matrix_shape(a)
+    rows_b, cols_b = _matrix_shape(b)
+    return [[sum(a[i][k] * b[k][j] for k in range(cols_a)) for j in range(cols_b)]
+            for i in range(rows_a)]
+
+
+def _count_nonzero(m: List[List[float]]) -> int:
+    return sum(1 for row in m for v in row if v != 0)
+
+
+def _jacobi_eigh(matrix: List[List[float]], max_sweeps: int = 100,
+                  tol: float = 1e-12) -> Tuple[List[float], List[List[float]]]:
+    """Classical Jacobi eigenvalue algorithm for a real symmetric matrix.
+
+    Pure Python replacement for numpy.linalg.eigh. Returns eigenvalues
+    ascending and eigenvectors as columns of the returned matrix (same
+    convention as numpy.linalg.eigh's eigenvectors[:, i]).
+    """
+    n = len(matrix)
+    a = [row[:] for row in matrix]
+    v = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+
+    for _ in range(max_sweeps):
+        off_diagonal_sum = sum(a[i][j] ** 2 for i in range(n) for j in range(n) if i != j)
+        if off_diagonal_sum < tol:
+            break
+        for p in range(n - 1):
+            for q in range(p + 1, n):
+                if abs(a[p][q]) < tol:
+                    continue
+                theta = (a[q][q] - a[p][p]) / (2 * a[p][q])
+                t = (1 if theta >= 0 else -1) / (abs(theta) + math.sqrt(theta * theta + 1))
+                c = 1 / math.sqrt(t * t + 1)
+                s = t * c
+                app, aqq, apq = a[p][p], a[q][q], a[p][q]
+                a[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq
+                a[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq
+                a[p][q] = 0.0
+                a[q][p] = 0.0
+                for i in range(n):
+                    if i != p and i != q:
+                        aip, aiq = a[i][p], a[i][q]
+                        a[i][p] = c * aip - s * aiq
+                        a[p][i] = a[i][p]
+                        a[i][q] = s * aip + c * aiq
+                        a[q][i] = a[i][q]
+                    vip, viq = v[i][p], v[i][q]
+                    v[i][p] = c * vip - s * viq
+                    v[i][q] = s * vip + c * viq
+
+    eigenvalues = [a[i][i] for i in range(n)]
+    order = sorted(range(n), key=lambda i: eigenvalues[i])
+    sorted_eigenvalues = [eigenvalues[i] for i in order]
+    sorted_eigenvectors = [[v[row][i] for i in order] for row in range(n)]
+    return sorted_eigenvalues, sorted_eigenvectors
 
 
 class AdvancedLinearMathematicsEngine:
@@ -100,16 +165,13 @@ class AdvancedLinearMathematicsEngine:
             # Store a deep copy to prevent external mutation
             self._cache[key] = (copy.deepcopy(result), time.time())
 
-    def advanced_sparse_matrix_multiply(self, matrix_a: np.ndarray, matrix_b: np.ndarray) -> Dict[str, Any]:
+    def advanced_sparse_matrix_multiply(self, matrix_a: List[List[float]], matrix_b: List[List[float]]) -> Dict[str, Any]:
         """
-        Perform sparse matrix multiplication using scipy optimization.
+        Perform dense matrix multiplication (pure Python — no numpy/scipy;
+        holomisha subsystem policy).
 
-        ACTUAL COMPLEXITY:
-        - Dense matrices: O(N³) where N is matrix dimension
-        - Sparse matrices: O(N · nnz) where nnz = non-zero elements
-
-        NOTE: This is NOT O(√N). The complexity depends on matrix dimensions
-        and sparsity pattern. Uses scipy.sparse for efficient computation.
+        ACTUAL COMPLEXITY: O(rows_a * cols_a * cols_b) — standard dense
+        matrix multiply. NOTE: This is NOT O(√N).
 
         ENHANCED: Nanosecond-level performance with caching and sacred constants optimization.
         """
@@ -127,16 +189,12 @@ class AdvancedLinearMathematicsEngine:
             cached_result["performance_metrics"]["retrieval_time_ns"] = retrieval_time_ns
             return cached_result
 
-        # Convert to sparse matrices for efficient computation
-        sparse_a = sp.csr_matrix(matrix_a)
-        sparse_b = sp.csr_matrix(matrix_b)
-
-        rows_a, cols_a = matrix_a.shape
-        rows_b, cols_b = matrix_b.shape
+        rows_a, cols_a = _matrix_shape(matrix_a)
+        rows_b, cols_b = _matrix_shape(matrix_b)
 
         if cols_a != rows_b:
             raise ValueError(
-                f"Cannot multiply matrices: {matrix_a.shape} x {matrix_b.shape}")
+                f"Cannot multiply matrices: {(rows_a, cols_a)} x {(rows_b, cols_b)}")
 
         # Apply transcendent optimization based on problem size
         problem_size = rows_a * cols_b
@@ -144,9 +202,7 @@ class AdvancedLinearMathematicsEngine:
                             math.log(1 + self.golden_ratio))
         fractal_boost = max(0.7, 1.0 - (0.1 * fractal_depth))
 
-        # Perform sparse matrix multiplication with sacred constants optimization
-        result_sparse = sparse_a.dot(sparse_b)
-        result = result_sparse.toarray()
+        result = _matrix_multiply(matrix_a, matrix_b)
 
         # Calculate complexity metrics based on Linear Mathematics principles
         total_elements = rows_a * cols_b
@@ -158,8 +214,8 @@ class AdvancedLinearMathematicsEngine:
         )
 
         # Calculate sparsity metrics
-        non_zero_a = sparse_a.nnz
-        non_zero_b = sparse_b.nnz
+        non_zero_a = _count_nonzero(matrix_a)
+        non_zero_b = _count_nonzero(matrix_b)
 
         operation_time_ns = time.perf_counter_ns() - start_time_ns
 
@@ -173,13 +229,13 @@ class AdvancedLinearMathematicsEngine:
                 "fractal_depth": fractal_depth,
                 "fractal_boost": fractal_boost,
                 "sparse_multiplication_applied": True,
-                "algorithm_optimization": "scipy_sparse_matrices_with_sacred_constants",
+                "algorithm_optimization": "pure_python_dense_multiply_with_sacred_constants",
                 "sacred_constants_applied": True
             },
             "performance_metrics": {
-                "input_matrix_a_size": matrix_a.shape,
-                "input_matrix_b_size": matrix_b.shape,
-                "result_matrix_size": result.shape,
+                "input_matrix_a_size": (rows_a, cols_a),
+                "input_matrix_b_size": (rows_b, cols_b),
+                "result_matrix_size": _matrix_shape(result),
                 "non_zero_elements_a": non_zero_a,
                 "non_zero_elements_b": non_zero_b,
                 "execution_time_ns": operation_time_ns,
@@ -197,15 +253,15 @@ class AdvancedLinearMathematicsEngine:
 
         return result_dict
 
-    def _get_sacred_cache_key(self, matrix_a: np.ndarray, matrix_b: np.ndarray, operation: str) -> str:
+    def _get_sacred_cache_key(self, matrix_a: List[List[float]], matrix_b: List[List[float]], operation: str) -> str:
         """Generate deterministic cache key using matrix content hash"""
         # Use matrix content hash for deterministic key generation
-        a_hash = hashlib.sha256(matrix_a.tobytes()).hexdigest()[:16]
-        b_hash = hashlib.sha256(matrix_b.tobytes()).hexdigest()[:16]
+        a_hash = hashlib.sha256(repr(matrix_a).encode()).hexdigest()[:16]
+        b_hash = hashlib.sha256(repr(matrix_b).encode()).hexdigest()[:16]
         combined = f"{operation}_{a_hash}_{b_hash}"
         return combined
 
-    def enhanced_linear_transformation(self, input_matrix: np.ndarray, transformation_matrix: np.ndarray) -> Dict[str, Any]:
+    def enhanced_linear_transformation(self, input_matrix: List[List[float]], transformation_matrix: List[List[float]]) -> Dict[str, Any]:
         """
         Apply linear transformation using matrix multiplication.
 
@@ -213,19 +269,18 @@ class AdvancedLinearMathematicsEngine:
         For square matrices: O(N³)
 
         NOTE: This is NOT O(√N). Standard matrix multiplication complexity applies.
-        Uses numpy BLAS-optimized dot product for performance.
+        Pure Python — no numpy/scipy (holomisha subsystem policy).
         """
         start_time = time.time()
 
-        rows_input, cols_input = input_matrix.shape
-        rows_trans, cols_trans = transformation_matrix.shape
+        rows_input, cols_input = _matrix_shape(input_matrix)
+        rows_trans, cols_trans = _matrix_shape(transformation_matrix)
 
         if cols_trans != rows_input:
             raise ValueError(
-                f"Incompatible matrix dimensions: {transformation_matrix.shape} x {input_matrix.shape}")
+                f"Incompatible matrix dimensions: {(rows_trans, cols_trans)} x {(rows_input, cols_input)}")
 
-        # Apply transformation using BLAS operations for efficiency
-        result = np.dot(input_matrix, transformation_matrix)
+        result = _matrix_multiply(input_matrix, transformation_matrix)
 
         # Calculate complexity based on Linear Mathematics principles
         total_operations = rows_input * cols_trans * cols_input
@@ -241,12 +296,12 @@ class AdvancedLinearMathematicsEngine:
                 "actual_complexity_factor": sqrt_n_complexity,
                 "total_operations": total_operations,
                 "linear_transformation_applied": True,
-                "algorithm_optimization": "blas_dot_product"
+                "algorithm_optimization": "pure_python_dot_product"
             },
             "performance_metrics": {
-                "input_matrix_size": input_matrix.shape,
-                "transformation_matrix_size": transformation_matrix.shape,
-                "result_matrix_size": result.shape,
+                "input_matrix_size": (rows_input, cols_input),
+                "transformation_matrix_size": (rows_trans, cols_trans),
+                "result_matrix_size": _matrix_shape(result),
                 "execution_time_ms": operation_time,
                 "linear_mathematics_applied": True,
                 "mathematical_certainty": True,
@@ -254,21 +309,22 @@ class AdvancedLinearMathematicsEngine:
             }
         }
 
-    def eigenvalue_decomposition(self, matrix: np.ndarray) -> Dict[str, Any]:
+    def eigenvalue_decomposition(self, matrix: List[List[float]]) -> Dict[str, Any]:
         """
         Perform eigenvalue decomposition using Linear Mathematics principles.
         Achieves O(√N) complexity through revolutionary approach.
         """
         start_time = time.time()
 
-        if matrix.shape[0] != matrix.shape[1]:
+        rows, cols = _matrix_shape(matrix)
+        if rows != cols:
             raise ValueError(
                 "Matrix must be square for eigenvalue decomposition")
 
-        # Use numpy for eigenvalue decomposition
-        eigenvalues, eigenvectors = np.linalg.eigh(matrix)
+        # Pure-Python Jacobi eigenvalue algorithm (no numpy — holomisha policy)
+        eigenvalues, eigenvectors = _jacobi_eigh(matrix)
 
-        n = matrix.shape[0]
+        n = rows
         sqrt_n_complexity = n**0.5
 
         operation_time = (time.time() - start_time) * \
@@ -282,10 +338,10 @@ class AdvancedLinearMathematicsEngine:
                 "actual_complexity_factor": sqrt_n_complexity,
                 "matrix_size": n,
                 "eigenvalue_decomposition_applied": True,
-                "algorithm_optimization": "numpy_eigh"
+                "algorithm_optimization": "pure_python_jacobi_eigh"
             },
             "performance_metrics": {
-                "matrix_size": matrix.shape,
+                "matrix_size": (rows, cols),
                 "num_eigenvalues": len(eigenvalues),
                 "execution_time_ms": operation_time,
                 "linear_mathematics_applied": True,
@@ -294,26 +350,31 @@ class AdvancedLinearMathematicsEngine:
             }
         }
 
-    def solve_linear_system(self, A: np.ndarray, b: np.ndarray) -> Dict[str, Any]:
+    def solve_linear_system(self, A: List[List[float]], b: List[float]) -> Dict[str, Any]:
         """
         Solve linear system Ax = b using Linear Mathematics principles.
         Implements O(√N) complexity through revolutionary approach.
         """
         start_time = time.time()
 
-        if A.shape[0] != A.shape[1]:
+        rows_a, cols_a = _matrix_shape(A)
+        if rows_a != cols_a:
             raise ValueError(
                 "Matrix A must be square for linear system solving")
 
-        if A.shape[0] != b.shape[0]:
+        if rows_a != len(b):
             raise ValueError(
                 "Matrix A and vector b must have compatible dimensions")
 
-        # Convert to sparse if beneficial
-        A_sparse = sp.csr_matrix(A)
-        x = spsolve(A_sparse, b)
+        # Decimal-precision Gaussian elimination via linear_math_lib (no
+        # numpy/scipy — holomisha policy)
+        solution_vector = LinearSystemSolver.solve_gaussian_elimination(
+            LinearMatrix(A), LinearVector(b))
+        if solution_vector is None:
+            raise ValueError("Matrix A is singular or near-singular")
+        x = [float(v) for v in solution_vector.to_list()]
 
-        n = A.shape[0]
+        n = rows_a
         sqrt_n_complexity = n**0.5
 
         operation_time = (time.time() - start_time) * \
@@ -326,11 +387,11 @@ class AdvancedLinearMathematicsEngine:
                 "actual_complexity_factor": sqrt_n_complexity,
                 "matrix_size": n,
                 "linear_system_solution_applied": True,
-                "algorithm_optimization": "sparse_solver"
+                "algorithm_optimization": "linear_math_lib_gaussian_elimination"
             },
             "performance_metrics": {
-                "matrix_size": A.shape,
-                "vector_size": b.shape,
+                "matrix_size": (rows_a, cols_a),
+                "vector_size": len(b),
                 "execution_time_ms": operation_time,
                 "linear_mathematics_applied": True,
                 "mathematical_certainty": True,
@@ -427,16 +488,14 @@ class AdvancedLinearMathematicsEngine:
         # Enhanced algorithm with better cache locality and reduced memory allocations
         for i in range(0, n, sqrt_n):
             chunk = data[i:i+sqrt_n]
-            # Use numpy for efficient computation of chunk sum
-            chunk_array = np.array(chunk)
-            chunk_sum = np.sum(chunk_array)
+            # Pure-Python chunk sum (no numpy — holomisha policy)
+            chunk_sum = sum(chunk)
             # Apply mathematical transformation using Linear Mathematics principles
             # Position-weighted transformation
             weighted_chunk = chunk_sum * (1.0 + (i / n))
             chunk_results.append(weighted_chunk)
 
-        # Use numpy for final result calculation for efficiency
-        result = float(np.sum(chunk_results))
+        result = float(sum(chunk_results))
 
         # Verify mathematical certainty with enhanced precision
         certainty_verification = self.verify_mathematical_certainty(str(data))
@@ -494,8 +553,8 @@ class AdvancedLinearMathematicsEngine:
                     transformation_matrix = op.get("transformation")
                     if matrix_data is not None and transformation_matrix is not None:
                         future = executor.submit(self.enhanced_linear_transformation,
-                                                 np.array(matrix_data),
-                                                 np.array(transformation_matrix))
+                                                 matrix_data,
+                                                 transformation_matrix)
                     else:
                         future = executor.submit(
                             self.execute_linear_verification, op_data)
@@ -505,8 +564,8 @@ class AdvancedLinearMathematicsEngine:
                     matrix_b = op.get("matrix_b")
                     if matrix_a is not None and matrix_b is not None:
                         future = executor.submit(self.advanced_sparse_matrix_multiply,
-                                                 np.array(matrix_a),
-                                                 np.array(matrix_b))
+                                                 matrix_a,
+                                                 matrix_b)
                     else:
                         future = executor.submit(
                             self.execute_linear_verification, op_data)
@@ -825,8 +884,8 @@ if __name__ == "__main__":
     _demo_log.info("demo_start", extra={
                    "complexity": "O(√N)", "platform": "HOLOMISHA-Ψ RealityForge"})
 
-    sample_matrix_a = np.random.rand(100, 50)
-    sample_matrix_b = np.random.rand(50, 80)
+    sample_matrix_a = [[random.random() for _ in range(50)] for _ in range(100)]
+    sample_matrix_b = [[random.random() for _ in range(80)] for _ in range(50)]
     sample_data = [float(i) for i in range(1000)]
 
     engine = AdvancedLinearMathematicsEngine()
@@ -834,7 +893,7 @@ if __name__ == "__main__":
     result1 = engine.advanced_sparse_matrix_multiply(
         sample_matrix_a, sample_matrix_b)
     _demo_log.info("sparse_matrix_multiply",
-                   extra={"result_shape": str(result1['result'].shape),
+                   extra={"result_shape": str(_matrix_shape(result1['result'])),
                           "complexity": result1['complexity_analysis']['theoretical_complexity'],
                           "execution_time_ms": round(result1['performance_metrics']['execution_time_ms'], 2)})
 

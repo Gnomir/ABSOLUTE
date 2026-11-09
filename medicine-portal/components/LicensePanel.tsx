@@ -6,7 +6,7 @@ import { LicenseService, LicenseInfo, UsageStats, ComplianceScore, SessionInfo }
 import { HelpLink } from '@/components/HelpLink';
 
 const TIER_QUBIT_LABEL: Record<string, string> = {
-    starter: '1,023', professional: '5 BILLION', enterprise: '5 BILLION', unlimited: '∞',
+    starter: '1,023', professional: '5 МІЛЬЯРДІВ', enterprise: '5 МІЛЬЯРДІВ', unlimited: '∞',
 };
 // K-307 (19.09.2026, audit/findings/K.md): these prices were stale by
 // ~34-172x -- last matched api/routes/subscriptions.py's PLANS before
@@ -17,7 +17,7 @@ const TIER_QUBIT_LABEL: Record<string, string> = {
 // "CUSTOM" rather than a specific number a customer could click and
 // expect to buy at.
 const TIER_PRICE: Record<string, string> = {
-    starter: '$29/mo', professional: '$49/mo', enterprise: '$79/mo', unlimited: 'CUSTOM',
+    starter: '$29/міс', professional: '$49/міс', enterprise: '$79/міс', unlimited: 'ІНДИВІДУАЛЬНО',
 };
 const ALL_TIERS = ['starter', 'professional', 'enterprise', 'unlimited'];
 const TIER_ACCENT: Record<string, string> = {
@@ -61,12 +61,12 @@ export function LicensePanel() {
                     LicenseService.getActiveSessions(),
                 ]);
                 if (i.status === 'fulfilled') setInfo(i.value);
-                else setError(i.reason?.response?.data?.detail || 'LICENSE NOT FOUND — SET X-LICENSE-KEY IN SETTINGS.');
+                else setError(i.reason?.response?.data?.detail || 'ЛІЦЕНЗІЮ НЕ ЗНАЙДЕНО — ВКАЖІТЬ X-LICENSE-KEY У НАЛАШТУВАННЯХ.');
                 if (u.status === 'fulfilled' && u.value) setUsage(u.value);
                 if (c.status === 'fulfilled' && c.value) setCompliance(c.value);
                 if (s.status === 'fulfilled') setSessions(s.value);
             } catch (e: any) {
-                setError(e?.response?.data?.detail || 'FAILED TO LOAD LICENSE DATA');
+                setError(e?.response?.data?.detail || 'НЕ ВДАЛОСЯ ЗАВАНТАЖИТИ ДАНІ ЛІЦЕНЗІЇ');
             } finally { setLoading(false); }
         }
         load();
@@ -77,18 +77,18 @@ export function LicensePanel() {
         try {
             await LicenseService.revokeSession(sessionId);
             setSessions(prev => prev.filter(s => s.session_id !== sessionId));
-        } catch (e: any) { alert(e?.response?.data?.detail || 'Failed to revoke session'); }
+        } catch (e: any) { alert(e?.response?.data?.detail || 'Не вдалося відкликати сесію'); }
         finally { setRevokingId(null); }
     }
 
     async function handleHardwareChange() {
-        const reason = prompt('Reason for hardware change request:');
+        const reason = prompt('Причина запиту на зміну обладнання:');
         if (!reason) return;
         setHwChangePending(true);
         try {
             const res = await LicenseService.requestHardwareChange(reason);
-            alert(res.message || 'Request submitted');
-        } catch (e: any) { alert(e?.response?.data?.detail || 'Request failed'); }
+            alert(res.message || 'Запит надіслано');
+        } catch (e: any) { alert(e?.response?.data?.detail || 'Запит не вдався'); }
         finally { setHwChangePending(false); }
     }
 
@@ -96,7 +96,7 @@ export function LicensePanel() {
         return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem', gap: '0.5rem' }}>
                 <Loader2 size={16} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.15em' }}>LOADING LICENSE DATA…</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.15em' }}>ЗАВАНТАЖЕННЯ ДАНИХ ЛІЦЕНЗІЇ…</span>
             </div>
         );
     }
@@ -105,10 +105,10 @@ export function LicensePanel() {
         return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderLeft: '3px solid var(--cyan)', padding: '0.875rem 1.125rem' }}>
-                    <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>LICENSE MANAGEMENT</h1>
+                    <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>КЕРУВАННЯ ЛІЦЕНЗІЄЮ</h1>
                 </div>
                 <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid var(--red)', padding: '0.75rem 1rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--red)', letterSpacing: '0.06em' }}>
-                    {error || 'NO LICENSE KEY — SET YOUR LICENSE KEY IN SETTINGS.'}
+                    {error || 'НЕМАЄ ЛІЦЕНЗІЙНОГО КЛЮЧА — ВКАЖІТЬ ЙОГО В НАЛАШТУВАННЯХ.'}
                 </div>
             </div>
         );
@@ -127,13 +127,13 @@ export function LicensePanel() {
             <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', borderLeft: '3px solid var(--cyan)', padding: '0.875rem 1.125rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Key size={14} style={{ color: 'var(--cyan)' }} />
-                    <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>LICENSE MANAGEMENT</h1>
+                    <h1 style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)', textTransform: 'uppercase', margin: 0 }}>КЕРУВАННЯ ЛІЦЕНЗІЄЮ</h1>
                     <span style={{ marginLeft: 'auto' }}>
                         <HelpLink anchor="license" />
                     </span>
                 </div>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.05em', marginTop: '0.2rem' }}>
-                    LICENSE INFO — USAGE STATS — HARDWARE BINDING — SESSIONS
+                    ІНФО ПРО ЛІЦЕНЗІЮ — СТАТИСТИКА ВИКОРИСТАННЯ — ПРИВ'ЯЗКА ДО ОБЛАДНАННЯ — СЕСІЇ
                 </p>
             </div>
 
@@ -144,7 +144,7 @@ export function LicensePanel() {
                         {info.tier}
                     </span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', border: `1px solid ${info.status === 'active' ? 'var(--mint)' : 'var(--red)'}`, color: info.status === 'active' ? 'var(--mint)' : 'var(--red)', padding: '0.1rem 0.35rem', letterSpacing: '0.06em' }}>
-                        {info.status === 'active' ? '● ACTIVE' : `● ${info.status.toUpperCase()}`}
+                        {info.status === 'active' ? '● АКТИВНА' : `● ${info.status.toUpperCase()}`}
                     </span>
                 </div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: '0.875rem' }}>
@@ -152,14 +152,14 @@ export function LicensePanel() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
                     <InfoRow
-                        label="MAX QUBITS"
+                        label="МАКС. КУБІТІВ"
                         value={TIER_QUBIT_LABEL[info.tier] || '—'}
                         accent={tierAccent}
                         title="Ліцензійна межа масштабу для A.B.S.O.L.U.T.E.'s O(1) амплітудної формули (K-187, 01.09.2026) — математичний параметр розмірності, не кількість фізичних кубітів."
                     />
-                    <InfoRow label="REQUESTS/MONTH" value={info.max_validations_per_month ? info.max_validations_per_month.toLocaleString() : '∞'} />
-                    <InfoRow label="EXPIRES" value={formatDate(info.expires_at)} accent={daysLeft <= 30 ? 'var(--red)' : undefined} />
-                    <InfoRow label="DAYS LEFT" value={`${daysLeft}d`} accent={daysLeft <= 60 ? 'var(--amber)' : 'var(--mint)'} />
+                    <InfoRow label="ЗАПИТІВ/МІСЯЦЬ" value={info.max_validations_per_month ? info.max_validations_per_month.toLocaleString() : '∞'} />
+                    <InfoRow label="СПЛИВАЄ" value={formatDate(info.expires_at)} accent={daysLeft <= 30 ? 'var(--red)' : undefined} />
+                    <InfoRow label="ЗАЛИШИЛОСЬ ДНІВ" value={`${daysLeft}д`} accent={daysLeft <= 60 ? 'var(--amber)' : 'var(--mint)'} />
                 </div>
             </div>
 
@@ -168,7 +168,7 @@ export function LicensePanel() {
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', background: 'rgba(245,158,11,0.06)', border: '1px solid var(--amber)', padding: '0.6rem 0.875rem' }}>
                     <AlertTriangle size={12} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: '0.05rem' }} />
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--amber)', letterSpacing: '0.04em' }}>
-                        LICENSE EXPIRES IN {daysLeft} DAY{daysLeft !== 1 ? 'S' : ''} — CONTACT SUPPORT TO RENEW
+                        ЛІЦЕНЗІЯ СПЛИВАЄ ЧЕРЕЗ {daysLeft} ДН. — ЗВЕРНІТЬСЯ ДО ПІДТРИМКИ ДЛЯ ПРОДОВЖЕННЯ
                     </div>
                 </div>
             )}
@@ -180,17 +180,17 @@ export function LicensePanel() {
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
                         <Cpu size={11} style={{ color: 'var(--cyan)' }} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>HARDWARE BINDING</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>ПРИВ'ЯЗКА ДО ОБЛАДНАННЯ</span>
                     </div>
-                    <InfoRow label="HARDWARE ID" value={info.hardware_id ? `${info.hardware_id.slice(0, 8)}…${info.hardware_id.slice(-4)}` : 'NOT BOUND'} />
+                    <InfoRow label="ID ОБЛАДНАННЯ" value={info.hardware_id ? `${info.hardware_id.slice(0, 8)}…${info.hardware_id.slice(-4)}` : 'НЕ ПРИВ\'ЯЗАНО'} />
                     <div style={{ marginTop: '0.5rem' }}>
-                        <InfoRow label="COMPLIANCE SCORE" value={compliance ? `${compliance.hardware_binding_score}/100` : '—'} accent="var(--mint)" />
+                        <InfoRow label="ОЦІНКА ВІДПОВІДНОСТІ" value={compliance ? `${compliance.hardware_binding_score}/100` : '—'} accent="var(--mint)" />
                     </div>
                     <button
                         onClick={handleHardwareChange} disabled={hwChangePending}
                         style={{ marginTop: '0.75rem', width: '100%', padding: '0.4rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.04em', cursor: 'pointer', opacity: hwChangePending ? 0.5 : 1 }}
                     >
-                        {hwChangePending ? 'SUBMITTING…' : 'REQUEST HARDWARE CHANGE'}
+                        {hwChangePending ? 'НАДСИЛАННЯ…' : 'ЗАПИТАТИ ЗМІНУ ОБЛАДНАННЯ'}
                     </button>
                 </div>
 
@@ -198,22 +198,22 @@ export function LicensePanel() {
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
                         <Shield size={11} style={{ color: 'var(--mint)' }} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>VALIDATION STATS</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>СТАТИСТИКА ПЕРЕВІРОК</span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <InfoRow label="TOTAL VALIDATIONS" value={info.validation_count.toLocaleString()} />
+                        <InfoRow label="ВСЬОГО ПЕРЕВІРОК" value={info.validation_count.toLocaleString()} />
                         <div>
-                            <InfoRow label="THIS MONTH" value={usage ? usage.requests_this_month.toLocaleString() : '—'} />
+                            <InfoRow label="ЦЬОГО МІСЯЦЯ" value={usage ? usage.requests_this_month.toLocaleString() : '—'} />
                             {usagePct !== null && (
                                 <div style={{ marginTop: '0.3rem' }}>
                                     <div style={{ height: '3px', background: 'var(--border)' }}>
                                         <div style={{ height: '100%', width: `${usagePct}%`, background: usagePct > 80 ? 'var(--amber)' : 'var(--mint)', transition: 'width 0.5s' }} />
                                     </div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>{usagePct.toFixed(1)}% OF MONTHLY LIMIT</div>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>{usagePct.toFixed(1)}% ВІД МІСЯЧНОГО ЛІМІТУ</div>
                                 </div>
                             )}
                         </div>
-                        <InfoRow label="SUCCESS RATE" value={usage ? `${usage.success_rate}%` : '—'} accent="var(--mint)" />
+                        <InfoRow label="РІВЕНЬ УСПІШНОСТІ" value={usage ? `${usage.success_rate}%` : '—'} accent="var(--mint)" />
                     </div>
                 </div>
 
@@ -221,13 +221,13 @@ export function LicensePanel() {
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
                         <Calendar size={11} style={{ color: 'var(--amber)' }} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>ACCOUNT INFO</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>ІНФО ПРО ОБЛІКОВИЙ ЗАПИС</span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                         <InfoRow label="EMAIL" value={info.customer_email || '—'} />
-                        <InfoRow label="EXPIRES" value={`${formatDate(info.expires_at)} (${daysLeft}d)`} accent={daysLeft <= 30 ? 'var(--red)' : undefined} />
+                        <InfoRow label="СПЛИВАЄ" value={`${formatDate(info.expires_at)} (${daysLeft}д)`} accent={daysLeft <= 30 ? 'var(--red)' : undefined} />
                         <div>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.3rem' }}>MODULES</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.3rem' }}>МОДУЛІ</div>
                             {info.modules.length > 0 ? (
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
                                     {info.modules.map(m => (
@@ -235,7 +235,7 @@ export function LicensePanel() {
                                     ))}
                                 </div>
                             ) : (
-                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--mint)' }}>ALL INCLUDED</span>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--mint)' }}>УСІ ВКЛЮЧЕНО</span>
                             )}
                         </div>
                     </div>
@@ -247,11 +247,11 @@ export function LicensePanel() {
                 <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
                         <Shield size={11} style={{ color: 'var(--cyan)' }} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>SECURITY & COMPLIANCE</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>БЕЗПЕКА ТА ВІДПОВІДНІСТЬ</span>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="lg-two-col">
                         <div>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.3rem' }}>OVERALL SCORE</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.3rem' }}>ЗАГАЛЬНА ОЦІНКА</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.6rem' }}>
                                 <div style={{ flex: 1, height: '4px', background: 'var(--border)' }}>
                                     <div style={{
@@ -266,13 +266,13 @@ export function LicensePanel() {
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
-                                    GEOGRAPHIC CONSISTENCY:{' '}
+                                    ГЕОГРАФІЧНА ПОСЛІДОВНІСТЬ:{' '}
                                     <span style={{ color: compliance.geographic_consistency ? 'var(--mint)' : 'var(--red)' }}>
-                                        {compliance.geographic_consistency ? 'OK' : 'WARNING'}
+                                        {compliance.geographic_consistency ? 'OK' : 'ПОПЕРЕДЖЕННЯ'}
                                     </span>
                                 </div>
                                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
-                                    SESSION ACTIVITY:{' '}
+                                    АКТИВНІСТЬ СЕСІЇ:{' '}
                                     <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
                                         {compliance.session_activity_status.toUpperCase()}
                                     </span>
@@ -280,7 +280,7 @@ export function LicensePanel() {
                             </div>
                         </div>
                         <div>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.4rem' }}>RECOMMENDATIONS</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.4rem' }}>РЕКОМЕНДАЦІЇ</div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                                 {compliance.recommendations.map((r, i) => (
                                     <div key={i} style={{ display: 'flex', gap: '0.4rem', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-secondary)' }}>
@@ -298,10 +298,10 @@ export function LicensePanel() {
             <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
                     <span style={{ display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', background: sessions.length > 0 ? 'var(--mint)' : 'var(--text-dim)' }} />
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>ACTIVE SESSIONS ({sessions.length})</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>АКТИВНІ СЕСІЇ ({sessions.length})</span>
                 </div>
                 {sessions.length === 0 ? (
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>NO ACTIVE SESSIONS</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>НЕМАЄ АКТИВНИХ СЕСІЙ</div>
                 ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
                         {sessions.map((s, idx) => (
@@ -309,17 +309,17 @@ export function LicensePanel() {
                                 <div>
                                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>{s.ip_address}</div>
                                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>
-                                        DEVICE: {s.device} · SINCE: {s.first_seen}
+                                        ПРИСТРІЙ: {s.device} · З: {s.first_seen}
                                     </div>
                                     {s.is_suspicious && (
-                                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--red)', border: '1px solid var(--red)', padding: '0.05rem 0.3rem', letterSpacing: '0.06em', marginTop: '0.15rem', display: 'inline-block' }}>SUSPICIOUS</span>
+                                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--red)', border: '1px solid var(--red)', padding: '0.05rem 0.3rem', letterSpacing: '0.06em', marginTop: '0.15rem', display: 'inline-block' }}>ПІДОЗРІЛА</span>
                                     )}
                                 </div>
                                 <button
                                     onClick={() => handleRevokeSession(s.session_id)} disabled={revokingId === s.session_id}
                                     style={{ padding: '0.35rem 0.6rem', background: 'transparent', border: '1px solid var(--red)', color: 'var(--red)', fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.04em', cursor: 'pointer', opacity: revokingId === s.session_id ? 0.5 : 1 }}
                                 >
-                                    {revokingId === s.session_id ? <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} /> : 'REVOKE'}
+                                    {revokingId === s.session_id ? <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} /> : 'ВІДКЛИКАТИ'}
                                 </button>
                             </div>
                         ))}
@@ -329,7 +329,7 @@ export function LicensePanel() {
 
             {/* Plan Comparison */}
             <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)', padding: '0.875rem 1rem' }}>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.75rem' }}>COMPARE PLANS</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: '0.75rem' }}>ПОРІВНЯТИ ТАРИФИ</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
                     {ALL_TIERS.map(tier => {
                         const isCurrent = info.tier === tier;
@@ -337,11 +337,11 @@ export function LicensePanel() {
                         return (
                             <div key={tier} style={{ background: 'var(--bg-void)', border: `1px solid ${isCurrent ? accent : 'var(--border)'}`, borderTop: `3px solid ${accent}`, padding: '0.65rem 0.75rem' }}>
                                 {isCurrent && (
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: accent, border: `1px solid ${accent}`, padding: '0.05rem 0.3rem', letterSpacing: '0.06em', display: 'inline-block', marginBottom: '0.3rem' }}>CURRENT</div>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: accent, border: `1px solid ${accent}`, padding: '0.05rem 0.3rem', letterSpacing: '0.06em', display: 'inline-block', marginBottom: '0.3rem' }}>ПОТОЧНИЙ</div>
                                 )}
                                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: accent, letterSpacing: '0.06em', marginBottom: '0.3rem', textTransform: 'uppercase' }}>{tier}</div>
                                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>{TIER_PRICE[tier]}</div>
-                                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>≤ {TIER_QUBIT_LABEL[tier]} QUBITS</div>
+                                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)' }}>≤ {TIER_QUBIT_LABEL[tier]} КУБІТІВ</div>
                             </div>
                         );
                     })}

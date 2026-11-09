@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import asyncio
+import re
 from typing import Optional, List
 from dataclasses import dataclass, field
 
@@ -35,6 +36,25 @@ _ALPHAFOLD_API  = "https://alphafold.ebi.ac.uk/api"
 _TIMEOUT        = 20.0
 _CACHE: dict[str, "ProteinInfo"] = {}
 _CACHE_MAX      = 512
+
+# K-208 (02.09.2026, audit/findings/K.md): a plain-name query with no
+# `organism` filter ("EGFR") was live-verified to return whatever UniProt's
+# unfiltered relevance ranking surfaces first -- confirmed returning the
+# Apis mellifera (honeybee) EGFR ortholog instead of the human oncology
+# target a medical-research user expects by default. `pharma_chem.py` now
+# defaults organism to "human" when the caller doesn't specify one -- but
+# that default must never fight an explicit UniProt accession ID (e.g. a
+# real, deliberately non-human "P0CY46"), so `_search_uniprot` skips the
+# organism filter whenever the query already looks like an accession.
+_UNIPROT_ACCESSION_RE = re.compile(
+    r"^([A-NR-Z][0-9][A-Z0-9]{3}[0-9]|[OPQ][0-9][A-Z0-9]{3}[0-9])"
+    r"([A-Z][A-Z0-9]{2}[0-9])?$",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_uniprot_accession(query: str) -> bool:
+    return bool(_UNIPROT_ACCESSION_RE.match((query or "").strip()))
 
 try:
     from core.redis_cache import get_cache as _get_redis
@@ -142,6 +162,8 @@ _UNIPROT_FIELDS = "accession,gene_names,protein_name,organism_name,sequence,go,c
 async def _search_uniprot(query: str, organism: Optional[str],
                            http: httpx.AsyncClient) -> Optional[dict]:
     """Повертає найкращий запис UniProt для запиту."""
+    if _looks_like_uniprot_accession(query):
+        organism = None  # explicit accession IDs are already unambiguous — never filter them out
     q = f'({query})'
     if organism:
         q += f' AND (organism_name:"{organism}")'

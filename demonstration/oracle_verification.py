@@ -15,7 +15,7 @@ Author: ORACLE — System Audit Verification
 import sys
 import math
 
-sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')
+sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')
 
 
 def verify_finding_1():

@@ -161,12 +161,12 @@ class LicenseAuthenticator:
         if license.hardware_id == hardware_fingerprint:
             return True
         
-        # Hardware mismatch - check tolerance
-        # (This would use HardwareChangeValidator in production)
-        if license.fraud_score < 0.5:
-            # Allow re-binding with increased fraud score
-            return True
-        
+        # MAJ-03 FIX (2026-08-04 audit): hardware mismatch is always denied,
+        # regardless of fraud_score. Previously any license with
+        # fraud_score < 0.5 could silently re-bind to different hardware —
+        # a stolen license just needed a low enough fraud score to defeat
+        # the entire point of hardware binding. Re-binding now requires
+        # explicit admin action (see routes/admin.py activate/update flow).
         return False
     
     def _encrypt_token(self, token: str) -> str:
@@ -239,26 +239,31 @@ async def validate_license_key(
 ) -> ValidationResponse:
     """
     Validate license key against database
-    
+
     This is the CORE validation function called by clients
-    
+
     Args:
         license_key: Customer's license key
         hardware_fingerprint: Client's hardware ID
-        db_pool: PostgreSQL connection pool
-        
+        db_pool: unified `Database` abstraction (license_server.db.Database) —
+            CRIT-02 FIX (2026-08-04 audit): previously typed/used as a raw
+            asyncpg.Pool (acquiring a raw connection before every query), but
+            main.py's get_db() has always injected the `Database` wrapper,
+            which has no `.acquire()` method — every real call to this
+            function raised AttributeError. Kept the parameter name
+            `db_pool` for backward compatibility with existing callers.
+
     Returns:
         ValidationResponse with token or error
     """
     # Query database
-    async with db_pool.acquire() as conn:
-        row = await conn.fetchrow(
-            """
-            SELECT * FROM licenses
-            WHERE license_key = $1
-            """,
-            license_key
-        )
+    row = await db_pool.fetchrow(
+        """
+        SELECT * FROM licenses
+        WHERE license_key = $1
+        """,
+        license_key
+    )
     
     # License not found
     if not row:
@@ -349,16 +354,15 @@ async def validate_license_key(
 
 async def _increment_validation_count(db_pool, license_key: str):
     """Increment validation count and update last_validated_at"""
-    async with db_pool.acquire() as conn:
-        await conn.execute(
-            """
-            UPDATE licenses
-            SET validation_count = validation_count + 1,
-                last_validated_at = NOW()
-            WHERE license_key = $1
-            """,
-            license_key
-        )
+    await db_pool.execute(
+        """
+        UPDATE licenses
+        SET validation_count = validation_count + 1,
+            last_validated_at = NOW()
+        WHERE license_key = $1
+        """,
+        license_key
+    )
 
 
 def generate_session_token(*args, **kwargs):

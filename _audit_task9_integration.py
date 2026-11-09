@@ -11,8 +11,8 @@ import math
 import hashlib
 import struct
 sys.stdout.reconfigure(encoding='utf-8')
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
 
 results = []
 
@@ -181,7 +181,7 @@ log("=" * 70)
 
 # Test 11: Parse gateway.py to verify all routes
 # Read the gateway file and check include_router calls
-gateway_path = os.path.join(r"e:\A.B.S.O.L.U.T.E", "military", "gateway.py")
+gateway_path = os.path.join(r"d:\A.B.S.O.L.U.T.E", "military", "gateway.py")
 with open(gateway_path, "r", encoding="utf-8") as f:
     gw_content = f.read()
 
@@ -226,7 +226,7 @@ log("[PASS] Air-gap capability: AIR_GAP mode declared")
 route_modules = ["iff", "freq_hop", "safe_route", "swarm", "key_rotation",
                  "bda", "ecm", "agent_swarm", "synergy_tactics", "aqpu_collapse"]
 for mod_name in route_modules:
-    mod_path = os.path.join(r"e:\A.B.S.O.L.U.T.E",
+    mod_path = os.path.join(r"d:\A.B.S.O.L.U.T.E",
                             "military", "routes", mod_name + ".py")
     assert os.path.exists(mod_path), "Route file missing: %s" % mod_path
 log("[PASS] All %d route module files exist on disk" % len(route_modules))

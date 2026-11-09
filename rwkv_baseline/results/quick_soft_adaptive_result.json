@@ -1,0 +1,26 @@
+{
+  "name": "rwkv_soft_adaptive",
+  "epochs": 2,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 3.1276983261108398,
+      "val_loss": 2.805283784866333,
+      "grad_norm": 27.983840560913087,
+      "entropy": 3.3317529360453286,
+      "alpha": 1.0,
+      "elapsed_s": 1.43
+    },
+    {
+      "epoch": 2,
+      "train_loss": 2.7392061233520506,
+      "val_loss": 2.6310946146647134,
+      "grad_norm": 10.531960010528564,
+      "entropy": 3.190704266230265,
+      "alpha": 1.0,
+      "elapsed_s": 2.87
+    }
+  ],
+  "final_val_loss": 2.6310946146647134,
+  "total_time_s": 2.87
+}

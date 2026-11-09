@@ -24,11 +24,19 @@ async def initialize_database():
     """
     
     # Get database URL from environment
-    database_url = os.getenv(
-        "DATABASE_URL",
-        "postgresql://postgres:postgres@localhost:5432/absolute_licenses"
-    )
-    
+    # MOD-02 FIX (2026-08-04 audit): never fall back to a built-in default
+    # credential pair — fail loudly instead.
+    database_url = os.getenv("DATABASE_URL", "")
+    if not database_url:
+        raise RuntimeError(
+            "DATABASE_URL environment variable not set.\n\n"
+            "Generate a secure PostgreSQL connection string:\n"
+            "  postgresql://username:SECURE_PASSWORD@host:5432/database\n\n"
+            "Add to your .env file:\n"
+            "  DATABASE_URL=postgresql://absolute_user:"
+            "your_secure_password@127.0.0.1:5432/absolute_licenses"
+        )
+
     print("=" * 60)
     print("A.B.S.O.L.U.T.E. Database Initialization")
     print("=" * 60)
@@ -58,12 +66,22 @@ async def initialize_database():
                 customer_email VARCHAR(255) NOT NULL,
                 company_name VARCHAR(255),
                 hardware_id VARCHAR(64),
+                hardware_tolerance_score INTEGER DEFAULT 0,
                 fraud_score DECIMAL(5, 4) DEFAULT 0.0,
-                
+                suspension_reason TEXT,
+
                 -- License validity
                 issued_at TIMESTAMP NOT NULL DEFAULT NOW(),
                 expires_at TIMESTAMP NOT NULL,
-                
+
+                -- Usage tracking (added 2026-08-04 audit — auth.py's
+                -- validate_license_key()/_increment_validation_count()
+                -- and models.LicenseKey have always required these;
+                -- they were missing from the production schema)
+                last_validated_at TIMESTAMP,
+                validation_count INTEGER DEFAULT 0,
+                max_validations_per_month INTEGER,
+
                 -- Features
                 max_qubits INTEGER NOT NULL,
                 modules JSONB DEFAULT '[]',
@@ -353,11 +371,44 @@ async def initialize_database():
         """)
         
         print("✓ Subscriptions table created")
-        
+
+        # ============================================
+        # TABLE 7: API KEYS (admin API authentication)
+        # ============================================
+        # Added 2026-08-04 audit: routes/admin.py depends on this table
+        # (X-API-Key header lookup) but it was never in the production
+        # schema — every admin endpoint was unreachable against real
+        # PostgreSQL. Column names match the SQLite dev schema
+        # (setup_local_db.py) for parity between backends.
+        print("\n[8/10] Creating api_keys table...")
+
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS api_keys (
+                id SERIAL PRIMARY KEY,
+                key VARCHAR(128) UNIQUE NOT NULL,
+                owner_email VARCHAR(255) NOT NULL,
+                role VARCHAR(32) NOT NULL CHECK (
+                    role IN ('user', 'admin', 'super_admin')
+                ),
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                expires_at TIMESTAMP,
+                is_active BOOLEAN DEFAULT TRUE,
+                last_used_at TIMESTAMP,
+                usage_count INTEGER DEFAULT 0
+            )
+        """)
+
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_api_keys_key
+            ON api_keys(key)
+        """)
+
+        print("✓ API keys table created")
+
         # ============================================
         # CREATE FUNCTIONS
         # ============================================
-        print("\n[8/9] Creating database functions...")
+        print("\n[9/10] Creating database functions...")
         
         # Function to update updated_at timestamp
         await conn.execute("""
@@ -522,11 +573,12 @@ async def reset_database():
     
     WARNING: This will delete ALL data!
     """
-    database_url = os.getenv(
-        "DATABASE_URL",
-        "postgresql://postgres:postgres@localhost:5432/absolute_licenses"
-    )
-    
+    # MOD-02 FIX (2026-08-04 audit): never fall back to a built-in default
+    # credential pair — fail loudly instead.
+    database_url = os.getenv("DATABASE_URL", "")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL environment variable not set.")
+
     print("[WARN]  WARNING: This will delete ALL data!")
     print("Continuing in 5 seconds... (Ctrl+C to cancel)")
     

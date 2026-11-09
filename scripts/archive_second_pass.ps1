@@ -1,7 +1,7 @@
 # Second pass - move remaining analysis/report files
 
-$docsPath = "e:\A.B.S.O.L.U.T.E\docs"
-$archivePath = "e:\A.B.S.O.L.U.T.E\docs\archive"
+$docsPath = "d:\A.B.S.O.L.U.T.E\docs"
+$archivePath = "d:\A.B.S.O.L.U.T.E\docs\archive"
 
 # Additional files to move
 $filesToMove = @(

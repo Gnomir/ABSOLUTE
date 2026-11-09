@@ -83,6 +83,14 @@ LICENSE_QUBIT_LIMITS: Dict[LicenseTier, int] = {
 }
 
 # String-key version for backward compatibility with route handlers
+# K-245 (06.09.2026): these numbers must match api.utils.license_v2's
+# _TIER_DEFAULTS_V2[tier]["max_qubits"] exactly (a live audit, K-244,
+# found 5 independently-hardcoded copies of tier limits across the
+# codebase disagreeing by up to 1000x). Not imported directly here --
+# `kernel/` is a lower-level package than `api/`, and importing api.utils
+# from kernel would invert that dependency direction -- so this stays a
+# manually-synced literal. If you change license_v2's max_qubits values,
+# update this dict too.
 LICENSE_LIMITS: Dict[str, int] = {
     "free":         100,         # demo / trial
     "starter":      20_000,      # Rust Native ≤1023 + WASM up to 20K

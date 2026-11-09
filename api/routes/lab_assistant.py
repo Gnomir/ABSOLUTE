@@ -535,22 +535,22 @@ async def capabilities():
     return {
         "module": "lab_assistant",
         "version": "1.0.0",
-        "description": "AI-асистент для дослідників — three-mode intelligent interface over AQOE",
+        "description": "AI-асистент для дослідників — трирежимний інтелектуальний інтерфейс над AQOE",
         "modes": {
             "manual": {
                 "description": "Чекає явних запитів. Для профі: точні відповіді без зайвого.",
                 "use_case": "Досвідчений дослідник, який точно знає що хоче",
-                "behavior": "Silent expert — responds only when asked",
+                "behavior": "Тихий експерт — відповідає лише коли запитують",
             },
             "semi_auto": {
                 "description": "Партнер: відстежує помилки, автоматично пояснює та виправляє.",
                 "use_case": "Спільна розробка, peer-review pipeline",
-                "behavior": "Active monitor — intervenes on errors, explains, suggests",
+                "behavior": "Активний спостерігач — втручається при помилках, пояснює, підказує",
             },
             "auto": {
                 "description": "Автономний: від мети до повного звіту без участі людини.",
-                "use_case": "Batch processing, automated lab workflows, Publication Pack",
-                "behavior": "Full pipeline — parse goal → execute → certify → report",
+                "use_case": "Пакетна обробка, автоматизовані лабораторні процеси, Publication Pack",
+                "behavior": "Повний пайплайн — розбір мети → виконання → сертифікація → звіт",
             },
         },
         "tier_access": {
@@ -558,11 +558,11 @@ async def capabilities():
             for tier, modes in _TIER_AGENT_MODES.items()
         },
         "free_tier": (
-            "No X-License-Key required — manual mode only, 1 credit per "
-            "ask() turn (api/utils/credit_manager.py). Credits are granted "
-            "once per verified phone number via POST /auth/verify-phone, "
-            "plus a one-time bonus for PUT /auth/training-consent "
-            "{enabled: true}."
+            "X-License-Key не потрібен — лише manual-режим, 1 кредит за "
+            "хід ask() (api/utils/credit_manager.py). Кредити нараховуються "
+            "одноразово за підтверджений номер телефону через POST "
+            "/auth/verify-phone, плюс одноразовий бонус за PUT "
+            "/auth/training-consent {enabled: true}."
         ),
         "user_levels": {
             "professional": "Повний технічний контроль, JSON-first, без спрощень",
@@ -574,31 +574,31 @@ async def capabilities():
             "(GET/PUT /auth/training-consent). За замовчуванням вимкнено."
         ),
         "tools": [
-            {"name": "pharma_lookup",     "source": "PubChem 115M compounds"},
-            {"name": "protein_lookup",    "source": "AlphaFold DB 200M structures + UniProt"},
+            {"name": "pharma_lookup",     "source": "PubChem, 115М сполук"},
+            {"name": "protein_lookup",    "source": "AlphaFold DB, 200М структур + UniProt"},
             {"name": "aqoe_compute",      "source": "A.B.S.O.L.U.T.E. cos²(2εθ) O(1)"},
-            {"name": "optimize",          "source": "UIT industrial optimizer"},
-            {"name": "certify",           "source": "EU AI Act Article 9 SHA-256"},
-            {"name": "chemistry",         "source": "VITAEngine — VQE, bond analysis, kinetics, electronegativity, ionization, enthalpy"},
-            {"name": "security_audit",    "source": "holomisha Ψ 7-agent Digital Specnaz coalition"},
-            {"name": "list_my_compounds", "source": "Your personal compound_library — scoped to your account only"},
-            {"name": "pharma_discovery_screen", "source": "O(1) oracle + Precognition virtual HTS screening"},
-            {"name": "plate_layout",      "source": "QAP-solved HTS plate layout — real Tanimoto + real well geometry"},
-            {"name": "verify_reproducibility", "source": "Live server-side recomputation proof for plate_layout results"},
-            {"name": "synthesis_executor",     "source": "STUB — Strateos/Emerald worklist export + job tracker; no real provider connection in this deployment"},
+            {"name": "optimize",          "source": "Промисловий оптимізатор UIT"},
+            {"name": "certify",           "source": "EU AI Act Стаття 9, SHA-256"},
+            {"name": "chemistry",         "source": "VITAEngine — VQE, аналіз зв'язків, кінетика, електронегативність, іонізація, ентальпія"},
+            {"name": "security_audit",    "source": "holomisha Ψ — коаліція Digital Specnaz із 7 агентів"},
+            {"name": "list_my_compounds", "source": "Ваша особиста compound_library — доступна лише вашому акаунту"},
+            {"name": "pharma_discovery_screen", "source": "O(1)-оракул + віртуальний HTS-скринінг Precognition"},
+            {"name": "plate_layout",      "source": "Розміщення на HTS-планшеті через QAP-розв'язок — реальний Tanimoto й реальна геометрія лунок"},
+            {"name": "verify_reproducibility", "source": "Живий серверний доказ повторного обчислення для результатів plate_layout"},
+            {"name": "synthesis_executor",     "source": "ЗАГЛУШКА — експорт worklist для Strateos/Emerald + трекер завдань; реального підключення до провайдера в цьому розгортанні немає"},
         ],
         "ethical_guardrails": [
-            "medical_non_diagnostic — computational estimates, not medical advice",
-            "confidentiality — one client's data is never shown to another",
-            "non_discrimination — equal analysis quality regardless of demographics",
+            "medical_non_diagnostic — обчислювальні оцінки, не медична консультація",
+            "confidentiality — дані одного клієнта ніколи не показуються іншому",
+            "non_discrimination — рівна якість аналізу незалежно від демографії",
         ],
         "llm_backend": (
-            "BYOK — bring your own key (Anthropic Claude / Google Gemini / "
-            "OpenAI / Qwen / Kimi / OpenRouter). Configure via POST "
-            "/lab/credentials; the key is encrypted at rest (AES-256-GCM) "
-            "and never returned by any endpoint after creation. Without a "
-            "configured key, falls back to a deterministic rule-based "
-            "responder (no LLM)."
+            "BYOK — власний ключ (Anthropic Claude / Google Gemini / "
+            "OpenAI / Qwen / Kimi / OpenRouter). Налаштовується через POST "
+            "/lab/credentials; ключ шифрується в спокої (AES-256-GCM) "
+            "і ніколи не повертається жодним ендпоінтом після створення. Без "
+            "налаштованого ключа використовується детермінований "
+            "rule-based відповідач (без LLM)."
         ),
         "endpoints": [
             {"path": "/lab/session/start",      "method": "POST"},

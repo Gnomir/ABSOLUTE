@@ -1,0 +1,47 @@
+{
+  "baseline": {
+    "name": "baseline",
+    "variant": "baseline",
+    "seed": 42,
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.820107173919678,
+        "val_loss": 3.4879780610402427,
+        "elapsed_s": 0.27
+      },
+      {
+        "epoch": 2,
+        "train_loss": 3.3580887794494627,
+        "val_loss": 3.4327903588612876,
+        "elapsed_s": 0.5
+      }
+    ],
+    "final_val_loss": 3.4327903588612876,
+    "total_time_s": 0.5
+  },
+  "hyperbolic_decay": {
+    "name": "hyperbolic_decay",
+    "variant": "hyperbolic_decay",
+    "seed": 42,
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.8177123785018923,
+        "val_loss": 3.483243385950724,
+        "elapsed_s": 0.26
+      },
+      {
+        "epoch": 2,
+        "train_loss": 3.3562840461730956,
+        "val_loss": 3.434508959452311,
+        "elapsed_s": 0.47
+      }
+    ],
+    "final_val_loss": 3.434508959452311,
+    "total_time_s": 0.47
+  },
+  "final_val_loss_ratio_baseline_over_hyperbolic": 0.9994996080629537
+}

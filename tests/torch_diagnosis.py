@@ -3,7 +3,7 @@ ORACLE — Torch DLL Crash: Емпірична діагностика
 """
 import os
 import sys
-sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')
+sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')
 
 print('=== TORCH CRASH: EMPIRICAL REPRODUCTION ===')
 print()
@@ -67,7 +67,7 @@ print('    → CRASH (не caught except ImportError)')
 print()
 print('[6] Скільки файлів core/ імпортують torch?')
 torch_files = []
-core_dir = r'e:\A.B.S.O.L.U.T.E\core'
+core_dir = r'd:\A.B.S.O.L.U.T.E\core'
 for f in os.listdir(core_dir):
     if f.endswith('.py'):
         path = os.path.join(core_dir, f)

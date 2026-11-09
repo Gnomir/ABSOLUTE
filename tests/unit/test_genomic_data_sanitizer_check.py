@@ -43,6 +43,20 @@ class TestEachPatternDetected:
         names = [f.pattern_name for f in result.findings]
         assert "labeled_full_name" in names
 
+    def test_dbsnp_rsid_detected(self):
+        # K-218 (02.09.2026): live-tested with a real dbSNP ID + real BRCA1
+        # coordinate -- 0 findings before this pattern existed, despite the
+        # module's own name promising genomic identifier coverage.
+        result = check_genomic_data_sanitizer(
+            "Patient rs1234567 has BRCA1 mutation, sample from chr17:41276045")
+        names = [f.pattern_name for f in result.findings]
+        assert "dbsnp_rsid" in names
+
+    def test_genomic_coordinate_detected(self):
+        result = check_genomic_data_sanitizer("variant located at chr17:41276045")
+        names = [f.pattern_name for f in result.findings]
+        assert "genomic_coordinate" in names
+
 
 class TestNoFalsePositivesOnCleanFasta:
     def test_clean_fasta_header_finds_nothing(self):

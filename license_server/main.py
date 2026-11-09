@@ -21,6 +21,7 @@ from license_server.auth import validate_license_key, generate_session_token
 from license_server.db import Database, create_database
 from license_server.fingerprint import HardwareFingerprint
 from license_server.threat_detector import ThreatDetector
+from license_server.two_factor_auth import TwoFactorAuthenticator, TwoFactorConfig
 from license_server.middleware.rate_limiter import AdaptiveRateLimiter
 
 
@@ -95,6 +96,7 @@ db: Optional[Database] = None
 hardware_fingerprint = HardwareFingerprint()
 threat_detector: Optional[ThreatDetector] = None
 rate_limiter: Optional[AdaptiveRateLimiter] = None
+two_factor_auth: Optional[TwoFactorAuthenticator] = None
 
 security = HTTPBearer()
 
@@ -119,6 +121,19 @@ async def get_threat_detector() -> ThreatDetector:
     return threat_detector
 
 
+async def get_two_factor_auth() -> TwoFactorAuthenticator:
+    """FastAPI dependency: inject the 2FA authenticator.
+
+    Added 2026-08-04 audit (SEC-03 fix): routes/validation.py previously
+    imported a nonexistent `TwoFactorAuth` class and constructed it with
+    zero arguments — the real `TwoFactorAuthenticator` requires a
+    `TwoFactorConfig` and a Redis client, both already live here.
+    """
+    if two_factor_auth is None:
+        raise RuntimeError("Two-factor authenticator not initialised")
+    return two_factor_auth
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -130,7 +145,7 @@ async def lifespan(app: FastAPI):
     - Threat detection system
     - Rate limiter
     """
-    global db, threat_detector, rate_limiter
+    global db, threat_detector, rate_limiter, two_factor_auth
 
     # CRIT-005 FIX: Validate configuration at startup, not import
     print("Validating configuration...")
@@ -152,9 +167,12 @@ async def lifespan(app: FastAPI):
     print(f"[PASS] Database ready  ({backend_name})")
 
     # Initialize threat detector
+    # 2026-08-04 audit fix (REPORT.md #8/#9): pass `db` so threat events
+    # and threat-triggered suspensions actually persist instead of only
+    # logging / setting a Redis key nothing reads.
     import redis.asyncio as redis
     redis_client = redis.from_url(config.REDIS_URL)
-    threat_detector = ThreatDetector(redis_client)
+    threat_detector = ThreatDetector(redis_client, db=db)
 
     print("[PASS] Threat detection system active")
 
@@ -162,6 +180,11 @@ async def lifespan(app: FastAPI):
     rate_limiter = AdaptiveRateLimiter(redis_client)
 
     print("[PASS] Rate limiter active")
+
+    # Initialize 2FA authenticator (SEC-03 fix, 2026-08-04 audit)
+    two_factor_auth = TwoFactorAuthenticator(TwoFactorConfig(), redis_client)
+
+    print("[PASS] Two-factor authenticator active")
     print("=" * 80)
     print("🚀 License server ready to protect your invention!")
     print("=" * 80)

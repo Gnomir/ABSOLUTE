@@ -1,0 +1,62 @@
+{
+  "device": "cpu",
+  "curriculum": {
+    "name": "curriculum",
+    "use_curriculum": true,
+    "seed": 42,
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.6655542135238646,
+        "val_loss": 3.49212114016215,
+        "n_qubits": 1,
+        "elapsed_s": 0.47,
+        "phase": "quiet",
+        "is_breakthrough": false,
+        "expanded_this_epoch": false
+      },
+      {
+        "epoch": 2,
+        "train_loss": 3.412787675857544,
+        "val_loss": 3.440349499384562,
+        "n_qubits": 1,
+        "elapsed_s": 0.91,
+        "phase": "quiet",
+        "is_breakthrough": false,
+        "expanded_this_epoch": false
+      }
+    ],
+    "final_val_loss": 3.440349499384562,
+    "final_n_qubits": 1,
+    "total_expansions": 0,
+    "total_time_s": 0.91
+  },
+  "control": {
+    "name": "control",
+    "use_curriculum": false,
+    "seed": 42,
+    "epochs": 2,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 3.63792245388031,
+        "val_loss": 3.5070649782816568,
+        "n_qubits": 4,
+        "elapsed_s": 0.43
+      },
+      {
+        "epoch": 2,
+        "train_loss": 3.446704459190369,
+        "val_loss": 3.4648967583974204,
+        "n_qubits": 4,
+        "elapsed_s": 0.85
+      }
+    ],
+    "final_val_loss": 3.4648967583974204,
+    "final_n_qubits": 4,
+    "total_expansions": 0,
+    "total_time_s": 0.85
+  },
+  "final_val_loss_ratio_control_over_curriculum": 1.007135106191173
+}

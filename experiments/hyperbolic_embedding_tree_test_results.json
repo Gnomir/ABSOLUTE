@@ -1,0 +1,42 @@
+[
+  {
+    "dim": 2,
+    "n_nodes": 364,
+    "epochs": 2000,
+    "euclidean_distortion": 0.28705379366874695,
+    "poincare_distortion": 0.2740996778011322,
+    "poincare_wins": true,
+    "euclidean_train_seconds": 3.81,
+    "poincare_train_seconds": 9.85
+  },
+  {
+    "dim": 5,
+    "n_nodes": 364,
+    "epochs": 2000,
+    "euclidean_distortion": 0.13737963140010834,
+    "poincare_distortion": 0.23561464250087738,
+    "poincare_wins": false,
+    "euclidean_train_seconds": 3.18,
+    "poincare_train_seconds": 10.33
+  },
+  {
+    "dim": 10,
+    "n_nodes": 364,
+    "epochs": 2000,
+    "euclidean_distortion": 0.08571090549230576,
+    "poincare_distortion": 0.23137515783309937,
+    "poincare_wins": false,
+    "euclidean_train_seconds": 3.92,
+    "poincare_train_seconds": 11.38
+  },
+  {
+    "dim": 20,
+    "n_nodes": 364,
+    "epochs": 2000,
+    "euclidean_distortion": 0.05606823414564133,
+    "poincare_distortion": 0.2381688952445984,
+    "poincare_wins": false,
+    "euclidean_train_seconds": 5.48,
+    "poincare_train_seconds": 13.54
+  }
+]

@@ -14,14 +14,11 @@
 |---|------|------|-------------------------|
 | 1 | `PAPER_01_CORE_MATHEMATICS.md` | Квантові алгоритми / математичне доведення | Physical Review A (Q1) |
 | 2 | `PAPER_02_DRUG_DISCOVERY.md` | Фармацевтика / хімоінформатика | J. Chemical Information (Q1) |
-| 3 | `PAPER_03_FINANCIAL_MATHEMATICS.md` | Фінанси / портфельна оптимізація | Quantitative Finance (Q1) |
 | 4 | `PAPER_04_MACHINE_LEARNING.md` | Машинне навчання / NAS | NeurIPS / ICML (A*) |
 | 5 | `PAPER_05_EMBEDDED_SYSTEMS.md` | Вбудовані системи / IoT | IEEE Trans. Embedded (Q1) |
 | 6 | `PAPER_06_ENERGY_SYSTEMS.md` | Енергетичні системи / SmartGrid | IEEE Trans. Power Systems (Q1) |
 | 7 | `PAPER_07_CYBERSECURITY_DEFENSE.md` | Кібербезпека / оборона | IEEE Security & Privacy (Q1) |
-| 8 | `PAPER_08_LOGISTICS_OPERATIONS.md` | Логістика / дослідження операцій | EJOR (Q1) |
 | 9 | `PAPER_09_NUMERICAL_ANALYSIS.md` | Числовий аналіз / обчисл. математика | SIAM J. Scientific Computing (Q1) |
-| 10 | `PAPER_10_PUBLIC_ADMINISTRATION.md` | Держуправління / e-government | Government Information Quarterly (Q1) |
 
 ---
 

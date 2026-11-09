@@ -11,6 +11,16 @@ import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 import { CompoundPassportButton } from '@/components/CompoundPassportButton';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
+
+// Ordinal rank so HERG risk / potency class sort clinically (HIGH > MEDIUM
+// > LOW), not alphabetically (which would put "HIGH" before "LOW" before
+// "MEDIUM" -- meaningless for these fields).
+const HERG_RISK_RANK: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
+const POTENCY_RANK: Record<string, number> = {
+  INACTIVE: 0, WEAK: 1, MODERATE: 2, POTENT: 3, VERY_POTENT: 4, ULTRA_POTENT: 5,
+};
 
 // ─── Types (matching api/routes/pharma_discovery.py exactly) ───
 
@@ -228,6 +238,25 @@ export default function DiscoverPage() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<DiscoveryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort on the ТОП-N КАНДИДАТІВ table
+  // (screenshot on /discover, missing on every results table across
+  // app/(dashboard) -- see hooks/useTableSort.ts for the shared logic).
+  const leadCompoundAccessors: Record<string, SortAccessor<LeadCompound>> = {
+    ID: c => c.compound_id,
+    MW: c => c.mw,
+    LOGP: c => c.logp,
+    'BINDING (KCAL/MOL)': c => c.binding_affinity_kcal_mol,
+    LIPINSKI: c => c.lipinski_compliant,
+    ADMET: c => c.admet.overall,
+    PIC50: c => c.pic50,
+    POTENCY: c => POTENCY_RANK[c.potency_class] ?? -1,
+    QED: c => c.qed_score,
+    HERG: c => HERG_RISK_RANK[c.herg_risk] ?? -1,
+    SA: c => c.sa_score,
+    PARETO: c => c.is_pareto_optimal,
+  };
+  const leadSort = useTableSort<LeadCompound>(result?.lead_compounds ?? [], leadCompoundAccessors);
 
   // Benchmark state
   const [benchRunning, setBenchRunning] = useState(false);
@@ -756,17 +785,21 @@ export default function DiscoverPage() {
                           ...(result.lead_compounds.some(c => c.sa_score != null) ? ['SA'] : []),
                           ...(paretoSelect ? ['PARETO'] : []),
                         ].map(h => (
-                          <th key={h} style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}>{h}</th>
+                          <SortableTh
+                            key={h} label={h} sortKey={h}
+                            activeKey={leadSort.sortKey} dir={leadSort.sortDir} onSort={leadSort.toggleSort}
+                            style={{ padding: '0.45rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.06em', textAlign: 'left', fontWeight: 600 }}
+                          />
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {result.lead_compounds.map((c, i) => (
+                      {leadSort.sorted.map((c, i) => (
                         <tr key={c.compound_id} style={{ borderBottom: '1px solid var(--border-dim)', background: i % 2 === 0 ? 'transparent' : 'var(--bg-elevated)' }}>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-primary)', fontWeight: 600 }}>
                             {c.compound_id}
                             {c.pains_alert?.type !== 'NONE' && (
-                              <span title={`PAINS alert: ${c.pains_alert.details.join(', ')} (property-based approximation — confirm with SMARTS/RDKit)`} style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>
+                              <span title={`PAINS-застереження: ${c.pains_alert.details.join(', ')} (наближення за властивостями — перевірте SMARTS/RDKit)`} style={{ marginLeft: '0.3rem', color: 'var(--amber)' }}>⚠</span>
                             )}
                           </td>
                           <td style={{ padding: '0.4rem 0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>{c.mw}</td>

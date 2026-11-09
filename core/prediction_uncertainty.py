@@ -41,13 +41,41 @@ class UnknownModel(ValueError):
     pass
 
 
+def _all_trees(model) -> list:
+    """K-399 (23.09.2026, audit/findings/K.md): bbb/pgp are still a bare
+    RandomForestClassifier (model.estimators_ directly), but herg/dili
+    became a CalibratedClassifierCV of 5 RandomForest folds after K-382
+    (22.09.2026) -- model.estimators_ doesn't exist on that wrapper at
+    all (AttributeError, caught live: /compliance/uncertainty-
+    quantification/check 200'd for bbb/pgp then hard-500'd on herg,
+    breaking the whole 4-model loop for every real caller since K-382
+    shipped). Each fold's real, fitted RandomForestClassifier is at
+    cc.estimator (see core/dili_herg_predictor.py's own K-382 comment) --
+    pooling every fold's real trees into one list keeps this function's
+    literal meaning ("fraction of real individual trees agreeing with
+    the majority") intact for both model shapes, just over more trees
+    (n_folds x trees_per_fold) for the calibrated case, instead of
+    inventing a different fold-level metric under the same name."""
+    if hasattr(model, "estimators_"):
+        return list(model.estimators_)
+    if hasattr(model, "calibrated_classifiers_"):
+        trees = []
+        for cc in model.calibrated_classifiers_:
+            trees.extend(cc.estimator.estimators_)
+        return trees
+    raise AttributeError(
+        f"{type(model).__name__} exposes neither estimators_ nor "
+        f"calibrated_classifiers_ -- unknown ensemble shape")
+
+
 def tree_vote_agreement_pct(model, features: np.ndarray) -> float:
-    """Real fraction of the RandomForest's individual trees whose
-    predicted CLASS (not probability) matches the ensemble's own
-    majority-vote class -- distinct from and complementary to the
-    existing predict_proba std-dev signal (probability-level spread vs.
-    literal vote count)."""
-    tree_preds = np.array([est.predict(features)[0] for est in model.estimators_])
+    """Real fraction of the ensemble's individual trees whose predicted
+    CLASS (not probability) matches the ensemble's own majority-vote
+    class -- distinct from and complementary to the existing
+    predict_proba std-dev signal (probability-level spread vs. literal
+    vote count). See _all_trees() for how "individual trees" is resolved
+    across both a bare RandomForest and a CalibratedClassifierCV."""
+    tree_preds = np.array([est.predict(features)[0] for est in _all_trees(model)])
     majority = 1 if tree_preds.mean() >= 0.5 else 0
     return float(100.0 * (tree_preds == majority).mean())
 
@@ -132,5 +160,5 @@ def quantify(model_name: str, smiles: str) -> Dict[str, Any]:
         "prediction_std": round(std, 4),
         "tree_vote_agreement_pct": round(agreement, 1),
         "confidence_band": confidence_band(agreement),
-        "n_trees": len(model.estimators_),
+        "n_trees": len(_all_trees(model)),
     }

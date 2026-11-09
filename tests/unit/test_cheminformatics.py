@@ -318,3 +318,111 @@ class TestRenderStructure2DHighlight:
         from api.utils.cheminformatics import render_structure_2d
         png = render_structure_2d(_ASPIRIN, fmt="png")
         assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+class TestNativeEngineRegression:
+    """K-272/K-273 (13.09.2026, audit/findings/K.md): regression coverage
+    for the Rust native cheminformatics engine (core/native_extension/src/
+    cheminformatics.rs), specifically the 3 real bugs found and fixed live
+    against RDKit this session. Before this class, NOTHING in the automated
+    suite exercised the native engine's correctness at all -- the only
+    verification was a one-off dev script (core/native_extension/
+    validate_cheminformatics.py) never run in CI, plus manual live E2E
+    checks. Every test here `pytest.skip`s (not fails) when the native
+    extension isn't built in this environment, matching parse_smiles_
+    batch()'s own honest fallback-to-RDKit/pure-Python behavior."""
+
+    @staticmethod
+    def _require_native():
+        try:
+            import omega_core_native  # noqa: F401
+        except ImportError:
+            pytest.skip("omega_core_native not built in this environment")
+
+    def test_native_engine_is_actually_used_for_batch(self):
+        from api.utils.cheminformatics import parse_smiles_batch
+        self._require_native()
+        r = parse_smiles_batch(["CC(=O)Oc1ccccc1C(O)=O"])
+        assert r[0]["engine"] == "rust_native"
+
+    def test_chirality_marker_does_not_eat_explicit_hydrogen(self):
+        """Nicotine (CN1CCC[C@H]1c1cccnc1): a pre-existing bug (present in
+        both the new Rust port and the original Python fallback it was
+        ported from) let '@'/'@@' occupy the position checked for 'H' in a
+        bracket atom, silently losing the real explicit H. Real RDKit
+        MW=162.236; the buggy value was 161.227 (off by exactly one H
+        atom's mass, 1.008 Da)."""
+        from api.utils.cheminformatics import parse_smiles_batch
+        self._require_native()
+        r = parse_smiles_batch(["CN1CCC[C@H]1c1cccnc1"])[0]
+        assert r["engine"] == "rust_native"
+        assert abs(r["mw"] - 162.236) < 0.01, (
+            f"nicotine MW={r['mw']}, expected ~162.236 -- chirality-marker "
+            f"bug may have regressed (parse_bracket skipping '@'/'@@')"
+        )
+
+    def test_strict_rotatable_bonds_excludes_amide_and_guanidine(self):
+        """Real RDKit's default (Strict) rotatable-bond definition excludes
+        amide/ester/guanidine-type bonds via an asymmetric SMARTS condition
+        (live-verified against RDKit's own GetSubstructMatches this
+        session, not guessed from the SMARTS text). A naive 'both endpoints
+        degree>1' count over-counts these. Expected values are real RDKit
+        CalcNumRotatableBonds() output, not invented."""
+        from api.utils.cheminformatics import parse_smiles_batch
+        self._require_native()
+        cases = {
+            "CC(=O)Oc1ccccc1C(O)=O": 2,   # aspirin
+            "CN(C)C(=N)N=C(N)N": 0,       # metformin (guanidine -- amide-flagged both ends)
+            "CC(=O)Nc1ccc(O)cc1": 1,      # paracetamol
+        }
+        results = parse_smiles_batch(list(cases.keys()))
+        for smi, r in zip(cases.keys(), results):
+            assert r["engine"] == "rust_native"
+            expected = cases[smi]
+            assert r["rot_bonds"] == expected, (
+                f"{smi}: rot_bonds={r['rot_bonds']}, expected {expected} "
+                f"-- strict amide/guanidine exclusion may have regressed"
+            )
+
+    def test_logp_includes_hydrogen_contributions(self):
+        """Real Wildman-Crippen LogP is dominated by H1-H4/HS hydrogen
+        contributions (aspirin: ~88% of the real total, 1.159 of 1.310) --
+        found missing entirely this session (the parser doesn't
+        materialize H as graph atoms, so the old code only ever summed
+        heavy atoms). A regression here would silently push LogP toward
+        zero/negative for most real molecules. Loose bound, not exact --
+        this guards against the CLASS of regression (H contributions
+        vanishing), not tiny numeric drift (LogP has a real, documented
+        ~0.28 mean abs error vs RDKit even when working correctly)."""
+        from api.utils.cheminformatics import parse_smiles_batch
+        self._require_native()
+        r = parse_smiles_batch(["CC(=O)Oc1ccccc1C(O)=O"])[0]  # real RDKit LogP = 1.310
+        assert r["engine"] == "rust_native"
+        assert r["logp"] > 0.5, (
+            f"aspirin logp={r['logp']} -- hydrogen Crippen contributions "
+            f"may be missing again"
+        )
+
+    def test_hba_uses_real_smarts_not_old_approximation(self):
+        """The old pure_python approximation gave caffeine HBA=6 against
+        real RDKit's 3 -- the real SMARTS-based HBA ported to Rust this
+        session must match RDKit, not the old approximation."""
+        from api.utils.cheminformatics import parse_smiles_batch
+        self._require_native()
+        r = parse_smiles_batch(["Cn1cnc2c1c(=O)n(c(=O)n2C)C"])[0]  # caffeine
+        assert r["engine"] == "rust_native"
+        assert r["hba"] == 3, f"caffeine hba={r['hba']}, expected 3 (real RDKit value)"
+
+    def test_pure_python_fallback_chirality_fix(self):
+        """The SAME chirality-marker fix applied to _SMILESParser._parse_
+        bracket() (the pure-Python Core B fallback, api/utils/
+        cheminformatics.py) -- independent regression guard so this one
+        can be caught even in an environment without the native extension
+        built (unlike the tests above, this one never skips)."""
+        from api.utils.cheminformatics import _pure_python_descriptors
+        r = _pure_python_descriptors("CN1CCC[C@H]1c1cccnc1")  # nicotine
+        assert r.get("error") is None, r.get("error")
+        assert abs(r["mw"] - 162.236) < 0.01, (
+            f"nicotine MW={r['mw']} via pure_python, expected ~162.236 -- "
+            f"chirality-marker bug may have regressed in _parse_bracket()"
+        )

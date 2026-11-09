@@ -267,7 +267,7 @@ def _verify_via_holomisha_http(
     job_id: str,
 ) -> Optional[Dict[str, Any]]:
     """
-    POST to holomisha /api/v1/verify-amplitude directly.
+    POST to holomisha /v1/verify-amplitude directly.
     Uses HOLOMISHA_URL env var (set by Docker: http://holomisha:8001).
     Attaches HMAC service token (INT-03).
     """
@@ -275,7 +275,7 @@ def _verify_via_holomisha_http(
     if not url_base:
         return None
 
-    url = f"{url_base}/api/v1/verify-amplitude"
+    url = f"{url_base}/v1/verify-amplitude"
     svc_headers = _ring_gen_service_token(job_id)
 
     headers = {"Content-Type": "application/json", **svc_headers}
@@ -514,7 +514,7 @@ class SovereignRing:
           Step 2 [INT-01]: amplitude serialized as repr(float) — exact IEEE 754
                            round-trip; never passes float64 into holomisha domain.
           Step 3 [O(√N)]: holomisha verification via (priority order):
-                           a) HOLOMISHA_URL → POST /api/v1/verify-amplitude
+                           a) HOLOMISHA_URL → POST /v1/verify-amplitude
                               + HMAC service token (INT-03)
                            b) ABSOLUTE_API_URL → POST /api/v1/synergy/verify-architecture
                            c) stub — local mathematical invariants

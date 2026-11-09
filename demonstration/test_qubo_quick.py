@@ -1,6 +1,6 @@
 from demonstration.benchmark_suite import generate_cvrp_instance, qubo_projection_solver
 import sys
-sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')
+sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')
 
 inst = generate_cvrp_instance('Test', 5, 1000)
 print(f'Instance: n={inst.n_customers}, capacity={inst.capacity}')

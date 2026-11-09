@@ -90,12 +90,12 @@ class TestSchemaAll:
 
     def test_all_expected_modules_present(self, client):
         data = client.get("/api/v1/module-config/schema/all").json()
-        for module in ("pharma", "logistics", "finance", "defense", "government"):
+        for module in ("pharma", "defense", "government"):
             assert module in data["modules"]
 
-    def test_total_params_at_least_80(self, client):
+    def test_total_params_at_least_60(self, client):
         data = client.get("/api/v1/module-config/schema/all").json()
-        assert data["total_params"] >= 80
+        assert data["total_params"] >= 60
 
     def test_schema_entries_have_required_fields(self, client):
         data = client.get("/api/v1/module-config/schema/all").json()
@@ -126,13 +126,13 @@ class TestSchemaModule:
         assert resp.status_code == 404
 
     def test_all_valid_modules_return_200(self, client):
-        for module in ("pharma", "logistics", "finance", "defense", "government", "chemistry", "uit"):
+        for module in ("pharma", "defense", "government", "chemistry", "uit"):
             resp = client.get(f"/api/v1/module-config/schema/{module}")
             assert resp.status_code == 200, f"Module {module!r} returned {resp.status_code}"
 
     def test_module_field_correct(self, client):
-        data = client.get("/api/v1/module-config/schema/finance").json()
-        assert data["module"] == "finance"
+        data = client.get("/api/v1/module-config/schema/government").json()
+        assert data["module"] == "government"
 
     def test_tier_field_present(self, client):
         data = client.get("/api/v1/module-config/schema/pharma").json()
@@ -367,12 +367,12 @@ class TestProfileValues:
     def test_set_values_wrong_module_422(self, client):
         with _jwt_patch():
             resp = client.put(
-                "/api/v1/module-config/profiles/logistics/1/values",
+                "/api/v1/module-config/profiles/defense/1/values",
                 json={"values": {"pharma.screen.default_binding_threshold_kcal_mol": -7.0}},
             )
         assert resp.status_code == 422
         errors = resp.json()["detail"]["validation_errors"]
-        assert any("logistics" in e or "module" in e.lower() for e in errors)
+        assert any("defense" in e or "module" in e.lower() for e in errors)
 
     def test_set_values_type_error_422(self, client):
         with _jwt_patch():
@@ -484,7 +484,7 @@ class TestPlatformDefaults:
     def test_update_defaults_wrong_module_rejected(self, client):
         with _admin_patch():
             resp = client.put(
-                "/api/v1/module-config/platform-defaults/logistics",
+                "/api/v1/module-config/platform-defaults/defense",
                 json={"values": {"pharma.screen.default_binding_threshold_kcal_mol": -8.0}},
             )
         assert resp.status_code == 422
@@ -627,19 +627,20 @@ class TestValidationEndpoint:
         assert data["validated_count"] == 0
 
     def test_validate_allowed_values_str_valid(self, client):
-        # Use a param with allowed_values if one exists in finance module
+        # Use any param with allowed_values, if one exists in any module
         from api.db.param_schema_registry import SCHEMA_BY_KEY
         str_params = [
             k for k, v in SCHEMA_BY_KEY.items()
-            if v["data_type"] == "str" and v.get("allowed_values") and k.startswith("finance")
+            if v["data_type"] == "str" and v.get("allowed_values")
         ]
         if not str_params:
-            pytest.skip("No finance str param with allowed_values")
+            pytest.skip("No str param with allowed_values in the registry")
         pk = str_params[0]
+        module = SCHEMA_BY_KEY[pk]["module"]
         valid_val = SCHEMA_BY_KEY[pk]["allowed_values"][0]
         with _jwt_patch():
             resp = client.post(
-                "/api/v1/module-config/validate/finance",
+                f"/api/v1/module-config/validate/{module}",
                 json={"values": {pk: valid_val}},
             )
         assert resp.status_code == 200
@@ -649,14 +650,15 @@ class TestValidationEndpoint:
         from api.db.param_schema_registry import SCHEMA_BY_KEY
         str_params = [
             k for k, v in SCHEMA_BY_KEY.items()
-            if v["data_type"] == "str" and v.get("allowed_values") and k.startswith("finance")
+            if v["data_type"] == "str" and v.get("allowed_values")
         ]
         if not str_params:
-            pytest.skip("No finance str param with allowed_values")
+            pytest.skip("No str param with allowed_values in the registry")
         pk = str_params[0]
+        module = SCHEMA_BY_KEY[pk]["module"]
         with _jwt_patch():
             resp = client.post(
-                "/api/v1/module-config/validate/finance",
+                f"/api/v1/module-config/validate/{module}",
                 json={"values": {pk: "__INVALID__NOT_IN_LIST__"}},
             )
         assert resp.status_code == 200
@@ -915,10 +917,10 @@ class TestParamResolver:
             invalidate_platform_defaults_cache, _cache_set, _cache_get
         )
         _cache_set("pharma", {"x": 1})
-        _cache_set("finance", {"y": 2})
+        _cache_set("government", {"y": 2})
         invalidate_platform_defaults_cache()
         assert _cache_get("pharma") is None
-        assert _cache_get("finance") is None
+        assert _cache_get("government") is None
 
 
 # ─────────────────────────────────────────────────────────────────

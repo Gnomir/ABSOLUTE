@@ -4,7 +4,7 @@ ORACLE — Теоретичний аналіз екосистеми A.B.S.O.L.U.
 """
 import os
 
-root = r'e:\A.B.S.O.L.U.T.E'
+root = r'd:\A.B.S.O.L.U.T.E'
 
 print('=== CORE SUBMODULES DETAIL ===')
 core_dir = os.path.join(root, 'core')

@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 const verify2faSchema = z.object({
-    code: z.string().length(6, 'Code must be 6 digits').regex(/^\d+$/, 'Code must be numeric'),
+    code: z.string().length(6, 'Код має містити 6 цифр').regex(/^\d+$/, 'Код має бути числовим'),
 });
 
 type Verify2FAFormData = z.infer<typeof verify2faSchema>;
@@ -27,10 +27,10 @@ export default function Verify2FAPage() {
         try {
             setIsLoading(true);
             await apiClient.post('/auth/2fa/verify', { code: data.code });
-            toast.success('2FA verified');
+            toast.success('2FA підтверджено');
             router.push('/cabinet');
         } catch (error: any) {
-            toast.error(error.response?.data?.detail || 'Invalid 2FA code');
+            toast.error(error.response?.data?.detail || 'Невірний код 2FA');
         } finally {
             setIsLoading(false);
         }
@@ -65,10 +65,10 @@ export default function Verify2FAPage() {
                     color: 'var(--text-primary)',
                     marginBottom: '0.4rem',
                 }}>
-                    TWO-FACTOR AUTH
+                    ДВОФАКТОРНА АВТЕНТИФІКАЦІЯ
                 </div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
-                    ENTER 6-DIGIT TOTP CODE FROM AUTHENTICATOR
+                    ВВЕДІТЬ 6-ЗНАЧНИЙ TOTP-КОД З АУТЕНТИФІКАТОРА
                 </div>
             </div>
 
@@ -84,7 +84,7 @@ export default function Verify2FAPage() {
                         display: 'block',
                         marginBottom: '0.4rem',
                     }}>
-                        Verification Code
+                        Код підтвердження
                     </label>
                     <input
                         {...register('code')}
@@ -140,20 +140,20 @@ export default function Verify2FAPage() {
                     {isLoading ? (
                         <>
                             <Loader2 size={12} className="spin" />
-                            VERIFYING...
+                            ПЕРЕВІРКА...
                         </>
                     ) : (
-                        '[ VERIFY IDENTITY ]'
+                        '[ ПІДТВЕРДИТИ ОСОБУ ]'
                     )}
                 </button>
             </form>
 
             <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>
-                    NO AUTHENTICATOR ACCESS?
+                    НЕМАЄ ДОСТУПУ ДО АУТЕНТИФІКАТОРА?
                 </div>
                 <button
-                    onClick={() => toast.info('Use backup code — contact support')}
+                    onClick={() => toast.info('Використайте резервний код — зверніться до підтримки')}
                     style={{
                         background: 'none',
                         border: '1px solid var(--border)',
@@ -165,7 +165,7 @@ export default function Verify2FAPage() {
                         cursor: 'pointer',
                     }}
                 >
-                    USE BACKUP CODE
+                    ВИКОРИСТАТИ РЕЗЕРВНИЙ КОД
                 </button>
             </div>
         </div>

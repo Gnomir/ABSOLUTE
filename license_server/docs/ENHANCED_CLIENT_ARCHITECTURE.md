@@ -6,6 +6,12 @@
 **Дата:** April 11, 2026  
 **Версія:** 2.0 (Enhanced)
 
+> **2026-08-04 audit note:** of the 12 layers described here, 6 have no
+> civilian-neutral justification and are not wired into any live route
+> in `license_server/` — client labs are **not required** to integrate
+> with them. Real per-layer status and rationale —
+> `../../docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` §7.5.
+
 ---
 
 ## 🎯 OVERVIEW

@@ -752,47 +752,6 @@ class WASMBridgeEngine:
             np.concatenate(all_ys)
         )
 
-    def _run_python_engine(
-        self,
-        qubits: int,
-        targets: Union[List[float], np.ndarray]
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Use Python AmplitudeEngine for N < 10 (WASM has issues with small N)
-
-        Args:
-            qubits: Number of qubits (1-9)
-            targets: Target volumes
-
-        Returns:
-            tuple: (probabilities, shadow_amplitudes, light_amplitudes)
-        """
-        from core.amplitude_engine import AmplitudeEngine
-        import math
-
-        t_array = np.array(targets, dtype=np.float64)
-        length = len(t_array)
-
-        # Create Python engine for this qubit count
-        engine = AmplitudeEngine(qubit_count=qubits)
-
-        # Compute probability (scalar)
-        prob = engine.run()
-
-        # For targets, scale probability based on target/space ratio
-        # This is approximation - WASM would do exact calculation
-        p_array = np.full(length, prob, dtype=np.float64)
-
-        # Compute X and Y amplitudes
-        # P = sin^2(angle), X = cos(angle), Y = sin(angle)
-        sin_angle = math.sqrt(prob) if prob >= 0 else 0.0
-        cos_angle = math.sqrt(max(0.0, 1.0 - prob))
-
-        x_array = np.full(length, cos_angle, dtype=np.float64)
-        y_array = np.full(length, sin_angle, dtype=np.float64)
-
-        return p_array, x_array, y_array
-
     def _run_fallback(
         self,
         qubits: int,

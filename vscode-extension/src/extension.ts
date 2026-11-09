@@ -11,35 +11,82 @@ import * as vscode from "vscode";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface AmplitudeResult {
-  qubits: number;
-  probability: number;
-  amplitude_x: number;
-  amplitude_y: number;
-  dominant_amplitude: number;
-  engine: string;
-  ops_per_second: number;
-  complexity: string;
-  execution_time_ms: number;
-}
-
-interface HealthResult {
+// Real shape of POST /api/v1/optimize (api/routes/optimize.py::OptimizeResponse).
+// The "general" engine's result payload carries the raw amplitude/phase
+// components; there is no ops_per_second/complexity on this endpoint (that
+// data lives on /benchmark instead — see runBenchmark()).
+interface OptimizeResult {
   status: string;
   engine: string;
-  uptime_seconds: number;
-  total_computations: number;
-  rust_available: boolean;
-  wasm_available: boolean;
-  redis_connected: boolean;
+  qubit_count: number;
+  result: {
+    type: string;
+    quantum_engine: string;
+    amplitude: number;
+    probability: number;
+    x_component?: number;
+    y_component?: number;
+  };
+  computation_time: number;
+  confidence: number;
+}
+
+// Real shape of GET /health (api/gateway.py::health_check()) — no
+// uptime_seconds, no rust_available/wasm_available booleans (engine
+// status is a single "initialized"/"not_initialized" string), and
+// total_computations lives under kernel_stats, not top-level.
+interface HealthResult {
+  status: string;
+  system: string;
+  aqoe_version: string;
   version: string;
+  engine: string; // "initialized" | "not_initialized"
+  kernel: string; // "initialized" | "not_initialized"
+  websocket_connections: number;
+  timestamp: number;
+  redis?: {
+    status: string;
+    mode?: string;
+    fallback_enabled?: boolean;
+    connected_clients?: number;
+    used_memory?: string;
+    total_keys?: number;
+    error?: string;
+  };
+  kernel_stats?: {
+    total_computations?: number;
+    error?: string;
+  };
+}
+
+// Real shape of GET /api/v1/benchmark (api/routes/benchmark.py::BenchmarkResponse) —
+// GET, not POST, no request body, and per-engine stats live in metrics.engines
+// (a Dict keyed by tier name), not a flat "benchmarks" array.
+interface BenchmarkEngineMetric {
+  status: string;
+  engine?: string;
+  iterations?: number;
+  elapsed_s?: number;
+  ops_per_sec?: number;
+  peak_ops_per_sec?: number;
+  avg_time_ms?: number;
+  min_time_ms?: number;
+  max_time_ms?: number;
+  error?: string;
 }
 
 interface BenchmarkResult {
-  engine: string;
-  qubits: number;
-  ops_per_sec: number;
-  execution_time_ms: number;
-  complexity: string;
+  status: string;
+  metrics: {
+    engines: Record<string, BenchmarkEngineMetric>;
+    unitarity: unknown;
+    best_ops_per_sec: number;
+    best_peak_ops_per_sec: number;
+    benchmark_elapsed_s: number;
+    iterations_per_engine: number;
+    run_id: string | number;
+  };
+  timestamp: number;
 }
 
 // P0+P1+P2 Mathematical Tools types
@@ -90,14 +137,14 @@ interface ClimatePredictionResult {
 }
 
 interface OceanTurbulenceResult {
-  region: { lat: number; lon: number };
+  region: string; // ClimateRegion enum value, e.g. "gulf_stream"
   spiral_deviation: number;
   phi_resonance: number;
   turbulence_intensity: number;
   anomaly_detected: boolean;
   vortex_center: { lat: number; lon: number } | null;
-  vortex_radius_km: number;
-  rotation_speed_ms: number;
+  vortex_radius_km: number | null;
+  rotation_speed_ms: number | null;
   timestamp: number;
 }
 
@@ -109,8 +156,7 @@ interface UrbanHeatResult {
   recommended_planting_sites: Array<{
     lat: number;
     lon: number;
-    priority: string;
-    trees: number;
+    grid_level: number;
   }>;
   voronoi_cells_count: number;
   hexagonal_symmetry_score: number;
@@ -163,58 +209,6 @@ interface PharmaScreenResult {
   execution_time_ms: number;
 }
 
-interface PharmaADMETPanel {
-  overall: string; // GOOD, FAIR, POOR
-  caco2_permeability: string; // HIGH, MEDIUM, LOW
-  pgp_substrate: boolean;
-  hia_percent: number;
-  [key: string]: unknown;
-}
-
-interface PharmaADMETCompound {
-  id: string;
-  absorption: PharmaADMETPanel;
-  distribution: {
-    overall: string;
-    bbb_penetration: string;
-    plasma_protein_binding_percent: number;
-    vd_l_kg: number;
-    [key: string]: unknown;
-  };
-  metabolism: {
-    overall: string;
-    cyp3a4_substrate: boolean;
-    cyp3a4_inhibitor: boolean;
-    cyp2d6_substrate: boolean;
-    metabolic_stability: string; // STABLE, MODERATE, UNSTABLE
-    estimated_half_life_h: number;
-    [key: string]: unknown;
-  };
-  excretion: {
-    overall: string;
-    clearance_ml_min_kg: number;
-    renal_clearance_percent: number;
-    primary_route: string; // renal, hepatic, biliary
-    [key: string]: unknown;
-  };
-  toxicity: {
-    overall: string;
-    herg_risk: string; // LOW, MEDIUM, HIGH
-    ames_mutagenicity_risk: string;
-    hepatotoxicity_risk: string;
-    [key: string]: unknown;
-  };
-  verdict: string; // GOOD, FAIR, POOR
-  suggestions: string[];
-}
-
-interface PharmaADMETResult {
-  status: string;
-  total_compounds: number;
-  results: PharmaADMETCompound[];
-  engine: string;
-  execution_time_ms: number;
-}
 
 interface PharmaPhysChemCompound {
   id: string;
@@ -234,10 +228,10 @@ interface PharmaPhysChemCompound {
 
 interface PharmaPhysChemResult {
   status: string;
-  total_compounds: number;
+  quantum_engine: string;
+  compounds_analyzed: number;
   results: PharmaPhysChemCompound[];
-  engine: string;
-  execution_time_ms: number;
+  computation_time_ms: number;
 }
 
 interface PharmaFoldResult {
@@ -276,18 +270,6 @@ interface PharmaVQEResult {
   execution_time_ms: number;
 }
 
-interface PharmaExportResult {
-  status: string;
-  format: string; // csv, tsv
-  filename: string;
-  content: string;
-  row_count: number;
-  column_count: number;
-  columns: string[];
-  engine: string;
-  execution_time_ms: number;
-}
-
 // Government Module types
 interface BudgetResult {
   status: string;
@@ -305,10 +287,11 @@ interface BudgetResult {
 interface AuditResult {
   status: string;
   quantum_engine: string;
-  records_analyzed: number;
+  records_audited: number;
   qubits_used: number;
   flagged_count: number;
   total_flagged_value: number;
+  audit_confidence_pct: number;
   corruption_risk_index: number;
   computation_time_ms: number;
 }
@@ -318,7 +301,10 @@ interface UrbanResult {
   quantum_engine: string;
   nodes_analyzed: number;
   qubits_used: number;
-  overloaded_nodes: number;
+  urban_efficiency_score: number;
+  overloaded_nodes: unknown[];
+  accessibility_index: number;
+  load_balance_score: number;
   computation_time_ms: number;
 }
 
@@ -344,93 +330,46 @@ interface EmergencyResult {
   computation_time_ms: number;
 }
 
-// Defense Module types
-interface ThreatResult {
-  status: string;
-  quantum_engine: string;
-  events_analyzed: number;
-  qubits_used: number;
-  threats_detected: number;
-  threat_level: string;
-  detection_confidence_pct: number;
-  computation_time_ms: number;
-}
 
 // Energy Grid Module types
+// Real shape of POST /api/v1/energy/grid/optimize
+// (api/routes/energy_grid.py::run_grid_optimization) — a plain dict, not a
+// Pydantic response_model. n_nodes is a count, not a node list.
 interface EnergyGridResult {
+  pipeline_id: string;
   status: string;
-  quantum_engine: string;
-  nodes_optimized: number;
-  qubits_used: number;
-  load_balance_score: number;
-  renewable_integration_pct: number;
-  cost_savings_usd: number;
-  peak_reduction_pct: number;
-  grid_stability_index: number;
-  computation_time_ms: number;
+  grid_topology: { total_nodes: number; nodes_analyzed: number; savings_pct: number };
+  grid_health: {
+    total_capacity_mw: number;
+    total_load_mw: number;
+    utilization_pct: number;
+    avg_renewable_pct: number;
+    avg_carbon_g_kwh: number;
+    frequency_max_deviation_hz: number;
+    critical_nodes_count: number;
+  };
+  amplitude_engine: string;
+  holomisha_certainty: number;
+  total_time_ms: number;
 }
 
 // UIT Module types
+// Real shape of POST /api/v1/uit/synthesize (api/routes/uit.py::synthesize())
+// — a plain dict, not a Pydantic response_model.
 interface UITResult {
-  status: string;
-  quantum_engine: string;
-  input_channels: number;
-  output_channels: number;
-  qubits_used: number;
-  efficiency_score: number;
-  inverse_error: number;
-  transduction_gain: number;
-  computation_time_ms: number;
-}
-
-// ─── Finance v3.0 types ───────────────────────────────────────────────────────
-
-interface FinanceBSMResult {
-  status: string;
-  option_type: string;
-  price: number;
-  delta: number;
-  gamma: number;
-  vega: number;
-  theta: number;
-  rho: number;
-  moneyness: string;
-  computation_time_ms: number;
-}
-
-interface FinanceFixedIncomeResult {
-  status: string;
-  bond_price: number;
-  ytm_pct: number;
-  duration_years: number;
-  modified_duration: number;
-  convexity: number;
-  dv01: number;
-  computation_time_ms: number;
-}
-
-interface FinanceCreditRiskResult {
-  status: string;
-  altman_z_score: number;
-  probability_of_default_pct: number;
-  lgd_pct: number;
-  ead: number;
-  expected_loss: number;
-  risk_weight_pct: number;
-  capital_requirement: number;
-  credit_rating: string;
-  computation_time_ms: number;
-}
-
-interface FinanceVaRResult {
-  status: string;
-  var_95: number;
-  var_99: number;
-  cvar_95: number;
-  cvar_99: number;
-  portfolio_value: number;
-  stressed_var_99?: number;
-  computation_time_ms: number;
+  synthesis_id: string;
+  domain: string;
+  target_type: string;
+  target_value: number;
+  status: string; // CONVERGED | MAX_ITER_REACHED
+  synthesized_parameters: Record<string, number>;
+  achieved_value: number;
+  p_success: number;
+  iterations: number;
+  amplitude: number;
+  engine: string;
+  total_time_ms: number;
+  brute_force_search_space: string;
 }
 
 // ─── Government v4.0 types ────────────────────────────────────────────────────
@@ -438,17 +377,16 @@ interface FinanceVaRResult {
 interface GovernmentTaxResult {
   status: string;
   tax_gap_pct: number;
-  theoretical_max: number;
-  actual_collected: number;
-  recovery_potential: number;
-  risk_level: string;
+  tax_gap_b: number;
+  optimization_potential_b: number;
+  high_risk_sectors: unknown[];
   computation_time_ms: number;
 }
 
 interface GovernmentComplianceResult {
   status: string;
-  overall_score_pct: number;
-  compliance_level: string;
+  overall_compliance_score: number;
+  certification_status: string;
   domain_scores: Record<string, number>;
   recommendations: string[];
   computation_time_ms: number;
@@ -456,18 +394,18 @@ interface GovernmentComplianceResult {
 
 interface GovernmentDebtResult {
   status: string;
-  wam_years: number;
-  wac_pct: number;
+  weighted_avg_maturity_years: number;
+  weighted_avg_coupon_pct: number;
   debt_gdp_ratio_pct: number;
   sustainability_score: number;
   risk_level: string;
-  refinancing_risk: number;
+  refinancing_risk_score: number;
   computation_time_ms: number;
 }
 
 interface GovernmentRIAResult {
   status: string;
-  bcr: number;
+  benefit_cost_ratio: number;
   ria_score: number;
   net_benefit_b: number;
   implementation_risk: string;
@@ -478,11 +416,10 @@ interface GovernmentRIAResult {
 
 interface GovernmentKPIResult {
   status: string;
-  egdi_index: number;
+  avg_egdi_index: number;
   avg_dea_efficiency: number;
   agencies_analyzed: number;
-  advanced_count: number;
-  high_count: number;
+  egdi_gap_to_target: number;
   computation_time_ms: number;
 }
 
@@ -492,17 +429,20 @@ interface GovernmentProcurementResult {
   compliant_count: number;
   non_compliant_count: number;
   competition_index: number;
-  critical_risk_count: number;
-  meat_avg_score: number;
+  risk_breakdown: Record<string, number>;
+  avg_meat_score: number;
   computation_time_ms: number;
 }
 
 // ─── Pharma v2.0 types ────────────────────────────────────────────────────────
 
-interface PharmaADMETResult {
-  status: string;
-  compound: string;
+// Real shape of POST /api/v1/pharma/admet (api/routes/pharma.py::ADMETRequest/
+// ADMETResponse) — takes a `compounds` array (even for a single compound)
+// and returns one result item per compound in `results`.
+interface PharmaADMETItem {
+  id: string;
   caco2_class: string;
+  estimated_bioavailability_pct: number;
   bcs_class: string;
   bbb_class: string;
   plasma_protein_binding_pct: number;
@@ -514,74 +454,39 @@ interface PharmaADMETResult {
   herg_risk: string;
   ames_mutagenicity_risk: string;
   hepatotoxicity_risk: string;
+  overall_drug_likeness: string;
+  verdict: string;
   improvement_suggestions: string[];
-  computation_time_ms: number;
 }
 
-// ─── Defense v3.0 types ───────────────────────────────────────────────────────
-
-interface DefensePUFResult {
+interface PharmaADMETResult {
   status: string;
-  iff_result: string;
-  certainty: number;
-  intra_hd: number;
-  inter_hd: number;
-  entropy_bits: number;
-  air_gap: boolean;
-  computation_time_ms: number;
-}
-
-interface DefenseSitRepResult {
-  status: string;
-  overall_readiness_pct: number;
-  combat_effectiveness: number;
-  mission_feasibility: string;
-  critical_shortfalls: string[];
-  duration_h: number;
-  computation_time_ms: number;
-}
-
-interface DefenseSTANAGResult {
-  status: string;
-  interoperability_index: number;
-  systems_analyzed: number;
-  nato_certified_count: number;
-  nato_qualified_count: number;
-  non_compliant_count: number;
-  recommendations: string[];
-  computation_time_ms: number;
-}
-
-interface DefenseISRResult {
-  status: string;
-  fused_pd: number;
-  fused_far: number;
-  snr_estimate: number;
-  sensors_fused: number;
-  recommendations: string[];
-  computation_time_ms: number;
-}
-
-interface DefenseEWResult {
-  status: string;
-  spectrum_congestion_pct: number;
-  hostile_count: number;
-  avg_jamming_effectiveness: number;
-  elint_value_score: number;
-  ew_effectiveness: string;
+  quantum_engine: string;
+  compounds_analyzed: number;
+  qubits_used: number;
+  results: PharmaADMETItem[];
   computation_time_ms: number;
 }
 
 // ─── Security Audit types ─────────────────────────────────────────────────────
 
+// Real shape of POST /api/v1/security/audit
+// (api/routes/security.py::SecurityAuditRequest/Response).
 interface SecurityAuditResult {
-  status: string;
   audit_id: string;
-  verdict: string;
-  aggregate_score: number;
-  sha256_proof: string;
-  agent_findings: Array<{ agent: string; score: number; finding: string }>;
-  computation_time_ms: number;
+  agents_deployed: string[];
+  overall_risk_score: number;
+  holomisha_certainty: number;
+  security_verdict: string;
+  controls_validated: number;
+  controls_total: number;
+  audit_proof: string;
+  findings_count: number;
+  summary: Array<{
+    agent: string; role: string; status: string;
+    risk_score: number; certainty: number; findings_count: number;
+  }>;
+  elapsed_ms: number;
 }
 
 // ─── Configuration ────────────────────────────────────────────────────────────
@@ -633,7 +538,7 @@ function apiRequest<T>(
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
-      "User-Agent": "absolute-vscode/3.0.0",
+      "User-Agent": "absolute-vscode/4.0.0",
     };
     if (cfg.developerKey) {
       headers["Authorization"] = `Bearer ${cfg.developerKey}`;
@@ -663,7 +568,21 @@ function apiRequest<T>(
           res.on("end", () => {
             try {
               if (res.statusCode && res.statusCode >= 400) {
-                const errorMsg = `HTTP ${res.statusCode}: ${data.slice(0, 200)}`;
+                // FastAPI's standard error shape is {"detail": "..."} — this
+                // is what every 402 (out of free-tier credits) and 403
+                // (qubit-limit exceeded, invalid license) response actually
+                // looks like. Surface that message directly instead of the
+                // raw truncated JSON body.
+                let detail: string | undefined;
+                try {
+                  const parsed = JSON.parse(data);
+                  detail = parsed?.detail || parsed?.error || parsed?.message;
+                } catch {
+                  // not JSON — fall through to raw body below
+                }
+                const errorMsg = detail
+                  ? `HTTP ${res.statusCode}: ${detail}`
+                  : `HTTP ${res.statusCode}: ${data.slice(0, 200)}`;
 
                 // Retry on 5xx errors or 429 (rate limit)
                 if (attempt < retries && (res.statusCode >= 500 || res.statusCode === 429)) {
@@ -711,6 +630,76 @@ function apiRequest<T>(
     };
 
     makeRequest(0);
+  });
+}
+
+/**
+ * Like apiRequest(), but for endpoints that stream a raw file body
+ * (e.g. POST /pharma/export returns text/csv, not JSON) — returns the
+ * response text as-is instead of JSON.parse-ing it.
+ */
+function apiRequestRaw(
+  method: "GET" | "POST" | "PUT",
+  path: string,
+  body?: object
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const cfg = getConfig();
+    const url = new URL(path, cfg.apiUrl);
+    const isHttps = url.protocol === "https:";
+    const lib = isHttps ? https : http;
+
+    const payload = body ? JSON.stringify(body) : undefined;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "User-Agent": "absolute-vscode/4.0.0",
+    };
+    if (cfg.developerKey) {
+      headers["Authorization"] = `Bearer ${cfg.developerKey}`;
+    } else if (cfg.licenseKey) {
+      headers["X-License-Key"] = cfg.licenseKey;
+    }
+    if (payload) {
+      headers["Content-Length"] = Buffer.byteLength(payload).toString();
+    }
+
+    const req = lib.request(
+      {
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: url.pathname + url.search,
+        method,
+        headers,
+        timeout: 15_000,
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () => {
+          if (res.statusCode && res.statusCode >= 400) {
+            let detail: string | undefined;
+            try {
+              const parsed = JSON.parse(data);
+              detail = parsed?.detail || parsed?.error || parsed?.message;
+            } catch {
+              // not JSON — fall through to raw body below
+            }
+            reject(new Error(detail ? `HTTP ${res.statusCode}: ${detail}` : `HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+          } else {
+            resolve(data);
+          }
+        });
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Request timed out (15s)"));
+    });
+    if (payload) {
+      req.write(payload);
+    }
+    req.end();
   });
 }
 
@@ -773,15 +762,16 @@ async function computeAmplitudeForSelection() {
     },
     async () => {
       try {
-        const result = await apiRequest<AmplitudeResult>(
+        const result = await apiRequest<OptimizeResult>(
           "POST",
-          "/api/v1/optimize/compute",
-          { qubits, targets: [1.0], performance_priority: "balanced" }
+          "/api/v1/optimize",
+          { engine: "general", qubit_count: qubits }
         );
 
-        const prob = (result.probability * 100).toFixed(4);
-        const amp = result.dominant_amplitude.toExponential(4);
-        const label = `P=${prob}% amp=${amp} [${result.engine} | ${result.ops_per_second.toLocaleString()} ops/s]`;
+        const r = result.result;
+        const prob = (r.probability * 100).toFixed(4);
+        const amp = r.amplitude.toExponential(4);
+        const label = `P=${prob}% amp=${amp} [${r.quantum_engine}]`;
 
         if (cfg.inlineDecorationsEnabled) {
           setInlineDecoration(editor, selection, label);
@@ -791,13 +781,13 @@ async function computeAmplitudeForSelection() {
 
         vscode.window
           .showInformationMessage(
-            `⟨ψ| qubits=${qubits} → P=${prob}% amp=${amp} via ${result.engine}`,
+            `⟨ψ| qubits=${qubits} → P=${prob}% amp=${amp} via ${r.quantum_engine} (${(result.computation_time * 1000).toFixed(3)}ms)`,
             "Copy"
           )
           .then((action) => {
             if (action === "Copy") {
               vscode.env.clipboard.writeText(
-                `qubits=${qubits} probability=${result.probability} amplitude=${result.dominant_amplitude} engine=${result.engine}`
+                `qubits=${qubits} probability=${r.probability} amplitude=${r.amplitude} engine=${r.quantum_engine}`
               );
             }
           });
@@ -820,12 +810,10 @@ async function runBenchmark() {
   panel.webview.html = loadingHtml("Running engine benchmark…");
 
   try {
-    const results = await apiRequest<{ benchmarks: BenchmarkResult[] }>(
-      "POST",
-      "/api/v1/benchmark",
-      { iterations: 3, qubit_sizes: [100, 1024, 10_000_000] }
-    );
-    panel.webview.html = benchmarkHtml(results.benchmarks);
+    // GET, no body: run_benchmark() takes no parameters — it always runs a
+    // fixed 1,000-iteration full three-engine sweep server-side.
+    const results = await apiRequest<BenchmarkResult>("GET", "/api/v1/benchmark");
+    panel.webview.html = benchmarkHtml(results);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     panel.webview.html = errorHtml("Benchmark failed", msg);
@@ -893,93 +881,6 @@ async function setLicenseKey() {
       .update("licenseKey", value, vscode.ConfigurationTarget.Global);
     vscode.window.showInformationMessage("A.B.S.O.L.U.T.E. license key saved.");
   }
-}
-
-async function computeLogistics() {
-  const input = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: Optimize Logistics Route",
-    prompt: "Number of delivery nodes (qubits)",
-    value: "1000",
-    validateInput: (v) =>
-      isNaN(parseInt(v, 10)) || parseInt(v, 10) < 2
-        ? "Enter an integer >= 2"
-        : null,
-  });
-  if (!input) {
-    return;
-  }
-  const qubits = parseInt(input, 10);
-
-  await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: `A.B.S.O.L.U.T.E.: Optimizing route for ${qubits} nodes…`,
-    },
-    async () => {
-      try {
-        const result = await apiRequest<{
-          optimal_route_efficiency: number;
-          fuel_savings_pct: number;
-          engine: string;
-        }>("POST", "/api/v1/logistics/route", {
-          nodes: qubits,
-          qubits,
-          vehicle_count: Math.ceil(qubits / 10),
-        });
-
-        vscode.window.showInformationMessage(
-          `Route optimized: efficiency=${(result.optimal_route_efficiency * 100).toFixed(2)}% | fuel savings=${result.fuel_savings_pct.toFixed(1)}% | engine=${result.engine}`
-        );
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Logistics optimization failed: ${msg}`);
-      }
-    }
-  );
-}
-
-async function computeFinance() {
-  const input = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: Optimize Portfolio",
-    prompt: "Number of assets (qubits)",
-    value: "500",
-    validateInput: (v) =>
-      isNaN(parseInt(v, 10)) || parseInt(v, 10) < 1
-        ? "Enter an integer >= 1"
-        : null,
-  });
-  if (!input) {
-    return;
-  }
-  const qubits = parseInt(input, 10);
-
-  await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: `A.B.S.O.L.U.T.E.: Optimizing portfolio for ${qubits} assets…`,
-    },
-    async () => {
-      try {
-        const result = await apiRequest<{
-          expected_return: number;
-          sharpe_ratio: number;
-          risk_score: number;
-          engine: string;
-        }>("POST", "/api/v1/finance/portfolio", {
-          assets: qubits,
-          qubits,
-          risk_tolerance: 0.5,
-        });
-
-        vscode.window.showInformationMessage(
-          `Portfolio optimized: return=${(result.expected_return * 100).toFixed(2)}% | Sharpe=${result.sharpe_ratio.toFixed(3)} | risk=${result.risk_score.toFixed(3)} | engine=${result.engine}`
-        );
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Portfolio optimization failed: ${msg}`);
-      }
-    }
-  );
 }
 
 // ─── P0+P1+P2 Mathematical Tools ─────────────────────────────────────────────
@@ -1169,7 +1070,7 @@ async function computeClimatePrediction() {
     },
     async () => {
       try {
-        const result = await apiRequest<{ result: ClimatePredictionResult }>(
+        const result = await apiRequest<ClimatePredictionResult>(
           "POST",
           "/api/v1/climate/predict",
           {
@@ -1188,7 +1089,7 @@ async function computeClimatePrediction() {
           vscode.ViewColumn.Two,
           { enableScripts: false }
         );
-        panel.webview.html = climatePredictionHtml(result.result);
+        panel.webview.html = climatePredictionHtml(result);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         vscode.window.showErrorMessage(`Climate prediction failed: ${msg}`);
@@ -1198,47 +1099,43 @@ async function computeClimatePrediction() {
 }
 
 async function computeOceanTurbulence() {
-  const latInput = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis",
-    prompt: "Latitude (-90 to 90)",
-    value: "25.5",
-    validateInput: (v) => {
-      const n = parseFloat(v);
-      return isNaN(n) || n < -90 || n > 90 ? "Enter latitude (-90 to 90)" : null;
-    },
-  });
-  if (!latInput) {
+  // Real endpoint (api/routes/climate.py::OceanTurbulenceRequest) keys off
+  // a named ClimateRegion enum, not raw lat/lon coordinates.
+  const region = await vscode.window.showQuickPick(
+    ["gulf_stream", "el_nino", "arctic", "tropical_pacific", "mediterranean",
+      "monsoon_asia", "sahara", "amazon", "siberian", "antarctic"],
+    { title: "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis — Region" }
+  );
+  if (!region) {
     return;
   }
-  const lonInput = await vscode.window.showInputBox({
+  const sensorInput = await vscode.window.showInputBox({
     title: "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis",
-    prompt: "Longitude (-180 to 180)",
-    value: "-70.3",
+    prompt: "Sensor count (100-10,000,000)",
+    value: "5000",
     validateInput: (v) => {
-      const n = parseFloat(v);
-      return isNaN(n) || n < -180 || n > 180 ? "Enter longitude (-180 to 180)" : null;
+      const n = parseInt(v, 10);
+      return isNaN(n) || n < 100 || n > 10_000_000 ? "Enter 100-10,000,000" : null;
     },
   });
-  if (!lonInput) {
+  if (!sensorInput) {
     return;
   }
-  const lat = parseFloat(latInput);
-  const lon = parseFloat(lonInput);
+  const sensorCount = parseInt(sensorInput, 10);
   await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
-      title: `A.B.S.O.L.U.T.E.: Analyzing ocean turbulence at ${lat}, ${lon}…`,
+      title: `A.B.S.O.L.U.T.E.: Analyzing ocean turbulence for ${region}…`,
     },
     async () => {
       try {
-        const result = await apiRequest<{ result: OceanTurbulenceResult }>(
+        const result = await apiRequest<OceanTurbulenceResult>(
           "POST",
-          "/api/v1/climate/ocean-turbulence",
+          "/api/v1/climate/ocean_turbulence",
           {
-            location: { lat, lon },
-            depth_m: 100,
-            sensor_count: 5000,
-            qubits: 256,
+            region,
+            sensor_count: sensorCount,
+            analysis_depth_km: 1.0,
           }
         );
         const panel = vscode.window.createWebviewPanel(
@@ -1247,7 +1144,7 @@ async function computeOceanTurbulence() {
           vscode.ViewColumn.Two,
           { enableScripts: false }
         );
-        panel.webview.html = oceanTurbulenceHtml(result.result);
+        panel.webview.html = oceanTurbulenceHtml(result);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         vscode.window.showErrorMessage(`Ocean turbulence analysis failed: ${msg}`);
@@ -1300,17 +1197,15 @@ async function computeUrbanHeat() {
     },
     async () => {
       try {
-        const result = await apiRequest<{ result: UrbanHeatResult }>(
+        const result = await apiRequest<UrbanHeatResult>(
           "POST",
-          "/api/v1/climate/urban-heat",
+          "/api/v1/climate/urban_heat",
           {
             city_name: city,
             city_area_km2: area,
             population,
             budget_usd: 5000000,
-            green_zones: 150,
-            target_trees: 2000,
-            qubits: 128,
+            existing_green_zones: 150,
           }
         );
         const panel = vscode.window.createWebviewPanel(
@@ -1319,7 +1214,7 @@ async function computeUrbanHeat() {
           vscode.ViewColumn.Two,
           { enableScripts: false }
         );
-        panel.webview.html = urbanHeatHtml(result.result);
+        panel.webview.html = urbanHeatHtml(result);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         vscode.window.showErrorMessage(`Urban heat analysis failed: ${msg}`);
@@ -1349,7 +1244,7 @@ async function computePharmaScreen() {
   });
   if (!target) return;
   try {
-    const result = await apiRequest<{ result: PharmaScreenResult }>(
+    const result = await apiRequest<PharmaScreenResult>(
       "POST",
       "/api/v1/pharma/screen",
       {
@@ -1371,7 +1266,7 @@ async function computePharmaScreen() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = pharmaScreenHtml(result.result);
+    panel.webview.html = pharmaScreenHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Pharma screening failed: ${msg}`);
@@ -1398,7 +1293,7 @@ async function computeProteinFold() {
   });
 
   try {
-    const result = await apiRequest<{ result: PharmaFoldResult }>(
+    const result = await apiRequest<PharmaFoldResult>(
       "POST",
       "/api/v1/pharma/fold",
       {
@@ -1414,7 +1309,7 @@ async function computeProteinFold() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = proteinFoldHtml(result.result);
+    panel.webview.html = proteinFoldHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Protein folding failed: ${msg}`);
@@ -1437,7 +1332,7 @@ async function computeVQE() {
   });
 
   try {
-    const result = await apiRequest<{ result: PharmaVQEResult }>(
+    const result = await apiRequest<PharmaVQEResult>(
       "POST",
       "/api/v1/pharma/vqe",
       {
@@ -1453,7 +1348,7 @@ async function computeVQE() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = vqeHtml(result.result);
+    panel.webview.html = vqeHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`VQE computation failed: ${msg}`);
@@ -1520,13 +1415,13 @@ async function computePhysChem() {
       rotatable_bonds: 4,
     }];
 
-    const result = await apiRequest<{ result: PharmaPhysChemResult }>(
+    const result = await apiRequest<PharmaPhysChemResult>(
       "POST",
       "/api/v1/pharma/physicochemistry",
       { compounds, ph_target: parseFloat(phTarget || "7.4") }
     );
 
-    const r = result.result.results[0];
+    const r = result.results[0];
     const html = `
       <!DOCTYPE html><html><head><title>PhysChem v3.0 — ${r.id}</title>
       <style>
@@ -1559,7 +1454,7 @@ async function computePhysChem() {
       <h2>Formulation Recommendation</h2>
       <div class="recommendation">${r.formulation_recommendation}</div>
       
-      <p style="margin-top:30px;color:#808080">Engine: ${result.result.engine} | Time: ${result.result.execution_time_ms.toFixed(2)} ms</p>
+      <p style="margin-top:30px;color:#808080">Engine: ${result.quantum_engine} | Time: ${result.computation_time_ms.toFixed(2)} ms</p>
       </body></html>`;
 
     const panel = vscode.window.createWebviewPanel(
@@ -1641,14 +1536,20 @@ async function computeExport() {
   ];
 
   try {
-    const result = await apiRequest<{ result: PharmaExportResult }>(
+    // Real /pharma/export (api/routes/pharma.py::export_hits) streams a raw
+    // CSV/TSV file body (StreamingResponse) — there is no JSON wrapper with
+    // content/row_count/column_count/engine fields, so this uses the raw
+    // text client instead of the JSON apiRequest().
+    const content = await apiRequestRaw(
       "POST",
       "/api/v1/pharma/export",
       { hits, format, filename }
     );
 
-    // Show preview
-    const preview = result.result.content.split('\n').slice(0, 5).join('\n');
+    const lines = content.trimEnd().split("\n");
+    const rowCount = Math.max(0, lines.length - 1); // minus header
+    const columnCount = lines.length > 0 ? lines[0].split(format === "csv" ? "," : "\t").length : 0;
+    const preview = lines.slice(0, 5).join("\n");
 
     const html = `
       <!DOCTYPE html><html><head><title>Export v3.0</title>
@@ -1661,20 +1562,19 @@ async function computeExport() {
         pre{background:#2d2d2d;padding:12px;margin:10px 0;overflow-x:auto;color:#d4d4d4}
       </style></head><body>
       <h1>Export Screening Hits v3.0</h1>
-      <div class="metric"><span class="label">Format:</span> <span class="value">${result.result.format.toUpperCase()}</span></div>
-      <div class="metric"><span class="label">Filename:</span> <span class="value">${result.result.filename}.${result.result.format}</span></div>
-      <div class="metric"><span class="label">Rows:</span> <span class="value">${result.result.row_count}</span></div>
-      <div class="metric"><span class="label">Columns:</span> <span class="value">${result.result.column_count}</span></div>
+      <div class="metric"><span class="label">Format:</span> <span class="value">${format.toUpperCase()}</span></div>
+      <div class="metric"><span class="label">Filename:</span> <span class="value">${escHtml(filename)}.${format}</span></div>
+      <div class="metric"><span class="label">Rows:</span> <span class="value">${rowCount}</span></div>
+      <div class="metric"><span class="label">Columns:</span> <span class="value">${columnCount}</span></div>
       <h2>Preview (first 5 rows)</h2>
-      <pre>${preview}</pre>
-      <p style="margin-top:30px;color:#808080">Engine: ${result.result.engine} | Time: ${result.result.execution_time_ms.toFixed(2)} ms</p>
+      <pre>${escHtml(preview)}</pre>
       </body></html>`;
 
     const panel = vscode.window.createWebviewPanel(
       "absoluteExport",
       `Export v3.0 — ${filename}`,
       vscode.ViewColumn.Two,
-      { enableScripts: true }
+      { enableScripts: false }
     );
     panel.webview.html = html;
 
@@ -1686,8 +1586,8 @@ async function computeExport() {
 
     if (savePath) {
       const fs = require('fs');
-      fs.writeFileSync(savePath.fsPath, result.result.content);
-      vscode.window.showInformationMessage(`Exported ${result.result.row_count} hits to ${savePath.fsPath}`);
+      fs.writeFileSync(savePath.fsPath, content);
+      vscode.window.showInformationMessage(`Exported ${rowCount} hits to ${savePath.fsPath}`);
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -1904,6 +1804,299 @@ async function showPharmaHelp() {
   panel.webview.html = helpHtml;
 }
 
+// ─── Pharma-Chem Commands (api/routes/pharma_chem.py) ────────────────────────
+// Lab-facing lookups: write a name/SMILES/gene, get a full profile back via
+// live PubChem/AlphaFold/UniProt resolution + the shared VITAEngine.
+
+async function computePharmaChemLookup() {
+  const molecule = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Molecule Lookup (PubChem)",
+    prompt: "Name, SMILES, formula, or PubChem CID",
+    value: "Ibuprofen",
+    placeHolder: "Ibuprofen | CC(C)CC1=CC=C(C=C1)C(C)C(=O)O | C13H18O2 | 3672",
+    validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+  });
+  if (!molecule) return;
+  try {
+    const result = await apiRequest<{
+      status: string; query: string;
+      resolved: { name: string; formula: string; smiles: string; mw: number; cid: number | null; source: string };
+      aqoe_computation: { amplitude: number; engine: string; qubits: number; ground_state_energy_hartree: number | null; homo_lumo_gap_ev: number | null };
+      chemistry: { electronegativity: number | null; ionization_potential_ev: number | null; chemical_hardness_ev: number | null };
+      pubchem_url: string | null;
+      computation_ms: number;
+    }>("POST", "/api/v1/pharma-chem/lookup", { molecule, run_admet: false });
+
+    vscode.window.showInformationMessage(
+      `${result.resolved.name} (${result.resolved.formula}, MW=${result.resolved.mw.toFixed(2)}) | EN=${result.chemistry.electronegativity?.toFixed(3) ?? "N/A"} | Engine=${result.aqoe_computation.engine} | ${result.computation_ms.toFixed(1)}ms`,
+      ...(result.pubchem_url ? ["Open in PubChem"] : [])
+    ).then((action) => {
+      if (action === "Open in PubChem" && result.pubchem_url) {
+        vscode.env.openExternal(vscode.Uri.parse(result.pubchem_url));
+      }
+    });
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Molecule lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function computePharmaChemBatchLookup() {
+  const namesInput = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Batch Molecule Lookup",
+    prompt: "Comma-separated names or SMILES (max 200)",
+    value: "Ibuprofen, Aspirin, Paracetamol",
+    validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+  });
+  if (!namesInput) return;
+  const molecules = namesInput.split(",").map((s) => s.trim()).filter(Boolean);
+  try {
+    const result = await apiRequest<{
+      status: string; queried: number; found: number; not_found: number;
+      top_drug_like: Array<{ query: string; cid: number; mw: number | null }>;
+      computation_ms: number;
+    }>("POST", "/api/v1/pharma-chem/batch-lookup", { molecules, top_n: 10 });
+
+    const preview = result.top_drug_like.map((m) => `${m.query} (${m.mw?.toFixed(1) ?? "?"} Da)`).join(", ");
+    vscode.window.showInformationMessage(
+      `Found ${result.found}/${result.queried} | Top drug-like: ${preview || "none"} | ${result.computation_ms.toFixed(1)}ms`
+    );
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Batch lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function computePharmaChemProtein() {
+  const protein = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Protein Lookup (AlphaFold / UniProt)",
+    prompt: "Name, gene, or UniProt ID",
+    value: "insulin",
+    placeHolder: "insulin | BRCA1 | P01308",
+    validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+  });
+  if (!protein) return;
+  try {
+    const result = await apiRequest<{
+      status: string; query: string;
+      protein: { protein_name: string; uniprot_id: string | null; sequence_length: number; plddt_score: number | null };
+      sequence_preview: string;
+      function: string | null;
+      go_terms: string[];
+      uniprot_url: string | null;
+      computation_ms: number;
+    }>("POST", "/api/v1/pharma-chem/protein", { protein });
+
+    const panel = vscode.window.createWebviewPanel(
+      "absoluteProteinLookup", `Protein — ${result.protein.protein_name || protein}`,
+      vscode.ViewColumn.Two, { enableScripts: false }
+    );
+    panel.webview.html = `<!DOCTYPE html><html><head><title>Protein Lookup</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+      .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+      pre{background:#2d2d2d;padding:12px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+    </style></head><body>
+      <h1>${escHtml(result.protein.protein_name || protein)}</h1>
+      <div class="metric"><span class="label">UniProt ID:</span> <span class="value">${result.protein.uniprot_id ?? "N/A"}</span></div>
+      <div class="metric"><span class="label">Sequence Length:</span> <span class="value">${result.protein.sequence_length} aa</span></div>
+      <div class="metric"><span class="label">AlphaFold pLDDT:</span> <span class="value">${result.protein.plddt_score?.toFixed(1) ?? "N/A"}</span></div>
+      <div class="metric"><span class="label">Function:</span> <span class="value">${escHtml(result.function ?? "N/A")}</span></div>
+      <h2 style="color:#9cdcfe;font-size:14px">Sequence Preview</h2>
+      <pre>${escHtml(result.sequence_preview)}</pre>
+      <p style="margin-top:20px;color:#808080">${result.computation_ms.toFixed(1)}ms</p>
+    </body></html>`;
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Protein lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+// ─── Pharma Discovery / Cascade / Chemistry / Toxicity Commands ──────────────
+
+async function computePharmaDiscoveryScreen() {
+  const target = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Drug Discovery Pipeline",
+    prompt: "Drug target (e.g. EGFR, BCL-2, SARS-CoV-2 main protease)",
+    value: "EGFR",
+    validateInput: (v) => (v.trim().length < 2 ? "Enter a target name" : null),
+  });
+  if (!target) return;
+  const nCompounds = await vscode.window.showInputBox({
+    title: "Synthetic Demo Library Size",
+    prompt: "Ignored if you later enable real-library mode via the web portal",
+    value: "1000000",
+    validateInput: (v) => { const n = parseInt(v); return n >= 100 ? null : "Enter >= 100"; },
+  });
+  if (!nCompounds) return;
+  await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: `A.B.S.O.L.U.T.E.: Running discovery pipeline for ${target}…` },
+    async () => {
+      try {
+        const result = await apiRequest<{
+          pipeline_id: string; status: string; data_source: string;
+          n_screened: number; n_evaluated: number; savings_pct: number;
+          best_compound: { binding_affinity_kcal_mol: number; qed_score?: number };
+          holomisha_certainty: number; total_time_ms: number;
+          breakthrough_note: string;
+        }>("POST", "/api/v1/pharma/discovery/screen", {
+          target, n_compounds: parseInt(nCompounds), qubits: 1023,
+          certify: false, system_id: "vscode-discovery", top_k: 10,
+        });
+        const panel = vscode.window.createWebviewPanel(
+          "absoluteDiscovery", `Drug Discovery — ${target}`, vscode.ViewColumn.Two, { enableScripts: false }
+        );
+        panel.webview.html = `<!DOCTYPE html><html><head><title>Drug Discovery</title><style>
+          body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+          h1{color:#569cd6;font-size:18px}
+          .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+          .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}.success{color:#4ec9b0}
+          p{font-size:12px;color:#808080;margin-top:20px}
+        </style></head><body>
+          <h1>Drug Discovery Pipeline — ${escHtml(target)}</h1>
+          <div class="metric"><span class="label">Status:</span> <span class="value">${result.status}</span></div>
+          <div class="metric"><span class="label">Data Source:</span> <span class="value">${result.data_source}</span></div>
+          <div class="metric"><span class="label">Screened / Evaluated:</span> <span class="value">${result.n_screened.toLocaleString()} / ${result.n_evaluated.toLocaleString()} (${result.savings_pct.toFixed(2)}% savings)</span></div>
+          <div class="metric"><span class="label">Best Binding Affinity:</span> <span class="value success">${result.best_compound.binding_affinity_kcal_mol.toFixed(2)} kcal/mol</span></div>
+          <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${(result.holomisha_certainty * 100).toFixed(2)}%</span></div>
+          <div class="metric"><span class="label">Total Time:</span> <span class="value">${result.total_time_ms.toFixed(1)} ms</span></div>
+          <p>${escHtml(result.breakthrough_note)}</p>
+        </body></html>`;
+      } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Discovery pipeline failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  );
+}
+
+async function computePharmaCascadeScreen() {
+  const target = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Multi-Stage Cascade Screening",
+    prompt: "Target protein",
+    value: "ACE2",
+    validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+  });
+  if (!target) return;
+  const nCompounds = await vscode.window.showInputBox({
+    title: "Compound Library Size",
+    value: "10000",
+    validateInput: (v) => { const n = parseInt(v); return n >= 100 && n <= 1_000_000 ? null : "Enter 100-1,000,000"; },
+  });
+  if (!nCompounds) return;
+  try {
+    const result = await apiRequest<{
+      cascade_id: string; target: string; total_input: number; precognition_sample: number;
+      cascade_efficiency: { final_candidates: number; final_pct_of_library: number; reduction_factor: string };
+      processing_ms: number;
+    }>("POST", "/api/v1/pharma/cascade-screen", {
+      n_compounds: parseInt(nCompounds), qubits: 1000, target, top_k_final: 20, certify: false,
+    });
+    vscode.window.showInformationMessage(
+      `Cascade ${result.cascade_id}: ${result.total_input.toLocaleString()} → ${result.precognition_sample.toLocaleString()} (Precognition) → ${result.cascade_efficiency.final_candidates} final (${result.cascade_efficiency.reduction_factor} reduction) | ${result.processing_ms.toFixed(1)}ms`
+    );
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Cascade screening failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function computeChemistry() {
+  const operation = await vscode.window.showQuickPick(
+    ["vqe_compute", "bond_analysis", "reaction_kinetics", "protein_folding",
+      "reaction_enthalpy", "electronegativity", "ionization_potential"],
+    { title: "A.B.S.O.L.U.T.E.: Unified Chemistry Engine — Operation" }
+  );
+  if (!operation) return;
+
+  const body: Record<string, unknown> = { operation };
+  if (["vqe_compute", "bond_analysis", "electronegativity", "ionization_potential"].includes(operation)) {
+    const molecule = await vscode.window.showInputBox({ title: "Molecule Formula", value: "H2O", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+    if (!molecule) return;
+    body.molecule = molecule;
+  } else if (operation === "reaction_kinetics") {
+    const reaction = await vscode.window.showInputBox({ title: "Reaction (e.g. CH4+O2)", value: "CH4+O2", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+    if (!reaction) return;
+    body.reaction = reaction;
+  } else if (operation === "protein_folding") {
+    const sequence = await vscode.window.showInputBox({ title: "Amino Acid Sequence", value: "MKTAYIAKQRQ", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+    if (!sequence) return;
+    body.sequence = sequence;
+  } else if (operation === "reaction_enthalpy") {
+    const reactants = await vscode.window.showInputBox({ title: "Reactants (comma-separated formulas)", value: "CH4,O2" });
+    const products = await vscode.window.showInputBox({ title: "Products (comma-separated formulas)", value: "CO2,H2O" });
+    if (!reactants || !products) return;
+    body.reactants = reactants.split(",").map((s) => s.trim());
+    body.products = products.split(",").map((s) => s.trim());
+  }
+
+  try {
+    const result = await apiRequest<{
+      status: string; operation: string; result: Record<string, unknown>;
+      computation_time: number; quantum_engine: string | null; qubits_used: number | null;
+    }>("POST", "/api/v1/chemistry", body);
+
+    const panel = vscode.window.createWebviewPanel(
+      "absoluteChemistry", `Chemistry — ${operation}`, vscode.ViewColumn.Two, { enableScripts: false }
+    );
+    const rows = Object.entries(result.result)
+      .filter(([, v]) => typeof v === "number" || typeof v === "string" || typeof v === "boolean")
+      .map(([k, v]) => `<div class="metric"><span class="label">${escHtml(k)}:</span> <span class="value">${escHtml(String(v))}</span></div>`)
+      .join("");
+    panel.webview.html = `<!DOCTYPE html><html><head><title>Chemistry</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+      .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+    </style></head><body>
+      <h1>Chemistry — ${escHtml(operation)}</h1>
+      ${rows}
+      <div class="metric"><span class="label">Engine:</span> <span class="value">${result.quantum_engine ?? "N/A"} | Qubits: ${result.qubits_used ?? "N/A"} | ${result.computation_time.toFixed(2)}ms</span></div>
+    </body></html>`;
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Chemistry computation failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function computePharmaToxicityPredict() {
+  const smiles = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Toxicity Prediction (Tox21, AQUA transformer)",
+    prompt: "SMILES string",
+    value: "CC(=O)OC1=CC=CC=C1C(=O)O",
+    placeHolder: "Aspirin: CC(=O)OC1=CC=CC=C1C(=O)O",
+    validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+  });
+  if (!smiles) return;
+  try {
+    const result = await apiRequest<{
+      status: string; smiles: string;
+      predictions: Record<string, number>;
+      model_info: { checkpoint?: string; roc_auc?: number };
+      computation_time_ms: number;
+    }>("POST", "/api/v1/pharma/toxicity-predict", { smiles });
+
+    const panel = vscode.window.createWebviewPanel(
+      "absoluteToxicity", "Toxicity Prediction (Tox21)", vscode.ViewColumn.Two, { enableScripts: false }
+    );
+    const rows = Object.entries(result.predictions)
+      .sort(([, a], [, b]) => b - a)
+      .map(([task, prob]) => {
+        const cls = prob >= 0.5 ? "error" : prob >= 0.3 ? "warn" : "ok";
+        return `<div class="metric"><span class="label">${escHtml(task)}:</span> <span class="value ${cls}">${(prob * 100).toFixed(1)}%</span></div>`;
+      }).join("");
+    panel.webview.html = `<!DOCTYPE html><html><head><title>Toxicity</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+      .label{color:#9cdcfe}.value{font-weight:bold}
+      .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
+    </style></head><body>
+      <h1>Tox21 Toxicity Prediction</h1>
+      <div class="metric"><span class="label">SMILES:</span> <span class="value">${escHtml(result.smiles)}</span></div>
+      ${rows}
+      <p style="margin-top:20px;color:#808080">${result.computation_time_ms.toFixed(1)}ms</p>
+    </body></html>`;
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Toxicity prediction failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 // ─── Government Module Commands ───────────────────────────────────────────────
 
 async function optimizeBudget() {
@@ -1933,7 +2126,7 @@ async function optimizeBudget() {
   );
   if (!target) return;
   try {
-    const result = await apiRequest<{ result: BudgetResult }>(
+    const result = await apiRequest<BudgetResult>(
       "POST",
       "/api/v1/government/budget",
       {
@@ -1954,7 +2147,7 @@ async function optimizeBudget() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = budgetHtml(result.result);
+    panel.webview.html = budgetHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Budget optimization failed: ${msg}`);
@@ -1973,21 +2166,23 @@ async function detectFraud() {
   });
   if (!recordCount) return;
   const sensitivity = await vscode.window.showQuickPick(
-    ["low", "medium", "high"],
+    ["low", "balanced", "high"],
     { title: "Detection Sensitivity" }
   );
   if (!sensitivity) return;
   try {
-    const result = await apiRequest<{ result: AuditResult }>(
+    const result = await apiRequest<AuditResult>(
       "POST",
       "/api/v1/government/audit",
       {
         records: Array(parseInt(recordCount)).fill({
-          record_id: "proc_1",
-          price: 100000,
-          bidders: 3,
-          award_time_days: 30,
-          category: "infrastructure",
+          contract_id: "proc_1",
+          supplier: "Supplier Co.",
+          amount: 100000,
+          department: "Ministry",
+          category: "Construction",
+          num_bidders: 3,
+          days_to_award: 30,
         }),
         sensitivity: sensitivity,
       }
@@ -1998,7 +2193,7 @@ async function detectFraud() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = auditHtml(result.result);
+    panel.webview.html = auditHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Fraud detection failed: ${msg}`);
@@ -2017,20 +2212,21 @@ async function optimizeUrban() {
   });
   if (!nodeCount) return;
   try {
-    const result = await apiRequest<{ result: UrbanResult }>(
+    const result = await apiRequest<UrbanResult>(
       "POST",
       "/api/v1/government/urban",
       {
-        nodes: Array(parseInt(nodeCount)).fill({
-          node_id: "node_1",
-          node_type: "bridge",
+        nodes: Array.from({ length: parseInt(nodeCount) }, (_, i) => ({
+          node_id: `node_${i + 1}`,
+          node_type: "transport",
+          lat: 50.45 + (Math.random() - 0.5) * 0.3,
+          lon: 30.52 + (Math.random() - 0.5) * 0.3,
           capacity: 1000,
-          current_load: 800,
-          condition: 0.7,
-        }),
+          current_load_pct: 80.0,
+        })),
         population: 1000000,
-        goals: ["safety", "efficiency"],
-        budget: 500,
+        optimization_goals: ["accessibility", "load_balance", "maintenance"],
+        budget_available_m: 500,
       }
     );
     const panel = vscode.window.createWebviewPanel(
@@ -2039,7 +2235,7 @@ async function optimizeUrban() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = urbanPlanHtml(result.result);
+    panel.webview.html = urbanPlanHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Urban optimization failed: ${msg}`);
@@ -2068,7 +2264,7 @@ async function dispatchEmergency() {
   });
   if (!incidentCount) return;
   try {
-    const result = await apiRequest<{ result: EmergencyResult }>(
+    const result = await apiRequest<EmergencyResult>(
       "POST",
       "/api/v1/government/emergency",
       {
@@ -2096,123 +2292,10 @@ async function dispatchEmergency() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = emergencyHtml(result.result);
+    panel.webview.html = emergencyHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Emergency dispatch failed: ${msg}`);
-  }
-}
-
-// ─── Defense Module Commands ──────────────────────────────────────────────────
-
-async function detectThreats() {
-  const eventCount = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: Threat Detection",
-    prompt: "Number of network events",
-    value: "1000",
-    validateInput: (v) => {
-      const n = parseInt(v);
-      return n > 0 ? null : "Enter positive number";
-    },
-  });
-  if (!eventCount) return;
-  const depth = await vscode.window.showQuickPick(
-    ["quick", "standard", "deep"],
-    { title: "Analysis Depth" }
-  );
-  if (!depth) return;
-  try {
-    const result = await apiRequest<{ result: ThreatResult }>(
-      "POST",
-      "/api/v1/defense/threat",
-      {
-        events: Array(parseInt(eventCount)).fill({
-          event_id: "evt_1",
-          source_ip: "192.168.1.100",
-          dest_port: 443,
-          protocol: "TCP",
-          bytes_transferred: 5000,
-          duration_ms: 1000,
-          packets_per_sec: 100,
-          is_encrypted: true,
-        }),
-        analysis_depth: depth,
-      }
-    );
-    const panel = vscode.window.createWebviewPanel(
-      "absoluteThreat",
-      "A.B.S.O.L.U.T.E. Threat Detection",
-      vscode.ViewColumn.Two,
-      { enableScripts: false }
-    );
-    panel.webview.html = threatHtml(result.result);
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    vscode.window.showErrorMessage(`Threat detection failed: ${msg}`);
-  }
-}
-
-async function analyzeIntelligence() {
-  const sourceCount = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: Intelligence Analysis",
-    prompt: "Number of intelligence sources",
-    value: "50",
-    validateInput: (v) => {
-      const n = parseInt(v);
-      return n > 0 ? null : "Enter positive number";
-    },
-  });
-  if (!sourceCount) return;
-  try {
-    const result = await apiRequest<any>(
-      "POST",
-      "/api/v1/defense/intel",
-      {
-        sources: Array(parseInt(sourceCount)).fill({
-          source_id: "src_1",
-          type: "signals",
-          content: "intelligence_data",
-          confidence: 0.8,
-        }),
-      }
-    );
-    vscode.window.showInformationMessage(
-      `Intelligence analysis complete. Patterns: ${result.result?.patterns_identified || 0}`
-    );
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    vscode.window.showErrorMessage(`Intelligence analysis failed: ${msg}`);
-  }
-}
-
-async function assessCrypto() {
-  const algoCount = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: Crypto Assessment",
-    prompt: "Number of algorithms to test",
-    value: "10",
-    validateInput: (v) => {
-      const n = parseInt(v);
-      return n > 0 ? null : "Enter positive number";
-    },
-  });
-  if (!algoCount) return;
-  try {
-    const result = await apiRequest<any>(
-      "POST",
-      "/api/v1/defense/crypto",
-      {
-        algorithms: Array(parseInt(algoCount)).fill({
-          algorithm: "RSA",
-          key_size: 2048,
-        }),
-      }
-    );
-    vscode.window.showInformationMessage(
-      `Crypto assessment complete. Risk: ${result.result?.overall_risk_score || "N/A"}`
-    );
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    vscode.window.showErrorMessage(`Crypto assessment failed: ${msg}`);
   }
 }
 
@@ -2229,24 +2312,23 @@ async function optimizeEnergyGrid() {
     },
   });
   if (!nodeCount) return;
-  const goal = await vscode.window.showQuickPick(
-    ["cost", "stability", "renewable", "balanced"],
-    { title: "Optimization Goal" }
-  );
-  if (!goal) return;
+  const targetRenewable = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: Energy Grid Optimization",
+    prompt: "Target renewable integration (%)",
+    value: "60",
+    validateInput: (v) => { const n = parseFloat(v); return n >= 0 && n <= 100 ? null : "Enter 0-100"; },
+  });
+  if (!targetRenewable) return;
   try {
-    const result = await apiRequest<{ result: EnergyGridResult }>(
+    const result = await apiRequest<EnergyGridResult>(
       "POST",
       "/api/v1/energy/grid/optimize",
       {
-        nodes: Array(parseInt(nodeCount)).fill({
-          node_id: "node_1",
-          node_type: "substation",
-          current_load_mw: 50.0,
-          capacity_mw: 100.0,
-          renewable_pct: 30.0,
-        }),
-        optimization_goal: goal,
+        n_nodes: parseInt(nodeCount),
+        qubits: 1023,
+        certify: false,
+        system_id: "vscode-energy-grid",
+        target_renewable_pct: parseFloat(targetRenewable),
       }
     );
     const panel = vscode.window.createWebviewPanel(
@@ -2255,7 +2337,7 @@ async function optimizeEnergyGrid() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = energyGridHtml(result.result);
+    panel.webview.html = energyGridHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`Energy grid optimization failed: ${msg}`);
@@ -2294,29 +2376,37 @@ async function benchmarkEnergyGrid() {
 // ─── UIT Module Commands ──────────────────────────────────────────────────────
 
 async function synthesizeUIT() {
-  const channelCount = await vscode.window.showInputBox({
-    title: "A.B.S.O.L.U.T.E.: UIT Synthesis",
-    prompt: "Number of input/output channels",
-    value: "8",
-    validateInput: (v) => {
-      const n = parseInt(v);
-      return n > 0 ? null : "Enter positive number";
-    },
-  });
-  if (!channelCount) return;
-  const transType = await vscode.window.showQuickPick(
-    ["linear", "nonlinear", "adaptive", "optimal"],
-    { title: "Transformation Type" }
+  // Real endpoint (api/routes/uit.py::UITRequest) is a Universal Inverse
+  // Transducer: given a target property value, it synthesizes the
+  // parameter recipe (e.g. molecular descriptors) that achieves it —
+  // not a generic "channel count" signal-processing op.
+  const domain = await vscode.window.showQuickPick(
+    ["pharma", "materials", "chemical", "defense", "energy"],
+    { title: "A.B.S.O.L.U.T.E.: UIT Synthesis — Domain" }
   );
-  if (!transType) return;
+  if (!domain) return;
+  const targetTypesByDomain: Record<string, string[]> = {
+    pharma: ["binding_affinity_kcal_mol", "solubility_mg_l", "oral_bioavailability"],
+    materials: ["tensile_strength_mpa", "hardness_hv", "thermal_conductivity_w_mk"],
+    chemical: ["reaction_yield_pct", "selectivity_pct", "space_time_yield_g_l_h"],
+    defense: ["rcs_reduction_db", "thermal_reduction_pct", "acoustic_reduction_db"],
+    energy: ["energy_density_wh_kg", "power_density_w_kg", "cycle_life"],
+  };
+  const targetType = await vscode.window.showQuickPick(targetTypesByDomain[domain], { title: "Target Property" });
+  if (!targetType) return;
+  const targetValue = await vscode.window.showInputBox({
+    title: "Target Value", value: "-10.5",
+    validateInput: (v) => (isNaN(parseFloat(v)) ? "Number required" : null),
+  });
+  if (!targetValue) return;
   try {
-    const result = await apiRequest<{ result: UITResult }>(
+    const result = await apiRequest<UITResult>(
       "POST",
       "/api/v1/uit/synthesize",
       {
-        input_channels: parseInt(channelCount),
-        output_channels: parseInt(channelCount),
-        transformation_type: transType,
+        domain, target_type: targetType, target_value: parseFloat(targetValue),
+        qubits: 512, max_iterations: 300, convergence_tolerance: 1e-3,
+        certify: false, system_id: "vscode-uit",
       }
     );
     const panel = vscode.window.createWebviewPanel(
@@ -2325,7 +2415,7 @@ async function synthesizeUIT() {
       vscode.ViewColumn.Two,
       { enableScripts: false }
     );
-    panel.webview.html = uitHtml(result.result);
+    panel.webview.html = uitHtml(result);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     vscode.window.showErrorMessage(`UIT synthesis failed: ${msg}`);
@@ -2361,120 +2451,6 @@ async function benchmarkUIT() {
   }
 }
 
-// ─── Finance v3.0 Commands ────────────────────────────────────────────────────
-
-async function computeFinanceBSM() {
-  const optType = await vscode.window.showQuickPick(["call", "put", "straddle", "strangle"], {
-    title: "A.B.S.O.L.U.T.E.: Black-Scholes — Option Type",
-  });
-  if (!optType) return;
-  const spot = await vscode.window.showInputBox({ title: "Spot Price (S)", value: "100", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
-  if (!spot) return;
-  const strike = await vscode.window.showInputBox({ title: "Strike Price (K)", value: "105", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
-  if (!strike) return;
-  const vol = await vscode.window.showInputBox({ title: "Implied Volatility (e.g. 0.20 = 20%)", value: "0.20", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
-  if (!vol) return;
-  try {
-    const result = await apiRequest<{ result: FinanceBSMResult }>("POST", "/api/v1/finance/blackscholes", {
-      option_type: optType,
-      spot_price: parseFloat(spot),
-      strike_price: parseFloat(strike),
-      time_to_expiry: 0.25,
-      risk_free_rate: 0.05,
-      volatility: parseFloat(vol),
-      dividend_yield: 0.0,
-    });
-    const r = result.result;
-    const panel = vscode.window.createWebviewPanel("absoluteBSM", `A.B.S.O.L.U.T.E. Black-Scholes — ${optType.toUpperCase()}`, vscode.ViewColumn.Two, { enableScripts: false });
-    panel.webview.html = bsmHtml(r, optType);
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`Black-Scholes failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeFinanceFixedIncome() {
-  const face = await vscode.window.showInputBox({ title: "Face Value (USD)", value: "1000", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
-  if (!face) return;
-  const coupon = await vscode.window.showInputBox({ title: "Coupon Rate (e.g. 0.05 = 5%)", value: "0.05", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
-  if (!coupon) return;
-  const maturity = await vscode.window.showInputBox({ title: "Maturity (years)", value: "10", validateInput: (v) => isNaN(parseInt(v)) ? "Number required" : null });
-  if (!maturity) return;
-  try {
-    const result = await apiRequest<{ result: FinanceFixedIncomeResult }>("POST", "/api/v1/finance/fixed-income", {
-      face_value: parseFloat(face),
-      coupon_rate: parseFloat(coupon),
-      maturity_years: parseInt(maturity),
-      market_price: parseFloat(face) * 0.98,
-      frequency: 2,
-    });
-    const r = result.result;
-    vscode.window.showInformationMessage(
-      `Bond: Price=${r.bond_price.toFixed(2)} YTM=${r.ytm_pct.toFixed(3)}% Duration=${r.duration_years.toFixed(2)}y DV01=${r.dv01.toFixed(4)}`
-    );
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`Fixed Income failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeFinanceCreditRisk() {
-  const companyName = await vscode.window.showInputBox({ title: "Company Name", value: "ExampleCorp", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
-  if (!companyName) return;
-  const collateral = await vscode.window.showQuickPick(["real_estate", "equipment", "inventory", "unsecured"], { title: "Collateral Type" });
-  if (!collateral) return;
-  try {
-    const result = await apiRequest<{ result: FinanceCreditRiskResult }>("POST", "/api/v1/finance/credit-risk", {
-      company_name: companyName,
-      working_capital: 5000000,
-      total_assets: 50000000,
-      retained_earnings: 8000000,
-      ebit: 3000000,
-      market_cap: 40000000,
-      total_liabilities: 25000000,
-      revenue: 30000000,
-      exposure_at_default: 10000000,
-      collateral_type: collateral,
-      collateral_coverage: 0.8,
-      country_rating: "A",
-    });
-    const r = result.result;
-    const panel = vscode.window.createWebviewPanel("absoluteCredit", `A.B.S.O.L.U.T.E. Credit Risk — ${companyName}`, vscode.ViewColumn.Two, { enableScripts: false });
-    panel.webview.html = creditRiskHtml(r, companyName);
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`Credit Risk failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeFinanceVaR() {
-  const nPos = await vscode.window.showInputBox({ title: "Number of Portfolio Positions", value: "5", validateInput: (v) => { const n = parseInt(v); return n >= 1 && n <= 50 ? null : "Enter 1-50"; } });
-  if (!nPos) return;
-  const portValue = await vscode.window.showInputBox({ title: "Portfolio Value (USD)", value: "1000000", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
-  if (!portValue) return;
-  const n = parseInt(nPos);
-  const positions = Array.from({ length: n }, (_, i) => ({
-    symbol: `ASSET_${i + 1}`,
-    weight_pct: parseFloat((100 / n).toFixed(2)),
-    annual_vol_pct: 15 + Math.random() * 10,
-    skewness: -0.3,
-    excess_kurtosis: 1.5,
-  }));
-  try {
-    const result = await apiRequest<{ result: FinanceVaRResult }>("POST", "/api/v1/finance/var", {
-      positions,
-      portfolio_value: parseFloat(portValue),
-      horizon_days: 1,
-      confidence_levels: [0.95, 0.99],
-      n_simulations: 10000,
-      include_stress_test: true,
-      seed: 42,
-    });
-    const r = result.result;
-    const panel = vscode.window.createWebviewPanel("absoluteVaR", "A.B.S.O.L.U.T.E. Monte Carlo VaR", vscode.ViewColumn.Two, { enableScripts: false });
-    panel.webview.html = varHtml(r);
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`VaR computation failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
 // ─── Government v4.0 Commands ─────────────────────────────────────────────────
 
 async function computeGovTaxGap() {
@@ -2483,14 +2459,17 @@ async function computeGovTaxGap() {
   const taxSystem = await vscode.window.showQuickPick(["vat", "income", "corporate", "mixed", "wealth"], { title: "Tax System" });
   if (!taxSystem) return;
   try {
-    const result = await apiRequest<{ result: GovernmentTaxResult }>("POST", "/api/v1/government/tax", {
-      sectors: Array(parseInt(sectors)).fill({ sector: "sector_1", num_taxpayers: 10000, avg_income: 50000, tax_rate: 0.20 }),
+    const result = await apiRequest<GovernmentTaxResult>("POST", "/api/v1/government/tax", {
+      sectors: Array(parseInt(sectors)).fill({
+        sector_name: "sector_1", expected_tax_rate_pct: 25.0, actual_collection_rate_pct: 80.0,
+        num_taxpayers: 10000, avg_income_usd: 50000,
+      }),
       tax_system: taxSystem,
-      gdp_billions: 200,
+      total_gdp_b: 200,
     });
-    const r = result.result;
+    const r = result;
     vscode.window.showInformationMessage(
-      `Tax Gap: ${r.tax_gap_pct.toFixed(1)}% | Recovery Potential: $${(r.recovery_potential / 1e9).toFixed(2)}B | Risk: ${r.risk_level}`
+      `Tax Gap: ${r.tax_gap_pct.toFixed(1)}% ($${r.tax_gap_b.toFixed(2)}B) | Recovery Potential: $${r.optimization_potential_b.toFixed(2)}B | High-Risk Sectors: ${r.high_risk_sectors.length}`
     );
   } catch (err: unknown) {
     vscode.window.showErrorMessage(`Tax Gap failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2500,21 +2479,21 @@ async function computeGovTaxGap() {
 async function computeGovCompliance() {
   const agencyName = await vscode.window.showInputBox({ title: "Agency Name", value: "Ministry of Finance", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
   if (!agencyName) return;
-  const jurisdiction = await vscode.window.showQuickPick(["EU", "US", "UK", "UA", "NATO"], { title: "Jurisdiction" });
+  const jurisdiction = await vscode.window.showQuickPick(["EU", "USA", "NATO", "Ukraine", "Global"], { title: "Jurisdiction" });
   if (!jurisdiction) return;
   try {
-    const result = await apiRequest<{ result: GovernmentComplianceResult }>("POST", "/api/v1/government/compliance", {
+    const result = await apiRequest<GovernmentComplianceResult>("POST", "/api/v1/government/compliance", {
       agency_name: agencyName,
       jurisdiction,
       agency_type: "ministry",
-      compliance_records: [
-        { domain: "GDPR", has_policy: true, last_audit_days: 90, quality_score: 8, incidents_last_year: 1, staff_trained_pct: 85 },
-        { domain: "AML", has_policy: true, last_audit_days: 180, quality_score: 7, incidents_last_year: 0, staff_trained_pct: 90 },
+      checks: [
+        { domain: "gdpr", has_policy: true, last_audit_days_ago: 90, audit_score_0_100: 80, incidents_last_year: 1, staff_trained_pct: 85 },
+        { domain: "aml", has_policy: true, last_audit_days_ago: 180, audit_score_0_100: 70, incidents_last_year: 0, staff_trained_pct: 90 },
       ],
     });
-    const r = result.result;
+    const r = result;
     vscode.window.showInformationMessage(
-      `Compliance: ${r.overall_score_pct.toFixed(1)}% (${r.compliance_level})`
+      `Compliance: ${r.overall_compliance_score.toFixed(1)}% (${r.certification_status})`
     );
   } catch (err: unknown) {
     vscode.window.showErrorMessage(`Compliance failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2528,11 +2507,14 @@ async function computeGovDebt() {
   if (!gdp) return;
   try {
     const n = parseInt(nBonds);
-    const result = await apiRequest<{ result: GovernmentDebtResult }>("POST", "/api/v1/government/debt", {
-      bonds: Array(n).fill({ face_value: 1000, maturity: 5, coupon: 0.05, currency: "USD", holder_type: "domestic" }),
-      gdp: parseFloat(gdp) * 1e9,
+    const result = await apiRequest<GovernmentDebtResult>("POST", "/api/v1/government/debt", {
+      bonds: Array.from({ length: n }, (_, i) => ({
+        bond_id: `bond_${i + 1}`, face_value_m: 1000, maturity_years: 5, coupon_rate_pct: 5.0,
+        currency: "USD", holder_type: "domestic",
+      })),
+      gdp_b: parseFloat(gdp),
     });
-    const r = result.result;
+    const r = result;
     const panel = vscode.window.createWebviewPanel("absoluteDebt", "A.B.S.O.L.U.T.E. Sovereign Debt", vscode.ViewColumn.Two, { enableScripts: false });
     panel.webview.html = debtHtml(r);
   } catch (err: unknown) {
@@ -2546,7 +2528,7 @@ async function computeGovRIA() {
   const regType = await vscode.window.showQuickPick(["digital", "financial", "environmental", "health", "safety", "labor", "consumer", "security"], { title: "Regulation Type" });
   if (!regType) return;
   try {
-    const result = await apiRequest<{ result: GovernmentRIAResult }>("POST", "/api/v1/government/ria", {
+    const result = await apiRequest<GovernmentRIAResult>("POST", "/api/v1/government/ria", {
       regulation_title: title,
       regulation_type: regType,
       impacts: [
@@ -2554,12 +2536,12 @@ async function computeGovRIA() {
         { sector: "finance", affected_entities: 1000, compliance_cost_m: 50, benefit_estimate_m: 120 },
       ],
       timeline_years: 3,
-      discount_rate: 0.05,
+      discount_rate_pct: 5.0,
       ai_systems_affected: regType === "digital" || regType === "security",
     });
-    const r = result.result;
+    const r = result;
     vscode.window.showInformationMessage(
-      `RIA: BCR=${r.bcr.toFixed(2)} Score=${r.ria_score.toFixed(1)} Risk=${r.implementation_risk}${r.eu_ai_act_applies ? " | EU AI Act applies!" : ""}`
+      `RIA: BCR=${r.benefit_cost_ratio.toFixed(2)} Score=${r.ria_score.toFixed(1)} Risk=${r.implementation_risk}${r.eu_ai_act_applies ? " | EU AI Act applies!" : ""}`
     );
   } catch (err: unknown) {
     vscode.window.showErrorMessage(`RIA failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2573,17 +2555,17 @@ async function computeGovKPI() {
   if (!country) return;
   try {
     const n = parseInt(nAgencies);
-    const result = await apiRequest<{ result: GovernmentKPIResult }>("POST", "/api/v1/government/kpi", {
+    const result = await apiRequest<GovernmentKPIResult>("POST", "/api/v1/government/kpi", {
       agencies: Array(n).fill({
-        agency_name: "Ministry", cofog_code: "01", budget_m: 500, staff_count: 200,
-        services_digital_pct: 70, open_data_score: 0.75, avg_processing_days: 5,
+        agency_name: "Ministry", cofog_code: "01", budget_allocated_m: 500, budget_spent_m: 460,
+        staff_count: 200, services_digital_pct: 70, open_data_score_0_100: 75, avg_processing_days: 5,
         services_count: 30, citizen_satisfaction_0_100: 72,
       }),
       country: country.toUpperCase(),
     });
-    const r = result.result;
+    const r = result;
     vscode.window.showInformationMessage(
-      `EGDI Index=${r.egdi_index.toFixed(3)} | Avg DEA Efficiency=${(r.avg_dea_efficiency * 100).toFixed(1)}% | Advanced: ${r.advanced_count}`
+      `Avg EGDI Index=${r.avg_egdi_index.toFixed(3)} (gap to target: ${r.egdi_gap_to_target.toFixed(3)}) | Avg DEA Efficiency=${(r.avg_dea_efficiency * 100).toFixed(1)}% | Agencies: ${r.agencies_analyzed}`
     );
   } catch (err: unknown) {
     vscode.window.showErrorMessage(`KPI Dashboard failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2597,18 +2579,18 @@ async function computeGovProcurement() {
   if (!contractType) return;
   try {
     const n = parseInt(nTenders);
-    const result = await apiRequest<{ result: GovernmentProcurementResult }>("POST", "/api/v1/government/procurement", {
-      tenders: Array(n).fill({
-        title: "Infrastructure Contract", contract_value: 500000, contract_type: contractType,
-        n_tenderers: 4, published_ojeu: true, is_sole_source: false,
-        award_date: "2026-01-15", submission_deadline: "2025-12-01",
-      }),
-      authority: "National Procurement Agency",
-      meat_weights: { price: 0.40, quality: 0.25, technical: 0.20, environmental: 0.10, social: 0.05, lifecycle: 0.00 },
+    const result = await apiRequest<GovernmentProcurementResult>("POST", "/api/v1/government/procurement", {
+      tenders: Array.from({ length: n }, (_, i) => ({
+        tender_id: `tender_${i + 1}`, contract_value_eur: 500000, contract_type: contractType,
+        authority_type: "central", num_tenderers: 4, award_duration_days: 30, standstill_days: 10,
+        sole_source: false, ojeu_published: true, price_score: 60, quality_score: 70,
+      })),
+      authority_name: "National Procurement Agency",
+      meat_weights: { price_pct: 40, quality_pct: 25, technical_pct: 20, environmental_pct: 10, social_pct: 5, lifecycle_pct: 0 },
     });
-    const r = result.result;
+    const r = result;
     vscode.window.showInformationMessage(
-      `Procurement: ${r.compliant_count}/${r.tenders_analyzed} compliant | Critical: ${r.critical_risk_count} | MEAT avg: ${r.meat_avg_score.toFixed(2)}`
+      `Procurement: ${r.compliant_count}/${r.tenders_analyzed} compliant | Critical: ${r.risk_breakdown["CRITICAL"] ?? 0} | MEAT avg: ${r.avg_meat_score.toFixed(2)}`
     );
   } catch (err: unknown) {
     vscode.window.showErrorMessage(`Procurement failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2625,134 +2607,35 @@ async function computePharmaADMET() {
   const logp = await vscode.window.showInputBox({ title: "LogP (lipophilicity)", value: "3.97", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
   if (!logp) return;
   try {
-    const result = await apiRequest<{ result: PharmaADMETResult }>("POST", "/api/v1/pharma/admet", {
-      compound, molecular_weight: parseFloat(mw), logp: parseFloat(logp),
-      hbd: 1, hba: 2, rotatable_bonds: 3, tpsa: 37.3,
+    const result = await apiRequest<PharmaADMETResult>("POST", "/api/v1/pharma/admet", {
+      compounds: [{
+        id: compound, molecular_weight: parseFloat(mw), logp: parseFloat(logp),
+        hbd: 1, hba: 2, rotatable_bonds: 3,
+      }],
     });
-    const r = result.result;
+    const r = result.results[0];
     const panel = vscode.window.createWebviewPanel("absoluteADMET", `A.B.S.O.L.U.T.E. ADMET — ${compound}`, vscode.ViewColumn.Two, { enableScripts: false });
-    panel.webview.html = admetHtml(r);
+    panel.webview.html = admetHtml(r, compound);
   } catch (err: unknown) {
     vscode.window.showErrorMessage(`ADMET failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-// ─── Defense v3.0 Commands ────────────────────────────────────────────────────
-
-async function computeDefensePUF() {
-  const env = await vscode.window.showQuickPick(["field", "lab", "exercise", "garrison", "classified"], { title: "A.B.S.O.L.U.T.E.: PUF Auth — Environment" });
-  if (!env) return;
-  const classification = await vscode.window.showQuickPick(["UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"], { title: "Classification Level" });
-  if (!classification) return;
-  try {
-    const result = await apiRequest<{ result: DefensePUFResult }>("POST", "/api/v1/defense/puf", {
-      challenge_bits: 64, environment: env, classification, crps: 10,
-    });
-    const r = result.result;
-    const badge = r.iff_result === "FRIEND" ? "✓ FRIEND" : r.iff_result === "FOE" ? "⚠ FOE" : "? UNKNOWN";
-    vscode.window.showInformationMessage(
-      `PUF: ${badge} | Certainty=${(r.certainty * 100).toFixed(1)}% | IntraHD=${r.intra_hd.toFixed(3)} | AirGap=${r.air_gap}`
-    );
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`PUF Auth failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeDefenseSitRep() {
-  const nUnits = await vscode.window.showInputBox({ title: "A.B.S.O.L.U.T.E.: Force SitRep — Number of Units", value: "10", validateInput: (v) => { const n = parseInt(v); return n >= 1 ? null : "Enter >= 1"; } });
-  if (!nUnits) return;
-  const threat = await vscode.window.showQuickPick(["LOW", "MEDIUM", "HIGH", "CRITICAL"], { title: "Threat Level" });
-  if (!threat) return;
-  try {
-    const n = parseInt(nUnits);
-    const result = await apiRequest<{ result: DefenseSitRepResult }>("POST", "/api/v1/defense/sitrep", {
-      units: Array(n).fill({ unit_id: "BTG-1", unit_type: "battalion", strength_pct: 85, ammo_pct: 70, fuel_pct: 80, comms_pct: 90, medical_pct: 75 }),
-      threat_level: threat, environment: "urban", mission_type: "attack",
-    });
-    const r = result.result;
-    const badge = r.mission_feasibility === "GO" ? "✓ GO" : r.mission_feasibility === "NO_GO" ? "✗ NO_GO" : "~ CONDITIONAL";
-    vscode.window.showInformationMessage(
-      `SitRep: ${badge} | Readiness=${r.overall_readiness_pct.toFixed(1)}% | Effectiveness=${(r.combat_effectiveness * 100).toFixed(1)}% | Duration=${r.duration_h.toFixed(1)}h`
-    );
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`SitRep failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeDefenseSTANAG() {
-  const nSystems = await vscode.window.showInputBox({ title: "A.B.S.O.L.U.T.E.: STANAG 4586 — Number of UCS Systems", value: "5", validateInput: (v) => { const n = parseInt(v); return n >= 1 && n <= 20 ? null : "Enter 1-20"; } });
-  if (!nSystems) return;
-  const loi = await vscode.window.showQuickPick(["1", "2", "3", "4", "5"], { title: "Minimum LOI Required (Level of Interoperability)" });
-  if (!loi) return;
-  try {
-    const n = parseInt(nSystems);
-    const result = await apiRequest<{ result: DefenseSTANAGResult }>("POST", "/api/v1/defense/stanag", {
-      systems: Array(n).fill({
-        platform_type: "UAV", loi_required: parseInt(loi), loi_achieved: parseInt(loi),
-        encryption_level: 3, interface_type: "ethernet", latency_ms: 50,
-        iff_certified: true, proprietary_waveforms: false,
-      }),
-    });
-    const r = result.result;
-    const panel = vscode.window.createWebviewPanel("absoluteSTANAG", "A.B.S.O.L.U.T.E. STANAG 4586", vscode.ViewColumn.Two, { enableScripts: false });
-    panel.webview.html = stanagHtml(r);
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`STANAG failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeDefenseISR() {
-  const nSensors = await vscode.window.showInputBox({ title: "A.B.S.O.L.U.T.E.: ISR Sensor Fusion — Number of Sensors", value: "4", validateInput: (v) => { const n = parseInt(v); return n >= 2 && n <= 8 ? null : "Enter 2-8"; } });
-  if (!nSensors) return;
-  const environment = await vscode.window.showQuickPick(["clear", "urban", "jungle", "night", "adverse_weather", "arctic"], { title: "Environment" });
-  if (!environment) return;
-  try {
-    const n = parseInt(nSensors);
-    const sensorTypes = ["radar", "optical", "ir", "sar", "lidar", "acoustic", "seismic", "hyperspectral"].slice(0, n);
-    const result = await apiRequest<{ result: DefenseISRResult }>("POST", "/api/v1/defense/isr", {
-      sensors: sensorTypes.map((t) => ({ sensor_type: t, pd: 0.85, false_alarm_rate: 0.05, coverage_km2: 100, weight: 1.0 })),
-      target: "vehicle",
-      environment,
-    });
-    const r = result.result;
-    vscode.window.showInformationMessage(
-      `ISR: Fused Pd=${(r.fused_pd * 100).toFixed(1)}% | FAR=${r.fused_far.toExponential(2)} | SNR=${r.snr_estimate.toFixed(1)} dB | ${n} sensors`
-    );
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`ISR Fusion failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
-
-async function computeDefenseEW() {
-  const nEmitters = await vscode.window.showInputBox({ title: "A.B.S.O.L.U.T.E.: EW Spectrum Analysis — Number of Emitters", value: "5", validateInput: (v) => { const n = parseInt(v); return n >= 1 && n <= 10 ? null : "Enter 1-10"; } });
-  if (!nEmitters) return;
-  const mission = await vscode.window.showQuickPick(["jamming", "elint", "deception", "suppression", "protection"], { title: "EW Mission" });
-  if (!mission) return;
-  try {
-    const n = parseInt(nEmitters);
-    const result = await apiRequest<{ result: DefenseEWResult }>("POST", "/api/v1/defense/ew", {
-      emitters: Array(n).fill({ freq_mhz: 2400, power_dbm: 30, modulation: "OFDM", bandwidth_mhz: 20, is_hostile: true }),
-      mission,
-      jammer_power_dbm: 40,
-    });
-    const r = result.result;
-    const panel = vscode.window.createWebviewPanel("absoluteEW", "A.B.S.O.L.U.T.E. EW Spectrum", vscode.ViewColumn.Two, { enableScripts: false });
-    panel.webview.html = ewHtml(r);
-  } catch (err: unknown) {
-    vscode.window.showErrorMessage(`EW Analysis failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
 // ─── Security Audit Command ───────────────────────────────────────────────────
 
 async function computeSecurityAudit() {
-  const target = await vscode.window.showInputBox({ title: "A.B.S.O.L.U.T.E.: Security Audit — Audit Target", value: "absolute_api", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
-  if (!target) return;
-  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "A.B.S.O.L.U.T.E.: Running 7-agent holomisha Security Audit…" }, async () => {
+  const auditDepth = await vscode.window.showQuickPick(
+    ["quick", "standard", "full"],
+    { title: "A.B.S.O.L.U.T.E.: Security Audit — Depth" }
+  );
+  if (!auditDepth) return;
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "A.B.S.O.L.U.T.E.: Running holomisha Security Audit…" }, async () => {
     try {
-      const result = await apiRequest<{ result: SecurityAuditResult }>("POST", "/api/v1/security/audit", { target });
-      const r = result.result;
-      const panel = vscode.window.createWebviewPanel("absoluteSecAudit", `A.B.S.O.L.U.T.E. Security Audit — ${target}`, vscode.ViewColumn.Two, { enableScripts: false });
+      const result = await apiRequest<SecurityAuditResult>("POST", "/api/v1/security/audit", {
+        audit_depth: auditDepth, include_route_scan: true,
+      });
+      const r = result;
+      const panel = vscode.window.createWebviewPanel("absoluteSecAudit", `A.B.S.O.L.U.T.E. Security Audit — ${auditDepth}`, vscode.ViewColumn.Two, { enableScripts: false });
       panel.webview.html = secAuditHtml(r);
     } catch (err: unknown) {
       vscode.window.showErrorMessage(`Security Audit failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2777,12 +2660,104 @@ async function setDeveloperKey() {
 
 async function checkCreditsBalance() {
   try {
-    const result = await apiRequest<{ balance: number; tier: string; lifetime_used: number }>("GET", "/api/v1/billing/credits/balance");
+    // Real endpoint (api/routes/credits.py::credits_balance) is JWT-only
+    // (Depends(get_current_user)) — it does NOT accept X-License-Key or a
+    // developer API key, unlike every other endpoint this extension calls.
+    // There's no login flow in this extension, so this command only works
+    // if a valid session cookie/Bearer JWT happens to be present.
+    const result = await apiRequest<{
+      balance: number; estimated_calls_remaining: number; low_balance_warning: boolean;
+    }>("GET", "/api/v1/billing/credits/balance");
+    const warn = result.low_balance_warning ? " ⚠ LOW BALANCE" : "";
     vscode.window.showInformationMessage(
-      `Quantum Credits: ${result.balance.toLocaleString()} QC remaining | Tier: ${result.tier} | Lifetime used: ${result.lifetime_used.toLocaleString()} QC`
+      `Quantum Credits: ${result.balance.toLocaleString()} QC remaining${warn}`
     );
   } catch (err: unknown) {
-    vscode.window.showErrorMessage(`Credits check failed (requires Developer API key or JWT): ${err instanceof Error ? err.message : String(err)}`);
+    vscode.window.showErrorMessage(`Credits check failed (requires a logged-in JWT session, not a license/developer key): ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+// ─── EU AI Act Compliance Commands (api/routes/compliance.py) ────────────────
+
+// Remembers the last assessment so "Certify" can chain off "Assess" without
+// re-prompting — mirrors POST /assess -> POST /certify's real two-step flow.
+let lastComplianceAssessment: { system_id: string; assessment_id: string } | undefined;
+
+async function computeComplianceAssess() {
+  const systemId = await vscode.window.showInputBox({
+    title: "A.B.S.O.L.U.T.E.: EU AI Act Article 9 Assessment",
+    prompt: "System ID",
+    value: "vscode-test-system",
+    validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+  });
+  if (!systemId) return;
+  const domain = await vscode.window.showQuickPick(
+    ["defense", "pharma", "government", "chemistry", "neural_architecture_search", "generic"],
+    { title: "AI System Domain" }
+  );
+  if (!domain) return;
+  const qubitsInput = await vscode.window.showInputBox({
+    title: "Qubits (mathematical dimensionality, 1 - 5B)",
+    value: "1023",
+    validateInput: (v) => { const n = parseInt(v); return n >= 1 && n <= 5_000_000_000 ? null : "Enter 1-5,000,000,000"; },
+  });
+  if (!qubitsInput) return;
+  try {
+    const result = await apiRequest<{
+      assessment_id: string; system_id: string; domain: string; risk_level: string;
+      overall_score: number; compliant: boolean; checks_passed: number; checks_total: number;
+    }>("POST", "/api/v1/compliance/article9/assess", {
+      system_id: systemId, domain, qubits: parseInt(qubitsInput),
+      has_logging: true, has_human_oversight: true, energy_kwh: 0.0001,
+    });
+    lastComplianceAssessment = { system_id: result.system_id, assessment_id: result.assessment_id };
+    const badge = result.compliant ? "✓ COMPLIANT" : "✗ NON-COMPLIANT";
+    vscode.window.showInformationMessage(
+      `${badge} | Risk: ${result.risk_level} | Score: ${(result.overall_score * 100).toFixed(1)}% | Checks: ${result.checks_passed}/${result.checks_total} | assessment_id=${result.assessment_id}`,
+      ...(result.compliant ? ["Issue Certificate"] : [])
+    ).then((action) => {
+      if (action === "Issue Certificate") computeComplianceCertify();
+    });
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Article 9 assessment failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function computeComplianceCertify() {
+  if (!lastComplianceAssessment) {
+    vscode.window.showWarningMessage("Run 'EU AI Act Assessment' first — certification requires a prior assessment_id.");
+    return;
+  }
+  try {
+    const result = await apiRequest<{
+      certificate_id: string; system_id: string; domain: string; risk_level: string;
+      compliance_standards: string[]; overall_score: number; issued_at: string; valid_until: string;
+      amplitude_engine: string; holomisha_certainty: number; immutable_hash: string;
+      checks_passed: number; checks_total: number;
+    }>("POST", "/api/v1/compliance/article9/certify", lastComplianceAssessment);
+
+    const panel = vscode.window.createWebviewPanel(
+      "absoluteCompliance", `EU AI Act Certificate — ${result.system_id}`, vscode.ViewColumn.Two, { enableScripts: false }
+    );
+    panel.webview.html = `<!DOCTYPE html><html><head><title>EU AI Act Certificate</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #4ec9b0}
+      .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}.success{color:#4ec9b0}
+    </style></head><body>
+      <h1>EU AI Act Article 9 Certificate</h1>
+      <div class="metric"><span class="label">Certificate ID:</span> <span class="value">${result.certificate_id}</span></div>
+      <div class="metric"><span class="label">System / Domain:</span> <span class="value">${escHtml(result.system_id)} / ${result.domain}</span></div>
+      <div class="metric"><span class="label">Risk Level:</span> <span class="value">${result.risk_level}</span></div>
+      <div class="metric"><span class="label">Overall Score:</span> <span class="value success">${(result.overall_score * 100).toFixed(1)}%</span></div>
+      <div class="metric"><span class="label">Checks Passed:</span> <span class="value">${result.checks_passed}/${result.checks_total}</span></div>
+      <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${(result.holomisha_certainty * 100).toFixed(2)}%</span></div>
+      <div class="metric"><span class="label">Standards:</span> <span class="value">${result.compliance_standards.join(", ")}</span></div>
+      <div class="metric"><span class="label">Valid:</span> <span class="value">${result.issued_at} → ${result.valid_until}</span></div>
+      <div class="metric"><span class="label">Immutable Hash (SHA-256):</span> <span class="value" style="font-size:10px">${result.immutable_hash}</span></div>
+    </body></html>`;
+  } catch (err: unknown) {
+    vscode.window.showErrorMessage(`Certificate issuance failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -2829,27 +2804,20 @@ async function updateStatusBar() {
   const modeDisplay = cfg.engineMode === "auto" ? "" : `|${modeShort}`;
 
   try {
+    // Real /health (api/gateway.py::health_check()) reports engine/kernel as
+    // "initialized"/"not_initialized" status strings, not a specific active
+    // tier (rust_native/wasm/...) — that per-request tier only appears in
+    // individual compute responses (e.g. /optimize's result.quantum_engine).
     const health = await apiRequest<HealthResult>("GET", "/health");
-    const engineShort =
-      health.engine === "rust_native"
-        ? "Rust"
-        : health.engine === "wasm_log_tensor"
-          ? "WASM-LT"
-          : health.engine === "wasm_unlimited_sovereign"
-            ? "WASM-US"
-            : health.engine === "asymptotic_crossover"
-              ? "Rust∞"
-              : health.engine;
+    const statusShort = health.status === "healthy" ? "OK" : health.status;
 
-    // Format: "⚡ ABSOLUTE [Rust]" or "⚡ ABSOLUTE [Rust|Rust]" when forced
-    statusBarItem.text = `$(zap) ABSOLUTE [${engineShort}${modeDisplay}]`;
+    statusBarItem.text = `$(zap) ABSOLUTE [${statusShort}${modeDisplay}]`;
     statusBarItem.tooltip = [
       `A.B.S.O.L.U.T.E. — ${health.status}`,
-      `Active engine : ${health.engine}`,
+      `Engine/Kernel : ${health.engine} / ${health.kernel}`,
       `Mode override : ${cfg.engineMode === "auto" ? "auto (Poincaré)" : cfg.engineMode}`,
-      `Computations  : ${health.total_computations.toLocaleString()}`,
-      `Uptime        : ${Math.floor(health.uptime_seconds / 60)}m`,
-      `Redis         : ${health.redis_connected ? "✓" : "✗"}`,
+      `Computations  : ${(health.kernel_stats?.total_computations ?? 0).toLocaleString()}`,
+      `Redis         : ${health.redis?.status === "healthy" ? "✓ " + (health.redis?.mode ?? "") : "✗"}`,
       `v${health.version}`,
       "",
       "Click to change engine mode",
@@ -2955,15 +2923,16 @@ function errorHtml(title: string, message: string): string {
 
 function healthHtml(h: HealthResult): string {
   const statusClass = h.status === "healthy" ? "ok" : "warn";
-  const rows = [
+  const redisOk = h.redis?.status === "healthy";
+  const rows: [string, string][] = [
     ["Status", `<span class="${statusClass} badge badge-${statusClass}">${h.status}</span>`],
-    ["Engine", h.engine],
+    ["System", `${h.system} v${h.aqoe_version}`],
+    ["Engine", h.engine === "initialized" ? '<span class="ok">✓ initialized</span>' : '<span class="warn">✗ not initialized</span>'],
+    ["Kernel", h.kernel === "initialized" ? '<span class="ok">✓ initialized</span>' : '<span class="warn">✗ not initialized</span>'],
+    ["Redis", redisOk ? `<span class="ok">✓ ${h.redis?.mode ?? "connected"}</span>` : `<span class="warn">✗ ${h.redis?.status ?? "unknown"}</span>`],
+    ["Total Computations", (h.kernel_stats?.total_computations ?? 0).toLocaleString()],
+    ["WebSocket Connections", h.websocket_connections.toLocaleString()],
     ["Version", h.version],
-    ["Rust Native", h.rust_available ? '<span class="ok">✓ available</span>' : '<span class="warn">✗ unavailable</span>'],
-    ["WASM Log-Tensor", h.wasm_available ? '<span class="ok">✓ available</span>' : '<span class="warn">✗ unavailable</span>'],
-    ["Redis", h.redis_connected ? '<span class="ok">✓ connected</span>' : '<span class="warn">✗ in-memory fallback</span>'],
-    ["Total Computations", h.total_computations.toLocaleString()],
-    ["Uptime", `${Math.floor(h.uptime_seconds / 3600)}h ${Math.floor((h.uptime_seconds % 3600) / 60)}m`],
   ];
 
   const tableRows = rows
@@ -2976,28 +2945,28 @@ function healthHtml(h: HealthResult): string {
   </body></html>`;
 }
 
-function benchmarkHtml(benchmarks: BenchmarkResult[]): string {
-  if (!benchmarks || benchmarks.length === 0) {
+function benchmarkHtml(result: BenchmarkResult): string {
+  const engines = result?.metrics?.engines;
+  if (!engines || Object.keys(engines).length === 0) {
     return errorHtml("No benchmark data", "Server returned empty results.");
   }
 
-  const rows = benchmarks
-    .map(
-      (b) => `<tr>
-      <td>${escHtml(b.engine)}</td>
-      <td>${b.qubits.toLocaleString()}</td>
-      <td>${b.ops_per_sec.toLocaleString()}</td>
-      <td>${b.execution_time_ms.toFixed(3)} ms</td>
-      <td><span class="badge badge-ok">${b.complexity}</span></td>
-    </tr>`
-    )
+  const rows = Object.entries(engines)
+    .map(([key, e]) => `<tr>
+      <td>${escHtml(e.engine ?? key)}</td>
+      <td><span class="badge ${e.status === "ok" ? "badge-ok" : "badge-warn"}">${escHtml(e.status)}</span></td>
+      <td>${e.ops_per_sec !== undefined ? e.ops_per_sec.toLocaleString() : "—"}</td>
+      <td>${e.peak_ops_per_sec !== undefined ? e.peak_ops_per_sec.toLocaleString() : "—"}</td>
+      <td>${e.avg_time_ms !== undefined ? e.avg_time_ms.toFixed(4) + " ms" : "—"}</td>
+    </tr>`)
     .join("");
 
   return `<!DOCTYPE html><html><head>${baseStyle()}</head><body>
     <h1>A.B.S.O.L.U.T.E. Engine Benchmark</h1>
+    <p>Best avg: ${result.metrics.best_ops_per_sec.toLocaleString()} ops/sec | Best peak: ${result.metrics.best_peak_ops_per_sec.toLocaleString()} ops/sec | ${result.metrics.iterations_per_engine.toLocaleString()} iterations/engine | ${result.metrics.benchmark_elapsed_s.toFixed(2)}s total</p>
     <table>
       <thead><tr>
-        <th>Engine</th><th>Qubits</th><th>Ops/sec</th><th>Latency</th><th>Complexity</th>
+        <th>Engine</th><th>Status</th><th>Avg Ops/sec</th><th>Peak Ops/sec</th><th>Avg Latency</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -3024,9 +2993,6 @@ export function activate(context: vscode.ExtensionContext) {
     ["absolute.openDocs", openDocs],
     ["absolute.setApiUrl", setApiUrl],
     ["absolute.setLicenseKey", setLicenseKey],
-    // Industrial modules (existing)
-    ["absolute.computeLogistics", computeLogistics],
-    ["absolute.computeFinance", computeFinance],
     // P0+P1+P2 Math Tools
     ["absolute.computePoincare", computePoincare],
     ["absolute.computeRicci", computeRicci],
@@ -3044,10 +3010,6 @@ export function activate(context: vscode.ExtensionContext) {
     ["absolute.detectFraud", detectFraud],
     ["absolute.optimizeUrban", optimizeUrban],
     ["absolute.dispatchEmergency", dispatchEmergency],
-    // Defense Module
-    ["absolute.detectThreats", detectThreats],
-    ["absolute.analyzeIntelligence", analyzeIntelligence],
-    ["absolute.assessCrypto", assessCrypto],
     // Energy Grid Module
     ["absolute.optimizeEnergyGrid", optimizeEnergyGrid],
     ["absolute.benchmarkEnergyGrid", benchmarkEnergyGrid],
@@ -3057,11 +3019,6 @@ export function activate(context: vscode.ExtensionContext) {
     // Engine Mode + Developer Key
     ["absolute.setEngineMode", setEngineMode],
     ["absolute.setDeveloperKey", setDeveloperKey],
-    // Finance v3.0
-    ["absolute.computeFinanceBSM", computeFinanceBSM],
-    ["absolute.computeFinanceFixedIncome", computeFinanceFixedIncome],
-    ["absolute.computeFinanceCreditRisk", computeFinanceCreditRisk],
-    ["absolute.computeFinanceVaR", computeFinanceVaR],
     // Government v4.0
     ["absolute.computeGovTaxGap", computeGovTaxGap],
     ["absolute.computeGovCompliance", computeGovCompliance],
@@ -3069,23 +3026,33 @@ export function activate(context: vscode.ExtensionContext) {
     ["absolute.computeGovRIA", computeGovRIA],
     ["absolute.computeGovKPI", computeGovKPI],
     ["absolute.computeGovProcurement", computeGovProcurement],
-    // Pharma v3.0 — 6 submodules + Help
-    ["absolute.computePharmaScreen", computePharmaScreen],
+    // Pharma v3.0 — remaining submodules + Help
+    // (computePharmaScreen/Fold/VQE already registered above under their
+    // original IDs — computePharmaFold/computePharmaVQE were unreachable
+    // duplicates: never declared in package.json's contributes.commands,
+    // so invisible in the Command Palette, and computePharmaScreen was
+    // registered a second time here — vscode.commands.registerCommand()
+    // throws on a duplicate ID, which broke activation for every command
+    // registered after this point (Security, Credits, etc).)
     ["absolute.computePharmaADMET", computePharmaADMET],
     ["absolute.computePharmaPhysChem", computePhysChem],
-    ["absolute.computePharmaFold", computeProteinFold],
-    ["absolute.computePharmaVQE", computeVQE],
     ["absolute.computePharmaExport", computeExport],
     ["absolute.showPharmaHelp", showPharmaHelp],
-    // Defense v3.0
-    ["absolute.computeDefensePUF", computeDefensePUF],
-    ["absolute.computeDefenseSitRep", computeDefenseSitRep],
-    ["absolute.computeDefenseSTANAG", computeDefenseSTANAG],
-    ["absolute.computeDefenseISR", computeDefenseISR],
-    ["absolute.computeDefenseEW", computeDefenseEW],
+    // Pharma-Chem (lab lookups)
+    ["absolute.computePharmaChemLookup", computePharmaChemLookup],
+    ["absolute.computePharmaChemBatchLookup", computePharmaChemBatchLookup],
+    ["absolute.computePharmaChemProtein", computePharmaChemProtein],
+    // Pharma Discovery / Cascade / Chemistry / Toxicity
+    ["absolute.computePharmaDiscoveryScreen", computePharmaDiscoveryScreen],
+    ["absolute.computePharmaCascadeScreen", computePharmaCascadeScreen],
+    ["absolute.computeChemistry", computeChemistry],
+    ["absolute.computePharmaToxicityPredict", computePharmaToxicityPredict],
     // Security + Credits
     ["absolute.computeSecurityAudit", computeSecurityAudit],
     ["absolute.checkCreditsBalance", checkCreditsBalance],
+    // EU AI Act Compliance
+    ["absolute.computeComplianceAssess", computeComplianceAssess],
+    ["absolute.computeComplianceCertify", computeComplianceCertify],
   ];
 
   for (const [id, handler] of commands) {
@@ -3216,10 +3183,12 @@ function oceanTurbulenceHtml(result: OceanTurbulenceResult): string {
       .warning{color:#f44747;font-weight:bold}
     </style></head><body>
     <h1>Ocean Turbulence Analysis</h1>
-    <div class="metric"><span class="label">Location:</span> <span class="value">${result.region.lat.toFixed(2)}, ${result.region.lon.toFixed(2)}</span></div>
+    <div class="metric"><span class="label">Region:</span> <span class="value">${result.region}</span></div>
+    <div class="metric"><span class="label">φ-Resonance:</span> <span class="value">${result.phi_resonance.toFixed(4)}</span></div>
     <div class="metric"><span class="label">Spiral Deviation:</span> <span class="value">${result.spiral_deviation.toFixed(4)}</span></div>
     <div class="metric"><span class="label">Turbulence:</span> <span class="value">${result.turbulence_intensity.toFixed(2)}</span></div>
     <div class="metric"><span class="label">Anomaly:</span> <span class="value ${result.anomaly_detected ? 'warning' : ''}">${result.anomaly_detected ? '⚠ DETECTED' : '✓ Normal'}</span></div>
+    ${result.vortex_center ? `<div class="metric"><span class="label">Vortex Center:</span> <span class="value">${result.vortex_center.lat.toFixed(2)}, ${result.vortex_center.lon.toFixed(2)} (r=${(result.vortex_radius_km ?? 0).toFixed(1)}km)</span></div>` : ''}
     </body></html>`;
 }
 
@@ -3343,7 +3312,7 @@ function auditHtml(result: AuditResult): string {
       .warning{color:#f44747;font-weight:bold}
     </style></head><body>
     <h1>Fraud Detection</h1>
-    <div class="metric"><span class="label">Records Analyzed:</span> <span class="value">${result.records_analyzed}</span></div>
+    <div class="metric"><span class="label">Records Analyzed:</span> <span class="value">${result.records_audited}</span></div>
     <div class="metric"><span class="label">Flagged:</span> <span class="value warning">${result.flagged_count}</span></div>
     <div class="metric"><span class="label">Total Flagged Value:</span> <span class="value">$${result.total_flagged_value.toLocaleString()}</span></div>
     <div class="metric"><span class="label">Corruption Risk:</span> <span class="value">${result.corruption_risk_index.toFixed(2)}</span></div>
@@ -3362,7 +3331,10 @@ function urbanPlanHtml(result: UrbanResult): string {
     </style></head><body>
     <h1>Urban Infrastructure Planning</h1>
     <div class="metric"><span class="label">Nodes Analyzed:</span> <span class="value">${result.nodes_analyzed}</span></div>
-    <div class="metric"><span class="label">Overloaded:</span> <span class="value">${result.overloaded_nodes}</span></div>
+    <div class="metric"><span class="label">Efficiency Score:</span> <span class="value">${(result.urban_efficiency_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Accessibility Index:</span> <span class="value">${(result.accessibility_index * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Load Balance Score:</span> <span class="value">${(result.load_balance_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Overloaded Nodes:</span> <span class="value">${result.overloaded_nodes.length}</span></div>
     </body></html>`;
 }
 
@@ -3390,25 +3362,6 @@ function emergencyHtml(result: EmergencyResult): string {
     </body></html>`;
 }
 
-function threatHtml(result: ThreatResult): string {
-  return `
-    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Threats</title>
-    <style>
-      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-      h1{color:#569cd6;font-size:18px}
-      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
-      .label{color:#9cdcfe}
-      .value{color:#ce9178;font-weight:bold}
-      .danger{color:#f44747;font-weight:bold}
-    </style></head><body>
-    <h1>Threat Detection</h1>
-    <div class="metric"><span class="label">Events Analyzed:</span> <span class="value">${result.events_analyzed}</span></div>
-    <div class="metric"><span class="label">Threats Detected:</span> <span class="value danger">${result.threats_detected}</span></div>
-    <div class="metric"><span class="label">Threat Level:</span> <span class="value">${result.threat_level}</span></div>
-    <div class="metric"><span class="label">Detection Confidence:</span> <span class="value">${result.detection_confidence_pct.toFixed(2)}%</span></div>
-    </body></html>`;
-}
-
 function energyGridHtml(result: EnergyGridResult): string {
   return `
     <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Energy Grid</title>
@@ -3420,12 +3373,13 @@ function energyGridHtml(result: EnergyGridResult): string {
       .value{color:#ce9178;font-weight:bold}
       .success{color:#4ec9b0}
     </style></head><body>
-    <h1>Energy Grid Optimization</h1>
-    <div class="metric"><span class="label">Nodes Optimized:</span> <span class="value">${result.nodes_optimized}</span></div>
-    <div class="metric"><span class="label">Load Balance:</span> <span class="value">${result.load_balance_score.toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Renewable Integration:</span> <span class="value success">${result.renewable_integration_pct.toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Cost Savings:</span> <span class="value">$${result.cost_savings_usd.toFixed(2)}</span></div>
-    <div class="metric"><span class="label">Grid Stability:</span> <span class="value">${result.grid_stability_index.toFixed(2)}</span></div>
+    <h1>Energy Grid Optimization — ${result.status}</h1>
+    <div class="metric"><span class="label">Nodes:</span> <span class="value">${result.grid_topology.total_nodes.toLocaleString()} total, ${result.grid_topology.nodes_analyzed.toLocaleString()} analyzed (${result.grid_topology.savings_pct.toFixed(1)}% pruned)</span></div>
+    <div class="metric"><span class="label">Grid Utilization:</span> <span class="value">${result.grid_health.utilization_pct.toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Renewable Integration:</span> <span class="value success">${result.grid_health.avg_renewable_pct.toFixed(2)}%</span></div>
+    <div class="metric"><span class="label">Avg Carbon:</span> <span class="value">${result.grid_health.avg_carbon_g_kwh.toFixed(1)} gCO₂/kWh</span></div>
+    <div class="metric"><span class="label">Critical Nodes:</span> <span class="value">${result.grid_health.critical_nodes_count}</span></div>
+    <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${result.holomisha_certainty}</span></div>
     </body></html>`;
 }
 
@@ -3440,72 +3394,15 @@ function uitHtml(result: UITResult): string {
       .value{color:#ce9178;font-weight:bold}
       .success{color:#4ec9b0}
     </style></head><body>
-    <h1>Universal Inverse Transducer</h1>
-    <div class="metric"><span class="label">Input Channels:</span> <span class="value">${result.input_channels}</span></div>
-    <div class="metric"><span class="label">Output Channels:</span> <span class="value">${result.output_channels}</span></div>
-    <div class="metric"><span class="label">Efficiency:</span> <span class="value success">${(result.efficiency_score * 100).toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Inverse Error:</span> <span class="value">${result.inverse_error.toExponential(2)}</span></div>
+    <h1>Universal Inverse Transducer — ${result.domain} / ${result.target_type}</h1>
+    <div class="metric"><span class="label">Status:</span> <span class="value ${result.status === "CONVERGED" ? "success" : ""}">${result.status}</span></div>
+    <div class="metric"><span class="label">Target / Achieved:</span> <span class="value">${result.target_value} / ${result.achieved_value}</span></div>
+    <div class="metric"><span class="label">Iterations:</span> <span class="value">${result.iterations}</span></div>
+    <div class="metric"><span class="label">P(success):</span> <span class="value success">${(result.p_success * 100).toFixed(2)}%</span></div>
+    <div class="metric"><span class="label">Brute-force search space:</span> <span class="value">${result.brute_force_search_space}</span></div>
+    <h2 style="color:#9cdcfe;font-size:14px;margin-top:16px">Synthesized Parameters</h2>
+    ${Object.entries(result.synthesized_parameters).map(([k, v]) => `<div class="metric"><span class="label">${escHtml(k)}:</span> <span class="value">${v}</span></div>`).join("")}
     </body></html>`;
-}
-
-// ─── Finance v3.0 HTML Helpers ───────────────────────────────────────────────
-
-function bsmHtml(r: FinanceBSMResult, optType: string): string {
-  const greeks = [
-    ["Delta (Δ)", r.delta.toFixed(4)],
-    ["Gamma (Γ)", r.gamma.toFixed(6)],
-    ["Vega (ν)", r.vega.toFixed(4)],
-    ["Theta (Θ)", r.theta.toFixed(4)],
-    ["Rho (ρ)", r.rho.toFixed(4)],
-  ].map(([k, v]) => `<div class="metric"><span class="label">${k}:</span> <span class="value">${v}</span></div>`).join("");
-  return `<!DOCTYPE html><html><head><title>Black-Scholes</title><style>
-    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-    h1{color:#569cd6;font-size:18px}h2{color:#9cdcfe;font-size:14px;margin-top:16px}
-    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
-    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}.price{color:#4ec9b0;font-size:20px}
-  </style></head><body>
-    <h1>Black-Scholes Options — ${optType.toUpperCase()}</h1>
-    <div class="metric"><span class="label">Option Price:</span> <span class="price">$${r.price.toFixed(4)}</span></div>
-    <div class="metric"><span class="label">Moneyness:</span> <span class="value">${r.moneyness}</span></div>
-    <h2>Greeks</h2>${greeks}
-  </body></html>`;
-}
-
-function creditRiskHtml(r: FinanceCreditRiskResult, company: string): string {
-  const ratingClass = r.credit_rating.startsWith("AAA") || r.credit_rating.startsWith("AA") ? "ok" : r.credit_rating.startsWith("B") ? "warn" : "error";
-  return `<!DOCTYPE html><html><head><title>Credit Risk</title><style>
-    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-    h1{color:#569cd6;font-size:18px}
-    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
-    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
-    .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
-  </style></head><body>
-    <h1>Credit Risk — ${escHtml(company)}</h1>
-    <div class="metric"><span class="label">Altman Z' Score:</span> <span class="value">${r.altman_z_score.toFixed(3)}</span></div>
-    <div class="metric"><span class="label">PD:</span> <span class="value error">${r.probability_of_default_pct.toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">LGD:</span> <span class="value">${r.lgd_pct.toFixed(1)}%</span></div>
-    <div class="metric"><span class="label">Expected Loss:</span> <span class="value error">$${r.expected_loss.toLocaleString()}</span></div>
-    <div class="metric"><span class="label">Capital Requirement:</span> <span class="value">$${r.capital_requirement.toLocaleString()}</span></div>
-    <div class="metric"><span class="label">Credit Rating:</span> <span class="value ${ratingClass}">${r.credit_rating}</span></div>
-  </body></html>`;
-}
-
-function varHtml(r: FinanceVaRResult): string {
-  const pv = r.portfolio_value;
-  return `<!DOCTYPE html><html><head><title>VaR</title><style>
-    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-    h1{color:#569cd6;font-size:18px}h2{color:#9cdcfe;font-size:14px;margin-top:16px}
-    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #f44747}
-    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}.pct{color:#4ec9b0}
-  </style></head><body>
-    <h1>Monte Carlo VaR (Cornish-Fisher + Cholesky)</h1>
-    <div class="metric"><span class="label">Portfolio Value:</span> <span class="value">$${pv.toLocaleString()}</span></div>
-    <div class="metric"><span class="label">VaR 95% (1-day):</span> <span class="value">$${r.var_95.toFixed(2)}</span> <span class="pct">(${(r.var_95 / pv * 100).toFixed(2)}%)</span></div>
-    <div class="metric"><span class="label">VaR 99% (1-day):</span> <span class="value">$${r.var_99.toFixed(2)}</span> <span class="pct">(${(r.var_99 / pv * 100).toFixed(2)}%)</span></div>
-    <div class="metric"><span class="label">CVaR 95%:</span> <span class="value">$${r.cvar_95.toFixed(2)}</span></div>
-    <div class="metric"><span class="label">CVaR 99%:</span> <span class="value">$${r.cvar_99.toFixed(2)}</span></div>
-    ${r.stressed_var_99 !== undefined ? `<div class="metric"><span class="label">Stressed VaR 99%:</span> <span class="value error">$${r.stressed_var_99.toFixed(2)}</span></div>` : ""}
-  </body></html>`;
 }
 
 // ─── Government v4.0 HTML Helpers ────────────────────────────────────────────
@@ -3521,17 +3418,17 @@ function debtHtml(r: GovernmentDebtResult): string {
   </style></head><body>
     <h1>Sovereign Debt Portfolio (IMF DSA)</h1>
     <div class="metric"><span class="label">Debt/GDP Ratio:</span> <span class="value">${r.debt_gdp_ratio_pct.toFixed(1)}%</span></div>
-    <div class="metric"><span class="label">WAM:</span> <span class="value">${r.wam_years.toFixed(2)} years</span></div>
-    <div class="metric"><span class="label">WAC:</span> <span class="value">${r.wac_pct.toFixed(3)}%</span></div>
+    <div class="metric"><span class="label">WAM:</span> <span class="value">${r.weighted_avg_maturity_years.toFixed(2)} years</span></div>
+    <div class="metric"><span class="label">WAC:</span> <span class="value">${r.weighted_avg_coupon_pct.toFixed(3)}%</span></div>
     <div class="metric"><span class="label">Sustainability Score:</span> <span class="value">${r.sustainability_score.toFixed(1)}/100</span></div>
-    <div class="metric"><span class="label">Refinancing Risk:</span> <span class="value">${(r.refinancing_risk * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Refinancing Risk:</span> <span class="value">${(r.refinancing_risk_score * 100).toFixed(1)}%</span></div>
     <div class="metric"><span class="label">Risk Level:</span> <span class="value ${riskClass}">${r.risk_level}</span></div>
   </body></html>`;
 }
 
 // ─── Pharma v2.0 HTML Helper ──────────────────────────────────────────────────
 
-function admetHtml(r: PharmaADMETResult): string {
+function admetHtml(r: PharmaADMETItem, compound: string): string {
   const riskColor = (v: string) => v === "HIGH" ? "error" : v === "MEDIUM" ? "warn" : "ok";
   return `<!DOCTYPE html><html><head><title>ADMET</title><style>
     body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
@@ -3541,9 +3438,11 @@ function admetHtml(r: PharmaADMETResult): string {
     .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
     ul{margin:4px 0;padding-left:20px}li{font-size:12px}
   </style></head><body>
-    <h1>ADMET Profile — ${escHtml(r.compound)}</h1>
+    <h1>ADMET Profile — ${escHtml(compound)}</h1>
+    <div class="metric"><span class="label">Verdict:</span> <span class="value ${riskColor(r.verdict === "POOR" ? "HIGH" : "")}">${r.verdict} (${r.overall_drug_likeness})</span></div>
     <h2>Absorption</h2>
     <div class="metric"><span class="label">Caco-2 Permeability:</span> <span class="value">${r.caco2_class}</span></div>
+    <div class="metric"><span class="label">Bioavailability (F):</span> <span class="value">${r.estimated_bioavailability_pct.toFixed(1)}%</span></div>
     <div class="metric"><span class="label">BCS Class:</span> <span class="value">${r.bcs_class}</span></div>
     <h2>Distribution</h2>
     <div class="metric"><span class="label">BBB:</span> <span class="value">${r.bbb_class}</span></div>
@@ -3562,51 +3461,12 @@ function admetHtml(r: PharmaADMETResult): string {
   </body></html>`;
 }
 
-// ─── Defense v3.0 HTML Helpers ────────────────────────────────────────────────
-
-function stanagHtml(r: DefenseSTANAGResult): string {
-  return `<!DOCTYPE html><html><head><title>STANAG 4586</title><style>
-    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-    h1{color:#569cd6;font-size:18px}h2{color:#9cdcfe;font-size:14px;margin-top:16px}
-    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
-    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
-    .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
-    ul{margin:4px 0;padding-left:20px}li{font-size:12px}
-  </style></head><body>
-    <h1>STANAG 4586 Ed.4 UCS Compliance</h1>
-    <div class="metric"><span class="label">Interoperability Index:</span> <span class="value">${(r.interoperability_index * 100).toFixed(1)}%</span></div>
-    <div class="metric"><span class="label">Systems Analyzed:</span> <span class="value">${r.systems_analyzed}</span></div>
-    <div class="metric"><span class="label">NATO Certified:</span> <span class="value ok">${r.nato_certified_count}</span></div>
-    <div class="metric"><span class="label">NATO Qualified:</span> <span class="value warn">${r.nato_qualified_count}</span></div>
-    <div class="metric"><span class="label">Non-Compliant:</span> <span class="value error">${r.non_compliant_count}</span></div>
-    ${r.recommendations.length > 0 ? `<h2>Recommendations</h2><ul>${r.recommendations.slice(0, 5).map((s) => `<li>${escHtml(s)}</li>`).join("")}</ul>` : ""}
-  </body></html>`;
-}
-
-function ewHtml(r: DefenseEWResult): string {
-  const effClass = r.ew_effectiveness === "HIGH" ? "ok" : r.ew_effectiveness === "MEDIUM" ? "warn" : "error";
-  return `<!DOCTYPE html><html><head><title>EW Spectrum</title><style>
-    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-    h1{color:#569cd6;font-size:18px}
-    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
-    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
-    .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
-  </style></head><body>
-    <h1>EW Spectrum Analysis</h1>
-    <div class="metric"><span class="label">Spectrum Congestion:</span> <span class="value">${r.spectrum_congestion_pct.toFixed(1)}%</span></div>
-    <div class="metric"><span class="label">Hostile Emitters:</span> <span class="value error">${r.hostile_count}</span></div>
-    <div class="metric"><span class="label">Avg Jamming Effectiveness:</span> <span class="value">${(r.avg_jamming_effectiveness * 100).toFixed(1)}%</span></div>
-    <div class="metric"><span class="label">ELINT Value Score:</span> <span class="value">${r.elint_value_score.toFixed(3)}</span></div>
-    <div class="metric"><span class="label">EW Effectiveness:</span> <span class="value ${effClass}">${r.ew_effectiveness}</span></div>
-  </body></html>`;
-}
-
 // ─── Security Audit HTML Helper ───────────────────────────────────────────────
 
 function secAuditHtml(r: SecurityAuditResult): string {
-  const verdictClass = r.verdict === "SECURE" || r.verdict === "HARDENED" ? "ok" : r.verdict === "REVIEW_NEEDED" ? "warn" : "error";
-  const agentRows = (r.agent_findings || []).map((a) =>
-    `<tr><td>${escHtml(a.agent)}</td><td>${(a.score * 100).toFixed(1)}%</td><td>${escHtml(a.finding)}</td></tr>`
+  const verdictClass = r.security_verdict === "SECURE" || r.security_verdict === "HARDENED" ? "ok" : r.security_verdict === "REVIEW_NEEDED" ? "warn" : "error";
+  const agentRows = (r.summary || []).map((a) =>
+    `<tr><td>${escHtml(a.agent)}</td><td>${escHtml(a.role)}</td><td>${escHtml(a.status)}</td><td>${(a.risk_score * 100).toFixed(1)}%</td><td>${a.findings_count}</td></tr>`
   ).join("");
   return `<!DOCTYPE html><html><head><title>Security Audit</title><style>
     body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
@@ -3618,12 +3478,14 @@ function secAuditHtml(r: SecurityAuditResult): string {
     th,td{padding:4px 8px;text-align:left;border-bottom:1px solid #3c3c3c;font-size:11px}
     th{color:#569cd6}
   </style></head><body>
-    <h1>holomisha Security Audit — 7 Digital Specnaz Agents</h1>
-    <div class="metric"><span class="label">Verdict:</span> <span class="value ${verdictClass}">${r.verdict}</span></div>
-    <div class="metric"><span class="label">Aggregate Score:</span> <span class="value">${(r.aggregate_score * 100).toFixed(1)}%</span></div>
-    <div class="metric"><span class="label">SHA-256 Proof:</span> <span class="value" style="font-size:10px">${r.sha256_proof}</span></div>
-    <h2>Agent Findings</h2>
-    <table><tr><th>Agent</th><th>Score</th><th>Finding</th></tr>${agentRows}</table>
+    <h1>holomisha Security Audit — ${r.agents_deployed.length} Digital Specnaz Agents</h1>
+    <div class="metric"><span class="label">Verdict:</span> <span class="value ${verdictClass}">${r.security_verdict}</span></div>
+    <div class="metric"><span class="label">Overall Risk Score:</span> <span class="value">${(r.overall_risk_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Controls Validated:</span> <span class="value">${r.controls_validated}/${r.controls_total}</span></div>
+    <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${(r.holomisha_certainty * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Audit Proof:</span> <span class="value" style="font-size:10px">${escHtml(r.audit_proof)}</span></div>
+    <h2>Agent Summary</h2>
+    <table><tr><th>Agent</th><th>Role</th><th>Status</th><th>Risk</th><th>Findings</th></tr>${agentRows}</table>
   </body></html>`;
 }
 

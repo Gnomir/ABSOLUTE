@@ -23,6 +23,12 @@ const VERDICT_COLOR: Record<ValidationBadge['verdict'], string> = {
     NEEDS_REVIEW: 'var(--red)',
 };
 
+const VERDICT_LABEL: Record<ValidationBadge['verdict'], string> = {
+    VALIDATED: 'ПІДТВЕРДЖЕНО',
+    PARTIAL: 'ЧАСТКОВО',
+    NEEDS_REVIEW: 'ПОТРЕБУЄ ПЕРЕВІРКИ',
+};
+
 export default function ValidationBadgeInline() {
     const [badge, setBadge] = useState<ValidationBadge | null | 'error'>(null);
 
@@ -45,7 +51,7 @@ export default function ValidationBadgeInline() {
                 {(badge.overall_score * 100).toFixed(1)}%
             </span>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)' }}>
-                {badge.verdict.replace('_', ' ')} · N={badge.n_molecules} · живо зараз
+                {VERDICT_LABEL[badge.verdict]} · N={badge.n_molecules} · живо зараз
             </span>
         </div>
     );

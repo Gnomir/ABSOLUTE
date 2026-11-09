@@ -255,8 +255,18 @@ PHARMA_VQE_MOLECULES = ["H2", "LiH", "H2O", "BeH2"]
 
 class PharmaUser(HttpUser):
     """
-    Drug-discovery client hitting screen-smiles / vqe / pharma-chem lookup —
-    all three route through a fresh, uncached VITAEngine per request.
+    Drug-discovery client hitting screen-smiles / vqe / pharma-chem lookup.
+
+    screen-smiles and vqe (api/routes/pharma.py) route through
+    PharmaEngineAdapter.new_engine() -- a fresh, uncached VITAEngine per
+    request (session 222, cross-tenant confidentiality). pharma-chem/lookup
+    (api/routes/pharma_chem.py) does NOT -- it uses its own process-wide
+    singleton (_get_engine()), same pattern as chemistry.py. Its tail
+    latency comes from a different source entirely: real, uncached PubChem
+    network round-trips on a cache miss (see docs/reports/
+    LOAD_TEST_PHARMA_20260803.md's 2026-08-04 correction -- an earlier
+    version of this docstring wrongly attributed lookup's latency to the
+    same cause as the other two).
     """
     weight = 2
     wait_time = between(2, 6)

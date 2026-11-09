@@ -1,6 +1,6 @@
 """Quick verification of current solver state after Phase 6 simplification."""
 import sys, time
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
 from core.qap_solver import QAPSolver, QAPInstance
 
 # Optimal costs

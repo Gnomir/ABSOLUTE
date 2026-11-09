@@ -285,7 +285,7 @@ Results saved to: reports/comparison_results.json
 **Run the experiment now:**
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E\experiments\silicon_monolith_v2
+cd d:\A.B.S.O.L.U.T.E\experiments\silicon_monolith_v2
 python scripts/run_comparison.py
 ```
 

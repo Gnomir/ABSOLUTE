@@ -101,6 +101,38 @@ _PATTERNS: List[tuple] = [
         "column. Does not catch names without a label, non-Western name "
         "orders, or single-word names.",
     ),
+    (
+        # K-218 (02.09.2026, audit/findings/K.md): found live-testing this
+        # exact check via the /compliance page -- a text sample containing
+        # a real dbSNP rsID and a real genomic coordinate ("rs1234567",
+        # "chr17:41276045", the BRCA1 locus) scored 0 findings. A module
+        # literally named "genomic_data_sanitizer", built for GDPR Art. 9
+        # GENETIC data, had no pattern for the one identifier shape most
+        # specific to genomic data itself -- only generic PII (email/SSN/
+        # dates/names) that could appear in any clinical text. dbSNP rsIDs
+        # are a documented GDPR Art.9 quasi-identifier: combined with a
+        # small cohort or a public GWAS summary-statistics dataset, they
+        # can re-identify an individual (the well-known "Homer attack"
+        # re-identification risk from genomic summary statistics).
+        "dbsnp_rsid",
+        re.compile(r"\brs\d{2,}\b"),
+        "dbSNP reference SNP ID (rs#) -- a documented GDPR Art. 9 "
+        "re-identification risk: combined with a small cohort or public "
+        "GWAS summary statistics, rsIDs can re-identify an individual "
+        "(the Homer et al. 2008 attack). The single most genomic-specific "
+        "identifier shape this check exists to catch.",
+    ),
+    (
+        "genomic_coordinate",
+        re.compile(
+            r"\bchr(?:[1-9]|1[0-9]|2[0-2]|[XYM]|MT)[:\-]\d{1,12}\b",
+            re.IGNORECASE,
+        ),
+        "Genomic coordinate (chrN:position, e.g. GRCh38 notation) -- "
+        "identifies a specific locus; when paired with a rare variant or "
+        "small cohort this can narrow re-identification the same way an "
+        "rsID does.",
+    ),
 ]
 
 _PATTERN_NAMES = frozenset(name for name, _, _ in _PATTERNS)

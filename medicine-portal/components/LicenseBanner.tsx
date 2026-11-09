@@ -44,9 +44,9 @@ export function LicenseBanner() {
           letterSpacing: '0.06em',
           color: 'var(--amber)',
         }}>
-          NO LICENSE KEY —{' '}
+          НЕМАЄ ЛІЦЕНЗІЙНОГО КЛЮЧА —{' '}
           <span style={{ color: 'var(--text-dim)' }} className="hidden sm:inline">
-            Industry modules locked. Add key to unlock full compute quota.
+            Індустріальні модулі заблоковано. Додайте ключ, щоб розблокувати повну обчислювальну квоту.
           </span>
         </span>
       </div>
@@ -72,7 +72,7 @@ export function LicenseBanner() {
           onMouseEnter={e => (e.currentTarget.style.background = 'rgba(245,158,11,0.18)')}
           onMouseLeave={e => (e.currentTarget.style.background = 'rgba(245,158,11,0.08)')}
         >
-          ADD KEY <ArrowRight size={10} />
+          ДОДАТИ КЛЮЧ <ArrowRight size={10} />
         </Link>
         <button
           onClick={dismiss}
@@ -88,7 +88,7 @@ export function LicenseBanner() {
           }}
           onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.color = 'var(--amber)'}
           onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-dim)'}
-          aria-label="Dismiss"
+          aria-label="Закрити"
         >
           <X size={13} />
         </button>

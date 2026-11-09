@@ -77,128 +77,76 @@ rustup target add thumbv7em-none-eabihf
 
 ## 3. Installation Methods <a name="installation-methods"></a>
 
-### Method 1: PyPI Installation (Recommended)
+`up-cli` is not published to PyPI and has no public GitHub repository — it ships as part of the private A.B.S.O.L.U.T.E. monorepo (`D:\A.B.S.O.L.U.T.E\up-cli`). There is no Docker image today either. The only supported install method is running it from source:
 
 ```powershell
-# Install latest stable version
-pip install absolute-up-cli
-
-# Install specific version
-pip install absolute-up-cli==1.0.0
-
-# Install with development dependencies
-pip install absolute-up-cli[dev]
+cd D:\A.B.S.O.L.U.T.E\up-cli
+$env:PYTHONPATH = "src"
+python src/up.py --help
 ```
 
-### Method 2: Source Installation
-
-```powershell
-# Clone repository
-git clone https://github.com/absolute-realityforge/up-cli.git
-cd up-cli
-
-# Install in development mode
-pip install -e .
-
-# Install with all optional dependencies
-pip install -e .[dev,test,docs]
-```
-
-### Method 3: Docker Installation
-
-```dockerfile
-# Dockerfile
-FROM python:3.11-slim
-
-RUN pip install absolute-up-cli
-
-COPY . /app
-WORKDIR /app
-
-CMD ["up", "--help"]
-```
-
-```powershell
-# Build and run
-docker build -t absolute-up-cli .
-docker run -it --rm absolute-up-cli --help
-```
+`pip install -e .` from `up-cli/` also works (live-verified in a clean venv) and installs a real `up` console script, letting you drop the `PYTHONPATH` step and call `up ...` directly.
 
 ## 4. Configuration <a name="configuration"></a>
 
 ### Environment Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ABSOLUTE_CHIP` | `stm32h743` | Default target chip |
-| `ABSOLUTE_LICENSE_KEY` | `UNLIMITED-TEST-KEY-DEV` | License key for quantum features |
-| `ABSOLUTE_TIMEOUT` | `30` | Default timeout in seconds |
-| `ABSOLUTE_MAX_RETRIES` | `3` | Maximum retry attempts |
-| `ABSOLUTE_API_URL` | `http://localhost:8000` | API server URL |
+These are the only environment variables `up-cli` actually reads (`grep -rn "os.environ" src/` — no others exist; there is no `ABSOLUTE_CHIP`, `ABSOLUTE_TIMEOUT`, or `ABSOLUTE_MAX_RETRIES`):
+
+| Variable | Default when unset | Description |
+|----------|---------------------|--------------|
+| `ABSOLUTE_LICENSE_KEY` | `""` (offline mode) | License key for `up flash`'s chip-slot quota check |
+| `ABSOLUTE_API_URL` | unset → offline/fail-open | A.B.S.O.L.U.T.E. backend URL for the chip-slot license check and one SPI-ring verification fallback |
+| `HOLOMISHA_URL` | unset → falls through to `ABSOLUTE_API_URL`, then stub | holomisha O(√N) certified-verification service URL, used by `up ring` |
+| `INTER_SERVICE_SECRET` | `""` | HMAC signing secret for `up ring`'s certified verification request |
+| `SIMULATION_MODE` | `""` (off) | Set to `"true"` to force simulation on every command, equivalent to passing `--simulate` everywhere |
 
 ### Configuration File
 
-Create `~/.config/absolute/config.toml`:
-
-```toml
-[chip]
-name = "stm32h743"
-
-[deployment]
-mode = "production"
-verify = true
-security_level = "fips-204"
-
-[logging]
-level = "INFO"
-format = "json"
-output = "absolute.log"
-
-[hardware]
-port = "COM3"
-speed = "2000kbps"
-```
+`up-cli` does **not** read any config file (`~/.config/absolute/config.toml` or otherwise) — every option is a command-line flag (see `up <command> --help`) or one of the four environment variables above. Chip-specific settings live in `chip_profiles/<chip_id>.toml`, documented in [USER_GUIDE.md §2](USER_GUIDE.md#supported-chips).
 
 ## 5. Verification <a name="verification"></a>
 
 ### Basic Verification
 
 ```powershell
-# Verify installation
-up --version
-up --help
+# Verify installation (no --version flag; --help confirms the CLI loads)
+$env:PYTHONPATH = "src"
+python src/up.py --help
 
 # List available chips
-up list chips
-
-# List available ports
-up list ports
+python src/up.py chips
 ```
 
 ### Hardware Verification
 
 ```powershell
-# Test connection to STM32H743
-up diagnose --chip stm32h743 --port COM3 --test-connection
+# Auto-detect a connected chip (simulation mode needs no real hardware)
+python src/up.py profile --port COM3
+python src/up.py profile --port SIM --simulate
 
-# Verify quantum acceleration
-up diagnose --chip stm32h743 --feature amplitude-engine
+# Post-flash AQPU ISA verification (simulation)
+python src/up.py verify --port SIM --chip stm32h743 --simulate
+```
 
-# Run self-test
-up self-test
+There is no `up self-test`/`up diagnose --all` command and no `--version` flag. To confirm the toolchain end-to-end, `up refdesign` runs a fully self-contained AQPU behavioral simulation with no hardware dependency at all:
+
+```powershell
+python src/up.py refdesign --test-vectors 8
 ```
 
 ### Expected Output
 
 ```text
-✓ up-cli v1.0.0 installed successfully
-✓ Rust toolchain detected (1.70.0)
-✓ Python 3.11.0 detected
-✓ STM32H743 chip profile found
-✓ Quantum acceleration verified
-✓ Mathematical certainty framework operational
-✓ IEEE 754 boundaries enforced
-✓ O(1) complexity guarantee confirmed
+UP CLI -- Universal Programmer  |  RealityForge Omega-7 MAXIMA
+P0+P1+P2: Mathematical Rigor . Geometric Optimization . Topological AI
+60% revenue --> Come Back Alive Foundation (Ukrainian Armed Forces)
+------------------------------------------------------------
+AQPU Reference Chip — AQPU-REF-V1  (ISA v2.0)
+  Clock    : 48 MHz
+  SRAM     : 2 MB   Flash: 8 MB
+  DAC      : 16-bit   Tier: A
+  ...
 ```
 
 ## 6. Troubleshooting <a name="troubleshooting"></a>
@@ -216,18 +164,20 @@ up self-test
 
 ### Diagnostic Commands
 
+There is no built-in `up diagnose` command. To isolate a problem:
+
 ```powershell
-# Comprehensive system diagnosis
-up diagnose --all
+# Confirm the CLI + chip profiles load at all (no hardware/network needed)
+python src/up.py chips
 
-# Check specific component
-up diagnose --component rust
-up diagnose --component python
-up diagnose --component hardware
+# Confirm compiler + AQPU math work standalone (no hardware needed)
+python src/up.py refdesign --test-vectors 4 --json
 
-# Generate diagnostic report
-up diagnose --all --report json > diagnostic_report.json
+# Confirm hardware connectivity in isolation from firmware logic
+python src/up.py profile --port COM3 --json
 ```
+
+See [USER_GUIDE.md §10 Troubleshooting](USER_GUIDE.md#troubleshooting) for the verified table of real error messages and fixes.
 
 ## 7. Security Considerations <a name="security-considerations"></a>
 

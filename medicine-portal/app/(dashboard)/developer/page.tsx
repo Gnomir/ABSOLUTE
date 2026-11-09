@@ -254,7 +254,7 @@ export default function DeveloperPage() {
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: '0.5rem', alignItems: 'end' }}>
           <div>
             <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>НАЗВА</label>
-            <input value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder="Default Key" style={inputStyle} />
+            <input value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder="Ключ за замовчуванням" style={inputStyle} />
           </div>
           <div>
             <label style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>СЕРЕДОВИЩЕ</label>

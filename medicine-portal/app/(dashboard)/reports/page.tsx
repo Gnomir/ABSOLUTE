@@ -10,6 +10,8 @@ import apiClient, { extractApiError } from '@/lib/api-client';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
 
 // ─── Types (matching api/routes/compliance.py response shapes exactly) ───────
 
@@ -165,6 +167,10 @@ interface ValidationResult {
 
 const VERDICT_COLOR: Record<string, string> = {
   VALIDATED: 'var(--mint)', PARTIAL: 'var(--amber)', NEEDS_REVIEW: 'var(--red)',
+};
+
+const VERDICT_LABEL: Record<string, string> = {
+  VALIDATED: 'ПІДТВЕРДЖЕНО', PARTIAL: 'ЧАСТКОВО', NEEDS_REVIEW: 'ПОТРЕБУЄ ПЕРЕВІРКИ',
 };
 
 const PROPERTY_LABELS: Record<string, string> = {
@@ -613,6 +619,19 @@ function ValidationTab() {
 
   const [datasetOpen, setDatasetOpen] = useState(false);
   const [dataset, setDataset] = useState<ReferenceDataset | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const moleculeAccessors: Record<string, SortAccessor<ReferenceMolecule>> = {
+    'ФОРМУЛА': m => m.formula,
+    'КЛАС': m => m.mol_class,
+    'ПРЕПАРАТ': m => m.drug_name,
+    'E (Ha)': m => m.ref_energy_hartree,
+    'IP (еВ)': m => m.ref_ip_ev,
+    'HOMO-LUMO (еВ)': m => m.ref_homo_lumo_ev,
+    'EN': m => m.ref_en,
+    'LIPINSKI': m => m.lipinski_pass,
+  };
+  const moleculeSort = useTableSort<ReferenceMolecule>(dataset?.molecules ?? [], moleculeAccessors);
   const [datasetLoading, setDatasetLoading] = useState(false);
 
   async function toggleDataset() {
@@ -705,12 +724,16 @@ function ValidationTab() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
                     {['ФОРМУЛА', 'КЛАС', 'ПРЕПАРАТ', 'E (Ha)', 'IP (еВ)', 'HOMO-LUMO (еВ)', 'EN', 'LIPINSKI'].map(h => (
-                      <th key={h} style={{ textAlign: 'left', padding: '0.3rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700, position: 'sticky', top: 0, background: 'var(--bg-panel)' }}>{h}</th>
+                      <SortableTh
+                        key={h} label={h} sortKey={h}
+                        activeKey={moleculeSort.sortKey} dir={moleculeSort.sortDir} onSort={moleculeSort.toggleSort}
+                        style={{ textAlign: 'left', padding: '0.3rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700, position: 'sticky', top: 0, background: 'var(--bg-panel)' }}
+                      />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {dataset.molecules.map(m => (
+                  {moleculeSort.sorted.map(m => (
                     <tr key={m.formula + (m.smiles ?? '')} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-primary)' }}>{m.formula}</td>
                       <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-secondary)' }}>{m.mol_class}</td>
@@ -773,7 +796,7 @@ function ValidationTab() {
           <div style={{ ...panelStyle, borderLeft: `3px solid ${VERDICT_COLOR[result.verdict] ?? 'var(--border)'}` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: VERDICT_COLOR[result.verdict] ?? 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700 }}>
-                {result.verdict === 'VALIDATED' ? <CheckCircle2 size={14} /> : <BarChart3 size={14} />} {result.verdict.replace('_', ' ')}
+                {result.verdict === 'VALIDATED' ? <CheckCircle2 size={14} /> : <BarChart3 size={14} />} {VERDICT_LABEL[result.verdict] ?? result.verdict}
               </span>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
                 загальний бал: {(result.overall_score * 100).toFixed(1)}% · {result.n_computed_ok}/{result.n_molecules} обчислено · {result.elapsed_ms.toFixed(1)} мс

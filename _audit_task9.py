@@ -10,8 +10,8 @@ import math
 import hashlib
 import struct
 sys.stdout.reconfigure(encoding='utf-8')
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
 
 results = []
 
@@ -130,7 +130,7 @@ log("=" * 70)
 log("9c. GATEWAY ROUTING")
 log("=" * 70)
 
-gateway_path = os.path.join(r"e:\A.B.S.O.L.U.T.E", "military", "gateway.py")
+gateway_path = os.path.join(r"d:\A.B.S.O.L.U.T.E", "military", "gateway.py")
 with open(gateway_path, "r", encoding="utf-8") as f:
     gw = f.read()
 
@@ -154,7 +154,7 @@ log("[PASS] Air-gap capability declared")
 route_modules = ["iff", "freq_hop", "safe_route", "swarm", "key_rotation",
                  "bda", "ecm", "agent_swarm", "synergy_tactics", "aqpu_collapse"]
 for m in route_modules:
-    p = os.path.join(r"e:\A.B.S.O.L.U.T.E", "military", "routes", m + ".py")
+    p = os.path.join(r"d:\A.B.S.O.L.U.T.E", "military", "routes", m + ".py")
     assert os.path.exists(p)
 log("[PASS] All %d route module files exist" % len(route_modules))
 
@@ -181,8 +181,8 @@ fail_count = sum(1 for r in results if "[FAIL]" in r)
 log("  PASS: %d  |  FAIL: %d" % (pass_count, fail_count))
 """Task 9: Integration Test - Cross-Subsystem Consistency."""
 sys.stdout.reconfigure(encoding='utf-8')
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher")
 results = []
 
 
@@ -272,7 +272,7 @@ log("")
 log("=" * 70)
 log("9c. GATEWAY ROUTING")
 log("=" * 70)
-gw = open(os.path.join(r"e:\A.B.S.O.L.U.T.E", "military",
+gw = open(os.path.join(r"d:\A.B.S.O.L.U.T.E", "military",
           "gateway.py"), "r", encoding="utf-8").read()
 expected = ["iff", "freq_hop", "safe_route", "swarm", "key_rotation",
             "bda", "ecm", "agent_swarm", "synergy_tactics", "aqpu_collapse"]
@@ -288,7 +288,7 @@ assert "AIR_GAP" in gw
 log("[PASS] Air-gap capability declared")
 for m in expected:
     assert os.path.exists(os.path.join(
-        r"e:\A.B.S.O.L.U.T.E", "military", "routes", m + ".py"))
+        r"d:\A.B.S.O.L.U.T.E", "military", "routes", m + ".py"))
 log("[PASS] All %d route files exist" % len(expected))
 log("")
 log("=" * 70)

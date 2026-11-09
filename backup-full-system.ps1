@@ -11,11 +11,11 @@ $ErrorActionPreference = "Stop"
 # ==========================================
 # Налаштування
 # ==========================================
-$ProjectRoot = "E:\A.B.S.O.L.U.T.E"
+$ProjectRoot = "D:\A.B.S.O.L.U.T.E"
 
 if ($BackupPath -eq "") {
     $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-    $BackupPath = "E:\A.B.S.O.L.U.T.E\backups\full-backup-$timestamp"
+    $BackupPath = "D:\A.B.S.O.L.U.T.E\backups\full-backup-$timestamp"
 } else {
     $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
     $BackupPath = Join-Path $BackupPath "full-backup-$timestamp"
@@ -427,7 +427,7 @@ $(docker ps --format "  - {{.Names}} ({{.Status}})" 2>$null)
 ================================================================================
 
 1. Зупинити поточні контейнери:
-   cd E:\A.B.S.O.L.U.T.E
+   cd D:\A.B.S.O.L.U.T.E
    docker-compose down
 
 2. Відновити Docker volumes:
@@ -437,17 +437,17 @@ $(docker ps --format "  - {{.Names}} ({{.Status}})" 2>$null)
    Get-ChildItem <backup-path>/docker/images/*.tar | ForEach-Object { docker load -i $_.FullName }
 
 4. Відновити конфігурації:
-   Copy-Item <backup-path>/docker/config/* -Destination E:\A.B.S.O.L.U.T.E\ -Force
+   Copy-Item <backup-path>/docker/config/* -Destination D:\A.B.S.O.L.U.T.E\ -Force
 
 5. Відновити файли середовища:
-   Copy-Item <backup-path>/environment/.env -Destination E:\A.B.S.O.L.U.T.E\ -Force
+   Copy-Item <backup-path>/environment/.env -Destination D:\A.B.S.O.L.U.T.E\ -Force
 
 6. Відновити дані додатку:
-   Copy-Item <backup-path>/app-data/data -Destination E:\A.B.S.O.L.U.T.E\ -Recurse -Force
-   Copy-Item <backup-path>/app-data/lancedb_ai_school -Destination E:\A.B.S.O.L.U.T.E\ -Recurse -Force
+   Copy-Item <backup-path>/app-data/data -Destination D:\A.B.S.O.L.U.T.E\ -Recurse -Force
+   Copy-Item <backup-path>/app-data/lancedb_ai_school -Destination D:\A.B.S.O.L.U.T.E\ -Recurse -Force
 
 7. Відновити Git репозиторій (якщо потрібно):
-   cd E:\A.B.S.O.L.U.T.E
+   cd D:\A.B.S.O.L.U.T.E
    git checkout <branch-from-report>
    # Або розпакувати source-code.tar.gz в нову директорію
 
@@ -475,7 +475,7 @@ $(docker ps --format "  - {{.Names}} ({{.Status}})" 2>$null)
 
 Для автоматичного бекапу через Task Scheduler:
 
-powershell.exe -ExecutionPolicy Bypass -File "E:\A.B.S.O.L.U.T.E\backup-full-system.ps1" -BackupPath "E:\Backups"
+powershell.exe -ExecutionPolicy Bypass -File "D:\A.B.S.O.L.U.T.E\backup-full-system.ps1" -BackupPath "E:\Backups"
 
 Рекомендовано: щоденний бекап о 2:00 ночі
 

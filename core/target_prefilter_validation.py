@@ -106,13 +106,13 @@ def get_validation_status(target_key: Optional[str]) -> Optional[dict]:
             "externally_validated": False,
             "benchmarks_tested": [],
             "note": (
-                "This target's similarity score has NOT been independently "
-                "validated against an external benchmark. It is a real "
-                "Tanimoto similarity to curated real ChEMBL actives, but its "
-                "ranking quality (does it actually separate real binders "
-                "from non-binders?) is unverified for this specific target. "
-                f"See {_PAPER_REF} for the 32-target validation methodology "
-                "and the honest gap this can hide (§5.4)."
+                "Показник подібності для цієї мішені НЕ перевірявся незалежно "
+                "проти зовнішнього бенчмарку. Це реальна Tanimoto-подібність до "
+                "курованих реальних активних сполук ChEMBL, але якість "
+                "ранжування (чи справді відділяє реальні зв'язувачі від "
+                "незв'язувачів) не перевірена для цієї конкретної мішені. "
+                f"Див. {_PAPER_REF} для методології валідації на 32 мішенях "
+                "і чесного розкриття прогалини, яку це може приховувати (§5.4)."
             ),
         }
 
@@ -134,21 +134,21 @@ def get_validation_status(target_key: Optional[str]) -> Optional[dict]:
         lit_auc = lit["auc_after_fix"]
         if lit_auc >= 0.65:
             result["note"] = (
-                f"Cross-validated on both DUD-E (AUC={dude['auc_after_fix']:.3f}) "
-                f"and the less-biased LIT-PCBA benchmark (AUC={lit_auc:.3f}, real "
-                "PubChem dose-response data) -- a real, if more modest, positive "
-                f"signal survives on both. See {_PAPER_REF} §5.4."
+                f"Перехресно перевірено на DUD-E (AUC={dude['auc_after_fix']:.3f}) "
+                f"і менш упередженому бенчмарку LIT-PCBA (AUC={lit_auc:.3f}, "
+                "реальні дані PubChem dose-response) -- реальний, хоч і скромніший, "
+                f"позитивний сигнал зберігається на обох. Див. {_PAPER_REF} §5.4."
             )
         else:
             result["note"] = (
-                f"DUD-E alone showed strong performance (AUC={dude['auc_after_fix']:.3f}), "
-                f"but LIT-PCBA -- a less-biased benchmark built from real PubChem "
-                f"dose-response data, not synthetic decoys -- found AUC={lit_auc:.3f} "
-                "for this exact target, statistically indistinguishable from or "
-                "worse than random. DUD-E's own documented decoy-construction bias "
-                "(Chen et al. 2019, PLoS ONE) likely explains most of the gap. "
-                f"Treat this target's similarity score as a WEAK signal at best -- "
-                f"do not rely on it alone. See {_PAPER_REF} §5.4/§7.2."
+                f"Лише DUD-E показав сильну продуктивність (AUC={dude['auc_after_fix']:.3f}), "
+                f"але LIT-PCBA -- менш упереджений бенчмарк, побудований на реальних "
+                f"даних PubChem dose-response, а не синтетичних декоях -- дав AUC={lit_auc:.3f} "
+                "для саме цієї мішені, статистично невідрізнюваний від випадкового або "
+                "гірший. Задокументована упередженість конструювання декоїв у DUD-E "
+                "(Chen et al. 2019, PLoS ONE) імовірно пояснює більшість цього розриву. "
+                f"Вважайте показник подібності цієї мішені щонайбільше СЛАБКИМ сигналом "
+                f"-- не покладайтесь на нього самостійно. Див. {_PAPER_REF} §5.4/§7.2."
             )
     elif lit is not None:
         # Live-audit finding (06.09.2026): both branches above unconditionally
@@ -162,29 +162,30 @@ def get_validation_status(target_key: Optional[str]) -> Optional[dict]:
         lit_auc = lit["auc_after_fix"]
         if lit_auc >= 0.65:
             result["note"] = (
-                f"Validated on LIT-PCBA only (AUC={lit_auc:.3f}, real PubChem "
-                f"dose-response data, {lit['n_actives']} known actives) -- not "
-                f"cross-checked against DUD-E for this target. A real positive "
-                f"signal on the less-biased benchmark. See {_PAPER_REF} §5.4."
+                f"Перевірено лише на LIT-PCBA (AUC={lit_auc:.3f}, реальні дані "
+                f"PubChem dose-response, {lit['n_actives']} відомих активних "
+                f"сполук) -- не звірено проти DUD-E для цієї мішені. Реальний "
+                f"позитивний сигнал на менш упередженому бенчмарку. Див. {_PAPER_REF} §5.4."
             )
         else:
             result["note"] = (
-                f"Validated on LIT-PCBA only (AUC={lit_auc:.3f}, real PubChem "
-                f"dose-response data, {lit['n_actives']} known actives) -- not "
-                "cross-checked against DUD-E for this target. This AUC is "
-                "statistically indistinguishable from or worse than random on "
-                f"the less-biased benchmark. Treat this target's similarity "
-                f"score as a WEAK signal at best -- do not rely on it alone. "
-                f"See {_PAPER_REF} §5.4/§7.2."
+                f"Перевірено лише на LIT-PCBA (AUC={lit_auc:.3f}, реальні дані "
+                f"PubChem dose-response, {lit['n_actives']} відомих активних "
+                "сполук) -- не звірено проти DUD-E для цієї мішені. Цей AUC "
+                "статистично невідрізнюваний від випадкового або гірший на "
+                "менш упередженому бенчмарку. Вважайте показник подібності цієї "
+                "мішені щонайбільше СЛАБКИМ сигналом -- не покладайтесь на нього "
+                f"самостійно. Див. {_PAPER_REF} §5.4/§7.2."
             )
     else:
         result["note"] = (
-            f"Validated on DUD-E only (AUC={dude['auc_after_fix']:.3f}, "
-            f"{dude['n_actives']} known actives). DUD-E has documented "
-            "decoy-construction bias (Chen et al. 2019, PLoS ONE) that can "
-            "substantially overstate real screening quality -- direct testing "
-            "on 3 other targets found DUD-E's AUC=0.95 corresponded to "
-            "AUC=0.37-0.61 on a less-biased benchmark for the same targets. "
-            f"This target has not yet been cross-checked. See {_PAPER_REF} §5.4."
+            f"Перевірено лише на DUD-E (AUC={dude['auc_after_fix']:.3f}, "
+            f"{dude['n_actives']} відомих активних сполук). DUD-E має "
+            "задокументовану упередженість конструювання декоїв (Chen et al. "
+            "2019, PLoS ONE), яка може суттєво завищувати реальну якість "
+            "скринінгу -- пряме тестування на 3 інших мішенях показало, що "
+            "AUC=0.95 у DUD-E відповідав AUC=0.37-0.61 на менш упередженому "
+            f"бенчмарку для тих самих мішеней. Цю мішень ще не звірено. "
+            f"Див. {_PAPER_REF} §5.4."
         )
     return result

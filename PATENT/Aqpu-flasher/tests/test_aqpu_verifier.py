@@ -6,7 +6,7 @@ Covers:
   ISSUE-02: VerifyProfile epsilon tolerance tiers
 
 Run:
-  cd E:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher
+  cd D:\A.B.S.O.L.U.T.E\PATENT\Aqpu-flasher
   python -m pytest tests/test_aqpu_verifier.py -v
 """
 import hashlib

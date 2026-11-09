@@ -1,8 +1,8 @@
 # PowerShell script to move audit reports, analysis docs, and fix reports to archive
 # Keeps only clean technical documentation
 
-$docsPath = "e:\A.B.S.O.L.U.T.E\docs"
-$archivePath = "e:\A.B.S.O.L.U.T.E\docs\archive"
+$docsPath = "d:\A.B.S.O.L.U.T.E\docs"
+$archivePath = "d:\A.B.S.O.L.U.T.E\docs\archive"
 
 # Create archive directory if it doesn't exist
 if (-not (Test-Path $archivePath)) {

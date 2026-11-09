@@ -229,7 +229,7 @@ class TestVerifyViaHolomishaHttp:
         mock_response.read.return_value = b'{"verified": true, "certainty": 0.999}'
 
         with patch.dict(os.environ, {"HOLOMISHA_URL": "http://mock:8001"}), \
-             patch("urllib.request.urlopen", return_value=mock_response):
+             patch("urllib.request.urlopen", return_value=mock_response) as mock_urlopen:
             result = _verify_via_holomisha_http(
                 _build_ring_verify_payload(_ring_result()), "job-ok")
 
@@ -237,6 +237,13 @@ class TestVerifyViaHolomishaHttp:
         assert result["verified"] is True
         assert result["certainty"] == 0.999
         assert result["_transport"] == "http_holomisha"
+
+        # Regression guard: assert on the REAL request URL, not just that
+        # urlopen was called with something — a mock this loose previously
+        # let a wrong "/api/v1/verify-amplitude" path (holomisha's real
+        # route is "/v1/verify-amplitude", no "/api" prefix) go undetected.
+        sent_request = mock_urlopen.call_args[0][0]
+        assert sent_request.full_url == "http://mock:8001/v1/verify-amplitude"
 
 
 # ── _verify_via_absolute_http ─────────────────────────────────────────────────

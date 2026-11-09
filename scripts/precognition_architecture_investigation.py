@@ -19,7 +19,7 @@ import sys
 import time
 from typing import List
 
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
 
 from core.qap_solver import (
     QAPSolver, QAPInstance, build_qap_qubo, compute_qap_cost, swap_delta,

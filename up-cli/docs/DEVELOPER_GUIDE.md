@@ -369,15 +369,23 @@ cargo audit
 
 ```
 tests/
+├── test_aqpu_arith.py         # AQPU arithmetic primitives
 ├── test_aqpu_fpga.py          # FPGA simulation tests
 ├── test_aqpu_refdesign.py     # Reference design tests
 ├── test_chip_profiler.py      # Hardware profiling tests
+├── test_drone_profile.py      # Drone flash plan + ARM_PERMIT tests
 ├── test_flash_engine.py       # Flash engine tests
+├── test_math_commands.py      # up poincare / up ricci / up riemann
+├── test_mission_builder.py    # up mission chat + profile persistence
+├── test_new_commands.py       # up sim / collapse / ring / export / refdesign / dma-sim / drone-flash
 ├── test_omni_compiler.py      # Compiler tests
 ├── test_spi_ring.py           # SPI ring tests
 ├── test_spi_ring_certified.py # Certified SPI ring tests
+├── test_stm32_dma.py          # up dma-sim / STM32H7 edge profile tests
 └── test_verifier.py           # Verification framework tests
 ```
+
+545/545 tests pass as of the current session (`PYTHONPATH=src pytest tests/ -q`).
 
 ### Running Tests
 

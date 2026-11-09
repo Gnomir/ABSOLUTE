@@ -151,7 +151,7 @@ winget install --id ARM.GCC
 #### 1. Configure Build / Налаштування Збірки
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E\firmware\stm32h743
+cd d:\A.B.S.O.L.U.T.E\firmware\stm32h743
 
 # Create build directory
 mkdir build
@@ -527,7 +527,7 @@ void RTC_TamperCallback(RTC_HandleTypeDef *hrtc) {
 
 ```bash
 # Run Python test
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python -c "
 from api.routes.military import _generate_passport, _phi_hop_sequence
 

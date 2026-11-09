@@ -34,7 +34,7 @@ const CAPABILITIES: Capability[] = [
     },
     {
         icon: Gauge,
-        title: 'Batch Grover Pre-Filter',
+        title: 'Пакетний Grover-префільтр',
         description: '3-етапний каскад (Zero-IO → Hilbert-Tree → Entropic Tensor) для масового скринінгу CSV-бібліотек до 5М рядків — кожен етап незалежно виміряний до збірки в конвеєр.',
         metric: '180–502М/сек',
         metricLabel: 'записів на структурному гейті (Stage 0, Zero-IO)',

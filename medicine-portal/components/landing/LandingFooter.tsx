@@ -21,7 +21,7 @@ export default function LandingFooter() {
                 </nav>
 
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.56rem', color: 'var(--border)', letterSpacing: '0.06em' }}>
-                    60% REVENUE → COME BACK ALIVE FOUNDATION · ЗСУ
+                    60% ПРИБУТКУ → ФОНД "ПОВЕРНИСЬ ЖИВИМ" · ЗСУ
                 </span>
             </div>
         </footer>

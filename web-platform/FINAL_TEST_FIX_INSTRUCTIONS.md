@@ -197,7 +197,7 @@ describe('Admin Settings API', () => {
 After applying the fixes:
 
 ```bash
-cd e:\A.B.S.O.L.U.T.E\web-platform
+cd d:\A.B.S.O.L.U.T.E\web-platform
 npm test
 ```
 

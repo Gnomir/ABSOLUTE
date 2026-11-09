@@ -10,7 +10,29 @@ import subprocess
 import hashlib
 import uuid
 import os
-from typing import Dict
+from typing import Dict, Optional
+
+
+def _run_powershell_cim(command: str) -> Optional[str]:
+    """
+    Run a PowerShell Get-CimInstance query and return its trimmed output.
+
+    CRIT-04 FIX (2026-08-04 audit): `wmic` was deprecated in Windows
+    Server 2025 and removed entirely from Windows 11 25H2 — every
+    hardware-detection method below silently degraded to its fallback
+    value on any modern Windows box. Get-CimInstance is the supported
+    replacement. List-form subprocess args (shell=False, the default)
+    and a 5s timeout — matches this project's own documented
+    subprocess-safety standard (no shell=True, no unbounded hangs).
+    """
+    try:
+        output = subprocess.check_output(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
+            timeout=5,
+        ).decode(errors="ignore").strip()
+        return output or None
+    except Exception:
+        return None
 
 
 class HardwareFingerprint:
@@ -156,14 +178,11 @@ class HardwareFingerprint:
         """Get CPU identifier"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic cpu get ProcessorId",
-                    shell=True
-                ).decode().strip()
-                # Extract ID from output
-                lines = output.split('\n')
-                if len(lines) > 1:
-                    return lines[1].strip()
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_Processor).ProcessorId"
+                )
+                if output:
+                    return output
             elif platform.system() == "Linux":
                 output = subprocess.check_output(
                     "cat /proc/cpuinfo | grep 'model name' | head -1",
@@ -186,13 +205,11 @@ class HardwareFingerprint:
         """Get motherboard UUID"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic csproduct get UUID",
-                    shell=True
-                ).decode().strip()
-                lines = output.split('\n')
-                if len(lines) > 1:
-                    return lines[1].strip()
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_ComputerSystemProduct).UUID"
+                )
+                if output:
+                    return output
             elif platform.system() == "Linux":
                 output = subprocess.check_output(
                     "cat /sys/class/dmi/id/product_uuid",
@@ -208,13 +225,11 @@ class HardwareFingerprint:
         """Get BIOS version"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic bios get version",
-                    shell=True
-                ).decode().strip()
-                lines = output.split('\n')
-                if len(lines) > 1:
-                    return lines[1].strip()
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion"
+                )
+                if output:
+                    return output
             elif platform.system() == "Linux":
                 output = subprocess.check_output(
                     "cat /sys/class/dmi/id/bios_version",
@@ -247,13 +262,12 @@ class HardwareFingerprint:
         """Get primary disk serial number"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic diskdrive get SerialNumber",
-                    shell=True
-                ).decode().strip()
-                lines = output.split('\n')
-                if len(lines) > 1:
-                    return lines[1].strip()
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_DiskDrive | "
+                    "Select-Object -First 1 -ExpandProperty SerialNumber)"
+                )
+                if output:
+                    return output
             elif platform.system() == "Linux":
                 output = subprocess.check_output(
                     "lsblk -d -o SERIAL | tail -1",
@@ -269,13 +283,12 @@ class HardwareFingerprint:
         """Get GPU identifier"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic path win32_VideoController get Name",
-                    shell=True
-                ).decode().strip()
-                lines = output.split('\n')
-                if len(lines) > 1:
-                    return lines[1].strip()
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_VideoController | "
+                    "Select-Object -First 1 -ExpandProperty Name)"
+                )
+                if output:
+                    return output
             elif platform.system() == "Linux":
                 output = subprocess.check_output(
                     "lspci | grep VGA",
@@ -291,14 +304,11 @@ class HardwareFingerprint:
         """Get RAM amount in MB"""
         try:
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "wmic ComputerSystem get TotalPhysicalMemory",
-                    shell=True
-                ).decode().strip()
-                lines = output.split('\n')
-                if len(lines) > 1:
-                    bytes_ram = int(lines[1].strip())
-                    return bytes_ram // (1024 * 1024)
+                output = _run_powershell_cim(
+                    "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"
+                )
+                if output:
+                    return int(output) // (1024 * 1024)
             elif platform.system() == "Linux":
                 output = subprocess.check_output(
                     "free -m | awk '/^Mem:/{print $2}'",

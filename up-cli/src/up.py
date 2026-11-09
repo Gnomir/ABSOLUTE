@@ -18,6 +18,9 @@ Commands:
   up mission   [--simulate] [--profiles DIR]  ZSU Mission Profile Builder (chat)
   up mission   --list                         Show saved profiles
   up mission   --load UNIT_ID                 Load + flash existing profile
+  up refdesign --test-vectors 8               AQPU Reference Chip behavioral simulation
+  up dma-sim   --qubits 512                   STM32H7 DMA ping-pong + FHSS edge profile
+  up drone-flash --plan FPV_KIT --simulate    Standalone multi-step drone flash
 
 ULTRA-SECRET — do not distribute
 """
@@ -266,11 +269,11 @@ def cmd_poincare(args: argparse.Namespace) -> int:
             print(f"Hyperbolic R  : {R:.6f}")
             print(f"Regime        : {regime}")
             print(f"Formula       : R(N) = tanh(log₂(N+1)/10)")
-            print(f"\nRegime Selection:")
-            print(f"  R < 0.590   -> rust_native (N < 106)")
-            print(f"  0.590-0.762 -> asymptotic_crossover (106-1023)")
-            print(f"  0.762-0.999 -> wasm_log_tensor (1024-10000)")
-            print(f"  R >= 0.9999 -> wasm_unlimited_sovereign (N >= 10000)")
+            print(f"\nRegime Selection (Paper 09, §4.4, Algorithm 4):")
+            print(f"  R < 0.588579        -> rust_native (N < 107)")
+            print(f"  0.588579-0.761594   -> asymptotic (107-1023)")
+            print(f"  0.761594-0.996829   -> wasm_log_scalar (1024-5e9)")
+            print(f"  R >= 0.996829       -> wasm_unlimited (N > 5e9)")
         else:
             print("Poincaré Disk Metric — Geometric Engine Selection")
             print(f"  Formula: R(N) = tanh(log₂(N+1)/10)")
@@ -761,6 +764,157 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_refdesign(args: argparse.Namespace) -> int:
+    """AQPU Reference Chip — behavioral simulation (RISC-V RV32IMFC + AQPU ext)."""
+    if not getattr(args, "json", False):
+        _banner()
+
+    try:
+        from aqpu_refdesign import ReferenceChip
+    except ImportError as exc:
+        print(f"ERROR: aqpu_refdesign module not found: {exc}", file=sys.stderr)
+        return 1
+
+    chip = ReferenceChip()
+    vectors = chip.generate_test_vectors(n_tests=args.test_vectors)
+    status = chip.status()
+    passport = chip.mathematical_passport()
+
+    if not args.json:
+        print(f"AQPU Reference Chip — {status['chip_id']}  (ISA v{status['isa_version']})")
+        print(f"  Clock    : {status['clock_mhz']} MHz")
+        print(f"  SRAM     : {status['sram_mb']} MB   Flash: {status['flash_mb']} MB")
+        print(f"  DAC      : {status['dac_bits']}-bit   Tier: {status['tier']}")
+        print(f"  FPU      : {'yes' if status['fpu'] else 'no'}   PQC (Kyber-768): {'yes' if status['pqc_hw'] else 'no'}")
+        print(f"  PUF seed : {status['puf_seed_hint']}")
+        print()
+        print(f"Test vectors ({len(vectors)}):")
+        for v in vectors:
+            print(f"  {v['mnemonic']:<10} {v['encoding_hex']}  inputs={v['inputs']}  expected_rd={v['expected_rd']}")
+        print()
+        print(f"Cycles executed : {status['cycles_executed']}")
+        print(f"Power estimate  : {status['power_mw']} mW")
+        print(f"Passport hash   : {passport['passport_hash'][:32]}...")
+
+    if args.json:
+        print(json.dumps({
+            "status": status,
+            "passport": passport,
+            "test_vectors": vectors,
+        }, indent=2))
+
+    return 0
+
+
+def cmd_dma_sim(args: argparse.Namespace) -> int:
+    """STM32H7 DMA ping-pong + DTCM layout + FHSS MAC filter edge profile."""
+    if not getattr(args, "json", False):
+        _banner()
+
+    try:
+        from stm32_edge import build_edge_profile
+    except ImportError as exc:
+        print(f"ERROR: stm32_edge module not found: {exc}", file=sys.stderr)
+        return 1
+
+    profile = build_edge_profile(
+        n_qubits=args.qubits,
+        packet_size=args.packet_size,
+        n_fhss_channels=args.fhss_channels,
+        hop_interval_ms=args.hop_interval,
+        target_ms=args.target_ms,
+    )
+    summary = profile.summary()
+
+    if not args.json:
+        print(f"STM32H7 Edge AI Profile — DMA Ping-Pong + FHSS")
+        print(f"  Qubits (N)          : {summary['n_qubits']}")
+        print(f"  CPU clock           : {summary['cpu_clock_mhz']} MHz")
+        print(f"  DMA transfer        : {summary['dma_transfer_us']} µs")
+        print(f"  AQPU inference      : {summary['inference_latency_ms']} ms")
+        print(f"  Total pipeline      : {summary['total_pipeline_ms']} ms")
+        print(f"  Target              : {summary['target_latency_ms']} ms")
+        print(f"  Target met          : {'yes' if summary['target_met'] else 'NO'}")
+        print()
+        dtcm = summary["dtcm_layout"]
+        print(f"DTCM ping-pong layout:")
+        print(f"  Ping buffer  : {dtcm['ping_buffer_addr']}")
+        print(f"  Pong buffer  : {dtcm['pong_buffer_addr']}")
+        print(f"  DTCM remaining: {dtcm['dtcm_remaining_kb']} KB")
+        print()
+        fhss = summary["fhss_spec"]
+        print(f"FHSS MAC filter:")
+        print(f"  Channels     : {fhss['n_channels']}   Hop interval: {fhss['hop_interval_ms']} ms")
+        print(f"  Filter mode  : {fhss['filter_mode']}")
+
+    if args.json:
+        print(json.dumps(summary, indent=2))
+
+    return 0 if summary["target_met"] else 1
+
+
+_DRONE_PLANS = ("FPV_KIT", "MAVIC_TYPE", "BAYRAKTAR_TYPE")
+
+
+def cmd_drone_flash(args: argparse.Namespace) -> int:
+    """Standalone multi-step drone flash + AQPU_COLLAPSE verification (no chat)."""
+    if not getattr(args, "json", False):
+        _banner()
+
+    try:
+        from drone_profile import (
+            DroneFlasher, PLAN_FPV_KIT, PLAN_MAVIC_TYPE, PLAN_BAYRAKTAR_TYPE,
+        )
+    except ImportError as exc:
+        print(f"ERROR: drone_profile module not found: {exc}", file=sys.stderr)
+        return 1
+
+    plans = {
+        "FPV_KIT":        PLAN_FPV_KIT,
+        "MAVIC_TYPE":     PLAN_MAVIC_TYPE,
+        "BAYRAKTAR_TYPE": PLAN_BAYRAKTAR_TYPE,
+    }
+    plan = plans[args.plan]
+    sim = not args.real
+
+    if not args.json:
+        print(f"Drone flash plan: {plan.drone_name}  ({len(plan.steps)} steps, {'SIMULATION' if sim else 'REAL HARDWARE'})")
+
+    fw_map = {s.chip_id: b"AQPU\x01" + b"\xaa" * 251 for s in plan.steps}
+    flasher = DroneFlasher(firmware_map=fw_map, simulation=sim)
+    report = flasher.execute(plan)
+
+    if not args.json:
+        for step in report.steps:
+            mark = "✓" if step.flash_ok else "✗"
+            aqpu_mark = "✓" if step.aqpu_verified else ("-" if step.role.value != "aqpu_security" else "✗")
+            print(f"  [{mark}] {step.role.value:<18} {step.chip_id:<12} flash_ok={step.flash_ok} aqpu_verified[{aqpu_mark}]"
+                  + (f"  error={step.error}" if step.error else ""))
+        print()
+        print(f"ARM_PERMIT: {report.arm_permit}   all_ok: {report.all_ok}")
+        if report.abort_reason:
+            print(f"Abort reason: {report.abort_reason}", file=sys.stderr)
+
+    if args.json:
+        print(json.dumps({
+            "drone_name": report.drone_name,
+            "all_ok": report.all_ok,
+            "arm_permit": report.arm_permit,
+            "abort_reason": report.abort_reason,
+            "steps": [
+                {
+                    "role": s.role.value, "chip_id": s.chip_id, "protocol": s.protocol,
+                    "flash_ok": s.flash_ok, "verify_ok": s.verify_ok,
+                    "aqpu_verified": s.aqpu_verified, "cert_hash": s.cert_hash,
+                    "error": s.error,
+                }
+                for s in report.steps
+            ],
+        }, indent=2))
+
+    return 0 if report.arm_permit else 1
+
+
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 def build_parser() -> argparse.ArgumentParser:
@@ -773,34 +927,34 @@ def build_parser() -> argparse.ArgumentParser:
     # profile
     p = sub.add_parser("profile", help="Auto-detect chip via SWD/JTAG")
     p.add_argument("--port", default="SIM", help="Serial/USB port")
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--simulate", action="store_true")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
+    p.add_argument("--simulate", action="store_true", help="Simulate detection instead of probing real hardware")
 
     # flash
     p = sub.add_parser("flash", help="Compile and flash AQPU firmware")
     p.add_argument("--chip", required=True, help="Chip ID (e.g. stm32h743)")
-    p.add_argument("--port", default="SIM")
+    p.add_argument("--port", default="SIM", help="Serial/USB port")
     p.add_argument("--license", default="", help="License key")
-    p.add_argument("--qubits", type=int, default=100)
-    p.add_argument("--task", default="search")
-    p.add_argument("--verify", action="store_true", default=True)
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--simulate", action="store_true")
+    p.add_argument("--qubits", type=int, default=100, help="Number of qubits N to compile for")
+    p.add_argument("--task", default="search", help="Task description passed to O.M.N.I. Compiler")
+    p.add_argument("--verify", action="store_true", default=True, help="Run post-flash AQPU ISA verification (default: on)")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
+    p.add_argument("--simulate", action="store_true", help="Simulate flashing instead of using real hardware")
 
     # verify
     p = sub.add_parser("verify", help="Post-flash AQPU ISA verification")
-    p.add_argument("--port", default="SIM")
-    p.add_argument("--chip", default=None)
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--simulate", action="store_true")
+    p.add_argument("--port", default="SIM", help="Serial/USB port")
+    p.add_argument("--chip", default=None, help="Chip ID (default: auto-detected from --port)")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
+    p.add_argument("--simulate", action="store_true", help="Simulate verification instead of using real hardware")
 
     # update
     p = sub.add_parser("update", help="OTA firmware update")
-    p.add_argument("--port", default="SIM")
-    p.add_argument("--chip", default="stm32h743")
-    p.add_argument("--qubits", type=int, default=100)
-    p.add_argument("--task", default="search")
-    p.add_argument("--simulate", action="store_true")
+    p.add_argument("--port", default="SIM", help="Serial/USB port")
+    p.add_argument("--chip", default="stm32h743", help="Chip ID (e.g. stm32h743)")
+    p.add_argument("--qubits", type=int, default=100, help="Number of qubits N to compile for")
+    p.add_argument("--task", default="search", help="Task description passed to O.M.N.I. Compiler")
+    p.add_argument("--simulate", action="store_true", help="Simulate the update instead of using real hardware")
 
     # chips
     sub.add_parser("chips", help="List supported chip profiles")
@@ -809,37 +963,57 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("sim", help="AQPU simulation: P = cos²(2εθ) for any N")
     p.add_argument("--qubits", type=int, help="Number of qubits N")
     p.add_argument("--batch", help="Comma-separated N values (e.g. 4,16,64,1024)")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # collapse
     p = sub.add_parser("collapse", help="AQPU_COLLAPSE challenge-response verification")
     p.add_argument("--n", type=int, default=64, help="Challenge N (4..1023)")
-    p.add_argument("--port", default="SIM")
-    p.add_argument("--chip", default="stm32h743")
+    p.add_argument("--port", default="SIM", help="Serial/USB port")
+    p.add_argument("--chip", default="stm32h743", help="Chip ID (e.g. stm32h743)")
     p.add_argument("--tau", type=float, default=1e-4, help="Verification threshold")
-    p.add_argument("--simulate", action="store_true")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--simulate", action="store_true", help="Simulate the chip response instead of using real hardware")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # ring
     p = sub.add_parser("ring", help="SPI ring cluster: P_c = 1 − ∏(1−P_i)")
     p.add_argument("--nodes", type=int, default=3, help="Number of cluster nodes")
     p.add_argument("--qubits", help="Comma-separated N per node (e.g. 4,64,1023)")
-    p.add_argument("--simulate", action="store_true")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--simulate", action="store_true", help="Simulate cluster nodes instead of using real hardware")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # export
     p = sub.add_parser("export", help="Export compiled C firmware to file or stdout")
     p.add_argument("--chip", required=True, help="Chip ID (e.g. stm32h743)")
-    p.add_argument("--qubits", type=int, default=100)
-    p.add_argument("--task", default="search")
+    p.add_argument("--qubits", type=int, default=100, help="Number of qubits N to compile for")
+    p.add_argument("--task", default="search", help="Task description passed to O.M.N.I. Compiler")
     p.add_argument("--out", help="Output file path (omit for stdout)")
+
+    # refdesign
+    p = sub.add_parser("refdesign", help="AQPU Reference Chip behavioral simulation (RISC-V RV32IMFC + AQPU ext)")
+    p.add_argument("--test-vectors", type=int, default=8, help="Number of ISA test vectors to generate (max 8)")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
+
+    # dma-sim
+    p = sub.add_parser("dma-sim", help="STM32H7 DMA ping-pong + DTCM layout + FHSS MAC filter edge profile")
+    p.add_argument("--qubits", type=int, default=512, help="AQPU dimensionality N for the edge inference profile")
+    p.add_argument("--packet-size", type=int, default=14, dest="packet_size", help="Radio packet size in bytes")
+    p.add_argument("--fhss-channels", type=int, default=64, dest="fhss_channels", help="Number of FHSS hop channels")
+    p.add_argument("--hop-interval", type=float, default=10.0, dest="hop_interval", help="Frequency hop period in ms")
+    p.add_argument("--target-ms", type=float, default=17.0, dest="target_ms", help="End-to-end latency target in ms")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
+
+    # drone-flash
+    p = sub.add_parser("drone-flash", help="Standalone multi-step drone flash + AQPU_COLLAPSE verification (no chat)")
+    p.add_argument("--plan", choices=_DRONE_PLANS, default="FPV_KIT", help="Drone hardware plan to flash")
+    p.add_argument("--real", action="store_true", help="Flash real hardware (default: simulation)")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # P0+P1+P2 mathematical tools
     # poincare
     p = sub.add_parser(
         "poincare", help="P1: Geometric engine selection via Poincaré disk")
     p.add_argument("--qubits", type=int, help="Number of qubits")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # ricci
     p = sub.add_parser(
@@ -852,8 +1026,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Convergence tolerance")
     p.add_argument("--lr", type=float, default=0.01, help="Learning rate")
     p.add_argument("--seed", type=int, default=42, help="Random seed")
-    p.add_argument("--verbose", action="store_true")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--verbose", action="store_true", help="Print per-iteration convergence detail")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # riemann
     p = sub.add_parser(
@@ -864,7 +1038,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--d-eps-d-omega", type=float, help="dε/dω for chain rule")
     p.add_argument("--stability", action="store_true",
                    help="Run stability analysis")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--json", action="store_true", help="Emit machine-readable JSON instead of text")
 
     # mission — ZSU Mission Profile Builder (chat)
     p = sub.add_parser(
@@ -903,6 +1077,9 @@ def main(argv=None) -> int:
         "ricci":    cmd_ricci,
         "riemann":  cmd_riemann,
         "mission":  cmd_mission,
+        "refdesign":   cmd_refdesign,
+        "dma-sim":     cmd_dma_sim,
+        "drone-flash": cmd_drone_flash,
     }
     return handlers[args.command](args)
 

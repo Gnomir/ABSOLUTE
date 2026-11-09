@@ -20,7 +20,7 @@ import asyncio
 import statistics
 
 # Ensure project root is in path
-ROOT = r"e:\A.B.S.O.L.U.T.E"
+ROOT = r"d:\A.B.S.O.L.U.T.E"
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 

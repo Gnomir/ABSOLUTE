@@ -155,7 +155,7 @@ print()
 print("[4] Phase 10-F — Poincaré Disk: engine zones + quality metric")
 print("-" * 65)
 try:
-    from core.poincare_engine import (
+    from core.poincare_engine_POC import (
         poincare_radius, engine_from_n, quality_from_n,
         hyperbolic_distance, engine_distance, horizon_distance
     )

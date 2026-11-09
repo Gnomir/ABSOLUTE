@@ -185,7 +185,9 @@ async def mark_completed(job_id: str, stats: Dict[str, Any], results: List[Dict[
                 precognition_applied = :precognition_applied,
                 precognition_original_total = :precognition_original_total,
                 pareto_optimal_count = :pareto_optimal_count,
-                stage_times_ms = :stage_times_ms
+                stage_times_ms = :stage_times_ms,
+                amplitude = :amplitude, amplitude_saturated = :amplitude_saturated,
+                amplitude_note = :amplitude_note
             WHERE id = :id
         """), {
             "id": job_id,
@@ -207,6 +209,15 @@ async def mark_completed(job_id: str, stats: Dict[str, Any], results: List[Dict[
             "precognition_original_total": stats.get("precognition_original_total"),
             "pareto_optimal_count": stats.get("pareto_optimal_count"),
             "stage_times_ms": json.dumps(stats["stage_times_ms"]) if stats.get("stage_times_ms") is not None else None,
+            # K-399 (23.09.2026): score_and_enrich_compounds() (shared with
+            # the standalone Discovery Pipeline) always computes these --
+            # this pipeline previously discarded them after Stage 5-8,
+            # so a unified-pipeline caller never got the same honest
+            # "amplitude term doesn't discriminate between compounds"
+            # disclosure api/routes/pharma_discovery.py's own callers do.
+            "amplitude": stats.get("amplitude"),
+            "amplitude_saturated": stats.get("amplitude_saturated"),
+            "amplitude_note": stats.get("amplitude_note"),
         })
         await session.commit()
 
@@ -234,6 +245,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
                    audit_hash, rejection_log, eu_ai_act_certificate,
                    precognition_applied, precognition_original_total,
                    pareto_optimal_count, stage_times_ms,
+                   amplitude, amplitude_saturated, amplitude_note,
                    request_params, error, created_at, started_at, completed_at
             FROM unified_pipeline_jobs WHERE id = :id
         """), {"id": job_id})
@@ -275,6 +287,9 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         "precognition_original_total": m["precognition_original_total"],
         "pareto_optimal_count": m["pareto_optimal_count"],
         "stage_times_ms": m["stage_times_ms"],
+        "amplitude": m["amplitude"],
+        "amplitude_saturated": bool(m["amplitude_saturated"]) if m["amplitude_saturated"] is not None else None,
+        "amplitude_note": m["amplitude_note"],
         "request_params": json.loads(m["request_params"]) if m["request_params"] else None,
         "error": m["error"],
         "created_at": _isoformat(m["created_at"]), "started_at": _isoformat(m["started_at"]),
@@ -553,6 +568,12 @@ async def run_unified_pipeline_job(
             "precognition_original_total": prefilter_stats["precognition_original_total"],
             "pareto_optimal_count": discovery_result.pareto_optimal_count,
             "stage_times_ms": discovery_result.stage_times_ms,
+            # K-399 (23.09.2026): discovery_result already computed these
+            # (score_and_enrich_compounds is shared with the standalone
+            # Discovery Pipeline) -- read them back instead of discarding.
+            "amplitude": discovery_result.amplitude,
+            "amplitude_saturated": discovery_result.amplitude_saturated,
+            "amplitude_note": discovery_result.amplitude_note,
         }
 
         final_leads = [

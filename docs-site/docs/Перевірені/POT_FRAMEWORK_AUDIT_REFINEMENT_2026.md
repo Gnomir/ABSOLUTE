@@ -184,7 +184,7 @@ max_ratio = max(pi_ratio, L_ratio)
 
 | ID | Finding | Resolution | File |
 |----|---------|------------|------|
-| L1 | Hardcoded `sys.path.insert(0, r'e:\A.B.S.O.L.U.T.E')` in 4 modules | Removed from all POT modules | all |
+| L1 | Hardcoded `sys.path.insert(0, r'd:\A.B.S.O.L.U.T.E')` in 4 modules | Removed from all POT modules | all |
 | L2 | String-typed certificate fields (`convergence_class`, `operator_property`) | Documented as design choice for backward compatibility | — |
 | L3 | No non-binary state space tests | `stability_margin` now handles non-binary; tests remain binary (valid subset) | pot_axiomatic.py |
 | L4 | Safe mode identity fallback in adaptive projection | Documented as conservative design choice | pot_adaptive.py |

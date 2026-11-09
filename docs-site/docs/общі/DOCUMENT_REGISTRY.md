@@ -96,11 +96,8 @@ Prevents creating duplicate documents on the same topic.
 | # | Paper | File | Topic | Status |
 |---|-------|------|-------|--------|
 | 25 | #02 | `PAPER_02_DRUG_DISCOVERY.md` | Pharmaceutical screening | ACTIVE |
-| 26 | #03 | `PAPER_03_FINANCIAL_MATHEMATICS.md` | Portfolio optimization, risk | ACTIVE |
 | 27 | #04 | `PAPER_04_MACHINE_LEARNING.md` | ML integration | ACTIVE |
 | 28 | #06 | `PAPER_06_ENERGY_SYSTEMS.md` | Energy grid optimization | ACTIVE |
-| 29 | #08 | `PAPER_08_LOGISTICS_OPERATIONS.md` | Logistics, routing, scheduling | ACTIVE |
-| 30 | #10 | `PAPER_10_PUBLIC_ADMINISTRATION.md` | Government service optimization | ACTIVE |
 | 31 | — | `PAPER_CONSTITUTIONAL_AI.md` | AI alignment and safety | ACTIVE |
 | 32 | — | `PAPER_QUANTUM_ERROR_CORRECTION.md` | Error correction theory | ACTIVE |
 | 33 | — | `PAPER_FUTURE_RESEARCH.md` | Future research directions | ACTIVE |

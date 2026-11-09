@@ -52,7 +52,7 @@ export function ErrorReportWidget() {
     useEffect(() => {
         function handleError(event: ErrorEvent) {
             if (firstCaughtRef.current) return;
-            const message = event.message || 'Unknown script error';
+            const message = event.message || 'Невідома помилка скрипту';
             if (reportedMessages.has(message)) return;
             firstCaughtRef.current = true;
             reportedMessages.add(message);
@@ -70,7 +70,7 @@ export function ErrorReportWidget() {
             firstCaughtRef.current = true;
             reportedMessages.add(message);
             setCaught({
-                message: `Unhandled promise rejection: ${message}`,
+                message: `Необроблене відхилення Promise: ${message}`,
                 stack: reason instanceof Error && reason.stack ? String(reason.stack).slice(0, 4000) : undefined,
             });
         }

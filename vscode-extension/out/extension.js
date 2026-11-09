@@ -50,11 +50,11 @@ function getConfig() {
     return {
         apiUrl: cfg.get("apiUrl", "http://localhost:8000"),
         licenseKey: cfg.get("licenseKey", ""),
+        developerKey: cfg.get("developerKey", ""),
         defaultQubits: cfg.get("defaultQubits", 1000),
         showStatusBar: cfg.get("showStatusBar", true),
         statusBarInterval: cfg.get("statusBarInterval", 30),
         inlineDecorationsEnabled: cfg.get("inlineDecorationsEnabled", true),
-        // Engine Mode (Etap 3 — per-request X-AQOE-Engine-Mode header)
         engineMode: cfg.get("engineMode", "auto"),
     };
 }
@@ -83,12 +83,14 @@ function apiRequest(method, path, body, retries = 2) {
         const headers = {
             "Content-Type": "application/json",
             Accept: "application/json",
+            "User-Agent": "absolute-vscode/4.0.0",
         };
-        if (cfg.licenseKey) {
+        if (cfg.developerKey) {
+            headers["Authorization"] = `Bearer ${cfg.developerKey}`;
+        }
+        else if (cfg.licenseKey) {
             headers["X-License-Key"] = cfg.licenseKey;
         }
-        // Engine Mode override header (Etap 3) — sent on every request so that
-        // per-request override takes effect without changing server-side saved prefs.
         if (cfg.engineMode && cfg.engineMode !== "auto") {
             headers["X-AQOE-Engine-Mode"] = cfg.engineMode;
         }
@@ -109,7 +111,22 @@ function apiRequest(method, path, body, retries = 2) {
                 res.on("end", () => {
                     try {
                         if (res.statusCode && res.statusCode >= 400) {
-                            const errorMsg = `HTTP ${res.statusCode}: ${data.slice(0, 200)}`;
+                            // FastAPI's standard error shape is {"detail": "..."} — this
+                            // is what every 402 (out of free-tier credits) and 403
+                            // (qubit-limit exceeded, invalid license) response actually
+                            // looks like. Surface that message directly instead of the
+                            // raw truncated JSON body.
+                            let detail;
+                            try {
+                                const parsed = JSON.parse(data);
+                                detail = parsed?.detail || parsed?.error || parsed?.message;
+                            }
+                            catch {
+                                // not JSON — fall through to raw body below
+                            }
+                            const errorMsg = detail
+                                ? `HTTP ${res.statusCode}: ${detail}`
+                                : `HTTP ${res.statusCode}: ${data.slice(0, 200)}`;
                             // Retry on 5xx errors or 429 (rate limit)
                             if (attempt < retries && (res.statusCode >= 500 || res.statusCode === 429)) {
                                 const delay = Math.pow(2, attempt) * 1000; // Exponential backoff
@@ -156,6 +173,69 @@ function apiRequest(method, path, body, retries = 2) {
         makeRequest(0);
     });
 }
+/**
+ * Like apiRequest(), but for endpoints that stream a raw file body
+ * (e.g. POST /pharma/export returns text/csv, not JSON) — returns the
+ * response text as-is instead of JSON.parse-ing it.
+ */
+function apiRequestRaw(method, path, body) {
+    return new Promise((resolve, reject) => {
+        const cfg = getConfig();
+        const url = new URL(path, cfg.apiUrl);
+        const isHttps = url.protocol === "https:";
+        const lib = isHttps ? https : http;
+        const payload = body ? JSON.stringify(body) : undefined;
+        const headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "absolute-vscode/4.0.0",
+        };
+        if (cfg.developerKey) {
+            headers["Authorization"] = `Bearer ${cfg.developerKey}`;
+        }
+        else if (cfg.licenseKey) {
+            headers["X-License-Key"] = cfg.licenseKey;
+        }
+        if (payload) {
+            headers["Content-Length"] = Buffer.byteLength(payload).toString();
+        }
+        const req = lib.request({
+            hostname: url.hostname,
+            port: url.port || (isHttps ? 443 : 80),
+            path: url.pathname + url.search,
+            method,
+            headers,
+            timeout: 15000,
+        }, (res) => {
+            let data = "";
+            res.on("data", (chunk) => (data += chunk));
+            res.on("end", () => {
+                if (res.statusCode && res.statusCode >= 400) {
+                    let detail;
+                    try {
+                        const parsed = JSON.parse(data);
+                        detail = parsed?.detail || parsed?.error || parsed?.message;
+                    }
+                    catch {
+                        // not JSON — fall through to raw body below
+                    }
+                    reject(new Error(detail ? `HTTP ${res.statusCode}: ${detail}` : `HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
+                }
+                else {
+                    resolve(data);
+                }
+            });
+        });
+        req.on("error", reject);
+        req.on("timeout", () => {
+            req.destroy();
+            reject(new Error("Request timed out (15s)"));
+        });
+        if (payload) {
+            req.write(payload);
+        }
+        req.end();
+    });
+}
 // ─── Decorations ─────────────────────────────────────────────────────────────
 const inlineDecorationType = vscode.window.createTextEditorDecorationType({
     after: {
@@ -198,20 +278,21 @@ async function computeAmplitudeForSelection() {
         title: `A.B.S.O.L.U.T.E.: Computing amplitude for ${qubits} qubits…`,
     }, async () => {
         try {
-            const result = await apiRequest("POST", "/api/v1/optimize/compute", { qubits, targets: [1.0], performance_priority: "balanced" });
-            const prob = (result.probability * 100).toFixed(4);
-            const amp = result.dominant_amplitude.toExponential(4);
-            const label = `P=${prob}% amp=${amp} [${result.engine} | ${result.ops_per_second.toLocaleString()} ops/s]`;
+            const result = await apiRequest("POST", "/api/v1/optimize", { engine: "general", qubit_count: qubits });
+            const r = result.result;
+            const prob = (r.probability * 100).toFixed(4);
+            const amp = r.amplitude.toExponential(4);
+            const label = `P=${prob}% amp=${amp} [${r.quantum_engine}]`;
             if (cfg.inlineDecorationsEnabled) {
                 setInlineDecoration(editor, selection, label);
                 // Auto-clear after 8 seconds
                 setTimeout(() => clearDecorations(editor), 8000);
             }
             vscode.window
-                .showInformationMessage(`⟨ψ| qubits=${qubits} → P=${prob}% amp=${amp} via ${result.engine}`, "Copy")
+                .showInformationMessage(`⟨ψ| qubits=${qubits} → P=${prob}% amp=${amp} via ${r.quantum_engine} (${(result.computation_time * 1000).toFixed(3)}ms)`, "Copy")
                 .then((action) => {
                 if (action === "Copy") {
-                    vscode.env.clipboard.writeText(`qubits=${qubits} probability=${result.probability} amplitude=${result.dominant_amplitude} engine=${result.engine}`);
+                    vscode.env.clipboard.writeText(`qubits=${qubits} probability=${r.probability} amplitude=${r.amplitude} engine=${r.quantum_engine}`);
                 }
             });
         }
@@ -225,8 +306,10 @@ async function runBenchmark() {
     const panel = vscode.window.createWebviewPanel("absoluteBenchmark", "A.B.S.O.L.U.T.E. Engine Benchmark", vscode.ViewColumn.Two, { enableScripts: false });
     panel.webview.html = loadingHtml("Running engine benchmark…");
     try {
-        const results = await apiRequest("POST", "/api/v1/benchmark", { iterations: 3, qubit_sizes: [100, 1024, 10000000] });
-        panel.webview.html = benchmarkHtml(results.benchmarks);
+        // GET, no body: run_benchmark() takes no parameters — it always runs a
+        // fixed 1,000-iteration full three-engine sweep server-side.
+        const results = await apiRequest("GET", "/api/v1/benchmark");
+        panel.webview.html = benchmarkHtml(results);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -286,68 +369,6 @@ async function setLicenseKey() {
             .update("licenseKey", value, vscode.ConfigurationTarget.Global);
         vscode.window.showInformationMessage("A.B.S.O.L.U.T.E. license key saved.");
     }
-}
-async function computeLogistics() {
-    const input = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Optimize Logistics Route",
-        prompt: "Number of delivery nodes (qubits)",
-        value: "1000",
-        validateInput: (v) => isNaN(parseInt(v, 10)) || parseInt(v, 10) < 2
-            ? "Enter an integer >= 2"
-            : null,
-    });
-    if (!input) {
-        return;
-    }
-    const qubits = parseInt(input, 10);
-    await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification,
-        title: `A.B.S.O.L.U.T.E.: Optimizing route for ${qubits} nodes…`,
-    }, async () => {
-        try {
-            const result = await apiRequest("POST", "/api/v1/logistics/route", {
-                nodes: qubits,
-                qubits,
-                vehicle_count: Math.ceil(qubits / 10),
-            });
-            vscode.window.showInformationMessage(`Route optimized: efficiency=${(result.optimal_route_efficiency * 100).toFixed(2)}% | fuel savings=${result.fuel_savings_pct.toFixed(1)}% | engine=${result.engine}`);
-        }
-        catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            vscode.window.showErrorMessage(`Logistics optimization failed: ${msg}`);
-        }
-    });
-}
-async function computeFinance() {
-    const input = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Optimize Portfolio",
-        prompt: "Number of assets (qubits)",
-        value: "500",
-        validateInput: (v) => isNaN(parseInt(v, 10)) || parseInt(v, 10) < 1
-            ? "Enter an integer >= 1"
-            : null,
-    });
-    if (!input) {
-        return;
-    }
-    const qubits = parseInt(input, 10);
-    await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification,
-        title: `A.B.S.O.L.U.T.E.: Optimizing portfolio for ${qubits} assets…`,
-    }, async () => {
-        try {
-            const result = await apiRequest("POST", "/api/v1/finance/portfolio", {
-                assets: qubits,
-                qubits,
-                risk_tolerance: 0.5,
-            });
-            vscode.window.showInformationMessage(`Portfolio optimized: return=${(result.expected_return * 100).toFixed(2)}% | Sharpe=${result.sharpe_ratio.toFixed(3)} | risk=${result.risk_score.toFixed(3)} | engine=${result.engine}`);
-        }
-        catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            vscode.window.showErrorMessage(`Portfolio optimization failed: ${msg}`);
-        }
-    });
 }
 // ─── P0+P1+P2 Mathematical Tools ─────────────────────────────────────────────
 async function computePoincare() {
@@ -504,7 +525,7 @@ async function computeClimatePrediction() {
                 qubits,
             });
             const panel = vscode.window.createWebviewPanel("absoluteClimate", `A.B.S.O.L.U.T.E. Climate Prediction — ${region}`, vscode.ViewColumn.Two, { enableScripts: false });
-            panel.webview.html = climatePredictionHtml(result.result);
+            panel.webview.html = climatePredictionHtml(result);
         }
         catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -513,45 +534,38 @@ async function computeClimatePrediction() {
     });
 }
 async function computeOceanTurbulence() {
-    const latInput = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis",
-        prompt: "Latitude (-90 to 90)",
-        value: "25.5",
-        validateInput: (v) => {
-            const n = parseFloat(v);
-            return isNaN(n) || n < -90 || n > 90 ? "Enter latitude (-90 to 90)" : null;
-        },
-    });
-    if (!latInput) {
+    // Real endpoint (api/routes/climate.py::OceanTurbulenceRequest) keys off
+    // a named ClimateRegion enum, not raw lat/lon coordinates.
+    const region = await vscode.window.showQuickPick(["gulf_stream", "el_nino", "arctic", "tropical_pacific", "mediterranean",
+        "monsoon_asia", "sahara", "amazon", "siberian", "antarctic"], { title: "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis — Region" });
+    if (!region) {
         return;
     }
-    const lonInput = await vscode.window.showInputBox({
+    const sensorInput = await vscode.window.showInputBox({
         title: "A.B.S.O.L.U.T.E.: Ocean Turbulence Analysis",
-        prompt: "Longitude (-180 to 180)",
-        value: "-70.3",
+        prompt: "Sensor count (100-10,000,000)",
+        value: "5000",
         validateInput: (v) => {
-            const n = parseFloat(v);
-            return isNaN(n) || n < -180 || n > 180 ? "Enter longitude (-180 to 180)" : null;
+            const n = parseInt(v, 10);
+            return isNaN(n) || n < 100 || n > 10000000 ? "Enter 100-10,000,000" : null;
         },
     });
-    if (!lonInput) {
+    if (!sensorInput) {
         return;
     }
-    const lat = parseFloat(latInput);
-    const lon = parseFloat(lonInput);
+    const sensorCount = parseInt(sensorInput, 10);
     await vscode.window.withProgress({
         location: vscode.ProgressLocation.Notification,
-        title: `A.B.S.O.L.U.T.E.: Analyzing ocean turbulence at ${lat}, ${lon}…`,
+        title: `A.B.S.O.L.U.T.E.: Analyzing ocean turbulence for ${region}…`,
     }, async () => {
         try {
-            const result = await apiRequest("POST", "/api/v1/climate/ocean-turbulence", {
-                location: { lat, lon },
-                depth_m: 100,
-                sensor_count: 5000,
-                qubits: 256,
+            const result = await apiRequest("POST", "/api/v1/climate/ocean_turbulence", {
+                region,
+                sensor_count: sensorCount,
+                analysis_depth_km: 1.0,
             });
             const panel = vscode.window.createWebviewPanel("absoluteOcean", "A.B.S.O.L.U.T.E. Ocean Turbulence Analysis", vscode.ViewColumn.Two, { enableScripts: false });
-            panel.webview.html = oceanTurbulenceHtml(result.result);
+            panel.webview.html = oceanTurbulenceHtml(result);
         }
         catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -601,17 +615,15 @@ async function computeUrbanHeat() {
         title: `A.B.S.O.L.U.T.E.: Analyzing urban heat for ${city}…`,
     }, async () => {
         try {
-            const result = await apiRequest("POST", "/api/v1/climate/urban-heat", {
+            const result = await apiRequest("POST", "/api/v1/climate/urban_heat", {
                 city_name: city,
                 city_area_km2: area,
                 population,
                 budget_usd: 5000000,
-                green_zones: 150,
-                target_trees: 2000,
-                qubits: 128,
+                existing_green_zones: 150,
             });
             const panel = vscode.window.createWebviewPanel("absoluteUrban", `A.B.S.O.L.U.T.E. Urban Heat — ${city}`, vscode.ViewColumn.Two, { enableScripts: false });
-            panel.webview.html = urbanHeatHtml(result.result);
+            panel.webview.html = urbanHeatHtml(result);
         }
         catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -654,7 +666,7 @@ async function computePharmaScreen() {
             binding_threshold_kcal: -7.0,
         });
         const panel = vscode.window.createWebviewPanel("absolutePharma", `A.B.S.O.L.U.T.E. Pharma Screen — ${target}`, vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = pharmaScreenHtml(result.result);
+        panel.webview.html = pharmaScreenHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -662,24 +674,34 @@ async function computePharmaScreen() {
     }
 }
 async function computeProteinFold() {
-    const seqLength = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Protein Folding",
-        prompt: "Protein sequence length (amino acids)",
-        value: "100",
+    const sequence = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Protein Folding v3.0",
+        prompt: "Protein sequence (amino acid letters)",
+        value: "MKTLLILAVLQGSQASATEK",
         validateInput: (v) => {
-            const n = parseInt(v);
-            return n > 0 && n <= 10000 ? null : "Enter 1-10,000";
+            if (v.length === 0)
+                return "Enter amino acid sequence";
+            if (!/^[ACDEFGHIKLMNPQRSTVWY]+$/.test(v.toUpperCase()))
+                return "Invalid amino acid letters";
+            return null;
         },
     });
-    if (!seqLength)
+    if (!sequence)
         return;
+    const ph = await vscode.window.showInputBox({
+        title: "pH Level",
+        prompt: "pH for ionization correction",
+        value: "7.4",
+    });
     try {
         const result = await apiRequest("POST", "/api/v1/pharma/fold", {
-            sequence_length: parseInt(seqLength),
-            qubits: parseInt(seqLength) * 10,
+            sequence,
+            ph: parseFloat(ph || "7.4"),
+            temperature_k: 310.15,
+            include_dynamics: false,
         });
-        const panel = vscode.window.createWebviewPanel("absoluteFold", `A.B.S.O.L.U.T.E. Protein Fold — ${seqLength}aa`, vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = proteinFoldHtml(result.result);
+        const panel = vscode.window.createWebviewPanel("absoluteFold", `A.B.S.O.L.U.T.E. Protein Fold v3.0 — ${sequence.length}aa`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = proteinFoldHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -687,37 +709,673 @@ async function computeProteinFold() {
     }
 }
 async function computeVQE() {
-    const qubits = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: VQE Electronic Structure",
-        prompt: "Qubit count",
-        value: "128",
-        validateInput: (v) => {
-            const n = parseInt(v);
-            return n > 0 ? null : "Enter qubit count";
-        },
-    });
-    if (!qubits)
-        return;
     const molecule = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: VQE Electronic Structure",
-        prompt: "Molecule name",
+        title: "A.B.S.O.L.U.T.E.: VQE Electronic Structure v3.0",
+        prompt: "Molecule name (H2, H2O, CH4, NH3, CO2, etc.)",
         value: "H2O",
-        validateInput: (v) => (v.trim().length === 0 ? "Enter molecule" : null),
+        placeHolder: "Supported: H2, LiH, H2O, NH3, CH4, CO2, BeH2, etc.",
+        validateInput: (v) => (v.trim().length === 0 ? "Enter molecule name" : null),
     });
     if (!molecule)
         return;
+    const basisSet = await vscode.window.showQuickPick(["sto-3g", "3-21g", "6-31g"], {
+        title: "Basis Set",
+        placeHolder: "Select basis set for calculation",
+    });
     try {
         const result = await apiRequest("POST", "/api/v1/pharma/vqe", {
-            qubits: parseInt(qubits),
-            molecule: molecule,
-            optimizer: "gradient_descent",
+            molecule,
+            basis_set: basisSet || "sto-3g",
+            max_iterations: 100,
+            convergence_threshold: 1e-6,
         });
-        const panel = vscode.window.createWebviewPanel("absoluteVQE", `A.B.S.O.L.U.T.E. VQE — ${molecule}`, vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = vqeHtml(result.result);
+        const panel = vscode.window.createWebviewPanel("absoluteVQE", `A.B.S.O.L.U.T.E. VQE v3.0 — ${molecule}`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = vqeHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         vscode.window.showErrorMessage(`VQE computation failed: ${msg}`);
+    }
+}
+// ─── Pharma v3.0: PhysChem Profiling ──────────────────────────────────────────
+async function computePhysChem() {
+    const compoundId = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: PhysChem Profiling v3.0",
+        prompt: "Compound identifier (name)",
+        value: "Aspirin",
+        validateInput: (v) => (v.trim().length === 0 ? "Enter compound name" : null),
+    });
+    if (!compoundId)
+        return;
+    const mw = await vscode.window.showInputBox({
+        title: "Molecular Weight",
+        prompt: "Molecular weight (g/mol)",
+        value: "180.2",
+        validateInput: (v) => {
+            const n = parseFloat(v);
+            return n > 0 && n <= 2000 ? null : "Enter 0-2000";
+        },
+    });
+    if (!mw)
+        return;
+    const logp = await vscode.window.showInputBox({
+        title: "LogP (Partition Coefficient)",
+        prompt: "Octanol-water partition coefficient",
+        value: "1.19",
+    });
+    const hbd = await vscode.window.showInputBox({
+        title: "Hydrogen Bond Donors",
+        prompt: "Number of H-bond donors",
+        value: "1",
+    });
+    const hba = await vscode.window.showInputBox({
+        title: "Hydrogen Bond Acceptors",
+        prompt: "Number of H-bond acceptors",
+        value: "4",
+    });
+    const phTarget = await vscode.window.showInputBox({
+        title: "pH Target",
+        prompt: "pH for ionization state calculation",
+        value: "7.4",
+        validateInput: (v) => {
+            const n = parseFloat(v);
+            return n >= 0 && n <= 14 ? null : "Enter 0-14";
+        },
+    });
+    try {
+        const compounds = [{
+                id: compoundId,
+                molecular_weight: parseFloat(mw),
+                logp: parseFloat(logp || "2.5"),
+                hbd: parseInt(hbd || "2"),
+                hba: parseInt(hba || "5"),
+                rotatable_bonds: 4,
+            }];
+        const result = await apiRequest("POST", "/api/v1/pharma/physicochemistry", { compounds, ph_target: parseFloat(phTarget || "7.4") });
+        const r = result.results[0];
+        const html = `
+      <!DOCTYPE html><html><head><title>PhysChem v3.0 — ${r.id}</title>
+      <style>
+        body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+        h1{color:#569cd6;font-size:18px}
+        h2{color:#4ec9b0;font-size:16px;margin-top:20px}
+        .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+        .label{color:#9cdcfe}
+        .value{color:#ce9178;font-weight:bold}
+        .recommendation{background:#2d2d2d;padding:12px;margin:10px 0;border-left:3px solid #4ec9b0;color:#d4d4d4}
+      </style></head><body>
+      <h1>Physicochemical Profiling v3.0 — ${r.id}</h1>
+      
+      <h2>Acid-Base Properties</h2>
+      <div class="metric"><span class="label">pKa (acid):</span> <span class="value">${r.pka_acid !== null ? r.pka_acid.toFixed(2) : 'N/A'}</span></div>
+      <div class="metric"><span class="label">pKa (base):</span> <span class="value">${r.pka_base !== null ? r.pka_base.toFixed(2) : 'N/A'}</span></div>
+      
+      <h2>Solubility (ESOL)</h2>
+      <div class="metric"><span class="label">LogS:</span> <span class="value">${r.logS.toFixed(2)}</span></div>
+      <div class="metric"><span class="label">Solubility Class:</span> <span class="value">${r.solubility_class}</span></div>
+      
+      <h2>BCS Classification (FDA)</h2>
+      <div class="metric"><span class="label">BCS Class:</span> <span class="value">${r.bcs_class}</span></div>
+      
+      <h2>Ionization State at pH ${r.ionization_state.ph}</h2>
+      <div class="metric"><span class="label">Protonated:</span> <span class="value">${r.ionization_state.protonated_percent.toFixed(1)}%</span></div>
+      <div class="metric"><span class="label">Deprotonated:</span> <span class="value">${r.ionization_state.deprotonated_percent.toFixed(1)}%</span></div>
+      <div class="metric"><span class="label">Neutral:</span> <span class="value">${r.ionization_state.neutral_percent.toFixed(1)}%</span></div>
+      
+      <h2>Formulation Recommendation</h2>
+      <div class="recommendation">${r.formulation_recommendation}</div>
+      
+      <p style="margin-top:30px;color:#808080">Engine: ${result.quantum_engine} | Time: ${result.computation_time_ms.toFixed(2)} ms</p>
+      </body></html>`;
+        const panel = vscode.window.createWebviewPanel("absolutePhysChem", `PhysChem v3.0 — ${r.id}`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = html;
+    }
+    catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        vscode.window.showErrorMessage(`PhysChem profiling failed: ${msg}`);
+    }
+}
+// ─── Pharma v3.0: Export Screening Hits ───────────────────────────────────────
+async function computeExport() {
+    const format = await vscode.window.showQuickPick(["csv", "tsv"], { title: "Export Format", placeHolder: "Select file format" });
+    if (!format)
+        return;
+    const filename = await vscode.window.showInputBox({
+        title: "Filename",
+        prompt: "Output filename (without extension)",
+        value: "screening_hits",
+        validateInput: (v) => (v.trim().length === 0 ? "Enter filename" : null),
+    });
+    if (!filename)
+        return;
+    // In real implementation, this would get hits from previous screening
+    // For now, we'll use placeholder data to demonstrate the feature
+    const usePlaceholder = await vscode.window.showInformationMessage("Export requires screening results. Use placeholder data for demo?", "Yes", "No");
+    if (usePlaceholder !== "Yes") {
+        vscode.window.showInformationMessage("Run Drug Screening first, then export will use those results.");
+        return;
+    }
+    // Placeholder hits for demonstration
+    const hits = [
+        {
+            id: "Ibuprofen",
+            binding_energy_kcal_mol: -9.5,
+            ic50_nm: 10.0,
+            pic50: 8.0,
+            qed_score: 0.85,
+            drug_potency_class: "VERY_POTENT",
+            lipinski_compliant: true,
+            drug_size_class: "SMALL",
+            oral_bioavailability_class: "HIGH",
+            selectivity_index: 5.2,
+            herg_risk: "LOW",
+            cyp3a4_risk: "LOW",
+            tpsa_estimate_A2: 75.5,
+            pains_alert: { type: "NONE", count: 0, details: [] },
+        },
+        {
+            id: "Aspirin",
+            binding_energy_kcal_mol: -8.2,
+            ic50_nm: 100.0,
+            pic50: 7.0,
+            qed_score: 0.72,
+            drug_potency_class: "POTENT",
+            lipinski_compliant: true,
+            drug_size_class: "SMALL",
+            oral_bioavailability_class: "HIGH",
+            selectivity_index: 3.1,
+            herg_risk: "LOW",
+            cyp3a4_risk: "MEDIUM",
+            tpsa_estimate_A2: 63.6,
+            pains_alert: { type: "NONE", count: 0, details: [] },
+        }
+    ];
+    try {
+        // Real /pharma/export (api/routes/pharma.py::export_hits) streams a raw
+        // CSV/TSV file body (StreamingResponse) — there is no JSON wrapper with
+        // content/row_count/column_count/engine fields, so this uses the raw
+        // text client instead of the JSON apiRequest().
+        const content = await apiRequestRaw("POST", "/api/v1/pharma/export", { hits, format, filename });
+        const lines = content.trimEnd().split("\n");
+        const rowCount = Math.max(0, lines.length - 1); // minus header
+        const columnCount = lines.length > 0 ? lines[0].split(format === "csv" ? "," : "\t").length : 0;
+        const preview = lines.slice(0, 5).join("\n");
+        const html = `
+      <!DOCTYPE html><html><head><title>Export v3.0</title>
+      <style>
+        body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+        h1{color:#569cd6;font-size:18px}
+        .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+        .label{color:#9cdcfe}
+        .value{color:#ce9178;font-weight:bold}
+        pre{background:#2d2d2d;padding:12px;margin:10px 0;overflow-x:auto;color:#d4d4d4}
+      </style></head><body>
+      <h1>Export Screening Hits v3.0</h1>
+      <div class="metric"><span class="label">Format:</span> <span class="value">${format.toUpperCase()}</span></div>
+      <div class="metric"><span class="label">Filename:</span> <span class="value">${escHtml(filename)}.${format}</span></div>
+      <div class="metric"><span class="label">Rows:</span> <span class="value">${rowCount}</span></div>
+      <div class="metric"><span class="label">Columns:</span> <span class="value">${columnCount}</span></div>
+      <h2>Preview (first 5 rows)</h2>
+      <pre>${escHtml(preview)}</pre>
+      </body></html>`;
+        const panel = vscode.window.createWebviewPanel("absoluteExport", `Export v3.0 — ${filename}`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = html;
+        // Offer to save file
+        const savePath = await vscode.window.showSaveDialog({
+            filters: { [format.toUpperCase()]: [format] },
+            saveLabel: "Save Export",
+        });
+        if (savePath) {
+            const fs = require('fs');
+            fs.writeFileSync(savePath.fsPath, content);
+            vscode.window.showInformationMessage(`Exported ${rowCount} hits to ${savePath.fsPath}`);
+        }
+    }
+    catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        vscode.window.showErrorMessage(`Export failed: ${msg}`);
+    }
+}
+// ─── Pharma v3.0: Help & Documentation ────────────────────────────────────────
+async function showPharmaHelp() {
+    const helpHtml = `
+    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Pharma v3.0 Help</title>
+    <style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4;max-width:900px;margin:0 auto}
+      h1{color:#569cd6;font-size:20px;border-bottom:2px solid #569cd6;padding-bottom:10px}
+      h2{color:#4ec9b0;font-size:16px;margin-top:30px}
+      h3{color:#ce9178;font-size:14px;margin-top:20px}
+      .module{background:#2d2d2d;padding:15px;margin:10px 0;border-left:4px solid #569cd6}
+      .endpoint{background:#3c3c3c;padding:8px 12px;margin:5px 0;color:#9cdcfe;font-size:12px}
+      code{background:#3c3c3c;padding:2px 6px;color:#ce9178;font-size:12px}
+      ul{line-height:1.8}
+      li{margin:5px 0}
+      .note{background:#2d2d2d;padding:12px;margin:15px 0;border-left:4px solid #dcdcaa;color:#dcdcaa}
+      table{width:100%;border-collapse:collapse;margin:10px 0}
+      th,td{padding:8px;text-align:left;border-bottom:1px solid #3c3c3c}
+      th{color:#569cd6;background:#2d2d2d}
+    </style></head><body>
+    
+    <h1>🧬 A.B.S.O.L.U.T.E. Pharma v3.0 — Help & Documentation</h1>
+    
+    <div class="note">
+      <strong>Pharmaceutical Module v3.0</strong> — Quantum drug discovery platform with 6 submodules for AI-powered drug screening, ADMET profiling, and molecular analysis.
+    </div>
+
+    <h2>📦 Available Commands</h2>
+    
+    <div class="module">
+      <h3>1. Drug Screening (Virtual Screening)</h3>
+      <div class="endpoint">POST /api/v1/pharma/screen</div>
+      <p><strong>Purpose:</strong> Screen compound library against target protein using O(1) amplitude amplification</p>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>IC50/pIC50 calculation (Cheng-Prusoff relation at 37°C)</li>
+        <li>QED scoring (Bickerton 2012, 8 properties)</li>
+        <li>Potency classification: ULTRA_POTENT → INACTIVE</li>
+        <li>PAINS alerts (Baell & Holloway 2010)</li>
+        <li>Lipinski's Rule of Five compliance</li>
+        <li>Reference compound comparison (ΔΔG analysis)</li>
+      </ul>
+      <p><strong>Example:</strong></p>
+      <code>
+        Target: COX-2<br>
+        Compounds: 1,000<br>
+        Threshold: -8.0 kcal/mol<br>
+        Reference: Celecoxib (IC50=40 nM)
+      </code>
+    </div>
+
+    <div class="module">
+      <h3>2. ADMET Profiling</h3>
+      <div class="endpoint">POST /api/v1/pharma/admet</div>
+      <p><strong>Purpose:</strong> Predict Absorption, Distribution, Metabolism, Excretion, Toxicity</p>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>Categorical risk panels: HIGH / MEDIUM / LOW</li>
+        <li>Overall verdict: GOOD / FAIR / POOR</li>
+        <li>hERG/CYP3A4 risk prediction</li>
+        <li>Actionable improvement suggestions</li>
+      </ul>
+      <p><strong>Example:</strong></p>
+      <code>
+        Compound: Ibuprofen<br>
+        MW: 206.3 g/mol, LogP: 3.97<br>
+        Result: GOOD (all panels LOW risk)
+      </code>
+    </div>
+
+    <div class="module">
+      <h3>3. PhysChem Profiling</h3>
+      <div class="endpoint">POST /api/v1/pharma/physicochemistry</div>
+      <p><strong>Purpose:</strong> Physicochemical properties and formulation guidance</p>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>pKa prediction (QSAR-based)</li>
+        <li>LogS solubility (ESOL, Delaney 2004)</li>
+        <li>Henderson-Hasselbalch ionization states</li>
+        <li>BCS classification (FDA, Amidon 1995)</li>
+        <li>Formulation recommendations</li>
+      </ul>
+      <p><strong>Example:</strong></p>
+      <code>
+        Compound: Aspirin<br>
+        pKa: 3.5 (acid), LogS: -1.2<br>
+        BCS Class: II (Low solubility, High permeability)
+      </code>
+    </div>
+
+    <div class="module">
+      <h3>4. Protein Folding</h3>
+      <div class="endpoint">POST /api/v1/pharma/fold</div>
+      <p><strong>Purpose:</strong> Predict protein folding conformation</p>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>Minimum energy conformation</li>
+        <li>Secondary structure: helix / sheet / coil fractions</li>
+        <li>Melting temperature (Tm)</li>
+        <li>Radius of gyration (Rg)</li>
+        <li>pH/temperature corrections</li>
+      </ul>
+      <p><strong>Example:</strong></p>
+      <code>
+        Sequence: MKTLLILAVLQGSQASATEK<br>
+        E_min: -45.2 kcal/mol<br>
+        Secondary: 40% helix, 30% sheet, 30% coil
+      </code>
+    </div>
+
+    <div class="module">
+      <h3>5. VQE (Quantum Chemistry)</h3>
+      <div class="endpoint">POST /api/v1/pharma/vqe</div>
+      <p><strong>Purpose:</strong> Variational Quantum Eigensolver for ground-state energy</p>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>Ground-state energy (Hartree/eV)</li>
+        <li>HOMO-LUMO gap</li>
+        <li>Convergence analysis</li>
+        <li>24 supported molecules</li>
+        <li>3 basis sets: sto-3g, 3-21g, 6-31g</li>
+      </ul>
+      <p><strong>Example:</strong></p>
+      <code>
+        Molecule: H2O<br>
+        Basis: sto-3g<br>
+        E_0: -74.96 Ha, HOMO-LUMO: 0.45 Ha
+      </code>
+    </div>
+
+    <div class="module">
+      <h3>6. Export (CSV/TSV)</h3>
+      <div class="endpoint">POST /api/v1/pharma/export</div>
+      <p><strong>Purpose:</strong> Export screening hits to spreadsheet format</p>
+      <p><strong>Features:</strong></p>
+      <ul>
+        <li>14-column format (all screening metrics)</li>
+        <li>CSV or TSV format</li>
+        <li>Ready for Excel/R/Python analysis</li>
+      </ul>
+      <p><strong>Columns:</strong></p>
+      <table>
+        <tr><th>#</th><th>Column</th><th>Description</th></tr>
+        <tr><td>1</td><td>ID</td><td>Compound identifier</td></tr>
+        <tr><td>2</td><td>Binding Energy</td><td>kcal/mol</td></tr>
+        <tr><td>3</td><td>IC50</td><td>nM</td></tr>
+        <tr><td>4</td><td>pIC50</td><td>-log10(IC50)</td></tr>
+        <tr><td>5</td><td>QED</td><td>0-1 score</td></tr>
+        <tr><td>6</td><td>Potency Class</td><td>ULTRA_POTENT → INACTIVE</td></tr>
+        <tr><td>7</td><td>Lipinski</td><td>Yes/No</td></tr>
+        <tr><td>8</td><td>Drug Size</td><td>SMALL/MEDIUM/LARGE</td></tr>
+        <tr><td>9</td><td>Oral Bioavailability</td><td>HIGH/MEDIUM/LOW</td></tr>
+        <tr><td>10</td><td>Selectivity Index</td><td>Ratio</td></tr>
+        <tr><td>11</td><td>hERG Risk</td><td>LOW/MEDIUM/HIGH</td></tr>
+        <tr><td>12</td><td>CYP3A4 Risk</td><td>LOW/MEDIUM/HIGH</td></tr>
+        <tr><td>13</td><td>TPSA</td><td>Å²</td></tr>
+        <tr><td>14</td><td>PAINS Alerts</td><td>Type/Count</td></tr>
+      </table>
+    </div>
+
+    <h2>🔬 Scientific References</h2>
+    <ul>
+      <li><strong>Cheng-Prusoff:</strong> IC50 to Ki conversion (Biochem Pharmacol, 1973)</li>
+      <li><strong>Bickerton 2012:</strong> QED scoring (Nature Chemistry, 4:90-98)</li>
+      <li><strong>Baell & Holloway 2010:</strong> PAINS filters (J Med Chem, 53:2719-2740)</li>
+      <li><strong>Ertl 2000:</strong> TPSA estimation (J Med Chem, 43:3714-3717)</li>
+      <li><strong>Delaney 2004:</strong> ESOL solubility (J Chem Inf Comput Sci, 44:1004-1012)</li>
+      <li><strong>Amidon 1995:</strong> BCS classification (Pharm Res, 12:413-420)</li>
+    </ul>
+
+    <h2>💡 Tips</h2>
+    <div class="note">
+      <ul>
+        <li><strong>Screening:</strong> Use reference compounds to compare potency relative to known drugs</li>
+        <li><strong>ADMET:</strong> Look for POOR verdicts and follow improvement suggestions</li>
+        <li><strong>PhysChem:</strong> BCS Class II compounds need solubility enhancement strategies</li>
+        <li><strong>Folding:</strong> Provide actual amino acid sequences for accurate predictions</li>
+        <li><strong>VQE:</strong> Start with sto-3g basis set for quick results, then refine with 6-31g</li>
+        <li><strong>Export:</strong> Run screening first, then export results for further analysis</li>
+      </ul>
+    </div>
+
+    <h2>📊 Potency Classification</h2>
+    <table>
+      <tr><th>Class</th><th>pIC50</th><th>IC50 Range</th><th>Interpretation</th></tr>
+      <tr><td>ULTRA_POTENT</td><td>≥9.0</td><td>≤1 nM</td><td>Extremely potent</td></tr>
+      <tr><td>VERY_POTENT</td><td>≥8.0</td><td>1-10 nM</td><td>Highly potent</td></tr>
+      <tr><td>POTENT</td><td>≥7.0</td><td>10-100 nM</td><td>Good potency</td></tr>
+      <tr><td>MODERATE</td><td>≥6.0</td><td>100-1000 nM</td><td>Moderate activity</td></tr>
+      <tr><td>WEAK</td><td>≥5.0</td><td>1-10 μM</td><td>Weak activity</td></tr>
+      <tr><td>INACTIVE</td><td>&lt;5.0</td><td>&gt;10 μM</td><td>Low/No activity</td></tr>
+    </table>
+
+    <p style="margin-top:40px;color:#808080;text-align:center">
+      A.B.S.O.L.U.T.E. Pharma v3.0 | Quantum Drug Discovery Platform<br>
+      O(1) Amplitude Amplification | RealityForge Ω-7 MAXIMA
+    </p>
+    
+    </body></html>`;
+    const panel = vscode.window.createWebviewPanel("absolutePharmaHelp", "Pharma v3.0 Help & Documentation", vscode.ViewColumn.One, { enableScripts: false });
+    panel.webview.html = helpHtml;
+}
+// ─── Pharma-Chem Commands (api/routes/pharma_chem.py) ────────────────────────
+// Lab-facing lookups: write a name/SMILES/gene, get a full profile back via
+// live PubChem/AlphaFold/UniProt resolution + the shared VITAEngine.
+async function computePharmaChemLookup() {
+    const molecule = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Molecule Lookup (PubChem)",
+        prompt: "Name, SMILES, formula, or PubChem CID",
+        value: "Ibuprofen",
+        placeHolder: "Ibuprofen | CC(C)CC1=CC=C(C=C1)C(C)C(=O)O | C13H18O2 | 3672",
+        validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+    });
+    if (!molecule)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/pharma-chem/lookup", { molecule, run_admet: false });
+        vscode.window.showInformationMessage(`${result.resolved.name} (${result.resolved.formula}, MW=${result.resolved.mw.toFixed(2)}) | EN=${result.chemistry.electronegativity?.toFixed(3) ?? "N/A"} | Engine=${result.aqoe_computation.engine} | ${result.computation_ms.toFixed(1)}ms`, ...(result.pubchem_url ? ["Open in PubChem"] : [])).then((action) => {
+            if (action === "Open in PubChem" && result.pubchem_url) {
+                vscode.env.openExternal(vscode.Uri.parse(result.pubchem_url));
+            }
+        });
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Molecule lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computePharmaChemBatchLookup() {
+    const namesInput = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Batch Molecule Lookup",
+        prompt: "Comma-separated names or SMILES (max 200)",
+        value: "Ibuprofen, Aspirin, Paracetamol",
+        validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+    });
+    if (!namesInput)
+        return;
+    const molecules = namesInput.split(",").map((s) => s.trim()).filter(Boolean);
+    try {
+        const result = await apiRequest("POST", "/api/v1/pharma-chem/batch-lookup", { molecules, top_n: 10 });
+        const preview = result.top_drug_like.map((m) => `${m.query} (${m.mw?.toFixed(1) ?? "?"} Da)`).join(", ");
+        vscode.window.showInformationMessage(`Found ${result.found}/${result.queried} | Top drug-like: ${preview || "none"} | ${result.computation_ms.toFixed(1)}ms`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Batch lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computePharmaChemProtein() {
+    const protein = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Protein Lookup (AlphaFold / UniProt)",
+        prompt: "Name, gene, or UniProt ID",
+        value: "insulin",
+        placeHolder: "insulin | BRCA1 | P01308",
+        validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+    });
+    if (!protein)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/pharma-chem/protein", { protein });
+        const panel = vscode.window.createWebviewPanel("absoluteProteinLookup", `Protein — ${result.protein.protein_name || protein}`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = `<!DOCTYPE html><html><head><title>Protein Lookup</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+      .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+      pre{background:#2d2d2d;padding:12px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+    </style></head><body>
+      <h1>${escHtml(result.protein.protein_name || protein)}</h1>
+      <div class="metric"><span class="label">UniProt ID:</span> <span class="value">${result.protein.uniprot_id ?? "N/A"}</span></div>
+      <div class="metric"><span class="label">Sequence Length:</span> <span class="value">${result.protein.sequence_length} aa</span></div>
+      <div class="metric"><span class="label">AlphaFold pLDDT:</span> <span class="value">${result.protein.plddt_score?.toFixed(1) ?? "N/A"}</span></div>
+      <div class="metric"><span class="label">Function:</span> <span class="value">${escHtml(result.function ?? "N/A")}</span></div>
+      <h2 style="color:#9cdcfe;font-size:14px">Sequence Preview</h2>
+      <pre>${escHtml(result.sequence_preview)}</pre>
+      <p style="margin-top:20px;color:#808080">${result.computation_ms.toFixed(1)}ms</p>
+    </body></html>`;
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Protein lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+// ─── Pharma Discovery / Cascade / Chemistry / Toxicity Commands ──────────────
+async function computePharmaDiscoveryScreen() {
+    const target = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Drug Discovery Pipeline",
+        prompt: "Drug target (e.g. EGFR, BCL-2, SARS-CoV-2 main protease)",
+        value: "EGFR",
+        validateInput: (v) => (v.trim().length < 2 ? "Enter a target name" : null),
+    });
+    if (!target)
+        return;
+    const nCompounds = await vscode.window.showInputBox({
+        title: "Synthetic Demo Library Size",
+        prompt: "Ignored if you later enable real-library mode via the web portal",
+        value: "1000000",
+        validateInput: (v) => { const n = parseInt(v); return n >= 100 ? null : "Enter >= 100"; },
+    });
+    if (!nCompounds)
+        return;
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `A.B.S.O.L.U.T.E.: Running discovery pipeline for ${target}…` }, async () => {
+        try {
+            const result = await apiRequest("POST", "/api/v1/pharma/discovery/screen", {
+                target, n_compounds: parseInt(nCompounds), qubits: 1023,
+                certify: false, system_id: "vscode-discovery", top_k: 10,
+            });
+            const panel = vscode.window.createWebviewPanel("absoluteDiscovery", `Drug Discovery — ${target}`, vscode.ViewColumn.Two, { enableScripts: false });
+            panel.webview.html = `<!DOCTYPE html><html><head><title>Drug Discovery</title><style>
+          body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+          h1{color:#569cd6;font-size:18px}
+          .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+          .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}.success{color:#4ec9b0}
+          p{font-size:12px;color:#808080;margin-top:20px}
+        </style></head><body>
+          <h1>Drug Discovery Pipeline — ${escHtml(target)}</h1>
+          <div class="metric"><span class="label">Status:</span> <span class="value">${result.status}</span></div>
+          <div class="metric"><span class="label">Data Source:</span> <span class="value">${result.data_source}</span></div>
+          <div class="metric"><span class="label">Screened / Evaluated:</span> <span class="value">${result.n_screened.toLocaleString()} / ${result.n_evaluated.toLocaleString()} (${result.savings_pct.toFixed(2)}% savings)</span></div>
+          <div class="metric"><span class="label">Best Binding Affinity:</span> <span class="value success">${result.best_compound.binding_affinity_kcal_mol.toFixed(2)} kcal/mol</span></div>
+          <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${(result.holomisha_certainty * 100).toFixed(2)}%</span></div>
+          <div class="metric"><span class="label">Total Time:</span> <span class="value">${result.total_time_ms.toFixed(1)} ms</span></div>
+          <p>${escHtml(result.breakthrough_note)}</p>
+        </body></html>`;
+        }
+        catch (err) {
+            vscode.window.showErrorMessage(`Discovery pipeline failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    });
+}
+async function computePharmaCascadeScreen() {
+    const target = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Multi-Stage Cascade Screening",
+        prompt: "Target protein",
+        value: "ACE2",
+        validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+    });
+    if (!target)
+        return;
+    const nCompounds = await vscode.window.showInputBox({
+        title: "Compound Library Size",
+        value: "10000",
+        validateInput: (v) => { const n = parseInt(v); return n >= 100 && n <= 1000000 ? null : "Enter 100-1,000,000"; },
+    });
+    if (!nCompounds)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/pharma/cascade-screen", {
+            n_compounds: parseInt(nCompounds), qubits: 1000, target, top_k_final: 20, certify: false,
+        });
+        vscode.window.showInformationMessage(`Cascade ${result.cascade_id}: ${result.total_input.toLocaleString()} → ${result.precognition_sample.toLocaleString()} (Precognition) → ${result.cascade_efficiency.final_candidates} final (${result.cascade_efficiency.reduction_factor} reduction) | ${result.processing_ms.toFixed(1)}ms`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Cascade screening failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeChemistry() {
+    const operation = await vscode.window.showQuickPick(["vqe_compute", "bond_analysis", "reaction_kinetics", "protein_folding",
+        "reaction_enthalpy", "electronegativity", "ionization_potential"], { title: "A.B.S.O.L.U.T.E.: Unified Chemistry Engine — Operation" });
+    if (!operation)
+        return;
+    const body = { operation };
+    if (["vqe_compute", "bond_analysis", "electronegativity", "ionization_potential"].includes(operation)) {
+        const molecule = await vscode.window.showInputBox({ title: "Molecule Formula", value: "H2O", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+        if (!molecule)
+            return;
+        body.molecule = molecule;
+    }
+    else if (operation === "reaction_kinetics") {
+        const reaction = await vscode.window.showInputBox({ title: "Reaction (e.g. CH4+O2)", value: "CH4+O2", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+        if (!reaction)
+            return;
+        body.reaction = reaction;
+    }
+    else if (operation === "protein_folding") {
+        const sequence = await vscode.window.showInputBox({ title: "Amino Acid Sequence", value: "MKTAYIAKQRQ", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+        if (!sequence)
+            return;
+        body.sequence = sequence;
+    }
+    else if (operation === "reaction_enthalpy") {
+        const reactants = await vscode.window.showInputBox({ title: "Reactants (comma-separated formulas)", value: "CH4,O2" });
+        const products = await vscode.window.showInputBox({ title: "Products (comma-separated formulas)", value: "CO2,H2O" });
+        if (!reactants || !products)
+            return;
+        body.reactants = reactants.split(",").map((s) => s.trim());
+        body.products = products.split(",").map((s) => s.trim());
+    }
+    try {
+        const result = await apiRequest("POST", "/api/v1/chemistry", body);
+        const panel = vscode.window.createWebviewPanel("absoluteChemistry", `Chemistry — ${operation}`, vscode.ViewColumn.Two, { enableScripts: false });
+        const rows = Object.entries(result.result)
+            .filter(([, v]) => typeof v === "number" || typeof v === "string" || typeof v === "boolean")
+            .map(([k, v]) => `<div class="metric"><span class="label">${escHtml(k)}:</span> <span class="value">${escHtml(String(v))}</span></div>`)
+            .join("");
+        panel.webview.html = `<!DOCTYPE html><html><head><title>Chemistry</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+      .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+    </style></head><body>
+      <h1>Chemistry — ${escHtml(operation)}</h1>
+      ${rows}
+      <div class="metric"><span class="label">Engine:</span> <span class="value">${result.quantum_engine ?? "N/A"} | Qubits: ${result.qubits_used ?? "N/A"} | ${result.computation_time.toFixed(2)}ms</span></div>
+    </body></html>`;
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Chemistry computation failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computePharmaToxicityPredict() {
+    const smiles = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Toxicity Prediction (Tox21, AQUA transformer)",
+        prompt: "SMILES string",
+        value: "CC(=O)OC1=CC=CC=C1C(=O)O",
+        placeHolder: "Aspirin: CC(=O)OC1=CC=CC=C1C(=O)O",
+        validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+    });
+    if (!smiles)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/pharma/toxicity-predict", { smiles });
+        const panel = vscode.window.createWebviewPanel("absoluteToxicity", "Toxicity Prediction (Tox21)", vscode.ViewColumn.Two, { enableScripts: false });
+        const rows = Object.entries(result.predictions)
+            .sort(([, a], [, b]) => b - a)
+            .map(([task, prob]) => {
+            const cls = prob >= 0.5 ? "error" : prob >= 0.3 ? "warn" : "ok";
+            return `<div class="metric"><span class="label">${escHtml(task)}:</span> <span class="value ${cls}">${(prob * 100).toFixed(1)}%</span></div>`;
+        }).join("");
+        panel.webview.html = `<!DOCTYPE html><html><head><title>Toxicity</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+      .label{color:#9cdcfe}.value{font-weight:bold}
+      .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
+    </style></head><body>
+      <h1>Tox21 Toxicity Prediction</h1>
+      <div class="metric"><span class="label">SMILES:</span> <span class="value">${escHtml(result.smiles)}</span></div>
+      ${rows}
+      <p style="margin-top:20px;color:#808080">${result.computation_time_ms.toFixed(1)}ms</p>
+    </body></html>`;
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Toxicity prediction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 }
 // ─── Government Module Commands ───────────────────────────────────────────────
@@ -760,7 +1418,7 @@ async function optimizeBudget() {
             optimization_target: target,
         });
         const panel = vscode.window.createWebviewPanel("absoluteBudget", "A.B.S.O.L.U.T.E. Budget Optimization", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = budgetHtml(result.result);
+        panel.webview.html = budgetHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -779,22 +1437,24 @@ async function detectFraud() {
     });
     if (!recordCount)
         return;
-    const sensitivity = await vscode.window.showQuickPick(["low", "medium", "high"], { title: "Detection Sensitivity" });
+    const sensitivity = await vscode.window.showQuickPick(["low", "balanced", "high"], { title: "Detection Sensitivity" });
     if (!sensitivity)
         return;
     try {
         const result = await apiRequest("POST", "/api/v1/government/audit", {
             records: Array(parseInt(recordCount)).fill({
-                record_id: "proc_1",
-                price: 100000,
-                bidders: 3,
-                award_time_days: 30,
-                category: "infrastructure",
+                contract_id: "proc_1",
+                supplier: "Supplier Co.",
+                amount: 100000,
+                department: "Ministry",
+                category: "Construction",
+                num_bidders: 3,
+                days_to_award: 30,
             }),
             sensitivity: sensitivity,
         });
         const panel = vscode.window.createWebviewPanel("absoluteAudit", "A.B.S.O.L.U.T.E. Fraud Detection", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = auditHtml(result.result);
+        panel.webview.html = auditHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -815,19 +1475,20 @@ async function optimizeUrban() {
         return;
     try {
         const result = await apiRequest("POST", "/api/v1/government/urban", {
-            nodes: Array(parseInt(nodeCount)).fill({
-                node_id: "node_1",
-                node_type: "bridge",
+            nodes: Array.from({ length: parseInt(nodeCount) }, (_, i) => ({
+                node_id: `node_${i + 1}`,
+                node_type: "transport",
+                lat: 50.45 + (Math.random() - 0.5) * 0.3,
+                lon: 30.52 + (Math.random() - 0.5) * 0.3,
                 capacity: 1000,
-                current_load: 800,
-                condition: 0.7,
-            }),
+                current_load_pct: 80.0,
+            })),
             population: 1000000,
-            goals: ["safety", "efficiency"],
-            budget: 500,
+            optimization_goals: ["accessibility", "load_balance", "maintenance"],
+            budget_available_m: 500,
         });
         const panel = vscode.window.createWebviewPanel("absoluteUrbanPlan", "A.B.S.O.L.U.T.E. Urban Planning", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = urbanPlanHtml(result.result);
+        panel.webview.html = urbanPlanHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -877,103 +1538,11 @@ async function dispatchEmergency() {
             }),
         });
         const panel = vscode.window.createWebviewPanel("absoluteEmergency", "A.B.S.O.L.U.T.E. Emergency Dispatch", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = emergencyHtml(result.result);
+        panel.webview.html = emergencyHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         vscode.window.showErrorMessage(`Emergency dispatch failed: ${msg}`);
-    }
-}
-// ─── Defense Module Commands ──────────────────────────────────────────────────
-async function detectThreats() {
-    const eventCount = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Threat Detection",
-        prompt: "Number of network events",
-        value: "1000",
-        validateInput: (v) => {
-            const n = parseInt(v);
-            return n > 0 ? null : "Enter positive number";
-        },
-    });
-    if (!eventCount)
-        return;
-    const depth = await vscode.window.showQuickPick(["quick", "standard", "deep"], { title: "Analysis Depth" });
-    if (!depth)
-        return;
-    try {
-        const result = await apiRequest("POST", "/api/v1/defense/threat", {
-            events: Array(parseInt(eventCount)).fill({
-                event_id: "evt_1",
-                source_ip: "192.168.1.100",
-                dest_port: 443,
-                protocol: "TCP",
-                bytes_transferred: 5000,
-                duration_ms: 1000,
-                packets_per_sec: 100,
-                is_encrypted: true,
-            }),
-            analysis_depth: depth,
-        });
-        const panel = vscode.window.createWebviewPanel("absoluteThreat", "A.B.S.O.L.U.T.E. Threat Detection", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = threatHtml(result.result);
-    }
-    catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Threat detection failed: ${msg}`);
-    }
-}
-async function analyzeIntelligence() {
-    const sourceCount = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Intelligence Analysis",
-        prompt: "Number of intelligence sources",
-        value: "50",
-        validateInput: (v) => {
-            const n = parseInt(v);
-            return n > 0 ? null : "Enter positive number";
-        },
-    });
-    if (!sourceCount)
-        return;
-    try {
-        const result = await apiRequest("POST", "/api/v1/defense/intel", {
-            sources: Array(parseInt(sourceCount)).fill({
-                source_id: "src_1",
-                type: "signals",
-                content: "intelligence_data",
-                confidence: 0.8,
-            }),
-        });
-        vscode.window.showInformationMessage(`Intelligence analysis complete. Patterns: ${result.result?.patterns_identified || 0}`);
-    }
-    catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Intelligence analysis failed: ${msg}`);
-    }
-}
-async function assessCrypto() {
-    const algoCount = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: Crypto Assessment",
-        prompt: "Number of algorithms to test",
-        value: "10",
-        validateInput: (v) => {
-            const n = parseInt(v);
-            return n > 0 ? null : "Enter positive number";
-        },
-    });
-    if (!algoCount)
-        return;
-    try {
-        const result = await apiRequest("POST", "/api/v1/defense/crypto", {
-            algorithms: Array(parseInt(algoCount)).fill({
-                algorithm: "RSA",
-                key_size: 2048,
-            }),
-        });
-        vscode.window.showInformationMessage(`Crypto assessment complete. Risk: ${result.result?.overall_risk_score || "N/A"}`);
-    }
-    catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Crypto assessment failed: ${msg}`);
     }
 }
 // ─── Energy Grid Module Commands ──────────────────────────────────────────────
@@ -989,22 +1558,24 @@ async function optimizeEnergyGrid() {
     });
     if (!nodeCount)
         return;
-    const goal = await vscode.window.showQuickPick(["cost", "stability", "renewable", "balanced"], { title: "Optimization Goal" });
-    if (!goal)
+    const targetRenewable = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Energy Grid Optimization",
+        prompt: "Target renewable integration (%)",
+        value: "60",
+        validateInput: (v) => { const n = parseFloat(v); return n >= 0 && n <= 100 ? null : "Enter 0-100"; },
+    });
+    if (!targetRenewable)
         return;
     try {
         const result = await apiRequest("POST", "/api/v1/energy/grid/optimize", {
-            nodes: Array(parseInt(nodeCount)).fill({
-                node_id: "node_1",
-                node_type: "substation",
-                current_load_mw: 50.0,
-                capacity_mw: 100.0,
-                renewable_pct: 30.0,
-            }),
-            optimization_goal: goal,
+            n_nodes: parseInt(nodeCount),
+            qubits: 1023,
+            certify: false,
+            system_id: "vscode-energy-grid",
+            target_renewable_pct: parseFloat(targetRenewable),
         });
         const panel = vscode.window.createWebviewPanel("absoluteEnergy", "A.B.S.O.L.U.T.E. Energy Grid Optimization", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = energyGridHtml(result.result);
+        panel.webview.html = energyGridHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1037,28 +1608,37 @@ async function benchmarkEnergyGrid() {
 }
 // ─── UIT Module Commands ──────────────────────────────────────────────────────
 async function synthesizeUIT() {
-    const channelCount = await vscode.window.showInputBox({
-        title: "A.B.S.O.L.U.T.E.: UIT Synthesis",
-        prompt: "Number of input/output channels",
-        value: "8",
-        validateInput: (v) => {
-            const n = parseInt(v);
-            return n > 0 ? null : "Enter positive number";
-        },
-    });
-    if (!channelCount)
+    // Real endpoint (api/routes/uit.py::UITRequest) is a Universal Inverse
+    // Transducer: given a target property value, it synthesizes the
+    // parameter recipe (e.g. molecular descriptors) that achieves it —
+    // not a generic "channel count" signal-processing op.
+    const domain = await vscode.window.showQuickPick(["pharma", "materials", "chemical", "defense", "energy"], { title: "A.B.S.O.L.U.T.E.: UIT Synthesis — Domain" });
+    if (!domain)
         return;
-    const transType = await vscode.window.showQuickPick(["linear", "nonlinear", "adaptive", "optimal"], { title: "Transformation Type" });
-    if (!transType)
+    const targetTypesByDomain = {
+        pharma: ["binding_affinity_kcal_mol", "solubility_mg_l", "oral_bioavailability"],
+        materials: ["tensile_strength_mpa", "hardness_hv", "thermal_conductivity_w_mk"],
+        chemical: ["reaction_yield_pct", "selectivity_pct", "space_time_yield_g_l_h"],
+        defense: ["rcs_reduction_db", "thermal_reduction_pct", "acoustic_reduction_db"],
+        energy: ["energy_density_wh_kg", "power_density_w_kg", "cycle_life"],
+    };
+    const targetType = await vscode.window.showQuickPick(targetTypesByDomain[domain], { title: "Target Property" });
+    if (!targetType)
+        return;
+    const targetValue = await vscode.window.showInputBox({
+        title: "Target Value", value: "-10.5",
+        validateInput: (v) => (isNaN(parseFloat(v)) ? "Number required" : null),
+    });
+    if (!targetValue)
         return;
     try {
         const result = await apiRequest("POST", "/api/v1/uit/synthesize", {
-            input_channels: parseInt(channelCount),
-            output_channels: parseInt(channelCount),
-            transformation_type: transType,
+            domain, target_type: targetType, target_value: parseFloat(targetValue),
+            qubits: 512, max_iterations: 300, convergence_tolerance: 1e-3,
+            certify: false, system_id: "vscode-uit",
         });
         const panel = vscode.window.createWebviewPanel("absoluteUIT", "A.B.S.O.L.U.T.E. UIT Synthesis", vscode.ViewColumn.Two, { enableScripts: false });
-        panel.webview.html = uitHtml(result.result);
+        panel.webview.html = uitHtml(result);
     }
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1087,6 +1667,295 @@ async function benchmarkUIT() {
     catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         vscode.window.showErrorMessage(`UIT benchmark failed: ${msg}`);
+    }
+}
+// ─── Government v4.0 Commands ─────────────────────────────────────────────────
+async function computeGovTaxGap() {
+    const sectors = await vscode.window.showInputBox({ title: "Number of Tax Sectors", value: "10", validateInput: (v) => { const n = parseInt(v); return n >= 2 ? null : "Enter >= 2"; } });
+    if (!sectors)
+        return;
+    const taxSystem = await vscode.window.showQuickPick(["vat", "income", "corporate", "mixed", "wealth"], { title: "Tax System" });
+    if (!taxSystem)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/government/tax", {
+            sectors: Array(parseInt(sectors)).fill({
+                sector_name: "sector_1", expected_tax_rate_pct: 25.0, actual_collection_rate_pct: 80.0,
+                num_taxpayers: 10000, avg_income_usd: 50000,
+            }),
+            tax_system: taxSystem,
+            total_gdp_b: 200,
+        });
+        const r = result;
+        vscode.window.showInformationMessage(`Tax Gap: ${r.tax_gap_pct.toFixed(1)}% ($${r.tax_gap_b.toFixed(2)}B) | Recovery Potential: $${r.optimization_potential_b.toFixed(2)}B | High-Risk Sectors: ${r.high_risk_sectors.length}`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Tax Gap failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeGovCompliance() {
+    const agencyName = await vscode.window.showInputBox({ title: "Agency Name", value: "Ministry of Finance", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+    if (!agencyName)
+        return;
+    const jurisdiction = await vscode.window.showQuickPick(["EU", "USA", "NATO", "Ukraine", "Global"], { title: "Jurisdiction" });
+    if (!jurisdiction)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/government/compliance", {
+            agency_name: agencyName,
+            jurisdiction,
+            agency_type: "ministry",
+            checks: [
+                { domain: "gdpr", has_policy: true, last_audit_days_ago: 90, audit_score_0_100: 80, incidents_last_year: 1, staff_trained_pct: 85 },
+                { domain: "aml", has_policy: true, last_audit_days_ago: 180, audit_score_0_100: 70, incidents_last_year: 0, staff_trained_pct: 90 },
+            ],
+        });
+        const r = result;
+        vscode.window.showInformationMessage(`Compliance: ${r.overall_compliance_score.toFixed(1)}% (${r.certification_status})`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Compliance failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeGovDebt() {
+    const nBonds = await vscode.window.showInputBox({ title: "Number of Bonds in Portfolio", value: "10", validateInput: (v) => { const n = parseInt(v); return n >= 2 ? null : "Enter >= 2"; } });
+    if (!nBonds)
+        return;
+    const gdp = await vscode.window.showInputBox({ title: "GDP (billions USD)", value: "200", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
+    if (!gdp)
+        return;
+    try {
+        const n = parseInt(nBonds);
+        const result = await apiRequest("POST", "/api/v1/government/debt", {
+            bonds: Array.from({ length: n }, (_, i) => ({
+                bond_id: `bond_${i + 1}`, face_value_m: 1000, maturity_years: 5, coupon_rate_pct: 5.0,
+                currency: "USD", holder_type: "domestic",
+            })),
+            gdp_b: parseFloat(gdp),
+        });
+        const r = result;
+        const panel = vscode.window.createWebviewPanel("absoluteDebt", "A.B.S.O.L.U.T.E. Sovereign Debt", vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = debtHtml(r);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Debt Portfolio failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeGovRIA() {
+    const title = await vscode.window.showInputBox({ title: "Regulation Title", value: "Digital Services Regulation", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+    if (!title)
+        return;
+    const regType = await vscode.window.showQuickPick(["digital", "financial", "environmental", "health", "safety", "labor", "consumer", "security"], { title: "Regulation Type" });
+    if (!regType)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/government/ria", {
+            regulation_title: title,
+            regulation_type: regType,
+            impacts: [
+                { sector: "tech", affected_entities: 5000, compliance_cost_m: 100, benefit_estimate_m: 250 },
+                { sector: "finance", affected_entities: 1000, compliance_cost_m: 50, benefit_estimate_m: 120 },
+            ],
+            timeline_years: 3,
+            discount_rate_pct: 5.0,
+            ai_systems_affected: regType === "digital" || regType === "security",
+        });
+        const r = result;
+        vscode.window.showInformationMessage(`RIA: BCR=${r.benefit_cost_ratio.toFixed(2)} Score=${r.ria_score.toFixed(1)} Risk=${r.implementation_risk}${r.eu_ai_act_applies ? " | EU AI Act applies!" : ""}`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`RIA failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeGovKPI() {
+    const nAgencies = await vscode.window.showInputBox({ title: "Number of Government Agencies", value: "10", validateInput: (v) => { const n = parseInt(v); return n >= 1 ? null : "Enter >= 1"; } });
+    if (!nAgencies)
+        return;
+    const country = await vscode.window.showInputBox({ title: "Country Code (e.g. UA, DE, FR)", value: "UA" });
+    if (!country)
+        return;
+    try {
+        const n = parseInt(nAgencies);
+        const result = await apiRequest("POST", "/api/v1/government/kpi", {
+            agencies: Array(n).fill({
+                agency_name: "Ministry", cofog_code: "01", budget_allocated_m: 500, budget_spent_m: 460,
+                staff_count: 200, services_digital_pct: 70, open_data_score_0_100: 75, avg_processing_days: 5,
+                services_count: 30, citizen_satisfaction_0_100: 72,
+            }),
+            country: country.toUpperCase(),
+        });
+        const r = result;
+        vscode.window.showInformationMessage(`Avg EGDI Index=${r.avg_egdi_index.toFixed(3)} (gap to target: ${r.egdi_gap_to_target.toFixed(3)}) | Avg DEA Efficiency=${(r.avg_dea_efficiency * 100).toFixed(1)}% | Agencies: ${r.agencies_analyzed}`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`KPI Dashboard failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeGovProcurement() {
+    const nTenders = await vscode.window.showInputBox({ title: "Number of Tenders to Analyze", value: "20", validateInput: (v) => { const n = parseInt(v); return n >= 1 ? null : "Enter >= 1"; } });
+    if (!nTenders)
+        return;
+    const contractType = await vscode.window.showQuickPick(["works", "services", "supplies", "light_services"], { title: "Contract Type (EU Dir. 2014/24)" });
+    if (!contractType)
+        return;
+    try {
+        const n = parseInt(nTenders);
+        const result = await apiRequest("POST", "/api/v1/government/procurement", {
+            tenders: Array.from({ length: n }, (_, i) => ({
+                tender_id: `tender_${i + 1}`, contract_value_eur: 500000, contract_type: contractType,
+                authority_type: "central", num_tenderers: 4, award_duration_days: 30, standstill_days: 10,
+                sole_source: false, ojeu_published: true, price_score: 60, quality_score: 70,
+            })),
+            authority_name: "National Procurement Agency",
+            meat_weights: { price_pct: 40, quality_pct: 25, technical_pct: 20, environmental_pct: 10, social_pct: 5, lifecycle_pct: 0 },
+        });
+        const r = result;
+        vscode.window.showInformationMessage(`Procurement: ${r.compliant_count}/${r.tenders_analyzed} compliant | Critical: ${r.risk_breakdown["CRITICAL"] ?? 0} | MEAT avg: ${r.avg_meat_score.toFixed(2)}`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Procurement failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+// ─── Pharma v2.0 Commands ─────────────────────────────────────────────────────
+async function computePharmaADMET() {
+    const compound = await vscode.window.showInputBox({ title: "A.B.S.O.L.U.T.E.: ADMET Profile", prompt: "Compound name or SMILES", value: "Ibuprofen", validateInput: (v) => v.trim().length === 0 ? "Required" : null });
+    if (!compound)
+        return;
+    const mw = await vscode.window.showInputBox({ title: "Molecular Weight (g/mol)", value: "206.28", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
+    if (!mw)
+        return;
+    const logp = await vscode.window.showInputBox({ title: "LogP (lipophilicity)", value: "3.97", validateInput: (v) => isNaN(parseFloat(v)) ? "Number required" : null });
+    if (!logp)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/pharma/admet", {
+            compounds: [{
+                    id: compound, molecular_weight: parseFloat(mw), logp: parseFloat(logp),
+                    hbd: 1, hba: 2, rotatable_bonds: 3,
+                }],
+        });
+        const r = result.results[0];
+        const panel = vscode.window.createWebviewPanel("absoluteADMET", `A.B.S.O.L.U.T.E. ADMET — ${compound}`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = admetHtml(r, compound);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`ADMET failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+// ─── Security Audit Command ───────────────────────────────────────────────────
+async function computeSecurityAudit() {
+    const auditDepth = await vscode.window.showQuickPick(["quick", "standard", "full"], { title: "A.B.S.O.L.U.T.E.: Security Audit — Depth" });
+    if (!auditDepth)
+        return;
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "A.B.S.O.L.U.T.E.: Running holomisha Security Audit…" }, async () => {
+        try {
+            const result = await apiRequest("POST", "/api/v1/security/audit", {
+                audit_depth: auditDepth, include_route_scan: true,
+            });
+            const r = result;
+            const panel = vscode.window.createWebviewPanel("absoluteSecAudit", `A.B.S.O.L.U.T.E. Security Audit — ${auditDepth}`, vscode.ViewColumn.Two, { enableScripts: false });
+            panel.webview.html = secAuditHtml(r);
+        }
+        catch (err) {
+            vscode.window.showErrorMessage(`Security Audit failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    });
+}
+// ─── Developer Key + Credits Commands ────────────────────────────────────────
+async function setDeveloperKey() {
+    const value = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: Set Developer API Key",
+        prompt: "Enter your Developer API key (aqoe_live_* or aqoe_test_*). Takes priority over License Key.",
+        password: true,
+        placeHolder: "aqoe_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    });
+    if (value !== undefined) {
+        await vscode.workspace.getConfiguration("absolute").update("developerKey", value, vscode.ConfigurationTarget.Global);
+        vscode.window.showInformationMessage(value ? "Developer API key saved." : "Developer API key cleared (using License Key).");
+    }
+}
+async function checkCreditsBalance() {
+    try {
+        // Real endpoint (api/routes/credits.py::credits_balance) is JWT-only
+        // (Depends(get_current_user)) — it does NOT accept X-License-Key or a
+        // developer API key, unlike every other endpoint this extension calls.
+        // There's no login flow in this extension, so this command only works
+        // if a valid session cookie/Bearer JWT happens to be present.
+        const result = await apiRequest("GET", "/api/v1/billing/credits/balance");
+        const warn = result.low_balance_warning ? " ⚠ LOW BALANCE" : "";
+        vscode.window.showInformationMessage(`Quantum Credits: ${result.balance.toLocaleString()} QC remaining${warn}`);
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Credits check failed (requires a logged-in JWT session, not a license/developer key): ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+// ─── EU AI Act Compliance Commands (api/routes/compliance.py) ────────────────
+// Remembers the last assessment so "Certify" can chain off "Assess" without
+// re-prompting — mirrors POST /assess -> POST /certify's real two-step flow.
+let lastComplianceAssessment;
+async function computeComplianceAssess() {
+    const systemId = await vscode.window.showInputBox({
+        title: "A.B.S.O.L.U.T.E.: EU AI Act Article 9 Assessment",
+        prompt: "System ID",
+        value: "vscode-test-system",
+        validateInput: (v) => (v.trim().length === 0 ? "Required" : null),
+    });
+    if (!systemId)
+        return;
+    const domain = await vscode.window.showQuickPick(["defense", "pharma", "government", "chemistry", "neural_architecture_search", "generic"], { title: "AI System Domain" });
+    if (!domain)
+        return;
+    const qubitsInput = await vscode.window.showInputBox({
+        title: "Qubits (mathematical dimensionality, 1 - 5B)",
+        value: "1023",
+        validateInput: (v) => { const n = parseInt(v); return n >= 1 && n <= 5000000000 ? null : "Enter 1-5,000,000,000"; },
+    });
+    if (!qubitsInput)
+        return;
+    try {
+        const result = await apiRequest("POST", "/api/v1/compliance/article9/assess", {
+            system_id: systemId, domain, qubits: parseInt(qubitsInput),
+            has_logging: true, has_human_oversight: true, energy_kwh: 0.0001,
+        });
+        lastComplianceAssessment = { system_id: result.system_id, assessment_id: result.assessment_id };
+        const badge = result.compliant ? "✓ COMPLIANT" : "✗ NON-COMPLIANT";
+        vscode.window.showInformationMessage(`${badge} | Risk: ${result.risk_level} | Score: ${(result.overall_score * 100).toFixed(1)}% | Checks: ${result.checks_passed}/${result.checks_total} | assessment_id=${result.assessment_id}`, ...(result.compliant ? ["Issue Certificate"] : [])).then((action) => {
+            if (action === "Issue Certificate")
+                computeComplianceCertify();
+        });
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Article 9 assessment failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+async function computeComplianceCertify() {
+    if (!lastComplianceAssessment) {
+        vscode.window.showWarningMessage("Run 'EU AI Act Assessment' first — certification requires a prior assessment_id.");
+        return;
+    }
+    try {
+        const result = await apiRequest("POST", "/api/v1/compliance/article9/certify", lastComplianceAssessment);
+        const panel = vscode.window.createWebviewPanel("absoluteCompliance", `EU AI Act Certificate — ${result.system_id}`, vscode.ViewColumn.Two, { enableScripts: false });
+        panel.webview.html = `<!DOCTYPE html><html><head><title>EU AI Act Certificate</title><style>
+      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+      h1{color:#569cd6;font-size:18px}
+      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #4ec9b0}
+      .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}.success{color:#4ec9b0}
+    </style></head><body>
+      <h1>EU AI Act Article 9 Certificate</h1>
+      <div class="metric"><span class="label">Certificate ID:</span> <span class="value">${result.certificate_id}</span></div>
+      <div class="metric"><span class="label">System / Domain:</span> <span class="value">${escHtml(result.system_id)} / ${result.domain}</span></div>
+      <div class="metric"><span class="label">Risk Level:</span> <span class="value">${result.risk_level}</span></div>
+      <div class="metric"><span class="label">Overall Score:</span> <span class="value success">${(result.overall_score * 100).toFixed(1)}%</span></div>
+      <div class="metric"><span class="label">Checks Passed:</span> <span class="value">${result.checks_passed}/${result.checks_total}</span></div>
+      <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${(result.holomisha_certainty * 100).toFixed(2)}%</span></div>
+      <div class="metric"><span class="label">Standards:</span> <span class="value">${result.compliance_standards.join(", ")}</span></div>
+      <div class="metric"><span class="label">Valid:</span> <span class="value">${result.issued_at} → ${result.valid_until}</span></div>
+      <div class="metric"><span class="label">Immutable Hash (SHA-256):</span> <span class="value" style="font-size:10px">${result.immutable_hash}</span></div>
+    </body></html>`;
+    }
+    catch (err) {
+        vscode.window.showErrorMessage(`Certificate issuance failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 }
 // ─── Status Bar ───────────────────────────────────────────────────────────────
@@ -1120,25 +1989,19 @@ async function updateStatusBar() {
     const modeShort = engineModeLabel(cfg.engineMode);
     const modeDisplay = cfg.engineMode === "auto" ? "" : `|${modeShort}`;
     try {
+        // Real /health (api/gateway.py::health_check()) reports engine/kernel as
+        // "initialized"/"not_initialized" status strings, not a specific active
+        // tier (rust_native/wasm/...) — that per-request tier only appears in
+        // individual compute responses (e.g. /optimize's result.quantum_engine).
         const health = await apiRequest("GET", "/health");
-        const engineShort = health.engine === "rust_native"
-            ? "Rust"
-            : health.engine === "wasm_log_tensor"
-                ? "WASM-LT"
-                : health.engine === "wasm_unlimited_sovereign"
-                    ? "WASM-US"
-                    : health.engine === "asymptotic_crossover"
-                        ? "Rust∞"
-                        : health.engine;
-        // Format: "⚡ ABSOLUTE [Rust]" or "⚡ ABSOLUTE [Rust|Rust]" when forced
-        statusBarItem.text = `$(zap) ABSOLUTE [${engineShort}${modeDisplay}]`;
+        const statusShort = health.status === "healthy" ? "OK" : health.status;
+        statusBarItem.text = `$(zap) ABSOLUTE [${statusShort}${modeDisplay}]`;
         statusBarItem.tooltip = [
             `A.B.S.O.L.U.T.E. — ${health.status}`,
-            `Active engine : ${health.engine}`,
+            `Engine/Kernel : ${health.engine} / ${health.kernel}`,
             `Mode override : ${cfg.engineMode === "auto" ? "auto (Poincaré)" : cfg.engineMode}`,
-            `Computations  : ${health.total_computations.toLocaleString()}`,
-            `Uptime        : ${Math.floor(health.uptime_seconds / 60)}m`,
-            `Redis         : ${health.redis_connected ? "✓" : "✗"}`,
+            `Computations  : ${(health.kernel_stats?.total_computations ?? 0).toLocaleString()}`,
+            `Redis         : ${health.redis?.status === "healthy" ? "✓ " + (health.redis?.mode ?? "") : "✗"}`,
             `v${health.version}`,
             "",
             "Click to change engine mode",
@@ -1231,15 +2094,16 @@ function errorHtml(title, message) {
 }
 function healthHtml(h) {
     const statusClass = h.status === "healthy" ? "ok" : "warn";
+    const redisOk = h.redis?.status === "healthy";
     const rows = [
         ["Status", `<span class="${statusClass} badge badge-${statusClass}">${h.status}</span>`],
-        ["Engine", h.engine],
+        ["System", `${h.system} v${h.aqoe_version}`],
+        ["Engine", h.engine === "initialized" ? '<span class="ok">✓ initialized</span>' : '<span class="warn">✗ not initialized</span>'],
+        ["Kernel", h.kernel === "initialized" ? '<span class="ok">✓ initialized</span>' : '<span class="warn">✗ not initialized</span>'],
+        ["Redis", redisOk ? `<span class="ok">✓ ${h.redis?.mode ?? "connected"}</span>` : `<span class="warn">✗ ${h.redis?.status ?? "unknown"}</span>`],
+        ["Total Computations", (h.kernel_stats?.total_computations ?? 0).toLocaleString()],
+        ["WebSocket Connections", h.websocket_connections.toLocaleString()],
         ["Version", h.version],
-        ["Rust Native", h.rust_available ? '<span class="ok">✓ available</span>' : '<span class="warn">✗ unavailable</span>'],
-        ["WASM Log-Tensor", h.wasm_available ? '<span class="ok">✓ available</span>' : '<span class="warn">✗ unavailable</span>'],
-        ["Redis", h.redis_connected ? '<span class="ok">✓ connected</span>' : '<span class="warn">✗ in-memory fallback</span>'],
-        ["Total Computations", h.total_computations.toLocaleString()],
-        ["Uptime", `${Math.floor(h.uptime_seconds / 3600)}h ${Math.floor((h.uptime_seconds % 3600) / 60)}m`],
     ];
     const tableRows = rows
         .map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`)
@@ -1249,24 +2113,26 @@ function healthHtml(h) {
     <table>${tableRows}</table>
   </body></html>`;
 }
-function benchmarkHtml(benchmarks) {
-    if (!benchmarks || benchmarks.length === 0) {
+function benchmarkHtml(result) {
+    const engines = result?.metrics?.engines;
+    if (!engines || Object.keys(engines).length === 0) {
         return errorHtml("No benchmark data", "Server returned empty results.");
     }
-    const rows = benchmarks
-        .map((b) => `<tr>
-      <td>${escHtml(b.engine)}</td>
-      <td>${b.qubits.toLocaleString()}</td>
-      <td>${b.ops_per_sec.toLocaleString()}</td>
-      <td>${b.execution_time_ms.toFixed(3)} ms</td>
-      <td><span class="badge badge-ok">${b.complexity}</span></td>
+    const rows = Object.entries(engines)
+        .map(([key, e]) => `<tr>
+      <td>${escHtml(e.engine ?? key)}</td>
+      <td><span class="badge ${e.status === "ok" ? "badge-ok" : "badge-warn"}">${escHtml(e.status)}</span></td>
+      <td>${e.ops_per_sec !== undefined ? e.ops_per_sec.toLocaleString() : "—"}</td>
+      <td>${e.peak_ops_per_sec !== undefined ? e.peak_ops_per_sec.toLocaleString() : "—"}</td>
+      <td>${e.avg_time_ms !== undefined ? e.avg_time_ms.toFixed(4) + " ms" : "—"}</td>
     </tr>`)
         .join("");
     return `<!DOCTYPE html><html><head>${baseStyle()}</head><body>
     <h1>A.B.S.O.L.U.T.E. Engine Benchmark</h1>
+    <p>Best avg: ${result.metrics.best_ops_per_sec.toLocaleString()} ops/sec | Best peak: ${result.metrics.best_peak_ops_per_sec.toLocaleString()} ops/sec | ${result.metrics.iterations_per_engine.toLocaleString()} iterations/engine | ${result.metrics.benchmark_elapsed_s.toFixed(2)}s total</p>
     <table>
       <thead><tr>
-        <th>Engine</th><th>Qubits</th><th>Ops/sec</th><th>Latency</th><th>Complexity</th>
+        <th>Engine</th><th>Status</th><th>Avg Ops/sec</th><th>Peak Ops/sec</th><th>Avg Latency</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -1290,9 +2156,6 @@ function activate(context) {
         ["absolute.openDocs", openDocs],
         ["absolute.setApiUrl", setApiUrl],
         ["absolute.setLicenseKey", setLicenseKey],
-        // Industrial modules (existing)
-        ["absolute.computeLogistics", computeLogistics],
-        ["absolute.computeFinance", computeFinance],
         // P0+P1+P2 Math Tools
         ["absolute.computePoincare", computePoincare],
         ["absolute.computeRicci", computeRicci],
@@ -1310,18 +2173,49 @@ function activate(context) {
         ["absolute.detectFraud", detectFraud],
         ["absolute.optimizeUrban", optimizeUrban],
         ["absolute.dispatchEmergency", dispatchEmergency],
-        // Defense Module
-        ["absolute.detectThreats", detectThreats],
-        ["absolute.analyzeIntelligence", analyzeIntelligence],
-        ["absolute.assessCrypto", assessCrypto],
         // Energy Grid Module
         ["absolute.optimizeEnergyGrid", optimizeEnergyGrid],
         ["absolute.benchmarkEnergyGrid", benchmarkEnergyGrid],
         // UIT Module
         ["absolute.synthesizeUIT", synthesizeUIT],
         ["absolute.benchmarkUIT", benchmarkUIT],
-        // Engine Mode (Etap 3 v3.1.0)
+        // Engine Mode + Developer Key
         ["absolute.setEngineMode", setEngineMode],
+        ["absolute.setDeveloperKey", setDeveloperKey],
+        // Government v4.0
+        ["absolute.computeGovTaxGap", computeGovTaxGap],
+        ["absolute.computeGovCompliance", computeGovCompliance],
+        ["absolute.computeGovDebt", computeGovDebt],
+        ["absolute.computeGovRIA", computeGovRIA],
+        ["absolute.computeGovKPI", computeGovKPI],
+        ["absolute.computeGovProcurement", computeGovProcurement],
+        // Pharma v3.0 — remaining submodules + Help
+        // (computePharmaScreen/Fold/VQE already registered above under their
+        // original IDs — computePharmaFold/computePharmaVQE were unreachable
+        // duplicates: never declared in package.json's contributes.commands,
+        // so invisible in the Command Palette, and computePharmaScreen was
+        // registered a second time here — vscode.commands.registerCommand()
+        // throws on a duplicate ID, which broke activation for every command
+        // registered after this point (Security, Credits, etc).)
+        ["absolute.computePharmaADMET", computePharmaADMET],
+        ["absolute.computePharmaPhysChem", computePhysChem],
+        ["absolute.computePharmaExport", computeExport],
+        ["absolute.showPharmaHelp", showPharmaHelp],
+        // Pharma-Chem (lab lookups)
+        ["absolute.computePharmaChemLookup", computePharmaChemLookup],
+        ["absolute.computePharmaChemBatchLookup", computePharmaChemBatchLookup],
+        ["absolute.computePharmaChemProtein", computePharmaChemProtein],
+        // Pharma Discovery / Cascade / Chemistry / Toxicity
+        ["absolute.computePharmaDiscoveryScreen", computePharmaDiscoveryScreen],
+        ["absolute.computePharmaCascadeScreen", computePharmaCascadeScreen],
+        ["absolute.computeChemistry", computeChemistry],
+        ["absolute.computePharmaToxicityPredict", computePharmaToxicityPredict],
+        // Security + Credits
+        ["absolute.computeSecurityAudit", computeSecurityAudit],
+        ["absolute.checkCreditsBalance", checkCreditsBalance],
+        // EU AI Act Compliance
+        ["absolute.computeComplianceAssess", computeComplianceAssess],
+        ["absolute.computeComplianceCertify", computeComplianceCertify],
     ];
     for (const [id, handler] of commands) {
         context.subscriptions.push(vscode.commands.registerCommand(id, handler));
@@ -1436,10 +2330,12 @@ function oceanTurbulenceHtml(result) {
       .warning{color:#f44747;font-weight:bold}
     </style></head><body>
     <h1>Ocean Turbulence Analysis</h1>
-    <div class="metric"><span class="label">Location:</span> <span class="value">${result.region.lat.toFixed(2)}, ${result.region.lon.toFixed(2)}</span></div>
+    <div class="metric"><span class="label">Region:</span> <span class="value">${result.region}</span></div>
+    <div class="metric"><span class="label">φ-Resonance:</span> <span class="value">${result.phi_resonance.toFixed(4)}</span></div>
     <div class="metric"><span class="label">Spiral Deviation:</span> <span class="value">${result.spiral_deviation.toFixed(4)}</span></div>
     <div class="metric"><span class="label">Turbulence:</span> <span class="value">${result.turbulence_intensity.toFixed(2)}</span></div>
     <div class="metric"><span class="label">Anomaly:</span> <span class="value ${result.anomaly_detected ? 'warning' : ''}">${result.anomaly_detected ? '⚠ DETECTED' : '✓ Normal'}</span></div>
+    ${result.vortex_center ? `<div class="metric"><span class="label">Vortex Center:</span> <span class="value">${result.vortex_center.lat.toFixed(2)}, ${result.vortex_center.lon.toFixed(2)} (r=${(result.vortex_radius_km ?? 0).toFixed(1)}km)</span></div>` : ''}
     </body></html>`;
 }
 function urbanHeatHtml(result) {
@@ -1462,9 +2358,9 @@ function urbanHeatHtml(result) {
 }
 function pharmaScreenHtml(result) {
     const hits = result.hits.slice(0, 10).map(h => `
-    <tr><td>${h.id}</td><td>${h.binding_energy_kcal_mol.toFixed(2)}</td><td>${h.lipinski_compliant ? '✓' : '✗'}</td><td>${h.drug_likeness_score.toFixed(2)}</td></tr>`).join('');
+    <tr><td>${h.id}</td><td>${h.binding_energy_kcal_mol.toFixed(2)}</td><td>${h.ic50_nm.toFixed(2)}</td><td>${h.pic50.toFixed(2)}</td><td>${h.qed_score.toFixed(2)}</td><td>${h.drug_potency_class}</td></tr>`).join('');
     return `
-    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Pharma</title>
+    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Pharma v3.0</title>
     <style>
       body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
       h1{color:#569cd6;font-size:18px}
@@ -1475,16 +2371,20 @@ function pharmaScreenHtml(result) {
       th,td{padding:4px 8px;text-align:left;border-bottom:1px solid #3c3c3c}
       th{color:#569cd6}
     </style></head><body>
-    <h1>Drug Screening — ${result.status}</h1>
-    <div class="metric"><span class="label">Compounds Screened:</span> <span class="value">${result.compounds_screened}</span></div>
-    <div class="metric"><span class="label">Hit Rate:</span> <span class="value">${result.hit_rate_pct.toFixed(2)}%</span></div>
+    <h1>Drug Screening v3.0 — ${result.status}</h1>
+    <div class="metric"><span class="label">Target Protein:</span> <span class="value">${result.target_protein}</span></div>
+    <div class="metric"><span class="label">Total Compounds:</span> <span class="value">${result.total_compounds}</span></div>
+    <div class="metric"><span class="label">Hits Found:</span> <span class="value">${result.hits_count}</span></div>
+    <div class="metric"><span class="label">Binding Threshold:</span> <span class="value">${result.binding_threshold_kcal} kcal/mol</span></div>
+    ${result.reference_comparison ? `<h2>Reference Comparison</h2><div class="metric"><span class="label">vs ${result.reference_comparison.reference_name}:</span> <span class="value">ΔΔG=${result.reference_comparison.delta_delta_g_kcal.toFixed(2)} kcal/mol</span></div>` : ''}
     <h2>Top Hits (showing ${Math.min(10, result.hits.length)})</h2>
-    <table><tr><th>ID</th><th>Binding Energy</th><th>Lipinski</th><th>Drug Score</th></tr>${hits}</table>
+    <table><tr><th>ID</th><th>Binding Energy</th><th>IC50 (nM)</th><th>pIC50</th><th>QED</th><th>Potency</th></tr>${hits}</table>
+    <p>Engine: ${result.engine} | Time: ${result.execution_time_ms.toFixed(2)} ms</p>
     </body></html>`;
 }
 function proteinFoldHtml(result) {
     return `
-    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Protein Fold</title>
+    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Protein Fold v3.0</title>
     <style>
       body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
       h1{color:#569cd6;font-size:18px}
@@ -1492,16 +2392,18 @@ function proteinFoldHtml(result) {
       .label{color:#9cdcfe}
       .value{color:#ce9178;font-weight:bold}
     </style></head><body>
-    <h1>Protein Folding</h1>
-    <div class="metric"><span class="label">Sequence Length:</span> <span class="value">${result.sequence_length}aa</span></div>
-    <div class="metric"><span class="label">Folding Energy:</span> <span class="value">${result.folding_energy.toFixed(2)}</span></div>
-    <div class="metric"><span class="label">RMSD:</span> <span class="value">${result.rmsd_angstrom.toFixed(2)} Å</span></div>
-    <div class="metric"><span class="label">Confidence:</span> <span class="value">${(result.confidence_score * 100).toFixed(2)}%</span></div>
+    <h1>Protein Folding v3.0</h1>
+    <div class="metric"><span class="label">Sequence:</span> <span class="value">${result.sequence} (${result.sequence_length} aa)</span></div>
+    <div class="metric"><span class="label">Minimum Energy:</span> <span class="value">${result.minimum_energy.toFixed(2)} kcal/mol</span></div>
+    <div class="metric"><span class="label">Secondary Structure:</span> <span class="value">Helix ${(result.secondary_structure.helix * 100).toFixed(1)}% | Sheet ${(result.secondary_structure.sheet * 100).toFixed(1)}% | Coil ${(result.secondary_structure.coil * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Melting Temperature:</span> <span class="value">${result.melting_temperature_k.toFixed(2)} K</span></div>
+    <div class="metric"><span class="label">Radius of Gyration:</span> <span class="value">${result.radius_of_gyration_A.toFixed(2)} Å</span></div>
+    <p>Engine: ${result.engine} | Time: ${result.execution_time_ms.toFixed(2)} ms</p>
     </body></html>`;
 }
 function vqeHtml(result) {
     return `
-    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. VQE</title>
+    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. VQE v3.0</title>
     <style>
       body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
       h1{color:#569cd6;font-size:18px}
@@ -1510,11 +2412,15 @@ function vqeHtml(result) {
       .value{color:#ce9178;font-weight:bold}
       .success{color:#4ec9b0}
     </style></head><body>
-    <h1>VQE Electronic Structure</h1>
-    <div class="metric"><span class="label">Energy Eigenvalue:</span> <span class="value">${result.energy_eigenvalue.toFixed(6)}</span></div>
-    <div class="metric"><span class="label">Convergence:</span> <span class="value ${result.convergence ? 'success' : ''}">${result.convergence ? '✓ YES' : '✗ NO'}</span></div>
-    <div class="metric"><span class="label">Fidelity:</span> <span class="value">${(result.fidelity * 100).toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Energy Gap:</span> <span class="value">${result.energy_gap.toFixed(6)}</span></div>
+    <h1>VQE Electronic Structure v3.0</h1>
+    <div class="metric"><span class="label">Molecule:</span> <span class="value">${result.molecule}</span></div>
+    <div class="metric"><span class="label">Basis Set:</span> <span class="value">${result.basis_set}</span></div>
+    <div class="metric"><span class="label">Ground State Energy:</span> <span class="value">${result.ground_state_energy_hartree.toFixed(6)} Ha (${result.ground_state_energy_ev.toFixed(2)} eV)</span></div>
+    <div class="metric"><span class="label">HOMO-LUMO Gap:</span> <span class="value">${result.homo_lumo_gap.toFixed(6)} Ha</span></div>
+    <div class="metric"><span class="label">Converged:</span> <span class="value ${result.converged ? 'success' : ''}">${result.converged ? '✓ YES' : '✗ NO'} (${result.iterations} iterations)</span></div>
+    <div class="metric"><span class="label">HOMO:</span> <span class="value">${result.molecular_orbitals.homo.toFixed(6)}</span></div>
+    <div class="metric"><span class="label">LUMO:</span> <span class="value">${result.molecular_orbitals.lumo.toFixed(6)}</span></div>
+    <p>Engine: ${result.engine} | Time: ${result.execution_time_ms.toFixed(2)} ms</p>
     </body></html>`;
 }
 function budgetHtml(result) {
@@ -1547,7 +2453,7 @@ function auditHtml(result) {
       .warning{color:#f44747;font-weight:bold}
     </style></head><body>
     <h1>Fraud Detection</h1>
-    <div class="metric"><span class="label">Records Analyzed:</span> <span class="value">${result.records_analyzed}</span></div>
+    <div class="metric"><span class="label">Records Analyzed:</span> <span class="value">${result.records_audited}</span></div>
     <div class="metric"><span class="label">Flagged:</span> <span class="value warning">${result.flagged_count}</span></div>
     <div class="metric"><span class="label">Total Flagged Value:</span> <span class="value">$${result.total_flagged_value.toLocaleString()}</span></div>
     <div class="metric"><span class="label">Corruption Risk:</span> <span class="value">${result.corruption_risk_index.toFixed(2)}</span></div>
@@ -1565,7 +2471,10 @@ function urbanPlanHtml(result) {
     </style></head><body>
     <h1>Urban Infrastructure Planning</h1>
     <div class="metric"><span class="label">Nodes Analyzed:</span> <span class="value">${result.nodes_analyzed}</span></div>
-    <div class="metric"><span class="label">Overloaded:</span> <span class="value">${result.overloaded_nodes}</span></div>
+    <div class="metric"><span class="label">Efficiency Score:</span> <span class="value">${(result.urban_efficiency_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Accessibility Index:</span> <span class="value">${(result.accessibility_index * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Load Balance Score:</span> <span class="value">${(result.load_balance_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Overloaded Nodes:</span> <span class="value">${result.overloaded_nodes.length}</span></div>
     </body></html>`;
 }
 function emergencyHtml(result) {
@@ -1591,24 +2500,6 @@ function emergencyHtml(result) {
     <table><tr><th>Incident</th><th>Type</th><th>Unit</th><th>Response Time</th><th>Priority</th></tr>${dispatch}</table>
     </body></html>`;
 }
-function threatHtml(result) {
-    return `
-    <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Threats</title>
-    <style>
-      body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
-      h1{color:#569cd6;font-size:18px}
-      .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
-      .label{color:#9cdcfe}
-      .value{color:#ce9178;font-weight:bold}
-      .danger{color:#f44747;font-weight:bold}
-    </style></head><body>
-    <h1>Threat Detection</h1>
-    <div class="metric"><span class="label">Events Analyzed:</span> <span class="value">${result.events_analyzed}</span></div>
-    <div class="metric"><span class="label">Threats Detected:</span> <span class="value danger">${result.threats_detected}</span></div>
-    <div class="metric"><span class="label">Threat Level:</span> <span class="value">${result.threat_level}</span></div>
-    <div class="metric"><span class="label">Detection Confidence:</span> <span class="value">${result.detection_confidence_pct.toFixed(2)}%</span></div>
-    </body></html>`;
-}
 function energyGridHtml(result) {
     return `
     <!DOCTYPE html><html><head><title>A.B.S.O.L.U.T.E. Energy Grid</title>
@@ -1620,12 +2511,13 @@ function energyGridHtml(result) {
       .value{color:#ce9178;font-weight:bold}
       .success{color:#4ec9b0}
     </style></head><body>
-    <h1>Energy Grid Optimization</h1>
-    <div class="metric"><span class="label">Nodes Optimized:</span> <span class="value">${result.nodes_optimized}</span></div>
-    <div class="metric"><span class="label">Load Balance:</span> <span class="value">${result.load_balance_score.toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Renewable Integration:</span> <span class="value success">${result.renewable_integration_pct.toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Cost Savings:</span> <span class="value">$${result.cost_savings_usd.toFixed(2)}</span></div>
-    <div class="metric"><span class="label">Grid Stability:</span> <span class="value">${result.grid_stability_index.toFixed(2)}</span></div>
+    <h1>Energy Grid Optimization — ${result.status}</h1>
+    <div class="metric"><span class="label">Nodes:</span> <span class="value">${result.grid_topology.total_nodes.toLocaleString()} total, ${result.grid_topology.nodes_analyzed.toLocaleString()} analyzed (${result.grid_topology.savings_pct.toFixed(1)}% pruned)</span></div>
+    <div class="metric"><span class="label">Grid Utilization:</span> <span class="value">${result.grid_health.utilization_pct.toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Renewable Integration:</span> <span class="value success">${result.grid_health.avg_renewable_pct.toFixed(2)}%</span></div>
+    <div class="metric"><span class="label">Avg Carbon:</span> <span class="value">${result.grid_health.avg_carbon_g_kwh.toFixed(1)} gCO₂/kWh</span></div>
+    <div class="metric"><span class="label">Critical Nodes:</span> <span class="value">${result.grid_health.critical_nodes_count}</span></div>
+    <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${result.holomisha_certainty}</span></div>
     </body></html>`;
 }
 function uitHtml(result) {
@@ -1639,12 +2531,91 @@ function uitHtml(result) {
       .value{color:#ce9178;font-weight:bold}
       .success{color:#4ec9b0}
     </style></head><body>
-    <h1>Universal Inverse Transducer</h1>
-    <div class="metric"><span class="label">Input Channels:</span> <span class="value">${result.input_channels}</span></div>
-    <div class="metric"><span class="label">Output Channels:</span> <span class="value">${result.output_channels}</span></div>
-    <div class="metric"><span class="label">Efficiency:</span> <span class="value success">${(result.efficiency_score * 100).toFixed(2)}%</span></div>
-    <div class="metric"><span class="label">Inverse Error:</span> <span class="value">${result.inverse_error.toExponential(2)}</span></div>
+    <h1>Universal Inverse Transducer — ${result.domain} / ${result.target_type}</h1>
+    <div class="metric"><span class="label">Status:</span> <span class="value ${result.status === "CONVERGED" ? "success" : ""}">${result.status}</span></div>
+    <div class="metric"><span class="label">Target / Achieved:</span> <span class="value">${result.target_value} / ${result.achieved_value}</span></div>
+    <div class="metric"><span class="label">Iterations:</span> <span class="value">${result.iterations}</span></div>
+    <div class="metric"><span class="label">P(success):</span> <span class="value success">${(result.p_success * 100).toFixed(2)}%</span></div>
+    <div class="metric"><span class="label">Brute-force search space:</span> <span class="value">${result.brute_force_search_space}</span></div>
+    <h2 style="color:#9cdcfe;font-size:14px;margin-top:16px">Synthesized Parameters</h2>
+    ${Object.entries(result.synthesized_parameters).map(([k, v]) => `<div class="metric"><span class="label">${escHtml(k)}:</span> <span class="value">${v}</span></div>`).join("")}
     </body></html>`;
+}
+// ─── Government v4.0 HTML Helpers ────────────────────────────────────────────
+function debtHtml(r) {
+    const riskClass = r.risk_level === "LOW" ? "ok" : r.risk_level === "MODERATE" ? "warn" : "error";
+    return `<!DOCTYPE html><html><head><title>Sovereign Debt</title><style>
+    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+    h1{color:#569cd6;font-size:18px}
+    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+    .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
+  </style></head><body>
+    <h1>Sovereign Debt Portfolio (IMF DSA)</h1>
+    <div class="metric"><span class="label">Debt/GDP Ratio:</span> <span class="value">${r.debt_gdp_ratio_pct.toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">WAM:</span> <span class="value">${r.weighted_avg_maturity_years.toFixed(2)} years</span></div>
+    <div class="metric"><span class="label">WAC:</span> <span class="value">${r.weighted_avg_coupon_pct.toFixed(3)}%</span></div>
+    <div class="metric"><span class="label">Sustainability Score:</span> <span class="value">${r.sustainability_score.toFixed(1)}/100</span></div>
+    <div class="metric"><span class="label">Refinancing Risk:</span> <span class="value">${(r.refinancing_risk_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Risk Level:</span> <span class="value ${riskClass}">${r.risk_level}</span></div>
+  </body></html>`;
+}
+// ─── Pharma v2.0 HTML Helper ──────────────────────────────────────────────────
+function admetHtml(r, compound) {
+    const riskColor = (v) => v === "HIGH" ? "error" : v === "MEDIUM" ? "warn" : "ok";
+    return `<!DOCTYPE html><html><head><title>ADMET</title><style>
+    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+    h1{color:#569cd6;font-size:18px}h2{color:#9cdcfe;font-size:14px;margin-top:16px}
+    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+    .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
+    ul{margin:4px 0;padding-left:20px}li{font-size:12px}
+  </style></head><body>
+    <h1>ADMET Profile — ${escHtml(compound)}</h1>
+    <div class="metric"><span class="label">Verdict:</span> <span class="value ${riskColor(r.verdict === "POOR" ? "HIGH" : "")}">${r.verdict} (${r.overall_drug_likeness})</span></div>
+    <h2>Absorption</h2>
+    <div class="metric"><span class="label">Caco-2 Permeability:</span> <span class="value">${r.caco2_class}</span></div>
+    <div class="metric"><span class="label">Bioavailability (F):</span> <span class="value">${r.estimated_bioavailability_pct.toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">BCS Class:</span> <span class="value">${r.bcs_class}</span></div>
+    <h2>Distribution</h2>
+    <div class="metric"><span class="label">BBB:</span> <span class="value">${r.bbb_class}</span></div>
+    <div class="metric"><span class="label">Plasma Binding:</span> <span class="value">${r.plasma_protein_binding_pct.toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Vd:</span> <span class="value">${r.vd_l_kg.toFixed(2)} L/kg</span></div>
+    <h2>Metabolism / Excretion</h2>
+    <div class="metric"><span class="label">CYP3A4 Risk:</span> <span class="value ${riskColor(r.cyp3a4_risk)}">${r.cyp3a4_risk}</span></div>
+    <div class="metric"><span class="label">Metabolic Stability:</span> <span class="value">${r.metabolic_stability}</span></div>
+    <div class="metric"><span class="label">Half-life:</span> <span class="value">${r.estimated_half_life_h.toFixed(1)} h</span></div>
+    <div class="metric"><span class="label">Excretion:</span> <span class="value">${r.excretion_route}</span></div>
+    <h2>Toxicity</h2>
+    <div class="metric"><span class="label">hERG Risk:</span> <span class="value ${riskColor(r.herg_risk)}">${r.herg_risk}</span></div>
+    <div class="metric"><span class="label">Ames Mutagenicity:</span> <span class="value ${riskColor(r.ames_mutagenicity_risk)}">${r.ames_mutagenicity_risk}</span></div>
+    <div class="metric"><span class="label">Hepatotoxicity:</span> <span class="value ${riskColor(r.hepatotoxicity_risk)}">${r.hepatotoxicity_risk}</span></div>
+    ${r.improvement_suggestions.length > 0 ? `<h2>Improvement Suggestions</h2><ul>${r.improvement_suggestions.map((s) => `<li>${escHtml(s)}</li>`).join("")}</ul>` : ""}
+  </body></html>`;
+}
+// ─── Security Audit HTML Helper ───────────────────────────────────────────────
+function secAuditHtml(r) {
+    const verdictClass = r.security_verdict === "SECURE" || r.security_verdict === "HARDENED" ? "ok" : r.security_verdict === "REVIEW_NEEDED" ? "warn" : "error";
+    const agentRows = (r.summary || []).map((a) => `<tr><td>${escHtml(a.agent)}</td><td>${escHtml(a.role)}</td><td>${escHtml(a.status)}</td><td>${(a.risk_score * 100).toFixed(1)}%</td><td>${a.findings_count}</td></tr>`).join("");
+    return `<!DOCTYPE html><html><head><title>Security Audit</title><style>
+    body{font-family:monospace;padding:20px;background:#1e1e1e;color:#d4d4d4}
+    h1{color:#569cd6;font-size:18px}h2{color:#9cdcfe;font-size:14px;margin-top:16px}
+    .metric{background:#2d2d2d;padding:8px 12px;margin:4px 0;border-left:3px solid #569cd6}
+    .label{color:#9cdcfe}.value{color:#ce9178;font-weight:bold}
+    .ok{color:#4ec9b0}.warn{color:#ce9178}.error{color:#f44747}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th,td{padding:4px 8px;text-align:left;border-bottom:1px solid #3c3c3c;font-size:11px}
+    th{color:#569cd6}
+  </style></head><body>
+    <h1>holomisha Security Audit — ${r.agents_deployed.length} Digital Specnaz Agents</h1>
+    <div class="metric"><span class="label">Verdict:</span> <span class="value ${verdictClass}">${r.security_verdict}</span></div>
+    <div class="metric"><span class="label">Overall Risk Score:</span> <span class="value">${(r.overall_risk_score * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Controls Validated:</span> <span class="value">${r.controls_validated}/${r.controls_total}</span></div>
+    <div class="metric"><span class="label">holomisha Certainty:</span> <span class="value">${(r.holomisha_certainty * 100).toFixed(1)}%</span></div>
+    <div class="metric"><span class="label">Audit Proof:</span> <span class="value" style="font-size:10px">${escHtml(r.audit_proof)}</span></div>
+    <h2>Agent Summary</h2>
+    <table><tr><th>Agent</th><th>Role</th><th>Status</th><th>Risk</th><th>Findings</th></tr>${agentRows}</table>
+  </body></html>`;
 }
 function deactivate() {
     if (statusBarTimer) {

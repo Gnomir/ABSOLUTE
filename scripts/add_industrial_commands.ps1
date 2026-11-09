@@ -1,6 +1,6 @@
 # Script to add all missing industrial commands to extension.ts
 
-$filePath = "e:\A.B.S.O.L.U.T.E\vscode-extension\src\extension.ts"
+$filePath = "d:\A.B.S.O.L.U.T.E\vscode-extension\src\extension.ts"
 $content = Get-Content $filePath -Raw
 
 # Find the line before "// ─── Status Bar"

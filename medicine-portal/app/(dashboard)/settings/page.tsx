@@ -11,12 +11,12 @@ import { OrgService, OrgSummary, OrgDetail } from '@/lib/services/org-service';
 interface Profile { email: string; full_name: string; phone: string; company: string; }
 
 const tabs = [
-    { id: 'profile',         label: 'Profile',         description: 'Personal information' },
-    { id: 'preferences',     label: 'Preferences',     description: 'UI & notifications' },
-    { id: 'api',             label: 'API & Keys',       description: 'License & tokens' },
-    { id: 'security',        label: 'Security',         description: 'Password & 2FA' },
-    { id: 'compute-engine',  label: 'Compute Engine',   description: 'Engine selection' },
-    { id: 'team',            label: 'Team',             description: 'Shared org account' },
+    { id: 'profile',         label: 'Профіль',            description: 'Особисті дані' },
+    { id: 'preferences',     label: 'Налаштування',       description: 'Інтерфейс і сповіщення' },
+    { id: 'api',             label: 'API і ключі',        description: 'Ліцензія та токени' },
+    { id: 'security',        label: 'Безпека',             description: 'Пароль і 2FA' },
+    { id: 'compute-engine',  label: 'Обчислювальне ядро', description: 'Вибір рушія' },
+    { id: 'team',            label: 'Команда',             description: 'Спільний обліковий запис' },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -44,7 +44,7 @@ export default function UserSettingsPage() {
     const activeTab = searchParams.get('tab') || 'profile';
 
     return (
-        <SettingsLayout title="Account Settings" description="Manage your profile, preferences, and security settings">
+        <SettingsLayout title="Налаштування облікового запису" description="Керуйте профілем, налаштуваннями та безпекою">
             <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border)' }}>
                 <TabNavigation tabs={tabs} basePath="/settings" />
                 <div style={{ padding: '1rem' }}>
@@ -78,9 +78,9 @@ function ProfileTab() {
         e.preventDefault(); setSaving(true); setMsg('');
         try {
             await apiClient.put('/auth/me', { full_name: profile.full_name, phone: profile.phone, company: profile.company });
-            setMsg('✓ PROFILE SAVED');
+            setMsg('✓ ПРОФІЛЬ ЗБЕРЕЖЕНО');
         } catch (err) {
-            setMsg(`✗ ${extractApiError(err, 'FAILED TO SAVE')}`);
+            setMsg(`✗ ${extractApiError(err, 'НЕ ВДАЛОСЯ ЗБЕРЕГТИ')}`);
         } finally { setSaving(false); setTimeout(() => setMsg(''), 4000); }
     }
 
@@ -93,28 +93,28 @@ function ProfileTab() {
                 <div style={{ width: '48px', height: '48px', background: 'var(--cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: '1.4rem', fontWeight: 700, color: 'var(--bg-void)', flexShrink: 0 }}>{initials}</div>
                 <div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)' }}>{profile.email || '—'}</div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.15rem', letterSpacing: '0.05em' }}>LOGIN EMAIL — CANNOT BE CHANGED</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.15rem', letterSpacing: '0.05em' }}>EMAIL ДЛЯ ВХОДУ — НЕ МОЖНА ЗМІНИТИ</div>
                 </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="lg-two-col">
                 <div>
-                    <label style={labelStyle}>FULL NAME</label>
-                    <input style={inputStyle} type="text" value={profile.full_name} onChange={e => setProfile(p => ({ ...p, full_name: e.target.value }))} placeholder="Your full name" />
+                    <label style={labelStyle}>ПОВНЕ ІМ'Я</label>
+                    <input style={inputStyle} type="text" value={profile.full_name} onChange={e => setProfile(p => ({ ...p, full_name: e.target.value }))} placeholder="Ваше повне ім'я" />
                 </div>
                 <div>
-                    <label style={labelStyle}>PHONE NUMBER</label>
+                    <label style={labelStyle}>НОМЕР ТЕЛЕФОНУ</label>
                     <input style={inputStyle} type="tel" value={profile.phone} onChange={e => setProfile(p => ({ ...p, phone: e.target.value }))} placeholder="+380XXXXXXXXX" />
                 </div>
                 <div style={{ gridColumn: 'span 2' }}>
-                    <label style={labelStyle}>COMPANY / ORGANIZATION</label>
-                    <input style={inputStyle} type="text" value={profile.company} onChange={e => setProfile(p => ({ ...p, company: e.target.value }))} placeholder="Your company or organization" />
+                    <label style={labelStyle}>КОМПАНІЯ / ОРГАНІЗАЦІЯ</label>
+                    <input style={inputStyle} type="text" value={profile.company} onChange={e => setProfile(p => ({ ...p, company: e.target.value }))} placeholder="Ваша компанія чи організація" />
                 </div>
             </div>
             {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: msg.startsWith('✓') ? 'var(--mint)' : 'var(--red)', letterSpacing: '0.06em' }}>{msg}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
                 <button type="submit" disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.5 : 1 }}>
                     {saving && <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />}
-                    SAVE CHANGES
+                    ЗБЕРЕГТИ ЗМІНИ
                 </button>
             </div>
         </form>
@@ -200,9 +200,9 @@ function PreferencesTab() {
             });
             localStorage.setItem('user_preferences', JSON.stringify(prefs));
             applyTheme(prefs.theme);
-            setMsg('✓ PREFERENCES SAVED');
+            setMsg('✓ НАЛАШТУВАННЯ ЗБЕРЕЖЕНО');
         } catch (err) {
-            setMsg(`✗ ${extractApiError(err, 'FAILED TO SAVE — CHANGES KEPT LOCALLY ONLY')}`);
+            setMsg(`✗ ${extractApiError(err, 'НЕ ВДАЛОСЯ ЗБЕРЕГТИ — ЗМІНИ ЛИШЕНІ ЛИШЕ ЛОКАЛЬНО')}`);
         } finally {
             setSaving(false);
             setTimeout(() => setMsg(''), 3000);
@@ -216,19 +216,19 @@ function PreferencesTab() {
             <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Moon size={11} style={{ color: 'var(--cyan)' }} />
-                    <span className="section-label">APPEARANCE</span>
+                    <span className="section-label">ВИГЛЯД</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="lg-two-col">
                     <div>
-                        <label style={labelStyle}>THEME</label>
+                        <label style={labelStyle}>ТЕМА</label>
                         <select style={selectStyle} value={prefs.theme} onChange={e => setPrefs(p => ({ ...p, theme: e.target.value }))}>
-                            <option value="system">System Default</option>
-                            <option value="light">Light</option>
-                            <option value="dark">Dark</option>
+                            <option value="system">Системна</option>
+                            <option value="light">Світла</option>
+                            <option value="dark">Темна</option>
                         </select>
                     </div>
                     <div>
-                        <label style={labelStyle}>LANGUAGE</label>
+                        <label style={labelStyle}>МОВА</label>
                         <select style={selectStyle} value={prefs.language} onChange={e => setPrefs(p => ({ ...p, language: e.target.value }))}>
                             <option value="en">English</option>
                             <option value="uk">Українська</option>
@@ -239,14 +239,14 @@ function PreferencesTab() {
             <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Bell size={11} style={{ color: 'var(--cyan)' }} />
-                    <span className="section-label">NOTIFICATIONS</span>
+                    <span className="section-label">СПОВІЩЕННЯ</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                     {[
-                        { key: 'emailNotifications',   label: 'Email Notifications',    desc: 'Receive important updates via email' },
-                        { key: 'jobCompletionAlerts',   label: 'Job Completion Alerts',  desc: 'Get notified when computations finish' },
-                        { key: 'securityAlerts',        label: 'Security Alerts',        desc: 'Immediate notifications for security events' },
-                        { key: 'billingNotifications',  label: 'Billing Notifications',  desc: 'Invoices and payment reminders' },
+                        { key: 'emailNotifications',   label: 'Email-сповіщення',      desc: 'Отримувати важливі оновлення на email' },
+                        { key: 'jobCompletionAlerts',   label: 'Сповіщення про завершення', desc: 'Сповіщати, коли обчислення завершено' },
+                        { key: 'securityAlerts',        label: 'Сповіщення безпеки',    desc: 'Негайні сповіщення про події безпеки' },
+                        { key: 'billingNotifications',  label: 'Сповіщення про оплату', desc: 'Рахунки й нагадування про оплату' },
                     ].map(({ key, label, desc }) => (
                         <ToggleRow key={key} label={label} desc={desc}
                             checked={prefs[key as keyof typeof prefs] as boolean}
@@ -256,7 +256,7 @@ function PreferencesTab() {
             </div>
             {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
-                <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.5 : 1 }}>SAVE PREFERENCES</button>
+                <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.5 : 1 }}>ЗБЕРЕГТИ НАЛАШТУВАННЯ</button>
             </div>
         </div>
     );
@@ -270,7 +270,7 @@ function ApiTab() {
 
     function handleSaveLicense() {
         localStorage.setItem('license_key', licenseKey.trim());
-        setMsg('✓ LICENSE KEY SAVED — RELOADING…');
+        setMsg('✓ ЛІЦЕНЗІЙНИЙ КЛЮЧ ЗБЕРЕЖЕНО — ПЕРЕЗАВАНТАЖЕННЯ…');
         setTimeout(() => window.location.reload(), 1000);
     }
 
@@ -279,11 +279,11 @@ function ApiTab() {
             <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Key size={11} style={{ color: 'var(--cyan)' }} />
-                    <span className="section-label">LICENSE KEY</span>
+                    <span className="section-label">ЛІЦЕНЗІЙНИЙ КЛЮЧ</span>
                 </div>
                 <div style={{ background: 'rgba(0,240,255,0.04)', border: '1px solid var(--border)', padding: '0.5rem 0.75rem', marginBottom: '0.6rem' }}>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>
-                        YOUR LICENSE KEY IS SENT AS <code style={{ color: 'var(--cyan)' }}>X-License-Key</code> HEADER ON EVERY API REQUEST.
+                        ВАШ ЛІЦЕНЗІЙНИЙ КЛЮЧ НАДСИЛАЄТЬСЯ ЯК ЗАГОЛОВОК <code style={{ color: 'var(--cyan)' }}>X-License-Key</code> В КОЖНОМУ API-ЗАПИТІ.
                     </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -292,7 +292,7 @@ function ApiTab() {
                         placeholder="ABS-PRO-2026-XXXXXXXX"
                         style={{ ...inputStyle, flex: 1 }}
                     />
-                    <button onClick={handleSaveLicense} style={btnPrimary}>SAVE</button>
+                    <button onClick={handleSaveLicense} style={btnPrimary}>ЗБЕРЕГТИ</button>
                 </div>
                 {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', letterSpacing: '0.06em', marginTop: '0.4rem' }}>{msg}</div>}
             </div>
@@ -300,13 +300,13 @@ function ApiTab() {
             <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Zap size={11} style={{ color: 'var(--mint)' }} />
-                    <span className="section-label">API USAGE</span>
+                    <span className="section-label">ВИКОРИСТАННЯ API</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
                     {[
-                        { label: 'BASE URL', value: '/api/v1' },
-                        { label: 'RATE LIMIT', value: '100 req/min' },
-                        { label: 'AUTH METHOD', value: 'Bearer + License' },
+                        { label: 'БАЗОВИЙ URL', value: '/api/v1' },
+                        { label: 'ЛІМІТ ЗАПИТІВ', value: '100 запитів/хв' },
+                        { label: 'МЕТОД АВТЕНТИФІКАЦІЇ', value: 'Bearer + License' },
                     ].map(({ label, value }) => (
                         <div key={label} style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.5rem 0.75rem' }}>
                             <div className="section-label" style={{ marginBottom: '0.2rem' }}>{label}</div>
@@ -319,13 +319,13 @@ function ApiTab() {
             <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Database size={11} style={{ color: 'var(--amber)' }} />
-                    <span className="section-label">API DOCUMENTATION</span>
+                    <span className="section-label">ДОКУМЕНТАЦІЯ API</span>
                 </div>
                 <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.75rem 1rem' }}>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginBottom: '0.5rem' }}>
-                        EXPLORE THE COMPLETE API REFERENCE WITH INTERACTIVE EXAMPLES
+                        ПОВНИЙ ДОВІДНИК API З ІНТЕРАКТИВНИМИ ПРИКЛАДАМИ
                     </div>
-                    <a href="/docs" style={{ ...btnPrimary, display: 'inline-flex', textDecoration: 'none' }}>OPEN DOCUMENTATION →</a>
+                    <a href="/docs" style={{ ...btnPrimary, display: 'inline-flex', textDecoration: 'none' }}>ВІДКРИТИ ДОКУМЕНТАЦІЮ →</a>
                 </div>
             </div>
         </div>
@@ -344,14 +344,14 @@ function SecurityTab() {
 
     async function handlePasswordChange(e: React.FormEvent) {
         e.preventDefault(); setError(''); setMsg('');
-        if (newPwd !== confirmPwd) { setError('✗ NEW PASSWORDS DO NOT MATCH'); return; }
+        if (newPwd !== confirmPwd) { setError('✗ НОВІ ПАРОЛІ НЕ ЗБІГАЮТЬСЯ'); return; }
         setSaving(true);
         try {
             await apiClient.post('/auth/change-password', { current_password: currentPwd, new_password: newPwd });
-            setMsg('✓ PASSWORD UPDATED');
+            setMsg('✓ ПАРОЛЬ ОНОВЛЕНО');
             setCurrentPwd(''); setNewPwd(''); setConfirmPwd('');
         } catch (err) {
-            setError(`✗ ${extractApiError(err, 'FAILED TO CHANGE PASSWORD')}`);
+            setError(`✗ ${extractApiError(err, 'НЕ ВДАЛОСЯ ЗМІНИТИ ПАРОЛЬ')}`);
         } finally { setSaving(false); setTimeout(() => setMsg(''), 4000); }
     }
 
@@ -360,25 +360,25 @@ function SecurityTab() {
             <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Shield size={11} style={{ color: 'var(--cyan)' }} />
-                    <span className="section-label">CHANGE PASSWORD</span>
+                    <span className="section-label">ЗМІНА ПАРОЛЯ</span>
                 </div>
                 <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {[
-                        { label: 'CURRENT PASSWORD', val: currentPwd, set: setCurrentPwd },
-                        { label: 'NEW PASSWORD',     val: newPwd,     set: setNewPwd },
-                        { label: 'CONFIRM NEW',      val: confirmPwd, set: setConfirmPwd },
+                        { label: 'ПОТОЧНИЙ ПАРОЛЬ', val: currentPwd, set: setCurrentPwd },
+                        { label: 'НОВИЙ ПАРОЛЬ',     val: newPwd,     set: setNewPwd },
+                        { label: 'ПІДТВЕРДЖЕННЯ НОВОГО', val: confirmPwd, set: setConfirmPwd },
                     ].map(({ label, val, set }) => (
                         <div key={label}>
                             <label style={labelStyle}>{label}</label>
-                            <input type="password" value={val} onChange={e => set(e.target.value)} required minLength={label === 'NEW PASSWORD' ? 12 : undefined} style={inputStyle} />
-                            {label === 'NEW PASSWORD' && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>MIN 12 CHARS — UPPERCASE, DIGIT, SPECIAL CHARACTER</div>}
+                            <input type="password" value={val} onChange={e => set(e.target.value)} required minLength={label === 'НОВИЙ ПАРОЛЬ' ? 12 : undefined} style={inputStyle} />
+                            {label === 'НОВИЙ ПАРОЛЬ' && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.2rem' }}>МІН. 12 СИМВОЛІВ — ВЕЛИКА ЛІТЕРА, ЦИФРА, СПЕЦСИМВОЛ</div>}
                         </div>
                     ))}
                     {error && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--red)', letterSpacing: '0.06em' }}>{error}</div>}
                     {msg   && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}
                     <button type="submit" disabled={saving} style={{ ...btnPrimary, alignSelf: 'flex-start', opacity: saving ? 0.5 : 1 }}>
                         {saving && <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />}
-                        UPDATE PASSWORD
+                        ОНОВИТИ ПАРОЛЬ
                     </button>
                 </form>
             </div>
@@ -386,26 +386,26 @@ function SecurityTab() {
             <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
                     <Shield size={11} style={{ color: 'var(--mint)' }} />
-                    <span className="section-label">TWO-FACTOR AUTHENTICATION</span>
+                    <span className="section-label">ДВОФАКТОРНА АВТЕНТИФІКАЦІЯ</span>
                 </div>
                 <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border)', padding: '0.6rem 0.875rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>2FA STATUS</div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>PROTECT YOUR ACCOUNT WITH AN ADDITIONAL SECURITY LAYER</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>СТАТУС 2FA</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>ЗАХИСТІТЬ ОБЛІКОВИЙ ЗАПИС ДОДАТКОВИМ РІВНЕМ БЕЗПЕКИ</div>
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--cyan)', border: '1px solid var(--cyan)', padding: '0.1rem 0.4rem', letterSpacing: '0.06em' }}>AVAILABLE</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--cyan)', border: '1px solid var(--cyan)', padding: '0.1rem 0.4rem', letterSpacing: '0.06em' }}>ДОСТУПНО</span>
                 </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.3rem' }}>2FA IS MANAGED THROUGH THE LOGIN FLOW. ENABLE IT DURING AUTHENTICATION.</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.3rem' }}>2FA КЕРУЄТЬСЯ ЧЕРЕЗ ПРОЦЕС ВХОДУ. УВІМКНІТЬ ЙОГО ПІД ЧАС АВТЕНТИФІКАЦІЇ.</div>
             </div>
 
             <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
-                <div className="section-label" style={{ marginBottom: '0.5rem' }}>CURRENT SESSION</div>
+                <div className="section-label" style={{ marginBottom: '0.5rem' }}>ПОТОЧНА СЕСІЯ</div>
                 <div style={{ background: 'rgba(0,255,133,0.04)', border: '1px solid var(--mint)', padding: '0.6rem 0.875rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>THIS BROWSER</div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>ACTIVE NOW</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-primary)' }}>ЦЕЙ БРАУЗЕР</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>АКТИВНА ЗАРАЗ</div>
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>● ACTIVE</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--mint)', letterSpacing: '0.06em' }}>● АКТИВНА</span>
                 </div>
             </div>
         </div>
@@ -471,7 +471,7 @@ function ComputeEngineTab() {
                 ]);
                 setSettings(sRes.data); setAvailable(aRes.data);
                 setSelectedMode(sRes.data.effective_mode || 'auto');
-            } catch { showMsg('FAILED TO LOAD ENGINE SETTINGS', 'error'); }
+            } catch { showMsg('НЕ ВДАЛОСЯ ЗАВАНТАЖИТИ НАЛАШТУВАННЯ РУШІЯ', 'error'); }
             finally { setLoading(false); }
         }
         load();
@@ -488,9 +488,9 @@ function ComputeEngineTab() {
             const res = await apiClient.put('/engine-settings', { preset: presetName }, { headers: lk ? { 'X-License-Key': lk } : {} });
             setSettings(s => s ? { ...s, mode: res.data.mode, preset: res.data.preset, effective_mode: res.data.effective_mode, source: 'redis' } : s);
             setSelectedMode(res.data.effective_mode);
-            showMsg(`PRESET "${presetName.toUpperCase()}" APPLIED → ${(ENGINE_MODE_LABELS[res.data.effective_mode] || res.data.effective_mode).toUpperCase()}`);
+            showMsg(`ПРЕСЕТ "${presetName.toUpperCase()}" ЗАСТОСОВАНО → ${(ENGINE_MODE_LABELS[res.data.effective_mode] || res.data.effective_mode).toUpperCase()}`);
         } catch (err: unknown) {
-            showMsg(extractApiError(err, 'FAILED TO APPLY PRESET'), 'error');
+            showMsg(extractApiError(err, 'НЕ ВДАЛОСЯ ЗАСТОСУВАТИ ПРЕСЕТ'), 'error');
         } finally { setSaving(false); }
     }
 
@@ -500,9 +500,9 @@ function ComputeEngineTab() {
             const lk = localStorage.getItem('license_key') || '';
             await apiClient.put('/engine-settings', { mode: selectedMode }, { headers: lk ? { 'X-License-Key': lk } : {} });
             setSettings(s => s ? { ...s, mode: selectedMode, preset: null, effective_mode: selectedMode, source: 'redis' } : s);
-            showMsg(`ENGINE MODE: ${(ENGINE_MODE_LABELS[selectedMode] || selectedMode).toUpperCase()}`);
+            showMsg(`РЕЖИМ РУШІЯ: ${(ENGINE_MODE_LABELS[selectedMode] || selectedMode).toUpperCase()}`);
         } catch (err: unknown) {
-            showMsg(extractApiError(err, 'FAILED TO SAVE ENGINE MODE'), 'error');
+            showMsg(extractApiError(err, 'НЕ ВДАЛОСЯ ЗБЕРЕГТИ РЕЖИМ РУШІЯ'), 'error');
         } finally { setSaving(false); }
     }
 
@@ -513,15 +513,15 @@ function ComputeEngineTab() {
             await apiClient.post('/engine-settings/reset', {}, { headers: lk ? { 'X-License-Key': lk } : {} });
             setSelectedMode('auto');
             setSettings(s => s ? { ...s, mode: 'auto', preset: null, effective_mode: 'auto', source: 'default' } : s);
-            showMsg('RESET TO AUTO — POINCARÉ DISK ROUTING RESTORED');
-        } catch { showMsg('FAILED TO RESET', 'error'); }
+            showMsg('СКИНУТО НА AUTO — МАРШРУТИЗАЦІЮ ЧЕРЕЗ ДИСК ПУАНКАРЕ ВІДНОВЛЕНО');
+        } catch { showMsg('НЕ ВДАЛОСЯ СКИНУТИ', 'error'); }
         finally { setResetting(false); }
     }
 
     if (loading) return (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', gap: '0.5rem' }}>
             <Loader2 size={14} style={{ color: 'var(--cyan)', animation: 'spin 1s linear infinite' }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.1em' }}>LOADING ENGINE SETTINGS…</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.1em' }}>ЗАВАНТАЖЕННЯ НАЛАШТУВАНЬ РУШІЯ…</span>
         </div>
     );
 
@@ -534,12 +534,12 @@ function ComputeEngineTab() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--bg-void)', border: `1px solid ${modeAccent[effectiveMode] || 'var(--border)'}`, padding: '0.6rem 0.875rem' }}>
                 <Cpu size={14} style={{ color: modeAccent[effectiveMode] || 'var(--cyan)', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="section-label" style={{ marginBottom: '0.15rem' }}>ACTIVE ENGINE</div>
+                    <div className="section-label" style={{ marginBottom: '0.15rem' }}>АКТИВНИЙ РУШІЙ</div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700, color: modeAccent[effectiveMode] || 'var(--cyan)' }}>
                         {(ENGINE_MODE_LABELS[effectiveMode] || effectiveMode).toUpperCase()}
                     </div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>
-                        {settings?.preset ? `PRESET: ${settings.preset.toUpperCase()}` : 'MANUAL'} · SOURCE: {settings?.source?.toUpperCase()}
+                        {settings?.preset ? `ПРЕСЕТ: ${settings.preset.toUpperCase()}` : 'ВРУЧНУ'} · ДЖЕРЕЛО: {settings?.source?.toUpperCase()}
                     </div>
                 </div>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: modeAccent[effectiveMode] || 'var(--cyan)', border: `1px solid ${modeAccent[effectiveMode] || 'var(--border)'}`, padding: '0.1rem 0.4rem', letterSpacing: '0.06em', flexShrink: 0 }}>
@@ -549,7 +549,7 @@ function ComputeEngineTab() {
 
             {/* Speed presets */}
             <div>
-                <div className="section-label" style={{ marginBottom: '0.5rem' }}>SPEED PRESETS</div>
+                <div className="section-label" style={{ marginBottom: '0.5rem' }}>ПРЕСЕТИ ШВИДКОСТІ</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
                     {(available?.presets || []).map(preset => {
                         const isActive = settings?.preset === preset.name;
@@ -568,10 +568,10 @@ function ComputeEngineTab() {
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
                                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', fontWeight: 700, color: accent, letterSpacing: '0.04em' }}>{preset.label.toUpperCase()}</span>
-                                    {isActive && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: accent, border: `1px solid ${accent}`, padding: '0.05rem 0.3rem' }}>ACTIVE</span>}
+                                    {isActive && <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.5rem', color: accent, border: `1px solid ${accent}`, padding: '0.05rem 0.3rem' }}>АКТИВНО</span>}
                                 </div>
                                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--text-dim)' }}>{preset.description}</div>
-                                {!preset.available && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--amber)', marginTop: '0.2rem' }}>PROFESSIONAL+ REQUIRED</div>}
+                                {!preset.available && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.52rem', color: 'var(--amber)', marginTop: '0.2rem' }}>ПОТРІБЕН ТАРИФ PROFESSIONAL+</div>}
                             </button>
                         );
                     })}
@@ -580,7 +580,7 @@ function ComputeEngineTab() {
 
             {/* Manual mode */}
             <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
-                <div className="section-label" style={{ marginBottom: '0.5rem' }}>MANUAL OVERRIDE</div>
+                <div className="section-label" style={{ marginBottom: '0.5rem' }}>РУЧНЕ ПЕРЕВИЗНАЧЕННЯ</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                     {(available?.available_modes || ['auto']).map(mode => {
                         const isSelected = selectedMode === mode;
@@ -611,17 +611,17 @@ function ComputeEngineTab() {
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
                     <button onClick={handleSaveMode} disabled={saving || selectedMode === effectiveMode} style={{ ...btnPrimary, opacity: (saving || selectedMode === effectiveMode) ? 0.5 : 1 }}>
                         {saving && <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />}
-                        APPLY MODE
+                        ЗАСТОСУВАТИ РЕЖИМ
                     </button>
                     <button onClick={handleReset} disabled={resetting || effectiveMode === 'auto'} style={{ ...btnSecondary, opacity: (resetting || effectiveMode === 'auto') ? 0.5 : 1 }}>
-                        {resetting ? 'RESETTING…' : 'RESET TO AUTO'}
+                        {resetting ? 'СКИДАННЯ…' : 'СКИНУТИ НА AUTO'}
                     </button>
                 </div>
             </div>
 
             {/* Warning */}
             <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid var(--amber)', padding: '0.5rem 0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.55rem', color: 'var(--amber)', lineHeight: 1.5 }}>
-                NOTE: ENGINE OVERRIDE APPLIES TO ALL COMPUTE ENDPOINTS. RUST NATIVE CAPS AT 1023 QUBITS. CHANGES TAKE EFFECT IMMEDIATELY (REDIS TTL: 1 HOUR).
+                ПРИМІТКА: ПЕРЕВИЗНАЧЕННЯ РУШІЯ ЗАСТОСОВУЄТЬСЯ ДО ВСІХ ОБЧИСЛЮВАЛЬНИХ ЕНДПОІНТІВ. RUST NATIVE ОБМЕЖЕНИЙ 1023 КУБІТАМИ. ЗМІНИ ДІЮТЬ НЕГАЙНО (REDIS TTL: 1 ГОДИНА).
             </div>
 
             {msg && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: msgType === 'error' ? 'var(--red)' : 'var(--mint)', letterSpacing: '0.06em' }}>{msg}</div>}

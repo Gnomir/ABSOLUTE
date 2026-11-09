@@ -1,0 +1,11 @@
+A.B.S.O.L.U.T.E. LOCAL HARDWARE BENCHMARK REPORT
+Date/Time: 2026-09-26 23:33:05
+OS: Windows 10
+Python: 3.11.6
+CPU Cores: 12
+RAM: 15.67 GB
+
+Скалярний O(1) Python (1 млн): 437.26 ms | 2,286,961 ops/sec
+Векторний SIMD NumPy (1 млн): 45.31 ms | 22,068,673 ops/sec
+Бітмасковий фільтр (1 млн): 4.53 ms | 220,594,724 ops/sec
+Бітмасковий фільтр (10 млн): 36.63 ms | 272,995,056 ops/sec

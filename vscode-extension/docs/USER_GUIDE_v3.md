@@ -722,7 +722,7 @@ Open `.vscode/settings.json`:
 **Solution:**
 ```bash
 # Start A.B.S.O.L.U.T.E. server
-cd e:\A.B.S.O.L.U.T.E
+cd d:\A.B.S.O.L.U.T.E
 python main.py
 
 # Verify server is running

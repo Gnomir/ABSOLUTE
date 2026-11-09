@@ -5,7 +5,7 @@ firmware/stm32h743 vs PATENT/прошивка/stm32h743
 import filecmp
 import os
 
-base = r"e:\A.B.S.O.L.U.T.E"
+base = r"d:\A.B.S.O.L.U.T.E"
 fw = os.path.join(base, "firmware", "stm32h743")
 pt = os.path.join(base, "PATENT", "прошивка", "stm32h743")
 

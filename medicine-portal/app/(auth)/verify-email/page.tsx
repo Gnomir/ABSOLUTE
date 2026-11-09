@@ -24,7 +24,7 @@ function VerifyEmailContent() {
             // send-verification requires JWT — user must log in first then verify phone
             // For the unauthenticated flow, we redirect to login with a hint.
             toast.info(
-                'Please log in with your new account, then go to Settings → Verify Phone to request a new code.',
+                'Увійдіть у свій новий обліковий запис, потім перейдіть у Налаштування → Підтвердити телефон, щоб запросити новий код.',
                 { duration: 6000 }
             );
         } finally {
@@ -46,14 +46,14 @@ function VerifyEmailContent() {
                 <div className="w-16 h-16 mx-auto mb-4 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
                     <CheckCircle className="w-8 h-8 text-green-600" />
                 </div>
-                <h1 className="text-2xl font-bold mb-2">Account Created!</h1>
+                <h1 className="text-2xl font-bold mb-2">Обліковий запис створено!</h1>
                 <p className="text-zinc-600 dark:text-zinc-400">
-                    Your account is ready. Phone verification is optional but recommended for added security.
+                    Ваш обліковий запис готовий. Підтвердження телефону не обов'язкове, але рекомендоване для додаткової безпеки.
                 </p>
                 {phone && (
                     <div className="mt-3 flex items-center justify-center gap-2 text-sm text-zinc-500">
                         <Phone className="w-4 h-4" />
-                        <span>Phone on file: <strong>{maskPhone(phone)}</strong></span>
+                        <span>Телефон у профілі: <strong>{maskPhone(phone)}</strong></span>
                     </div>
                 )}
             </div>
@@ -61,12 +61,12 @@ function VerifyEmailContent() {
             <div className="space-y-4">
                 <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
                     <p className="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-2">
-                        How to verify your phone:
+                        Як підтвердити телефон:
                     </p>
                     <ol className="text-sm text-blue-700 dark:text-blue-300 space-y-1 list-decimal list-inside">
-                        <li>Log in with your new account</li>
-                        <li>Go to <strong>Settings → Phone Verification</strong></li>
-                        <li>Click <strong>Send Code</strong> to receive an SMS</li>
+                        <li>Увійдіть у свій новий обліковий запис</li>
+                        <li>Перейдіть у <strong>Налаштування → Підтвердження телефону</strong></li>
+                        <li>Натисніть <strong>Надіслати код</strong>, щоб отримати SMS</li>
                     </ol>
                 </div>
 
@@ -76,7 +76,7 @@ function VerifyEmailContent() {
                     className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:opacity-60 text-white font-semibold rounded-lg transition-all flex items-center justify-center gap-2"
                 >
                     {resending && <Loader2 className="w-4 h-4 animate-spin" />}
-                    {cooldown > 0 ? `Resend available in ${cooldown}s` : 'How to resend verification'}
+                    {cooldown > 0 ? `Повторно надіслати можна через ${cooldown}с` : 'Як повторно надіслати код підтвердження'}
                 </button>
 
                 <div className="text-center">
@@ -84,7 +84,7 @@ function VerifyEmailContent() {
                         href="/login"
                         className="text-blue-600 hover:underline font-semibold text-sm"
                     >
-                        Continue to Login →
+                        Перейти до входу →
                     </a>
                 </div>
             </div>

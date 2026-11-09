@@ -59,9 +59,9 @@ API endpoint connect перевірено на `http://localhost:8000` + ENV `AQ
 **CLAUDE.md:** `27 pharma-sdf passed`  
 **Перевірка:**
 ```powershell
-Test-Path "E:\A.B.S.O.L.U.T.E\aqoe-knime\tests\unit\test_pharma_sdf.py"
+Test-Path "D:\A.B.S.O.L.U.T.E\aqoe-knime\tests\unit\test_pharma_sdf.py"
 # → False
-Test-Path "E:\A.B.S.O.L.U.T.E\aqoe-knime\tests\unit"
+Test-Path "D:\A.B.S.O.L.U.T.E\aqoe-knime\tests\unit"
 # → False
 ```
 **Симптом:** `__pycache__\test_pharma_sdf.cpython-311-pytest-9.0.2.pyc` існує у `aqoe-knime\tests\unit\__pycache__` — підтверджує що файл колись існував.  
@@ -90,7 +90,7 @@ Test-Path "E:\A.B.S.O.L.U.T.E\aqoe-knime\tests\unit"
 ?? aqoe-stardrop/
 ... (також aqoe-sdk-*/aqoe-openapi/aqoe-postman)
 ```
-**Підтверджено через:** `git -C "E:\A.B.S.O.L.U.T.E" status --short` — всі директорії адаптерів `??` (untracked).
+**Підтверджено через:** `git -C "D:\A.B.S.O.L.U.T.E" status --short` — всі директорії адаптерів `??` (untracked).
 
 **Наслідок:**
 - `git clone` репозиторію НЕ включить жодного lab adapter або SDK

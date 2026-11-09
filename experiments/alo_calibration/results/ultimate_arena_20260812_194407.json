@@ -1,0 +1,2544 @@
+{
+  "timestamp": "2026-08-12T19:46:50.301368",
+  "benchmark": "ultimate_solver_arena",
+  "total_problems": 49,
+  "total_runs": 289,
+  "n_solvers": 10,
+  "time_limit_s": 30.0,
+  "leaderboard": [
+    [
+      "OmegaSolverEnhanced",
+      25
+    ],
+    [
+      "OmegaSolver",
+      9
+    ],
+    [
+      "QUBOSolver",
+      4
+    ],
+    [
+      "EnhancedALO",
+      2
+    ],
+    [
+      "OmegaUltimate",
+      0
+    ],
+    [
+      "CompleteNPHardSolver",
+      0
+    ],
+    [
+      "ExactNPHardSolver",
+      0
+    ]
+  ],
+  "category_champions": {
+    "Random QUBO": "OmegaSolverEnhanced",
+    "MaxCut": "OmegaSolverEnhanced",
+    "Weighted MaxCut": "OmegaSolver",
+    "MIS": "OmegaSolverEnhanced",
+    "Vertex Cover": "OmegaSolver",
+    "Graph Coloring": "OmegaSolverEnhanced",
+    "Dominating Set": "OmegaSolver",
+    "Knapsack": "OmegaSolverEnhanced",
+    "Set Cover": "OmegaSolverEnhanced",
+    "Number Partition": "OmegaSolverEnhanced",
+    "TSP": "OmegaSolverEnhanced",
+    "Ising 2D": "OmegaSolverEnhanced",
+    "Ising 3D": "EnhancedALO",
+    "3-SAT": "OmegaSolverEnhanced",
+    "Portfolio": "OmegaSolverEnhanced",
+    "Job Shop": "OmegaSolverEnhanced",
+    "Facility Location": "OmegaSolver",
+    "Graph Partition": "OmegaSolverEnhanced",
+    "Max Acyclic Subgraph": "OmegaSolver",
+    "Network Design": "OmegaSolverEnhanced",
+    "N-Queens": "OmegaSolverEnhanced"
+  },
+  "domain_champions": {
+    "MAX-SAT": "MaxSATSolver",
+    "Max Clique": "MaxCliqueSolver",
+    "QAP": "QAPSolver"
+  },
+  "problems": [
+    {
+      "problem": "RandomQUBO_n20",
+      "category": "Random QUBO",
+      "n": 20,
+      "champion": "OmegaSolver",
+      "best_energy": -382.2057085463011,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.5138,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -382.2057085463011,
+          "time_s": 0.5425,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -382.2057085463011,
+          "time_s": 0.539,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.5151,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.5144,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -382.2057085463011,
+          "time_s": 0.4879,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -382.2057085463011,
+          "time_s": 0.516,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "RandomQUBO_n50",
+      "category": "Random QUBO",
+      "n": 50,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -1125.1247529416573,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -1117.7882626701426,
+          "time_s": 0.5345,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -1125.1247529416573,
+          "time_s": 0.5445,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1117.7882626701426,
+          "time_s": 0.6476,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1117.7882626701426,
+          "time_s": 0.6503,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -1117.7882626701426,
+          "time_s": 0.6079,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -1125.1247529416573,
+          "time_s": 0.5039,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -1125.1247529416573,
+          "time_s": 0.557,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "RandomQUBO_n100",
+      "category": "Random QUBO",
+      "n": 100,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -3274.71893856481,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -3262.614710744804,
+          "time_s": 0.7051,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -3274.71893856481,
+          "time_s": 0.9961,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3262.614710744804,
+          "time_s": 1.4915,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3262.614710744804,
+          "time_s": 1.5269,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -3262.614710744804,
+          "time_s": 1.5756,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -3274.71893856481,
+          "time_s": 0.574,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -3274.71893856481,
+          "time_s": 0.7148,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxCut_n30",
+      "category": "MaxCut",
+      "n": 30,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -106.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -98.0,
+          "time_s": 0.5351,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -106.0,
+          "time_s": 0.506,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -98.0,
+          "time_s": 0.5155,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -98.0,
+          "time_s": 0.5411,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -98.0,
+          "time_s": 1.4569,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -103.0,
+          "time_s": 0.5299,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -106.0,
+          "time_s": 0.5927,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxCut_n60",
+      "category": "MaxCut",
+      "n": 60,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -247.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -230.0,
+          "time_s": 0.5476,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -247.0,
+          "time_s": 0.6292,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -230.0,
+          "time_s": 0.6856,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -230.0,
+          "time_s": 0.6818,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -230.0,
+          "time_s": 0.6538,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -240.0,
+          "time_s": 0.5107,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -247.0,
+          "time_s": 0.5228,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxCut_n100",
+      "category": "MaxCut",
+      "n": 100,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -382.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -360.0,
+          "time_s": 0.6481,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -382.0,
+          "time_s": 1.0498,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -360.0,
+          "time_s": 1.3598,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -360.0,
+          "time_s": 1.2711,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -360.0,
+          "time_s": 1.2867,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -375.0,
+          "time_s": 0.5702,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -373.0,
+          "time_s": 0.7667,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "WeightedMaxCut_n40",
+      "category": "Weighted MaxCut",
+      "n": 40,
+      "champion": "OmegaSolver",
+      "best_energy": -21298059295826.19,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.4914,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -21298059295826.19,
+          "time_s": 0.5167,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -21298059295826.19,
+          "time_s": 0.5103,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.5123,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.5099,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -21298059295826.19,
+          "time_s": 0.4861,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -21298059295826.19,
+          "time_s": 0.4801,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "WeightedMaxCut_n70",
+      "category": "Weighted MaxCut",
+      "n": 70,
+      "champion": "OmegaSolver",
+      "best_energy": -87853396297538.02,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.5091,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -87853396297538.02,
+          "time_s": 0.6087,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -87853396297538.02,
+          "time_s": 0.6398,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.625,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.6569,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -87853396297538.02,
+          "time_s": 0.4889,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -87853396297538.02,
+          "time_s": 0.5281,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MIS_n40",
+      "category": "MIS",
+      "n": 40,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -16.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -14.0,
+          "time_s": 0.4773,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -16.0,
+          "time_s": 0.5045,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -14.0,
+          "time_s": 0.5093,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -14.0,
+          "time_s": 0.5347,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -14.0,
+          "time_s": 0.5328,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -14.0,
+          "time_s": 0.5128,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -15.0,
+          "time_s": 0.4912,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MIS_n80",
+      "category": "MIS",
+      "n": 80,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -27.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -26.0,
+          "time_s": 0.5371,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -27.0,
+          "time_s": 0.628,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -26.0,
+          "time_s": 0.8141,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -26.0,
+          "time_s": 0.7552,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -26.0,
+          "time_s": 0.8501,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -26.0,
+          "time_s": 0.5213,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -26.0,
+          "time_s": 0.5408,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MIS_n120",
+      "category": "MIS",
+      "n": 120,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -46.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -45.0,
+          "time_s": 0.7158,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -46.0,
+          "time_s": 0.9933,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -45.0,
+          "time_s": 1.5254,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -45.0,
+          "time_s": 1.5402,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -45.0,
+          "time_s": 1.5245,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -45.0,
+          "time_s": 0.5666,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -45.0,
+          "time_s": 0.6837,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "VertexCover_n30",
+      "category": "Vertex Cover",
+      "n": 30,
+      "champion": "OmegaSolver",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": 0.0,
+          "time_s": 0.4747,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": 0.0,
+          "time_s": 0.5941,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.5323,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.5186,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.4882,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": 0.0,
+          "time_s": 0.5131,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": 0.0,
+          "time_s": 0.4946,
+          "status": "OK",
+          "amplitude": 0.9999999993
+        }
+      ]
+    },
+    {
+      "problem": "VertexCover_n60",
+      "category": "Vertex Cover",
+      "n": 60,
+      "champion": "OmegaSolver",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": 0.0,
+          "time_s": 0.4969,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": 0.0,
+          "time_s": 0.5096,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.5204,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.5398,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.5455,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": 0.0,
+          "time_s": 0.4917,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": 0.0,
+          "time_s": 0.503,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphColor_v15_c3",
+      "category": "Graph Coloring",
+      "n": 45,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -120.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -60.0,
+          "time_s": 0.5329,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -120.0,
+          "time_s": 0.4917,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -60.0,
+          "time_s": 0.5357,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -60.0,
+          "time_s": 0.5301,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -60.0,
+          "time_s": 0.5218,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -120.0,
+          "time_s": 0.4842,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -120.0,
+          "time_s": 0.5109,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphColor_v20_c4",
+      "category": "Graph Coloring",
+      "n": 80,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -190.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -20.0,
+          "time_s": 0.5422,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -190.0,
+          "time_s": 0.5916,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -20.0,
+          "time_s": 0.6984,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -20.0,
+          "time_s": 0.7274,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -20.0,
+          "time_s": 0.682,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -180.0,
+          "time_s": 0.511,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -180.0,
+          "time_s": 0.5679,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "DomSet_n25",
+      "category": "Dominating Set",
+      "n": 25,
+      "champion": "OmegaSolver",
+      "best_energy": -599.9999999999999,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.523,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -599.9999999999999,
+          "time_s": 0.4774,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -599.9999999999999,
+          "time_s": 0.5277,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.4907,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.5427,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -599.9999999999999,
+          "time_s": 0.4861,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -599.9999999999999,
+          "time_s": 0.511,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "DomSet_n40",
+      "category": "Dominating Set",
+      "n": 40,
+      "champion": "OmegaSolver",
+      "best_energy": -1560.0000000000002,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.4854,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -1560.0000000000002,
+          "time_s": 0.4938,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1560.0000000000002,
+          "time_s": 0.5028,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.5168,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.5459,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -1560.0000000000002,
+          "time_s": 0.4827,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -1560.0000000000002,
+          "time_s": 0.5044,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Knapsack_n20",
+      "category": "Knapsack",
+      "n": 20,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -4438547.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -3931634.0,
+          "time_s": 0.4977,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -4438547.0,
+          "time_s": 0.5308,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3931634.0,
+          "time_s": 0.5342,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3931634.0,
+          "time_s": 0.531,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -3931634.0,
+          "time_s": 0.5673,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -4438547.0,
+          "time_s": 0.511,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -4438547.0,
+          "time_s": 0.5051,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Knapsack_n40",
+      "category": "Knapsack",
+      "n": 40,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -13441700.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -12583196.0,
+          "time_s": 0.5365,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -13441700.0,
+          "time_s": 0.5112,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -12583196.0,
+          "time_s": 0.5525,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -12583196.0,
+          "time_s": 0.5439,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -12583196.0,
+          "time_s": 0.5233,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -13441700.0,
+          "time_s": 0.4652,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -13441700.0,
+          "time_s": 0.4919,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Knapsack_n60",
+      "category": "Knapsack",
+      "n": 60,
+      "champion": "QUBOSolver",
+      "best_energy": -33452075.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -33296417.0,
+          "time_s": 0.4987,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -33387488.0,
+          "time_s": 0.5428,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -33296417.0,
+          "time_s": 0.7039,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -33296417.0,
+          "time_s": 0.7068,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -33296417.0,
+          "time_s": 0.6155,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -33452075.0,
+          "time_s": 0.529,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -33421434.0,
+          "time_s": 0.5131,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "SetCover_e15_s25",
+      "category": "Set Cover",
+      "n": 25,
+      "champion": "EnhancedALO",
+      "best_energy": -369.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -219.0,
+          "time_s": 0.4922,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -319.0,
+          "time_s": 0.4841,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -219.0,
+          "time_s": 0.4822,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -219.0,
+          "time_s": 0.5319,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -219.0,
+          "time_s": 0.4957,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -319.0,
+          "time_s": 0.5136,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -369.0,
+          "time_s": 0.4843,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "SetCover_e25_s40",
+      "category": "Set Cover",
+      "n": 40,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -872.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -672.0,
+          "time_s": 0.5361,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -872.0,
+          "time_s": 0.5438,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -672.0,
+          "time_s": 0.5284,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -672.0,
+          "time_s": 0.5114,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -672.0,
+          "time_s": 0.509,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -872.0,
+          "time_s": 0.4876,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -872.0,
+          "time_s": 0.5003,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "NumPart_n25",
+      "category": "Number Partition",
+      "n": 25,
+      "champion": "QUBOSolver",
+      "best_energy": -83905600.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -83077500.0,
+          "time_s": 0.5007,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -83905596.0,
+          "time_s": 0.5047,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -83077500.0,
+          "time_s": 0.4842,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -83077500.0,
+          "time_s": 0.5091,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -83077500.0,
+          "time_s": 0.5213,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -83905600.0,
+          "time_s": 0.4791,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -83905596.0,
+          "time_s": 0.4636,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "NumPart_n40",
+      "category": "Number Partition",
+      "n": 40,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -293334128.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -293200904.0,
+          "time_s": 0.4897,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -293334128.0,
+          "time_s": 0.5156,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -293200904.0,
+          "time_s": 0.563,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -293200904.0,
+          "time_s": 0.5566,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -293200904.0,
+          "time_s": 0.5388,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -293334128.0,
+          "time_s": 0.5024,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -293334128.0,
+          "time_s": 0.5151,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "TSP_n8",
+      "category": "TSP",
+      "n": 64,
+      "champion": "QUBOSolver",
+      "best_energy": -15716.216070922634,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -3770.721573948597,
+          "time_s": 0.5054,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -15622.119377917354,
+          "time_s": 0.5203,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -3770.721573948597,
+          "time_s": 0.5722,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -3770.721573948597,
+          "time_s": 0.5725,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -3770.721573948597,
+          "time_s": 0.5586,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -15716.216070922634,
+          "time_s": 0.5362,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -15716.216070922634,
+          "time_s": 0.5028,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "TSP_n10",
+      "category": "TSP",
+      "n": 100,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -19607.000275378323,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -13362.531391156026,
+          "time_s": 0.5352,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -19607.000275378323,
+          "time_s": 0.6181,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -13362.531391156026,
+          "time_s": 0.7745,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -13362.531391156026,
+          "time_s": 0.7503,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -13362.531391156026,
+          "time_s": 0.7694,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -19551.32196388302,
+          "time_s": 0.5334,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -19597.459564265508,
+          "time_s": 0.5573,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Ising2D_6x6",
+      "category": "Ising 2D",
+      "n": 36,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -126.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -100.0,
+          "time_s": 0.5365,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -126.0,
+          "time_s": 0.4901,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -100.0,
+          "time_s": 0.574,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -100.0,
+          "time_s": 0.5364,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -100.0,
+          "time_s": 0.5282,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -124.0,
+          "time_s": 0.4955,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -126.0,
+          "time_s": 0.4905,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Ising2D_8x8",
+      "category": "Ising 2D",
+      "n": 64,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -206.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -180.0,
+          "time_s": 0.531,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -206.0,
+          "time_s": 0.6375,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -180.0,
+          "time_s": 0.8172,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -180.0,
+          "time_s": 0.7823,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -180.0,
+          "time_s": 0.765,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -198.0,
+          "time_s": 0.5064,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -200.0,
+          "time_s": 0.5453,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Ising3D_3x3x3",
+      "category": "Ising 3D",
+      "n": 27,
+      "champion": "EnhancedALO",
+      "best_energy": -90.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -74.0,
+          "time_s": 0.478,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -86.0,
+          "time_s": 0.4904,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -74.0,
+          "time_s": 0.5107,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -74.0,
+          "time_s": 0.5441,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -74.0,
+          "time_s": 0.5228,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -86.0,
+          "time_s": 0.5173,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -90.0,
+          "time_s": 0.5145,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "3SAT_n30",
+      "category": "3-SAT",
+      "n": 30,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -53.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -52.0,
+          "time_s": 0.5153,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -53.0,
+          "time_s": 0.5128,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -52.0,
+          "time_s": 0.5366,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -52.0,
+          "time_s": 0.5234,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -52.0,
+          "time_s": 0.5502,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -53.0,
+          "time_s": 0.5734,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -53.0,
+          "time_s": 0.5046,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "3SAT_n50",
+      "category": "3-SAT",
+      "n": 50,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -82.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -81.0,
+          "time_s": 0.5023,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -82.0,
+          "time_s": 0.528,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -81.0,
+          "time_s": 0.5755,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -81.0,
+          "time_s": 0.5674,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -81.0,
+          "time_s": 0.574,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -82.0,
+          "time_s": 0.4811,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -82.0,
+          "time_s": 0.4965,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Portfolio_n30_K8",
+      "category": "Portfolio",
+      "n": 30,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -278.934776852228,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -278.4406668428573,
+          "time_s": 0.4996,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -278.934776852228,
+          "time_s": 0.5208,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -278.4406668428573,
+          "time_s": 0.4935,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -278.4406668428573,
+          "time_s": 0.5694,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -278.4406668428573,
+          "time_s": 0.5555,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -278.934776852228,
+          "time_s": 0.4964,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -278.934776852228,
+          "time_s": 0.4787,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "Portfolio_n60_K12",
+      "category": "Portfolio",
+      "n": 60,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -1269.3926834808083,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -1268.7905765720916,
+          "time_s": 0.4966,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -1269.3926834808083,
+          "time_s": 0.5129,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -1268.7905765720916,
+          "time_s": 0.5708,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -1268.7905765720916,
+          "time_s": 0.6507,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -1268.7905765720916,
+          "time_s": 0.5966,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -1269.3900806305605,
+          "time_s": 0.49,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -1269.3926834808083,
+          "time_s": 0.526,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "JobShop_5x4",
+      "category": "Job Shop",
+      "n": 20,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -15.401166999579942,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -7.8487875631178055,
+          "time_s": 0.5143,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -15.401166999579942,
+          "time_s": 0.5154,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -7.8487875631178055,
+          "time_s": 0.4936,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -7.8487875631178055,
+          "time_s": 0.4837,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -7.8487875631178055,
+          "time_s": 0.4912,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -15.401166999579942,
+          "time_s": 0.4963,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -15.401166999579942,
+          "time_s": 0.5238,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "FacilityLoc_f15_c30",
+      "category": "Facility Location",
+      "n": 15,
+      "champion": "OmegaSolver",
+      "best_energy": -119.72369936447011,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.4895,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -119.72369936447011,
+          "time_s": 0.4875,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -119.72369936447011,
+          "time_s": 0.5107,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.492,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.4936,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -119.72369936447011,
+          "time_s": 0.4822,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -119.72369936447011,
+          "time_s": 0.4772,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphPart_n30",
+      "category": "Graph Partition",
+      "n": 30,
+      "champion": "QUBOSolver",
+      "best_energy": -6856.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -6816.0,
+          "time_s": 0.4844,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -6848.0,
+          "time_s": 0.5142,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -6816.0,
+          "time_s": 0.5375,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -6816.0,
+          "time_s": 0.5415,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -6816.0,
+          "time_s": 0.6337,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -6856.0,
+          "time_s": 0.5302,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -6856.0,
+          "time_s": 0.4977,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "GraphPart_n50",
+      "category": "Graph Partition",
+      "n": 50,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -31510.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -31428.0,
+          "time_s": 0.499,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -31510.0,
+          "time_s": 0.5375,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -31428.0,
+          "time_s": 0.5931,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -31428.0,
+          "time_s": 0.614,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -31428.0,
+          "time_s": 0.7121,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -31506.0,
+          "time_s": 0.5556,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -31508.0,
+          "time_s": 0.5759,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxAcyclic_n25",
+      "category": "Max Acyclic Subgraph",
+      "n": 25,
+      "champion": "OmegaSolver",
+      "best_energy": 0.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": 0.0,
+          "time_s": 0.5139,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": 0.0,
+          "time_s": 0.5316,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": 0.0,
+          "time_s": 0.5081,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.5059,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": 0.0,
+          "time_s": 0.5038,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": 0.0,
+          "time_s": 0.5033,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": 0.0,
+          "time_s": 0.5292,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "NetworkDesign_n10",
+      "category": "Network Design",
+      "n": 45,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -13947.654635278353,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -13902.357698542,
+          "time_s": 0.5193,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -13947.654635278353,
+          "time_s": 0.5181,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -13902.357698542,
+          "time_s": 0.5745,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -13902.357698542,
+          "time_s": 0.571,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -13902.357698542,
+          "time_s": 0.5598,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -13947.654635278353,
+          "time_s": 0.4915,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -13947.654635278353,
+          "time_s": 0.4987,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "NQueens_6",
+      "category": "N-Queens",
+      "n": 36,
+      "champion": "OmegaSolverEnhanced",
+      "best_energy": -120.0,
+      "results": [
+        {
+          "solver": "OmegaSolver",
+          "energy": -40.0,
+          "time_s": 0.4955,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaSolverEnhanced",
+          "energy": -120.0,
+          "time_s": 0.4969,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "OmegaUltimate",
+          "energy": -40.0,
+          "time_s": 0.5253,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "CompleteNPHardSolver",
+          "energy": -40.0,
+          "time_s": 0.4997,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "ExactNPHardSolver",
+          "energy": -40.0,
+          "time_s": 0.5185,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "QUBOSolver",
+          "energy": -100.0,
+          "time_s": 0.4793,
+          "status": "OK",
+          "amplitude": 1.0
+        },
+        {
+          "solver": "EnhancedALO",
+          "energy": -100.0,
+          "time_s": 0.5155,
+          "status": "OK",
+          "amplitude": 1.0
+        }
+      ]
+    },
+    {
+      "problem": "MaxSAT_n20",
+      "category": "MAX-SAT (native)",
+      "n": 20,
+      "champion": "MaxSATSolver",
+      "best_energy": -83.0,
+      "results": [
+        {
+          "solver": "MaxSATSolver",
+          "energy": -83.0,
+          "elapsed_s": 0.0031,
+          "amplitude": 0.9999157752494188,
+          "status": "OK",
+          "n_satisfied": 83,
+          "n_clauses": 85
+        }
+      ]
+    },
+    {
+      "problem": "MaxSAT_n40",
+      "category": "MAX-SAT (native)",
+      "n": 40,
+      "champion": "MaxSATSolver",
+      "best_energy": -165.0,
+      "results": [
+        {
+          "solver": "MaxSATSolver",
+          "energy": -165.0,
+          "elapsed_s": 0.0088,
+          "amplitude": 0.9999157752494188,
+          "status": "OK",
+          "n_satisfied": 165,
+          "n_clauses": 170
+        }
+      ]
+    },
+    {
+      "problem": "MaxSAT_n60",
+      "category": "MAX-SAT (native)",
+      "n": 60,
+      "champion": "MaxSATSolver",
+      "best_energy": -249.0,
+      "results": [
+        {
+          "solver": "MaxSATSolver",
+          "energy": -249.0,
+          "elapsed_s": 0.0161,
+          "amplitude": 0.9999157752494188,
+          "status": "OK",
+          "n_satisfied": 249,
+          "n_clauses": 255
+        }
+      ]
+    },
+    {
+      "problem": "MaxClique_n30",
+      "category": "Max Clique (native)",
+      "n": 30,
+      "champion": "MaxCliqueSolver",
+      "best_energy": -5,
+      "results": [
+        {
+          "solver": "MaxCliqueSolver",
+          "energy": -5,
+          "elapsed_s": 0.0003,
+          "amplitude": 0.9999868295,
+          "status": "OK",
+          "clique_size": 5
+        }
+      ]
+    },
+    {
+      "problem": "MaxClique_n50",
+      "category": "Max Clique (native)",
+      "n": 50,
+      "champion": "MaxCliqueSolver",
+      "best_energy": -6,
+      "results": [
+        {
+          "solver": "MaxCliqueSolver",
+          "energy": -6,
+          "elapsed_s": 0.0004,
+          "amplitude": 0.9999999997,
+          "status": "OK",
+          "clique_size": 6
+        }
+      ]
+    },
+    {
+      "problem": "MaxClique_n80",
+      "category": "Max Clique (native)",
+      "n": 80,
+      "champion": "MaxCliqueSolver",
+      "best_energy": -4,
+      "results": [
+        {
+          "solver": "MaxCliqueSolver",
+          "energy": -4,
+          "elapsed_s": 0.0005,
+          "amplitude": 1.0,
+          "status": "OK",
+          "clique_size": 4
+        }
+      ]
+    },
+    {
+      "problem": "QAP_n8",
+      "category": "QAP (native)",
+      "n": 8,
+      "champion": "QAPSolver",
+      "best_energy": 11878.0,
+      "results": [
+        {
+          "solver": "QAPSolver",
+          "energy": 11878.0,
+          "elapsed_s": 0.001,
+          "amplitude": 0.9999999985,
+          "status": "OK",
+          "cost": 11878.0
+        }
+      ]
+    },
+    {
+      "problem": "QAP_n12",
+      "category": "QAP (native)",
+      "n": 12,
+      "champion": "QAPSolver",
+      "best_energy": 26642.0,
+      "results": [
+        {
+          "solver": "QAPSolver",
+          "energy": 26642.0,
+          "elapsed_s": 0.0058,
+          "amplitude": 1.0,
+          "status": "OK",
+          "cost": 26642.0
+        }
+      ]
+    },
+    {
+      "problem": "QAP_n15",
+      "category": "QAP (native)",
+      "n": 15,
+      "champion": "QAPSolver",
+      "best_energy": 42346.0,
+      "results": [
+        {
+          "solver": "QAPSolver",
+          "energy": 42346.0,
+          "elapsed_s": 0.0152,
+          "amplitude": 1.0,
+          "status": "OK",
+          "cost": 42346.0
+        }
+      ]
+    }
+  ]
+}

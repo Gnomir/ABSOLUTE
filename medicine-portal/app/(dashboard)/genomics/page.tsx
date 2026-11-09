@@ -8,6 +8,10 @@ import {
 import apiClient, { extractApiError } from '@/lib/api-client';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import SortableTh from '@/components/SortableTh';
+import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
+
+const EFFICIENCY_RANK: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
 
 // ─── Types (matching api/routes/genomics_pipeline.py response shapes exactly) ─
 
@@ -392,6 +396,18 @@ function CrisprTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CrisprJob | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const guideAccessors: Record<string, SortAccessor<CrisprGuide>> = {
+    'ПОСЛІДОВНІСТЬ (20 НТ)': g => g.guide_seq,
+    PAM: g => g.pam_site,
+    'ПОЗ.': g => g.position,
+    'ON-TARGET': g => g.on_target_score,
+    'OFF-TARGET RISK': g => g.off_target_risk,
+    'GC%': g => g.gc_content,
+    КЛАС: g => EFFICIENCY_RANK[g.efficiency_class] ?? -1,
+  };
+  const guideSort = useTableSort<CrisprGuide>(result?.top_guides ?? [], guideAccessors);
   const loadJob = useLoadJobById<CrisprJob>('crispr_screen', job => { setResult(job); setError(null); });
 
   async function run() {
@@ -461,12 +477,16 @@ function CrisprTab() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)' }}>
                     {['ПОСЛІДОВНІСТЬ (20 НТ)', 'PAM', 'ПОЗ.', 'ON-TARGET', 'OFF-TARGET RISK', 'GC%', 'КЛАС'].map(h => (
-                      <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                      <SortableTh
+                        key={h} label={h} sortKey={h}
+                        activeKey={guideSort.sortKey} dir={guideSort.sortDir} onSort={guideSort.toggleSort}
+                        style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                      />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {result.top_guides.map((g, i) => (
+                  {guideSort.sorted.map((g, i) => (
                     <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{g.guide_seq}</td>
                       <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{g.pam_site}</td>
@@ -502,6 +522,16 @@ function AnalyzeTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeJob | null>(null);
+
+  // Partner, 23.09.2026: click-to-sort, same shared pattern as /discover.
+  const orfAccessors: Record<string, SortAccessor<OrfHit>> = {
+    СТАРТ: o => o.start,
+    КІНЕЦЬ: o => o.end,
+    РАМКА: o => o.frame,
+    'ДОВЖИНА (нт)': o => o.length_nt,
+    'ДОВЖИНА (аа)': o => o.length_aa,
+  };
+  const orfSort = useTableSort<OrfHit>(result?.orfs ?? [], orfAccessors);
   const loadJob = useLoadJobById<AnalyzeJob>('sequence_analyze', job => { setResult(job); setError(null); });
 
   async function run() {
@@ -557,12 +587,16 @@ function AnalyzeTab() {
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)' }}>
                         {['СТАРТ', 'КІНЕЦЬ', 'РАМКА', 'ДОВЖИНА (нт)', 'ДОВЖИНА (аа)'].map(h => (
-                          <th key={h} style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}>{h}</th>
+                          <SortableTh
+                            key={h} label={h} sortKey={h}
+                            activeKey={orfSort.sortKey} dir={orfSort.sortDir} onSort={orfSort.toggleSort}
+                            style={{ textAlign: 'left', padding: '0.4rem 0.5rem', color: 'var(--text-dim)', fontWeight: 700 }}
+                          />
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {result.orfs.map((o, i) => (
+                      {orfSort.sorted.map((o, i) => (
                         <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{o.start}</td>
                           <td style={{ padding: '0.4rem 0.5rem', color: 'var(--text-primary)' }}>{o.end}</td>

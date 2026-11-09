@@ -80,10 +80,10 @@ class TestScalability:
         times = []
         for qubits in [100, 500, 1000]:
             engine = AmplitudeEngine(qubit_count=qubits)
-            start = time.time()
+            start = time.perf_counter()
             for _ in range(10000):
                 engine.run()
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
             times.append(elapsed)
 
         # All should be similar (O(1) complexity)

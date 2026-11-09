@@ -21,7 +21,7 @@ holomisha O(√N) використовує лише `linear_math_lib`, марш�
 | Rust native extension | `core/omega_core_native.pyd` + `core/native_extension/` |
 | WASM binary | `core/omega_core.wasm` |
 | Engine shared helpers | `api/routes/_engine_shared.py` |
-| Poincaré disk routing | `core/poincare_engine.py` + `core/poincare_disk_metric.py` |
+| Poincaré disk routing | `core/poincare_engine_POC.py` (renamed 16.08.2026, was `poincare_engine.py`) + `core/poincare_disk_metric.py` (production) |
 | Ricci / Riemann | `core/ricci_flow.py`, `core/riemann_sphere.py` |
 | Adjoint state | `core/adjoint_state.py` |
 | holomisha server | `holomisha/server/` (venv: `holomisha/.venv_new`) |

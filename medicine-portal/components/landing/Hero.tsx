@@ -24,9 +24,9 @@ const STATS: StatChip[] = [
         source: 'ARCHITECTURE.md, звичайний ноутбук — 8 ядер, 16GB RAM, без GPU',
     },
     {
-        value: '52.1%',
+        value: '87.5%',
         label: 'recall на неупередженій вибірці',
-        source: '95% ДІ [46.9–57.2%], 359 реальних сполук, 111 мішеней',
+        source: '95% ДІ [83.7–90.6%], 353 реальні сполуки, 111 мішеней, sample_multiplier=32×',
     },
 ];
 

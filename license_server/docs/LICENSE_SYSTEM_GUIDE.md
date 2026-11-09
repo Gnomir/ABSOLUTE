@@ -5,6 +5,9 @@
 **Date:** April 11, 2026  
 **Authors:** Inventor Mironov Mykhailo Viktorovych & Chief Architect
 
+> **2026-08-04 audit note:** real current per-module status —
+> `../../docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` §7.
+
 ---
 
 ## 📋 TABLE OF CONTENTS

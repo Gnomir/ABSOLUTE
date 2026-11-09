@@ -84,7 +84,7 @@ export function ModuleLayout({
         ...tabs,
         {
           id: '__history__',
-          label: 'HISTORY',
+          label: 'ІСТОРІЯ',
           icon: <History size={11} />,
           content: <HistoryPanel module={historyModule} accentColor="cyan" />,
         },
@@ -170,7 +170,7 @@ export function ModuleLayout({
             fontSize: '0.55rem',
             color: 'var(--mint)',
             letterSpacing: '0.1em',
-          }}>READY</span>
+          }}>ГОТОВО</span>
         </div>
       </div>
 

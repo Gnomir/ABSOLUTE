@@ -1,6 +1,6 @@
 # Script to add webview HTML helpers to extension.ts
 
-$filePath = "e:\A.B.S.O.L.U.T.E\vscode-extension\src\extension.ts"
+$filePath = "d:\A.B.S.O.L.U.T.E\vscode-extension\src\extension.ts"
 $lines = Get-Content $filePath
 
 # Find line 1668 (0-indexed = 1667)

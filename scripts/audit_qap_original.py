@@ -6,11 +6,11 @@ This verifies whether the +4.42% baseline is reproducible.
 import importlib.util
 import sys
 import time
-sys.path.insert(0, r"e:\A.B.S.O.L.U.T.E")
+sys.path.insert(0, r"d:\A.B.S.O.L.U.T.E")
 
 # Import the ORIGINAL solver from the extracted file
 spec = importlib.util.spec_from_file_location(
-    "qap_solver_219", r"e:\A.B.S.O.L.U.T.E\scripts\qap_solver_219.py")
+    "qap_solver_219", r"d:\A.B.S.O.L.U.T.E\scripts\qap_solver_219.py")
 orig = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(orig)
 

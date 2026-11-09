@@ -35,10 +35,10 @@ const CB_ACCENT: Record<string, string> = {
 };
 
 function formatAgo(seconds: number | null): string {
-    if (seconds === null) return 'NEVER';
-    if (seconds < 60) return `${Math.round(seconds)}s ago`;
-    if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
-    return `${Math.round(seconds / 3600)}h ago`;
+    if (seconds === null) return 'НІКОЛИ';
+    if (seconds < 60) return `${Math.round(seconds)}с тому`;
+    if (seconds < 3600) return `${Math.round(seconds / 60)}хв тому`;
+    return `${Math.round(seconds / 3600)}год тому`;
 }
 
 function formatTimestamp(ts: number): string {
@@ -72,7 +72,7 @@ export default function AdminMonitoringPage() {
             setLastUpdate(new Date());
             setError('');
         } catch (e: any) {
-            setError(e?.response?.data?.detail || 'FAILED TO LOAD ARCHITECTURE STATUS');
+            setError(e?.response?.data?.detail || 'НЕ ВДАЛОСЯ ЗАВАНТАЖИТИ СТАТУС АРХІТЕКТУРИ');
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -83,7 +83,7 @@ export default function AdminMonitoringPage() {
             setReports(rep);
             setReportsError('');
         } catch (e: any) {
-            setReportsError(e?.response?.data?.detail || 'FAILED TO LOAD ERROR REPORTS');
+            setReportsError(e?.response?.data?.detail || 'НЕ ВДАЛОСЯ ЗАВАНТАЖИТИ ЗВІТИ ПРО ПОМИЛКИ');
         }
     }, []);
 
@@ -116,7 +116,7 @@ export default function AdminMonitoringPage() {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', gap: '0.75rem' }}>
                 <ShieldAlert size={48} style={{ color: 'var(--red)' }} />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)' }}>
-                    ADMIN ACCESS REQUIRED
+                    ПОТРІБЕН ДОСТУП АДМІНІСТРАТОРА
                 </span>
             </div>
         );
@@ -135,7 +135,7 @@ export default function AdminMonitoringPage() {
                         </h1>
                     </div>
                     <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', letterSpacing: '0.05em', marginTop: '0.2rem' }}>
-                        RUST / WASM / PYTHON — CIRCUIT BREAKERS — ARCHITECTURAL EVENTS · ADMIN ONLY
+                        RUST / WASM / PYTHON — CIRCUIT BREAKERS — АРХІТЕКТУРНІ ПОДІЇ · ЛИШЕ ДЛЯ АДМІНІВ
                     </p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -184,7 +184,7 @@ export default function AdminMonitoringPage() {
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
                                         <Zap size={11} style={{ color: cbAccent }} />
-                                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>CIRCUIT BREAKER:</span>
+                                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)' }}>CIRCUIT BREAKER (ЗАПОБІЖНИК):</span>
                                         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', fontWeight: 700, color: cbAccent }}>{eng.circuit_breaker_state}</span>
                                     </div>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>

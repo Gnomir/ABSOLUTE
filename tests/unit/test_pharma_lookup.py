@@ -337,6 +337,24 @@ class TestLookupEndpoint:
             r = client.post("/api/v1/pharma-chem/lookup", json={"molecule": "3672"})
         assert r.status_code == 200
 
+    def test_lookup_forwards_ground_state_energy(self, client):
+        """Live-audit finding (browser session, 06.09.2026): eng.compute_vqe()
+        returns key 'ground_state_energy_hartree' (engines/vita_engine.py:747),
+        but this endpoint read vqe.get('ground_state_energy') -- a key that
+        never exists in that dict -- so aqoe_computation.ground_state_energy_hartree
+        was silently None for every single /pharma-chem/lookup call, while the
+        deeper /pharma-chem/analyze endpoint for the very same molecule computed
+        a real heuristic value. Same "real data computed, then thrown away"
+        pattern as grover_math.py's epsilon clamp / pharma_discovery.py's
+        amplitude disclosure / chemistry.py's homo_lumo_gap_note."""
+        with patch("api.routes.pharma_chem._resolve_molecule",
+                   _mol_mock(formula="C13H18O2", cid=3672)):
+            r = client.post("/api/v1/pharma-chem/lookup", json={"molecule": "Ibuprofen"})
+        assert r.status_code == 200
+        energy = r.json()["aqoe_computation"]["ground_state_energy_hartree"]
+        assert energy is not None
+        assert energy < 0
+
     def test_lookup_not_found_returns_404(self, client):
         from api.utils.molecule_resolver import MoleculeInfo
         bad = MoleculeInfo(cid=None, name="xyzzy", smiles="", formula="", mw=0.0,

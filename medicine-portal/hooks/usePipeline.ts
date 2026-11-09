@@ -41,9 +41,9 @@ function makeInitial<T>(): PipelineState<T> {
   return {
     phase: 'idle',
     steps: {
-      compute: { status: 'pending', label: 'A.B.S.O.L.U.T.E. O(1)', sublabel: 'Amplitude computation' },
-      verify:  { status: 'pending', label: 'HoloMisha Ψ O(√N)', sublabel: 'Formal verification' },
-      certify: { status: 'pending', label: 'EU AI Act 2026', sublabel: 'Certificate issuance' },
+      compute: { status: 'pending', label: 'A.B.S.O.L.U.T.E. O(1)', sublabel: 'Обчислення амплітуди' },
+      verify:  { status: 'pending', label: 'HoloMisha Ψ O(√N)', sublabel: 'Формальна верифікація' },
+      certify: { status: 'pending', label: 'EU AI Act 2026', sublabel: 'Видача сертифіката' },
     },
     result: null,
     error: '',
@@ -88,7 +88,7 @@ export function usePipeline<T extends object>() {
     try {
       computeResult = await computeFn();
     } catch (err: unknown) {
-      const detail = extractApiError(err, 'Computation failed');
+      const detail = extractApiError(err, 'Помилка обчислення');
       setState(s => ({
         ...s,
         phase: 'error',
@@ -189,7 +189,7 @@ export function usePipeline<T extends object>() {
             status: 'done',
             detail: verifyResult.certificate_id
               ? `ID: ${verifyResult.certificate_id.slice(0, 12)}…`
-              : 'Issued',
+              : 'Видано',
             timeMs: 350,
           },
         },
@@ -201,8 +201,8 @@ export function usePipeline<T extends object>() {
         result: { compute: computeResult, verify: null },
         steps: {
           ...s.steps,
-          verify:  { ...s.steps.verify,  status: 'error', error: 'HoloMisha unavailable' },
-          certify: { ...s.steps.certify, status: 'error', error: 'Skipped' },
+          verify:  { ...s.steps.verify,  status: 'error', error: 'HoloMisha недоступний' },
+          certify: { ...s.steps.certify, status: 'error', error: 'Пропущено' },
         },
       }));
     }

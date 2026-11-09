@@ -1,0 +1,22 @@
+[
+  {
+    "epoch": 1,
+    "train_loss": 3.6655542135238646,
+    "val_loss": 3.49212114016215,
+    "n_qubits": 1,
+    "elapsed_s": 0.47,
+    "phase": "quiet",
+    "is_breakthrough": false,
+    "expanded_this_epoch": false
+  },
+  {
+    "epoch": 2,
+    "train_loss": 3.412787675857544,
+    "val_loss": 3.440349499384562,
+    "n_qubits": 1,
+    "elapsed_s": 0.91,
+    "phase": "quiet",
+    "is_breakthrough": false,
+    "expanded_this_epoch": false
+  }
+]

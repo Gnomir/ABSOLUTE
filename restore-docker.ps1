@@ -1,6 +1,6 @@
 # A.B.S.O.L.U.T.E. Docker Restore Script
 # Відновлення Docker з бекапу
-# Використання: .\restore-docker.ps1 -BackupPath "E:\A.B.S.O.L.U.T.E\backups\docker-backup-20260506_152004"
+# Використання: .\restore-docker.ps1 -BackupPath "D:\A.B.S.O.L.U.T.E\backups\docker-backup-20260506_152004"
 
 param(
     [string]$BackupPath = ""
@@ -11,11 +11,11 @@ $ErrorActionPreference = "Stop"
 # ==========================================
 # Налаштування
 # ==========================================
-$ProjectRoot = "E:\A.B.S.O.L.U.T.E"
+$ProjectRoot = "D:\A.B.S.O.L.U.T.E"
 
 if ($BackupPath -eq "") {
     # Автоматично знайти останній Docker бекап
-    $dockerBackups = Get-ChildItem "E:\A.B.S.O.L.U.T.E\backups" -Directory | Where-Object {$_.Name -like "docker-backup-*"} | Sort-Object Name -Descending
+    $dockerBackups = Get-ChildItem "D:\A.B.S.O.L.U.T.E\backups" -Directory | Where-Object {$_.Name -like "docker-backup-*"} | Sort-Object Name -Descending
     
     if ($dockerBackups.Count -eq 0) {
         Write-Host "❌ Docker бекапи не знайдено!" -ForegroundColor Red

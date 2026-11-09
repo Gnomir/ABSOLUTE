@@ -6,7 +6,7 @@ Author: Chief Architect (for Inventor Mironov Mykhailo Viktorovych)
 """
 
 from datetime import datetime
-from typing import Dict, List
+from typing import Dict, List, Optional
 import logging
 
 import redis.asyncio as redis
@@ -15,7 +15,7 @@ import redis.asyncio as redis
 class ThreatDetector:
     """
     Real-time threat detection for license validation
-    
+
     Detects and blocks:
     - Brute force attacks
     - Token replay attacks
@@ -24,9 +24,26 @@ class ThreatDetector:
     - Known decoder signatures
     - Hardware emulation
     """
-    
-    def __init__(self, redis_client: redis.Redis):
+
+    def __init__(self, redis_client: redis.Redis, db=None):
+        """
+        Args:
+            redis_client: for rate/anomaly counters (unchanged).
+            db: `license_server.db.Database` — added 2026-08-04 audit
+                (REPORT.md findings #8/#9). Without it, `_log_threat()`
+                only ever logged to Python's logger (never persisted,
+                lost on log rotation) and `_suspend_license()` only set
+                a Redis key that **nothing else in the codebase ever
+                reads** — an automatically-triggered suspension did
+                nothing to the actual license, and even if something
+                had read it, it would have silently expired after 7
+                days with no re-review. Optional so existing callers/
+                tests that construct `ThreatDetector(redis_client)`
+                without a db keep working — persistence is skipped
+                (with a log warning) rather than raising.
+        """
         self.redis = redis_client
+        self.db = db
         self.logger = logging.getLogger(__name__)
         
         # Threat thresholds
@@ -309,28 +326,92 @@ class ThreatDetector:
         self.logger.warning(f"Blocked IP {ip_address}: {reason}")
     
     async def _suspend_license(self, license_key: str, reason: str):
-        """Suspend license pending investigation"""
+        """Suspend license pending investigation.
+
+        FIX (2026-08-04 audit, REPORT.md finding #9): this previously
+        only set a Redis key (`suspended:{license_key}`, 7-day TTL) that
+        nothing else in the codebase ever reads — the license's real
+        `status` column was never touched, so an automatically-triggered
+        suspension was pure theatre: `validate_license_key()` would
+        keep accepting the license the whole time. Now actually updates
+        `licenses.status`. The Redis key is kept alongside as a fast
+        short-lived flag for other in-process checks, not as the source
+        of truth.
+        """
         await self.redis.set(
             f"suspended:{license_key}",
             reason,
             ex=604800  # 7 days
         )
+
+        if self.db is not None:
+            try:
+                await self.db.execute(
+                    """
+                    UPDATE licenses
+                    SET status = 'suspended', suspension_reason = $1, updated_at = NOW()
+                    WHERE license_key = $2 AND status != 'suspended'
+                    """,
+                    reason, license_key,
+                )
+            except Exception as e:
+                self.logger.error(
+                    f"Failed to persist suspension for {license_key}: {e}"
+                )
+        else:
+            self.logger.warning(
+                f"ThreatDetector has no db reference — suspension of "
+                f"{license_key} was NOT persisted to the licenses table"
+            )
+
         self.logger.critical(
             f"Suspended license {license_key}: {reason}"
         )
-    
+
     async def _log_threat(
         self,
         license_key: str,
         ip_address: str,
         threats: List[str]
     ):
-        """Log threat to database"""
-        # This would write to validation_logs table
+        """Log threat event.
+
+        FIX (2026-08-04 audit, REPORT.md finding #8): previously only
+        called `logger.critical()` — the docstring/comment claimed
+        "This would write to validation_logs table" but never did.
+        Threats are lost on log rotation with zero persistent audit
+        trail. Now writes a real row to `threat_records` (the actual
+        production table — `validation_logs` never had threat columns
+        suited for this; see init_db.py).
+        """
         self.logger.critical(
             f"THREAT DETECTED: {license_key} from {ip_address} - "
             f"{', '.join(threats)}"
         )
+
+        if self.db is not None:
+            severity = self._calculate_threat_level(threats)
+            try:
+                await self.db.execute(
+                    """
+                    INSERT INTO threat_records
+                        (license_key, ip_address, threat_type, severity,
+                         description, action_taken, detected_at)
+                    VALUES ($1, $2, $3, $4, $5, $6, NOW())
+                    """,
+                    license_key or None, ip_address,
+                    threats[0] if threats else "unknown",
+                    severity,
+                    ", ".join(threats),
+                    self._determine_action(severity, threats),
+                )
+            except Exception as e:
+                self.logger.error(f"Failed to persist threat record: {e}")
+        else:
+            self.logger.warning(
+                "ThreatDetector has no db reference — threat event was "
+                "NOT persisted to threat_records"
+            )
     
     def _calculate_threat_level(self, threats: List[str]) -> str:
         """Calculate overall threat level"""

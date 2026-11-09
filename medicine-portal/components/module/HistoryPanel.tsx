@@ -95,11 +95,11 @@ export function HistoryPanel({ module, accentColor, onSelect }: Props) {
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2.5 border-b border-gray-700">
         <Clock className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-        <span className="text-xs font-semibold text-gray-300 flex-1">History</span>
+        <span className="text-xs font-semibold text-gray-300 flex-1">Історія</span>
 
         {summary && (
           <span className="text-[10px] text-gray-500">
-            {summary.total} total · {summary.verified} verified
+            всього {summary.total} · перевірено {summary.verified}
           </span>
         )}
 
@@ -113,14 +113,14 @@ export function HistoryPanel({ module, accentColor, onSelect }: Props) {
           }`}
         >
           <Star className="w-3 h-3" />
-          Starred
+          Обрані
         </button>
 
         {/* Refresh */}
         <button
           onClick={handleRefresh}
           className="p-1 rounded text-gray-500 hover:text-gray-300 transition-colors"
-          title="Refresh history"
+          title="Оновити історію"
         >
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
@@ -146,9 +146,9 @@ export function HistoryPanel({ module, accentColor, onSelect }: Props) {
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 gap-2 text-center px-4">
               <Clock className="w-6 h-6 text-gray-600" />
-              <p className="text-xs text-gray-500">No computations yet</p>
+              <p className="text-xs text-gray-500">Ще немає обчислень</p>
               <p className="text-[10px] text-gray-600">
-                Run a computation above — results will appear here.
+                Запустіть обчислення вище — результати з'являться тут.
               </p>
             </div>
           ) : (
@@ -165,7 +165,7 @@ export function HistoryPanel({ module, accentColor, onSelect }: Props) {
                     className={`flex-shrink-0 transition-colors ${
                       item.starred ? starClass : 'text-gray-600 hover:text-gray-400'
                     }`}
-                    title={item.starred ? 'Unstar' : 'Star'}
+                    title={item.starred ? 'Прибрати з обраних' : 'Додати в обрані'}
                   >
                     <Star
                       className="w-3.5 h-3.5"
@@ -183,7 +183,7 @@ export function HistoryPanel({ module, accentColor, onSelect }: Props) {
                         {format(new Date(item.created_at), 'dd MMM HH:mm')}
                       </span>
                       {item.verified && (
-                        <span className="text-[9px] text-emerald-400 font-semibold">✓ VERIFIED</span>
+                        <span className="text-[9px] text-emerald-400 font-semibold">✓ ПЕРЕВІРЕНО</span>
                       )}
                     </div>
                   </div>
@@ -206,7 +206,7 @@ export function HistoryPanel({ module, accentColor, onSelect }: Props) {
                   <button
                     onClick={e => handleDelete(e, item.id)}
                     className="flex-shrink-0 p-0.5 rounded text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
-                    title="Delete"
+                    title="Видалити"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>

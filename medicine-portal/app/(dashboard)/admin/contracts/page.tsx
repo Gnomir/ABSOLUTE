@@ -256,7 +256,7 @@ export default function AdminContractsPage() {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', gap: '0.75rem' }}>
                 <ShieldAlert size={48} style={{ color: 'var(--red)' }} />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)' }}>
-                    ADMIN ACCESS REQUIRED
+                    ПОТРІБЕН ДОСТУП АДМІНІСТРАТОРА
                 </span>
             </div>
         );

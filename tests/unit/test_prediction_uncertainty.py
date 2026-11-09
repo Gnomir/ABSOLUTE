@@ -86,6 +86,16 @@ class TestQuantify:
         assert "error" in result
 
     def test_all_four_supported_models_return_valid_structure(self):
+        """K-399 (23.09.2026, audit/findings/K.md): n_trees is no longer a
+        blanket 300 for all four models -- bbb/pgp are still a bare
+        300-tree RandomForestClassifier, but herg/dili became a
+        CalibratedClassifierCV of 5(->3, K-382) RandomForest folds after
+        K-382 (22.09.2026), so their real total tree count is
+        n_folds * trees_per_fold (900 at cv=3). This test used to assert
+        a flat 300 for every model -- caught live: it silently encoded
+        the pre-K-382 ensemble shape and would have kept "passing" a
+        model.estimators_ AttributeError had test_compliance.py's own
+        end-to-end endpoint test not caught the real crash first."""
         smiles = "CN1CCC[C@H]1c1cccnc1"  # real, valid compound (nicotine)
         for model_name in SUPPORTED_MODELS:
             result = quantify(model_name, smiles)
@@ -94,7 +104,11 @@ class TestQuantify:
             assert 0.0 <= result["prediction_std"] <= 0.5
             assert 0.0 <= result["tree_vote_agreement_pct"] <= 100.0
             assert result["confidence_band"] in ("high", "medium", "low")
-            assert result["n_trees"] == 300
+            if model_name in ("bbb", "pgp"):
+                assert result["n_trees"] == 300
+            else:  # herg, dili -- CalibratedClassifierCV, real pooled tree count
+                assert result["n_trees"] > 300
+                assert result["n_trees"] % 300 == 0  # n_folds whole 300-tree RF clones
 
     def test_confidence_band_consistent_with_agreement_pct(self):
         """The band returned by quantify() must match confidence_band()

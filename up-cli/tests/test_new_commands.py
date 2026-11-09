@@ -17,6 +17,9 @@ from up import (
     cmd_collapse,
     cmd_ring,
     cmd_export,
+    cmd_refdesign,
+    cmd_dma_sim,
+    cmd_drone_flash,
 )
 
 
@@ -354,3 +357,139 @@ class TestCmdExport:
     def test_export_unknown_chip_fails(self, capsys):
         rc = cmd_export(self._args(chip="nonexistent_chip_xyz"))
         assert rc == 1
+
+
+# ── cmd_refdesign ─────────────────────────────────────────────────────────────
+
+class TestCmdRefdesign:
+
+    def _args(self, **kw):
+        defaults = {"test_vectors": 8, "json": False}
+        defaults.update(kw)
+        import argparse
+        return argparse.Namespace(**defaults)
+
+    def test_refdesign_text(self, capsys):
+        rc = cmd_refdesign(self._args())
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert "AQPU-REF-V1" in out
+        assert "Test vectors" in out
+
+    def test_refdesign_fewer_vectors(self, capsys):
+        rc = cmd_refdesign(self._args(test_vectors=3))
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert out.count("COLLAPSE") + out.count("DAC16") + out.count("PHASE") + out.count("FMA") == 3
+
+    def test_refdesign_json(self, capsys):
+        rc = cmd_refdesign(self._args(json=True))
+        assert rc == 0
+        data = json.loads(capsys.readouterr().out)
+        assert data["status"]["chip_id"] == "AQPU-REF-V1"
+        assert data["status"]["isa_version"] == "2.0"
+        assert len(data["test_vectors"]) == 8
+        assert data["passport"]["passport_hash"].startswith("sha256:")
+
+
+# ── cmd_dma_sim ───────────────────────────────────────────────────────────────
+
+class TestCmdDmaSim:
+
+    def _args(self, **kw):
+        defaults = {
+            "qubits": 512, "packet_size": 14, "fhss_channels": 64,
+            "hop_interval": 10.0, "target_ms": 17.0, "json": False,
+        }
+        defaults.update(kw)
+        import argparse
+        return argparse.Namespace(**defaults)
+
+    def test_dma_sim_meets_target(self, capsys):
+        rc = cmd_dma_sim(self._args())
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert "Target met" in out
+
+    def test_dma_sim_json(self, capsys):
+        rc = cmd_dma_sim(self._args(json=True))
+        assert rc == 0
+        data = json.loads(capsys.readouterr().out)
+        assert data["n_qubits"] == 512
+        assert data["target_met"] is True
+        assert "dtcm_layout" in data
+        assert "fhss_spec" in data
+
+    def test_dma_sim_impossible_target_fails(self, capsys):
+        # 0.001 ms target cannot be met by any real pipeline
+        rc = cmd_dma_sim(self._args(target_ms=0.001, json=True))
+        assert rc == 1
+        data = json.loads(capsys.readouterr().out)
+        assert data["target_met"] is False
+
+    def test_dma_sim_large_qubits_still_reports(self, capsys):
+        rc = cmd_dma_sim(self._args(qubits=5000, json=True))
+        data = json.loads(capsys.readouterr().out)
+        assert data["n_qubits"] == 5000
+        assert rc in (0, 1)
+
+
+# ── cmd_drone_flash ───────────────────────────────────────────────────────────
+
+class TestCmdDroneFlash:
+
+    def _args(self, **kw):
+        defaults = {"plan": "FPV_KIT", "real": False, "json": False}
+        defaults.update(kw)
+        import argparse
+        return argparse.Namespace(**defaults)
+
+    def test_drone_flash_fpv_kit_simulated_arms(self, capsys):
+        rc = cmd_drone_flash(self._args(plan="FPV_KIT"))
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert "ARM_PERMIT: True" in out
+
+    def test_drone_flash_mavic_type(self, capsys):
+        rc = cmd_drone_flash(self._args(plan="MAVIC_TYPE"))
+        assert rc == 0
+
+    def test_drone_flash_bayraktar_type(self, capsys):
+        rc = cmd_drone_flash(self._args(plan="BAYRAKTAR_TYPE"))
+        assert rc == 0
+
+    def test_drone_flash_json(self, capsys):
+        rc = cmd_drone_flash(self._args(plan="FPV_KIT", json=True))
+        assert rc == 0
+        data = json.loads(capsys.readouterr().out)
+        assert data["arm_permit"] is True
+        assert data["all_ok"] is True
+        assert len(data["steps"]) >= 1
+        assert data["steps"][0]["role"] == "aqpu_security"
+
+
+# ── build_parser: new commands registered ──────────────────────────────────────
+
+class TestNewCommandsRegistered:
+
+    def test_refdesign_parses(self):
+        parser = build_parser()
+        args = parser.parse_args(["refdesign", "--test-vectors", "3"])
+        assert args.test_vectors == 3
+
+    def test_dma_sim_parses(self):
+        parser = build_parser()
+        args = parser.parse_args(["dma-sim", "--qubits", "256"])
+        assert args.qubits == 256
+        assert args.packet_size == 14  # default
+
+    def test_drone_flash_parses(self):
+        parser = build_parser()
+        args = parser.parse_args(["drone-flash", "--plan", "MAVIC_TYPE"])
+        assert args.plan == "MAVIC_TYPE"
+        assert args.real is False
+
+    def test_drone_flash_rejects_unknown_plan(self):
+        parser = build_parser()
+        with pytest.raises(SystemExit):
+            parser.parse_args(["drone-flash", "--plan", "NOT_A_PLAN"])

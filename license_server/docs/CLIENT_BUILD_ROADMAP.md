@@ -7,6 +7,10 @@
 **Версія:** 1.0 (Production)  
 **Джерело (Source):** `license_server/enhanced_client.py` (verified code, NOT documentation)
 
+> **2026-08-04 audit note:** this describes the original design intent.
+> Real current per-module status — `../../docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` §7.5.
+> Client labs are not required to integrate with every layer described here.
+
 ---
 
 ## 🎯 ROADMAP PHILOSOPHY

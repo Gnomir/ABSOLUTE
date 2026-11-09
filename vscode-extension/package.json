@@ -1,8 +1,8 @@
 {
   "name": "absolute-quantum",
-  "displayName": "A.B.S.O.L.U.T.E. Quantum Engine v3.2",
-  "description": "O(1) Quantum Amplitude Amplification + Pharma v3.0 (6 submodules) + P0+P1+P2 Math Tools",
-  "version": "3.2.0",
+  "displayName": "A.B.S.O.L.U.T.E. Quantum Engine v4.0",
+  "description": "O(1) Quantum Amplitude Amplification + Pharma-Chem/Discovery/Cascade + EU AI Act Compliance + Unified Chemistry",
+  "version": "4.0.0",
   "publisher": "realityforge",
   "icon": "images/icon.png",
   "engines": {
@@ -16,9 +16,7 @@
   "keywords": [
     "quantum",
     "optimization",
-    "logistics",
     "pharma",
-    "finance",
     "climate",
     "amplitude",
     "grover",
@@ -72,16 +70,6 @@
       {
         "command": "absolute.setLicenseKey",
         "title": "A.B.S.O.L.U.T.E.: Set License Key",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.computeLogistics",
-        "title": "A.B.S.O.L.U.T.E.: Optimize Route (Logistics)",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.computeFinance",
-        "title": "A.B.S.O.L.U.T.E.: Optimize Portfolio (Finance)",
         "category": "Quantum"
       },
       {
@@ -150,21 +138,6 @@
         "category": "Quantum"
       },
       {
-        "command": "absolute.detectThreats",
-        "title": "A.B.S.O.L.U.T.E.: Threat Detection (Defense)",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.analyzeIntelligence",
-        "title": "A.B.S.O.L.U.T.E.: Intelligence Analysis (Defense)",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.assessCrypto",
-        "title": "A.B.S.O.L.U.T.E.: Crypto Vulnerability (Defense)",
-        "category": "Quantum"
-      },
-      {
         "command": "absolute.optimizeEnergyGrid",
         "title": "A.B.S.O.L.U.T.E.: Energy Grid Optimization",
         "category": "Quantum"
@@ -192,26 +165,6 @@
       {
         "command": "absolute.setDeveloperKey",
         "title": "A.B.S.O.L.U.T.E.: Set Developer API Key",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.computeFinanceVaR",
-        "title": "A.B.S.O.L.U.T.E.: Monte Carlo VaR (Finance)",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.computeFinanceBSM",
-        "title": "A.B.S.O.L.U.T.E.: Black-Scholes Options (Finance)",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.computeFinanceFixedIncome",
-        "title": "A.B.S.O.L.U.T.E.: Fixed Income Analyzer (Finance)",
-        "category": "Quantum"
-      },
-      {
-        "command": "absolute.computeFinanceCreditRisk",
-        "title": "A.B.S.O.L.U.T.E.: Credit Risk / Basel III (Finance)",
         "category": "Quantum"
       },
       {
@@ -265,28 +218,38 @@
         "category": "Quantum"
       },
       {
-        "command": "absolute.computeDefensePUF",
-        "title": "A.B.S.O.L.U.T.E.: PUF Authentication (Defense)",
+        "command": "absolute.computePharmaChemLookup",
+        "title": "A.B.S.O.L.U.T.E.: Molecule Lookup — PubChem (Pharma-Chem)",
         "category": "Quantum"
       },
       {
-        "command": "absolute.computeDefenseSitRep",
-        "title": "A.B.S.O.L.U.T.E.: Force SitRep / Readiness (Defense)",
+        "command": "absolute.computePharmaChemBatchLookup",
+        "title": "A.B.S.O.L.U.T.E.: Batch Molecule Lookup (Pharma-Chem)",
         "category": "Quantum"
       },
       {
-        "command": "absolute.computeDefenseSTANAG",
-        "title": "A.B.S.O.L.U.T.E.: STANAG 4586 UCS Compliance (Defense)",
+        "command": "absolute.computePharmaChemProtein",
+        "title": "A.B.S.O.L.U.T.E.: Protein Lookup — AlphaFold/UniProt (Pharma-Chem)",
         "category": "Quantum"
       },
       {
-        "command": "absolute.computeDefenseISR",
-        "title": "A.B.S.O.L.U.T.E.: ISR Bayesian Sensor Fusion (Defense)",
+        "command": "absolute.computePharmaDiscoveryScreen",
+        "title": "A.B.S.O.L.U.T.E.: Drug Discovery Pipeline (O(1)+√N+Cert)",
         "category": "Quantum"
       },
       {
-        "command": "absolute.computeDefenseEW",
-        "title": "A.B.S.O.L.U.T.E.: EW Spectrum Analysis (Defense)",
+        "command": "absolute.computePharmaCascadeScreen",
+        "title": "A.B.S.O.L.U.T.E.: Multi-Stage Cascade Screening",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeChemistry",
+        "title": "A.B.S.O.L.U.T.E.: Unified Chemistry Engine",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computePharmaToxicityPredict",
+        "title": "A.B.S.O.L.U.T.E.: Toxicity Prediction (Tox21, AQUA)",
         "category": "Quantum"
       },
       {
@@ -297,6 +260,16 @@
       {
         "command": "absolute.checkCreditsBalance",
         "title": "A.B.S.O.L.U.T.E.: Check Quantum Credits Balance",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeComplianceAssess",
+        "title": "A.B.S.O.L.U.T.E.: EU AI Act Article 9 Assessment",
+        "category": "Quantum"
+      },
+      {
+        "command": "absolute.computeComplianceCertify",
+        "title": "A.B.S.O.L.U.T.E.: EU AI Act Issue Certificate",
         "category": "Quantum"
       }
     ],
