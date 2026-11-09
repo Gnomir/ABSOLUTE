@@ -3,11 +3,14 @@
 # and only wasm32-unknown-unknown + x86_64-pc-windows-msvc are installed via
 # `rustup target list --installed` (x86_64-pc-windows-gnu is NOT installed).
 # Cover both so this keeps working whichever toolchain is actually present.
+# 2026-11-09: x86-64-v3 instead of native -- the same .pyd is carried between
+# the partner's laptops (Core i3 -> Core i5-13420H); native on Raptor Lake
+# enables AVX-VNNI/GFNI/VAES that an older i3 may lack (SIGILL).
 [target.x86_64-pc-windows-gnu]
-rustflags = ["-C", "target-cpu=native"]
+rustflags = ["-C", "target-cpu=x86-64-v3"]
 
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-cpu=native"]
+rustflags = ["-C", "target-cpu=x86-64-v3"]
 
 # 2026-08-09: this file was never actually copied into the Docker build
 # context at all (Dockerfile/Dockerfile.prod's rust-builder stage only
