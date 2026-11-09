@@ -41,7 +41,9 @@ test('login/page.tsx: cleanup happens between the login POST succeeding and the 
 
   const postIdx = onSubmitBody.indexOf("apiClient.post('/auth/login'");
   const cleanupIdx = onSubmitBody.indexOf("localStorage.removeItem('license_key')");
-  const redirectIdx = onSubmitBody.indexOf("router.push('/cabinet')");
+  // K-449 replaced the hardcoded '/cabinet' target with a validated
+  // ?next= path (_safeNextPath) so `aqoe login` can return to its callback.
+  const redirectIdx = onSubmitBody.indexOf('router.push(nextPath)');
 
   assert.ok(postIdx >= 0, 'expected the /auth/login POST call');
   assert.ok(cleanupIdx > postIdx, 'cleanup must run AFTER the login call, not before (nothing to clean up yet)');
@@ -61,7 +63,7 @@ test('login/page.tsx: cleanup is NOT gated behind a 2FA/conditional branch that 
   // A line under an `if` would be indented deeper than the try block's own
   // statements (response/setCSRFToken/toast/router.push all sit at one
   // consistent indent level inside the try{}) -- compare against a sibling.
-  const siblingLine = onSubmitBody.split('\n').find(l => l.includes("router.push('/cabinet')"));
+  const siblingLine = onSubmitBody.split('\n').find(l => l.includes('router.push(nextPath)'));
   const indentOf = (l: string) => l.match(/^\s*/)?.[0].length ?? 0;
   assert.equal(indentOf(cleanupLine!), indentOf(siblingLine!));
 });

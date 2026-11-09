@@ -95,6 +95,30 @@ Platform → Global Standard.
 
 ## Відомі прогалини
 
+### Блокери перед першим деплоєм (K-473, 09.11.2026)
+
+Знайдено під час аудиту Docker + медичного контуру; система поки лише в
+розробці, тож це не інциденти, а умови готовності до деплою. Деталі й
+план фіксу — `audit/findings/K.md` (K-473).
+
+- **Резервна БД (K-328 failover) не оновлюється.** `api/db/failover.py::export_primary_to_fallback()`
+  зіставляє рядки лише за PK і падає на `UNIQUE constraint failed:
+  licenses.license_key`, коли ліцензію перестворено з тим самим ключем;
+  одна транзакція на 4 таблиці відкочує весь експорт, помилка невидима
+  (лише лог + Redis-lock маскує повторний запуск). Фікс: upsert за
+  природними ключами (`license_key`, `email`), транзакція на таблицю,
+  статус останнього експорту в `/admin/system/health`, перевірити
+  `reconcile_fallback_to_primary()`, живий тест зупинки Postgres.
+  Окремий наступний крок — fallback логіну (`jwt_auth.py`) на дзеркало.
+- **Тестовий адмін** `activation-test-admin@test.com` має роль `admin` —
+  прибрати або понизити.
+- **`docker-compose.yml`** — прибрати fallback `CREDENTIAL_ENCRYPTION_KEY=aaaa…`
+  (відсутній ключ має ламати старт, як задумано в `credential_vault.py`).
+- **web-platform** на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw),
+  оновити до `16.4.5`.
+- `scripts/check_production_ready.py` перевіряє секрети в оболонці хоста,
+  а не в `.env`/контейнері (7 хибних FAIL).
+
 - Регуляторний пілот з ≥1 EU агенцією (ENISA/BSI/ANSSI/NATO CCDCOE) — бізнес/юридична дія, технічна частина готова.
 - NFT-сертифікати на Polygon для audit trail (окремий контракт/фіча від уже задеплоєного Reproducibility Receipt anchoring) — код готовий у `blockchain.py`/`license_server/blockchain_registry.py`, потребує власного деплою `LICENSE_REGISTRY_CONTRACT` (`scripts/deploy_blockchain.py`).
 - IEEE paper "O(1) Analytical Amplitude Amplification Without Quantum Hardware" — технічна база готова, paper не написано.

@@ -26662,3 +26662,185 @@ Lipinski/Veber (MW>500, LogP>5, HBD>5, HBA>10) — узгоджені в усі�
 ---
 
 _Оновлюй цей файл по ходу — не чекай кінця сесії._
+
+## K-473 (09.11.2026) — аудит Docker + медичного контуру: Redis без пароля на 0.0.0.0, критичний RCE у Next.js, K-471/K-472 не були задеплоєні, BYOK-ключі зашифровані ключем "aaaa…"
+
+**Контекст:** (уточнення партнера: продакшн-деплою ще не було — увесь стек
+локальний, для тестування; тож п.6-7 — блокери ПЕРЕД першим деплоєм,
+а не активний інцидент.) Партнер попросив запустити сервер, провести аудит Docker і
+незалежний аудит проєкту. Обсяг аудиту проєкту партнер явно обрав —
+медичний контур (не весь репозиторій). Без субагентів.
+
+### Виправлено й живо перевірено
+
+1. **Redis на `0.0.0.0:6379` без пароля** (`requirepass` порожній; `PING`
+   з хоста без автентифікації → `PONG`). Будь-хто в локальній мережі міг
+   читати/скидати JWT-відкликання, CSRF-nonce і стан rate-limit. Фікс у
+   `docker-compose.yml`: порт → `127.0.0.1`, `--requirepass` +
+   `REDISCLI_AUTH` (healthcheck) + `REDIS_PASSWORD` в env API; у `.env`
+   `REDIS_PASSWORD` був порожнім → згенеровано 64-hex. Живо: без пароля
+   `NOAUTH`, старий dev-пароль `WRONGPASS`, API `Redis connected`,
+   `RateLimiter: Redis backend active`.
+2. **Postgres `5432`, PgBouncer `6432`, web-platform `3001` на `0.0.0.0`**
+   → `127.0.0.1` (web-platform власним коментарем заявлений як
+   internal-only). `Test-NetConnection` з не-loopback IP → закрито.
+3. **K-471 і K-472 не були в локальному стеку.** Образ `absolute-api` зібрано
+   08.10 22:06, коміт K-472 — 22:10; `absolute-web` (medicine-portal) —
+   04.10, `absolute-web-platform` — 03.10 (до K-471). Перезібрано;
+   SHA-256 `api/routes/math_tools.py` у контейнері = локальному.
+4. **Критичний CVE Next.js 16.0.0–16.4.0** — неавтентифікований RCE
+   (GHSA-2464-fhr4-w9xw, Image Optimization + SVG; GHSA-673q-mjm6-r5xr,
+   `use cache`) + DoS (GHSA-p3m5-59mp-jv5r). medicine-portal `16.3.8 →
+   16.4.5` (+ `eslint-config-next 16.4.5`), `zod 4.4.3 → 4.6.7`
+   (GHSA-mrhx-c7xc-m3w5), `follow-redirects → 1.16.3` (3 advisory).
+   `npm audit --omit=dev` → 0. Контейнер `absolute-web`: `next 16.4.5`.
+5. **Застарілий тест** `medicine-portal/lib/login-license-cleanup.test.ts`
+   шукав `router.push('/cabinet')`, а K-449 замінив його на
+   `router.push(nextPath)`. Поведінка коду правильна (очищення license_key
+   до редіректу, безумовне) — оновлено тест (Принцип 6). 12/12.
+
+### Відкрито — потребує рішення партнера (НЕ виправлено)
+
+6. **`CREDENTIAL_ENCRYPTION_KEY` у `.env` = 64 літери `a`** (і такий самий
+   дефолт у незакоміченому `docker-compose.yml`). Під ним зашифровано 3
+   реальні записи: `client_llm_credentials` = 2, `synthesis_provider_credentials`
+   = 1. Ротація вимагає перешифрування (стара → нова), інакше записи
+   стануть нечитабельними. Ризик: високий.
+7. **`DB_PASSWORD` у `.env` = публічний dev-дефолт** з compose. Після
+   прив'язки до 127.0.0.1 ризик нижчий; зміна потребує `ALTER ROLE`
+   (`POSTGRES_PASSWORD` діє лише при ініціалізації тому).
+8. **web-platform на `next@16.4.0` — досі в діапазоні критичного RCE.**
+   Поза медичним обсягом — не оновлено; пом'якшено прив'язкою до
+   127.0.0.1. Потрібно `16.4.5`.
+9. **Інші стеки відкриті в мережу:** `solvers-api 0.0.0.0:8080`,
+   `holomisha-api 0.0.0.0:18001`, `holomisha-tls-edge 0.0.0.0:18443`.
+   Поза обсягом — не чіпав.
+10. **sklearn `InconsistentVersionWarning`:** модель
+    (`CalibratedClassifierCV`, `_SigmoidCalibration`), що вантажиться в
+    `test_pharma_unified_pipeline.py`, збережена в 1.9.1, а `.venv` має
+    1.9.0 — бібліотека попереджає про можливо некоректні результати.
+11. **`scripts/check_production_ready.py`** перевіряє секрети через
+    `os.environ` оболонки хоста, а не `.env`/контейнер → 7 хибних FAIL на
+    робочому стеку; перевірка Alembic падає по тайм-ауту 15 с.
+12. **Робочий стек зібраний з незакоміченого дерева:** `docker-compose.yml`
+    (зміни з 09.08) + 35 файлів medicine-portal/api/core (UA-переклад,
+    видалення мертвого `WASMBridgeEngine._run_python_engine` — викликів
+    немає). Образ не відповідає жодному коміту.
+13. **Docker-гігієна:** `realityforge-db` Exited(127) (з `D:\saas_platform`),
+    3 контейнери `realityforge-{agent-coordinator,security-manager,quantum-engine}`
+    у стані Created ніколи не запускались, `solvers-bench`/
+    `cic-linux-field-test-20261017` Exited(137). Build cache 31.5 GB
+    (17.3 GB можна звільнити), образи — 13.6 GB.
+14. `pgbouncer/pgbouncer:latest` — незафіксований тег.
+15. `ADMIN_PASSWORD` у compose має дефолт `Admin123!`.
+16. Dev-only: `minimatch` (moderate ReDoS) у ланцюжку ESLint — фікс лише
+    `--force`; у прод-образ не потрапляє. Новий npm блокує postinstall
+    `esbuild`/`unrs-resolver` (`npm install-scripts approve`) — збірка й
+    тести працюють.
+17. Нестрогий `xfail` у `test_pharma_endpoint_health_sentinel.py` дав
+    XPASS — відоме обмеження стенда, проходить нестабільно.
+
+### Тести / жива перевірка
+
+- Медичні unit (43 файли): **2895 passed, 19 skipped, 1 xpassed**.
+- `mcp_server` + `aqoe-cli`: **312/312**. Змінені модулі: **227/227**.
+- medicine-portal: `tsc --noEmit` чисто, `npm test` **12/12**.
+- `pip-audit -r requirements.docker.txt`: вразливостей немає (torch не
+  перевірявся — не з PyPI).
+- `check_production_ready.py`: логін, PostgreSQL `SELECT 1`, WebSocket
+  `/ws/stream` (автентифікований), логаут — ✓. `:3000/`, `:3000/login`,
+  `:3001/` → 200.
+
+**Рівні готовності (Принцип 2):** інфраструктура/API — перевірено живо;
+UI — HTTP 200 + tsc/тести, живого кліку в браузері не було.
+
+### K-473 — оновлення (09.11.2026): п.6 і п.7 закрито за підтвердженням партнера
+
+- **п.6 `CREDENTIAL_ENCRYPTION_KEY`** — згенеровано новий 32-байтний ключ.
+  Записи НЕ видалялись (`admin/openrouter …393e` міг бути реальним ключем):
+  всі 3 (`client_llm_credentials` id=1,6; `synthesis_provider_credentials`
+  id=3) розшифровано старим ключем усередині контейнера, кожен звірено з
+  `key_last4`, перешифровано новим в одній транзакції. Живо після
+  рестарту: `decrypt_credential()` новим ключем → 3/3 OK, last4 збігся.
+  Відкриті значення ніде не виводились.
+- **п.7 `DB_PASSWORD`** — `ALTER ROLE absolute PASSWORD <новий 48-hex>`,
+  `.env` оновлено, postgres/pgbouncer/api перестворено. Живо: старий
+  пароль → `password authentication failed`; логін, `SELECT 1`, WebSocket,
+  логаут ✓.
+- Збій по дорозі (виправлено): Git Bash переписав `/tmp/...` у
+  Windows-шлях у `docker exec`, перешифрування не виконалось (порожній
+  SQL — дані не зачеплені), повторено з `MSYS_NO_PATHCONV=1`.
+- **Нова знахідка (не виправлено):** `api/utils/lab_agent.py` при старті —
+  `LICENSE_KEY / AQOE_LICENSE_KEY not set`, Lab Assistant для ВСІХ сесій
+  використовує dev-ключ `UNLIMITED-TEST-KEY-DEV`. Блокер перед першим
+  деплоєм. Також дефолт `CREDENTIAL_ENCRYPTION_KEY` = `aaaa…` лишається в
+  незакоміченому `docker-compose.yml` (fallback) — варто прибрати дефолт,
+  щоб відсутній ключ ламав старт, як і задумано в `credential_vault.py`.
+
+### K-473 — уточнення партнера + перевірка адміна (09.11.2026)
+
+- **Корекція:** `UNLIMITED-TEST-KEY-DEV` у `lab_agent.py` — навмисний
+  технічний ключ для DevOps-роботи (партнер). НЕ блокер, НЕ змінювати.
+  Попередній пункт "блокер перед першим деплоєм" щодо нього — знято.
+- **Адмін у Postgres (`users`):** 2 облікові записи з `role='admin'`:
+  `admin` (id=1, створено 31.07.2026) і `activation-test-admin@test.com`
+  (id=357, 29.08.2026). Обидва `is_active`, 2FA вимкнено, пароль —
+  bcrypt `$2b$12$` (60 символів). Живо: `POST /api/v1/auth/login`
+  `admin`/`Admin123!` → 200 (сесійна cookie + csrf), хибний пароль → 401.
+  Логін читає хеш саме з Postgres (`jwt_auth.py:193` кеш при старті,
+  `:285` дочитка при промаху кешу).
+- **Побічні знахідки (не виправлено):**
+  - `users.last_login_at` ніколи не записується (порожній у `admin`
+    попри успішні логіни; у `api/` немає жодного запису в цю колонку).
+  - `docs/TESTING.md` каже, що адмін зберігається в `data/users.db` —
+    застаріло; реальне сховище — Postgres. SQLite-файл `/app/data/users.db`
+    (29.04.2026) у контейнері лишається, але логіном не використовується.
+  - Тестовий акаунт `activation-test-admin@test.com` має повні права
+    адміна — перед першим деплоєм варто прибрати або понизити роль.
+
+### K-473 — резервна БД (K-328 failover): копіювання Postgres → SQLite не працює щонайменше з 20.09.2026
+
+**Уточнення партнера:** локальна SQLite — резервна база: коли Postgres
+недоступний, вона підхоплює роботу непомітно для користувачів, а після
+відновлення Postgres накопичене синхронізується назад. Реалізація —
+`api/db/failover.py` (K-328, 19.09.2026). **Корекція до попереднього
+запису:** резервний файл — `data/failover_fallback.db`, НЕ `data/users.db`
+(той — окремий старий SQLite з 91 користувачем від 29.04.2026, кодом
+failover/логіну не використовується).
+
+**Знахідка (жива перевірка, не виправлено):**
+- Дзеркало застаріло: `failover_fallback.db` mtime 19.09 18:41; 20 users
+  проти 24 у Postgres — відсутні id 416 (20.09), 439, 441 (23.09), 534
+  (17.10). `_sync_queue` незсинхронізованих — 0.
+- **Корінь:** ручний виклик `export_primary_to_fallback()` у контейнері →
+  `sqlite3.IntegrityError: UNIQUE constraint failed: licenses.license_key`.
+  Експорт зіставляє рядки лише за PK (`id`), а `licenses.license_key`
+  унікальний: ліцензію `MY-KEY-LIVE-TEST-001` у Postgres перестворено
+  08.10 з новим id (`298e2477…`), у дзеркалі вона зі старим id
+  (`c3c052ce…`, 19.09) → INSERT дубліката. Усі 4 таблиці в ОДНІЙ
+  транзакції → одна колізія відкочує весь експорт. Той самий клас колізії
+  можливий для `users.email`.
+- Помилка невидима: `_scheduled_export_job` лише логує її (логи
+  попередніх контейнерів втрачено при перестворенні), а після рестарту
+  Redis-lock `scheduler_lock:failover_export` (TTL 24h) змушує новий
+  запуск завершитись за 2 мс із "executed successfully".
+- **Логін не використовує дзеркало:** `jwt_auth.py` читає хеші з Postgres
+  напряму (psycopg2) + кеш у пам'яті, завантажений при старті. Якщо
+  Postgres падає під час роботи — закешовані користувачі входять; якщо
+  API перезапуститься під час відсутності Postgres — кеш порожній і не
+  входить ніхто. `get_resilient_session` використовують лише
+  `auth.py` get_me/update_me та ще 3 місця.
+
+**Пропонований фікс (чекає рішення партнера):** upsert за унікальними
+природними ключами (`licenses.license_key`, `users.email`) з видаленням
+конфліктного рядка дзеркала; окрема транзакція на таблицю; результат
+останнього експорту (час/помилка) — у `/admin/system/health`; перевірити
+той самий PK-only патерн у `reconcile_fallback_to_primary()`; fallback
+логіну на дзеркало.
+
+**Оцінка ризику (уточнення партнера, 09.11.2026):** система лише в
+розробці, реальних користувачів немає; стек не працював ~7 тижнів (партнер
+займався іншими проєктами). Втрат даних немає — розбіжні записи тестові.
+Лишається кодовий дефект: експорт падатиме детерміновано на будь-якій
+колізії унікального ключа, тож фікс — блокер перед першим деплоєм, не
+інцидент.

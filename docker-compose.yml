@@ -33,6 +33,9 @@ services:
       - CSRF_SECRET_KEY=${CSRF_SECRET_KEY:-dev-csrf-secret-for-local-development-only-32chars!!}
       # License signing key (required for license creation)
       - LICENSE_SECRET_KEY=${LICENSE_SECRET_KEY:-dev-absolute-license-secret-change-in-production-64chars!!}
+      # BYOK client LLM credential encryption (AES-256, must be 64 hex chars = 32 bytes)
+      # Generate: python -c "import secrets; print(secrets.token_hex(32))"
+      - CREDENTIAL_ENCRYPTION_KEY=${CREDENTIAL_ENCRYPTION_KEY:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
       # INT-03: Inter-service HMAC secret (A.B.S.O.L.U.T.E. ↔ holomisha service auth)
       # Generate: python -c "import secrets; print(secrets.token_hex(64))"
       - INTER_SERVICE_SECRET=${INTER_SERVICE_SECRET:-dev-inter-service-secret-change-in-production-128chars!!}
@@ -53,6 +56,8 @@ services:
       # Redis connection - use Docker service name
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      # Must match the redis service's --requirepass below
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-dev-redis-password-local-only}
     volumes:
       # Named volume (Docker/WSL2 manages it — proper Linux filesystem for SQLite)
       # Data persists across container restarts but NOT across `docker compose down -v`
@@ -93,8 +98,10 @@ services:
       # SPRINT 5: Increase max_connections for larger pool (100 + 50 overflow)
       # SPRINT 6: PgBouncer manages connection pooling, PostgreSQL handles 200 direct
       - POSTGRES_MAX_CONNECTIONS=200
+    # Host-only: the API reaches Postgres over the compose network, the host
+    # port exists only for local tooling -- never expose the DB to the LAN.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - absolute-postgres-data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -135,7 +142,7 @@ services:
       - PGBOUNCER_LOG_DISCONNECTIONS=1
       - "PGBOUNCER_LOG_LINE_PREFIX=%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h"
     ports:
-      - "6432:6432"
+      - "127.0.0.1:6432:6432"
     depends_on:
       postgres:
         condition: service_healthy
@@ -157,11 +164,16 @@ services:
   redis:
     image: redis:7-alpine
     container_name: absolute-redis
+    # Host-only + password: previously 0.0.0.0 with no auth (anyone on the LAN
+    # could read/flush JWT revocations, CSRF nonces and rate-limit state).
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
-    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    environment:
+      # redis-cli reads this, so the healthcheck below authenticates too
+      - REDISCLI_AUTH=${REDIS_PASSWORD:-dev-redis-password-local-only}
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD:-dev-redis-password-local-only}"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -176,9 +188,12 @@ services:
           memory: 512M
 
   # ── Next.js frontend ─────────────────────────────────────────────────────
+  # 2026-08-09: swapped from ./web-platform (general multi-industry admin
+  # dashboard, not actively developed for months) to ./medicine-portal (the
+  # actively maintained pharma client portal) — this is now THE site on :3000.
   web:
     build:
-      context: ./web-platform
+      context: ./medicine-portal
       dockerfile: Dockerfile
     container_name: absolute-web
     ports:
@@ -187,6 +202,36 @@ services:
       # Browser calls go directly to host port 8000
       - NEXT_PUBLIC_API_URL=http://localhost:8000
       # Server-side proxy (rewrites) go to the api service by name
+      - API_INTERNAL_URL=http://api:8000
+      - NODE_ENV=production
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+
+  # ── web-platform (general multi-industry admin dashboard) ───────────────
+  # 2026-08-09: no longer the public front door (medicine-portal is, on
+  # :3000) — kept running for admin/logistics/finance/defense/government,
+  # which have no medicine-portal equivalent. Internal-only: reachable at
+  # localhost:3001, not linked from anywhere public, not in nginx.conf.
+  web-platform:
+    build:
+      context: ./web-platform
+      dockerfile: Dockerfile
+    container_name: absolute-web-platform
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
       - API_INTERNAL_URL=http://api:8000
       - NODE_ENV=production
     depends_on:
