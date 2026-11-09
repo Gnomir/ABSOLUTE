@@ -215,6 +215,8 @@ PIPELINE.md` (Етапи 0-7, конкретні команди) і `docs/WORK_D
 
 Ці модулі імпортуються Claude Code автоматично та містять активний технічний контекст:
 
+@docs/RULES.md
+@docs/ENGINEERING_GUIDE.md
 @docs/AGENT_ONBOARDING_PIPELINE.md
 @docs/ENVIRONMENT.md
 @docs/ARCHITECTURE.md

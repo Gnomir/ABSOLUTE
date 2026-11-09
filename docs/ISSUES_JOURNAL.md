@@ -231,6 +231,20 @@ _(не `military/ tests/` — бо `military/` включає `military/routes/`
 **Назва:** `scripts/verify_paper09_tables.py` і `scripts/run_i8_consensus.py` (обов'язкові за Freeze Rule 2) падали `No module named 'core'` при запуску файлом
 **Виправлено:** той самий `sys.path`-bootstrap, що в ISS-024; обидва rc 0.
 
+### 🔴 OPEN — ISS-036
+**Назва:** хеші в `core/CORE_FREEZE_CERTIFICATE.md` ніколи не були перевірюваними — заморозку фактично ніщо не контролює
+**Де:** розділ «Verified Components» (6 префіксів SHA-256).
+**Відтворення:** `sha256sum` кожного файлу (робоча копія CRLF і git-blob LF) — збігається лише `cross_engine_consensus.py`. `core/log_scalar_regime.py` не змінювався з коміту появи сертифіката (`3f733d4`), але `0A54F3D7…` не дорівнює жодному варіанту. Тим часом `native_extension/src/lib.rs` (`84aadbf`, `f627f8e`), `omega_core_src/src/lib.rs` (`84aadbf`), `utils/grover_math.py` (`3f33d5b`, `1a8106b`) і `engines/wasm_bridge.py` (`dbca182`) змінювались без поправок у сертифікаті.
+**Корінь:** хеші вписані вручну, без інструмента, який їх рахує й перевіряє; хеш залежить від `core.autocrlf` (немає `.gitattributes`).
+**Ризик:** HIGH — «FROZEN ✓» створює хибне відчуття гарантії; зміни ядра проходять непомітно.
+**Рішення (заплановано):** машинний маніфест (SHA-256 вмісту з нормалізацією LF) + `scripts/verify_core_freeze.py --update --reason` + юніт-тест, що падає при незафіксованій зміні.
+
+### 🟡 OPEN — ISS-037
+**Назва:** два різні `omega_core.wasm`, обидва поза git
+**Де:** `core/omega_core.wasm` (18 057 Б, 09.11.2026, `99f913b1…`) і `engines/omega_core.wasm` (18 477 Б, 24.07.2026, `0ed80df3…`); сертифікат називає їх одним «Binary». `.gitignore:61` (`*.wasm`) — жоден не відстежується.
+**Наслідок:** `WASMBridgeEngine._detect_wasm_path()` бере `core/` першим, тож `engines/` — застаріла копія, яку підхопить лише код, що передає шлях явно. Бінарник, що реально рахує, не відтворюється з репозиторію й не прив'язаний до сертифіката.
+**Статус:** відкрито — разом з ISS-036.
+
 ---
 
 ### ✅ FIXED — ISS-015
