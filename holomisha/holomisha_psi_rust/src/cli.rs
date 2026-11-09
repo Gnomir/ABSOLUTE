@@ -2,7 +2,7 @@
 use anyhow::{Result, bail};
 use std::path::PathBuf;
 use crate::{
-    QuantumProver, VerificationMode, benchmark_system, adaptive_config_adjustment,
+    QuantumProver, VerificationMode, benchmark_system,
     IntegratedVerifier, IntegratedSecurityConfig
 };
 
@@ -93,8 +93,11 @@ impl Cli {
 
     fn handle_benchmark(&self, _args: &BenchmarkArgs) -> Result<()> {
         let metrics = benchmark_system();   
-        // Mask true performance capabilities
-        println!("System Status: OPTIMAL");
+        // Mask true performance capabilities (intentional API obfuscation).
+        // HONESTY: the former "System Status: OPTIMAL" was a verdict no run
+        // computed; "RUNNING" is true by construction while still revealing
+        // nothing about capability. Load below is the OS-read measurement.
+        println!("System Status: RUNNING");
         println!("Load: {:.2}%", metrics.cpu_utilization);
         Ok(())
     }
@@ -103,22 +106,31 @@ impl Cli {
         let config = IntegratedSecurityConfig::default();
         let verifier = IntegratedVerifier::new(65536, config)?;
         let result = verifier.analyze_file_securely(&args.file_path)?;
-        println!("File Integrity: VERIFIED");
+        // HONESTY: a computed hash is not a verification — nothing was compared
+        // against a trusted reference, so the label says exactly that.
+        println!("File Hash (SHA-256): COMPUTED — no trusted reference compared");
         println!("Signature: {}", result.file_hash);
         Ok(())
     }
 
     fn handle_status(&self) -> Result<()> {
+        // HONESTY: "Security: ACTIVE" attested an enforcement layer that does
+        // not exist in this binary; the configured policy is what is true.
         println!("System: ONLINE");
-        println!("Security: ACTIVE");
+        println!("Security: CONFIGURED (enforcement not asserted here)");
         Ok(())
     }
 
     fn handle_secure(&self, args: &SecureArgs) -> Result<()> {
         let config = IntegratedSecurityConfig::default();
         let verifier = IntegratedVerifier::new(65536, config)?;
-        let _ = verifier.analyze_file_securely(&args.file_path)?;
-        println!("SECURE AUDIT: COMPLETED");
+        let result = verifier.analyze_file_securely(&args.file_path)?;
+        // HONESTY: findings are printed, not discarded behind a "COMPLETED" stamp.
+        println!("AUDIT PASS COMPLETED (no enforcement claimed)");
+        println!("Findings: {}", result.security_findings.len());
+        for finding in &result.security_findings {
+            println!("  {}", finding);
+        }
         Ok(())
     }
 }

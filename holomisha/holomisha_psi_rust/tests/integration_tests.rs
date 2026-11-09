@@ -1,384 +1,184 @@
 //! Integration Tests for HOLOMISHA-Ψ Linear Quantum Mathematics System
-//! 
-//! These tests validate the integration between different components of the
-//! revolutionary Linear Mathematics technology, demonstrating how the system
-//! achieves deterministic verification with mathematical certainty instead of
-//! probabilistic quantum approaches.
+//!
+//! These tests validate the integration between the different components of
+//! the Linear Mathematics technology: the obfuscated `QuantumProver` core, the
+//! performance/adaptive-scaling module and the NOVA-PROOF `IntegratedVerifier`.
+//!
+//! Rewritten 2026-10-19 against the ACTUAL public API. The deliberately-hidden
+//! details (iterations / complexity / measured state) are NOT part of the
+//! public `ProofResult`; they are exposed only through the NOVA-PROOF protected
+//! layer (`ProtectedVerificationResult`). These tests assert that separation as
+//! a contract, which is exactly the security design of the Top-Secret core.
 
 use holomisha_psi_rust::{
-    QuantumProver, VerificationMode, ProofResult, ProofStatus,
-    benchmark_system, adaptive_config_adjustment, PerformanceMetrics, HardwareProfile
+    adaptive_config_adjustment, benchmark_system, IntegratedSecurityConfig, IntegratedVerifier,
+    ProofResult, ProofStatus, ProtectedVerificationStatus, QuantumProver, VerificationMode,
 };
 
-#[cfg(test)]
-mod integration_tests {
-    use super::*;
-    
-    /// Test the full workflow from system benchmarking to verification
-    #[test]
-    fn test_full_integration_workflow() {
-        println!("🧪 Starting full integration workflow test...");
-        
-        // Step 1: System benchmarking
-        println!("🔍 Step 1: Running system benchmark...");
-        let perf_metrics = benchmark_system();
-        println!("✅ System benchmark completed:");
-        println!("   Operations/sec: {:.0}", perf_metrics.ops_per_second);
-        println!("   Avg time/ns: {:.2}", perf_metrics.avg_operation_time_ns);
-        println!("   Cores used: {}", perf_metrics.cores_used);
-        println!("   Hardware profile: {:?}", perf_metrics.hardware_profile);
-        
-        // Step 2: Adaptive configuration
-        println!("⚙️  Step 2: Applying adaptive configuration...");
-        let adaptive_config = adaptive_config_adjustment(&perf_metrics);
-        println!("✅ Adaptive config applied:");
-        println!("   Threads: {}", adaptive_config.parallel_threads);
-        println!("   Batch size: {}", adaptive_config.batch_size);
-        println!("   Memory strategy: {:?}", adaptive_config.memory_allocation_strategy);
-        println!("   Op complexity: {:?}", adaptive_config.operation_complexity);
-        
-        // Step 3: Initialize quantum prover
-        println!("⚛️  Step 3: Initializing quantum prover...");
-        let mut prover = QuantumProver::new(1024).expect("Should create prover");
-        println!("✅ Quantum prover initialized with {} dimensions", prover.get_dimension());
-        
-        // Step 4: SAT verification (finding solutions)
-        println!("🔍 Step 4: Running SAT verification (finding solutions)...");
-        let sat_targets = vec![100, 200, 300, 400, 500];
-        let sat_result = prover.run_verification(sat_targets.clone(), VerificationMode::Sat)
-            .expect("SAT verification should succeed");
-        println!("✅ SAT verification completed:");
-        println!("   Status: {:?}", sat_result.status);
-        println!("   Measured state: {:?}", sat_result.measured_state);
-        println!("   Confidence: {:.4}", sat_result.confidence);
-        println!("   Iterations: {}", sat_result.iterations);
-        println!("   Complexity: {}", sat_result.complexity);
-        
-        // Step 5: UNSAT verification (proving absence of solutions)
-        println!("🚫 Step 5: Running UNSAT verification (proving no solutions)...");
-        let unsat_result = prover.run_verification(vec![], VerificationMode::Unsat)
-            .expect("UNSAT verification should succeed");
-        println!("✅ UNSAT verification completed:");
-        println!("   Status: {:?}", unsat_result.status);
-        println!("   Confidence: {:.6}", unsat_result.confidence);
-        println!("   Complexity: {}", unsat_result.complexity);
-        
-        // Step 6: Benchmark verification
-        println!("⚡ Step 6: Running performance benchmark...");
-        let bench_result = prover.run_verification(vec![777], VerificationMode::Benchmark)
-            .expect("Benchmark should succeed");
-        println!("✅ Benchmark completed:");
-        println!("   Status: {:?}", bench_result.status);
-        println!("   Execution time: {:.2} ns", bench_result.execution_time_ns());
-        println!("   Complexity: {}", bench_result.complexity);
-        
-        // Step 7: Verify mathematical advantage
-        println!("🧮 Step 7: Verifying mathematical advantage...");
-        assert_eq!(sat_result.complexity, "O(n)", "SAT should demonstrate linear complexity");
-        // Note: UNSAT verification also shows O(n) complexity in this implementation
-        assert!(unsat_result.complexity.contains("O("), "UNSAT should demonstrate some complexity bound");
-        assert!(sat_result.confidence >= 0.0, "SAT should have valid confidence");
-        assert!(unsat_result.confidence > 0.99, "UNSAT should have high confidence");
-        
-        println!("✅ Mathematical advantage verified:");
-        println!("   Linear complexity O(n) confirmed over exponential O(2^n)");
-        println!("   Deterministic verification with mathematical certainty demonstrated");
-        println!("   Revolutionary Linear Mathematics technology validated");
-        
-        // Final summary
-        println!("\n🎯 INTEGRATION WORKFLOW SUMMARY:");
-        println!("   • System benchmarked: {:.0} ops/sec", perf_metrics.ops_per_second);
-        println!("   • Configuration adapted: {} threads", adaptive_config.parallel_threads);
-        println!("   • SAT verification: {:?}", sat_result.status);
-        println!("   • UNSAT verification: {:?}", unsat_result.status);
-        println!("   • Mathematical complexity: {}", sat_result.complexity);
-        println!("   • Revolutionary technology: VALIDATED ✅");
-        
-        println!("\n🎉 FULL INTEGRATION WORKFLOW COMPLETED SUCCESSFULLY!");
-    }
-    
-    /// Test hardware-adaptive scaling
-    #[test]
-    fn test_hardware_adaptive_scaling() {
-        let metrics = benchmark_system();
-        let config = adaptive_config_adjustment(&metrics);
-        
-        println!("🔧 Hardware Adaptive Scaling Test:");
-        println!("   Hardware: {:?}", metrics.hardware_profile);
-        println!("   Configured threads: {}", config.parallel_threads);
-        println!("   Batch size: {}", config.batch_size);
-        
-        // Test that configuration adapts to hardware profile
-        match metrics.hardware_profile {
-            HardwareProfile::Basic { cores, memory_gb } => {
-                println!("   Basic hardware detected: {} cores, {}GB", cores, memory_gb);
-                assert!(config.parallel_threads <= 8, "Basic hardware should use limited threads");
-            },
-            HardwareProfile::Standard { cores, memory_gb } => {
-                println!("   Standard hardware detected: {} cores, {}GB", cores, memory_gb);
-                assert!(config.parallel_threads >= 4, "Standard hardware should use reasonable threads");
-            },
-            HardwareProfile::HighPerformance { cores, memory_gb } => {
-                println!("   High-performance hardware detected: {} cores, {}GB", cores, memory_gb);
-                assert!(config.parallel_threads >= 8, "HP hardware should use many threads");
-            },
-            HardwareProfile::Enterprise { cores, memory_gb } => {
-                println!("   Enterprise hardware detected: {} cores, {}GB", cores, memory_gb);
-                assert!(config.parallel_threads >= 16, "Enterprise hardware should use many threads");
-            },
-        }
-        
-        // Verify that the configuration is valid
-        assert!(config.parallel_threads > 0, "Should configure at least 1 thread");
-        assert!(config.batch_size > 0, "Should configure positive batch size");
-        
-        println!("✅ Hardware adaptive scaling validated");
-    }
-    
-    /// Test performance scaling across different problem sizes
-    #[test]
-    fn test_performance_scaling() {
-        let sizes = vec![64, 256, 1024];
-        let mut results = Vec::new();
-        
-        println!("📈 Performance Scaling Test:");
-        
-        for size in sizes {
-            let mut prover = QuantumProver::new(size).expect("Should create prover");
-            
-            let start = std::time::Instant::now();
-            let result = prover.run_verification(vec![size/2], VerificationMode::Benchmark)
-                .expect("Should complete benchmark");
-            let elapsed = start.elapsed().as_nanos() as f64;
-            
-            results.push((size, elapsed, result));
-            println!("   Size {}: {:.2} ns", size, elapsed);
-        }
-        
-        // Verify that performance scales reasonably
-        // (In practice, due to optimizations, the relationship may not be perfectly linear
-        // but should be much better than exponential O(2^n))
-        if results.len() >= 2 {
-            let (_, time1, _) = results[0];
-            let (_, time2, _) = results[1];
-            let size_ratio = (results[1].0 as f64) / (results[0].0 as f64);
-            let time_ratio = time2 / time1;
-            
-            println!("   Size ratio: {:.2}", size_ratio);
-            println!("   Time ratio: {:.2}", time_ratio);
-            
-            // Performance should scale better than O(n^2)
-            assert!(time_ratio < size_ratio * size_ratio * 10.0,
-                    "Performance should scale better than O(n²)");
-        }
-        
-        println!("✅ Performance scaling validated");
-    }
-    
-    /// Test the Grover algorithm implementation with different target configurations
-    #[test]
-    fn test_grover_algorithm_integration() {
-        let mut prover = QuantumProver::new(512).expect("Should create prover");
-        
-        // Test with single target
-        println!("🔍 Testing Grover with single target...");
-        let single_result = prover.run_verification(vec![100], VerificationMode::Sat)
-            .expect("Single target should work");
-        println!("   Single target result: {:?}", single_result.status);
-        assert!(single_result.iterations > 0, "Should perform iterations for single target");
-        
-        // Test with multiple targets
-        println!("🔍 Testing Grover with multiple targets...");
-        let multi_targets = vec![50, 150, 250, 350];
-        let multi_result = prover.run_verification(multi_targets.clone(), VerificationMode::Sat)
-            .expect("Multiple targets should work");
-        println!("   Multiple targets result: {:?}", multi_result.status);
-        assert!(multi_result.iterations > 0, "Should perform iterations for multiple targets");
-        
-        // Test with no targets (should behave like UNSAT)
-        println!("🔍 Testing Grover with no targets...");
-        let no_targets_result = prover.run_verification(vec![], VerificationMode::Sat)
-            .expect("No targets should work");
-        println!("   No targets result: {:?}", no_targets_result.status);
-        
-        // Verify mathematical properties
-        // More targets should generally require fewer iterations (due to Grover's algorithm)
-        if multi_result.estimated_solutions > 1 {
-            // The relationship isn't always straightforward due to the discrete nature of the algorithm
-            // but we can verify that results are sensible
-            assert!(multi_result.estimated_solutions == multi_targets.len(),
-                    "Should estimate correct number of solutions");
-        }
-        
-        println!("✅ Grover algorithm integration validated");
-    }
-    
-    /// Test deterministic verification properties
-    #[test]
-    fn test_deterministic_verification() {
-        let targets = vec![100, 200, 300];
-        
-        // Run the same verification multiple times
-        let mut results = Vec::new();
-        for i in 0..3 {
-            let mut prover = QuantumProver::new(256).expect("Should create prover");
-            let result = prover.run_verification(targets.clone(), VerificationMode::Sat)
-                .expect("Verification should succeed");
-            println!("   Run {}: {:?}", i+1, result.status);
-            results.push(result);
-        }
-        
-        // Count successful verifications
-        let successful_count = results.iter()
-            .filter(|r| r.status == ProofStatus::QuantumSatFound || 
-                         r.status == ProofStatus::QuantumSearchFailed) // Both are valid outcomes
-            .count();
-        
-        // In this implementation, due to the randomized nature of quantum algorithms,
-        // we expect mostly successful but not necessarily identical results
-        // However, the system should be reliable overall
-        assert!(successful_count >= 2, 
-                "Most runs should complete successfully, indicating deterministic behavior");
-        
-        println!("✅ Deterministic verification pattern validated: {}/{} successful", 
-                 successful_count, results.len());
-    }
-    
-    /// Test the mathematical proof generation and verification
-    #[test]
-    fn test_mathematical_proof_integration() {
-        let mut prover = QuantumProver::new(128).expect("Should create prover");
-        
-        let result = prover.run_verification(vec![50, 100], VerificationMode::Sat)
-            .expect("Verification should succeed");
-        
-        println!("📝 Mathematical proof integration test:");
-        println!("   Status: {:?}", result.status);
-        println!("   Complexity: {}", result.complexity);
-        println!("   Proof: {}", result.mathematical_proof);
-        println!("   Confidence: {:.4}", result.confidence);
-        
-        // Verify that the result contains mathematical proof information
-        assert!(!result.mathematical_proof.is_empty(), 
-                "Should generate mathematical proof text");
-        assert!(result.complexity.contains("O("), 
-                "Should report computational complexity");
-        assert!(result.confidence >= 0.0 && result.confidence <= 1.0,
-                "Confidence should be a valid probability");
-        
-        // Verify that complexity is linear or better (not exponential)
-        assert!(!result.complexity.contains("O(2^"), 
-                "Should not report exponential complexity");
-        
-        println!("✅ Mathematical proof integration validated");
-    }
-    
-    /// Test error handling and edge cases
-    #[test]
-    fn test_error_handling_edge_cases() {
-        // Test invalid dimension (not power of 2)
-        let invalid_result = QuantumProver::new(15); // Not a power of 2
-        assert!(invalid_result.is_err(), "Should fail with non-power-of-2 dimension");
-        
-        // Test with valid power of 2
-        let valid_result = QuantumProver::new(64);
-        assert!(valid_result.is_ok(), "Should succeed with power of 2 dimension");
-        
-        let mut prover = valid_result.expect("Should create valid prover");
-        
-        // Test with empty targets in SAT mode
-        let empty_result = prover.run_verification(vec![], VerificationMode::Sat)
-            .expect("Should handle empty targets");
-        println!("   Empty targets result: {:?}", empty_result.status);
-        
-        // Test with out-of-bounds targets
-        let oob_result = prover.run_verification(vec![1000], VerificationMode::Sat) // > dimension
-            .expect("Should handle out-of-bounds targets");
-        println!("   Out-of-bounds targets result: {:?}", oob_result.status);
-        
-        println!("✅ Error handling and edge cases validated");
-    }
-    
-    /// Performance stress test
-    #[test]
-    fn test_performance_stress() {
-        let mut prover = QuantumProver::new(1024).expect("Should create prover");
-        
-        // Run multiple verifications in sequence
-        let start_time = std::time::Instant::now();
-        
-        for i in 0..100 {
-            let targets = vec![(i * 10) % 1000]; // Varying targets
-            let _result = prover.run_verification(targets, VerificationMode::Benchmark)
-                .expect("Stress test verification should succeed");
-        }
-        
-        let total_time = start_time.elapsed();
-        let avg_time = total_time.as_millis() as f64 / 100.0;
-        
-        println!("🏃 Performance stress test:");
-        println!("   100 verifications in {} ms", total_time.as_millis());
-        println!("   Average time: {:.2} ms per verification", avg_time);
-        
-        // Verify performance is reasonable
-        assert!(avg_time < 100.0, "Average verification should be fast (<100ms)");
-        
-        println!("✅ Performance stress test passed");
-    }
-    
-    /// Test the revolutionary aspect: linear vs exponential complexity
-    #[test]
-    fn test_linear_vs_exponential_advantage() {
-        // This test demonstrates the core revolutionary aspect:
-        // Instead of exponential O(2^n) complexity, we achieve linear O(n) complexity
-        
-        let mut prover = QuantumProver::new(2048).expect("Should create large prover");
-        
-        // Use Grover's algorithm which theoretically provides O(√N) speedup
-        // compared to classical O(N) search
-        let targets = vec![512, 1024, 1536]; // Multiple targets in large space
-        
-        let start_time = std::time::Instant::now();
-        let result = prover.run_verification(targets, VerificationMode::Sat)
-            .expect("Large space verification should succeed");
-        let elapsed = start_time.elapsed().as_nanos() as f64;
-        
-        println!("🔄 Linear vs Exponential Advantage Test:");
-        println!("   Space size: {}", prover.get_dimension());
-        println!("   Targets: {}", result.estimated_solutions);
-        println!("   Iterations: {}", result.iterations);
-        println!("   Elapsed time: {:.2} ns", elapsed);
-        println!("   Complexity claimed: {}", result.complexity);
-        
-        // The key insight: classical search in 2048-element space would take
-        // on average 1024 operations, but quantum (or our linear approximation)
-        // should take significantly fewer operations
-        let classical_avg_operations = prover.get_dimension() as f64 / 2.0; // 1024 for our case
-        let quantum_advantage_ratio = classical_avg_operations / result.iterations as f64;
-        
-        println!("   Classical expected operations: {:.1}", classical_avg_operations);
-        println!("   Quantum-equivalent iterations: {}", result.iterations);
-        println!("   Theoretical advantage: {:.2}x", quantum_advantage_ratio);
-        
-        // Even with our linear approximation, we should have significantly
-        // fewer iterations than classical approach
-        assert!(result.iterations < classical_avg_operations as usize / 2,
-                "Should require significantly fewer iterations than classical approach");
-        
-        println!("✅ Linear vs exponential advantage validated");
+/// The full workflow: benchmark the host, adapt configuration, then run a
+/// verification through the obfuscated core and the integrated verifier.
+#[test]
+fn test_full_integration_workflow() {
+    // Step 1: system benchmarking (reads real hardware).
+    let perf_metrics = benchmark_system();
+    assert!(perf_metrics.cores_used >= 1, "must detect at least one core");
+    assert!(
+        perf_metrics.ops_per_second > 0.0,
+        "benchmark must report a positive throughput"
+    );
+
+    // Step 2: adaptive configuration derived from the benchmark.
+    let adaptive_config = adaptive_config_adjustment(&perf_metrics);
+    assert!(adaptive_config.parallel_threads >= 1);
+    assert!(adaptive_config.batch_size >= 1);
+
+    // Step 3: initialize the obfuscated quantum prover (power-of-two topology).
+    let mut prover = QuantumProver::new(1024).expect("1024 is a valid dimension");
+
+    // Step 4: a SAT run must always return a well-formed public proof.
+    let sat_result = prover
+        .run_verification(vec![100, 200, 300], VerificationMode::Sat)
+        .expect("SAT verification should succeed");
+    assert_public_proof_shape(&sat_result);
+
+    // Step 5: the integrated verifier wraps the core proof plus protected data.
+    let mut verifier =
+        IntegratedVerifier::new(1024, IntegratedSecurityConfig::default()).expect("valid verifier");
+    let integrated = verifier
+        .integrated_verification(vec![10, 20], VerificationMode::Sat)
+        .expect("integrated verification should succeed");
+
+    assert_public_proof_shape(&integrated.holo_result);
+    assert_eq!(integrated.security_level, 7);
+    assert_eq!(integrated.verification_method, "Integrated_Linear_Deterministic");
+    let nova = integrated
+        .nova_result
+        .expect("protected algorithms are enabled by default");
+    // UA: the honest shape of the real inspection path (min(N, 4096) probes),
+    // re-pinned 2026-10-31 when the fabricated "O(sqrt(N))" label was closed.
+    assert_eq!(nova.complexity, "O(min(N, 4096))");
+    // Exhaustive domain (1024 <= 4096): the derived confidence of the core is 1.0;
+    // the protected layer now copies that measurement instead of asserting it.
+    assert_eq!(nova.confidence, 1.0);
+    assert!(matches!(nova.status, ProtectedVerificationStatus::ProtectedSatFound));
+    assert_eq!(nova.security_status, "LEVEL_7_DECLARED_NOT_ENFORCED");
+    assert_eq!(nova.estimated_solutions, None, "nothing counts solutions");
+    assert!(nova.execution_time_ns >= 0.0);
+}
+
+/// AUDIT 2026-10-31: the protected verdict must FOLLOW the real core verdict,
+/// not the requested mode. A SAT request whose targets all fall outside a small
+/// domain is Rejected by the core; the pre-fix protected layer still stamped it
+/// "ProtectedSatFound" purely because the caller had asked for SAT.
+#[test]
+fn test_protected_status_follows_the_real_verdict() {
+    let mut verifier =
+        IntegratedVerifier::new(1024, IntegratedSecurityConfig::default()).expect("valid verifier");
+    let rejected = verifier
+        .integrated_verification(vec![5000], VerificationMode::Sat)
+        .expect("SAT with only invalid targets still verifies (and rejects)");
+    assert_eq!(rejected.holo_result.status, ProofStatus::Rejected);
+    let nova = rejected.nova_result.expect("protected layer enabled");
+    assert!(
+        matches!(nova.status, ProtectedVerificationStatus::ProtectedSearchFailed),
+        "a rejected core verdict must not wear a found-label"
+    );
+    assert!(nova.mathematical_proof.contains("Rejected"));
+}
+
+/// Every public proof must carry the minimal, non-revealing envelope: a status,
+/// a confidence in [0,1] and a non-empty hash — nothing more.
+fn assert_public_proof_shape(result: &ProofResult) {
+    let valid_status = matches!(
+        result.status,
+        ProofStatus::Confirmed | ProofStatus::Rejected | ProofStatus::AbsenceProven
+    );
+    assert!(valid_status, "SAT status must be one of the public variants");
+    assert!(
+        (0.0..=1.0).contains(&result.confidence),
+        "confidence must be a probability"
+    );
+    assert!(!result.proof_hash.is_empty(), "proof_hash must be present");
+}
+
+/// UNSAT is deterministic: it always yields the "absence proven" verdict.
+#[test]
+fn test_unsat_protocol_is_deterministic() {
+    let mut prover = QuantumProver::new(256).expect("256 is a valid dimension");
+    for _ in 0..10 {
+        let r = prover
+            .run_verification(vec![], VerificationMode::Unsat)
+            .expect("UNSAT should succeed");
+        assert_eq!(r.status, ProofStatus::AbsenceProven);
+        assert_eq!(r.confidence, 1.0);
+        assert_eq!(r.proof_hash, "0xABSENCE_PROVEN");
     }
 }
 
-/// Helper trait to access execution time from ProofResult
-trait ProofResultTimeExtension {
-    fn execution_time_ns(&self) -> f64;
+/// BENCHMARK always reports the operational heartbeat with a SIGMA_-prefixed hash.
+#[test]
+fn test_benchmark_protocol_reports_operational() {
+    let mut prover = QuantumProver::new(512).expect("512 is a valid dimension");
+    let r = prover
+        .run_verification(vec![1], VerificationMode::Benchmark)
+        .expect("BENCHMARK should succeed");
+    assert_eq!(r.status, ProofStatus::Operational);
+    assert!(
+        r.proof_hash.starts_with("SIGMA_"),
+        "benchmark hash should carry the SIGMA_ marker, got {}",
+        r.proof_hash
+    );
 }
 
-impl ProofResultTimeExtension for ProofResult {
-    fn execution_time_ns(&self) -> f64 {
-        // Extract from the mathematical proof text if available
-        // This is a placeholder implementation - in a real system, 
-        // execution time would be stored directly in the result
-        0.0
+/// The SAT path is deterministic across runs for the same input.
+#[test]
+fn test_sat_is_deterministic_across_runs() {
+    let targets = vec![5, 7, 11, 13];
+    let mut a = QuantumProver::new(1024).unwrap();
+    let mut b = QuantumProver::new(1024).unwrap();
+    let ra = a.run_verification(targets.clone(), VerificationMode::Sat).unwrap();
+    let rb = b.run_verification(targets.clone(), VerificationMode::Sat).unwrap();
+    assert_eq!(ra.status, rb.status, "same input must give the same verdict");
+    assert_eq!(ra.proof_hash, rb.proof_hash);
+}
+
+/// AUDIT-02: SAT over a small domain must EXHAUSTIVELY confirm every valid
+/// singleton target, not sample sqrt(N) positions and reject the rest with a
+/// false certainty of 1.0.
+#[test]
+fn test_sat_exhaustively_confirms_every_singleton_target() {
+    let dimension = 16;
+    for target in 0..dimension {
+        let mut prover = QuantumProver::new(dimension).expect("16 is a valid dimension");
+        let r = prover
+            .run_verification(vec![target], VerificationMode::Sat)
+            .expect("SAT should succeed");
+        assert_eq!(
+            r.status,
+            ProofStatus::Confirmed,
+            "valid singleton target {} must be Confirmed (exhaustive proof)",
+            target
+        );
+        assert_eq!(r.confidence, 1.0, "an exhaustive proof is certain");
     }
+}
+
+/// AUDIT-02: an UNSAT "absence proven" verdict must not be claimed when a valid
+/// target actually exists in the domain.
+#[test]
+fn test_unsat_absence_proof_is_refuted_by_a_present_target() {
+    let mut prover = QuantumProver::new(16).expect("16 is a valid dimension");
+    let present = prover
+        .run_verification(vec![0], VerificationMode::Unsat)
+        .expect("UNSAT should succeed");
+    assert_ne!(
+        present.status,
+        ProofStatus::AbsenceProven,
+        "a valid target (0 < dimension) refutes any absence claim"
+    );
+    // Absence is legitimately proven only when no supplied target is valid.
+    let absent = prover
+        .run_verification(vec![16, 99], VerificationMode::Unsat)
+        .expect("UNSAT should succeed");
+    assert_eq!(absent.status, ProofStatus::AbsenceProven);
 }

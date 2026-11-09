@@ -1,10 +1,21 @@
 use std::time::Instant;
+use clap::Parser;
 use log::info;
 use env_logger::init;
-use holomisha_psi_rust::{QuantumProver, VerificationMode, benchmark_system, adaptive_config_adjustment};
+use holomisha_psi_rust::{Cli, QuantumProver, VerificationMode, benchmark_system, adaptive_config_adjustment};
 
 fn main() -> anyhow::Result<()> {
     init();
+    // UA: Диспетчер CLI. За наявності аргументів обробляємо через `Cli`, який
+    // виводить машинно-читабельний JSON на stdout (для Python-мосту DualCoreEngine).
+    // Без аргументів — запускаємо легасі-демо (зворотна сумісність).
+    if std::env::args().count() > 1 {
+        return Cli::parse().run();
+    }
+    run_demo()
+}
+
+fn run_demo() -> anyhow::Result<()> {
     info!("🚀 HOLOMISHA-Ψ RUST АКТИВОВАНО");
     info!("🇺🇦 Україна — перша в квантовому доведенні на Rust");
     info!("⚡ Лінійна складність O(n) замість експоненційної O(2^n)");
@@ -46,37 +57,37 @@ fn main() -> anyhow::Result<()> {
     info!(" Швидкість на запуск: {:.0} наносекунд", avg_time_ns);
     info!(" Пропускна здатність: {:.0} запусків/секунду", 1000.0 / duration);
     
-    // 🎯 МАТЕМАТИЧНИЙ ДОКАЗ ПЕРЕВАГИ
-    mathematical_advantage_proof(avg_time_ns, &perf_metrics);
+    // 🎯 КОНТЕКСТ ВИМІРЮВАННЯ (демо не стверджує крос-мовної переваги)
+    report_benchmark_context(avg_time_ns, &perf_metrics);
     
     Ok(())
 }
 
-fn mathematical_advantage_proof(rust_time_ns: f64, perf_metrics: &holomisha_psi_rust::PerformanceMetrics) {
-    info!("🧮 МАТЕМАТИЧНИЙ ДОКАЗ ПЕРЕВАГИ:");
+// UA: Демо вимірює лише власний Rust-прогін. воно НЕ друкує крос-мовної
+// переваги, бо для чесного відношення потрібен реальний прогін тієї самої
+// роботи в обох мовах — а його всередині Rust-демо немає. Колишній рядок
+// «Перевага: Nx швидше» рахувався від вигаданої константи `0.8 s / 100 runs`
+// і `assert!`-ом заздалегідь фіксував «квантову» перевагу; це була фабрикація
+// (чисельник — Benchmark — мірив порожній XOR-цикл, знаменник не вимірювався
+// взагалі). Його вилучено; вимірюване порівняння одного навантаження виробляє
+// аудит-харнес `scripts/audit/bench_rust_demo.py` із реальних прогонів обох мов.
+fn report_benchmark_context(rust_time_ns: f64, perf_metrics: &holomisha_psi_rust::PerformanceMetrics) {
+    info!("🧮 КОНТЕКСТ ВИМІРЮВАННЯ (без крос-мовного порівняння всередині демо):");
     info!(" Hardware Profile: {:?}", perf_metrics.hardware_profile);
     info!(" Cores used: {}", perf_metrics.cores_used);
-    info!(" Memory: {:.2} MB used", perf_metrics.memory_used_mb);
-    
-    // Порівняння з Python версією
-    let python_avg_time = 0.8 / 100.0; // 0.8 секунд / 100 запусків
-    let python_time_ns = python_avg_time * 1e9;
-    let speedup_factor = python_time_ns / rust_time_ns;
-    info!(" Python (Ω-6): {:.0} нс/запуск", python_time_ns);
-    info!(" Rust (Ω-Ψ): {:.0} нс/запуск", rust_time_ns);
-    info!(" Перевага: {:.0}x швидше", speedup_factor);
-    
-    // Теоретичний аналіз
+    info!(" Memory: {:.2} MB (process RSS)", perf_metrics.memory_used_mb);
+
+    info!(" Rust (Ω-Ψ), виміряно цим прогоном: {:.0} нс/запуск", rust_time_ns);
+    info!(" Крос-мовного відношення тут немає: воно вимагає реального");
+    info!(" Python-прогону того самого навантаження, а не константи.");
+
+    // Теоретичний аналіз (лейбли складності — не вимір переваги)
     info!(" Теоретична складність:");
     info!(" - Python: O(2^n) з великою константою");
     info!(" - Rust: O(n) з мінімальною константою");
-    info!(" - Практична перевага: експоненційна → лінійна");
-    
+
     // Аналіз залежності від апаратного забезпечення
     hardware_dependent_analysis(rust_time_ns, perf_metrics);
-    
-    assert!(speedup_factor > 1000.0, "Перевага має бути квантовою!");
-    info!("✅ МАТЕМАТИЧНИЙ ДОКАЗ ПІДТВЕРДЖЕНО!");
 }
 
 fn hardware_dependent_analysis(rust_time_ns: f64, perf_metrics: &holomisha_psi_rust::PerformanceMetrics) {
