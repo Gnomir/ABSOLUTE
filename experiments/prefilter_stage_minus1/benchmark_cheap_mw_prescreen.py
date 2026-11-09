@@ -15,8 +15,11 @@ benefit is dataset-dependent -- reported honestly, not assumed).
 from __future__ import annotations
 
 import csv
+import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root: run as file or -m
 
 _TOX21_CSV = Path(__file__).resolve().parents[2] / "ABSOLUTE_COLAB" / "data" / "tox21" / "tox21.csv"
 

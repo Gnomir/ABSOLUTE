@@ -48,12 +48,12 @@ def benchmark_wasm_engine():
     targets = np.random.random(batch_size).astype(np.float64)
 
     try:
-        probs, xs, ys = engine.run_batch(targets)
+        probs, xs, ys = engine.run(100, targets)
         print(f"  [OK] Batch processed: {batch_size} targets")
         print(
             f"  [OK] Probabilities range: [{probs.min():.4f}, {probs.max():.4f}]")
         print(
-            f"  [OK] Unitarity check: P + (x^2+y^2) = {probs[0] + xs[0]**2 + ys[0]**2:.6f}")
+            f"  [OK] Unitarity check: x^2+y^2 = {xs[0]**2 + ys[0]**2:.6f} (expect 1)")
     except Exception as e:
         print(f"  [FAIL] Processing failed: {e}")
         return
@@ -69,7 +69,7 @@ def benchmark_wasm_engine():
     print("  Warming up WASM engine...")
     for _ in range(5):
         try:
-            engine.run_batch(targets)
+            engine.run(100, targets)
         except:
             break
 
@@ -80,7 +80,7 @@ def benchmark_wasm_engine():
     start = time.perf_counter()
     for i in range(iterations):
         try:
-            engine.run_batch(targets)
+            engine.run(100, targets)
         except Exception as e:
             print(f"  [WARN] Iteration {i} failed: {e}")
             iterations = i
@@ -167,13 +167,13 @@ def benchmark_rust_vs_wasm():
 
         # Warmup
         for _ in range(5):
-            engine.run_batch(targets)
+            engine.run(100, targets)
 
         # Measure
         iterations = 100
         start = time.perf_counter()
         for _ in range(iterations):
-            engine.run_batch(targets)
+            engine.run(100, targets)
         elapsed = time.perf_counter() - start
 
         ops_per_sec = (iterations * batch_size) / elapsed

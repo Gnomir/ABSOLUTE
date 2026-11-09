@@ -18,9 +18,12 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import sys
 import tracemalloc
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root: run as file or -m
 
 _TOX21_CSV = Path(__file__).resolve().parents[2] / "ABSOLUTE_COLAB" / "data" / "tox21" / "tox21.csv"
 

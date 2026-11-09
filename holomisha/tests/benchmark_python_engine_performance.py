@@ -19,10 +19,12 @@ import time
 import asyncio
 import statistics
 
-# Ensure project root is in path
-ROOT = r"d:\A.B.S.O.L.U.T.E"
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+# Ensure project root (holomisha.*) and holomisha root (linear_math_lib) are in path
+HM_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(HM_ROOT)
+for _p in (ROOT, HM_ROOT):  # HM_ROOT ends up first: root has a stub linear_math_lib
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 os.environ["PYTHONIOENCODING"] = "utf-8"
 os.environ["TEST_MODE"] = "true"

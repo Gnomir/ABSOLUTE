@@ -12,7 +12,6 @@ Tests that QuantumCoreGuard adds MINIMAL overhead:
 Author: Mironov Mykhailo Viktorovych
 Date: 2026-05-22
 """
-from holomisha.server.core.quantum_core_guard import QuantumCoreGuard
 import sys
 import time
 from pathlib import Path
@@ -21,6 +20,8 @@ from decimal import Decimal
 project_root = Path(__file__).parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
+
+from holomisha.server.core.quantum_core_guard import QuantumCoreGuard
 
 
 class Colors:

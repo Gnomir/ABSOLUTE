@@ -11,9 +11,13 @@ implementation on REAL hardware and reports whatever comes out.
 Run: PYTHONIOENCODING=utf-8 .venv/Scripts/python.exe -m experiments.prefilter_entropic_tensor.benchmark_entropic_tensor
 """
 import platform
+import sys
 import time
+from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root: run as file or -m
 
 from core.entropic_tensor_prefilter import calculate_3d_score, delta_g_kcal_mol
 

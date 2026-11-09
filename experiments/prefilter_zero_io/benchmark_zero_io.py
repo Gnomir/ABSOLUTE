@@ -16,9 +16,13 @@ bottleneck) has printed it.
 Run: PYTHONIOENCODING=utf-8 .venv/Scripts/python.exe experiments/prefilter_zero_io/benchmark_zero_io.py
 """
 import platform
+import sys
 import time
+from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root: run as file or -m
 
 from core.zero_io_prefilter import pack_records, scan_binary_slice
 

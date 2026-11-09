@@ -155,7 +155,7 @@ def benchmark_bigdecimal(qubits: int, precision: int = 50) -> dict:
 
     results = []
     for _ in range(batch_size):
-        result = ocn.calculate_amplitude_precise(qubits, precision)
+        result = ocn.py_calculate_amplitude_precise(qubits, precision)
         results.append(result)
 
     elapsed = time.perf_counter() - start
@@ -207,7 +207,7 @@ def run_accuracy_comparison(qubits: int):
     # BigDecimal
     try:
         import omega_core_native as ocn
-        bd_result = ocn.calculate_amplitude_precise(qubits, 50)
+        bd_result = ocn.py_calculate_amplitude_precise(qubits, 50)
         bd_float = float(bd_result[:15])
         results["L3_BigDecimal"] = bd_float
         print(f"  L3 BigDecimal: {bd_result[:60]}...")

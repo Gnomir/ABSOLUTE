@@ -14,9 +14,13 @@ library tree).
 Run: PYTHONIOENCODING=utf-8 .venv/Scripts/python.exe -m experiments.prefilter_hilbert_tree.benchmark_hilbert_tree
 """
 import platform
+import sys
 import time
+from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root: run as file or -m
 
 from core.hilbert_tree_prefilter import REQUIRED_MASK, build_tree, search_tree
 
