@@ -3,6 +3,8 @@ HOLOMISHA-Ψ RealityForge — Session 7 Verification Suite
 Tests: systemic_integrations, github_integration, digital_specnaz_agents (hash→SHA-256 final)
 Mathematical certainty: 1.0 | SHA-256 audit chain | O(√N) compliance
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 
 import hashlib
 
@@ -16,7 +18,7 @@ print("=== HOLOMISHA REALITYFORGE — SESSION 7 VERIFICATION ===")
 # TEST 1: systemic_integrations.py — no print(), has logging, _PHI, O(√N)
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\systemic_integrations.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/systemic_integrations.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     # Filter out print( inside comments (TODO lines)
@@ -36,7 +38,7 @@ except Exception as e:
 # TEST 2: github_integration.py — no print(), has logging, _PHI, SHA-256
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\github_integration.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/github_integration.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     assert 'print(' not in src, "print() calls still present"
@@ -56,7 +58,7 @@ except Exception as e:
 # TEST 3: digital_specnaz_agents.py — zero hash() builtins remaining
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\digital_specnaz_agents.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/digital_specnaz_agents.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     # All these patterns must be gone
@@ -89,9 +91,9 @@ except Exception as e:
 # ─────────────────────────────────────────────────
 try:
     files = [
-        'e:\\holomisha\\server\\core\\systemic_integrations.py',
-        'e:\\holomisha\\server\\core\\github_integration.py',
-        'e:\\holomisha\\server\\core\\digital_specnaz_agents.py',
+        os.path.join(_HM_ROOT, "server/core/systemic_integrations.py"),
+        os.path.join(_HM_ROOT, "server/core/github_integration.py"),
+        os.path.join(_HM_ROOT, "server/core/digital_specnaz_agents.py"),
     ]
     hashes = []
     for fp in files:
@@ -112,12 +114,12 @@ except SyntaxError as e:
 # ─────────────────────────────────────────────────
 try:
     modules = [
-        ('e:\\holomisha\\server\\core\\i_security.py',          'TRANSCENDENT = 8'),
-        ('e:\\holomisha\\server\\core\\security_manager.py',     'ZAKARTOVAN = 8'),
-        ('e:\\holomisha\\server\\core\\advanced_linear_math.py', 'O(√N)'),
-        ('e:\\holomisha\\server\\core\\digital_specnaz_agents.py','hashlib.sha256'),
-        ('e:\\holomisha\\server\\core\\systemic_integrations.py','_PHI = 1.618033988749895'),
-        ('e:\\holomisha\\server\\core\\github_integration.py',   'sha256_audit'),
+        (os.path.join(_HM_ROOT, "server/core/i_security.py"),          'TRANSCENDENT = 8'),
+        (os.path.join(_HM_ROOT, "server/core/security_manager.py"),     'ZAKARTOVAN = 8'),
+        (os.path.join(_HM_ROOT, "server/core/advanced_linear_math.py"), 'O(√N)'),
+        (os.path.join(_HM_ROOT, "server/core/digital_specnaz_agents.py"),'hashlib.sha256'),
+        (os.path.join(_HM_ROOT, "server/core/systemic_integrations.py"),'_PHI = 1.618033988749895'),
+        (os.path.join(_HM_ROOT, "server/core/github_integration.py"),   'sha256_audit'),
     ]
     chain_parts = []
     for fp, marker in modules:

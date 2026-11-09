@@ -19,6 +19,7 @@
 ╚══════════════════════════════════════════════════════════════════════════════╝
 """
 
+import os
 import sys
 import time
 import math
@@ -337,7 +338,7 @@ def save_results(results: List[BenchmarkResult]):
         "results": [asdict(r) for r in results],
     }
     
-    path = r"d:\A.B.S.O.L.U.TE\experiments\batch_benchmark_results.json"
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "batch_benchmark_results.json")
     try:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(output, f, indent=2, ensure_ascii=False)

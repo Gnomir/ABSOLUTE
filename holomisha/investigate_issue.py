@@ -1,3 +1,5 @@
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 import hashlib
 import logging
 from linear_math_lib.certainty_wrapper import mathematical_certainty
@@ -17,7 +19,7 @@ _SQRT_N_COMPLEXITY = "O(√N)"
 @mathematical_certainty()
 def investigate_syntax_error():
     """Investigate the syntax error in the file."""
-    filename = "e:/holomisha/server/core/dual_core_engine.py"
+    filename = os.path.join(_HM_ROOT, "server/core/dual_core_engine.py")
     
     with open(filename, 'rb') as f:
         content = f.read()

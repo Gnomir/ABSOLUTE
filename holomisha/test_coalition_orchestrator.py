@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Live proof test for CoalitionOrchestrator — all 3 directives + 5 alliances."""
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 import sys
-sys.path.insert(0, "e:/holomisha")
+sys.path.insert(0, _HM_ROOT)
 
 from server.core.coalition_orchestrator import (
     CoalitionOrchestrator, DomainType, DIGITAL_SPECNAZ_REGISTRY, _ALLIANCE_PRESETS

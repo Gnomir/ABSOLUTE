@@ -3,6 +3,8 @@ HOLOMISHA-Ψ RealityForge — Session 6 Verification Suite
 Tests: advanced_linear_math, digital_specnaz_agents, orchestrator, sovereign_ledger, design_agent
 Mathematical certainty: 1.0 | SHA-256 audit trail | O(√N) compliance
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 
 import hashlib
 
@@ -16,7 +18,7 @@ print("=== HOLOMISHA REALITYFORGE — SESSION 6 VERIFICATION ===")
 # TEST 1: advanced_linear_math.py — no garbled strings, no print(), HOLOMISHA-Ψ clean
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\advanced_linear_math.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/advanced_linear_math.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     garbled = src.count('в€') + src.count('ОЁ') + src.count('О\u0401')
@@ -36,7 +38,7 @@ except Exception as e:
 # TEST 2: digital_specnaz_agents.py — no garbled, no hash(), SHA-256 proofs
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\digital_specnaz_agents.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/digital_specnaz_agents.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     garbled = src.count('в€') + src.count('ОЁ')
@@ -58,7 +60,7 @@ except Exception as e:
 # TEST 3: orchestrator.py — no print() at all
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\orchestrator.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/orchestrator.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     assert 'print(' not in src, "print() calls still present in orchestrator"
@@ -76,9 +78,9 @@ except Exception as e:
 # TEST 4: sovereign_ledger.py + design_agent.py — no print(), SHA-256 file hashing
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\sovereign_ledger.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/sovereign_ledger.py"), 'r', encoding='utf-8') as f:
         sl = f.read()
-    with open('e:\\holomisha\\server\\core\\design_agent.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/design_agent.py"), 'r', encoding='utf-8') as f:
         da = f.read()
 
     assert 'print(' not in sl, "print() in sovereign_ledger"
@@ -98,11 +100,11 @@ except Exception as e:
 # ─────────────────────────────────────────────────
 try:
     files = [
-        'e:\\holomisha\\server\\core\\advanced_linear_math.py',
-        'e:\\holomisha\\server\\core\\digital_specnaz_agents.py',
-        'e:\\holomisha\\server\\core\\orchestrator.py',
-        'e:\\holomisha\\server\\core\\sovereign_ledger.py',
-        'e:\\holomisha\\server\\core\\design_agent.py',
+        os.path.join(_HM_ROOT, "server/core/advanced_linear_math.py"),
+        os.path.join(_HM_ROOT, "server/core/digital_specnaz_agents.py"),
+        os.path.join(_HM_ROOT, "server/core/orchestrator.py"),
+        os.path.join(_HM_ROOT, "server/core/sovereign_ledger.py"),
+        os.path.join(_HM_ROOT, "server/core/design_agent.py"),
     ]
     hashes = []
     for fp in files:

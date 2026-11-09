@@ -462,7 +462,7 @@ def main():
     # EXPORT TO CSV
     # ═══════════════════════════════════════════════════════════════════════════
     
-    output_dir = Path(r"d:\A.B.S.O.L.U.TE\data\paper26")
+    output_dir = Path(__file__).resolve().parent.parent / "data" / "paper26"
     output_dir.mkdir(parents=True, exist_ok=True)
     
     # Export timing data

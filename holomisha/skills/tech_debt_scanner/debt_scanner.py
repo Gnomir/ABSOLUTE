@@ -32,7 +32,6 @@ Output per file:
 Mathematical certainty of each classification: 1.0  (deterministic token scan)
 Complexity: O(√N)  where N = total lines across all scanned files.
 """
-
 from __future__ import annotations
 
 import ast
@@ -45,6 +44,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
+
+_HM_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # holomisha/ root, independent of drive letter
 
 # ──────────────────────────────────────────────────────────────
 # Sacred constants (RealityForge Linear Mathematics)
@@ -235,7 +236,7 @@ class TechDebtScanner:
     """
 
     def __init__(self, root: str = None):
-        self.root = Path(root or "e:/holomisha").resolve()
+        self.root = Path(root or _HM_ROOT).resolve()
         self._chain: List[str] = []   # accumulates file proof hashes
 
     # ------------------------------------------------------------------
@@ -473,7 +474,7 @@ class TechDebtScanner:
 # Standalone entry point
 # ──────────────────────────────────────────────────────────────
 def run_scan(
-    root: str = "e:/holomisha",
+    root: str = _HM_ROOT,
     verbose: bool = False,
     max_files: int = 0,
 ) -> ScanReport:
@@ -502,7 +503,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Tech Debt Scanner — Linear Mathematics Compliance Audit"
     )
-    parser.add_argument("--root",      default="e:/holomisha", help="workspace root")
+    parser.add_argument("--root",      default=_HM_ROOT, help="workspace root")
     parser.add_argument("--verbose",   action="store_true",    help="show matched tokens")
     parser.add_argument("--max-files", type=int, default=0,    help="limit scan to N files")
     args = parser.parse_args()

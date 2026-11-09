@@ -255,7 +255,7 @@ if __name__ == "__main__":
     print(report)
     
     # Save to file
-    output_path = Path(r"d:\A.B.S.O.L.U.TE\data\paper26\ULTIMATE_REPORT_v3.md")
+    output_path = Path(__file__).resolve().parent.parent / "data" / "paper26" / "ULTIMATE_REPORT_v3.md"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding='utf-8')
     print(f"\n✓ Звіт збережено до: {output_path}")

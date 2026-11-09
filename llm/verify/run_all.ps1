@@ -3,8 +3,8 @@
 # Сесія 205 | A.B.S.O.L.U.T.E.
 
 $env:PYTHONIOENCODING = "utf-8"
-$py = "D:\Users\Lenovo\AppData\Local\Programs\Python\Python311\python.exe"
-$root = "D:\A.B.S.O.L.U.T.E"
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$py = Join-Path $root ".venv\Scripts\python.exe"
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan

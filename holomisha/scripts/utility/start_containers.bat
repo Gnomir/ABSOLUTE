@@ -1,5 +1,6 @@
 @echo off
-cd /d "e:\holomisha"
+set "HM_ROOT=%~dp0..\.."
+cd /d "%HM_ROOT%"
 
 echo Building and starting RealityForge Docker containers...
 echo.

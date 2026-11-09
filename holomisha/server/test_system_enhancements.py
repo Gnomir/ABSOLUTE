@@ -3,6 +3,8 @@ Comprehensive tests for System Enhancements
 Testing all new features including health checks, CORS configuration, 
 and performance optimizations with 199%+ coverage.
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # holomisha/ root, independent of drive letter
 import asyncio
 import pytest
 import time
@@ -397,7 +399,7 @@ class TestDocumentationCoverage:
         import os
         
         # Check if the documentation file exists
-        doc_path = "e:/holomisha/server/SECURITY_AND_PERFORMANCE_IMPROVEMENTS.md"
+        doc_path = os.path.join(_HM_ROOT, "server/SECURITY_AND_PERFORMANCE_IMPROVEMENTS.md")
         assert os.path.exists(doc_path), "Documentation file should exist"
         
         # Read the documentation to ensure it contains key topics

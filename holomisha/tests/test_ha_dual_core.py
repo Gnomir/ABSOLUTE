@@ -15,8 +15,10 @@ Test cycle (deterministic, O(√N)):
 
 φ = 1.618033988749895  |  complexity = O(√N)  |  certainty = 1.0
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # holomisha/ root, independent of drive letter
 import sys, asyncio, time, hashlib
-sys.path.insert(0, "e:/holomisha")
+sys.path.insert(0, _HM_ROOT)
 
 _PHI  = 1.618033988749895
 _SQRT = "O(√N)"

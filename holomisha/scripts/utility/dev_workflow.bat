@@ -1,4 +1,5 @@
 @echo off
+set "HM_ROOT=%~dp0..\.."
 echo RealityForge Development Workflow
 echo ===============================
 echo.
@@ -28,12 +29,12 @@ if "%choice%"=="7" goto exit
 goto menu
 
 :clean_rebuild
-call "e:\holomisha\scripts\utility\cleanup_and_restart_containers.bat"
+call "%HM_ROOT%\scripts\utility\cleanup_and_restart_containers.bat"
 goto menu
 
 :dev_mode
 echo Starting services in development mode...
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 docker-compose up --build
 goto menu
 
@@ -44,7 +45,7 @@ goto menu
 
 :logs
 echo Viewing service logs...
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 set /p service="Enter service name (quantum-engine/security-manager/agent-coordinator) or press Enter for all: "
 if "%service%"=="" (
     docker-compose logs -f
@@ -55,13 +56,13 @@ goto menu
 
 :tests
 echo Running tests...
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 docker-compose exec quantum-engine python -m pytest tests/ 2>nul || echo Running tests directly...
 python -m pytest tests/ 2>nul || echo Tests not found or pytest not available
 goto menu
 
 :stop
-call "e:\holomisha\scripts\utility\stop_services.bat"
+call "%HM_ROOT%\scripts\utility\stop_services.bat"
 goto menu
 
 :exit

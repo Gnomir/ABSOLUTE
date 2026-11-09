@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Fix holomisha_cli.py: replace garbled print() methods with clean logger calls"""
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 import hashlib
 import logging
 import re
 
-filepath = r"e:\holomisha\server\holomisha_cli.py"
+filepath = os.path.join(_HM_ROOT, "server/holomisha_cli.py")
 
 with open(filepath, 'r', encoding='utf-8') as f:
     content = f.read()

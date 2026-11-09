@@ -12,6 +12,8 @@ import csv
 import io
 import os
 
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
 # Test counter
 tests_passed = 0
 tests_failed = 0
@@ -58,7 +60,7 @@ def run_cli(args, expect_success=True):
             capture_output=True,
             text=True,
             timeout=30,
-            cwd="D:\\A.B.S.O.L.U.T.E",
+            cwd=ROOT,
             env=env,
             errors='replace'  # Handle encoding errors gracefully
         )
@@ -163,7 +165,7 @@ def test_exception_hierarchy():
     # Import and test exception hierarchy
     test_code = """
 import sys
-sys.path.insert(0, 'e:\\\\A.B.S.O.L.U.T.E')
+sys.path.insert(0, sys.argv[1])
 from cli import CLIError, DatabaseError, EngineError, ValidationError
 
 # Test inheritance
@@ -185,7 +187,7 @@ assert e3.message == "validation error"
 print("All exception tests passed")
 """
     result = subprocess.run(
-        [sys.executable, "-c", test_code],
+        [sys.executable, "-c", test_code, ROOT],
         capture_output=True,
         text=True,
         timeout=10
@@ -285,7 +287,7 @@ def test_thread_safe_cache():
     """Test that cache implementation includes locking."""
     test_code = """
 import sys
-sys.path.insert(0, 'e:\\\\A.B.S.O.L.U.T.E')
+sys.path.insert(0, sys.argv[1])
 import cli
 import threading
 
@@ -306,7 +308,7 @@ import atexit
 print("Thread-safe cache implementation verified")
 """
     result = subprocess.run(
-        [sys.executable, "-c", test_code],
+        [sys.executable, "-c", test_code, ROOT],
         capture_output=True,
         text=True,
         timeout=10
@@ -430,7 +432,7 @@ def test_atexit_registration():
     """Test that atexit handler is registered."""
     test_code = """
 import sys
-sys.path.insert(0, 'e:\\\\A.B.S.O.L.U.T.E')
+sys.path.insert(0, sys.argv[1])
 import cli
 import atexit
 
@@ -442,7 +444,7 @@ assert hasattr(cli, '_cleanup_engine_cache'), "Missing cleanup function"
 print("Atexit handler registered")
 """
     result = subprocess.run(
-        [sys.executable, "-c", test_code],
+        [sys.executable, "-c", test_code, ROOT],
         capture_output=True,
         text=True,
         timeout=10

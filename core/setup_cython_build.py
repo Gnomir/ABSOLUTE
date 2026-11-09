@@ -7,8 +7,8 @@ from Cython.Build import cythonize
 import numpy
 import os
 
-# Setup Visual Studio compiler
-os.system('"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat"')
+# MSVC is located by setuptools itself (vswhere); the former os.system(vcvars64.bat)
+# call ran in a throwaway child shell and hardcoded a VS install path of the old machine.
 
 # Define extension with C++ language
 extensions = [

@@ -3,8 +3,10 @@
 Integration test: Oracle + TranscendentVerifier + Lattice4D + ISecurity stack.
 Proves the full 5-layer architecture is optimised and operational.
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # holomisha/ root, independent of drive letter
 import sys
-sys.path.insert(0, "e:/holomisha")
+sys.path.insert(0, _HM_ROOT)
 
 import hashlib
 import numpy as np

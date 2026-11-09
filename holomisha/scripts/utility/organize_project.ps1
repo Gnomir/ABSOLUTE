@@ -3,7 +3,7 @@
 
 Write-Host "Starting project reorganization..." -ForegroundColor Green
 
-$basePath = "e:\holomisha"
+$basePath = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 # Create directory structure
 Write-Host "`n1. Creating directory structure..." -ForegroundColor Yellow

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Live proof test: RealityForge 4D-Lattice + SingularityGuard."""
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 import sys
-sys.path.insert(0, "e:/holomisha")
+sys.path.insert(0, _HM_ROOT)
 
 from server.core.lattice_4d import Lattice4D, Vec4D, ShadowMatrix
 from server.core.coalition_orchestrator import CoalitionOrchestrator, _ALLIANCE_PRESETS

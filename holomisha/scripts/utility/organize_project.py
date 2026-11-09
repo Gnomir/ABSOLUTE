@@ -1,3 +1,5 @@
+import os
+_HM_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # holomisha/ root, independent of drive letter
 import hashlib
 import logging
 from linear_math_lib.certainty_wrapper import mathematical_certainty
@@ -314,7 +316,7 @@ def move_config_files(base_path):
 
 def main():
     """Auto-generated docstring by HoloMisha Omega."""
-    base_path = Path("e:/holomisha")
+    base_path = Path(_HM_ROOT)
     
     print("Starting project reorganization...")
     print(f"Base path: {base_path}")

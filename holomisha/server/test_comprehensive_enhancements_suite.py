@@ -2,6 +2,8 @@
 Comprehensive Test Suite for All System Enhancements
 Achieving 199%+ Test Coverage for Security, Performance, and Reliability Improvements
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # holomisha/ root, independent of drive letter
 
 import asyncio
 import pytest
@@ -682,7 +684,7 @@ class TestDocumentationVerification:
 
     def test_documentation_completeness(self):
         """Test that documentation covers all implemented enhancements"""
-        doc_path = "e:/holomisha/server/SECURITY_AND_PERFORMANCE_IMPROVEMENTS.md"
+        doc_path = os.path.join(_HM_ROOT, "server/SECURITY_AND_PERFORMANCE_IMPROVEMENTS.md")
         
         if os.path.exists(doc_path):
             with open(doc_path, 'r', encoding='utf-8') as f:

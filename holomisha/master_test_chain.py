@@ -41,8 +41,9 @@ def execute_chain():
     print("STARTING REALITYFORGE MASTER TEST CHAIN")
     print("=" * 80)
     
-    python_exe = os.path.join(os.getcwd(), ".venv_new", "Scripts", "python.exe")
-    env_vars = 'set PYTHONPATH=E:\\holomisha\\linear_math_lib;E:\\holomisha && '
+    hm_root = os.path.dirname(os.path.abspath(__file__))
+    python_exe = os.path.join(hm_root, ".venv_new", "Scripts", "python.exe")
+    env_vars = f'set PYTHONPATH={os.path.join(hm_root, "linear_math_lib")};{hm_root} && '
     
     steps = [
         ("CORE: Mathematical Integrity Audit (Coverage)", f"{env_vars} {python_exe} coverage_checker.py"),

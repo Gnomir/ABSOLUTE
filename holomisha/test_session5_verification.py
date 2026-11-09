@@ -3,12 +3,14 @@ HOLOMISHA-Ψ RealityForge — Session 5 Verification Suite
 Tests: enhanced_agent_coordinator, ui_generator, revolutionary_linear_math_integration
 Mathematical certainty: 1.0 | SHA-256 audit trail | O(√N) compliance
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 
 import sys
 import importlib
 import hashlib
 
-sys.path.insert(0, 'e:\\holomisha\\server\\core')
+sys.path.insert(0, os.path.join(_HM_ROOT, "server/core"))
 
 PASS = "[PASS]"
 FAIL = "[FAIL]"
@@ -20,7 +22,7 @@ print("=== HOLOMISHA REALITYFORGE — SESSION 5 VERIFICATION ===")
 # TEST 1: enhanced_agent_coordinator — no print(), has _PHI, hashlib, _module_logger
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\enhanced_agent_coordinator.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/enhanced_agent_coordinator.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     assert 'print(' not in src, "print() calls still present"
@@ -42,7 +44,7 @@ except Exception as e:
 # TEST 2: ui_generator — no print(), has _PHI, hashlib, logging
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\ui_generator.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/ui_generator.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     assert 'print(' not in src, "print() calls still present"
@@ -63,7 +65,7 @@ except Exception as e:
 # TEST 3: revolutionary_linear_math_integration — no print(), has _PHI, hashlib, logging
 # ─────────────────────────────────────────────────
 try:
-    with open('e:\\holomisha\\server\\core\\revolutionary_linear_math_integration.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/revolutionary_linear_math_integration.py"), 'r', encoding='utf-8') as f:
         src = f.read()
 
     assert 'print(' not in src, "print() calls still present"
@@ -86,9 +88,9 @@ except Exception as e:
 # ─────────────────────────────────────────────────
 try:
     files = [
-        'e:\\holomisha\\server\\core\\enhanced_agent_coordinator.py',
-        'e:\\holomisha\\server\\core\\ui_generator.py',
-        'e:\\holomisha\\server\\core\\revolutionary_linear_math_integration.py',
+        os.path.join(_HM_ROOT, "server/core/enhanced_agent_coordinator.py"),
+        os.path.join(_HM_ROOT, "server/core/ui_generator.py"),
+        os.path.join(_HM_ROOT, "server/core/revolutionary_linear_math_integration.py"),
     ]
     for fp in files:
         with open(fp, 'r', encoding='utf-8') as f:
@@ -107,15 +109,15 @@ except SyntaxError as e:
 # ─────────────────────────────────────────────────
 try:
     # Re-verify key invariants from session 3 and 4 as chain anchors
-    with open('e:\\holomisha\\server\\core\\i_security.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/i_security.py"), 'r', encoding='utf-8') as f:
         s3 = f.read()
     assert 'TRANSCENDENT = 8' in s3, "Session 3: TRANSCENDENT=8 missing"
 
-    with open('e:\\holomisha\\server\\core\\security_manager.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/security_manager.py"), 'r', encoding='utf-8') as f:
         s4 = f.read()
     assert 'ZAKARTOVAN = 8' in s4, "Session 4: ZAKARTOVAN=8 missing"
 
-    with open('e:\\holomisha\\server\\core\\enhanced_agent_coordinator.py', 'r', encoding='utf-8') as f:
+    with open(os.path.join(_HM_ROOT, "server/core/enhanced_agent_coordinator.py"), 'r', encoding='utf-8') as f:
         s5 = f.read()
     assert '_PHI = 1.618033988749895' in s5, "Session 5: _PHI missing in coordinator"
 

@@ -1,3 +1,5 @@
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 import hashlib
 import logging
 import re
@@ -7,7 +9,7 @@ _PHI = 1.618033988749895
 _SQRT_N_COMPLEXITY = "O(√N)"
 
 # Read the file
-with open(r'e:\holomisha\server\core\linear_math_coordinator.py', 'r', encoding='utf-8') as file:
+with open(os.path.join(_HM_ROOT, "server/core/linear_math_coordinator.py"), 'r', encoding='utf-8') as file:
     content = file.read()
 
 # Define the enhanced methods to add
@@ -285,7 +287,7 @@ if match:
         new_content = part1 + modified_init + part2
     
     # Write the modified content back to the file
-    with open(r'e:\holomisha\server\core\linear_math_coordinator.py', 'w', encoding='utf-8') as file:
+    with open(os.path.join(_HM_ROOT, "server/core/linear_math_coordinator.py"), 'w', encoding='utf-8') as file:
         file.write(new_content)
     
     print("Successfully added enhanced synergy matrix methods to LinearMathCoordinator class")

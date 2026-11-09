@@ -7,6 +7,8 @@ Session 11 fix script:
 4. server/tests/*.py + server/test_*.py + test_session*: garbled √ → O(√N)
 5. test_session10_verification.py: exclude own test files from garbled/hash detection
 """
+import os
+_HM_ROOT = os.path.dirname(os.path.abspath(__file__))  # holomisha/ root, independent of drive letter
 import hashlib
 import logging
 import os
@@ -16,7 +18,7 @@ import re
 _PHI = 1.618033988749895
 _SQRT_N_COMPLEXITY = "O(√N)"
 
-ROOT = r"e:\holomisha"
+ROOT = _HM_ROOT
 
 GARBLED = "√"
 CLEAN = "\u221a"  # √

@@ -5,7 +5,7 @@
 $ErrorActionPreference = "Stop"
 
 # Configuration
-$backupDir = "E:\New-2026"
+$backupDir = Join-Path $PSScriptRoot "backups"
 $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $backupName = "docker-backup-$timestamp"
 $backupPath = Join-Path $backupDir $backupName

@@ -1,5 +1,6 @@
 @echo off
-cd /d "e:\holomisha\server"
+set "HM_ROOT=%~dp0..\.."
+cd /d "%HM_ROOT%\server"
 
 :: Set environment variables needed for the server
 set SECRET_KEY=dev-secret-key-change-in-production

@@ -1,5 +1,6 @@
 @echo off
-cd /d "e:\holomisha"
+set "HM_ROOT=%~dp0..\.."
+cd /d "%HM_ROOT%"
 echo Running RealityForge Server Diagnostics...
 python server_diagnostics.py
 if %errorlevel% neq 0 (

@@ -1,4 +1,5 @@
 @echo off
+set "HM_ROOT=%~dp0..\.."
 echo Selective Service Starter for RealityForge Ecosystem
 echo.
 
@@ -23,31 +24,31 @@ if "%choice%"=="6" goto exit
 goto menu
 
 :quantum
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 echo Starting Quantum Engine only...
 docker-compose up --build quantum-engine
 goto end
 
 :security
-cd /d "e:\holomisha" 
+cd /d "%HM_ROOT%" 
 echo Starting Security Manager only...
 docker-compose up --build security-manager
 goto end
 
 :agent
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 echo Starting Agent Coordinator only...
 docker-compose up --build agent-coordinator
 goto end
 
 :quantum_security
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 echo Starting Quantum Engine and Security Manager...
 docker-compose up --build quantum-engine security-manager
 goto end
 
 :all
-cd /d "e:\holomisha"
+cd /d "%HM_ROOT%"
 echo Starting all services...
 docker-compose up --build
 goto end
