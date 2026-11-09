@@ -120,6 +120,119 @@ _(не `military/ tests/` — бо `military/` включає `military/routes/`
 
 ---
 
+> **09.11.2026 — прохід «усі бенчмарки екосистеми» на i5-13420H** (живлення
+> від мережі, режим «Максимальна продуктивність», P-ядра). Записи ISS-018…026.
+> Умови виміру й еталонні цифри: Rust 1.21B сер. / 1.333B пік, WASM ~135M,
+> Python-резерв ~24M (`benchmark_native_vs_wasm.py`, пакет 10k, q=1000).
+
+### ✅ FIXED (10.11.2026, з дозволу Винахідника) — ISS-018
+**Фікс:** `lib.rs:369` → `BigDecimal::new(BigInt::from(1), i64::from(precision))`; перезбірка `maturin develop --release` + копія `.pyd` у корінь.
+**Верифікація:** 100/100 рядків `py_calculate_amplitude_precise` (N 1…5000 × precision 10/20/30/50/80) та SHA-256 виходів `run_batch` (q 10/20/53/54/1000) — побітово ідентичні до/після; stderr 170 → 0 рядків; час виклику N=53: 4.20 → 0.52 мс, N=500: 1.17 → 0.36 мс; `experiments/batch_benchmark.py` — замість TIMEOUT 15 хв завершується за 188 с (rc 0); Freeze Rule 2: `verify_paper_spec`/`verify_paper09_tables`/`run_i8_consensus` rc 0 (I8 7/7, div 0.00e+00); 27 юніт-файлів, що торкаються шляху, — 1043 passed. Поправка в `core/CORE_FREEZE_CERTIFICATE.md` (п. 4) з новим хешем. Doc-коментар `lib.rs:1030` (ISS-025) лишився без змін.
+**Опис нижче — стан до фіксу.**
+
+### (історія) ISS-018
+**Назва:** `sqrt_newton` ніколи не досягає збіжності — кожен виклик точного (BigDecimal) шляху робить усі 200 ітерацій
+**Severity:** 🟡 WARNING (продуктивність ×~100–1000, спам у stderr; значення коректні; режим розробки — користувачів немає, впливає на майбутній робочий шлях)
+**Природа:** `ISOLATED` / `CODE_BUG`
+**Де:** `core/native_extension/src/lib.rs:369` (`sqrt_newton`), викликається з `calculate_amplitude_precise` → Python `omega_core_native.py_calculate_amplitude_precise`; споживачі: `core/amplitude_engine.py`, `core/pemf_engine_bridge.py`, `core/omega_core_native_fallback.py`, `aqoe_engine/fallback.py`.
+**Відтворення:** `python -c "import omega_core_native as m; m.py_calculate_amplitude_precise(53, 20)"` → у stderr `sqrt_newton: max iterations reached`, 0.5–12 мс на виклик для будь-якого N ≤ 1023 (N=10: 2.5 мс, N=53: 12 мс; N>1023 — 4 мкс, бо ранній вихід).
+**Корінь:** поріг `BigDecimal::from(1).with_scale(-(precision))` округлює 1 до кратного 10^precision, тобто дає 0, тож `diff < threshold` ніколи не true. Задумано 10^-precision (`BigDecimal::new(1.into(), precision as i64)`).
+**Чому не виправлено на ходу:** файл під `core/CORE_FREEZE_CERTIFICATE.md` (§2) — зміна ядра лише з дозволу Винахідника. Фікс однорядковий; після нього звірити рядки-результати з поточними (мають збігтися до `precision` знаків) + mpmath-еталон.
+**Наслідок у бенчмарках:** `experiments/batch_benchmark.py` — TIMEOUT 15 хв (100k викликів × мс) і 735 361 рядок stderr.
+
+### 🟢 OPEN — ISS-019
+**Назва:** `experiments/batch_benchmark.py`: розділ «RUST NATIVE ENGINE» міряє не пакетний рушій, а поштучний BigDecimal-шлях
+**Де:** `benchmark_rust_raw_batch()` (рядки ~154-170) викликає `py_calculate_amplitude_precise(n, 20)` у циклі, а в таблицю пише `engine="Rust Native"`; `benchmark_rust_batch()` — мертвий код, викликає неіснуючий `engine.run(targets)` (є лише `run_batch`).
+**Ризик:** звіт показує Rust як 255–7 868 ops/s замість ~1.2B — хибне враження про головний рушій. Залежить від ISS-018 (без нього прогін не завершується).
+**Статус:** відкрито — після рішення по ISS-018 перейменувати рівень на «Rust BigDecimal (precise, per-call)» і додати справжній `run_batch`.
+
+### 🟢 OPEN — ISS-020
+**Назва:** `benchmark_massive_log_scalar.py` вимагає `numba`, якого немає в `.venv` і в `requirements*.txt`
+**Відтворення:** `.venv/Scripts/python.exe benchmark_massive_log_scalar.py` → `ModuleNotFoundError: No module named 'numba'`.
+**Статус:** потребує рішення — встановлювати `numba` (важка залежність) чи переписати бенчмарк без неї.
+
+### 🟢 OPEN — ISS-021
+**Назва:** `holomisha/tests/test_ha_database.py` TEST 2-6 падають через гонку таймінгу
+**Корінь:** тест чекає 1.2 с, поки монітор позначить недоступний первинний Postgres; DNS-відмова для `non_existent_pg_host_ha_test` на цій машині триває 1.3 с (`socket.getaddrinfo`), а `DatabaseManager.__init__` стартує з `is_primary_available=True`.
+**Статус:** відкрито (SITUATIONAL) — збільшити очікування або опитувати стан з таймаутом; поведінка failover не змінюється.
+
+### 🟢 OPEN — ISS-022
+**Назва:** `core/omega_core_src`: 0 unit-тестів, єдиний doctest (`grow_memory`, `src/lib.rs:1002`) не компілюється
+**Відтворення:** `cargo test --release --target x86_64-pc-windows-msvc` → `error[E0425]: cannot find function grow_memory`; звичайний `cargo test` падає ще раніше, бо `.cargo/config.toml` задає `target = wasm32` (criterion/rayon не збираються під wasm).
+**Статус:** відкрито; файл під freeze-сертифікатом (§3) — потребує рішення.
+
+### 🟢 OPEN — ISS-023
+**Назва:** точний шлях обрізає останній розряд замість округлення
+**Де:** `calculate_amplitude_precise` (`with_scale` = truncate).
+**Відтворення:** precision=30, звірка з mpmath (80 dps): похибка 0.5–2 одиниці останнього розряду (N=1023: `…998` проти еталону 1.0).
+**Ризик:** INFO — у межах заявленої точності ±2·10^-precision, але не «точне округлення». Freeze-файл — лише фіксація.
+
+### ✅ FIXED — ISS-024
+**Назва:** шляхи з попереднього ПК і зламані `sys.path` у бенчмарках
+**Виправлено:** коміт `c8bd7a3` (~40 файлів: `E:\holomisha`, `D:\Users\…`, `A.B.S.O.L.U.TE`); 09.11.2026 додатково: `benchmarks/zero_copy_latency_benchmark.py` (зайвий `dirname` → корінь = `D:\`), `scripts/benchmark_quantum_core_speed.py` (імпорт до `sys.path.insert`), 5 скриптів `experiments/prefilter_*/benchmark_*.py` (`No module named 'core'/'api'` при запуску файлом, хоча docstring `benchmark_zero_io.py` радить саме так), `holomisha/tests/benchmark_python_engine_performance.py` (захардкоджений `d:\A.B.S.O.L.U.T.E` → відносний ROOT/HM_ROOT).
+**Верифікація:** повторний прогін (див. підсумок проходу нижче).
+
+### ✅ FIXED — ISS-025
+**Назва:** `benchmarks/benchmark_aqoe.py` рівень L3 завжди N/A
+**Корінь:** викликав `omega_core_native.calculate_amplitude_precise`, а модуль експортує `py_calculate_amplitude_precise`. Doc-коментар у `core/native_extension/src/lib.rs:1030` радить те саме неіснуюче ім'я — **не виправлено** (freeze-файл, разом з ISS-018).
+**Виправлено:** обидва виклики в `benchmark_aqoe.py`.
+
+### ✅ FIXED — ISS-026
+**Назва:** `benchmark_comprehensive.py` друкував під свіжим виміром застарілі «verified»-висновки (Rust ~300M, WASM ~2.7M, «Rayon parallelism = massive speedup»)
+**Контекст:** той самий прогін виміряв Rust 1.2B / WASM 122M, а `benchmark_multithreading.py` — 1.00× від потоків (пакетний шлях однопотоковий за дизайном).
+**Виправлено:** висновки посилаються на виміряну таблицю й умови виміру (WORK_DISCIPLINE Принцип 7.3).
+
+### 🔴 OPEN — ISS-027
+**Назва:** `benchmarks/h2o_parallel_benchmark.py` — власний HF/STO-3G дає хибну енергію, а «O(1) oracle 1 036 388×» порівнює табличний lookup зі справжнім SCF
+**Де:** `run_hf_sto3g()` (власні Obara-Saika інтеграли) і `main()` (рядки «Speedup», «At 1M compounds», «Algorithm complexity: O(1) oracle»).
+**Відтворення:** `.venv/Scripts/python.exe benchmarks/h2o_parallel_benchmark.py` → HF = −84.419 Ha проти NIST HF/STO-3G −74.9629 Ha (Δ 9456 mHa — фізично неможливо для того самого базису; корінь — у власних інтегралах/SCF, не локалізовано). Стовпець A.B.S.O.L.U.T.E. = `VITAEngine.compute_vqe()`, чий власний docstring чесно каже: «Looks up reference energies… HEURISTIC… does NOT construct Hamiltonian»; 0.0009 мс — це ще й cache hit (`_cache_get`).
+**Ризик:** HIGH для наукових тверджень — скрипт друкує «1 036 388× speedup, O(1) vs O(N³)» і «ABSOLUTE точніший за HF», що є порівнянням довідкової таблиці з поламаним SCF. Не впливає на робочий API.
+**Статус:** відкрито. Пропозиція: еталон HF взяти з PySCF (є в `.venv`), прибрати рядки speedup/«1M compounds» або явно підписати «reference-table lookup, not computation».
+
+### ✅ FIXED — ISS-028
+**Назва:** `benchmark_wasm_performance.py` — WASM-секції завжди `[FAIL]`, а перевірка унітарності рахувала не ту величину
+**Корінь:** `WASMBridgeEngine` не має `run_batch` (є `run(qubits, targets)`); рядок «Unitarity» друкував `P + (x²+y²)` = 2.0 з позначкою `[OK]`.
+**Виправлено (09.11.2026):** 5 WASM-викликів → `engine.run(100, targets)` (Rust-виклики не чіпались); унітарність → `x²+y²` (очікується 1). Повторний прогін: WASM 72.4M / 71.3M ops/s (батч 10k / 100, q=100), Rust 974M, x²+y² = 1.000000.
+
+### 🟡 OPEN — ISS-029
+**Назва:** `holomisha/.venv_new` без `matplotlib` → `holomisha/performance_benchmarking_tool.py` падає на імпорті
+**Ризик:** LOW — matplotlib потрібен лише для графіків; вимірювальна частина через це теж не запускається.
+**Статус:** відкрито (встановлення пакета у venv — дія з мережею, не робилась мовчки).
+
+### 🟡 OPEN — ISS-030
+**Назва:** кореневий `D:\A.B.S.O.L.U.T.E\linear_math_lib\` (лише `certainty_wrapper.py`) затіняє повноцінний `holomisha/linear_math_lib`
+**Відтворення:** запуск будь-якого holomisha-скрипта з коренем репо першим у `sys.path` → `ImportError` на модулях `linear_math_lib`. Обійдено в `holomisha/tests/benchmark_python_engine_performance.py` порядком `sys.path` (HM_ROOT першим).
+**Ризик:** MEDIUM — неочевидна пастка для будь-якого нового скрипта/тесту.
+**Статус:** потребує рішення Винахідника (перейменувати/перенести корінний stub чи злити).
+
+### 🟡 OPEN — ISS-031
+**Назва:** `holomisha/tests/benchmark_python_engine_performance.py` — рядок порівняння з A.B.S.O.L.U.T.E. завжди ERROR
+**Корінь:** `from holo_core.amplitude_engine import AmplitudeEngine` + `compute_amplitude(...)` — такого модуля/методу немає; ядро A.B.S.O.L.U.T.E. — `core/amplitude_engine.py`. Винятки ковтаються в `ERROR`, тож «EMPIRICAL VERDICT» мовчки не друкує порівняння.
+**Статус:** відкрито (потребує вибору правильного API ядра для чесного порівняння). ROOT-шлях цього файлу виправлено в межах ISS-024.
+
+### ℹ️ INFO — ISS-032
+**Назва:** `benchmark_dynamic_40_54.py` триває ~23 хв (15 епох × ~90 с) — у раннері з лімітом 1200 с TIMEOUT
+**Частковий результат (09.11.2026, AC, P-ядра):** епохи 0–11 завершено, n_qubits 47→50, Macro AUC 0.7226→0.7090, ~88–91 с/епоху. Результат частковий, не фінальний (Принцип 7.1).
+
+### ℹ️ INFO — ISS-033
+**Назва:** дрібниці в Rust-харнесах `rust_core_benchmark`
+- `qubit_demo`: для q ≥ 64 друкує «0 станів» (переповнення u64 у 2^q — лише відображення, обчислення ✅).
+- `simd_bench`: друкує застарілу ціль «Target: 4.5M-5.0M ops/sec» поруч із виміряними 80M (Принцип 7.3).
+- `three_tier_test`: апроксимація «Correction» має похибку 1.4e-1 при x=0 і 3.6e-3 при x=1 (точна з x≥5) — перевірити, чи цей діапазон x досяжний у робочому шляху.
+- Компілятор: попередження Rust 2024 `static_mut_refs`.
+
+### ✅ FIXED — ISS-034
+**Назва:** 2 юніт-тести падали незалежно від коду (відтворено і зі старим `.pyd`)
+- `test_whitepaper_verification.py::test_python_engine_unitarity` — підставляв `run()` (ймовірність P = sin², N=4 → 0.9613…, як у сертифікаті) як амплітуду y, а для N≥54 відновлював кут як (2k+1)θ, хоча k там обмежений `GROVER_ITERATIONS_CAP` і двигун рахує cos²(2εθ) з обмеженим ε. Двигун коректний; тест тепер відтворює ту саму гілку режиму (Принцип 6).
+- `test_optimization_amplitude_engine.py::test_performance_consistency` — `time.time()` давав 0.0 для кешованого `run()`, тож `0 < 0` завжди хибне; тепер `perf_counter` + абсолютний поріг 1e-4 с.
+**Результат:** 44/44 у цих двох файлах.
+
+### ✅ FIXED — ISS-035
+**Назва:** `scripts/verify_paper09_tables.py` і `scripts/run_i8_consensus.py` (обов'язкові за Freeze Rule 2) падали `No module named 'core'` при запуску файлом
+**Виправлено:** той самий `sys.path`-bootstrap, що в ISS-024; обидва rc 0.
+
+---
+
 ### ✅ FIXED — ISS-015
 **Назва:** `ExactNPHardSolver` повертав `is_optimal=True` навіть коли Branch & Bound не завершив пошук
 **Severity:** 🟡 WARNING (HIGH у контексті наукових тверджень)
