@@ -77,6 +77,55 @@ class FeatureAttributionResult:
     descriptor_importance_residual_pct: float
     descriptor_names_not_atom_mappable: List[str]
     error: Optional[str] = None
+    # ISS-055: where the weights actually come from. A calibrated model has no
+    # single forest, so its importances are the mean over the calibration
+    # folds -- the response says so instead of letting the caller assume one
+    # trained forest produced them.
+    importance_source: str = "feature_importances_ (single trained forest)"
+
+
+def _global_importances(model) -> "tuple":
+    """Global feature importances for a plain OR a calibrated forest.
+
+    ISS-055 (10.11.2026). hERG and DILI were wrapped in
+    `CalibratedClassifierCV` on 22.09.2026 (K-382, prior-shift work), and a
+    calibrated wrapper exposes no `feature_importances_` -- so
+    `POST /compliance/feature-attribution/check` has been raising
+    AttributeError for those two models ever since, while BBB/P-gp (still
+    plain forests) kept working. The endpoint is the platform's
+    explainability evidence for EU AI Act purposes, so a silent two-month
+    outage there is a compliance gap, not a cosmetic one.
+
+    A calibrated model holds one fitted forest per calibration fold. There
+    is no single "the" forest, so the honest aggregate is the mean across
+    folds -- and the caller is told that through `importance_source`
+    rather than being left to assume one trained model produced it.
+
+    Returns (importances, importance_source).
+    """
+    direct = getattr(model, "feature_importances_", None)
+    if direct is not None:
+        return direct, "feature_importances_ (single trained forest)"
+
+    folds = getattr(model, "calibrated_classifiers_", None)
+    if folds:
+        import numpy as _np
+
+        per_fold = []
+        for cc in folds:
+            est = getattr(cc, "estimator", None) or getattr(cc, "base_estimator", None)
+            fi = getattr(est, "feature_importances_", None)
+            if fi is not None:
+                per_fold.append(fi)
+        if per_fold:
+            return (_np.mean(per_fold, axis=0),
+                    f"mean of feature_importances_ over {len(per_fold)} "
+                    f"calibration folds (CalibratedClassifierCV)")
+
+    raise AttributeError(
+        f"{type(model).__name__} exposes no feature importances, directly or "
+        f"through calibration folds -- feature attribution cannot be computed "
+        f"for it (ISS-055)")
 
 
 def _resolve_model(model_name: str):
@@ -122,7 +171,7 @@ def check_feature_attribution(
         )
 
     model = getattr(mod, model_attr)
-    importances = model.feature_importances_
+    importances, importance_source = _global_importances(model)
 
     fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=_N_FINGERPRINT_BITS)
     ao = rdFingerprintGenerator.AdditionalOutput()
@@ -157,4 +206,5 @@ def check_feature_attribution(
         descriptor_names_not_atom_mappable=(
             list(_DESCRIPTOR_NAMES) if has_descriptors else []
         ),
+        importance_source=importance_source,
     )
