@@ -21,9 +21,11 @@ Usage (MUST be run with the project venv):
 """
 import asyncio
 import json
+import math
 import statistics
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 assert "\\.venv\\" in sys.executable or "/.venv/" in sys.executable, (
@@ -34,10 +36,27 @@ print(f"[venv check] sys.version    = {sys.version.split()[0]}")
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-SCRATCH = Path(
-    r"C:/Users/Lenovo/AppData/Local/Temp/claude/D--A-B-S-O-L-U-T-E/"
-    r"6a1dccf4-f145-43c7-861a-2d36a07bf7a5/scratchpad"
-)
+# ISS-044 (10.11.2026): the September run of this suite measured the
+# development SQLite fallback, not the live Postgres -- a standalone script
+# never loads .env, so DB_PASSWORD was unset and api.db.database silently
+# resolved to data/realityforge.db. Load the project env BEFORE anything
+# imports api.db.*, then refuse to report at all if the process still ended
+# up on the dev fallback.
+from api.db.env_bootstrap import assert_real_database, load_project_env  # noqa: E402
+
+load_project_env()
+DB_LABEL = assert_real_database("this validation suite")
+print(f"[db check]    {DB_LABEL}")
+
+# ISS-044 (10.11.2026): this pointed at one session's temp scratchpad
+# (6a1dccf4-…), which stopped existing when that session ended -- so the
+# run's only machine-readable artifact was written nowhere reachable, and
+# an absolute C:\Users\… path in code is forbidden outright by
+# docs/ENGINEERING_GUIDE.md. Results now land in the repo, next to the
+# other experiment outputs, under a timestamped name so successive series
+# can be compared (the "stability between series" metric needs that).
+SCRATCH = Path(__file__).resolve().parent / "experiments" / "validation_suite"
+SCRATCH.mkdir(parents=True, exist_ok=True)
 
 
 def hr(title):
@@ -171,22 +190,44 @@ async def test_sample_quality_multi_target():
 
 # ─── 7. Error / deviation rate ──────────────────────────────────────────────
 
-def test_error_rate():
+async def test_error_rate():
     hr("7. ERROR / DEVIATION RATE -- real SMILES parsing failures across the full library")
+    # ISS-044: this read admin_library.csv out of a dead session's scratchpad,
+    # so the error rate was computed from a one-off export that no longer
+    # exists -- and could not be recomputed by anyone else. The library in the
+    # database IS the source of truth, so query it directly: the figure now
+    # describes the compounds the pipeline would actually score, and the
+    # measurement is reproducible by anyone with the stack running.
+    from sqlalchemy import text as _sql_text
+
+    from api.db.database import AsyncSessionLocal
     from core.target_reference_screening import target_similarity_scores_batch
-    import csv
-    rows = []
-    with open(SCRATCH / "admin_library.csv", encoding="utf-8") as f:
-        for line in csv.reader(f):
-            if len(line) >= 2:
-                rows.append(line[1])  # smiles column
-    sims = target_similarity_scores_batch(rows, "egfr")
-    n_failed = sum(1 for s in sims if s is None)
+
+    async with AsyncSessionLocal() as session:
+        rows_result = await session.execute(_sql_text(
+            "SELECT smiles FROM compound_library "
+            "WHERE user_id = :uid AND smiles IS NOT NULL AND smiles <> ''"
+        ), {"uid": "admin"})
+        rows = [r[0] for r in rows_result]
     n_total = len(rows)
+    if not n_total:
+        print("  SKIPPED: user 'admin' has no compounds with a SMILES in compound_library")
+        return {"status": "SKIPPED", "reason": "empty real library for user 'admin'"}
+    t0 = time.perf_counter()
+    sims = target_similarity_scores_batch(rows, "egfr")
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    n_failed = sum(1 for s in sims if s is None)
+    print(f"  Source: compound_library in {DB_LABEL} (user_id='admin'), queried live")
     print(f"  Real compounds submitted for Tanimoto scoring: {n_total}")
     print(f"  Failed to score (invalid/unparseable SMILES):  {n_failed}")
     print(f"  Error rate: {n_failed/n_total*100:.4f}%")
-    return {"n_total": n_total, "n_failed": n_failed, "error_rate_pct": n_failed / n_total * 100}
+    print(f"  Scoring wall-clock: {elapsed_ms:.0f} ms "
+          f"({n_total/(elapsed_ms/1000):,.0f} compounds/sec)")
+    return {"n_total": n_total, "n_failed": n_failed,
+            "error_rate_pct": n_failed / n_total * 100,
+            "scoring_ms": elapsed_ms,
+            "scoring_compounds_per_sec": n_total / (elapsed_ms / 1000),
+            "source": "compound_library (live query)"}
 
 
 # ─── 8. Stability across series (multiple targets x multiple repeats) ──────
@@ -293,33 +334,83 @@ async def test_robustness():
 # ─── 11. Comparison vs. baseline (measured, not theoretical) ───────────────
 
 async def test_baseline_comparison():
-    hr("11. BASELINE COMPARISON -- measured per-compound ADMET cost vs. Precognition-reduced run")
+    hr("11. BASELINE COMPARISON -- LIVE exhaustive full-library run vs. Precognition-reduced run")
+    # ISS-045 (10.11.2026): this metric used to extrapolate a per-compound
+    # cost to the full library and call the quotient a "measured speedup".
+    # A projection cannot show what sampling COSTS in answer quality, which
+    # is the half that matters: the exhaustive run is the ground truth, so
+    # both are now actually executed. `sample_multiplier = sqrt(N)` makes
+    # the sample size sqrt(N)*sqrt(N) = N, i.e. the same pipeline with no
+    # sampling at all -- no second code path, so the comparison is apples
+    # to apples.
     from api.routes.pharma_discovery import run_discovery_pipeline
-    r = await run_discovery_pipeline(
-        "egfr", 100_000, 1023, False, "prof-suite", user_id="admin", sample_multiplier=32.0,
+
+    target = "egfr"
+    sampled = await run_discovery_pipeline(
+        target, 100_000, 1023, False, "prof-suite", user_id="admin", sample_multiplier=32.0,
     )
-    admet_ms = r.stage_times_ms["admet_ms"]
-    n_evaluated = r.n_precognition
-    n_screened = r.n_screened
-    per_compound_ms = admet_ms / n_evaluated if n_evaluated else 0.0
-    projected_full_ms = per_compound_ms * n_screened
-    print(f"  Measured: ADMET on Precognition-reduced set ({n_evaluated} of {n_screened} real compounds) "
-          f"took {admet_ms:.1f} ms -> {per_compound_ms:.4f} ms/compound")
-    print(f"  Baseline projection (same measured per-compound cost, applied to ALL "
-          f"{n_screened} real compounds instead of the {n_evaluated}-compound Precognition "
-          f"sample): {projected_full_ms:.1f} ms ({projected_full_ms/1000:.2f} s)")
-    print(f"  Measured speedup for this stage: {projected_full_ms/admet_ms:.2f}x "
-          f"(theoretical sqrt({n_screened})/sqrt({n_screened})*32x-multiplier design target: "
-          f"~{(n_screened/n_evaluated):.2f}x)")
-    print("  Honest note: this is a projection from a REAL measured per-unit cost, not a "
-          "separate live run of the naive full-library baseline (running ADMET on all "
-          f"{n_screened:,} real compounds was not executed in this pass to keep the test "
-          "suite's own runtime bounded -- the per-unit extrapolation is the same "
-          "methodology already used and disclosed in core/precognition_sampling.py's own "
-          "motivating ~396ms/compound calculation).")
-    return {"admet_ms_measured": admet_ms, "n_evaluated": n_evaluated, "n_screened": n_screened,
-            "per_compound_ms": per_compound_ms, "projected_full_ms": projected_full_ms,
-            "measured_speedup_x": projected_full_ms / admet_ms if admet_ms else None}
+    n_screened = sampled.n_screened
+    exhaustive_multiplier = math.ceil(math.sqrt(n_screened)) if n_screened else 1.0
+
+    t0 = time.perf_counter()
+    exhaustive = await run_discovery_pipeline(
+        target, 100_000, 1023, False, "prof-suite", user_id="admin",
+        sample_multiplier=float(exhaustive_multiplier),
+    )
+    exhaustive_wall_ms = (time.perf_counter() - t0) * 1000
+
+    is_exhaustive = exhaustive.n_precognition >= n_screened
+    speedup = (exhaustive.total_time_ms / sampled.total_time_ms
+               if sampled.total_time_ms else None)
+
+    # Answer quality: how much of the exhaustive run's lead list does the
+    # sampled run actually recover, and does it find the same best compound?
+    def _ids(result):
+        return [c.get("compound_id") for c in (result.lead_compounds or [])]
+
+    exh_ids, smp_ids = _ids(exhaustive), _ids(sampled)
+    overlap = len(set(exh_ids) & set(smp_ids))
+    lead_recall = overlap / len(exh_ids) if exh_ids else None
+    best_match = (exhaustive.best_compound or {}).get("compound_id") == \
+                 (sampled.best_compound or {}).get("compound_id")
+
+    print(f"  Library (real, live DB): {n_screened:,} compounds")
+    print(f"  Sampled run   (32x): evaluated {sampled.n_precognition:,} "
+          f"({sampled.n_precognition/n_screened*100:.2f}%), total {sampled.total_time_ms:.0f} ms")
+    print(f"  Exhaustive run ({exhaustive_multiplier}x = no sampling): evaluated "
+          f"{exhaustive.n_precognition:,} ({exhaustive.n_precognition/n_screened*100:.2f}%), "
+          f"total {exhaustive.total_time_ms:.0f} ms (wall {exhaustive_wall_ms:.0f} ms)")
+    print(f"  Exhaustive really covered the whole library: {is_exhaustive}")
+    print(f"  MEASURED end-to-end speedup of sampling: "
+          f"{speedup:.2f}x" if speedup else "  speedup: n/a")
+    print(f"  Cost in answer quality -- lead-list recall vs exhaustive ground truth: "
+          f"{overlap}/{len(exh_ids)}"
+          + (f" ({lead_recall*100:.1f}%)" if lead_recall is not None else ""))
+    print(f"  Same best compound as exhaustive: {best_match}")
+    print(f"  ADMET stage: sampled {sampled.stage_times_ms.get('admet_ms', 0):.1f} ms vs "
+          f"exhaustive {exhaustive.stage_times_ms.get('admet_ms', 0):.1f} ms")
+    return {
+        "n_screened": n_screened,
+        "sampled": {"multiplier": 32.0, "n_evaluated": sampled.n_precognition,
+                    "total_ms": sampled.total_time_ms,
+                    "admet_ms": sampled.stage_times_ms.get("admet_ms"),
+                    "best_compound_id": (sampled.best_compound or {}).get("compound_id"),
+                    "best_binding_score": sampled.best_binding_score},
+        "exhaustive": {"multiplier": exhaustive_multiplier,
+                       "n_evaluated": exhaustive.n_precognition,
+                       "total_ms": exhaustive.total_time_ms,
+                       "wall_ms": exhaustive_wall_ms,
+                       "admet_ms": exhaustive.stage_times_ms.get("admet_ms"),
+                       "best_compound_id": (exhaustive.best_compound or {}).get("compound_id"),
+                       "best_binding_score": exhaustive.best_binding_score,
+                       "covered_whole_library": is_exhaustive},
+        "measured_speedup_x": speedup,
+        "lead_recall_vs_exhaustive": lead_recall,
+        "lead_overlap": overlap,
+        "lead_list_size": len(exh_ids),
+        "same_best_compound": best_match,
+        "method": "both runs executed live; no extrapolation",
+    }
 
 
 # ─── 12. Economic efficiency / resource consumption ─────────────────────────
@@ -357,7 +448,7 @@ async def main():
     out["accuracy_reproducibility"] = await test_accuracy_and_reproducibility()
     out["transparency"] = await test_transparency()
     out["sample_quality_multi_target"] = await test_sample_quality_multi_target()
-    out["error_rate"] = test_error_rate()
+    out["error_rate"] = await test_error_rate()
     out["stability_series"] = await test_stability_across_series()
     out["scalability"] = await test_scalability()
     out["robustness"] = await test_robustness()
@@ -365,7 +456,8 @@ async def main():
     out["resource_consumption"] = await test_resource_consumption()
 
     hr("ALL 12 METRIC CATEGORIES COMPLETE")
-    out_path = SCRATCH / "professional_validation_results.json"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_path = SCRATCH / f"professional_validation_{stamp}.json"
     out_path.write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
     print(f"Full machine-readable results: {out_path}")
 

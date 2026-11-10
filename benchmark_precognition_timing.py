@@ -191,6 +191,20 @@ def benchmark_precognition_selection():
 
 
 if __name__ == "__main__":
+    # ISS-052: a timing figure without its conditions is not comparable, and a
+    # hardcoded conditions line is worse than none -- it can be false. Read it.
+    try:
+        from scripts.measurement_conditions import describe, is_reference_setup
+
+        print(describe())
+        if not is_reference_setup():
+            print("  NOTE: not the reference setup (AC + Windows 'Best "
+                  "performance') -- these numbers are not comparable with the "
+                  "documented reference figures.")
+    except Exception as _e:  # never let reporting conditions break the run
+        print(f"conditions: UNREADABLE ({_e!r}) -- treat figures as unlabelled")
+    print()
+
     benchmark_precognition_simple()
     benchmark_precognition_advanced()
     benchmark_precognition_selection()

@@ -1,0 +1,182 @@
+{
+  "throughput_speed": [
+    {
+      "label": "small (admin, 7834 real compounds)",
+      "n_screened": 84588,
+      "n_evaluated": 9306,
+      "elapsed_ms": 11058.829799992964,
+      "throughput_per_sec": 7648.91055652686
+    },
+    {
+      "label": "large (k167-stage2-diagnostic, 866708 real compounds)",
+      "n_screened": 866708,
+      "n_evaluated": 29791,
+      "elapsed_ms": 28459.848200000124,
+      "throughput_per_sec": 30453.71127453857
+    }
+  ],
+  "accuracy_reproducibility": {
+    "n_runs": 10,
+    "sqrt_n_exact_4of4": true,
+    "distinct_n_evaluated": 1,
+    "distinct_best_id": 1,
+    "distinct_best_score": 1,
+    "distinct_proof_hash": 1
+  },
+  "transparency": {
+    "all_disclosure_fields_present": true,
+    "stage_times_ms": {
+      "amplitude_ms": 0.091,
+      "precognition_ms": 2089.641,
+      "scoring_ms": 19.765,
+      "holomisha_ms": 0.104,
+      "admet_ms": 6143.379
+    },
+    "total_time_ms": 8253.034
+  },
+  "sample_quality_multi_target": [
+    {
+      "target": "egfr",
+      "n_evaluated": 3000,
+      "lipinski_pct": 100.0,
+      "very_potent_count": 3000,
+      "pains_pct": 32.2
+    },
+    {
+      "target": "bcl2",
+      "n_evaluated": 3000,
+      "lipinski_pct": 100.0,
+      "very_potent_count": 3000,
+      "pains_pct": 32.2
+    },
+    {
+      "target": "braf",
+      "n_evaluated": 3000,
+      "lipinski_pct": 100.0,
+      "very_potent_count": 3000,
+      "pains_pct": 32.2
+    },
+    {
+      "target": "alk",
+      "n_evaluated": 3000,
+      "lipinski_pct": 100.0,
+      "very_potent_count": 3000,
+      "pains_pct": 32.2
+    }
+  ],
+  "error_rate": {
+    "n_total": 84588,
+    "n_failed": 25,
+    "error_rate_pct": 0.02955501962453303,
+    "scoring_ms": 45566.5262999828,
+    "scoring_compounds_per_sec": 1856.362704567891,
+    "source": "compound_library (live query)"
+  },
+  "stability_series": {
+    "egfr": {
+      "mean_ms": 8573.387920000823,
+      "stdev_ms": 321.21758236429304,
+      "cv_pct": 3.746682004379223,
+      "distinct_n_evaluated": 1
+    },
+    "bcl2": {
+      "mean_ms": 9938.620660005836,
+      "stdev_ms": 1499.428312917538,
+      "cv_pct": 15.086885436239777,
+      "distinct_n_evaluated": 1
+    },
+    "braf": {
+      "mean_ms": 8517.268639995018,
+      "stdev_ms": 243.45183063289105,
+      "cv_pct": 2.8583321828044803,
+      "distinct_n_evaluated": 1
+    }
+  },
+  "scalability": [
+    {
+      "approx_m": 7834,
+      "n_screened": 84588,
+      "n_evaluated": 9306,
+      "total_ms": 8513.87429999886,
+      "stage_times_ms": {
+        "amplitude_ms": 0.08,
+        "precognition_ms": 2475.714,
+        "scoring_ms": 20.655,
+        "holomisha_ms": 0.14,
+        "admet_ms": 5914.542
+      }
+    },
+    {
+      "approx_m": 866708,
+      "n_screened": 866708,
+      "n_evaluated": 29791,
+      "total_ms": 24276.650400017388,
+      "stage_times_ms": {
+        "amplitude_ms": 0.11,
+        "precognition_ms": 18377.907,
+        "scoring_ms": 69.177,
+        "holomisha_ms": 0.118,
+        "admet_ms": 5707.696
+      }
+    }
+  ],
+  "robustness": {
+    "multiplier_sweep": [
+      {
+        "multiplier": 1.0,
+        "n_evaluated": 290,
+        "savings_pct": 99.66
+      },
+      {
+        "multiplier": 8.0,
+        "n_evaluated": 2326,
+        "savings_pct": 97.25
+      },
+      {
+        "multiplier": 32.0,
+        "n_evaluated": 9306,
+        "savings_pct": 89.0
+      },
+      {
+        "multiplier": 64.0,
+        "n_evaluated": 18613,
+        "savings_pct": 78.0
+      }
+    ],
+    "crashes": 0
+  },
+  "baseline_comparison": {
+    "n_screened": 84588,
+    "sampled": {
+      "multiplier": 32.0,
+      "n_evaluated": 9306,
+      "total_ms": 8430.39,
+      "admet_ms": 6174.181,
+      "best_compound_id": "DEC_C58952846",
+      "best_binding_score": 0.9988438487052917
+    },
+    "exhaustive": {
+      "multiplier": 291,
+      "n_evaluated": 84588,
+      "total_ms": 86368.891,
+      "wall_ms": 86488.20369999157,
+      "admet_ms": 7033.444,
+      "best_compound_id": "DEC_C65965514",
+      "best_binding_score": 0.9989120960235596,
+      "covered_whole_library": true
+    },
+    "measured_speedup_x": 10.244946081972484,
+    "lead_recall_vs_exhaustive": 0.156,
+    "lead_overlap": 468,
+    "lead_list_size": 3000,
+    "same_best_compound": false,
+    "method": "both runs executed live; no extrapolation"
+  },
+  "resource_consumption": {
+    "rss_before_mb": 754.30078125,
+    "rss_after_mb": 752.31640625,
+    "cpu_time_ms": 12140.625,
+    "wall_clock_ms": 9809.959900012473,
+    "n_screened": 84588
+  }
+}
