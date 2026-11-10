@@ -88,7 +88,6 @@ chips_registry.json
 # Node.js
 node_modules/
 .next/
-.next/
 *.vsix
 
 # Large binary / compiled artifacts
