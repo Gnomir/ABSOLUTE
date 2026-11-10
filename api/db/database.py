@@ -134,9 +134,16 @@ def _build_database_url():
         "SQLITE_DB_PATH", "data/realityforge.db"
     )
     sqlite_url = f"sqlite+aiosqlite:///{db_path}"
-    logger.info(
-        f"No PostgreSQL config found, "
-        f"using SQLite: {db_path}"
+    # ISS-044: this used to be logger.info, i.e. invisible to any script
+    # that does not configure logging -- which is exactly how a validation
+    # run measured the empty dev SQLite file while reporting the figures as
+    # the live pipeline's. The unit suite legitimately runs here, so this
+    # stays a fallback rather than an error; it just stops being silent.
+    logger.warning(
+        f"No PostgreSQL config found (DB_PASSWORD unset and not production) -- "
+        f"using the DEVELOPMENT SQLite fallback: {db_path}. A standalone script "
+        f"that means to measure the real system must call "
+        f"api.db.env_bootstrap.load_project_env() before importing api.db.*"
     )
     return sqlite_url
 
