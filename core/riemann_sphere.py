@@ -176,7 +176,7 @@ class RiemannSphereAtlas:
                        = 8εθ²
 
         For higher accuracy, use second order:
-            ∂P_fail/∂ε ≈ 8εθ² - (32/3)ε³θ⁴
+            ∂P_fail/∂ε ≈ 8εθ² - (64/3)ε³θ⁴
 
         Valid for: |ε| < 10⁻⁷
 
@@ -191,9 +191,29 @@ class RiemannSphereAtlas:
             # First order: 8εθ² — CORRECTED (May 2026): Was 16εθ²
             return 8.0 * epsilon * theta**2
         else:
-            # Second order: 8εθ² - (32/3)ε³θ⁴ — CORRECTED
+            # Second order: 8εθ² - (64/3)ε³θ⁴
+            #
+            # ISS-077 (10.11.2026): this read 32/3, exactly half the right
+            # coefficient. Derivation, with u = 4εθ:
+            #     ∂P/∂ε = 2θ·sin(u) = 2θ·(u - u³/6 + O(u⁵))
+            #            = 8εθ² - 2θ·(64ε³θ³)/6
+            #            = 8εθ² - 128ε³θ⁴/6
+            #            = 8εθ² - (64/3)ε³θ⁴
+            # Measured against the exact 2θ·sin(4εθ) at θ = 0.5:
+            #     ε      first order   32/3 (was)    64/3 (correct)
+            #     1e-2   1.333e-06     6.666e-07     2.667e-11
+            #     1e-3   1.333e-09     6.667e-10     2.667e-16
+            #     1e-1   1.331e-03     6.640e-04     2.664e-06
+            # So 32/3 removed half the first-order error -- a factor of two
+            # better than no correction at all, where the real second-order
+            # term is ~25 000x better at ε = 1e-2. It was a second-order
+            # expansion in name only, and the error still scaled as O(ε³)
+            # instead of O(ε⁵). Nothing caught it: the only test that
+            # touched this function asserted the pre-May-2026 formula
+            # (16εθ²), so it was red for an unrelated reason and its
+            # failure said nothing about the coefficient.
             return (8.0 * epsilon * theta**2 -
-                    (32.0 / 3.0) * epsilon**3 * theta**4)
+                    (64.0 / 3.0) * epsilon**3 * theta**4)
 
     def compute_gradient(
         self,

@@ -288,28 +288,37 @@ class TestChartSelection:
 class TestGradientComputation:
     """Test gradient computation in both charts."""
     
+    # ISS-077 (10.11.2026) — the next three asserted the formulas that
+    # core/riemann_sphere.py carried BEFORE its May 2026 correction
+    # (16εθ·sin(4εθ) and 16εθ²). The code was fixed then and its own
+    # docstring carries the derivation; this test was not updated with it, so
+    # it had been red ever since while asserting a formula that is simply
+    # wrong (WORK_DISCIPLINE Принцип 6). Corrected to the real contract:
+    #     P_fail = sin²(2εθ)
+    #     ∂P_fail/∂ε = 2·sin(2εθ)·cos(2εθ)·2θ = 2θ·sin(4εθ)   [exact]
+    #     Taylor, u = 4εθ:  2θ(u - u³/6) = 8εθ² - (64/3)ε³θ⁴
+    # Fixing these also exposed that the May 2026 correction had itself got
+    # the second-order coefficient half right — see ISS-077.
     def test_chart1_gradient(self):
-        """Standard gradient formula."""
+        """Chart 1 is the exact closed form 2θ·sin(4εθ)."""
         atlas = RiemannSphereAtlas()
         theta = 0.5
         epsilon = 1e-6  # Chart 1
-        
+
         g = atlas._chart1_standard_gradient(epsilon, theta)
-        
-        # Expected: 16εθ·sin(4εθ)
-        expected = 16.0 * epsilon * theta * math.sin(4.0 * epsilon * theta)
+
+        expected = 2.0 * theta * math.sin(4.0 * epsilon * theta)
         assert abs(g - expected) < 1e-15
     
     def test_chart2_gradient(self):
-        """Taylor gradient near pole."""
+        """Taylor gradient near the pole is 8εθ² to first order."""
         atlas = RiemannSphereAtlas()
         theta = 0.5
         epsilon = 1e-8  # Chart 2
-        
+
         g = atlas._chart2_taylor_gradient(epsilon, theta)
-        
-        # Should be approximately 16εθ²
-        expected_first_order = 16.0 * epsilon * theta**2
+
+        expected_first_order = 8.0 * epsilon * theta**2
         assert abs(g - expected_first_order) < 1e-10
     
     def test_gradient_at_pole(self):
@@ -469,26 +478,31 @@ class TestTaylorExpansion:
     """Test Taylor expansion accuracy."""
     
     def test_first_order_accuracy(self):
-        """First order Taylor should be accurate near pole."""
+        """First order Taylor is exactly 8εθ² (ISS-077: was asserted 16εθ²)."""
         atlas = RiemannSphereAtlas(taylor_order=1)
         theta = 0.5
         epsilon = 1e-8
-        
+
         taylor_grad = atlas._chart2_taylor_gradient(epsilon, theta)
-        # First order: 16εθ²
-        expected = 16.0 * epsilon * theta**2
-        
+        expected = 8.0 * epsilon * theta**2
+
         assert abs(taylor_grad - expected) < 1e-15
     
     def test_second_order_accuracy(self):
-        """Second order Taylor should be more accurate."""
+        """Second order Taylor is 8εθ² - (64/3)ε³θ⁴.
+
+        ISS-077: the old assertion paired the wrong leading coefficient
+        (16εθ²) with the RIGHT correction coefficient (64/3), while the code
+        had the right leading one (8εθ²) and the wrong correction (32/3).
+        Neither side was consistent, so a tolerance of 1e-20 was checking
+        nothing in particular.
+        """
         atlas = RiemannSphereAtlas(taylor_order=2)
         theta = 0.5
         epsilon = 1e-8
-        
+
         taylor_grad = atlas._chart2_taylor_gradient(epsilon, theta)
-        # Second order: 16εθ² - (64/3)ε³θ⁴
-        expected = (16.0 * epsilon * theta**2 - 
-                   (64.0 / 3.0) * epsilon**3 * theta**4)
-        
+        expected = (8.0 * epsilon * theta**2 -
+                    (64.0 / 3.0) * epsilon**3 * theta**4)
+
         assert abs(taylor_grad - expected) < 1e-20
