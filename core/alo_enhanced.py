@@ -97,6 +97,21 @@ class EnhancedLandscapeConfig:
     amplitude_convergence: float = 0.999
     early_terminate_amplitude: float = 0.9999  # Stop all starts if found
 
+    # Curvature-guided refinement (Paper #26, ISS-073 10.11.2026).
+    # Paper #26 Section 6.2 and docs/CHANGELOG.md [7.1.0] both said this was
+    # already "IMPLEMENTED (core/alo_enhanced.py v2.2)" and the CHANGELOG even
+    # reported measured results for it (+0.42% energy, -3.7% time, "100%
+    # CERTIFIED across all 40 test instances"). None of it existed: no field,
+    # no method, not in git history (`git log -S curvature_guided` on this
+    # file: empty) and not in any of the 8 dated snapshots under D:\backup.
+    # `curvature_guided=False` reproduces the previous behaviour exactly, so
+    # the baseline arm of run_paper26_integration_benchmark.py is a real
+    # baseline and not a second copy of the same path.
+    curvature_guided: bool = True
+    curvature_k_threshold: float = 1.0       # |K| above this -> INTENSIVE
+    curvature_lambda_threshold: float = 0.1  # |K|R^2 above this -> CONVERGENT
+    curvature_stagnation_passes: int = 3     # non-improving passes to trigger
+
     # Legacy compatibility
     embedding_scale: float = 10.0
     min_dimensionality: int = 10
@@ -495,6 +510,162 @@ class EnhancedAmplitudeLandscape:
             return x_new, True
         return x, False
 
+    # ── Curvature-Guided Refinement (Paper #26, ISS-073) ─────────────────
+
+    def _manifold_geometry(self, x: List[int]) -> Tuple[float, float]:
+        """Gaussian curvature K and the |K|R^2 difficulty proxy at this x.
+
+        N_eff comes from the solution's own energy via
+        `_energy_to_dimensionality`, so the geometry follows the search
+        rather than being a per-problem constant. The second value is
+        deliberately the shared `curvature_difficulty_heuristic` and not a
+        literal graph-Laplacian lambda_1 -- that distinction was settled on
+        24.08.2026 and this code does not get to re-blur it.
+        """
+        from core.amplitude_manifold import (
+            get_manifold, curvature_difficulty_heuristic,
+        )
+        n_eff = self._energy_to_dimensionality(self._compute_energy_binary(x))
+        point = get_manifold().evaluate(n_eff)
+        return point.curvature, curvature_difficulty_heuristic(
+            point.curvature, point.poincare_radius)
+
+    def _curvature_guided_refinement(
+        self, x: List[int], stagnant_indices: List[int],
+    ) -> Tuple[List[int], bool]:
+        """Route a stalled neighbourhood by the local manifold geometry.
+
+        Paper #26 Theorem 2 (Degeneracy): the amplitude manifold has real
+        geometry only for small N, and flattens as N grows. Measured on this
+        codebase (`AmplitudeManifold.evaluate`):
+
+            N_eff = 10  ->  K = -1.906421, |K|R^2 = 0.211113
+            N_eff = 12  ->  K = -0.278801, |K|R^2 = 0.034944
+            N_eff = 20  ->  K = -0.003596, |K|R^2 = 0.000613
+            N_eff >= 50 ->  K = 0,         |K|R^2 = 0
+
+        So with the defaults (1.0 / 0.1) all three branches are reachable:
+        INTENSIVE near the floor N_eff = 10, CONVERGENT just above it,
+        DEGENERATE once the manifold is flat. That is checked, not assumed --
+        a router whose main branch can never fire is decoration.
+
+            |K| > k_threshold        -> INTENSIVE: pair + single moves inside
+                                        the neighbourhood, to local optimum
+            |K|R^2 > lambda_threshold-> CONVERGENT: single-flip sweep
+            otherwise                -> DEGENERATE: seeded random multi-flip
+                                        restarts (the manifold offers no
+                                        direction, so diversify instead)
+
+        Every branch accepts strict improvements only, so this can never
+        return something worse than it was given (the invariant ISS-071
+        found violated in the other refinement phase, Phase 3 of
+        ManifoldGeometricOptimizer).
+
+        Returns:
+            (x_new, improved) -- x_new is never worse than x; `improved` is
+            True only on a strict energy decrease.
+        """
+        if len(stagnant_indices) < 2:
+            return list(x), False
+
+        flip_threshold = 1e-10
+        best_x = list(x)
+        best_energy = self._compute_energy_binary(best_x)
+        start_energy = best_energy
+        idxs = [i for i in stagnant_indices if 0 <= i < self.n]
+        if len(idxs) < 2:
+            return list(x), False
+
+        curvature, lam = self._manifold_geometry(best_x)
+
+        if abs(curvature) > self.config.curvature_k_threshold:
+            # INTENSIVE: the manifold is curved here, so look harder in
+            # place -- singles and pairs until no move inside the
+            # neighbourhood improves.
+            for _ in range(len(idxs)):
+                moved = False
+                for i in idxs:
+                    d = _flip_delta(self.Q, best_x, self.n, i)
+                    if d < -flip_threshold:
+                        best_x[i] ^= 1
+                        best_energy += d
+                        moved = True
+                for a_pos, i in enumerate(idxs):
+                    for j in idxs[a_pos + 1:]:
+                        if best_x[i] == best_x[j]:
+                            continue
+                        d = _swap_delta(self.Q, best_x, self.n, i, j)
+                        if d < -flip_threshold:
+                            best_x[i] ^= 1
+                            best_x[j] ^= 1
+                            best_energy += d
+                            moved = True
+                self._total_iterations += 1
+                if not moved:
+                    break
+
+        elif lam > self.config.curvature_lambda_threshold:
+            # CONVERGENT: shallow but still informative -- a single sweep of
+            # 1-opt over the neighbourhood is enough.
+            for _ in range(len(idxs)):
+                moved = False
+                for i in idxs:
+                    d = _flip_delta(self.Q, best_x, self.n, i)
+                    if d < -flip_threshold:
+                        best_x[i] ^= 1
+                        best_energy += d
+                        moved = True
+                self._total_iterations += 1
+                if not moved:
+                    break
+
+        else:
+            # DEGENERATE: flat manifold, no gradient to follow. Seeded RNG so
+            # the result is reproducible -- a random restart that cannot be
+            # replayed is not a result (P6).
+            rng = random.Random(0xA10 ^ len(idxs) ^ self.n)
+            k = max(2, len(idxs) // 2)
+            for _ in range(min(5, len(idxs))):
+                trial = list(best_x)
+                for i in rng.sample(idxs, min(k, len(idxs))):
+                    trial[i] ^= 1
+                trial_energy = self._compute_energy_binary(trial)
+                # local 1-opt from the perturbed point
+                moved = True
+                while moved:
+                    moved = False
+                    for i in range(self.n):
+                        d = _flip_delta(self.Q, trial, self.n, i)
+                        if d < -flip_threshold:
+                            trial[i] ^= 1
+                            trial_energy += d
+                            moved = True
+                self._total_iterations += 1
+                if trial_energy < best_energy - flip_threshold:
+                    best_x = trial
+                    best_energy = trial_energy
+
+        improved = best_energy < start_energy - flip_threshold
+        if not improved:
+            # Never hand back a lateral move dressed up as progress.
+            return list(x), False
+        return best_x, True
+
+    def _stagnant_neighbourhood(self, x: List[int]) -> List[int]:
+        """The indices sitting closest to flipping -- the plateau.
+
+        Not "all indices": at a 1-opt local optimum every single flip is
+        non-improving, so the useful neighbourhood is the one where the
+        margin is thinnest. Size sqrt(n) (at least 2) keeps INTENSIVE's pair
+        scan at O(n) rather than O(n^2).
+        """
+        margins = sorted(
+            range(self.n),
+            key=lambda i: abs(_flip_delta(self.Q, x, self.n, i)),
+        )
+        size = max(2, min(self.n, int(math.sqrt(self.n)) + 1))
+        return margins[:size]
+
     # ── Binary Refinement (OPTIMIZED: 1-opt + conditional 2-opt) ──────────
 
     def _phase2_fine_refinement(self, x_init: List[int]) -> List[int]:
@@ -510,6 +681,12 @@ class EnhancedAmplitudeLandscape:
         flip_threshold = 1e-10
 
         # 1-opt passes (always)
+        # ISS-073: a non-improving pass used to break out immediately, so
+        # "stagnation" could never accumulate and the Paper #26 trigger had
+        # nothing to count. The counter lives here now; with
+        # curvature_guided=False the break is unchanged, which is what makes
+        # the benchmark's baseline arm a real baseline.
+        stagnant_passes = 0
         for pass_idx in range(self.config.fine_passes):
             self._total_iterations += 1
             improved = False
@@ -521,8 +698,24 @@ class EnhancedAmplitudeLandscape:
                     energy += delta
                     improved = True
 
-            if not improved:
+            if improved:
+                stagnant_passes = 0
+                continue
+
+            stagnant_passes += 1
+            if not self.config.curvature_guided:
                 break
+            if stagnant_passes < self.config.curvature_stagnation_passes:
+                continue
+
+            x_curv, curv_improved = self._curvature_guided_refinement(
+                x, self._stagnant_neighbourhood(x),
+            )
+            if not curv_improved:
+                break
+            x = x_curv
+            energy = self._compute_energy_binary(x)
+            stagnant_passes = 0
 
         # 2-opt passes (OPTIMIZED: only for n <= 200)
         if self.n <= 200:

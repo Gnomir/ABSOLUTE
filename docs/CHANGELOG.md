@@ -19,8 +19,24 @@ All notable changes to the A.B.S.O.L.U.T.E. NP-hard solver system.
   - Stagnation-triggered intensive search (3 passes without improvement)
 - **Paper #26 Integration Benchmark** (`experiments/alo_calibration/run_paper26_integration_benchmark.py`)
   - Baseline vs Paper #26 across QUBO n=20, MaxCut n=50, MIS n=30
-  - Result: +0.42% energy improvement (random QUBO), -3.7% time overhead
-  - 100% CERTIFIED confidence across all 40 test instances
+  - **Result line corrected 10.11.2026 (ISS-073).** It previously read
+    "+0.42% energy improvement (random QUBO), -3.7% time overhead". No code
+    could have produced that: `curvature_guided` did not exist on the frozen
+    `EnhancedLandscapeConfig`, so every call in this benchmark raised
+    TypeError. The feature was implemented on 10.11.2026 and measured for the
+    first time (AC power, Windows "Best performance", `n_starts=3`,
+    `parallel=False`, 40 instances):
+    - random QUBO n=20: energy **+0.58% ± 1.82%**, time **+74.5% ± 45.8%**
+    - MaxCut n=50: energy **0.00% ± 0.00%**, time **+63.0% ± 38.3%**
+    - MIS n=30: energy **+0.83% ± 2.64%**, time **+50.4% ± 45.9%**
+
+    So the time figure had the wrong sign — the feature is 50-75% slower, not
+    3.7% faster — and the energy gain has a standard deviation about three
+    times its mean, i.e. it is not distinguishable from zero on this sample.
+  - 40/40 instances report CERTIFIED confidence — this part does reproduce,
+    but it does not distinguish the feature: the baseline arm reports 40/40
+    CERTIFIED as well, in regimes (`CERTAINTY` 20, `DEGENERATE` 20) that
+    Paper #26 Theorem 2 itself calls geometrically degenerate.
 - **QOBLib 2026 Benchmark** (`experiments/alo_calibration/qoblib_2026_benchmark.py`)
   - 7 problem types: MIS, LABS, Portfolio, Market Split, Network Design, Large MIS/MaxCut
   - 9 solvers compete on standard library instances
