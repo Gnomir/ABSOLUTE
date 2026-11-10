@@ -16,6 +16,7 @@ import hashlib
 import importlib.util
 import os
 import sys
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Dict
@@ -80,14 +81,82 @@ def judge():
 
 # ── Temp file helpers ─────────────────────────────────────────────────────────
 
+# ISS-078 (10.11.2026) -- _tmp_py used to write into the SHARED system temp
+# directory via NamedTemporaryFile, and every test then calls the adapter with
+# `scan_path=str(p.parent)`. So the subject under test was not the one file the
+# test wrote: it was the whole of %TEMP%, which on this machine held 13 stray
+# .py files at top level alone, from pip, pytest and other tools.
+#
+# That broke the two tests asserting an ABSENCE of findings
+# (test_clean_code_high_certainty got certainty 0.0 instead of >= 0.80,
+# test_clean_code_low_severity got CRITICAL instead of LOW/MEDIUM) -- they were
+# reading someone else's files. Worse, it did NOT break the positive tests: a
+# test that plants `eval(user_input)` and asserts "dangerous call found" passes
+# whether or not the adapter ever looked at the planted file, as long as
+# something in %TEMP% matched. So the whole file was environment-dependent,
+# half of it silently.
+#
+# Each file now gets its own empty directory, so `p.parent` is exactly the
+# intended subject. The directories are removed in teardown; call sites keep
+# their own `os.unlink(p)` and are unchanged.
+_TMP_DIRS: "list[str]" = []
+
+
 def _tmp_py(content: str) -> Path:
-    """Write a temp .py file and return its path (caller handles cleanup)."""
-    f = tempfile.NamedTemporaryFile(suffix=".py", mode="w", encoding="utf-8",
-                                    delete=False)
-    f.write(content)
-    f.flush()
-    f.close()
-    return Path(f.name)
+    """Write a .py file into its OWN empty temp dir and return its path.
+
+    `p.parent` is therefore a directory containing exactly this file --
+    which is what every `scan_path=str(p.parent)` in this file assumes.
+    """
+    directory = tempfile.mkdtemp(prefix="specnaz_adapter_")
+    _TMP_DIRS.append(directory)
+    path = Path(directory) / "subject.py"
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_tmp_dirs():
+    """Remove the per-test directories (the files themselves may already be
+    unlinked by each test's own `finally`)."""
+    yield
+    while _TMP_DIRS:
+        shutil.rmtree(_TMP_DIRS.pop(), ignore_errors=True)
+
+
+def test_tmp_py_parent_contains_only_the_subject_file():
+    """Guard for ISS-078: `scan_path=str(p.parent)` must mean ONE file.
+
+    Every scan test in this file hands the adapter the parent DIRECTORY of
+    the file it just wrote. If that directory holds anything else, the
+    adapter is not scanning the subject -- it is scanning whatever else
+    happens to live there. That is exactly how the original
+    NamedTemporaryFile version put the whole of %TEMP% under test (13 stray
+    .py files on this machine), which broke the two absence-asserting tests
+    and, worse, made the positive ones pass for the wrong reason.
+
+    This asserts the invariant itself rather than any one symptom, so a
+    future "simplification" back to a shared directory fails here.
+    """
+    a = _tmp_py("x = 1\n")
+    b = _tmp_py("y = 2\n")
+    try:
+        assert sorted(q.name for q in a.parent.iterdir()) == [a.name], (
+            f"{a.parent} holds more than the subject: "
+            f"{sorted(q.name for q in a.parent.iterdir())}"
+        )
+        assert a.parent != b.parent, (
+            "two subjects landed in one directory; each must be isolated"
+        )
+        assert a.parent != Path(tempfile.gettempdir()), (
+            "the subject must not be written into the shared temp root"
+        )
+    finally:
+        for q in (a, b):
+            try:
+                os.unlink(q)
+            except OSError:
+                pass
 
 
 # ══════════════════════════════════════════════════════════════════════════════

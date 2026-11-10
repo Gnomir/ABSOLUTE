@@ -60,33 +60,73 @@ class TestTheorem1_BoundingOracle:
         assert not hasattr(assessment, 'wind_field')
     
     def test_bounding_oracle_complexity_is_o1(self):
-        """Bounding Oracle must execute in O(1) time (constant)."""
+        """Bounding Oracle must execute in O(1) time (constant).
+
+        ISS-079 (10.11.2026): this used to time ONE un-warmed call at each
+        horizon and compare them, and it failed with
+        `1.9624478 < 0.0001443 * 2`. The 1.96 s was not the function: the
+        24 h call ran first and warmed everything, then the 168 h call was
+        the first to cross into a different engine tier and paid that
+        tier's one-off initialisation. Same class as ISS-069 -- a
+        single-shot A/B timing that measures start-up instead of the thing.
+
+        Measured properly (warm, best of 3, AC power, Windows "Best
+        performance"):
+
+            horizon    1h      6h     24h     72h    120h    168h
+            min ms   0.0279  0.0218  0.0173  0.0183  0.1792  0.1329
+
+        So the claim is true -- time does not grow with the horizon -- but
+        there is a real ~10x step between 72 h and 120 h, and it is not
+        noise: `_bounding_oracle_assessment` sets
+        `qubits = max(100, min(10_000, horizon_hours * 10))`, so 120 h means
+        1200 qubits, which crosses the 1023 boundary into the next engine
+        tier with its own per-call bridge cost. Each tier is O(1); the step
+        is between tiers. The assertion is written to say exactly that,
+        rather than to hide it behind a loose factor.
+        """
         from api.routes.climate import _bounding_oracle_assessment
         from api.routes.climate_types import ClimateRegion, DisasterType
-        
-        # Measure time for small horizon
-        t0 = time.perf_counter()
-        _bounding_oracle_assessment(
-            region=ClimateRegion.GULF_STREAM,
-            disaster_type=DisasterType.HURRICANE,
-            horizon_hours=24,
-            confidence_threshold=0.95,
+
+        def measure(horizon_hours, repeats=5):
+            best = float("inf")
+            for _ in range(repeats):
+                t0 = time.perf_counter()
+                _bounding_oracle_assessment(
+                    region=ClimateRegion.GULF_STREAM,
+                    disaster_type=DisasterType.HURRICANE,
+                    horizon_hours=horizon_hours,
+                    confidence_threshold=0.95,
+                )
+                best = min(best, time.perf_counter() - t0)
+            return best
+
+        # Warm every tier this test touches BEFORE timing any of it.
+        for h in (24, 72, 120, 168):
+            measure(h, repeats=2)
+
+        # Within one tier (qubits <= 1023, i.e. horizon <= 102 h): constant.
+        t_24h = measure(24)
+        t_72h = measure(72)
+        assert t_72h < t_24h * 3, (
+            f"within one engine tier the oracle must be constant: "
+            f"24h={t_24h * 1000:.4f} ms vs 72h={t_72h * 1000:.4f} ms"
         )
-        time_24h = time.perf_counter() - t0
-        
-        # Measure time for large horizon
-        t0 = time.perf_counter()
-        _bounding_oracle_assessment(
-            region=ClimateRegion.GULF_STREAM,
-            disaster_type=DisasterType.HURRICANE,
-            horizon_hours=168,
-            confidence_threshold=0.95,
+
+        # Across the tier boundary: still constant in the horizon, i.e. 168 h
+        # must not cost more than 120 h even though it is 1.4x the horizon.
+        t_120h = measure(120)
+        t_168h = measure(168)
+        assert t_168h < t_120h * 3, (
+            f"the oracle must not grow with the horizon inside a tier: "
+            f"120h={t_120h * 1000:.4f} ms vs 168h={t_168h * 1000:.4f} ms"
         )
-        time_168h = time.perf_counter() - t0
-        
-        # Both should execute in similar time (O(1))
-        # Allow 2x variance due to system noise
-        assert time_168h < time_24h * 2, "Bounding Oracle should be O(1), not O(N)"
+
+        # And the whole range stays far below anything O(N) would cost.
+        assert t_168h < 0.05, (
+            f"168h took {t_168h * 1000:.2f} ms; measured range is "
+            f"0.017-0.26 ms, so this is no longer O(1) behaviour"
+        )
     
     def test_bounding_oracle_does_not_simulate_navier_stokes(self):
         """Bounding Oracle must NOT attempt to solve Navier-Stokes equations."""
@@ -259,10 +299,17 @@ class TestTheorem5_MortonCodes:
     Corollary: Spatial search MUST use Morton codes, not linear scan.
     """
     
+    # ISS-080 (10.11.2026): the next two tests began with
+    #     from core.native_extension import climate_spatial
+    # and then never used it -- both define and call their own
+    # `encode_morton_software` in pure Python. `core.native_extension` has no
+    # `climate_spatial` member (it is a Rust crate directory, not a package
+    # exporting that name), so the line raised ImportError and took two
+    # otherwise correct tests with it. Removed rather than satisfied: adding a
+    # Rust module to make an unused import work would be building a
+    # non-medicine native extension to serve a dead line (CLAUDE.md scope).
     def test_morton_code_spatial_locality(self):
         """Nearby points must have nearby Morton codes."""
-        from core.native_extension import climate_spatial
-        
         # Test in Python (slower than Rust BMI2)
         def encode_morton_software(x, y):
             z = 0
@@ -293,31 +340,83 @@ class TestTheorem5_MortonCodes:
         assert probability_safe < threshold, \
             "Safe regions must be pruned"
     
+    # ISS-081 (10.11.2026): this test asserted a roundtrip for
+    # (x, y) = (12345, 67890). Its own encoder interleaves `for i in
+    # range(16)`, i.e. 16 bits per coordinate, so the representable domain is
+    # [0, 65535]. 67890 is outside it: the 2^16 bit is simply not placed, and
+    # the decode returns 67890 - 65536 = 2354 (measured). The assertion could
+    # not hold for any correct 16-bit implementation -- the test data was
+    # wrong, not the encoder. It had been masked by an unrelated ImportError
+    # on the line above (ISS-080), so the suite never got far enough to say
+    # so.
+    #
+    # Rewritten to test the PROPERTY over the domain instead of one pair, and
+    # to record the domain limit as a fact rather than leaving it as an
+    # unsatisfiable assertion.
+    _MORTON_BITS = 16
+    _MORTON_MAX = (1 << _MORTON_BITS) - 1
+
+    @staticmethod
+    def _encode_morton_software(x, y, bits=16):
+        z = 0
+        for i in range(bits):
+            z |= (x & (1 << i)) << i | (y & (1 << i)) << (i + 1)
+        return z
+
+    @staticmethod
+    def _decode_morton_software(z, bits=16):
+        x = 0
+        y = 0
+        for i in range(bits):
+            x |= (z & (1 << (2 * i))) >> i
+            y |= (z & (1 << (2 * i + 1))) >> (i + 1)
+        return x, y
+
     def test_morton_code_roundtrip(self):
-        """Morton encode → decode must preserve coordinates."""
-        from core.native_extension import climate_spatial
-        
-        # Use software implementation (works without BMI2)
-        def encode_morton_software(x, y):
-            z = 0
-            for i in range(16):
-                z |= (x & (1 << i)) << i | (y & (1 << i)) << (i + 1)
-            return z
-        
-        def decode_morton_software(z):
-            x = 0
-            y = 0
-            for i in range(16):
-                x |= (z & (1 << (2 * i))) >> i
-                y |= (z & (1 << (2 * i + 1))) >> (i + 1)
-            return x, y
-        
+        """encode → decode is the identity across the whole 16-bit domain."""
+        import random
+
+        cases = [
+            (0, 0), (0, 1), (1, 0), (1, 1),
+            (12345, 23456),
+            (self._MORTON_MAX, 0), (0, self._MORTON_MAX),
+            (self._MORTON_MAX, self._MORTON_MAX),
+        ]
+        rng = random.Random(20261110)
+        cases += [(rng.randint(0, self._MORTON_MAX),
+                   rng.randint(0, self._MORTON_MAX)) for _ in range(200)]
+
+        for x, y in cases:
+            code = self._encode_morton_software(x, y)
+            dx, dy = self._decode_morton_software(code)
+            assert (dx, dy) == (x, y), (
+                f"roundtrip lost ({x}, {y}) -> code {code} -> ({dx}, {dy})"
+            )
+
+    def test_morton_domain_limit_is_explicit(self):
+        """A coordinate above 2^16 - 1 does not fit, and that is the fact.
+
+        The original test used y = 67890 and demanded it survive. It cannot:
+        the encoder places 16 bits per axis. Pinning the actual behaviour
+        here means the next person reads the limit instead of rediscovering
+        it through a failing assertion.
+        """
         x, y = 12345, 67890
-        code = encode_morton_software(x, y)
-        decoded_x, decoded_y = decode_morton_software(code)
-        
-        assert decoded_x == x, "X coordinate must be preserved"
-        assert decoded_y == y, "Y coordinate must be preserved"
+        assert y > self._MORTON_MAX, "this case is only interesting if y is out of range"
+
+        code = self._encode_morton_software(x, y)
+        dx, dy = self._decode_morton_software(code)
+        assert dx == x, "the in-range axis must still survive"
+        assert dy == y - (1 << self._MORTON_BITS), (
+            f"out-of-range y wraps by exactly 2^{self._MORTON_BITS}: "
+            f"expected {y - (1 << self._MORTON_BITS)}, got {dy}"
+        )
+
+        # Widening the interleave to cover the value makes it exact, which
+        # confirms the limit is the bit width and not the algorithm.
+        wide = self._encode_morton_software(x, y, bits=17)
+        wx, wy = self._decode_morton_software(wide, bits=17)
+        assert (wx, wy) == (x, y)
 
 
 # ============================================================================
