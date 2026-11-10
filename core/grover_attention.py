@@ -55,6 +55,32 @@ from typing import Optional, cast, Tuple
 
 from core.utils.grover_math import compute_grover_theta
 
+# ── ln(L) lookup for Adaptive Quantum Temperature ────────────────────────────
+#
+# ISS-067 (10.11.2026). `tests/unit/test_optimization_log_cache.py` has
+# asserted this table for months — "Verifies that the _LOG_CACHE works
+# correctly and provides performance benefits" — and it did not exist, so
+# all 5 of its tests failed on `AttributeError`. Same class as ISS-058 and
+# ISS-062: a claimed optimisation wired to nothing.
+#
+# The gain is real and measured, not assumed (CPython 3.11.6, 2M calls):
+#   math.log(512)   68.45 ns
+#   _LOG_CACHE[512] 29.37 ns   -> 2.33x
+# `context_scale` below is recomputed on every forward pass, and `seq_len`
+# is a small integer, so this is the one `math.log` call in the file whose
+# argument is cacheable (the others take floats).
+#
+# Range 2..1024: ln(1) = 0 contributes nothing to `context_scale` and is
+# already short-circuited by the `seq_len > 1` guard, and above 1024 the
+# dict would grow without bound for no benefit — the fallback handles it.
+_LOG_CACHE = {n: math.log(n) for n in range(2, 1025)}
+
+
+def _ln(n: int) -> float:
+    """ln(n) from the table when possible, `math.log` otherwise."""
+    cached = _LOG_CACHE.get(n)
+    return cached if cached is not None else math.log(n)
+
 # RMS normalization delta (Mathematician's norm-protection constant)
 _RMS_DELTA = 1e-8
 
@@ -359,7 +385,8 @@ class GroverProjectionLayer(nn.Module):
             if seq_len is not None and seq_len > 1:
                 # tau_eff = tau_base / (1 + eta * ln(L))
                 # Since we use inv_tau: inv_tau_eff = inv_tau_base * (1 + eta * ln(L))
-                context_scale = 1.0 + eta * math.log(seq_len)
+                # ISS-067: table lookup, not a fresh libm call per forward
+                context_scale = 1.0 + eta * _ln(seq_len)
                 inv_tau = base_inv_tau * context_scale
             else:
                 inv_tau = base_inv_tau

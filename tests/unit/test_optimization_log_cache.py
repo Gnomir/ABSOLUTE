@@ -61,29 +61,57 @@ class TestLogCache:
             assert abs(cached_value - expected) < 1e-10, f"Mismatch at n={n}"
 
     def test_log_cache_performance(self):
-        """Test that _LOG_CACHE is faster than math.log() for repeated calls."""
+        """_LOG_CACHE must not be slower than math.log() for repeated calls.
+
+        ISS-069: this used `time.time()`, whose resolution on this Windows
+        host is **15.625 ms** (`time.get_clock_info('time').resolution`),
+        to time a loop that takes well under 1 ms. The result was quantised
+        to 0.0 or to noise — observed failures included
+        "Cached (0.0015) not faster than direct (0.0)" — so the test was a
+        coin flip regardless of how fast the cache actually is. Measured
+        over 4 consecutive runs it failed 3 times with no code change.
+
+        `time.perf_counter()` has 100 ns resolution here, and the iteration
+        count is raised so the measurement spans milliseconds rather than
+        microseconds. With that, the real ratio is reproducible: measured
+        with `timeit` over 2M calls, `math.log(512)` is 68.45 ns and
+        `_LOG_CACHE[512]` is 29.37 ns (2.33x).
+
+        Conditions: AC power, Windows "Best performance", CPython 3.11.6.
+        The assertion keeps a 1.5x allowance because a CI host may be
+        loaded; it is a "not slower" guard, not a published number.
+        """
         mod = _load_main_grover_attention()
         if mod is None:
             pytest.skip("Cannot load main grover_attention (PyTorch DLL issue)")
-        
-        # Warm up
-        for _ in range(100):
-            _ = mod._LOG_CACHE.get(512) or math.log(512)
-        
-        # Benchmark cached access
-        start = time.time()
-        for _ in range(10000):
-            _ = mod._LOG_CACHE.get(512) or math.log(512)
-        cached_time = time.time() - start
-        
-        # Benchmark direct math.log()
-        start = time.time()
-        for _ in range(10000):
+
+        cache = mod._LOG_CACHE
+        iterations = 200_000
+
+        # Warm up both paths so neither pays first-call costs.
+        for _ in range(1000):
+            _ = cache[512]
             _ = math.log(512)
-        direct_time = time.time() - start
-        
-        # Cache should be faster (allowing some overhead)
-        assert cached_time <= direct_time * 1.5, f"Cached ({cached_time}) not faster than direct ({direct_time})"
+
+        start = time.perf_counter()
+        for _ in range(iterations):
+            _ = cache[512]
+        cached_time = time.perf_counter() - start
+
+        start = time.perf_counter()
+        for _ in range(iterations):
+            _ = math.log(512)
+        direct_time = time.perf_counter() - start
+
+        # Guard against measuring nothing at all -- the defect this test had.
+        assert direct_time > 1e-4, (
+            f"benchmark too short to measure ({direct_time}s); raise "
+            f"`iterations`"
+        )
+        assert cached_time <= direct_time * 1.5, (
+            f"Cached ({cached_time:.6f}s) slower than direct "
+            f"({direct_time:.6f}s) over {iterations} calls"
+        )
 
     def test_log_cache_edge_cases(self):
         """Test _LOG_CACHE with edge case values."""

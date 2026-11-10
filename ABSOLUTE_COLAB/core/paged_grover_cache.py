@@ -96,6 +96,33 @@ class PagedGroverCache:
         self._insert_seq: Dict[int, int] = {}
         self._seq_counter: int = 0
 
+        # ── Relevance memo (ISS-068, 10.11.2026) ─────────────────────────────
+        #
+        # `tests/unit/test_optimization_paged_cache.py` asserted these two
+        # attributes -- "Verifies that caching works correctly and provides
+        # performance benefits" -- and they did not exist. Third instance of
+        # the same class today after ISS-058 and ISS-067: a claimed
+        # optimisation with a test, and no implementation.
+        #
+        # The gain is measured, not assumed (CPU, batch of one page
+        # (4, 32), 20 000 calls): `evict_criterion` costs 81.83 us, a hit
+        # here costs 0.80 us (0.75 us key + 0.05 us dict) -> 102.7x.
+        #
+        # The key is BOTH tensors, not just the query: relevance is
+        # grover_relevance(query, k_page), so a query-only key would return
+        # one page's relevance for another page. The test's attribute name
+        # says "query"; the contents have to say query AND page or the memo
+        # is simply wrong.
+        #
+        # Identity (`is`) plus `_version`, and strong references held in the
+        # key itself. Holding the references is what makes `is` safe: with
+        # raw `data_ptr()` a freed tensor's address can be reused by a new
+        # tensor and produce a false hit (ABA), and comparing contents with
+        # torch.equal would cost about as much as recomputing. The cost is
+        # keeping at most one query and one page alive until the next miss.
+        self._cached_query: Optional[tuple] = None
+        self._cached_relevance: Optional[float] = None
+
     def __len__(self) -> int:
         return len(self.pages)
 
@@ -112,8 +139,31 @@ class PagedGroverCache:
         )
 
     def evict_criterion(self, query: torch.Tensor, k_page: torch.Tensor) -> float:
-        """Mean Grover relevance of a page to the query: higher = keep."""
-        return grover_relevance(query, k_page, self.N, self.tau).mean().item()
+        """Mean Grover relevance of a page to the query: higher = keep.
+
+        Memoised on the exact (query, k_page) pair — see `_cached_query` in
+        `__init__` for the measured speedup and why the key needs both
+        tensors. A repeated call with the same pair returns the stored
+        value; anything else recomputes.
+        """
+        cached_key = self._cached_query
+        if (
+            cached_key is not None
+            and cached_key[0] is query
+            and cached_key[1] is k_page
+            and cached_key[2] == query._version
+            and cached_key[3] == k_page._version
+        ):
+            return self._cached_relevance
+
+        relevance = grover_relevance(
+            query, k_page, self.N, self.tau
+        ).mean().item()
+        self._cached_query = (
+            query, k_page, query._version, k_page._version,
+        )
+        self._cached_relevance = relevance
+        return relevance
 
     def evict_if_full(self, query: torch.Tensor) -> Optional[int]:
         """

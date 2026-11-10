@@ -72,17 +72,52 @@ class TestGroverTheta:
             )
 
     def test_theta_positive_for_all_valid_n(self):
-        """θ > 0 for N in [1, 106]; None for N in [107, 1023] (ASYMPTOTIC).
+        """θ > 0 for N in [1, 1023]; None only for N > 1023.
 
-        Fixed 2026-07-25: N=500/1023 fall in Paper 09's ASYMPTOTIC sub-regime,
-        where Algorithm 4 bypasses theta computation by design (P=1.0
-        returned directly) — theta is intentionally None there.
+        Corrected 2026-11-10 (ISS-056). This test used to assert
+        `compute_grover_theta(500) is None`, citing Paper 09's ASYMPTOTIC
+        sub-regime "where Algorithm 4 bypasses theta computation". That
+        mixed up two different contracts at two different layers:
+
+        * `compute_grover_theta` is the low-level utility. Its own regimes
+          are I (N<=53, exact arcsin), II (54<=N<=1023, log-scale) and III
+          (N>1023 -> None). `LOG_SCALE_THRESHOLD = 1023` is the only place
+          None appears, and it has read 1023 in *every* revision in git
+          history (2026-07-30, 2026-08-12, 2026-10-04, today) -- the
+          function never returned None at N=500 and never regressed.
+        * ASYMPTOTIC (107..1023) is an INFORMATIONAL sub-label *inside*
+          LOG_SCALAR (`core/log_scalar_regime.py`), not a regime that skips
+          theta. The P=1.0 it describes happens one layer up and by a
+          different mechanism: k_raw > 2^53 makes eps exactly 0, so
+          P = cos²(0) = 1.0 on the ordinary path -- no bypass branch runs.
+
+        Measured: theta(106)=1.11e-16 -> theta(107)=7.85e-17 is continuous,
+        with no discontinuity at the ASYMPTOTIC boundary; theta(1023)=
+        1.05e-154; theta(1024)=None. Asserting the real contract is what
+        makes a future change to LOG_SCALE_THRESHOLD actually fail here.
         """
-        for n in [1, 5, 10, 53, 54, 100]:
+        for n in [1, 5, 10, 53, 54, 100, 106, 107, 500, 1023]:
             theta = compute_grover_theta(n)
+            assert theta is not None, (
+                f"N={n}: θ is None, but Regime II covers N<=1023 (ISS-056)")
             assert theta > 0, f"N={n}: θ={theta} should be positive"
-        for n in [500, 1023]:
-            assert compute_grover_theta(n) is None
+
+        for n in [1024, 2000]:
+            assert compute_grover_theta(n) is None, (
+                f"N={n}: Regime III (N>1023) must return None")
+
+    def test_asymptotic_boundary_is_continuous_in_theta(self):
+        """No bypass at N=107 — the ASYMPTOTIC label changes no arithmetic.
+
+        Guards ISS-056's root cause: if someone re-introduces a theta
+        bypass at 107 (believing the sub-label is a regime), the ratio
+        across the boundary stops being the smooth 1/sqrt(2) step.
+        """
+        t106 = compute_grover_theta(106)
+        t107 = compute_grover_theta(107)
+        assert t106 is not None and t107 is not None
+        # theta ~ 2^(-N/2), so one more qubit scales it by exactly 1/sqrt(2)
+        assert t107 / t106 == pytest.approx(1 / math.sqrt(2), rel=1e-12)
 
     def test_theta_decreases_with_n(self):
         """θ is monotonically decreasing with N."""
