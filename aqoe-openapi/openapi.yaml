@@ -2629,8 +2629,11 @@ paths:
         \ classical exhaustive search\nto O(√M·D) via Precognition amplitude sampling (sub-linear in compound\
         \ count M)\nWhat Remains: Classical feature embedding O(D) per sampled compound\n\nCompounds whose\
         \ \"shadows\" (projections) align with the target\nreceive maximum amplitude (P_success → 1.0).\n\
-        \nThis is holographic shadow screening, not O(N) physical fitting.\nThe 42ms timing represents the\
-        \ time for mathematical \"light\" to\npass through 1M molecular geometric figures.\n\nEach compound\
+        \nThis is holographic shadow screening, not O(N) physical fitting.\nMeasured timing (10.11.2026, AC power, pinned P-core, live
+Postgres): 1.02 ms per compound end-to-end -- 84,588 compounds
+in 86.4 s. The \"42 ms for 1M compounds\" figure that stood here
+fits only index arithmetic that reads no compound; screening
+1e6 compounds on this path takes ~17 min (ISS-046).\n\nEach compound\
         \ is represented as a qubit state in the binding\nenergy Hilbert space. Amplitude amplification\
         \ identifies\ncompounds with binding energy below the threshold.\n\nQubits = compounds × molecular_features\
         \ (5 features per compound).\n\nEFFECTIVE PAYLOAD CEILING (documented, not yet auto-batched):\n\

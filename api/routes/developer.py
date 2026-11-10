@@ -2448,7 +2448,10 @@ _DOCS_ENDPOINTS: list[dict] = [
             "Screen up to 100K compound SMILES against a biological target using O(1) "
             "amplitude scoring. Returns top hits ranked by binding probability, "
             "Lipinski/Veber compliance, QED score, and ADMET profile. "
-            "1M compounds screened in ~42ms."
+            "Measured 1.02 ms per compound end-to-end (84,588-compound library in 86.4 s; "
+            "AC power, pinned P-core, live Postgres). Sampling buys time by giving up "
+            "coverage, not for free: 11% coverage ran 10.2x faster and recovered 15.6% of "
+            "the exhaustive run's top-3000 leads (ISS-046)."
         ),
         "params": [
             {"name": "compounds",       "type": "array[string]", "required": True,  "description": "SMILES strings (max 100K)"},

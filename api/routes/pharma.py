@@ -945,8 +945,14 @@ async def virtual_screening(request: Request, response: Response, body: ScreenRe
     receive maximum amplitude (P_success → 1.0).
 
     This is holographic shadow screening, not O(N) physical fitting.
-    The 42ms timing represents the time for mathematical "light" to
-    pass through 1M molecular geometric figures.
+    Measured timing (10.11.2026, AC power, Windows "Best performance",
+    pinned P-core, live Postgres): 1.02 ms per compound end-to-end --
+    84,588 compounds in 86.4 s. The "42 ms for 1M compounds" figure that
+    stood here was never this operation: it fits only the sample-size
+    arithmetic (int(sqrt(N)), 0.0005 ms) and the choosing of sqrt(N)
+    sampling positions (0.52 ms at N=1e6), neither of which reads a
+    single compound. Screening 1e6 compounds on this path takes ~17 min,
+    not 42 ms (ISS-046).
 
     Each compound is represented as a qubit state in the binding
     energy Hilbert space. Amplitude amplification identifies

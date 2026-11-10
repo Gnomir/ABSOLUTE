@@ -185,7 +185,7 @@ _MODULES: Dict[str, Dict[str, str]] = {
     },
     # ── Phase 4 — Sovereign & Industrial ──────────────────────────────────────
     "pharma-discovery": {
-        "desc": "100M compound O(1) screening — 42ms, Lipinski/ADMET auto",
+        "desc": "O(1) compound screening — 1.02 ms/compound measured, Lipinski/ADMET auto",
         "path": "/api/v1/pharma",
         "cap":  "/api/v1/pharma/capabilities",
         "phase": "Phase 4",

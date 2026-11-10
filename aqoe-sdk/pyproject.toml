@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aqoe"
 version = "1.0.0"
-description = "AQOE — O(1) Molecular Intelligence Engine. Screen 1M compounds in 42ms."
+description = "AQOE — O(1) Molecular Intelligence Engine. 85k-compound library screened end-to-end in 86 s on a laptop (1.02 ms/compound, measured)."
 readme = "README.md"
 license = { text = "Proprietary" }
 authors = [

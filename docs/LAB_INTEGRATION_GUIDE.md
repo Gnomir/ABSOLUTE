@@ -6749,7 +6749,7 @@ Time:        2.20 s
 POST /api/v1/aqoe-marketplace/solutions/submit
 {
   "name": "AQOE Drug Screener",
-  "tagline": "Screen 1M compounds in 42ms",
+  "tagline": "Screen 85k compounds in 86 s (1.02 ms/compound, measured)",
   "description": "Uses O(1) amplitude scan for high-throughput pharma filtering.",
   "category": "pharma",
   "pricing_model": "subscription",

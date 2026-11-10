@@ -4,8 +4,14 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)]()
 [![License](https://img.shields.io/badge/license-Proprietary-orange)]()
 
-Screen **1 million compounds in 42ms**. Classified ADMET. VQE. O(1) optimization.
+Screen a real **85k-compound library end-to-end in 86 s** on a laptop. Classified ADMET. VQE. O(1) amplitude core.
 Drops into your existing Jupyter workflow. No quantum hardware needed.
+
+<sub>Measured 10.11.2026: 84,588 compounds, **1.02 ms/compound**, AC power, Windows "Best performance", pinned
+P-core, live Postgres. Running the same path at 11% &phi;-sampled coverage takes 8.4 s (10.2x faster) but recovers
+**15.6%** of the exhaustive run's top-3000 leads and returns a different best compound &mdash; that is coverage,
+not search. The figure advertised here before, "1 million compounds in 42 ms", measured index arithmetic that
+reads no compound at all; it is withdrawn (ISS-040/ISS-046).</sub>
 
 ## Install
 

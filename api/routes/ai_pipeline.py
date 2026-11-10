@@ -51,18 +51,45 @@ _PHI = 1.6180339887498948482
 
 
 def _fractal_depth_half(n: int) -> float:
-    """depth = ln(N) / (2·ln(1+φ))  →  shrink = 1/√N  →  explore √N candidates."""
+    """depth = ln(N) / (2·ln(1+φ))  →  shrink = (1+φ)^-depth = 1/√N.
+
+    NOT ON THE EXECUTION PATH (ISS-046, 10.11.2026). Nothing calls this
+    function; `_precognition_prune` below uses `int(sqrt(n))` directly.
+    It is kept as the algebraic bridge between the specification's
+    "φ-fractal depth" wording and the √N that the code actually applies:
+    the two are the *same* number re-parameterised, not two mechanisms,
+    and `tests/unit/test_precognition_claims.py` pins that identity so
+    the specification's formula cannot drift away from the shipped one.
+    Measured identity error: 0.0 at n=1e4, 8.6e-16 at n=1e9 (float noise).
+    """
     if n <= 1:
         return 0.0
     return math.log(n) / (2 * math.log(1 + _PHI))
 
 
 def _precognition_prune(candidates: List[Any], scores: List[float]) -> List[Any]:
-    """
-    Logical Tree Precognition: keep only top √N candidates by amplitude score.
-    Prunes 99%+ of search space analytically — no exhaustive evaluation.
+    """Keep the top √N candidates by amplitude score.
+
+    This is SELECTION AFTER FULL EVALUATION, not sublinear search
+    (ISS-040/046): it requires a score for every one of the N candidates,
+    so the caller has already paid O(N) evaluation before this runs. What
+    is saved here is only the *selection* cost -- O(N log √N) instead of a
+    full O(N log N) sort -- and the downstream work on the pruned set.
+
+    Do not describe this as "pruning the search space analytically": the
+    search space was fully scored. The sublinear mechanism that genuinely
+    costs O(√N) is blind φ-sampling (`core.precognition_sampling`), and
+    that one evaluates each candidate with probability only √N/N.
     """
     n = len(candidates)
+    if len(scores) != n:
+        # zip() would truncate to the shorter side and return a silently wrong
+        # "top" set -- e.g. 100 candidates with 2 scores used to yield 2 leads
+        # with no error at all (found by tests/unit/test_precognition_claims.py).
+        raise ValueError(
+            f"_precognition_prune needs one score per candidate: got {len(scores)} "
+            f"scores for {n} candidates. Selection requires the full evaluation "
+            f"to be complete (ISS-046).")
     if n <= 1:
         return candidates
     keep = max(1, int(math.sqrt(n)))

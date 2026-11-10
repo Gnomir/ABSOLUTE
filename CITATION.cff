@@ -21,7 +21,8 @@ abstract: >-
   hardware at 363M ops/sec peak throughput, requires no quantum hardware
   or cryogenic cooling, and provides EU AI Act Article 9 compliant
   SHA-256 certificates for every computation. Applications include
-  virtual screening of 1M+ compound libraries (42 ms), VQE electronic
+  virtual screening of large compound libraries (measured 1.02 ms per
+  compound end-to-end), VQE electronic
   structure calculations, ADMET profiling, portfolio optimization,
   government analytics, and defense intelligence.
 url: https://realityforge.io
