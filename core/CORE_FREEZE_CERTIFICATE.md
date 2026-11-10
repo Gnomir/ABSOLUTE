@@ -16,6 +16,12 @@ All three engines (Python, Rust Native, WASM) produce bit-identical results.
 
 ## Verified Components
 
+> **Authoritative hashes (since 10.11.2026, ISS-036):** `core/freeze_manifest.json`,
+> checked by `scripts/verify_core_freeze.py` and `tests/unit/test_core_freeze_integrity.py`
+> (12 frozen sources incl. `aqoe_math` + build configs; canonical `.wasm`/`.pyd` and every
+> deployed copy). The 16-hex prefixes below are historical: they never matched any version
+> of the files and are kept only as a record.
+
 ### 1. Python Reference (3-Regime Dispatcher)
 - **File:** `core/log_scalar_regime.py`
 - **Hash:** 0A54F3D79A1C1D1E (SHA-256 prefix)
@@ -133,7 +139,7 @@ engines: python=True, wasm=True, rust=True
 ## Freeze Rules
 
 1. **No changes** to files listed above without Inventor approval
-2. **Any modification** requires re-running full verification (scripts/verify_paper_spec.py + scripts/verify_paper09_tables.py + scripts/run_i8_consensus.py)
+2. **Any modification** requires re-running full verification (scripts/verify_paper_spec.py + scripts/verify_paper09_tables.py + scripts/run_i8_consensus.py + tests/unit/test_wasm_simd_accuracy.py), then `scripts/verify_core_freeze.py --update --reason "<approval + journal id>" --sync`
 3. **Ecosystem modules** (API, SDK, web-platform, CLI) are ABOVE the core — they may change freely
 4. **Engines must not know** what is above them — core is self-contained
 

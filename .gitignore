@@ -144,3 +144,6 @@ aqoe-sdk-dart/.dart_tool/
 logs/
 *.pid
 experiments/aqua_nano_lorentz/_mordred_b3db_cache.json
+
+# Stale compiled core artifacts moved aside by scripts/verify_core_freeze.py --sync (local only)
+archive/stale_binaries/

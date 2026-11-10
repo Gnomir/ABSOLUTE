@@ -8,7 +8,8 @@ Architecture: Three-Engine Computation Model, WASM Singleton, Request Flow, Secu
 
 ## Architecture
 
-**Core independence contract:** `core/` is frozen, hash-verified (see
+**Core independence contract:** `core/` is frozen, machine hash-verified
+(`core/freeze_manifest.json` + `scripts/verify_core_freeze.py`; context in
 `core/CORE_FREEZE_CERTIFICATE.md`), and must never import anything from
 `api/`, domain modules, or third-party web/DB frameworks — the dependency
 direction is always consumer → core, never the reverse. Canonical
@@ -24,7 +25,8 @@ All six industry modules (logistics, finance, defense, pharma, government, plus 
 |--------|------------|------------------------------|------|------------|-------|
 | Rust Native — real computation (asin/Horner) | 1 – 53 | **91–160M ops/sec** avg (scales with N) | **160M ops/sec** peak (N=53) | **O(1)** | Starter tier |
 | Rust Native — constant-fill (`slice::fill`) | 54 – 1,023 | **1.21B ops/sec** avg | **1.35B ops/sec** peak | **O(1)** | Starter tier |
-| WASM SIMD128 | ≤ 5,000,000,000 | **135M ops/sec** avg | **150M ops/sec** peak | O(1) | Professional tier |
+| WASM SIMD128 — real computation (exact `libm::asin`) | 1 – 106 | **~57M ops/sec** median | ~60M ops/sec | O(1) | Professional tier |
+| WASM SIMD128 — constant-fill | 107 – 1,023 (≤ 5B via Log-Tensor) | **~126M ops/sec** median (135M avg earlier runs) | 150M ops/sec peak | O(1) | Professional tier |
 | WASM Unlimited Sovereign | > 5B | ~4.0M ops/sec @ 5B qubits | scales with batch | O(1) | Enterprise/Unlimited |
 | Python fallback | Any | **22.8M ops/sec** avg | **23.5M ops/sec** peak | O(1) | Emergency only |
 
@@ -36,6 +38,17 @@ constant via `slice::fill()` (memory-bandwidth-bound, not
 compute-bound). Throughput jumps ~7.5× at the exact qubits=53→54
 boundary (159.7M → 1219.5M ops/sec) — the two regimes must never be
 reported as a single blended number.
+
+The same split applies to WASM, with its own boundary at qubits=106
+(`process_omega_batch_simd`). Since ISS-038 (10.11.2026) every SIMD lane
+uses exact `libm::asin` and the same 9-term sin/cos as the scalar
+remainder and `aqoe_math`. Before that, a Remez polynomial gave P errors
+up to 4·10⁻³ at q=4 that depended on batch position, and P≈1.46·10¹⁸ for
+M > 2^N. The fix trades throughput in the compute regime (~85M → ~57M
+ops/sec) for exact parity with Rust (≤10⁻¹²). Out-of-domain targets give
+NaN, as in Rust (A-10). Guard: `tests/unit/test_wasm_simd_accuracy.py`.
+WASM figures: AC power, Windows «Best performance», pinned P-core,
+batch 10k, `wasmtime-py` bridge.
 
 > **Benchmark hardware:** consumer laptop, 8 cores, 16 GB RAM, no GPU; `benchmark_native_vs_wasm.py`, batch=10 000, qubits=1 000, iterations=200, 10 warmup runs (constant-fill row). Golden-Zone row (1-53) measured via direct `OmegaNativeEngine.run_batch()` calls, batch=10 000, 20 timed runs, 5 warmup. Speedup: Native (constant-fill) vs Python **54.7×**, Native (constant-fill) vs WASM **9.2×**.
 >

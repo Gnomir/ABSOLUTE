@@ -1,0 +1,49 @@
+{
+  "_doc": "Machine-checked core freeze (ISS-036). Edit only via scripts/verify_core_freeze.py --update --reason after Inventor approval. Text hashed CRLF->LF; binaries raw.",
+  "frozen": {
+    "core/log_scalar_regime.py": "a7755ac4d115601231a624347d267e43e6c71921f9972471546b04164ce88b6c",
+    "core/native_extension/src/lib.rs": "0d51fa0a53a1c0a9f277f75d0aa8859fc04d327a61ecce68519e52e01ac36ea5",
+    "core/omega_core_src/src/lib.rs": "8bd21349a38a23fa17f7fb14cfd1a8da8329d1d55423d05c92ddd0f1c69ac10b",
+    "core/utils/grover_math.py": "26961dd637420169947c8cf7252416029723fac532f5490c3d5bc23aceaa7a3a",
+    "core/cross_engine_consensus.py": "73a2459be10f6763b52cd82383cf60c30c47a57d3d30baf196fd93b828ba8b95",
+    "engines/wasm_bridge.py": "9515e11d884fd96fd30297bfe8ae7a65ee23a7cfc70ed63f564aca98a019e2a4",
+    "core/native_extension/Cargo.toml": "53980a4293e97818c6c10a0a0ef870d6900b5d6cf54c141ccbb1880a9d830912",
+    "core/native_extension/.cargo/config.toml": "877ad59f7d11a97db5dae72fbe0b95bd2eeea7a5117ba5d8178a99c5d43e2ca3",
+    "core/omega_core_src/Cargo.toml": "f19aca41370c58634b2c450a25a75cf278a11e1382b0ee753abedf622b03ee80",
+    "core/omega_core_src/.cargo/config.toml": "5abb8f8a0fb3cb5f7743ea92eaee55879faa85189f9c75d5f2c0f9d774563713",
+    "core/aqoe_math/Cargo.toml": "ec0090ab39cd1803cad9f7cb96e65ffe4c6e2bd9f7e4f0fd3de3081d991a62a5",
+    "core/aqoe_math/src/lib.rs": "a7c26670fbd06f20d399ac1a3964552bb44b16bdd41adbbc71456757e40b1f6d"
+  },
+  "artifacts": {
+    "core/omega_core.wasm": {
+      "sha256": "d227f225ae8985120984e06cc789e63014cab219944c6b367f0f0c3592fa9a7e",
+      "source": "core/omega_core_src (cargo build --target wasm32-unknown-unknown --release; bit-reproducible)",
+      "copies": [
+        "engines/omega_core.wasm",
+        "aqoe_engine/_native/omega_core.wasm"
+      ]
+    },
+    "omega_core_native.pyd": {
+      "source": "core/native_extension (maturin develop --release --target x86_64-pc-windows-msvc)",
+      "copies": [
+        "aqoe_engine/_native/omega_core_native.pyd",
+        ".venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.pyd"
+      ]
+    }
+  },
+  "amendments": [
+    {
+      "date": "2026-11-10",
+      "reason": "ISS-036: initial machine baseline replacing hand-written certificate hashes (never verifiable). Sources verified the same day: verify_paper_spec, verify_paper09_tables, run_i8_consensus rc 0.",
+      "changed": []
+    },
+    {
+      "date": "2026-11-10",
+      "reason": "ISS-038: exact libm::asin + aqoe_math 9-term sin/cos in WASM SIMD lanes; approved by the Inventor 10.11.2026",
+      "changed": [
+        "core/omega_core_src/src/lib.rs",
+        "core/omega_core.wasm"
+      ]
+    }
+  ]
+}

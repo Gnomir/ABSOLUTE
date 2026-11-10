@@ -32,6 +32,10 @@ Then prefix ALL Python commands with this setting.
 cd core/omega_core_src
 cargo build --target wasm32-unknown-unknown --release
 cp target/wasm32-unknown-unknown/release/omega_core.wasm ../omega_core.wasm
+# Потім (з кореня): перевірка заморозки + синхронізація ВСІХ копій бінарника
+# (engines/, aqoe_engine/_native/) — ручне копіювання копій заборонене (ISS-036/037):
+#   .venv/Scripts/python.exe scripts/verify_core_freeze.py --update --reason "<дозвіл, ISS-id>" --sync
+# Те саме після перезбірки .pyd нижче.
 
 # Перекомпілювати Native Extension (.pyd) — той самий проєктний venv, MSVC target:
 cd core/native_extension

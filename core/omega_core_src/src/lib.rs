@@ -26,57 +26,51 @@ const PI_OVER_4_F64: f64 = PI / 4.0;
 // ============================================================================
 // Note: compute_k_raw, compute_phase_deviation, fast_cos_scalar, fast_sin_scalar
 // have been moved to the shared `aqoe_math` crate.
-// SIMD-specific implementations (fast_asin_simd, fast_sin_cos_simd) remain here.
+// SIMD-specific implementations (exact_asin_simd, fast_sin_cos_simd) remain here.
 // See: core/aqoe_math/src/lib.rs
 // ============================================================================
 
-/// Швидка апроксимація arcsin(x) для SIMD без L1 Cache Miss (TRUE MINIMAX)
-/// Похибка < 10^-7 на всьому інтервалі [0, 1/√2]
-/// Використовує коефіцієнти Ремеза замість ряду Тейлора
+/// Exact asin(x) for a 2-lane f64x2 vector: each lane through libm::asin — the same
+/// function the scalar remainder uses, so a result never depends on its batch position.
+/// (Replaces a Remez-minimax polynomial: P error up to ~4e-3 at q=4 and P≈1.46e18 for
+/// M > 2^N, ISS-038.) Out-of-domain lanes give NaN, as in the native engine (A-10).
 #[cfg(target_arch = "wasm32")]
 #[inline(always)]
-unsafe fn fast_asin_simd(x: v128) -> v128 {
-    // Справжні коефіцієнти Мінімаксу (алгоритм Ремеза) для arcsin(x)
-    // Мінімізують максимальну похибку (Chebyshev norm), а не лише похибку в нулі
-    let c1 = f64x2_splat(0.166054660851167); // Remez: 0.166054660851167
-    let c2 = f64x2_splat(0.074953002573273); // Remez: 0.074953002573273
-    let c3 = f64x2_splat(0.042699252037920); // Remez: 0.042699252037920
-
-    let x2 = f64x2_mul(x, x);
-
-    // x + x^3 * c1 + x^5 * c2 + x^7 * c3
-    let term3 = f64x2_mul(x2, c1);
-    let term5 = f64x2_mul(f64x2_mul(x2, x2), c2);
-    let term7 = f64x2_mul(f64x2_mul(f64x2_mul(x2, x2), x2), c3);
-
-    let sum = f64x2_add(f64x2_add(term3, term5), term7);
-    f64x2_add(x, f64x2_mul(x, sum))
+unsafe fn exact_asin_simd(x: v128) -> v128 {
+    f64x2(
+        libm::asin(f64x2_extract_lane::<0>(x)),
+        libm::asin(f64x2_extract_lane::<1>(x)),
+    )
 }
 
-/// Phase 10-E: SIMD-optimized sin/cos using 6-term Horner polynomials.
-/// Processes 2 f64 values simultaneously via WASM SIMD128.
-/// Upgraded from 3-term (error ~1e-4 at π/4) to 6-term (error < 1e-11 at π/4).
-/// Domain: |x| ≤ π/4 (guaranteed by Grover geometry: phase_dev = 2εθ ≤ π/4).
+/// SIMD sin/cos with exactly the Horner coefficients of aqoe_math::fast_sin_scalar /
+/// fast_cos_scalar (terms to x^17 / x^16), so every SIMD lane equals the scalar path.
+/// Domain: |x| ≤ π/4 (phase_dev = 2εθ, |ε| ≤ 0.5, θ ≤ π/2).
 #[cfg(target_arch = "wasm32")]
 #[inline(always)]
 unsafe fn fast_sin_cos_simd(angle: v128) -> (v128, v128) {
-    let a2 = f64x2_mul(angle, angle); // u = x²
+    let u = f64x2_mul(angle, angle);
+    let h = |p: v128, c: f64| f64x2_add(f64x2_mul(p, u), f64x2_splat(c));
 
-    // cos(x) Horner: 1 + u*(-1/2 + u*(1/24 + u*(-1/720 + u*(1/40320 + u*(-1/3628800)))))
-    let p = f64x2_splat(-1.0 / 3628800.0);
-    let p = f64x2_add(f64x2_mul(a2, p), f64x2_splat(1.0 / 40320.0));
-    let p = f64x2_add(f64x2_mul(a2, p), f64x2_splat(-1.0 / 720.0));
-    let p = f64x2_add(f64x2_mul(a2, p), f64x2_splat(1.0 / 24.0));
-    let p = f64x2_add(f64x2_mul(a2, p), f64x2_splat(-0.5));
-    let cos_vec = f64x2_add(f64x2_mul(a2, p), f64x2_splat(1.0));
+    let p = f64x2_splat(1.0 / 20922789888000.0);
+    let p = h(p, -1.0 / 87178291200.0);
+    let p = h(p, 1.0 / 479001600.0);
+    let p = h(p, -1.0 / 3628800.0);
+    let p = h(p, 1.0 / 40320.0);
+    let p = h(p, -1.0 / 720.0);
+    let p = h(p, 1.0 / 24.0);
+    let p = h(p, -0.5);
+    let cos_vec = h(p, 1.0);
 
-    // sin(x) Horner: x*(1 + u*(-1/6 + u*(1/120 + u*(-1/5040 + u*(1/362880 + u*(-1/39916800))))))
-    let q = f64x2_splat(-1.0 / 39916800.0);
-    let q = f64x2_add(f64x2_mul(a2, q), f64x2_splat(1.0 / 362880.0));
-    let q = f64x2_add(f64x2_mul(a2, q), f64x2_splat(-1.0 / 5040.0));
-    let q = f64x2_add(f64x2_mul(a2, q), f64x2_splat(1.0 / 120.0));
-    let q = f64x2_add(f64x2_mul(a2, q), f64x2_splat(-1.0 / 6.0));
-    let q = f64x2_add(f64x2_mul(a2, q), f64x2_splat(1.0));
+    let q = f64x2_splat(1.0 / 355687428096000.0);
+    let q = h(q, -1.0 / 1307674368000.0);
+    let q = h(q, 1.0 / 6227020800.0);
+    let q = h(q, -1.0 / 39916800.0);
+    let q = h(q, 1.0 / 362880.0);
+    let q = h(q, -1.0 / 5040.0);
+    let q = h(q, 1.0 / 120.0);
+    let q = h(q, -1.0 / 6.0);
+    let q = h(q, 1.0);
     let sin_vec = f64x2_mul(angle, q);
 
     (sin_vec, cos_vec)
@@ -203,7 +197,7 @@ pub unsafe extern "C" fn process_omega_batch_simd(
 
         let r = f64x2_div(targets, v_s_vec);
         let sqrt_r = f64x2_sqrt(r);
-        let theta = fast_asin_simd(sqrt_r);
+        let theta = exact_asin_simd(sqrt_r);
 
         // k_raw = π/(4θ) − 0.5
         let div_theta = f64x2_div(pi_over_4, theta);

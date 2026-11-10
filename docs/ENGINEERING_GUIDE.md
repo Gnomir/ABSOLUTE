@@ -64,7 +64,8 @@ $PY -m pytest tests/unit/test_<тема>.py -q --tb=short
 $PY -m pytest tests/unit/test_<тема>.py -q --tb=short
 
 # 5.2 ядро не зрушило (секунди; запускати завжди)
-$PY scripts/verify_paper_spec.py && $PY scripts/verify_paper09_tables.py && $PY scripts/run_i8_consensus.py
+$PY scripts/verify_core_freeze.py && $PY scripts/verify_paper_spec.py && \
+  $PY scripts/verify_paper09_tables.py && $PY scripts/run_i8_consensus.py
 
 # 5.3 повний юніт-набір
 $PY -m pytest tests/unit/ tests/performance/test_speed.py \
@@ -131,7 +132,7 @@ git commit -m "<fix|feat|docs>(<scope>): <що і чому>"
 |---|---|
 | Перезбірка Rust (.pyd) | `cd core/native_extension && VIRTUAL_ENV="D:\A.B.S.O.L.U.T.E\.venv" ../../.venv/Scripts/python.exe -m maturin develop --release --target x86_64-pc-windows-msvc && cp ../../.venv/Lib/site-packages/omega_core_native/omega_core_native.cp311-win_amd64.pyd ../../omega_core_native.pyd` |
 | Перезбірка WASM | `cd core/omega_core_src && cargo build --target wasm32-unknown-unknown --release && cp target/wasm32-unknown-unknown/release/omega_core.wasm ../omega_core.wasm` |
-| Після перезбірки ядра | Крок 5.2 + зняти виходи до/після й порівняти побітово |
+| Після перезбірки ядра | Крок 5.2 + зняти виходи до/після й порівняти побітово; після дозволу Винахідника — `$PY scripts/verify_core_freeze.py --update --reason "<хто дозволив, ISS-id>" --sync` (оновлює маніфест і всі копії бінарників; ручне копіювання `.pyd`/`.wasm` заборонене) |
 | Перезапуск сервісу | `docker compose up -d --build <api\|web\|holomisha>` |
 | Порт не відповідає після `wsl --shutdown` | `docker restart <container>` |
 | Docker «500 Internal Server Error» | `~/.wslconfig`: `memory=6GB`, `swap=2GB` → `wsl --shutdown` |

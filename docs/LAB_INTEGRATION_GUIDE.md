@@ -13371,3 +13371,101 @@ ML-моделі hERG/DILI/BBB) домінує в бюджеті часу, а н�
 | `403 You do not have access to this job` | `job_id` належить іншому акаунту | використайте лише власні job_id (той самий IDOR-захист, що й `/pharma/prefilter/jobs/{id}`) |
 | Job "зависає" на `queued`/`running` довше очікуваного | Stage 7's ADMET-моделі холодно завантажуються при першому виклику контейнера (K-таблиця вище: ~650мс vs ~450мс — а не секунди/хвилини) | опитуйте `GET .../jobs/{job_id}` ще раз через 1-2с; якщо статус не змінюється хвилинами — це вже реальний збій, перевірте логи контейнера |
 | Немає окремої сторінки на сайті для цього конвеєра | свідомо поза обсягом цього проходу (K-336) — партнер попросив лише довідник + CLI + MCP-паритет, UI не запитувався | використайте `/pharma/prefilter` + `/discover` сторінки сайту окремо, або `aqoe unified`/MCP для об'єднаного одного виклику |
+
+---
+
+## 46. Цілісність ядра: перевірка заморожених файлів і копій бінарників (`scripts/verify_core_freeze.py`)
+
+**Для кого:** DevOps та адміністратори, що збирають або розгортають рушії A.B.S.O.L.U.T.E.: Rust `.pyd` і WASM `.wasm`.
+**Що ви отримуєте:** одна команда (~0.11 с) доводить три речі:
+- ядро не змінено без зафіксованого дозволу;
+- кожна розгорнута копія бінарника (`engines/`, `aqoe_engine/_native/`, `.venv`) побітово дорівнює канонічній збірці;
+- сервіси, SDK і CLI рахують на одному й тому самому коді.
+
+Чому це важливо: у листопаді 2026 копія WASM поза git рахувала інакше, ніж основний рушій. Похибка доходила до 4·10⁻³ (ISS-038).
+
+### Системні вимоги
+
+| Компонент | Версія |
+|---|---|
+| Python | 3.11+ (проєктний `.venv`) |
+| Rust (для перезбірки) | 1.97+; цілі `wasm32-unknown-unknown`, `x86_64-pc-windows-msvc` |
+| maturin (для `.pyd`) | 1.x |
+| ОС | Windows 10/11; на Linux перевіряються джерела й `.wasm`, а `.pyd` пропускається |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `core/freeze_manifest.json` | SHA-256 12 заморожених джерел (CRLF→LF) і канонічних бінарників зі списком їхніх копій; журнал поправок |
+| `scripts/verify_core_freeze.py` | перевірка (exit 1 при розбіжності) · `--sync` · `--update --reason` |
+| `tests/unit/test_core_freeze_integrity.py` | та сама перевірка в pytest |
+| `tests/unit/test_wasm_simd_accuracy.py` | точність WASM SIMD-ліній проти mpmath і Rust |
+| `archive/stale_binaries/` | куди `--sync` відкладає замінені копії (локально, поза git) |
+
+### Швидкий старт
+
+```bash
+cd D:/A.B.S.O.L.U.T.E
+.venv/Scripts/python.exe scripts/verify_core_freeze.py
+```
+Очікуваний вивід, коли все узгоджено:
+```
+CORE FREEZE: OK
+```
+Після дозволеної Винахідником зміни ядра та перезбірки:
+```bash
+.venv/Scripts/python.exe scripts/verify_core_freeze.py --update --reason "ISS-038: approved 10.11.2026" --sync
+```
+```
+re-baselined 2 entries: ['core/omega_core_src/src/lib.rs', 'core/omega_core.wasm']
+archived engines/omega_core.wasm -> archive\stale_binaries\engines\omega_core.wasm.0ed80df38804
+synced   engines/omega_core.wasm <- core/omega_core.wasm
+CORE FREEZE: OK
+```
+
+### Реальний приклад вхідних даних (`core/freeze_manifest.json`, фрагмент)
+
+```json
+"frozen": {
+  "core/log_scalar_regime.py": "a7755ac4d115601231a624347d267e43e6c71921f9972471546b04164ce88b6c",
+  "core/native_extension/src/lib.rs": "0d51fa0a53a1c0a9f277f75d0aa8859fc04d327a61ecce68519e52e01ac36ea5"
+},
+"artifacts": {
+  "core/omega_core.wasm": {"sha256": "…", "copies": ["engines/omega_core.wasm", "aqoe_engine/_native/omega_core.wasm"]}
+}
+```
+
+### Реальний приклад вихідних даних (розбіжність, 10.11.2026)
+
+```
+CHANGED frozen file core/omega_core_src/src/lib.rs (approve + --update --reason)
+STALE copy engines/omega_core.wasm != core/omega_core.wasm (run --sync)
+STALE copy aqoe_engine/_native/omega_core.wasm != core/omega_core.wasm (run --sync)
+CORE FREEZE: 3 problem(s)
+```
+
+### Продуктивність (виміряно)
+
+| Обсяг перевірки | Час | Апаратура / умови |
+|---|---|---|
+| 12 джерел + `.wasm` 18 KB + `.pyd` 523 KB + 4 копії, функція `check()` | ~3.5 мс | i5-13420H, AC, «Найкраща продуктивність» |
+| Повний запуск процесу (з імпортом Python) | ~0.11 с (медіана з 5) | те саме |
+
+### Інтерпретація
+
+| Зона | Вивід | Дія |
+|---|---|---|
+| 🟢 Зелена | `CORE FREEZE: OK` | можна деплоїти |
+| 🟡 Жовта | лише `STALE copy …` | запустити `--sync`; перед цим переконатися, що канонічна збірка свіжа (ISS-038: стара копія може бути точнішою — дивіться журнал) |
+| 🔴 Червона | `CHANGED frozen file …` або `CHANGED artifact …` | зупинитись: ядро змінено без поправки; потрібен дозвіл Винахідника, після нього `--update --reason` |
+
+### Troubleshooting
+
+| Помилка | Причина | Рішення |
+|---|---|---|
+| `CHANGED frozen file core/omega_core_src/src/lib.rs` | змінено код ядра без поправки в маніфесті | `git diff core/omega_core_src` → дозвіл → `--update --reason "<хто, ISS-id>"` |
+| `CHANGED artifact core/omega_core.wasm` | бінарник зібрано не з замороженого коду (інший rustc чи незакомічені зміни) | `cd core/omega_core_src && cargo build --target wasm32-unknown-unknown --release && cp target/wasm32-unknown-unknown/release/omega_core.wasm ../omega_core.wasm`, потім повторна перевірка |
+| `STALE copy aqoe_engine/_native/omega_core_native.pyd` | після перезбірки `.pyd` копію не оновили (клас A-09) | `scripts/verify_core_freeze.py --sync` |
+| `MISSING frozen file …` | неповний checkout | `git status`, `git checkout -- <файл>` |
+| `--update requires --reason` | спроба оновити маніфест без пояснення | додайте `--reason "<хто дозволив, ISS-id>"` |

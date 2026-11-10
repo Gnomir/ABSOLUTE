@@ -89,6 +89,8 @@ TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest \
 | `test_license_v2.py` | 26 | LicenseV2, tier defaults, Redis atomic DECRBY |
 | `test_synergy_cert_db.py` | 27 | _persist_certificate, holomisha user merge, model/migration/endpoints |
 | `test_grover_approx.py` | 34 | cos²(2εθ) formula equivalence, fast_approx_phase (regimes + Mantissa Horizon), precision_report, math_bridge enrichment |
+| `test_wasm_simd_accuracy.py` | 37 | WASM SIMD lanes vs mpmath cos²(2εθ), batch-position independence (SIMD lane = scalar remainder), out-of-domain → NaN, WASM-SIMD = Rust ≤1e-12 (ISS-038) |
+| `test_core_freeze_integrity.py` | 3 | frozen sources + every deployed `.wasm`/`.pyd` copy match `core/freeze_manifest.json` (ISS-036/037) |
 | `test_compliance.py` | 45 | EU AI Act Art.9 assessment, certificate generation (SHA-256 immutable), energy report Art.72, 5 API endpoints, all domains |
 | `test_marketplace.py` | 27 | LicenseV2 credits, credit consumption (search/verify/cert), packages/tiers endpoints, balance |
 | `test_ai_train.py` | 15 | WeightOptimizationRequest/NASRequest/HyperoptRequest models + 3 training endpoints (async) |
