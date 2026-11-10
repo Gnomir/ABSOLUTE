@@ -84,8 +84,12 @@ def _load_models() -> bool:
                 logger.info("cns_penetration_predictor: model artifacts not found "
                             "in %s — falling back to rule-based bbb_class", _MODEL_DIR)
                 return False
-            _bbb_model = joblib.load(bbb_path)
-            _pgp_model = joblib.load(pgp_path)
+            # ISS-047: see core/ml_model_loader.py -- both forests carry
+            # n_jobs=-1 from training, which breaks concurrent threaded
+            # scoring and silently degrades CNS/P-gp to the rule-based path.
+            from core.ml_model_loader import load_inference_model
+            _bbb_model = load_inference_model(bbb_path)
+            _pgp_model = load_inference_model(pgp_path)
             if meta_path.exists():
                 with open(meta_path, "r", encoding="utf-8") as f:
                     _metadata = json.load(f)

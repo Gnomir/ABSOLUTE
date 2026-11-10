@@ -78,8 +78,13 @@ def _load_models() -> bool:
                 logger.info("dili_herg_predictor: model artifacts not found "
                             "in %s — falling back to rule-based scores", _MODEL_DIR)
                 return False
-            _herg_model = joblib.load(herg_path)
-            _dili_model = joblib.load(dili_path)
+            # ISS-047: load_inference_model pins n_jobs=1 inside the artifact.
+            # Both forests were pickled with n_jobs=-1 from training, which
+            # makes concurrent threaded scoring raise "concurrent send_bytes()"
+            # and silently degrade this predictor to the rule-based score.
+            from core.ml_model_loader import load_inference_model
+            _herg_model = load_inference_model(herg_path)
+            _dili_model = load_inference_model(dili_path)
             if meta_path.exists():
                 with open(meta_path, "r", encoding="utf-8") as f:
                     _metadata = json.load(f)
