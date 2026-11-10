@@ -31,9 +31,22 @@ context. This module is a standalone, medicine-domain implementation
 (core/ never imports across the holomisha service boundary -- see
 docs/ARCHITECTURE.md's INT-05 on why the two stay HTTP-decoupled, not
 directly linked Python modules).
+
+What this is NOT (ISS-040, 10.11.2026): not an O(sqrt(N)) search and not
+an analogue of Grover's algorithm. Choosing k indices costs O(k) because
+no compound is read; the O(sqrt(N)) timing measured by
+benchmark_precognition_timing.py proves only that. Every compound outside
+the sample is never scored, so the library's single best hit lands in the
+evaluated set with probability k/N (1/sqrt(N) for k = sqrt(N): 0.1% at N = 1e6),
+and the expected fraction of true actives found is k/N. Classical search
+over unstructured data needs Omega(N) evaluations to guarantee the best
+item; no sampling scheme beats that. The sample is representative of
+chemical-space COVERAGE (Weyl equidistribution), not of hits.
+coverage_disclosure() is the single text every API response that applies
+this sampling must carry.
 """
 import math
-from typing import List
+from typing import Any, Dict, List, Optional
 
 _PHI: float = (1.0 + math.sqrt(5.0)) / 2.0   # 1.618033988749895
 _PSI: float = _PHI - 1.0                       # 0.618033988749895 = 1/phi
@@ -45,6 +58,29 @@ def precognition_sample_size(n_total: int) -> int:
     _precognition_sample() and benchmark_precognition_timing.py. Single
     source of truth so both call sites agree on the formula."""
     return max(1, int(math.sqrt(max(0, n_total))))
+
+
+def coverage_disclosure(n_sampled: Optional[int], n_total: Optional[int]) -> Optional[Dict[str, Any]]:
+    """What a sampled result can and cannot claim (ISS-040). None when no
+    sampling reduced the input; otherwise the evaluated fraction, how many
+    compounds were never scored, and a plain-language note."""
+    if not n_total or n_sampled is None or n_sampled >= n_total:
+        return None
+    fraction = n_sampled / n_total
+    return {
+        "evaluated_fraction": fraction,
+        "unevaluated_count": n_total - n_sampled,
+        "note": (
+            f"Coverage sampling, not search: {n_sampled} of {n_total} compounds "
+            f"({fraction:.2%}) were evaluated; the other {n_total - n_sampled} were "
+            f"never scored. Any compound, including the library's best hit, is "
+            f"evaluated at all with probability {fraction:.2%}, and the expected share of "
+            f"true actives found is {fraction:.2%}. This is not an O(sqrt(N)) search "
+            f"and carries no Grover-type guarantee: finding the best compound for "
+            f"certain requires evaluating all N. Disable sampling for exhaustive "
+            f"screening."
+        ),
+    }
 
 
 def phi_equidistant_indices(n_total: int, k: int) -> List[int]:

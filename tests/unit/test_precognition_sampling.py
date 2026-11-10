@@ -5,7 +5,11 @@ cost on large real compound batches (see module docstring for the
 ~396ms/compound measurement that motivates this)."""
 import math
 
-from core.precognition_sampling import precognition_sample_size, phi_equidistant_indices
+from core.precognition_sampling import (
+    coverage_disclosure,
+    phi_equidistant_indices,
+    precognition_sample_size,
+)
 
 
 class TestPrecognitionSampleSize:
@@ -99,3 +103,33 @@ class TestPhiEquidistantIndices:
             assert abs(count - expected) < expected * 0.35, (
                 f"thirds={thirds} not roughly uniform (expected ~{expected} each)"
             )
+
+
+class TestCoverageDisclosure:
+    """ISS-040: sampling is coverage, not search. The disclosure must state
+    the real evaluated share and must never present sampling as an
+    O(sqrt(N)) search."""
+
+    def test_none_when_nothing_was_dropped(self):
+        assert coverage_disclosure(100, 100) is None
+        assert coverage_disclosure(10, None) is None
+        assert coverage_disclosure(None, 100) is None
+
+    def test_fraction_is_exact_share_of_library(self):
+        d = coverage_disclosure(1000, 1_000_000)
+        assert d["evaluated_fraction"] == 0.001
+        assert d["unevaluated_count"] == 999_000
+        assert "0.10%" in d["note"]
+
+    def test_note_denies_search_claim(self):
+        note = coverage_disclosure(10, 100)["note"]
+        assert "not search" in note
+        assert "not an O(sqrt(N)) search" in note
+        assert "all N" in note
+
+    def test_sampled_set_matches_disclosed_fraction(self):
+        """The disclosed share is the real share of indices the sampler picks."""
+        for n in (100, 10_000, 1_000_000):
+            k = precognition_sample_size(n)
+            idx = phi_equidistant_indices(n, k)
+            assert coverage_disclosure(len(idx), n)["evaluated_fraction"] == len(idx) / n

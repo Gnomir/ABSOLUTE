@@ -1978,6 +1978,10 @@ class TestADMET:
         body = r.json()
         assert any("phi-equidistributed representative sample" in note
                     for note in body["methodology_notes"]), "large batch must disclose ML sampling"
+        # ISS-040: the note must state the ML share and deny a search guarantee
+        share = f"{calls['cns'][0] / n:.2%}"
+        assert any("not search" in note and share in note
+                   for note in body["methodology_notes"]), "sampling note must state the ML share"
 
     def test_admet_no_sampling_below_threshold(self, client, monkeypatch):
         """Below the threshold, every compound with a smiles must still get

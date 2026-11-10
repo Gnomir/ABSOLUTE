@@ -12,6 +12,7 @@ import { ComplianceEvidencePanel } from '@/components/ComplianceEvidencePanel';
 import { PublicationPackButtons } from '@/components/PublicationPackButtons';
 import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
+import { PrecognitionDisclosure, type PrecognitionDisclosureData } from '@/components/PrecognitionDisclosure';
 import SortableTh from '@/components/SortableTh';
 import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
 
@@ -311,6 +312,7 @@ interface CascadeResponse {
     reduction_factor: string;
     stage_retention_chain: string;
     precognition_savings_pct: number;
+    precognition_disclosure?: PrecognitionDisclosureData | null;
     engine_used: string;
     amplitude: number;
   };
@@ -361,6 +363,7 @@ interface UniversalCascadeJob {
   target: string;
   total_input: number;
   precognition_sample: number;
+  precognition_disclosure?: PrecognitionDisclosureData | null;
   amplitude: number;
   engine_used: string;
   stage_results?: CascadeStageResult[];
@@ -1686,6 +1689,8 @@ function CascadeTab() {
             ))}
           </div>
 
+          <PrecognitionDisclosure disclosure={result.cascade_efficiency.precognition_disclosure} />
+
           <div style={panelStyle}>
             <div className="section-label" style={{ marginBottom: '0.6rem' }}>ЕТАПИ КАСКАДУ</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -1995,6 +2000,8 @@ function UniversalCascadeTab() {
               </div>
             ))}
           </div>
+
+          <PrecognitionDisclosure disclosure={result.precognition_disclosure} />
 
           {result.cascade_efficiency && (
             <div style={panelStyle}>

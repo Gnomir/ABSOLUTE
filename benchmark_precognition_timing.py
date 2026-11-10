@@ -72,15 +72,10 @@ def benchmark_precognition_simple():
     print(f"  Average per call: {avg_ms:.4f}ms")
     print(f"  Ops/sec: {ops_per_sec:,.0f}")
     print()
-    print(f"  Specification claim: 42ms for 1M compounds")
-    print(f"  Measured: {avg_ms:.4f}ms per call")
-
-    if avg_ms < 1.0:
-        print(f"  Status: ✅ FAST (<< 42ms)")
-    elif avg_ms < 42.0:
-        print(f"  Status: ✅ WITHIN SPEC (< 42ms)")
-    else:
-        print(f"  Status: ⚠️ EXCEEDS SPEC (> 42ms)")
+    # This times only the sample-SIZE formula int(sqrt(N)), not a selection over
+    # 1M compounds -- so it is NOT comparable with the "42ms for 1M" claim.
+    # The real selection is measured in benchmark_precognition_selection().
+    print("  (sample-size formula only — selection timing: see section below)")
 
     print()
 
@@ -141,9 +136,64 @@ def benchmark_precognition_advanced():
     print()
 
 
+def _best_of(fn, repeats):
+    best = float("inf")
+    for _ in range(repeats):
+        t = time.perf_counter()
+        fn()
+        best = min(best, time.perf_counter() - t)
+    return best
+
+
+def benchmark_precognition_selection():
+    """The actual selection work the "42ms for 1M compounds" claim is about.
+
+    1. core.precognition_sampling.phi_equidistant_indices(N, sqrt(N)) -- the
+       live representative sampler (ADMET ML path, prefilter): touches only
+       sqrt(N) positions, so its cost should grow like sqrt(N), not N.
+    2. api.routes.ai_pipeline._precognition_prune -- top-sqrt(N) by score:
+       has to look at all N scores (sort), i.e. O(N log N), not sublinear.
+    """
+    print("=" * 80)
+    print("  BENCHMARK: Precognition selection (real work, best of N runs)")
+    print("=" * 80)
+    print()
+    from core.precognition_sampling import phi_equidistant_indices, precognition_sample_size
+
+    print("[1] phi-equidistributed sqrt(N) sampling (core/precognition_sampling.py):")
+    print("-" * 80)
+    print(f"  {'N compounds':>15} | {'sqrt(N) picked':>14} | {'time':>10} | {'time/sqrt(N)':>12}")
+    rows = []
+    for n in (10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000):
+        k = precognition_sample_size(n)
+        t = _best_of(lambda: phi_equidistant_indices(n, k), 5)
+        rows.append((n, k, t))
+        print(f"  {n:>15,} | {k:>14,} | {t * 1000:>8.3f}ms | {t / k * 1e9:>10.1f}ns")
+    (n0, _, t0), (n1, _, t1) = rows[0], rows[-1]
+    print(f"  N x{n1 // n0:,} -> time x{t1 / t0:,.0f}  (O(sqrt N) predicts x{math.isqrt(n1 // n0):,}, O(N) x{n1 // n0:,})")
+    print("  Cost of CHOOSING positions only (no compound is read). Coverage sampling,")
+    print("  not search: each compound is evaluated with probability sqrt(N)/N, so the")
+    print("  expected share of true hits found is 1/sqrt(N) (0.1% at N=1M). Not a Grover")
+    print("  analogue: guaranteeing the best item classically needs all N (ISS-040).")
+    print()
+
+    print("[2] top-sqrt(N) by score (api/routes/ai_pipeline.py::_precognition_prune):")
+    print("-" * 80)
+    from api.routes.ai_pipeline import _precognition_prune
+    import random
+    rng = random.Random(42)
+    for n in (10_000, 100_000, 1_000_000):
+        cand = list(range(n))
+        scores = [rng.random() for _ in range(n)]
+        t = _best_of(lambda: _precognition_prune(cand, scores), 3)
+        print(f"  N={n:>9,} -> keeps {math.isqrt(n):>5,} | {t * 1000:>9.2f}ms   (sorts all N: O(N log N))")
+    print()
+
+
 if __name__ == "__main__":
     benchmark_precognition_simple()
     benchmark_precognition_advanced()
+    benchmark_precognition_selection()
 
     print("=" * 80)
     print("  BENCHMARK COMPLETE")

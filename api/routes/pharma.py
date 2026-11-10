@@ -2915,7 +2915,12 @@ async def predict_admet(request: Request, response: Response, body: ADMETRequest
             f"same rule-based fallback described below (bbb_class_source/"
             f"herg_risk_source/hepatotoxicity_risk_source=\"rule\") -- check "
             f"each compound's *_source field before trusting a given result "
-            f"as ML-derived.")
+            f"as ML-derived. Coverage sampling, not search (ISS-040): only "
+            f"{len(ml_indices) / n:.2%} of compounds got an ML prediction, so "
+            f"an ML-only risk signal (e.g. hERG/DILI the rules cannot see) is "
+            f"caught for the same {len(ml_indices) / n:.2%} of affected "
+            f"compounds on average; no sampling scheme can guarantee finding "
+            f"every such compound without running ML on all {n}.")
 
     bbb_notes = []
     if n_ml < n:

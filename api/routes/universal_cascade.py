@@ -39,6 +39,8 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.precognition_sampling import coverage_disclosure as _coverage_disclosure
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
@@ -432,6 +434,12 @@ async def universal_screen(body: UCFRequest, request: Request):
         "target": body.target,
         "total_input": n_compounds,
         "precognition_sample": n_sample,
+        # ISS-040: blind sqrt(N) sampling only on the synthetic path; the
+        # real-library path selects by score, which this note does not describe
+        "precognition_disclosure": (
+            _coverage_disclosure(n_sample, n_compounds)
+            if data_source != "real_compound_library" else None
+        ),
         "data_source": data_source,
         "amplitude": round(amp, 6),
         "engine_used": engine,

@@ -506,6 +506,10 @@ class TestCascadeEndpoint:
         for key in ("total_screened", "final_candidates", "reduction_factor",
                     "stage_retention_chain", "engine_used"):
             assert key in eff
+        # ISS-040: the "savings" figure must carry its price
+        d = eff["precognition_disclosure"]
+        assert d["evaluated_fraction"] == eff["total_screened"] / r.json()["total_input"]
+        assert "not search" in d["note"]
 
     def test_default_stages_applied(self):
         r = _client.post("/pharma/cascade-screen", json=self._base_request())

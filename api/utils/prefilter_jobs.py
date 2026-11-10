@@ -39,6 +39,8 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.precognition_sampling import coverage_disclosure as _coverage_disclosure
+
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
@@ -236,6 +238,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         # job predates the feature" rather than fabricating a False.
         "precognition_applied": bool(m["precognition_applied"]) if m["precognition_applied"] is not None else False,
         "precognition_original_total": m["precognition_original_total"],
+        "precognition_disclosure": _coverage_disclosure(m["total_input"], m["precognition_original_total"]),
         # K-467: same auto-decoded json-typed column behavior as
         # eu_ai_act_certificate/rejection_log above -- None on every job
         # created before this migration, or when integrity_receipt=False
@@ -936,6 +939,8 @@ async def run_cascade_stages(
         "rejection_log": rejection_log,
         "precognition_applied": precognition_applied,
         "precognition_original_total": precognition_original_total,
+        # ISS-040: what a sampled run can and cannot claim
+        "precognition_disclosure": _coverage_disclosure(total_input, precognition_original_total),
     }
     return final_results, stats
 

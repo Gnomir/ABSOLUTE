@@ -30,6 +30,7 @@ INDUSTRIAL DOMAINS:
 from __future__ import annotations
 
 import hashlib
+import heapq
 import math
 import time
 import uuid
@@ -65,8 +66,9 @@ def _precognition_prune(candidates: List[Any], scores: List[float]) -> List[Any]
     if n <= 1:
         return candidates
     keep = max(1, int(math.sqrt(n)))
-    paired = sorted(zip(scores, range(len(candidates))), reverse=True)
-    return [candidates[i] for _, i in paired[:keep]]
+    # nlargest == sorted(reverse=True)[:keep] (same order, same ties), O(N log √N) not O(N log N)
+    paired = heapq.nlargest(keep, zip(scores, range(n)))
+    return [candidates[i] for _, i in paired]
 
 
 # ── Domain-specific candidate generators ─────────────────────────────────────

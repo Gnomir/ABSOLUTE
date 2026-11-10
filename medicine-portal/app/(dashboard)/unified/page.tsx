@@ -25,6 +25,7 @@ import { HelpLink } from '@/components/HelpLink';
 import { NextStepsPanel } from '@/components/NextStepsPanel';
 import SortableTh from '@/components/SortableTh';
 import { useTableSort, type SortAccessor } from '@/hooks/useTableSort';
+import { PrecognitionDisclosure, type PrecognitionDisclosureData } from '@/components/PrecognitionDisclosure';
 
 const RISK_RANK: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
 
@@ -93,6 +94,7 @@ interface UnifiedJob {
   audit_hash?: string | null;
   rejection_log?: RejectionLogEntry[] | null;
   precognition_applied?: boolean;
+  precognition_disclosure?: PrecognitionDisclosureData | null;
   pareto_optimal_count?: number | null;
   stage_times_ms?: Record<string, number> | null;
   // K-399 (23.09.2026, audit/findings/K.md): score_and_enrich_compounds()
@@ -551,7 +553,7 @@ export default function UnifiedPipelinePage() {
             PARETO-ВІДБІР (МУЛЬТИПАРАМЕТРИЧНИЙ)
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-secondary)' }}
-                 title="Precognition √N-семплінг перед Stage 0 -- те саме, що й у ПРЕФІЛЬТРІ.">
+                 title="Precognition √N-вибірка перед Stage 0 -- те саме, що й у ПРЕФІЛЬТРІ. Це покриття, не пошук: оцінюється лише √N/N бібліотеки (0,1% при 1 млн), решта не оцінюється зовсім, тож очікувано знаходиться лише така сама частка справжніх активних.">
             <input type="checkbox" checked={precognitionPresample} onChange={e => setPrecognitionPresample(e.target.checked)} disabled={submitting || !!pollingJobId} />
             PRECOGNITION √N-ПРЕ-СЕМПЛІНГ
           </label>
@@ -654,6 +656,8 @@ export default function UnifiedPipelinePage() {
               </div>
             </div>
           )}
+
+          <PrecognitionDisclosure disclosure={job.precognition_disclosure} />
 
           {job.amplitude_note && (
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--amber)', lineHeight: 1.6, padding: '0.5rem 0.6rem', background: 'var(--bg-void)', border: '1px solid var(--border-dim)' }}>

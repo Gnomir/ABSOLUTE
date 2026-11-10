@@ -61,6 +61,8 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.precognition_sampling import coverage_disclosure as _coverage_disclosure
+
 from sqlalchemy import text
 
 from api.db.database import AsyncSessionLocal
@@ -285,6 +287,7 @@ async def get_job(job_id: str, results_limit: int = 200, results_offset: int = 0
         "eu_ai_act_certificate": m["eu_ai_act_certificate"],
         "precognition_applied": bool(m["precognition_applied"]) if m["precognition_applied"] is not None else False,
         "precognition_original_total": m["precognition_original_total"],
+        "precognition_disclosure": _coverage_disclosure(m["total_input"], m["precognition_original_total"]),
         "pareto_optimal_count": m["pareto_optimal_count"],
         "stage_times_ms": m["stage_times_ms"],
         "amplitude": m["amplitude"],

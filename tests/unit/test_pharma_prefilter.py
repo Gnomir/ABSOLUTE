@@ -1300,6 +1300,7 @@ class TestPrecognitionPresample:
         )
         assert completed["stats"]["precognition_applied"] is False
         assert completed["stats"]["precognition_original_total"] is None
+        assert completed["stats"]["precognition_disclosure"] is None
         assert completed["stats"]["total_input"] == 20
 
     @pytest.mark.asyncio
@@ -1312,6 +1313,11 @@ class TestPrecognitionPresample:
         assert completed["stats"]["precognition_original_total"] == 100
         # sqrt(100) == 10, core/precognition_sampling.py::precognition_sample_size
         assert completed["stats"]["total_input"] == 10
+        # ISS-040: a sampled run must say what it cannot claim
+        disclosure = completed["stats"]["precognition_disclosure"]
+        assert disclosure["evaluated_fraction"] == 0.1
+        assert disclosure["unevaluated_count"] == 90
+        assert "not search" in disclosure["note"]
 
     @pytest.mark.asyncio
     async def test_enabled_but_too_small_to_reduce_stays_unapplied(self):

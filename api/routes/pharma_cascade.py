@@ -37,6 +37,8 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.precognition_sampling import coverage_disclosure as _coverage_disclosure
+
 import numpy as np
 
 from fastapi import APIRouter, HTTPException, Request
@@ -666,6 +668,8 @@ async def cascade_screen(body: CascadeScreenRequest, request: Request):
             f"{sr['actual_retention_pct']:.1f}%" for sr in stage_results
         ),
         "precognition_savings_pct": round((1 - n_sample / body.n_compounds) * 100, 2),
+        # ISS-040: the price of that saving -- coverage sampling, not search
+        "precognition_disclosure": _coverage_disclosure(n_sample, body.n_compounds),
         "engine_used": engine,
         "amplitude": round(amp, 6),
     }

@@ -442,6 +442,10 @@ class TestScreenEndpoint:
         resp = _client.post("/universal-cascade/screen", json={"mode": "STANDARD"})
         job = resp.json()["job"]
         assert job["data_source"] == "synthetic_demonstration"
+        # ISS-040: blind sqrt(N) sampling must state it is coverage, not search
+        d = job["precognition_disclosure"]
+        assert d["evaluated_fraction"] == job["precognition_sample"] / job["total_input"]
+        assert "not search" in d["note"]
 
 
 # ── TestRealLibraryMode (2026-08-24 fix) ──────────────────────────────────────
@@ -498,6 +502,8 @@ class TestRealLibraryMode:
         assert job["data_source"] == "real_compound_library"
         assert job["total_input"] == 20          # real COUNT(*), not the requested 999,999
         assert job["precognition_sample"] == 4   # floor(sqrt(20)) == 4
+        # score-ranked shortlist, not blind sampling -- the coverage note does not apply
+        assert job["precognition_disclosure"] is None
         assert job["cascade_efficiency"]["final_pct_of_library"] <= 100.0
 
     def test_no_library_raises_404(self):

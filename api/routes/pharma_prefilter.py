@@ -321,7 +321,11 @@ async def upload_prefilter_batch(
                      "very large libraries — off by default, never applied "
                      "silently. total_input/stage funnel counts reflect the "
                      "SAMPLED size when enabled; the honest original count "
-                     "is returned separately as precognition_original_total.",
+                     "is returned separately as precognition_original_total. "
+                     "Coverage sampling, NOT search (ISS-040): compounds "
+                     "outside the sample are never scored, so only ~1/sqrt(N) "
+                     "of the library's true hits (0.1% at N=1,000,000) can be "
+                     "found; precognition_disclosure states the exact share.",
     ),
     soft_margin_gating: bool = Form(
         True,
