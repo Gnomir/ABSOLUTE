@@ -177,26 +177,49 @@ def fetch_b3db():
 # P-gp substrate dataset — ChEMBL efflux-ratio assays, 5 targets
 # ══════════════════════════════════════════════════════════════════════════
 
-def fetch_chembl_activities(target_id: str):
-    """Paginate through all activities for a target, return raw list of dicts."""
+def fetch_chembl_activities(target_id: str, attempts: int = 4):
+    """Paginate through ALL activities for a target, return raw list of dicts.
+
+    ISS-042 (10.11.2026): this used to `break` out of the pagination loop on
+    any exception, so a single read timeout silently truncated the dataset --
+    the caller then trained on the partial data and wrote metadata claiming
+    the full dataset size (observed live: CHEMBL4302 cut off at offset 5000,
+    P-gp n_total 1277 -> 605, and nothing but one log line said so). A
+    training set is not something to guess at, so a page is retried with
+    backoff and an unrecoverable page or a short final count raises.
+    """
     activities = []
     offset = 0
     limit = 1000
+    total = None
     while True:
         url = (f"https://www.ebi.ac.uk/chembl/api/data/activity.json"
                f"?target_chembl_id={target_id}&limit={limit}&offset={offset}")
-        try:
-            with urllib.request.urlopen(url, timeout=60) as r:
-                data = json.loads(r.read())
-        except Exception as e:
-            log(f"  ChEMBL fetch failed for {target_id} at offset {offset}: {e!r}")
-            break
+        data = None
+        for attempt in range(1, attempts + 1):
+            try:
+                with urllib.request.urlopen(url, timeout=120) as r:
+                    data = json.loads(r.read())
+                break
+            except Exception as e:
+                log(f"  ChEMBL page {target_id}@{offset} attempt {attempt}/{attempts} failed: {e!r}")
+                if attempt == attempts:
+                    raise RuntimeError(
+                        f"ChEMBL fetch for {target_id} failed at offset {offset} after "
+                        f"{attempts} attempts -- refusing to train on a truncated dataset"
+                    ) from e
+                time.sleep(2 ** attempt)
         batch = data.get("activities", [])
         activities.extend(batch)
-        total = data.get("page_meta", {}).get("total_count", 0)
+        total = data.get("page_meta", {}).get("total_count", total or 0)
         offset += limit
         if offset >= total or not batch:
             break
+    if total and len(activities) < total:
+        raise RuntimeError(
+            f"ChEMBL returned {len(activities)} of {total} activities for {target_id} "
+            f"-- incomplete dataset, refusing to train"
+        )
     return activities
 
 

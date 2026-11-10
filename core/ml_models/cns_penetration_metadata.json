@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-08-09T17:48:17.720084+00:00",
+  "trained_at": "2026-11-10T00:58:17.440156+00:00",
   "methodology_source": "docs/reports/PHARMA_REAL_WORLD_VALIDATION_2026-08-03.md (sections 10-18)",
   "bbb_model": {
     "accuracy": 0.8917,
@@ -12,11 +12,11 @@
     "algorithm": "RandomForestClassifier(n_estimators=300, class_weight=balanced)"
   },
   "pgp_model": {
-    "accuracy": 0.7383,
-    "roc_auc": 0.8111,
-    "n_train": 1021,
-    "n_test": 256,
-    "n_total": 1277,
+    "accuracy": 0.7253,
+    "roc_auc": 0.8042,
+    "n_train": 1294,
+    "n_test": 324,
+    "n_total": 1618,
     "dataset": "ChEMBL bidirectional efflux-ratio assays, 5 ABCB1-family targets (human/rat/mouse ABCB1 + MDCK-MDR1)",
     "features": "Morgan fingerprint (r=2, 2048 bit)",
     "algorithm": "RandomForestClassifier(n_estimators=300, class_weight=balanced)",

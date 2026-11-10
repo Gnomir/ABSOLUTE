@@ -4,7 +4,7 @@
 
 # Core dependencies
 numpy>=1.26.4,<2.0.0    # Numerical computations (security patch)
-scikit-learn>=1.4.0     # Isolation Forest (core/compound_anomaly_sentinel.py, /pharma/screen anomaly detection)
+scikit-learn==1.9.1     # pinned: core/ml_models/*.joblib are pickled with 1.9.1 (ISS-042); Isolation Forest (core/compound_anomaly_sentinel.py, /pharma/screen anomaly detection)
 scipy>=1.11.0           # sparse Tanimoto batch (core/target_reference_screening.py pharmacophore similarity, K-393) -- was already a transitive dep of scikit-learn, declared explicitly since production code now imports it directly
 fastapi>=0.115.0        # API framework (CVE fixes)
 uvicorn>=0.29.0         # ASGI server (performance + security)
