@@ -51,7 +51,7 @@ from core.domain_implementations import (
     DomainImplementation,
 )
 # MEDIUM-04+05 fix: shared QUBO operations (deduplicated with manifold_geometric_optimizer)
-from core.qubo_ops import compute_energy as _shared_compute_energy, flip_delta as _shared_flip_delta, ils_refine as _ils_refine
+from core.qubo_ops import compute_energy as _shared_compute_energy, flip_delta as _shared_flip_delta, ils_refine as _ils_refine, swap_delta as _shared_swap_delta
 
 logger = logging.getLogger(__name__)
 
@@ -369,33 +369,14 @@ class QUBOSolver:
 
     def _swap_delta(self, Q: List[List[float]], x: List[int], n: int,
                     i: int, j: int) -> float:
+        """ΔE for flipping x[i] and x[j] together. Shared core.qubo_ops.
+
+        ISS-071: this body was a correct 4th transcription of the same
+        identity. It is delegated now for the same reason the wrong ones
+        were -- a hand copy next to the canonical one is the defect, and
+        being right today does not stop the next edit.
         """
-        Compute ΔE for simultaneously flipping x[i] and x[j].
-
-        O(n) — scan interactions of both variables.
-        LOW-16 fix: no in-place mutation of x (was x[i]^=1 / restore).
-        """
-        si = 1 - 2 * x[i]  # +1 if i: 0→1, -1 if i: 1→0
-        sj = 1 - 2 * x[j]  # +1 if j: 0→1, -1 if j: 1→0
-
-        # Individual contributions (as if each flipped alone)
-        di = Q[i][i] * si
-        dj = Q[j][j] * sj
-
-        # Cross-interactions with other active variables
-        for k in range(n):
-            if k != i and k != j and x[k]:
-                di += (Q[i][k] + Q[k][i]) * si
-                dj += (Q[j][k] + Q[k][j]) * sj
-
-        # Cross-interaction between i and j:
-        # Before: Q[i][j]*xi*xj + Q[j][i]*xj*xi
-        # After:  Q[i][j]*(1-xi)*(1-xj) + Q[j][i]*(1-xj)*(1-xi)
-        # Delta:  (Q[i][j]+Q[j][i]) * ((1-xi)*(1-xj) - xi*xj)
-        #       = (Q[i][j]+Q[j][i]) * (1 - xi - xj)
-        interaction = (Q[i][j] + Q[j][i]) * (1 - x[i] - x[j])
-
-        return di + dj + interaction
+        return _shared_swap_delta(Q, x, n, i, j)
 
 
 # ── Problem Builders ─────────────────────────────────────────────────────────

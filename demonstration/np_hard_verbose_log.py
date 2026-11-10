@@ -273,10 +273,11 @@ class VerboseQUBO:
         x[i] ^= 1
         dj = self._flip_delta(Q, x, n, j)
         x[i] ^= 1
-        cross = 0.0
-        if x[i] != x[j]:
-            cross = -2.0 * (Q[i][j] + Q[j][i])
-        return di + dj + cross
+        # ISS-071: `dj` is taken with x[i] already flipped, so di + dj is
+        # the whole simultaneous delta; the extra `cross` term made it wrong
+        # at (x_i, x_j) = (0,1) and (1,0) -- measured 480/960 against brute
+        # force. Demo code, but it printed the same wrong number to a reader.
+        return di + dj
 
 
 # ── Problem Builders (imported for building, solving is verbose) ──────────────

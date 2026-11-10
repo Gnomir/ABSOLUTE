@@ -83,6 +83,11 @@ from typing import List, Dict, Optional, Tuple, Any
 from dataclasses import dataclass, field
 
 from core.amplitude_manifold import AmplitudeManifold, get_manifold
+from core.qubo_ops import (
+    compute_energy as _shared_compute_energy,
+    flip_delta as _shared_flip_delta,
+    swap_delta as _shared_swap_delta,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -442,6 +447,26 @@ class ManifoldGeometricOptimizer:
                 if not improved_2opt:
                     break
 
+        # ISS-071: the energy above is an accumulator of deltas, and that is
+        # exactly what let a wrong delta publish an unreachable number. It is
+        # now MEASURED on the solution actually being returned -- one O(n^2)
+        # pass against the K passes already spent, so the cost is noise.
+        energy = self._compute_energy(Q, x, n)
+
+        # INV-1 (same invariant core/qubo_ops.py::ils_refine states): a
+        # refinement phase may not hand back something worse than it was
+        # given. With correct deltas every accepted move is improving, so
+        # this cannot trigger from search -- it is the machine check that
+        # says so, instead of a docstring claiming it.
+        energy_init = self._compute_energy(Q, x_init, n)
+        if energy > energy_init:
+            logger.warning(
+                "manifold 2-opt degraded the solution (E %.9f -> %.9f); "
+                "keeping the input (ISS-071 INV-1)", energy_init, energy
+            )
+            x = x_init[:]
+            energy = energy_init
+
         return {
             "solution": x,
             "energy": energy,
@@ -610,44 +635,48 @@ class ManifoldGeometricOptimizer:
 
     # ── INTERNAL: QUBO ENERGY COMPUTATION ─────────────────────────────────
 
+    # ISS-071 (10.11.2026) -- these three were private copies of
+    # core/qubo_ops.py, and the swap one was WRONG. Its interaction term read
+    #     (Q[i][j] + Q[j][i]) * si * sj          # si = 1-2x[i]
+    # where the identity is
+    #     (Q[i][j] + Q[j][i]) * (1 - x[i] - x[j])
+    # Expanding x' = 1-x:  (Q_ij+Q_ji)((1-x_i)(1-x_j) - x_i x_j)
+    #                    = (Q_ij+Q_ji)(1 - x_i - x_j).
+    # si*sj agrees only at (x_i,x_j) = (0,0); measured exhaustively over all
+    # 2^6 assignments x 15 pairs of a real symmetric 6x6 Q: 720/960 wrong,
+    # at states (0,1), (1,0) and (1,1). The 2-opt loop in solve() skips
+    # x[i] == x[j], so EVERY swap it ever evaluated used a wrong delta.
+    #
+    # Live consequence (n=10 random QUBO, seed 42): Phase 2 handed Phase 3 the
+    # true global optimum -16.540581 (brute-forced over all 2^10), Phase 3
+    # returned x worth -13.432472 while reporting -30.023327 -- better than
+    # the optimum, i.e. an energy no assignment achieves. OmegaSolver,
+    # CompleteNPHardSolver, ExactNPHardSolver and OmegaUltimate all published
+    # that number and all four "beat" the three honest solvers in the arena.
+    #
+    # The mechanism, not the instance: core/qubo_ops.py exists to be the one
+    # implementation ("deduplicates _compute_energy and _flip_delta that were
+    # previously copy-pasted across qubo_solver.py and
+    # manifold_geometric_optimizer.py"), and that dedup took the two easy
+    # functions and left the hard one copied. Three of the five copies in the
+    # tree were wrong, each in a DIFFERENT set of states -- each had been
+    # re-derived by hand. Guard: tests/unit/test_qubo_delta_identities.py
+    # brute-forces every implementation it can find and fails on a new copy.
     @staticmethod
     def _compute_energy(Q: List[List[float]], x: List[int], n: int) -> float:
-        """Compute QUBO energy: x^T Q x.
-
-        Optimized: only iterate over active (x[i]=1) variables.
-        """
-        energy = 0.0
-        active = [i for i in range(n) if x[i]]
-        for idx_a, i in enumerate(active):
-            energy += Q[i][i]
-            for j in active[idx_a + 1:]:
-                energy += Q[i][j] + Q[j][i]
-        return energy
+        """QUBO energy x^T Q x. Delegates to shared core.qubo_ops."""
+        return _shared_compute_energy(Q, x, n)
 
     @staticmethod
     def _flip_delta(Q: List[List[float]], x: List[int], n: int, i: int) -> float:
-        """Compute ΔE for flipping x[i]. O(n) scan."""
-        sign = 1 - 2 * x[i]  # +1 if flipping 0→1, -1 if 1→0
-        delta = Q[i][i] * sign
-        for j in range(n):
-            if j != i and x[j]:
-                delta += (Q[i][j] + Q[j][i]) * sign
-        return delta
+        """ΔE for flipping x[i]. Delegates to shared core.qubo_ops."""
+        return _shared_flip_delta(Q, x, n, i)
 
     @staticmethod
     def _swap_delta(Q: List[List[float]], x: List[int], n: int,
                     i: int, j: int) -> float:
-        """Compute ΔE for swapping x[i] and x[j]. O(n) scan."""
-        si = 1 - 2 * x[i]
-        sj = 1 - 2 * x[j]
-        di = Q[i][i] * si
-        dj = Q[j][j] * sj
-        cross = 0.0
-        for k in range(n):
-            if k != i and k != j and x[k]:
-                cross += (Q[i][k] + Q[k][i]) * si + (Q[j][k] + Q[k][j]) * sj
-        interaction = (Q[i][j] + Q[j][i]) * si * sj
-        return di + dj + cross + interaction
+        """ΔE for flipping x[i] and x[j] together. Shared core.qubo_ops."""
+        return _shared_swap_delta(Q, x, n, i, j)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

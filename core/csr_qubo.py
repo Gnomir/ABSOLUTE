@@ -467,29 +467,19 @@ class CSRQMatrix:
         dj = self.flip_delta_csr(x, j)
         x[i] ^= 1  # Restore
 
-        # Cross-interaction correction
-        # When both flip: interaction between i,j changes
-        i_start = int(self.row_ptrs[i])
-        i_end = int(self.row_ptrs[i + 1])
-        pos = np.searchsorted(self.col_indices[i_start:i_end], j)
-        abs_pos = i_start + pos
-
-        q_ij = 0.0
-        if abs_pos < i_end and int(self.col_indices[abs_pos]) == j:
-            q_ij = self.edge_weights[abs_pos]
-
-        j_start = int(self.row_ptrs[j])
-        j_end = int(self.row_ptrs[j + 1])
-        pos2 = np.searchsorted(self.col_indices[j_start:j_end], i)
-        abs_pos2 = j_start + pos2
-
-        q_ji = 0.0
-        if abs_pos2 < j_end and int(self.col_indices[abs_pos2]) == i:
-            q_ji = self.edge_weights[abs_pos2]
-
-        interaction = (q_ij + q_ji) * (1 - x[i] - x[j])
-
-        return di + dj + interaction
+        # K-83 / ISS-071: the interaction used to be counted TWICE here.
+        # `dj` is taken with x[i] already flipped, so di + dj is the complete
+        # simultaneous delta on its own -- unlike core/qubo_ops.py::swap_delta,
+        # which excludes the (i, j) pair from both neighbour sums and so does
+        # need a separate `interaction` term. This code copied that term
+        # without copying the exclusion. Measured exhaustively (2^6
+        # assignments x 15 pairs, real symmetric 6x6 Q): 480/960 wrong, at
+        # exactly the states where both bits move the same way, (0,0) and
+        # (1,1). K-83 (04.08.2026) found it and left it as dormant -- 0
+        # callers, correct call at the time. Fixed here because ISS-071 turned
+        # the identity into a guarded invariant, and a known-wrong
+        # implementation waiting for its first caller is the next ISS-071.
+        return di + dj
 
     # ── GRADIENT VIA SpMV ─────────────────────────────────────────────────────
 
