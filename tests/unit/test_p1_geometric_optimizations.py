@@ -69,23 +69,57 @@ class TestPoincareDiskMetric:
             radius = self.metric.hyperbolic_radius(N)
             assert abs(proximity - radius) < 1e-6
     
-    def test_regime_classification_exact(self):
-        """Small N should be classified as exact regime."""
-        # With log formula tanh(log₂(N+1)/10), R(10) ≈ 0.333 → confidence = 0.667
-        # "exact" threshold is R < 0.52 (covers N ≤ 53)
+    # ISS-075 (10.11.2026) — these three asserted a regime vocabulary
+    # ("exact" / "log_scalar" / "hyperbolic") that
+    # PoincareDiskMetric.regime_classification() has never returned. The real
+    # implementation (core/poincare_disk_metric.py:164-188) returns the
+    # Paper 09 §4.4 Algorithm 4 engine-dispatch tiers, matching its own
+    # docstring and MANTISSA_HORIZON_N:
+    #
+    #     N < 107          -> "rust_native"
+    #     107 <= N <= 1023 -> "asymptotic"
+    #     N <= 5e9         -> "wasm_log_scalar"
+    #     N > 5e9          -> "wasm_unlimited"
+    #
+    # tests/unit/test_poincare_engine.py root-caused exactly this on
+    # 2026-08-16 and corrected its own 6 assertions — but only its own. This
+    # file kept the imagined vocabulary for three more months, which is why
+    # the guard below is about the source of both, not about these three
+    # lines: scripts/implement_p1_geometric_optimizations.py generated this
+    # file AND an embedded copy of PoincareDiskMetric, and still had
+    # write_text() pointed at core/poincare_disk_metric.py. Re-running it
+    # would have silently reverted the canonical class — including ISS-064's
+    # Mantissa Horizon fix — to its July 2026 state. That script is now in
+    # docs/06-archive/ and tests/unit/test_core_modules_not_regenerable.py
+    # fails if another one appears.
+    def test_regime_classification_rust_native(self):
+        """Small N routes to the Tier 1 engine."""
         regime, confidence = self.metric.regime_classification(10)
-        assert regime == "exact"
+        assert regime == "rust_native"
         assert confidence > 0.6
-    
-    def test_regime_classification_log_scalar(self):
-        """Medium N should be log_scalar regime."""
+
+    def test_regime_classification_asymptotic(self):
+        """107 <= N <= 1023 is the Tier 2 asymptotic crossover."""
         regime, confidence = self.metric.regime_classification(512)
-        assert regime == "log_scalar"
-    
-    def test_regime_classification_hyperbolic(self):
-        """Large N should be hyperbolic regime."""
+        assert regime == "asymptotic"
+
+    def test_regime_classification_wasm_log_scalar(self):
+        """N above 1023 routes to Tier 3."""
         regime, confidence = self.metric.regime_classification(5000)
-        assert regime == "hyperbolic"
+        assert regime == "wasm_log_scalar"
+
+    def test_regime_classification_follows_canonical_horizon(self):
+        """The Tier 1/2 boundary must come from MANTISSA_HORIZON_N (ISS-064).
+
+        Asserted as a pair, because P is 1.0 on both sides and the tier name
+        is the only observable that moves.
+        """
+        from core.poincare_disk_metric import MANTISSA_HORIZON_N
+
+        below, _ = self.metric.regime_classification(MANTISSA_HORIZON_N - 1)
+        above, _ = self.metric.regime_classification(MANTISSA_HORIZON_N)
+        assert below == "rust_native"
+        assert above == "asymptotic"
     
     def test_scaling_factor_increases(self):
         """Scaling factor should increase as N approaches horizon."""
